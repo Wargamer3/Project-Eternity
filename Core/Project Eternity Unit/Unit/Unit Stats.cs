@@ -10,25 +10,6 @@ namespace ProjectEternity.Core.Units
 {
     public class UnitStats
     {
-        public const byte TerrainWallIndex = 0;
-        public const byte TerrainVoidIndex = 1;
-        public const byte TerrainLandIndex = 2;
-        public const byte TerrainAirIndex = 3;
-        public const byte TerrainSeaIndex = 4;
-        public const byte TerrainSpaceIndex = 99;
-        public const byte TerrainUnderwaterIndex = 6;
-        public const byte TerrainUndergroundIndex = 7;
-
-
-        public static readonly List<string> ListUnitSize;
-
-        public const string UnitSizeLLL = "LLL";
-        public const string UnitSizeLL = "LL";
-        public const string UnitSizeL = "L";
-        public const string UnitSizeM = "M";
-        public const string UnitSizeS = "S";
-        public const string UnitSizeSS = "SS";
-
         [Flags]
         public enum UnitLinkTypes : int
         {
@@ -49,6 +30,25 @@ namespace ProjectEternity.Core.Units
         public enum AttackUpgradesSpeeds { VerySlow, Slow, Normal, Fast };
 
         public enum AttackUpgradesCosts { Cheapest, Cheap, Normal, Expensive };
+
+        public const byte TerrainWallIndex = 0;
+        public const byte TerrainVoidIndex = 1;
+        public const byte TerrainLandIndex = 2;
+        public const byte TerrainAirIndex = 3;
+        public const byte TerrainSeaIndex = 4;
+        public const byte TerrainSpaceIndex = 99;
+        public const byte TerrainUnderwaterIndex = 6;
+        public const byte TerrainUndergroundIndex = 7;
+
+
+        public static readonly List<string> ListUnitSize;
+
+        public const string UnitSizeLLL = "LLL";
+        public const string UnitSizeLL = "LL";
+        public const string UnitSizeL = "L";
+        public const string UnitSizeM = "M";
+        public const string UnitSizeS = "S";
+        public const string UnitSizeSS = "SS";
 
         #region Variables
 

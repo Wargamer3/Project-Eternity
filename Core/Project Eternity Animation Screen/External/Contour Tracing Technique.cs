@@ -5,6 +5,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 {
     public class ContourTracingTechnique
     {
+        public enum CONTOUR_DIR
+        {
+            CW_DIR = 0,                            // Clockwise contour direction
+            CCW_DIR = 1,                            // Counter clockwise contour direction
+            UNKNOWN_DIR = 2                         // Unknown contour direction
+        }
 
         private static short OUTSIDE_EDGE = short.MinValue;
         private static short INSIDE_EDGE = short.MinValue + 1;
@@ -18,13 +24,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             public ushort width;                   // CCL map width
             public ushort height;                  // CCL map height
             public byte[][] map;                     // CCL map data
-        }
-
-        public enum CONTOUR_DIR
-        {
-            CW_DIR = 0,                            // Clockwise contour direction
-            CCW_DIR = 1,                            // Counter clockwise contour direction
-            UNKNOWN_DIR = 2                         // Unknown contour direction
         }
 
         public class Vertex2D

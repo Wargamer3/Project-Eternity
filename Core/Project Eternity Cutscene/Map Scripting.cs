@@ -218,8 +218,9 @@ namespace ProjectEternity.Core.Scripts
 
     public class MapScriptGUIHelper
     {
-        public delegate void OnSelectDelegate(object SelectedObject, bool RightClick);
         public enum ScriptLinkTypes { None, Trigger, Event };
+
+        public delegate void OnSelectDelegate(object SelectedObject, bool RightClick);
 
         public OnSelectDelegate OnSelect;
 

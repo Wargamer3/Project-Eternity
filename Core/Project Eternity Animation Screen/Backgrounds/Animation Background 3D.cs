@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 {
     public class AnimationBackground3D : AnimationBackground
     {
+        public enum WorldTypes : byte { Infinite, Limited, Looped }
+
         public interface TemporaryBackground
         {
             void Move(Vector3 Movement);
@@ -346,8 +348,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 );
             }
         }
-
-        public enum WorldTypes : byte { Infinite, Limited, Looped }
 
         public List<AnimationBackground3DBase> ListBackground;
 

@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="AssimpNet" Version="4.1.0" />
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.1.303" />
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
     <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
   </ItemGroup>
 
@@ -30,7 +30,7 @@
   -->
   <Target Name="CopyAssimpNative" AfterTargets="Build">
     <ItemGroup>
-      <_AssimpNative Include="$(NuGetPackageRoot)assimpnet\4.1.0\runtimes\win-x64\native\assimp.dll" />
+      <_AssimpNative Include="$([System.IO.Path]::Combine('$(NuGetPackageRoot)', 'assimpnet\4.1.0\runtimes\win-x64\native\assimp.dll'))" />
     </ItemGroup>
     <Copy Condition="'@(_AssimpNative)' != ''" SourceFiles="@(_AssimpNative)" DestinationFiles="@(_AssimpNative->'$(MSBuildThisFileDirectory)..\..\Project Eternity\Project Eternity\bin\$(Configuration)\External\assimp.dll')" SkipUnchangedFiles="false" />
     <Delete Files="$(OutputPath)AssimpNet.dll" TreatErrorsAsWarnings="true" />

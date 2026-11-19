@@ -12,8 +12,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 {
     public class ParticleEmitterTimeline : CoreTimeline
     {
-        private const string TimelineType = "Particle Emitter";
         public enum ParticleBlendStates { AlphaBlend, Additive };
+
+        private const string TimelineType = "Particle Emitter";
 
         public Core.ParticleSystem.ParticleSystem2D ParticleSystem;
         Matrix Projection;

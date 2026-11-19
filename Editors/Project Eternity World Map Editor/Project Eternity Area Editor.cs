@@ -13,6 +13,8 @@ namespace ProjectEternity.Editors.WorldMapEditor
 {
     public partial class ProjectEternityWorldMapEditor : ProjectEternityMapEditor
     {
+        private enum ItemSelectionChoices { Tile, BGM, UnitPosition, Cutscene };
+
         class WorldMapHelper : IMapHelper
         {
             private WorldMap ActiveMap;
@@ -324,8 +326,6 @@ namespace ProjectEternity.Editors.WorldMapEditor
                 NumberOfUnitsRequired = 0;
             }
         }
-
-        private enum ItemSelectionChoices { Tile, BGM, UnitPosition, Cutscene };
         
         public ProjectEternityWorldMapEditor()
             : base()

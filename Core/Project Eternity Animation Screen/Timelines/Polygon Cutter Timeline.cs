@@ -11,11 +11,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 {
     public class PolygonCutterTimeline : CoreTimeline
     {
-        private const string TimelineType = "Polygon";
-
         public enum PolygonCutterTypes { Move, Crop }
 
         public enum PolygonCutterSpecialEffects { None, Colorise, Blur }
+
+        private const string TimelineType = "Polygon";
 
         public class PolygonCutterKeyFrame : VisibleAnimationObjectKeyFrame
         {

@@ -8,9 +8,9 @@ namespace ProjectEternity.Core.Effects
 {
     public sealed class BarrierEffect : SkillEffect
     {
-        public static string Name = "Barrier Effect";
-
         public enum BarrierTypes { Defend = 0, Dodge = 1 };
+
+        public static string Name = "Barrier Effect";
 
         private BarrierTypes _BarrierType;
         private Operators.NumberTypes _NumberType;

@@ -19,9 +19,11 @@
     <StartProgram>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(AssemblyName).exe</StartProgram>
     <StartWorkingDirectory>$(MSBuildProjectDirectory)\bin\$(Configuration)\</StartWorkingDirectory>
   </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.1.303" />
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,6 +38,7 @@
     <ProjectReference Include="..\..\Mods\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Racing\Project Eternity Racing.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Triple Thunder Timelines\Project Eternity Triple Thunder Timelines.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity World Map\Project Eternity World Map.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Deathmatch Map AI\Project Eternity Deathmatch Map AI.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Deathmatch Map\Project Eternity Deathmatch Map.csproj" />
@@ -62,8 +65,100 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\Project EternityContent\Sorcerer Street Terrains.bin">
+      <Link>Content\Sorcerer Street Terrains.bin</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Creature Cards\**\*.pec">
+      <Link>Content\Sorcerer Street\Creature Cards\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Item Cards\**\*.pec">
+      <Link>Content\Sorcerer Street\Item Cards\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Effects\**\*.pefx">
+      <Link>Content\Sorcerer Street\Effects\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <None Include="Content\Life Sim\Combat Relations\Relations.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Project EternityContent\SFX\Sorcerer Street\**\*.wav">
+      <Link>Content\SFX\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Creature Death Sounds.json">
+      <Link>Content\Sorcerer Street\Creature Death Sounds.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Terrain Change Effects.json">
+      <Link>Content\Sorcerer Street\Terrain Change Effects.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Book Covers.json">
+      <Link>Content\Sorcerer Street\Book Covers.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Asset Names.json">
+      <Link>Content\Sorcerer Street\Asset Names.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Characters\Begins\Gantz.pec">
+      <Link>Content\Sorcerer Street\Characters\Begins\Gantz.pec</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Models\Creatures\**\*.glb">
+      <Link>Content\Sorcerer Street\Models\Creatures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Models\Characters\**\*.glb">
+      <Link>Content\Sorcerer Street\Models\Characters\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Models\Battle\*.glb">
+      <Link>Content\Sorcerer Street\Models\Battle\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Book Covers\**\*.png">
+      <Link>Content\Sorcerer Street\Book Covers\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Battle Messages\*.png">
+      <Link>Content\Sorcerer Street\Battle Messages\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+
     <None Include="Keys.ini" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Properties\launchSettings.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\Project EternityContent\Animations\Sorcerer Street\**\*.pea">
+      <Link>Content\Animations\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Spells\Saga\**\*.pes">
+      <Link>Content\Sorcerer Street\Spells\Saga\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Skill Chains\Saga\**\*.pesc">
+      <Link>Content\Sorcerer Street\Skill Chains\Saga\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Spell Cards\**\*.pec">
+      <Link>Content\Sorcerer Street\Spell Cards\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\**\*.mp3">
+      <Link>Content\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <PropertyGroup>
+    <ModelShaderCompiler Condition="'$(ModelShaderCompiler)' == ''">$(MSBuildProjectDirectory)\..\..\.tools\mgcb381\mgcb.exe</ModelShaderCompiler>
+    <ModelShaderSource>$(MSBuildProjectDirectory)\..\Project EternityContent</ModelShaderSource>
+  </PropertyGroup>
+  <Target Name="BuildDefaultModelShader" BeforeTargets="CopyFilesToOutputDirectory" Inputs="$(MSBuildProjectDirectory)\Model Shader.mgcb;$(ModelShaderSource)\Shaders\Default Shader 3D.fx;$(ModelShaderSource)\Shaders\Macros.fxh;$(ModelShaderCompiler)" Outputs="$(TargetDir)Content\Shaders\Default Shader 3D.xnb">
+    <Error Condition="!Exists('$(ModelShaderCompiler)')" Text="The default model shader requires MonoGame's content compiler. Set ModelShaderCompiler to mgcb.exe." />
+    <Exec WorkingDirectory="$(ModelShaderSource)" Command="&quot;$(ModelShaderCompiler)&quot; /@:&quot;$(MSBuildProjectDirectory)\Model Shader.mgcb&quot; /outputDir:&quot;$(TargetDir)Content&quot; /intermediateDir:&quot;$(MSBuildProjectDirectory)\obj\$(Configuration)\ModelShader&quot;" />
+  </Target>
 </Project>

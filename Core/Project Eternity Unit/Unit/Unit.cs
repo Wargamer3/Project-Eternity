@@ -17,6 +17,14 @@ namespace ProjectEternity.Core.Units
 {
     public abstract partial class Unit : ShopItem
     {
+        /// <summary>
+        /// List of Unit path refered by their Name.
+        /// </summary>
+
+        public enum AnimationTypes { EnemyNeutral, AttackPhase1, AttackPhase2, AttackPhase3, AttackMiss, EnemyHit, EnemyDodge1, EnemyDodge2, EnemyRecover, EnemyDamage };
+
+        public enum BattleDefenseChoices { Attack = 0, Defend = 1, Evade = 2, DoNothing = 3 };
+
         public struct EquipmentInformations
         {
             public Unit UnitForm;
@@ -41,14 +49,6 @@ namespace ProjectEternity.Core.Units
         public static char[] Grades;
 
         public static readonly List<char> ListRank;
-
-        /// <summary>
-        /// List of Unit path refered by their Name.
-        /// </summary>
-
-        public enum AnimationTypes { EnemyNeutral, AttackPhase1, AttackPhase2, AttackPhase3, AttackMiss, EnemyHit, EnemyDodge1, EnemyDodge2, EnemyRecover, EnemyDamage };
-
-        public enum BattleDefenseChoices { Attack = 0, Defend = 1, Evade = 2, DoNothing = 3 };
 
         #region Variables
 
