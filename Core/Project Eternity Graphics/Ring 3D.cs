@@ -19,7 +19,7 @@ namespace ProjectEternity.Core.Graphics
             ArrayFaceQuarter3 = new Vector3[8];
             ArrayFaceQuarter4 = new Vector3[8];
             float InsideSize = 0.1f;
-            
+
             //Top
             ArrayFace[0] = new Vector3(0.0f, 1.0f, 0.0f);
             ArrayFace[1] = new Vector3(InsideSize, 1.0f - InsideSize, 0.0f);
@@ -32,14 +32,11 @@ namespace ProjectEternity.Core.Graphics
             ArrayFace[6] = new Vector3(0.0f, 0.0f, 1.0f - InsideSize * 2f);
             ArrayFace[7] = new Vector3(-InsideSize, 0.0f, 1.0f - InsideSize);
 
-            Matrix RotX90 = Matrix.CreateRotationX(
-                               (float)Math.PI / 2);
+            Matrix RotX90 = Matrix.CreateRotationX((float)Math.PI / 2);
 
-            Matrix RotX180 = Matrix.CreateRotationX(
-                               (float)Math.PI);
+            Matrix RotX180 = Matrix.CreateRotationX((float)Math.PI);
 
-            Matrix RotX270 = Matrix.CreateRotationX(
-                               -(float)Math.PI / 2);
+            Matrix RotX270 = Matrix.CreateRotationX(-(float)Math.PI / 2);
 
             for (int F = ArrayFace.Length - 1; F >= 0; --F)
             {
@@ -184,9 +181,9 @@ namespace ProjectEternity.Core.Graphics
 
         public void ChangeColor(Color RingColor)
         {
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                ArrayVertex[i] = new VertexPositionColor(ArrayVertex[i].Position, RingColor);
+                ArrayVertex[V] = new VertexPositionColor(ArrayVertex[V].Position, RingColor);
             }
         }
 
@@ -212,31 +209,32 @@ namespace ProjectEternity.Core.Graphics
 
             PolygonMesh MouseCollisionBox = CreateMouseObject(MouseX, MouseY, ActiveViewport, View, Projection, World);
 
-            var Axis1 = ComputePerpendicularAxis(0, 24);
-            var Axis2 = ComputePerpendicularAxis(24, 24);
-            var Axis3 = ComputePerpendicularAxis(48, 24);
-            var Axis4 = ComputePerpendicularAxis(72, 24);
+            Vector3[] ArrayAxis1 = ComputePerpendicularAxis(0, 24);
+            Vector3[] ArrayAxis2 = ComputePerpendicularAxis(24, 24);
+            Vector3[] ArrayAxis3 = ComputePerpendicularAxis(48, 24);
+            Vector3[] ArrayAxis4 = ComputePerpendicularAxis(72, 24);
 
-            var Vertex1 = new Vector3[24];
-            var Vertex2 = new Vector3[24];
-            var Vertex3 = new Vector3[24];
-            var Vertex4 = new Vector3[24];
+            Vector3[] ArrayVertex1 = new Vector3[24];
+            Vector3[] ArrayVertex2 = new Vector3[24];
+            Vector3[] ArrayVertex3 = new Vector3[24];
+            Vector3[] ArrayVertex4 = new Vector3[24];
             for (int V = 0; V < 24; V++)
             {
-                Vertex1[V] = ArrayVertex[V].Position;
-                Vertex2[V] = ArrayVertex[V + 24].Position;
-                Vertex3[V] = ArrayVertex[V + 48].Position;
-                Vertex4[V] = ArrayVertex[V + 72].Position;
+                ArrayVertex1[V] = ArrayVertex[V].Position;
+                ArrayVertex2[V] = ArrayVertex[V + 24].Position;
+                ArrayVertex3[V] = ArrayVertex[V + 48].Position;
+                ArrayVertex4[V] = ArrayVertex[V + 72].Position;
             }
-            
-            var col1 = CollideWithQuarterRing(MouseCollisionBox, Vertex1, Axis1);
-            var col2 = CollideWithQuarterRing(MouseCollisionBox, Vertex2, Axis2);
-            var col3 = CollideWithQuarterRing(MouseCollisionBox, Vertex3, Axis3);
-            var col4 = CollideWithQuarterRing(MouseCollisionBox, Vertex4, Axis4);
+
+
+            bool col1 = CollideWithQuarterRing(MouseCollisionBox, ArrayVertex1, ArrayAxis1);
+            bool col2 = CollideWithQuarterRing(MouseCollisionBox, ArrayVertex2, ArrayAxis2);
+            bool col3 = CollideWithQuarterRing(MouseCollisionBox, ArrayVertex3, ArrayAxis3);
+            bool col4 = CollideWithQuarterRing(MouseCollisionBox, ArrayVertex4, ArrayAxis4);
 
             return col1 || col2 || col3 || col4;
         }
-        
+
         private bool CollideWithQuarterRing(PolygonMesh MouseCollision, Vector3[] CollisionVertex, Vector3[] ArrayAxis)
         {
             PolygonMesh QuarterRightCollisionBox = new PolygonMesh(CollisionVertex, ArrayAxis);
@@ -257,32 +255,44 @@ namespace ProjectEternity.Core.Graphics
                 Vector3 Vertex3;
 
                 Vector3[] ArrayAxis = new Vector3[Max / 3];
-                Vector3[] TransformedVertex = new Vector3[Max];
-                for (int V = 0; V < TransformedVertex.Length; V++)
+                Vector3[] ArrayTransformedVertex = new Vector3[Max];
+                for (int V = 0; V < ArrayTransformedVertex.Length; V++)
                 {
-                    TransformedVertex[V] = ArrayVertex[Offset + V].Position;
+                    ArrayTransformedVertex[V] = ArrayVertex[Offset + V].Position;
                 }
+
 
                 for (int V = 0; V < ArrayAxis.Length; V += 1)
                 {
-                    Vertex1 = TransformedVertex[V * 3];
+                    Vertex1 = ArrayTransformedVertex[V * 3];
 
                     if (V * 3 + 1 >= Max)
-                        Vertex2 = TransformedVertex[0];
+                    {
+                        Vertex2 = ArrayTransformedVertex[0];
+                    }
                     else
-                        Vertex2 = TransformedVertex[V * 3 + 1];
+                    {
+                        Vertex2 = ArrayTransformedVertex[V * 3 + 1];
+                    }
+
 
                     if (V * 3 + 2 >= Max)
-                        Vertex3 = TransformedVertex[V * 3 + 2 - Max];
+                    {
+                        Vertex3 = ArrayTransformedVertex[V * 3 + 2 - Max];
+                    }
                     else
-                        Vertex3 = TransformedVertex[V * 3 + 2];
+                    {
+                        Vertex3 = ArrayTransformedVertex[V * 3 + 2];
+                    }
 
-                    var side1 = Vertex2 - Vertex1;
-                    var side2 = Vertex3 - Vertex1;
+
+                    Vector3 side1 = Vertex2 - Vertex1;
+                    Vector3 side2 = Vertex3 - Vertex1;
 
                     ArrayAxis[V] = Vector3.Cross(side1, side2);
                     ArrayAxis[V].Normalize();
                 }
+
 
                 return ArrayAxis;
             }
@@ -290,21 +300,21 @@ namespace ProjectEternity.Core.Graphics
 
         private Vector3[] GetTransformedVertex(int Offset, int Max)
         {
-            Vector3[] TransformedVertex = new Vector3[Max];
-            for (int V = 0; V < TransformedVertex.Length; V++)
+            Vector3[] ArrayTransformedVertex = new Vector3[Max];
+            for (int V = 0; V < ArrayTransformedVertex.Length; V++)
             {
-                TransformedVertex[V] = Vector3.Transform(ArrayVertex[Offset + V].Position, ObjectEffect.World);
+                ArrayTransformedVertex[V] = Vector3.Transform(ArrayVertex[Offset + V].Position, ObjectEffect.World);
             }
 
-            return TransformedVertex;
+            return ArrayTransformedVertex;
         }
 
         public void SuperTransform()
         {
-            Vector3[] TransformedVertex = GetTransformedVertex(0, ArrayVertex.Length);
+            Vector3[] ArrayTransformedVertex = GetTransformedVertex(0, ArrayVertex.Length);
             for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                ArrayVertex[V].Position = TransformedVertex[V];
+                ArrayVertex[V].Position = ArrayTransformedVertex[V];
             }
 
             Scale(Vector3.One);
@@ -332,7 +342,7 @@ namespace ProjectEternity.Core.Graphics
             Vector3 Right = Vector3.Transform(Vector3.Right, RotationMatrix);
             Vector3 Up = Vector3.Transform(Vector3.Up, RotationMatrix);
 
-            Vector3[] MouseObject = new Vector3[24];
+            Vector3[] ArrayMouseObject = new Vector3[24];
 
             Vector3[] ArrayFace = new Vector3[8];
 
@@ -354,39 +364,39 @@ namespace ProjectEternity.Core.Graphics
             //BottomBottomRight
             ArrayFace[7] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) + Right * 0.1f - Up * 0.1f;
 
-            MouseObject[0] = ArrayFace[0];
-            MouseObject[1] = ArrayFace[1];
-            MouseObject[2] = ArrayFace[4];
+            ArrayMouseObject[0] = ArrayFace[0];
+            ArrayMouseObject[1] = ArrayFace[1];
+            ArrayMouseObject[2] = ArrayFace[4];
 
-            MouseObject[3] = ArrayFace[4];
-            MouseObject[4] = ArrayFace[1];
-            MouseObject[5] = ArrayFace[5];
+            ArrayMouseObject[3] = ArrayFace[4];
+            ArrayMouseObject[4] = ArrayFace[1];
+            ArrayMouseObject[5] = ArrayFace[5];
 
-            MouseObject[6] = ArrayFace[1];
-            MouseObject[7] = ArrayFace[2];
-            MouseObject[8] = ArrayFace[5];
+            ArrayMouseObject[6] = ArrayFace[1];
+            ArrayMouseObject[7] = ArrayFace[2];
+            ArrayMouseObject[8] = ArrayFace[5];
 
-            MouseObject[9] = ArrayFace[5];
-            MouseObject[10] = ArrayFace[2];
-            MouseObject[11] = ArrayFace[6];
+            ArrayMouseObject[9] = ArrayFace[5];
+            ArrayMouseObject[10] = ArrayFace[2];
+            ArrayMouseObject[11] = ArrayFace[6];
 
-            MouseObject[12] = ArrayFace[2];
-            MouseObject[13] = ArrayFace[3];
-            MouseObject[14] = ArrayFace[6];
+            ArrayMouseObject[12] = ArrayFace[2];
+            ArrayMouseObject[13] = ArrayFace[3];
+            ArrayMouseObject[14] = ArrayFace[6];
 
-            MouseObject[15] = ArrayFace[6];
-            MouseObject[16] = ArrayFace[3];
-            MouseObject[17] = ArrayFace[7];
+            ArrayMouseObject[15] = ArrayFace[6];
+            ArrayMouseObject[16] = ArrayFace[3];
+            ArrayMouseObject[17] = ArrayFace[7];
 
-            MouseObject[18] = ArrayFace[3];
-            MouseObject[19] = ArrayFace[0];
-            MouseObject[20] = ArrayFace[7];
+            ArrayMouseObject[18] = ArrayFace[3];
+            ArrayMouseObject[19] = ArrayFace[0];
+            ArrayMouseObject[20] = ArrayFace[7];
 
-            MouseObject[21] = ArrayFace[7];
-            MouseObject[22] = ArrayFace[0];
-            MouseObject[23] = ArrayFace[4];
+            ArrayMouseObject[21] = ArrayFace[7];
+            ArrayMouseObject[22] = ArrayFace[0];
+            ArrayMouseObject[23] = ArrayFace[4];
 
-            return new PolygonMesh(MouseObject, new Vector3[3] { Right, Up, Forward});
+            return new PolygonMesh(ArrayMouseObject, new Vector3[3] { Right, Up, Forward});
         }
     }
 }

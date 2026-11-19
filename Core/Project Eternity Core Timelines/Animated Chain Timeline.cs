@@ -116,10 +116,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ListCurrentChainSplinePoints = new List<Vector2>();
         }
 
-        public AnimatedChainTimeline(ContentManager Content,
-            string ChainLinkPath, Vector2 ChainLinkOrigin,
-            string ChainEndPath, Vector2 ChainEndOrigin,
-            string ChainStartPath, Vector2 ChainStartOrigin)
+        public AnimatedChainTimeline(ContentManager Content, string ChainLinkPath, Vector2 ChainLinkOrigin, string ChainEndPath, Vector2 ChainEndOrigin, string ChainStartPath,
+            Vector2 ChainStartOrigin)
             : this()
         {
             this.ChainLinkPath = ChainLinkPath;
@@ -237,27 +235,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             AnimatedChainSpawnerHelper NewSpawner = new AnimatedChainSpawnerHelper();
             if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
-                AnimatedChainTimeline NewAnimatedBitmapSpawner = new AnimatedChainTimeline(NewSpawner.ChainLinkViewer.content,
-                    NewSpawner.ChainLinkPath, new Vector2((float)NewSpawner.txtChainLinkOriginX.Value, (float)NewSpawner.txtChainLinkOriginY.Value),
-                    NewSpawner.ChainEndPath, new Vector2((float)NewSpawner.txtChainEndOriginX.Value, (float)NewSpawner.txtChainEndOriginY.Value),
-                    NewSpawner.ChainStartPath, new Vector2((float)NewSpawner.txtChainStartOriginX.Value, (float)NewSpawner.txtChainStartOriginY.Value));
+                AnimatedChainTimeline NewAnimatedBitmapSpawner = new AnimatedChainTimeline(NewSpawner.ChainLinkViewer.content, NewSpawner.ChainLinkPath, new Vector2((float)NewSpawner.txtChainLinkOriginX.Value, (float)NewSpawner.txtChainLinkOriginY.Value), NewSpawner.ChainEndPath,
+                    new Vector2((float)NewSpawner.txtChainEndOriginX.Value, (float)NewSpawner.txtChainEndOriginY.Value), NewSpawner.ChainStartPath, new Vector2((float)NewSpawner.txtChainStartOriginX.Value, (float)NewSpawner.txtChainStartOriginY.Value));
 
                 NewAnimatedBitmapSpawner.Position = new Vector2(535, 170);
                 NewAnimatedBitmapSpawner.SpawnFrame = KeyFrame;
                 NewAnimatedBitmapSpawner.DeathFrame = KeyFrame + 10;
                 NewAnimatedBitmapSpawner.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
-                NewAnimatedBitmapSpawner.Add(KeyFrame, new AnimatedChainKeyFrame(NewAnimatedBitmapSpawner.Position,
-                                                                                true, -1, 50));
+                NewAnimatedBitmapSpawner.Add(KeyFrame, new AnimatedChainKeyFrame(NewAnimatedBitmapSpawner.Position, true, -1, 50));
 
-                ReturnValue.Add(NewAnimatedBitmapSpawner);
+                ListReturnValue.Add(NewAnimatedBitmapSpawner);
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
@@ -275,6 +270,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (ChainLink != null)
             {
                 ChainLink.Update(ChainLink.FramesPerSecond * (1 / 60f));
@@ -283,6 +279,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     ChainLink.LoopAnimation();
                 }
             }
+
 
             if (ChainEnd != null)
             {
@@ -293,6 +290,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (ChainStart != null)
             {
                 ChainStart.Update(ChainStart.FramesPerSecond * (1 / 60f));
@@ -302,6 +300,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             AnimatedChainKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -310,7 +309,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = (AnimatedChainKeyFrame)ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -332,7 +334,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         for (int L = 0; L < ActiveKeyFrame.ListChainSplinePoints.Count; ++L)
                         {
                             NextActiveKeyFrame.ListChainSplinePointsMoveValue[L] = new Vector2((ActiveKeyFrame.ListChainSplinePoints[L].X - NextActiveKeyFrame.ListChainSplinePoints[L].X) / KeyFrameChange,
-                                                                   (ActiveKeyFrame.ListChainSplinePoints[L].Y - NextActiveKeyFrame.ListChainSplinePoints[L].Y) / KeyFrameChange);
+                                (ActiveKeyFrame.ListChainSplinePoints[L].Y - NextActiveKeyFrame.ListChainSplinePoints[L].Y) / KeyFrameChange);
 
                         }
                     }
@@ -351,8 +353,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 int KeyFrameX = (int)ListCurrentChainSplinePoints[C].X - 2;
                 int KeyFrameY = (int)ListCurrentChainSplinePoints[C].Y - 2;
 
-                if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 &&
-                    RealY >= KeyFrameY && RealY < KeyFrameY + 5)
+                if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 && RealY >= KeyFrameY && RealY < KeyFrameY + 5)
                 {
                     return true;
                 }
@@ -370,12 +371,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 int KeyFrameX = (int)ActiveObjectKeyFrame.ListChainSplinePoints[C].X - 2;
                 int KeyFrameY = (int)ActiveObjectKeyFrame.ListChainSplinePoints[C].Y - 2;
 
-                if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 &&
-                    RealY >= KeyFrameY && RealY < KeyFrameY + 5)
+                if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 && RealY >= KeyFrameY && RealY < KeyFrameY + 5)
                 {
-                    ActiveObjectKeyFrame.ListChainSplinePoints[C] =
-                        new Vector2(ActiveObjectKeyFrame.ListChainSplinePoints[C].X + MouseChangeX,
-                            ActiveObjectKeyFrame.ListChainSplinePoints[C].Y + MouseChangeY);
+                    ActiveObjectKeyFrame.ListChainSplinePoints[C] = new Vector2(ActiveObjectKeyFrame.ListChainSplinePoints[C].X + MouseChangeX, ActiveObjectKeyFrame.ListChainSplinePoints[C].Y + MouseChangeY);
 
                     ListCurrentChainSplinePoints[C] = ActiveObjectKeyFrame.ListChainSplinePoints[C];
                     break;
@@ -405,6 +403,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 return;
             }
 
+
             Vector2 LastPos = PositionOld;
             for (int L = 0; L < CurrentChainLengthInPixel; ++L)
             {
@@ -422,8 +421,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 double ResultY = Math.Pow(1 - t, n) * y0;
 
                 int nFac = 1;
-                for (int k = 1; k <= n; k++)
-                    nFac *= k;
+                for (int K = 1; K <= n; K++)
+                {
+                    nFac *= K;
+                }
+
 
                 for (int C = 0; C < ListCurrentChainSplinePoints.Count; C++)
                 {
@@ -432,11 +434,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int niFac = 1;
                     int iFac = 1;
 
-                    for (int k = 1; k <= n - i; k++)
-                        niFac *= k;
+                    for (int K = 1; K <= n - i; K++)
+                    {
+                        niFac *= K;
+                    }
 
-                    for (int k = 1; k <= i; k++)
-                        iFac *= k;
+
+                    for (int K = 1; K <= i; K++)
+                    {
+                        iFac *= K;
+                    }
+
 
                     int nChoosek = nFac / (niFac * iFac);
 
@@ -444,6 +452,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     ResultX += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * ListCurrentChainSplinePoints[C].X;
                     ResultY += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * ListCurrentChainSplinePoints[C].Y;
                 }
+
 
                 ResultX += Math.Pow(t, n) * x2;
                 ResultY += Math.Pow(t, n) * y2;
@@ -465,6 +474,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     ChainLink.Draw(g, DrawPosition, Color.White, ChainAngle, 0f, new Vector2(1, 1), SpriteEffects.None);
                 }
 
+
                 LastPos = DrawPosition;
             }
         }
@@ -475,22 +485,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             for (int C = 0; C < ListCurrentChainSplinePoints.Count; C++)
             {
-                g.Draw(sprPixel, new Rectangle((int)ListCurrentChainSplinePoints[C].X - 2,
-                                               (int)ListCurrentChainSplinePoints[C].Y - 2, 5, 5), Color.Red);
+                g.Draw(sprPixel, new Rectangle((int)ListCurrentChainSplinePoints[C].X - 2, (int)ListCurrentChainSplinePoints[C].Y - 2, 5, 5), Color.Red);
 
                 if (C >= 1)
                 {
-                    g.DrawLine(sprPixel, new Vector2(ListCurrentChainSplinePoints[C - 1].X,
-                                            ListCurrentChainSplinePoints[C - 1].Y),
-                                new Vector2(ListCurrentChainSplinePoints[C].X,
-                                            ListCurrentChainSplinePoints[C].Y), Color.LightGreen);
+                    g.DrawLine(sprPixel, new Vector2(ListCurrentChainSplinePoints[C - 1].X, ListCurrentChainSplinePoints[C - 1].Y), new Vector2(ListCurrentChainSplinePoints[C].X, ListCurrentChainSplinePoints[C].Y), Color.LightGreen);
                 }
                 else
                 {
-                    g.DrawLine(sprPixel, new Vector2(PositionOld.X,
-                                            PositionOld.Y),
-                                new Vector2(ListCurrentChainSplinePoints[C].X,
-                                            ListCurrentChainSplinePoints[C].Y), Color.LightGreen);
+                    g.DrawLine(sprPixel, new Vector2(PositionOld.X, PositionOld.Y), new Vector2(ListCurrentChainSplinePoints[C].X, ListCurrentChainSplinePoints[C].Y), Color.LightGreen);
                 }
             }
         }
@@ -518,7 +521,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         DescriptionAttribute(".")]
         public int NumberOfLink
         {
-            get { return ListCurrentChainSplinePoints.Count; }
+            get
+            {
+                return ListCurrentChainSplinePoints.Count;
+            }
+
             set
             {
                 foreach (AnimatedChainKeyFrame ActiveKeyFrame in DicAnimationKeyFrame.Values)
@@ -537,6 +544,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         }
                     }
                 }
+
 
                 if (value < ListCurrentChainSplinePoints.Count)
                 {

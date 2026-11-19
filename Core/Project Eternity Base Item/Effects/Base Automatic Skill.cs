@@ -12,7 +12,13 @@ namespace ProjectEternity.Core.Item
         public int CurrentLevel;
         public List<BaseSkillLevel> ListSkillLevel;
 
-        public BaseSkillLevel CurrentSkillLevel { get { return ListSkillLevel[CurrentLevel - 1]; } }
+        public BaseSkillLevel CurrentSkillLevel
+        {
+            get
+            {
+                return ListSkillLevel[CurrentLevel - 1];
+            }
+        }
 
         public BaseAutomaticSkill()
         {
@@ -34,8 +40,8 @@ namespace ProjectEternity.Core.Item
             }
         }
 
-        public BaseAutomaticSkill(string FullPath, string RelativePath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public BaseAutomaticSkill(string FullPath, string RelativePath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
             : this()
         {
             this.RelativePath = RelativePath;
@@ -51,8 +57,8 @@ namespace ProjectEternity.Core.Item
             BR.Close();
         }
 
-        public BaseAutomaticSkill(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public BaseAutomaticSkill(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             Name = "N/A";
             RelativePath = "N/A";
@@ -61,8 +67,8 @@ namespace ProjectEternity.Core.Item
             Load(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget);
         }
 
-        private void Load(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        private void Load(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             Description = BR.ReadString();
 
@@ -99,7 +105,8 @@ namespace ProjectEternity.Core.Item
             }
         }
 
-        public void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             foreach (BaseSkillLevel ActiveSkillLevel in ListSkillLevel)
             {
@@ -115,11 +122,11 @@ namespace ProjectEternity.Core.Item
                     ActiveActivation.ListEffectTargetReal.Clear();
                     foreach (List<string> ListActiveTarget in ActiveActivation.ListEffectTarget)
                     {
-                        List<AutomaticSkillTargetType> NewListEffectTargetReal = new List<AutomaticSkillTargetType>(ListActiveTarget.Count);
-                        ActiveActivation.ListEffectTargetReal.Add(NewListEffectTargetReal);
+                        List<AutomaticSkillTargetType> ListNewListEffectTargetReal = new List<AutomaticSkillTargetType>(ListActiveTarget.Count);
+                        ActiveActivation.ListEffectTargetReal.Add(ListNewListEffectTargetReal);
                         foreach (string ActiveTarget in ListActiveTarget)
                         {
-                            NewListEffectTargetReal.Add(DicAutomaticSkillTarget[ActiveTarget].Copy());
+                            ListNewListEffectTargetReal.Add(DicAutomaticSkillTarget[ActiveTarget].Copy());
                         }
                     }
 
@@ -187,7 +194,10 @@ namespace ProjectEternity.Core.Item
         {
             //No activations remaining.
             if (CurrentSkillLevel.ActivationsCount == 0)
+            {
                 return;
+            }
+
 
             BaseSkillActivation SkillActivation = null;
             for (int A = 0; A < CurrentSkillLevel.ListActivation.Count; A++)
@@ -205,10 +215,14 @@ namespace ProjectEternity.Core.Item
                         SkillActivation = CurrentSkillLevel.ListActivation[A];
                     }
 
+
                     if (CurrentSkillLevel.ActivationsCount > 0)
+                    {
                         CurrentSkillLevel.ActivationsCount--;
+                    }
                 }
             }
+
 
             if (SkillActivation != null)
             {

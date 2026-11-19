@@ -19,11 +19,16 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
         {
             VisualNovelBackground OtherBackground = obj as VisualNovelBackground;
             if (OtherBackground == null)
+            {
                 return false;
+            }
             else
             {
                 if (Name == OtherBackground.Name && Path == OtherBackground.Path)
+                {
                     return true;
+                }
+
 
                 return false;
             }

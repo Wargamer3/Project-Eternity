@@ -3,7 +3,7 @@
 namespace ProjectEternity.Core.Item
 {
     public sealed class AfterMovingRequirement : BaseSkillRequirement
-    {        
+    {
         public AfterMovingRequirement()
             : base(AfterMovingRequirementName)
         {

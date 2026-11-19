@@ -10,10 +10,16 @@ namespace ProjectEternity.Core.Skill
 {
     public abstract class ManualSkillTarget
     {
-        public static readonly Dictionary<string, ManualSkillTarget> DicDefaultTarget = new Dictionary<string, ManualSkillTarget>();//When you just need a placeholder outside of a game.
+        public static readonly Dictionary<string, ManualSkillTarget> DicDefaultTarget;//When you just need a placeholder outside of a game.
 
         public readonly string TargetType;
         public readonly bool MustBeUsedAlone;
+
+        static ManualSkillTarget()
+        {
+            DicDefaultTarget = new Dictionary<string, ManualSkillTarget>();
+        }
+
 
         protected ManualSkillTarget(string TargetType, bool MustBeUsedAlone)
         {
@@ -26,6 +32,12 @@ namespace ProjectEternity.Core.Skill
         public abstract void ActivateSkillFromMenu(ManualSkill ActiveSkill);
 
         public abstract bool CanActivateOnTarget(ManualSkill ActiveSkill);
+
+        // The target writes its forecast data through its game's parameters.
+        public virtual bool PreviewForAI(ManualSkill ActiveSkill)
+        {
+            return false;
+        }
 
         public void AddAndExecuteEffect(ManualSkill ActiveSkill, EffectHolder Effects, string LifetimeTurnValue)
         {

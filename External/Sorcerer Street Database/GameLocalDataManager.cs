@@ -247,12 +247,12 @@ namespace Database.SorcererStreet
         public static byte[] CreatePlayerInfo(byte[] Profile, byte[] Unlocks)
         {
             MemoryStream Stream = new MemoryStream();
-            BinaryWriter Writer = new BinaryWriter(Stream, Encoding.UTF8, true);
-            Writer.Write(Profile.Length);
-            Writer.Write(Profile);
-            Writer.Write(Unlocks.Length);
-            Writer.Write(Unlocks);
-            Writer.Flush();
+            BinaryWriter BW = new BinaryWriter(Stream, Encoding.UTF8, true);
+            BW.Write(Profile.Length);
+            BW.Write(Profile);
+            BW.Write(Unlocks.Length);
+            BW.Write(Unlocks);
+            BW.Flush();
             return Stream.ToArray();
         }
     }

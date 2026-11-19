@@ -23,7 +23,7 @@ namespace ProjectEternity.Core.Attacks
     [Flags]
     public enum WeaponSecondaryProperty : byte { None = 0, SwordCut = 0x1, ShootDown = 0x2, Partial = 0x4 };
 
-    public enum WeaponMAPProperties : byte {  Spread = 0, Direction = 1, Targeted = 2 };
+    public enum WeaponMAPProperties : byte { Spread = 0, Direction = 1, Targeted = 2 };
 
     public class Attack : ShopItem
     {
@@ -45,10 +45,22 @@ namespace ProjectEternity.Core.Attacks
         public sbyte Critical;// A flat bonus used in the critical hit rate formula. Crit can be improved via Pilot Abilities, Unit Abilities, and Parts.
 
         public byte _Ammo;// Certain attacks use ammo. If they hit 0, they will be unable to use that gun until resupplied. Ammo can can be improved via Pilot Abilities, Unit Abilities, and Parts.
-        public byte Ammo { get { return Parent != null ? Parent.Ammo : _Ammo; } }
+        public byte Ammo
+        {
+            get
+            {
+                return Parent != null ? Parent.Ammo : _Ammo;
+            }
+        }
         public byte AmmoConsumption;//Number of ammo to use per attack. Used mostly for secondary and charged Attacks.
         private byte _MaxAmmo;
-        public byte MaxAmmo { get { return Parent != null ? Parent.MaxAmmo : _MaxAmmo; } }
+        public byte MaxAmmo
+        {
+            get
+            {
+                return Parent != null ? Parent.MaxAmmo : _MaxAmmo;
+            }
+        }
         public byte ENCost;// Certain attacks use EN. If EN is reduced to 0, the unit will be unable to use that attack. EN costs can be can be lowered via Pilot Abilities, Unit Abilities, and Parts.
         public byte MoraleRequirement;// Most attacks require morale to use. Morale is gained by defeating the enemy, but is not lowered by using an attack.
 
@@ -63,7 +75,13 @@ namespace ProjectEternity.Core.Attacks
         public string SpecialEffects;// - Any additional information about an attack not shown above. Status attacks use this area to show
         public string Visibility;//Decide if visible in the menu
 
-        public bool CanAttack { get { return _CanAttack; } }
+        public bool CanAttack
+        {
+            get
+            {
+                return _CanAttack;
+            }
+        }
         private bool _CanAttack;//Tell if an ennemy is in range.
 
         public List<string> ListQuoteSet;
@@ -102,8 +120,8 @@ namespace ProjectEternity.Core.Attacks
             ArrayAttackAttributes = new BaseAutomaticSkill[0];
         }
 
-        public Attack(string Name, string Description, int Price, string PowerFormula, byte RangeMin, byte RangeMax, WeaponPrimaryProperty Pri, WeaponSecondaryProperty Sec,
-            sbyte Hit, sbyte Crit, byte AmmoMax, byte ENCost, byte MoraleRequirement, string Type, Dictionary<byte, byte> DicTerrainAttribute)
+        public Attack(string Name, string Description, int Price, string PowerFormula, byte RangeMin, byte RangeMax, WeaponPrimaryProperty Pri, WeaponSecondaryProperty Sec, sbyte Hit, sbyte Crit,
+            byte AmmoMax, byte ENCost, byte MoraleRequirement, string Type, Dictionary<byte, byte> DicTerrainAttribute)
             : base(Name, Description, Price)
         {
             ArrayAttackAttributes = new BaseAutomaticSkill[0];
@@ -130,8 +148,8 @@ namespace ProjectEternity.Core.Attacks
         {
         }
 
-        public Attack(string AttackPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public Attack(string AttackPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
             : base(AttackPath)
         {
             Animations = new List<AttackContext>();
@@ -148,8 +166,8 @@ namespace ProjectEternity.Core.Attacks
             BR.Close();
         }
 
-        public Attack(BinaryReader BR, ContentManager Content, string AttackPath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public Attack(BinaryReader BR, ContentManager Content, string AttackPath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
             : base(AttackPath)
         {
             Animations = new List<AttackContext>();
@@ -182,6 +200,7 @@ namespace ProjectEternity.Core.Attacks
             {
                 ALLLevel = BR.ReadByte();
             }
+
             if (this.Pri == WeaponPrimaryProperty.Dash)
             {
                 DashMaxReach = BR.ReadByte();
@@ -202,18 +221,20 @@ namespace ProjectEternity.Core.Attacks
                 KnockbackAttributes = new KnockbackAttackAttributes(BR);
             }
 
+
             this.Sec = (WeaponSecondaryProperty)BR.ReadByte();
             ReMoveLevel = BR.ReadByte();
             PostMovementLevel = BR.ReadByte();
             PostMovementAccuracyMalus = BR.ReadByte();
             PostMovementEvasionBonus = BR.ReadByte();
-            
+
             bool UseRotation = BR.ReadBoolean();
 
             if (UseRotation)
             {
                 RotationAttributes = new RotationAttackAttributes();
             }
+
 
             DestructibleTilesAttributes = new DestructibleTilesAttackAttributes(BR);
 
@@ -261,12 +282,14 @@ namespace ProjectEternity.Core.Attacks
                 SpecialEffects = BR.ReadString();
             }
 
+
             int TerrainGradeCount = BR.ReadInt32();
             DicRankByMovement = new Dictionary<byte, byte>(TerrainGradeCount);
             for (int G = 0; G < TerrainGradeCount; ++G)
             {
                 DicRankByMovement.Add(BR.ReadByte(), BR.ReadByte());
             }
+
 
             int ListSecondaryAttackCount = BR.ReadInt32();
             ListSecondaryAttack = new List<Attack>(ListSecondaryAttackCount);
@@ -277,6 +300,7 @@ namespace ProjectEternity.Core.Attacks
                 ListSecondaryAttack.Add(LoadedSecondaryAttack);
             }
 
+
             int ListChargedAttackCount = BR.ReadInt32();
             ListChargedAttack = new List<Attack>(ListChargedAttackCount);
             for (int S = 0; S < ListChargedAttackCount; ++S)
@@ -285,10 +309,12 @@ namespace ProjectEternity.Core.Attacks
                 LoadedChargedAttack.Parent = this;
                 ListChargedAttack.Add(LoadedChargedAttack);
             }
+
             if (ListChargedAttackCount > 0)
             {
                 ChargedAttackCancelLevel = BR.ReadByte();
             }
+
 
             ExplosionOption = new ExplosionOptions(BR);
 
@@ -301,13 +327,17 @@ namespace ProjectEternity.Core.Attacks
                 ArrayAttackAttributes[S] = new BaseAutomaticSkill("Content/Attacks/Attributes/" + RelativePath + ".peaa", RelativePath, DicRequirement, DicEffect, DicAutomaticSkillTarget);
             }
 
+
             ListQuoteSet = new List<string>();
             int ListQuoteSetCount = BR.ReadInt32();
             for (int R = 0; R < ListQuoteSetCount; R++)
+            {
                 ListQuoteSet.Add(BR.ReadString());
+            }
         }
 
-        public void UpdateAttack(Unit CurrentUnit, Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType, bool CanMove)
+        public void UpdateAttack(Unit CurrentUnit, Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType,
+            bool CanMove)
         {
             if (CanAttackTarget(CurrentUnit, StartPosition, UnitTeam, TargetPosition, TargetTeam, ArrayTargetMapSize, TerrainSize, TargetMovementType, CanMove))
             {
@@ -324,21 +354,30 @@ namespace ProjectEternity.Core.Attacks
             _CanAttack = false;
         }
 
-        private bool CanAttackTarget(Unit CurrentUnit, Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType, bool CanMove)
+        private bool CanAttackTarget(Unit CurrentUnit, Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[, ] ArrayTargetMapSize, Point TerrainSize,
+            byte TargetMovementType, bool CanMove)
         {
             //If the Mech have enough EN to use the weapon and the weapon have enough ammo to fire.
-            if (CurrentUnit.EN < ENCost || (Ammo <= 0 && MaxAmmo > 0)
-                || MoraleRequirement > CurrentUnit.PilotMorale)
+            if (CurrentUnit.EN < ENCost || (Ammo <= 0 && MaxAmmo > 0) || MoraleRequirement > CurrentUnit.PilotMorale)
+            {
                 return false;
+            }
 
-            if (!DicRankByMovement.ContainsKey(TargetMovementType) ||  DicRankByMovement[TargetMovementType] == '-')
+
+            if (!DicRankByMovement.ContainsKey(TargetMovementType) || DicRankByMovement[TargetMovementType] == '-')
+            {
                 return false;
+            }
+
 
             //Define the minimum and maximum value of the attack range.
             int MinDistance = RangeMinimum;
             int MaxDistance = RangeMaximum;
             if (MaxDistance > 1)
+            {
                 MaxDistance += CurrentUnit.Boosts.RangeModifier;
+            }
+
 
             //If it's a post-movement weapon or the mech can still move.
             if (CanMove || (!CanMove && IsPostMovement(CurrentUnit)))
@@ -347,6 +386,7 @@ namespace ProjectEternity.Core.Attacks
                 {
                     return true;
                 }
+
                 if (Pri == WeaponPrimaryProperty.PER)
                 {
                     return true;
@@ -357,13 +397,15 @@ namespace ProjectEternity.Core.Attacks
                     {
                         return true;
                     }
+
                     for (int X = 0; X < ArrayTargetMapSize.GetLength(0); X++)
                     {
                         for (int Y = 0; Y < ArrayTargetMapSize.GetLength(1); Y++)
                         {
                             if (ArrayTargetMapSize[X, Y])
                             {
-                                if (MAPAttributes.CanAttackTarget(StartPosition, new Vector3(TargetPosition.X + X * TerrainSize.X, TargetPosition.Y + Y * TerrainSize.Y, TargetPosition.Z), (int)Math.Max(0, MinDistance + ExplosionOption.ExplosionRadius), MaxDistance + (int)ExplosionOption.ExplosionRadius))
+                                if (MAPAttributes.CanAttackTarget(StartPosition, new Vector3(TargetPosition.X + X * TerrainSize.X, TargetPosition.Y + Y * TerrainSize.Y, TargetPosition.Z),
+                                    (int)Math.Max(0, MinDistance + ExplosionOption.ExplosionRadius), MaxDistance + (int)ExplosionOption.ExplosionRadius))
                                 {
                                     return true;
                                 }
@@ -374,7 +416,10 @@ namespace ProjectEternity.Core.Attacks
                 else
                 {
                     if (TargetTeam == UnitTeam)
+                    {
                         return false;
+                    }
+
 
                     for (int X = 0; X < ArrayTargetMapSize.GetLength(0); X++)
                     {
@@ -393,6 +438,7 @@ namespace ProjectEternity.Core.Attacks
                     }
                 }
             }
+
 
             return false;
         }

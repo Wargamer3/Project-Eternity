@@ -37,7 +37,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

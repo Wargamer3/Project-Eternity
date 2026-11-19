@@ -169,5 +169,5 @@ namespace ProjectEternity.Core.Graphics
             SelectedArrow = null;
             ResetArrowColors();
         }
-    } 
+    }
 }

@@ -27,13 +27,37 @@ namespace ProjectEternity.Core.Item
         private string SelectedItem;
         private string[] Choices;
 
-        public bool IsIdle { get { return Button.GetFrame() == 0; } }
-        public bool IsDisabled { get { return Button.GetFrame() == 1; } }
-        public bool IsHover { get { return Button.GetFrame() == 2; } }
-        public bool IsOpen { get { return Button.GetFrame() == 3; } }
+        public bool IsIdle
+        {
+            get
+            {
+                return Button.GetFrame() == 0;
+            }
+        }
+        public bool IsDisabled
+        {
+            get
+            {
+                return Button.GetFrame() == 1;
+            }
+        }
+        public bool IsHover
+        {
+            get
+            {
+                return Button.GetFrame() == 2;
+            }
+        }
+        public bool IsOpen
+        {
+            get
+            {
+                return Button.GetFrame() == 3;
+            }
+        }
 
-        public DropDownButton(Microsoft.Xna.Framework.Content.ContentManager Content, string Message, string[] Choices, string ButtonPath, Vector2 ButtonPosition, int NumberOfLines, int ImagesPerLine, float Scale,
-            OnOver OnOverDelegate, OnClick OnClickDelegate)
+        public DropDownButton(Microsoft.Xna.Framework.Content.ContentManager Content, string Message, string[] Choices, string ButtonPath, Vector2 ButtonPosition, int NumberOfLines, int ImagesPerLine,
+            float Scale, OnOver OnOverDelegate, OnClick OnClickDelegate)
         {
             this.OnOverDelegate = OnOverDelegate;
             this.OnClickDelegate = OnClickDelegate;
@@ -115,10 +139,9 @@ namespace ProjectEternity.Core.Item
                 {
                     if (MouseHelper.InputLeftButtonPressed())
                     {
-                        if (MouseHelper.MouseStateCurrent.X >= ButtonCollsionBox.X
-                            && MouseHelper.MouseStateCurrent.X <= ButtonCollsionBox.X + ButtonCollsionBox.Width
-                            && MouseHelper.MouseStateCurrent.Y >= ButtonCollsionBox.Y + ButtonCollsionBox.Height
-                            && MouseHelper.MouseStateCurrent.Y < ButtonCollsionBox.Y + ButtonCollsionBox.Height * (Choices.Length + 1))
+                        if (MouseHelper.MouseStateCurrent.X >= ButtonCollsionBox.X && MouseHelper.MouseStateCurrent.X <= ButtonCollsionBox.X + ButtonCollsionBox.Width
+                            && MouseHelper.MouseStateCurrent.Y >= ButtonCollsionBox.Y + ButtonCollsionBox.Height && MouseHelper.MouseStateCurrent.Y < ButtonCollsionBox.Y + ButtonCollsionBox.Height * (
+                            Choices.Length + 1))
                         {
                             int Index = (MouseHelper.MouseStateCurrent.Y - ButtonCollsionBox.Y - ButtonCollsionBox.Height) / ButtonCollsionBox.Height;
                             SelectedItem = Choices[Index];
@@ -214,22 +237,17 @@ namespace ProjectEternity.Core.Item
                 int DropDownStartTextY = (int)(Button.Position.Y + ButtonCollsionBox.Height + 10 * Scale);
                 int DropDownStartBoxY = (int)(DropDownStartTextY - ButtonCollsionBox.Height / 2 - 10 * Scale);
 
-                g.Draw(sprPixel, new Rectangle(ButtonCollsionBox.X,
-                    DropDownStartBoxY,
-                    ButtonCollsionBox.Width, ButtonCollsionBox.Height * Choices.Length), Color.FromNonPremultiplied(167, 170, 167, 255));
+                g.Draw(sprPixel, new Rectangle(ButtonCollsionBox.X, DropDownStartBoxY, ButtonCollsionBox.Width, ButtonCollsionBox.Height * Choices.Length), Color.FromNonPremultiplied(167, 170, 167, 255));
 
                 for (int C = 0; C < Choices.Length; ++C)
                 {
                     ArrayTextChoice[C].Draw(g, new Vector2(Button.Position.X, DropDownStartTextY + ButtonCollsionBox.Height * C));
 
-                    if (MouseHelper.MouseStateCurrent.X >= ButtonCollsionBox.X
-                        && MouseHelper.MouseStateCurrent.X <= ButtonCollsionBox.X + ButtonCollsionBox.Width
-                        && MouseHelper.MouseStateCurrent.Y >= DropDownStartBoxY + ButtonCollsionBox.Height * C
-                        && MouseHelper.MouseStateCurrent.Y < DropDownStartBoxY + ButtonCollsionBox.Height * (C + 1))
+                    if (MouseHelper.MouseStateCurrent.X >= ButtonCollsionBox.X && MouseHelper.MouseStateCurrent.X <= ButtonCollsionBox.X + ButtonCollsionBox.Width
+                        && MouseHelper.MouseStateCurrent.Y >= DropDownStartBoxY + ButtonCollsionBox.Height * C && MouseHelper.MouseStateCurrent.Y < DropDownStartBoxY + ButtonCollsionBox.Height * (
+                        C + 1))
                     {
-                        g.Draw(sprPixel, new Rectangle(ButtonCollsionBox.X + 4,
-                            DropDownStartBoxY + 4 + ButtonCollsionBox.Height * C,
-                            ButtonCollsionBox.Width - 8, ButtonCollsionBox.Height - 8), Color.FromNonPremultiplied(255, 255, 255, 127));
+                        g.Draw(sprPixel, new Rectangle(ButtonCollsionBox.X + 4, DropDownStartBoxY + 4 + ButtonCollsionBox.Height * C, ButtonCollsionBox.Width - 8, ButtonCollsionBox.Height - 8), Color.FromNonPremultiplied(255, 255, 255, 127));
                     }
                 }
 
@@ -239,9 +257,12 @@ namespace ProjectEternity.Core.Item
                 Button.Draw(g, Scale);
             }
 
+
             Text.Draw(g, new Vector2(Button.Position.X, Button.Position.Y + 10 * Scale));
             if (Icon != null)
+            {
                 Icon.Draw(g, Scale);
+            }
 
         }
     }

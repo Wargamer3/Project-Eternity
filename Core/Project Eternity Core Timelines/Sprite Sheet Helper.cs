@@ -36,7 +36,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private void btnDelete_Click(object sender, EventArgs e)
         {
             if (lvSpriteSheets.SelectedIndices.Count == 0)
+            {
                 return;
+            }
+
 
             SpriteSheetViewer.DicSpriteSheet.Remove(lvSpriteSheets.SelectedItems[0].Text);
             lvSpriteSheets.Items.RemoveAt(lvSpriteSheets.SelectedIndices[0]);
@@ -45,7 +48,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private void SpriteSheetViewer_MouseClick(object sender, MouseEventArgs e)
         {
             if (lvSpriteSheets.SelectedIndices.Count == 0)
+            {
                 return;
+            }
+
 
             foreach (Shape CurrentShape in SpriteSheetViewer.HashShape)
             {
@@ -57,8 +63,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         {
                             SpriteSheetViewer.DicActiveSpriteSheetBitmap.Clear();
                         }
-                        SpriteSheetViewer.DicActiveSpriteSheetBitmap.Add(new Tuple<int, int>(CurrentShape.X1, CurrentShape.Y1), new SpriteSheetTimeline(lvSpriteSheets.SelectedItems[0].Text, (Texture2D)lvSpriteSheets.SelectedItems[0].Tag,
-                            new Microsoft.Xna.Framework.Rectangle(CurrentShape.X1, CurrentShape.Y1, CurrentShape.Width, CurrentShape.Height)));
+
+                        SpriteSheetViewer.DicActiveSpriteSheetBitmap.Add(new Tuple<int, int>(CurrentShape.X1, CurrentShape.Y1), new SpriteSheetTimeline(lvSpriteSheets.SelectedItems[0].Text, (Texture2D)lvSpriteSheets.SelectedItems[0].Tag, new Microsoft.Xna.Framework.Rectangle(CurrentShape.X1,
+                            CurrentShape.Y1, CurrentShape.Width, CurrentShape.Height)));
                     }
                 }
             }
@@ -67,7 +74,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private void lvSpriteSheets_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (lvSpriteSheets.SelectedIndices.Count == 0)
+            {
                 return;
+            }
+
 
             SpriteSheetViewer.SpriteSheet = SpriteSheetViewer.DicSpriteSheet[lvSpriteSheets.SelectedItems[0].Text];
 
@@ -83,7 +93,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
+
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -96,6 +109,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         SpriteSheetViewer.DicSpriteSheet.Clear();
                         lvSpriteSheets.Items.Clear();
                     }
+
                     ListViewItem NewListViewItem = new ListViewItem(Name);
                     Texture2D NewTexture = SpriteSheetViewer.content.Load<Texture2D>("Animations/Sprite Sheets/" + Name);
                     NewListViewItem.Tag = NewTexture;

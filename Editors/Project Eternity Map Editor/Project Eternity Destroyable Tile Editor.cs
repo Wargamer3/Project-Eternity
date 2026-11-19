@@ -15,6 +15,8 @@ namespace ProjectEternity.Editors.TilesetEditor
 {
     public abstract partial class ProjectEternityDestroyableTileEditor : BaseEditor
     {
+        private enum ItemSelectionChoices { Tile, BattleBackgroundAnimation };
+
         public class TabContent
         {
             public TilesetPresetInformation TilesetInfo;
@@ -123,8 +125,6 @@ namespace ProjectEternity.Editors.TilesetEditor
         protected TabContent ActiveTab => ListActiveTab[tabControl1.SelectedIndex];
         int BrushIndex = 0;
         bool AllowEvent;
-
-        private enum ItemSelectionChoices { Tile, BattleBackgroundAnimation };
 
         private ItemSelectionChoices ItemSelectionChoice;
 

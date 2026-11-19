@@ -45,7 +45,10 @@
         /// </summary>
         public int Size
         {
-            get { return CharacterTexts.Length; }
+            get
+            {
+                return CharacterTexts.Length;
+            }
         }
 
         /// <summary>
@@ -53,7 +56,10 @@
         /// </summary>
         public string Text
         {
-            get { return CharacterTexts[CurrentTime]; }
+            get
+            {
+                return CharacterTexts[CurrentTime];
+            }
         }
 
         /// <summary>
@@ -61,7 +67,10 @@
         /// </summary>
         public int Background
         {
-            get { return BackgroundChoices[CurrentTime]; }
+            get
+            {
+                return BackgroundChoices[CurrentTime];
+            }
         }
 
         /// <summary>
@@ -69,7 +78,10 @@
         /// </summary>
         public int CharacterActive
         {
-            get { return CharacterChoices[CurrentTime, 2]; }
+            get
+            {
+                return CharacterChoices[CurrentTime, 2];
+            }
         }
 
         /// <summary>
@@ -77,7 +89,10 @@
         /// </summary>
         public int Character1Index
         {
-            get { return CharacterChoices[CurrentTime, 0] - 1; }
+            get
+            {
+                return CharacterChoices[CurrentTime, 0] - 1;
+            }
         }
 
         /// <summary>
@@ -85,7 +100,10 @@
         /// </summary>
         public int Character2Index
         {
-            get { return CharacterChoices[CurrentTime, 1] - 1; }
+            get
+            {
+                return CharacterChoices[CurrentTime, 1] - 1;
+            }
         }
     };
 }

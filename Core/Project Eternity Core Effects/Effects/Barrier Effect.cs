@@ -58,15 +58,23 @@ namespace ProjectEternity.Core.Effects
 
             int BarrierEffectEffectiveAttacksCount = BR.ReadInt32();
             for (int A = BarrierEffectEffectiveAttacksCount - 1; A >= 0; --A)
+            {
                 ListEffectiveAttack.Add(BR.ReadString());
+            }
+
 
             int BarrierEffectBreakingAttacksCount = BR.ReadInt32();
             for (int A = BarrierEffectBreakingAttacksCount - 1; A >= 0; --A)
+            {
                 ListBreakingAttack.Add(BR.ReadString());
+            }
+
 
             int BarrierEffectBreakingSkillsCount = BR.ReadInt32();
             for (int A = BarrierEffectBreakingSkillsCount - 1; A >= 0; --A)
+            {
                 ListBreakingSkill.Add(BR.ReadString());
+            }
         }
 
         protected override void Save(BinaryWriter BW)
@@ -79,15 +87,23 @@ namespace ProjectEternity.Core.Effects
 
             BW.Write(ListEffectiveAttack.Count);
             for (int A = 0; A < ListEffectiveAttack.Count; A++)
+            {
                 BW.Write(ListEffectiveAttack[A]);
+            }
+
 
             BW.Write(ListBreakingAttack.Count);
             for (int A = 0; A < ListBreakingAttack.Count; A++)
+            {
                 BW.Write(ListBreakingAttack[A]);
+            }
+
 
             BW.Write(ListBreakingSkill.Count);
             for (int A = 0; A < ListBreakingSkill.Count; A++)
+            {
                 BW.Write(ListBreakingSkill[A]);
+            }
         }
 
         protected override string DoExecuteEffect()
@@ -125,16 +141,25 @@ namespace ProjectEternity.Core.Effects
             NewEffect._BreakingDamage = _BreakingDamage;
 
             NewEffect.ListEffectiveAttack = new List<string>(ListEffectiveAttack.Count);
-            for (int i = ListEffectiveAttack.Count - 1; i >= 0; --i)
-                NewEffect.ListEffectiveAttack.Add(ListEffectiveAttack[i]);
+            for (int E = ListEffectiveAttack.Count - 1; E >= 0; --E)
+            {
+                NewEffect.ListEffectiveAttack.Add(ListEffectiveAttack[E]);
+            }
+
 
             NewEffect.ListBreakingAttack = new List<string>(ListBreakingAttack.Count);
-            for (int i = ListBreakingAttack.Count - 1; i >= 0; --i)
-                NewEffect.ListBreakingAttack.Add(ListBreakingAttack[i]);
+            for (int B = ListBreakingAttack.Count - 1; B >= 0; --B)
+            {
+                NewEffect.ListBreakingAttack.Add(ListBreakingAttack[B]);
+            }
+
 
             NewEffect.ListBreakingSkill = new List<string>(ListBreakingSkill.Count);
-            for (int i = ListBreakingSkill.Count - 1; i >= 0; --i)
-                NewEffect.ListBreakingSkill.Add(ListBreakingSkill[i]);
+            for (int B = ListBreakingSkill.Count - 1; B >= 0; --B)
+            {
+                NewEffect.ListBreakingSkill.Add(ListBreakingSkill[B]);
+            }
+
 
             return NewEffect;
         }
@@ -150,16 +175,24 @@ namespace ProjectEternity.Core.Effects
             _BreakingDamage = NewEffect._BreakingDamage;
 
             ListEffectiveAttack = new List<string>(NewEffect.ListEffectiveAttack.Count);
-            for (int i = NewEffect.ListEffectiveAttack.Count - 1; i >= 0; --i)
-                ListEffectiveAttack.Add(NewEffect.ListEffectiveAttack[i]);
+            for (int E = NewEffect.ListEffectiveAttack.Count - 1; E >= 0; --E)
+            {
+                ListEffectiveAttack.Add(NewEffect.ListEffectiveAttack[E]);
+            }
+
 
             ListBreakingAttack = new List<string>(NewEffect.ListBreakingAttack.Count);
-            for (int i = NewEffect.ListBreakingAttack.Count - 1; i >= 0; --i)
-                ListBreakingAttack.Add(NewEffect.ListBreakingAttack[i]);
+            for (int B = NewEffect.ListBreakingAttack.Count - 1; B >= 0; --B)
+            {
+                ListBreakingAttack.Add(NewEffect.ListBreakingAttack[B]);
+            }
+
 
             ListBreakingSkill = new List<string>(NewEffect.ListBreakingSkill.Count);
-            for (int i = NewEffect.ListBreakingSkill.Count - 1; i >= 0; --i)
-                ListBreakingSkill.Add(NewEffect.ListBreakingSkill[i]);
+            for (int B = NewEffect.ListBreakingSkill.Count - 1; B >= 0; --B)
+            {
+                ListBreakingSkill.Add(NewEffect.ListBreakingSkill[B]);
+            }
         }
 
         #region Properties
@@ -168,76 +201,126 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public BarrierTypes BarrierType
         {
-            get { return _BarrierType; }
-            set { _BarrierType = value; }
+            get
+            {
+                return _BarrierType;
+            }
+
+            set
+            {
+                _BarrierType = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public string ENCost
         {
-            get { return _ENCost; }
-            set { _ENCost = value; }
+            get
+            {
+                return _ENCost;
+            }
+
+            set
+            {
+                _ENCost = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public Operators.NumberTypes NumberType
         {
-            get { return _NumberType; }
-            set { _NumberType = value; }
+            get
+            {
+                return _NumberType;
+            }
+
+            set
+            {
+                _NumberType = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public string DamageReduction
         {
-            get { return _DamageReduction; }
-            set { _DamageReduction = value; }
+            get
+            {
+                return _DamageReduction;
+            }
+
+            set
+            {
+                _DamageReduction = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public string BreakingDamage
         {
-            get { return _BreakingDamage; }
-            set { _BreakingDamage = value; }
+            get
+            {
+                return _BreakingDamage;
+            }
+
+            set
+            {
+                _BreakingDamage = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute("."),
-        Editor(@"System.Windows.Forms.Design.StringCollectionEditor," +
-        "System.Design, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
-        typeof(System.Drawing.Design.UITypeEditor)),
+        Editor(@"System.Windows.Forms.Design.StringCollectionEditor," + "System.Design, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a", typeof(System.Drawing.Design.UITypeEditor)),
         TypeConverter(typeof(CsvConverter))]
         public List<string> EffectiveAttacks
         {
-            get { return ListEffectiveAttack; }
-            set { ListEffectiveAttack = value; }
+            get
+            {
+                return ListEffectiveAttack;
+            }
+
+            set
+            {
+                ListEffectiveAttack = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute("."),
-        Editor(@"System.Windows.Forms.Design.StringCollectionEditor," +
-        "System.Design, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
-        typeof(System.Drawing.Design.UITypeEditor)),
+        Editor(@"System.Windows.Forms.Design.StringCollectionEditor," + "System.Design, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a", typeof(System.Drawing.Design.UITypeEditor)),
         TypeConverter(typeof(CsvConverter))]
         public List<string> BreakingAttacks
         {
-            get { return ListBreakingAttack; }
-            set { ListBreakingAttack = value; }
+            get
+            {
+                return ListBreakingAttack;
+            }
+
+            set
+            {
+                ListBreakingAttack = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute("."),
-        Editor(@"System.Windows.Forms.Design.StringCollectionEditor," +
-        "System.Design, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
-        typeof(System.Drawing.Design.UITypeEditor)),
+        Editor(@"System.Windows.Forms.Design.StringCollectionEditor," + "System.Design, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a", typeof(System.Drawing.Design.UITypeEditor)),
         TypeConverter(typeof(CsvConverter))]
         public List<string> BreakingSkills
         {
-            get { return ListBreakingSkill; }
-            set { ListBreakingSkill = value; }
+            get
+            {
+                return ListBreakingSkill;
+            }
+
+            set
+            {
+                ListBreakingSkill = value;
+            }
         }
 
         #endregion

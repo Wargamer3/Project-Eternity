@@ -179,6 +179,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     DicGroupEvent.Add(Key, NewGroup);
                 }
 
+
                 int DicTimelineEventCount = BR.ReadInt32();
                 DicTimelineEvent = new Dictionary<int, List<Timeline>>(DicTimelineEventCount);
                 for (int T = 0; T < DicTimelineEventCount; T++)
@@ -190,11 +191,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         Timeline ActiveEvent = Timeline.Load(BR, Content, this, DicTimeline);
 
                         if (!DicTimelineEvent.ContainsKey(ActiveEvent.SpawnFrame))
+                        {
                             DicTimelineEvent.Add(ActiveEvent.SpawnFrame, new List<Timeline>());
+                        }
+
 
                         DicTimelineEvent[ActiveEvent.SpawnFrame].Add(ActiveEvent);
                     }
                 }
+
                 int ChildrenCount = BR.ReadInt32();
                 for (int L = 0; L < ChildrenCount; L++)
                 {
@@ -218,6 +223,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     BW.Write(ActiveEvent.Value.Name);
                     BW.Write(ActiveEvent.Value.GroupIndex);
                 }
+
                 //Save Events.
                 BW.Write(DicTimelineEvent.Count);
                 foreach (KeyValuePair<int, List<Timeline>> ActiveEvent in DicTimelineEvent)
@@ -229,15 +235,21 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
+
                 BW.Write(ListChildren.Count);
                 for (int L = 0; L < ListChildren.Count; L++)
+                {
                     ListChildren[L].SaveLayer(BW);
+                }
             }
 
             public void AddTimelineEvent(int KeyFrame, Timeline TimelineEventToAdd)
             {
                 if (!DicTimelineEvent.ContainsKey(KeyFrame))
+                {
                     DicTimelineEvent.Add(KeyFrame, new List<Timeline>());
+                }
+
 
                 DicTimelineEvent[KeyFrame].Add(TimelineEventToAdd);
             }
@@ -247,7 +259,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 bool RemoveValue = DicTimelineEvent[KeyFrame].Remove(TimelineEventToRemove);
                 //If there is no Spawner in the current Key Frame, remove it from the Dictionary.
                 if (DicTimelineEvent[KeyFrame].Count == 0)
+                {
                     DicTimelineEvent.Remove(KeyFrame);
+                }
+
 
                 return RemoveValue;
             }
@@ -259,12 +274,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     for (int E = 0; E < ActiveEvent.Value.Count; E++)
                     {
                         if (ActiveEvent.Value[E].DeathFrame > EndFrame)
+                        {
                             EndFrame = ActiveEvent.Value[E].DeathFrame;
+                        }
                     }
                 }
 
+
                 for (int L = 0; L < ListChildren.Count; L++)
+                {
                     ListChildren[L].GetEndFrame(ref EndFrame);
+                }
             }
 
             public void ResetAnimationLayer()
@@ -332,6 +352,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 renderTarget = Other.renderTarget;
 
                 _LayerBlendState = Other._LayerBlendState;
+                _LayerSamplerStates = Other._LayerSamplerStates;
+                SamplerState = Other.SamplerState;
                 _Alpha = Other._Alpha;
                 ShowChildren = Other.ShowChildren;
                 IsSelected = Other.IsSelected;
@@ -355,6 +377,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
+
                 //Update Visible items.
                 for (int A = 0; A < ListVisibleObject.Count; A++)
                 {
@@ -364,8 +387,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ListVisibleObject.RemoveAt(A--);
                         continue;
                     }
+
                     ListVisibleObject[A].UpdateAnimationObject(KeyFrame);
                 }
+
                 //Update Markers.
                 for (int M = 0; M < ListActiveMarker.Count; M++)
                 {
@@ -375,8 +400,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ListActiveMarker.RemoveAt(M--);
                         continue;
                     }
+
                     ListActiveMarker[M].UpdateAnimationObject(KeyFrame);
                 }
+
                 //Update Polygon Cutters.
                 for (int P = 0; P < ListPolygonCutter.Count; P++)
                 {
@@ -386,11 +413,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ListPolygonCutter.RemoveAt(P--);
                         continue;
                     }
+
                     ListPolygonCutter[P].UpdateAnimationObject(KeyFrame);
                 }
 
+
                 for (int L = 0; L < ListChildren.Count; L++)
+                {
                     ListChildren[L].UpdateKeyFrame(KeyFrame);
+                }
             }
 
             private void UpdateSamplerState()
@@ -400,18 +431,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     case LayerSamplerStates.AnisotropicClamp:
                         SamplerState = SamplerState.AnisotropicClamp;
                         break;
+
                     case LayerSamplerStates.AnisotropicWrap:
                         SamplerState = SamplerState.AnisotropicWrap;
                         break;
+
                     case LayerSamplerStates.LinearClamp:
                         SamplerState = SamplerState.LinearClamp;
                         break;
+
                     case LayerSamplerStates.LinearWrap:
                         SamplerState = SamplerState.LinearWrap;
                         break;
+
                     case LayerSamplerStates.PointClamp:
                         SamplerState = SamplerState.PointClamp;
                         break;
+
                     case LayerSamplerStates.PointWrap:
                         SamplerState = SamplerState.PointWrap;
                         break;
@@ -536,6 +572,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 GameEngineLayer NewGameEngineLayer = new GameEngineLayer();
 
                 NewGameEngineLayer.UpdateFrom(this);
+                NewGameEngineLayer.AnimationOrigin = (AnimationOriginTimeline)NewGameEngineLayer.DicTimelineEvent[0][3];
 
                 return NewGameEngineLayer;
             }
@@ -601,34 +638,48 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public Matrix TransformationMatrix2D;
         public Matrix TransformationMatrix3D;
 
-        public static readonly BlendState NegativeBlendState = new BlendState()
+        public static readonly BlendState NegativeBlendState;
+        public static DepthStencilState AlwaysStencilState;
+
+        public static DepthStencilState EqualStencilState;
+
+        public AnimationOriginTimeline AnimationOrigin
         {
-            ColorSourceBlend = Blend.Zero,
-            ColorDestinationBlend = Blend.InverseSourceAlpha,
+            get
+            {
+                return ListAnimationLayer.EngineLayer.AnimationOrigin;
+            }
+        }
 
-            AlphaSourceBlend = Blend.Zero,
-            AlphaDestinationBlend = Blend.InverseSourceAlpha
-        };
-        public static DepthStencilState AlwaysStencilState = new DepthStencilState()
+        static AnimationClass()
         {
+            NegativeBlendState = new BlendState()
+            {
+                ColorSourceBlend = Blend.Zero,
+                ColorDestinationBlend = Blend.InverseSourceAlpha,
 
-            StencilEnable = true,
-            StencilFunction = CompareFunction.Always,
-            StencilPass = StencilOperation.Replace,
-            ReferenceStencil = 1,
-            DepthBufferEnable = false,
-        };
+                AlphaSourceBlend = Blend.Zero,
+                AlphaDestinationBlend = Blend.InverseSourceAlpha
+            };
+            AlwaysStencilState = new DepthStencilState()
+            {
 
-        public static DepthStencilState EqualStencilState = new DepthStencilState()
-        {
-            StencilEnable = true,
-            StencilFunction = CompareFunction.Equal,
-            StencilPass = StencilOperation.Keep,
-            ReferenceStencil = 1,
-            DepthBufferEnable = false,
-        };
+                StencilEnable = true,
+                StencilFunction = CompareFunction.Always,
+                StencilPass = StencilOperation.Replace,
+                ReferenceStencil = 1,
+                DepthBufferEnable = false,
+            };
+            EqualStencilState = new DepthStencilState()
+            {
+                StencilEnable = true,
+                StencilFunction = CompareFunction.Equal,
+                StencilPass = StencilOperation.Keep,
+                ReferenceStencil = 1,
+                DepthBufferEnable = false,
+            };
+        }
 
-        public AnimationOriginTimeline AnimationOrigin { get { return ListAnimationLayer.EngineLayer.AnimationOrigin; } }
 
         protected AnimationClass()
             : base()
@@ -696,7 +747,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             FileStream FS = new FileStream("Content/Animations/" + AnimationPath + ".pea", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS);
-            
+
             LoopStart = BR.ReadInt32();
             LoopEnd = BR.ReadInt32();
 
@@ -724,10 +775,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Dictionary<string, Timeline> DicTimelineByType = new Dictionary<string, Timeline>();
 
-            string[] Files = Directory.GetFiles("Timelines", "*.dll");
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Timelines", "*.dll");
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
@@ -747,10 +798,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Dictionary<string, Timeline> DicTimelineByType = new Dictionary<string, Timeline>();
 
-            string[] Files = Directory.GetFiles("Timelines/" + RootPath, "*.dll");
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Timelines/" + RootPath, "*.dll");
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
@@ -770,10 +821,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Dictionary<string, Timeline> DicTimelineByType = new Dictionary<string, Timeline>();
 
-            string[] Files = Directory.GetFiles("Timelines", "*.dll", SearchOption.AllDirectories);
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Timelines", "*.dll", SearchOption.AllDirectories);
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
@@ -791,6 +842,72 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public virtual void Init()
         {
+        }
+
+        public override void Unload()
+        {
+            if (ListAnimationLayer != null)
+            {
+                for (int L = 0; L < ListAnimationLayer.Count; L++)
+                {
+                    ReleaseLayerResources(ListAnimationLayer[L]);
+                }
+            }
+
+            base.Unload();
+        }
+
+        private static void ReleaseLayerResources(AnimationLayer Layer)
+        {
+            foreach (List<Timeline> ListEvents in Layer.DicTimelineEvent.Values)
+            {
+                foreach (Timeline Track in ListEvents)
+                {
+                    Track.ReleaseResources();
+                }
+            }
+
+            foreach (AnimationLayer Child in Layer.ListChildren)
+            {
+                ReleaseLayerResources(Child);
+            }
+        }
+
+        public void DrawSceneTimelines(CustomSpriteBatch g, AnimationLayer Layer, bool IsInEditMode, Matrix Transform)
+        {
+            foreach (VisibleTimeline Track in Layer.ListVisibleObject)
+            {
+                if (Track.HasSceneRendering)
+                {
+                    if (Layer.LayerBlendState == AnimationLayer.LayerBlendStates.Merge)
+                    {
+                        throw new NotSupportedException("3D scenes require an Add or Substract layer, not a stencil Merge layer.");
+                    }
+
+                    Track.Draw3D(g, IsInEditMode, Transform, TransformationMatrix3D);
+                }
+            }
+        }
+
+        private void DrawNestedSceneTimelines(CustomSpriteBatch g, AnimationLayer Layer, Matrix Transform)
+        {
+            foreach (MarkerTimeline Marker in Layer.ListActiveMarker)
+            {
+                for (int L = 0; L < Marker.AnimationMarker.ListAnimationLayer.BasicLayerCount; L++)
+                {
+                    DrawNestedSceneLayer(g, Marker.AnimationMarker.ListAnimationLayer[L], Transform);
+                }
+            }
+        }
+
+        private void DrawNestedSceneLayer(CustomSpriteBatch g, AnimationLayer Layer, Matrix Transform)
+        {
+            DrawSceneTimelines(g, Layer, false, Transform);
+            DrawNestedSceneTimelines(g, Layer, Transform);
+            foreach (AnimationLayer Child in Layer.ListChildren)
+            {
+                DrawNestedSceneLayer(g, Child, Transform);
+            }
         }
 
         protected void InitRessources()
@@ -818,6 +935,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             sprTopLeftEvasion = Other.sprTopLeftEvasion;
 
             ListAnimationLayer = Other.ListAnimationLayer.Copy();
+            for (int L = 0; L < ListAnimationLayer.Count; L++)
+            {
+                BindLayerOwner(ListAnimationLayer[L]);
+            }
+
             AnimationPath = Other.AnimationPath;
             ScreenWidth = Other.ScreenWidth;
             ScreenHeight = Other.ScreenHeight;
@@ -826,13 +948,25 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             PolygonEffect = Other.PolygonEffect;
         }
 
+        private void BindLayerOwner(AnimationLayer Layer)
+        {
+            Layer.Owner = this;
+            foreach (AnimationLayer Child in Layer.ListChildren)
+            {
+                BindLayerOwner(Child);
+            }
+        }
+
         public void UpdateKeyFrame(int KeyFrame)
         {
             //Update engine first to update the Animation Origin first.
             ListAnimationLayer.EngineLayer.UpdateKeyFrame(KeyFrame);
 
             for (int L = 0; L < ListAnimationLayer.BasicLayerCount; L++)
+            {
                 ListAnimationLayer[L].UpdateKeyFrame(KeyFrame);
+            }
+
 
             //Update SFX.
             for (int S = 0; S < ListActiveSFX.Count; S++)
@@ -924,10 +1058,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public override void Update(GameTime gameTime)
         {
             if (ActiveAnimationBackground != null)
+            {
                 ActiveAnimationBackground.Update(gameTime);
+            }
+
 
             if (ActiveAnimationForeground != null)
+            {
                 ActiveAnimationForeground.Update(gameTime);
+            }
+
 
             UpdateKeyFrame(ActiveKeyFrame);
             ActiveKeyFrame++;
@@ -983,14 +1123,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             if (BeginDraw)
             {
+                RasterizerState SpriteRasterizer;
+                if ((g.Scale * TransformationMatrix2D).Determinant() < 0)
+                {
+                    SpriteRasterizer = RasterizerState.CullClockwise;
+                }
+                else
+                {
+                    SpriteRasterizer = RasterizerState.CullCounterClockwise;
+                }
                 //TODO: Don't use Begin to use the transformationMatrix as it force the rendering making it impossible to properly use the drawing depth.
                 if (ActiveLayer.LayerBlendState == AnimationLayer.LayerBlendStates.Add)
                 {
-                    g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, ActiveLayer.SamplerState, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, TransformationMatrix2D);
+                    g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, ActiveLayer.SamplerState, DepthStencilState.None, SpriteRasterizer, null, TransformationMatrix2D);
                 }
                 else if (ActiveLayer.LayerBlendState == AnimationLayer.LayerBlendStates.Substract)
                 {
-                    g.Begin(SpriteSortMode.BackToFront, NegativeBlendState, ActiveLayer.SamplerState, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, TransformationMatrix2D);
+                    g.Begin(SpriteSortMode.BackToFront, NegativeBlendState, ActiveLayer.SamplerState, DepthStencilState.None, SpriteRasterizer, null, TransformationMatrix2D);
                 }
                 else
                 {
@@ -1006,11 +1155,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             for (int A = 0; A < ActiveLayer.ListVisibleObject.Count; A++)
             {
                 ActiveLayer.ListVisibleObject[A].Draw(g, false);
-                ActiveLayer.ListVisibleObject[A].Draw3D(g, false, TransformationMatrix2D, TransformationMatrix3D);
+                if (!ActiveLayer.ListVisibleObject[A].HasSceneRendering)
+                {
+                    ActiveLayer.ListVisibleObject[A].Draw3D(g, false, TransformationMatrix2D, TransformationMatrix3D);
+                }
             }
+
 
             if (DrawNestedMarkers)
             {
@@ -1018,12 +1172,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 {
                     AnimationClass ActiveMarkerAnimation = ActiveLayer.ListActiveMarker[M].AnimationMarker;
 
-                    for (int i = 0; i < ActiveMarkerAnimation.ListAnimationLayer.BasicLayerCount; i++)
+                    for (int A = 0; A < ActiveMarkerAnimation.ListAnimationLayer.BasicLayerCount; A++)
                     {
-                        DrawLayer(g, ActiveMarkerAnimation.ListAnimationLayer[i], DrawNestedMarkers, DrawMarkerRenderTarget, null, false);
+                        DrawLayer(g, ActiveMarkerAnimation.ListAnimationLayer[A], DrawNestedMarkers, DrawMarkerRenderTarget, null, false);
                     }
                 }
             }
+
 
             if (DrawMarkerRenderTarget)
             {
@@ -1036,26 +1191,40 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     {
                         SpriteEffects ActiveEffect = SpriteEffects.None;
                         if (ActiveLayer.ListActiveMarker[M].ScaleFactor.X < 0)
+                        {
                             ActiveEffect = SpriteEffects.FlipHorizontally;
+                        }
+
                         if (ActiveLayer.ListActiveMarker[M].ScaleFactor.Y < 0)
+                        {
                             ActiveEffect |= SpriteEffects.FlipVertically;
+                        }
+
 
                         int OriginX = (int)ActiveMarkerOrigin.Position.X;
                         if ((ActiveEffect & SpriteEffects.FlipHorizontally) == SpriteEffects.FlipHorizontally)
+                        {
                             OriginX = ScreenWidth - (int)ActiveMarkerOrigin.Position.X;
+                        }
 
-                        g.Draw(ActiveMarkerAnimation.ListAnimationLayer[ActiveMarkerAnimation.ListAnimationLayer.BasicLayerCount - L - 1].renderTarget,
-                            new Vector2(ActiveLayer.ListActiveMarker[M].Position.X, ActiveLayer.ListActiveMarker[M].Position.Y), null, Color.White, 0,
-                            new Vector2(OriginX, ActiveMarkerOrigin.Position.Y),
-                            new Vector2(Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.X), Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.Y)), ActiveEffect, ActiveLayer.ListActiveMarker[M].DrawingDepth);
+
+                        g.Draw(ActiveMarkerAnimation.ListAnimationLayer[ActiveMarkerAnimation.ListAnimationLayer.BasicLayerCount - L - 1].renderTarget, new Vector2(ActiveLayer.ListActiveMarker[M].Position.X, ActiveLayer.ListActiveMarker[M].Position.Y), null, Color.White, 0, new Vector2(OriginX,
+                            ActiveMarkerOrigin.Position.Y), new Vector2(Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.X), Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.Y)), ActiveEffect, ActiveLayer.ListActiveMarker[M].DrawingDepth);
                     }
                 }
             }
 
+
             if (BeginDraw)
             {
                 g.End();
+                DrawSceneTimelines(g, ActiveLayer, false, g.Scale * TransformationMatrix2D);
+                if (DrawNestedMarkers)
+                {
+                    DrawNestedSceneTimelines(g, ActiveLayer, g.Scale * TransformationMatrix2D);
+                }
             }
+
 
             for (int L = 0; L < ActiveLayer.ListChildren.Count; L++)
             {

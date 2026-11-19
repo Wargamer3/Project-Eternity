@@ -21,16 +21,18 @@ namespace ProjectEternity.Core.Item
 
                 BW.Write(ListActiveEffect.Value.Count);
                 for (int E = 0; E < ListActiveEffect.Value.Count; ++E)
+                {
                     ListActiveEffect.Value[E].QuickSave(BW);
+                }
             }
         }
 
-        public void QuickLoad(BinaryReader BR, FormulaParser ActiveParser, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public void QuickLoad(BinaryReader BR, FormulaParser ActiveParser, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             int DicActivePilotEffectCount = BR.ReadInt32();
             DicActiveEffectsBySkillName = new Dictionary<string, List<BaseEffect>>(DicActivePilotEffectCount);
-            for (int i = 0; i < DicActivePilotEffectCount; ++i)
+            for (int I = 0; I < DicActivePilotEffectCount; ++I)
             {
                 string Key = BR.ReadString();
 
@@ -53,7 +55,7 @@ namespace ProjectEternity.Core.Item
         public void AddAndExecuteEffect(BaseEffect ActiveEffect, string ActiveSkillName, string NewLifetimeType = "")
         {
             ActiveEffect = ActiveEffect.Copy();
-            
+
             if (CanAddEffect(ActiveEffect, ActiveSkillName))
             {
                 if (NewLifetimeType != string.Empty)
@@ -94,21 +96,27 @@ namespace ProjectEternity.Core.Item
         {
             //Add the SkillEffect to the DicActiveEffect to activate them later.
             if (!DicActiveEffectsBySkillName.ContainsKey(ActiveSkillName))
+            {
                 DicActiveEffectsBySkillName.Add(ActiveSkillName, new List<BaseEffect>());
+            }
+
 
             int EffectCount = 0;
 
-            for (int i = DicActiveEffectsBySkillName[ActiveSkillName].Count - 1; i >= 0; --i)
+            for (int I = DicActiveEffectsBySkillName[ActiveSkillName].Count - 1; I >= 0; --I)
             {
-                if (DicActiveEffectsBySkillName[ActiveSkillName][i].Equals(ActiveSkillEffect))
+                if (DicActiveEffectsBySkillName[ActiveSkillName][I].Equals(ActiveSkillEffect))
+                {
                     ++EffectCount;
+                }
             }
 
-            if ((ActiveSkillEffect.IsStacking && EffectCount >= ActiveSkillEffect.MaximumStack && ActiveSkillEffect.MaximumStack >= 0)
-                || (!ActiveSkillEffect.IsStacking && EffectCount > 0))
+
+            if ((ActiveSkillEffect.IsStacking && EffectCount >= ActiveSkillEffect.MaximumStack && ActiveSkillEffect.MaximumStack >= 0) || (!ActiveSkillEffect.IsStacking && EffectCount > 0))
             {
                 return false;
             }
+
 
             return true;
         }
@@ -118,12 +126,15 @@ namespace ProjectEternity.Core.Item
             foreach (KeyValuePair<string, List<BaseEffect>> ActiveListEffect in DicActiveEffectsBySkillName)
             {
                 if (ListIgnoreSkill != null && ListIgnoreSkill.Contains(ActiveListEffect.Key))
+                {
                     continue;
+                }
+
 
                 for (int E = ActiveListEffect.Value.Count - 1; E >= 0; --E)
                 {
                     BaseEffect ActiveEffect = ActiveListEffect.Value[E];
-                    
+
                     ActiveEffect.ReactivateEffect();
                 }
             }
@@ -169,9 +180,13 @@ namespace ProjectEternity.Core.Item
         {
             List<BaseEffect> ListActiveEffect;
             if (DicActiveEffectsBySkillName.TryGetValue(SkillName, out ListActiveEffect))
+            {
                 return ListActiveEffect;
+            }
             else
+            {
                 return new List<BaseEffect>();
+            }
         }
 
         public Dictionary<string, List<BaseEffect>> GetEffects()

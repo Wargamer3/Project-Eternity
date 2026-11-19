@@ -8,12 +8,18 @@ namespace ProjectEternity.Core.Item
 {
     public abstract class BaseSkillRequirement
     {
-        public static readonly Dictionary<string, BaseSkillRequirement> DicDefaultRequirement = new Dictionary<string, BaseSkillRequirement>();//When you just need a placeholder outside of a game.
+        public static readonly Dictionary<string, BaseSkillRequirement> DicDefaultRequirement;//When you just need a placeholder outside of a game.
 
         public static string OnCreatedRequirementName = "On Created";
         public static string AfterMovingRequirementName = "After Moving";
 
         public readonly string SkillRequirementName;
+
+        static BaseSkillRequirement()
+        {
+            DicDefaultRequirement = new Dictionary<string, BaseSkillRequirement>();
+        }
+
 
         public BaseSkillRequirement(string SkillRequirementName)
         {

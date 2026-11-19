@@ -55,7 +55,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         private void lstCharacters_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             AllowEvents = false;
             if (lstCharacters.SelectedIndex >= 0)
@@ -86,6 +88,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                 gbRequirement.Enabled = false;
                 txtRelationshipBonus.Text = "";
             }
+
             AllowEvents = true;
         }
 
@@ -112,22 +115,23 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         private void txtRelationshipLevel_ValueChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             //Copy requirement to the new selected level.
-            ListRelationshipSkill[lstCharacters.SelectedIndex].ListSkillLevel[(int)txtRelationshipLevel.Value - 1].ListActivation[0].ListRequirement[0] 
-                = ListRelationshipSkill[lstCharacters.SelectedIndex].CurrentSkillLevel.ListActivation[0].ListRequirement[0];
-
+            ListRelationshipSkill[lstCharacters.SelectedIndex].ListSkillLevel[(int)txtRelationshipLevel.Value - 1].ListActivation[0].ListRequirement[0] = ListRelationshipSkill[lstCharacters.SelectedIndex].CurrentSkillLevel.ListActivation[0].ListRequirement[0];
             ListRelationshipSkill[lstCharacters.SelectedIndex].CurrentLevel = (int)txtRelationshipLevel.Value;
         }
 
         private void cboRequirementType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             BaseSkillRequirement NewSkillRequirement = ((BaseSkillRequirement)cboRequirementType.SelectedItem).Copy();
-
             ListRelationshipSkill[lstCharacters.SelectedIndex].CurrentSkillLevel.ListActivation[0].ListRequirement[0] = NewSkillRequirement;
             pgRequirement.SelectedObject = NewSkillRequirement;
         }
@@ -135,7 +139,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -144,7 +150,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                 {
                     case ItemSelectionChoices.Bonus:
                         if (Items[I] == null)
+                        {
                             txtRelationshipBonus.Text = "None";
+                        }
                         else
                         {
                             AllowEvents = false;
@@ -152,7 +160,6 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                             BaseAutomaticSkill NewRelationshipSkill = new BaseAutomaticSkill("Content/Deathmatch/Characters/Relationships/" + Name + ".pecr", Name, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget);
                             NewRelationshipSkill.CurrentSkillLevel.ListActivation[0].ListRequirement.Add(BaseSkillRequirement.DicDefaultRequirement["Relationship Requirement"].Copy());
                             ListRelationshipSkill[lstCharacters.SelectedIndex] = NewRelationshipSkill;
-
                             gbRequirement.Enabled = true;
                             txtRelationshipBonus.Text = Name;
                             txtRelationshipLevel.Enabled = true;
@@ -162,6 +169,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                             pgRequirement.SelectedObject = ListRelationshipSkill[lstCharacters.SelectedIndex].CurrentSkillLevel.ListActivation[0].ListRequirement[0];
                             AllowEvents = true;
                         }
+
                         break;
                 }
             }

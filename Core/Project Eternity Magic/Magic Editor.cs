@@ -45,9 +45,9 @@ namespace ProjectEternity.Core.Magic
         {
             sprMagicCircle = Content.Load<Texture2D>("Triple Thunder/Magic Ring");
 
-            for (int i = ListMagicElement.Count - 1; i >= 0; --i)
+            for (int M = ListMagicElement.Count - 1; M >= 0; --M)
             {
-                MagicElement ActiveMagicElement = ListMagicElement[i];
+                MagicElement ActiveMagicElement = ListMagicElement[M];
                 InitMagicElement(ActiveMagicElement);
             }
         }
@@ -55,7 +55,7 @@ namespace ProjectEternity.Core.Magic
         public void InitMagicElement(MagicElement ActiveMagicElement)
         {
             ActiveMagicElement.InitGraphics(Content);
-            
+
             foreach (MagicElement FollowingMagicElement in ActiveMagicElement.ListLinkedMagicElement)
             {
                 InitMagicElement(FollowingMagicElement);
@@ -69,9 +69,7 @@ namespace ProjectEternity.Core.Magic
 
             Point Center = new Point(-CameraOffset.X - Constants.Width / 2, -CameraOffset.Y - Constants.Height / 2);
 
-            Transform = Matrix.CreateTranslation(-Center.X, -Center.Y, 0)
-                                                * Matrix.CreateScale(ZoomLevel) *
-                                                Matrix.CreateTranslation(CameraOffset.X, CameraOffset.Y, 0);
+            Transform = Matrix.CreateTranslation(-Center.X, -Center.Y, 0) * Matrix.CreateScale(ZoomLevel) * Matrix.CreateTranslation(CameraOffset.X, CameraOffset.Y, 0);
 
             if (ListActionMenuChoice.HasMainPanel)
             {
@@ -101,7 +99,10 @@ namespace ProjectEternity.Core.Magic
                     foreach (MagicElement OtherElement in ListMagicElement)
                     {
                         if (OtherElement == ActiveElement)
+                        {
                             continue;
+                        }
+
 
                         if (OtherElement.ListLinkedMagicElement.Contains(ActiveElement))
                         {
@@ -109,6 +110,7 @@ namespace ProjectEternity.Core.Magic
                             break;
                         }
                     }
+
 
                     if (IsRoot)
                     {
@@ -128,11 +130,12 @@ namespace ProjectEternity.Core.Magic
                     {
                         ListActionMenuChoice.RemoveAllActionPanels();
                     }
+
                     if (!ListActionMenuChoice.HasMainPanel)
                     {
                         ListActionMenuChoice.AddToPanelListAndSelect(new MagicElementSelectionPanel(this));
                     }
-                    else if(ListActionMenuChoice.HasMainPanel && ListActionMenuChoice.Last() is MagicElementSelectionPanel)
+                    else if (ListActionMenuChoice.HasMainPanel && ListActionMenuChoice.Last() is MagicElementSelectionPanel)
                     {
                         ListActionMenuChoice.RemoveAllActionPanels();
                     }
@@ -149,10 +152,12 @@ namespace ProjectEternity.Core.Magic
                         return;
                     }
 
+
                     if (ListActionMenuChoice.HasMainPanel && ListActionMenuChoice.Last() is MagicAttributesEditonPanel)
                     {
                         ListActionMenuChoice.RemoveAllActionPanels();
                     }
+
 
                     foreach (MagicElement ActiveMagicElement in ListMagicElement)
                     {
@@ -181,10 +186,12 @@ namespace ProjectEternity.Core.Magic
                     {
                         ActiveMagicElement.ListLinkedMagicElement.Remove(MagicElementSelected);
                         if (ActiveMagicElement == MagicElementSelected)
+                        {
                             continue;
+                        }
 
-                        double DistanceBetweenMagicElement = Math.Sqrt(Math.Pow(MagicElementSelected.Position.X - ActiveMagicElement.Position.X, 2)
-                                                                        + Math.Pow(MagicElementSelected.Position.Y - ActiveMagicElement.Position.Y, 2));
+
+                        double DistanceBetweenMagicElement = Math.Sqrt(Math.Pow(MagicElementSelected.Position.X - ActiveMagicElement.Position.X, 2) + Math.Pow(MagicElementSelected.Position.Y - ActiveMagicElement.Position.Y, 2));
 
                         float TotalRadius = MagicElementSelected.Radius + ActiveMagicElement.Radius;
 
@@ -196,14 +203,17 @@ namespace ProjectEternity.Core.Magic
                         }
                     }
 
+
                     //Recompute all Magic links
                     foreach (MagicElement ActiveMagicElement in ListMagicElement)
                     {
                         if (ActiveMagicElement == MagicElementSelected)
+                        {
                             continue;
+                        }
 
-                        double DistanceBetweenMagicElement = Math.Sqrt(Math.Pow(MagicElementSelected.Position.X - ActiveMagicElement.Position.X, 2)
-                                                                        + Math.Pow(MagicElementSelected.Position.Y - ActiveMagicElement.Position.Y, 2));
+
+                        double DistanceBetweenMagicElement = Math.Sqrt(Math.Pow(MagicElementSelected.Position.X - ActiveMagicElement.Position.X, 2) + Math.Pow(MagicElementSelected.Position.Y - ActiveMagicElement.Position.Y, 2));
 
                         float TotalRadius = MagicElementSelected.Radius + ActiveMagicElement.Radius;
 
@@ -232,11 +242,9 @@ namespace ProjectEternity.Core.Magic
             TextHelper.DrawText(g, "Name: Test Magic", new Vector2(5, 5), Color.White);
             TextHelper.DrawTextRightAligned(g, "Total cost: " + 15, new Vector2(435, 5), Color.White);
             DrawBox(g, new Vector2(Constants.Width - 400, 0), 200, 30, Color.Black);
-            TextHelper.DrawTextMiddleAligned(g, "Preview Spell",
-                new Vector2(Constants.Width - 300, 5), Color.White);
+            TextHelper.DrawTextMiddleAligned(g, "Preview Spell", new Vector2(Constants.Width - 300, 5), Color.White);
             DrawBox(g, new Vector2(Constants.Width - 200, 0), 200, 30, Color.Black);
-            TextHelper.DrawTextMiddleAligned(g, "Add Magic Element",
-                new Vector2(Constants.Width - 100, 5), Color.White);
+            TextHelper.DrawTextMiddleAligned(g, "Add Magic Element", new Vector2(Constants.Width - 100, 5), Color.White);
 
             g.End();
 
@@ -248,34 +256,16 @@ namespace ProjectEternity.Core.Magic
                 {
                     if (ActiveMagicElement.ListLinkedMagicElement.Count > 0)
                     {
-                        g.Draw(sprMagicCircle, new Rectangle((int)ActiveMagicElement.Position.X,
-                                                            (int)ActiveMagicElement.Position.Y,
-                                                            (int)ActiveMagicElement.Radius * 2,
-                                                            (int)ActiveMagicElement.Radius * 2), null,
-                                                            Color.Blue,
-                                                            0f,
-                                                            new Vector2(sprMagicCircle.Width * 0.5f), SpriteEffects.None, 1);
+                        g.Draw(sprMagicCircle, new Rectangle((int)ActiveMagicElement.Position.X, (int)ActiveMagicElement.Position.Y, (int)ActiveMagicElement.Radius * 2, (int)ActiveMagicElement.Radius * 2), null, Color.Blue, 0f, new Vector2(sprMagicCircle.Width * 0.5f), SpriteEffects.None, 1);
                     }
                     else
                     {
-                        g.Draw(sprMagicCircle, new Rectangle((int)ActiveMagicElement.Position.X,
-                                                            (int)ActiveMagicElement.Position.Y,
-                                                            (int)ActiveMagicElement.Radius * 2,
-                                                            (int)ActiveMagicElement.Radius * 2), null,
-                                                            Color.White,
-                                                            0f,
-                                                            new Vector2(sprMagicCircle.Width * 0.5f), SpriteEffects.None, 1);
+                        g.Draw(sprMagicCircle, new Rectangle((int)ActiveMagicElement.Position.X, (int)ActiveMagicElement.Position.Y, (int)ActiveMagicElement.Radius * 2, (int)ActiveMagicElement.Radius * 2), null, Color.White, 0f, new Vector2(sprMagicCircle.Width * 0.5f), SpriteEffects.None, 1);
                     }
                 }
                 else
                 {
-                    g.Draw(sprMagicCircle, new Rectangle((int)ActiveMagicElement.Position.X,
-                                                        (int)ActiveMagicElement.Position.Y,
-                                                        (int)ActiveMagicElement.Radius * 2,
-                                                        (int)ActiveMagicElement.Radius * 2), null,
-                                                        Color.Red,
-                                                        0f,
-                                                        new Vector2(sprMagicCircle.Width * 0.5f), SpriteEffects.None, 1);
+                    g.Draw(sprMagicCircle, new Rectangle((int)ActiveMagicElement.Position.X, (int)ActiveMagicElement.Position.Y, (int)ActiveMagicElement.Radius * 2, (int)ActiveMagicElement.Radius * 2), null, Color.Red, 0f, new Vector2(sprMagicCircle.Width * 0.5f), SpriteEffects.None, 1);
                 }
 
                 foreach (MagicElement FollowingMagicElement in ActiveMagicElement.ListLinkedMagicElement)
@@ -290,9 +280,7 @@ namespace ProjectEternity.Core.Magic
                 }
 
 
-                TextHelper.DrawTextMiddleAligned(g, ActiveMagicElement.Name,
-                    new Vector2(ActiveMagicElement.Position.X,
-                                ActiveMagicElement.Position.Y - 10), Color.White);
+                TextHelper.DrawTextMiddleAligned(g, ActiveMagicElement.Name, new Vector2(ActiveMagicElement.Position.X, ActiveMagicElement.Position.Y - 10), Color.White);
             }
 
             g.End();

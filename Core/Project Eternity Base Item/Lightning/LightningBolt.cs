@@ -16,19 +16,7 @@ namespace ProjectEternity.Core.LightningSystem
         private DynamicVertexBuffer VertexBuffer;
         private IndexBuffer IndexBuffer;
 
-        private BlendState LightningBlendState = new BlendState()
-        {
-            AlphaBlendFunction = BlendFunction.Max,
-            AlphaSourceBlend = Blend.One,
-            AlphaDestinationBlend = Blend.One,
-
-            ColorBlendFunction = BlendFunction.Max,
-            ColorSourceBlend = Blend.One,
-            ColorDestinationBlend = Blend.One,
-
-            BlendFactor = Color.White,
-            ColorWriteChannels = ColorWriteChannels.All
-        };
+        private BlendState LightningBlendState;
 
         public Vector3 StartPosition;
         public Vector3 Destination;
@@ -39,21 +27,52 @@ namespace ProjectEternity.Core.LightningSystem
         private Effect lightningDrawEffect;
         private PostProcessGlow postProcessGlow;
 
-        private Random rand = new Random();
+        private Random rand;
         public LightningDescriptor Descriptor;
         public List<LightingSection> ListLightningSection;
         double millisecondsSinceLastAnimation=0;
 
         public float ForkArmLength
         {
-            get { return Descriptor.ForkLengthPercentage * Vector3.Distance(StartPosition, Destination); }
+            get
+            {
+                return Descriptor.ForkLengthPercentage * Vector3.Distance(StartPosition, Destination);
+            }
         }
 
         public LightningBolt()
         {
+            LightningBlendState = new BlendState()
+            {
+                AlphaBlendFunction = BlendFunction.Max,
+                AlphaSourceBlend = Blend.One,
+                AlphaDestinationBlend = Blend.One,
+
+                ColorBlendFunction = BlendFunction.Max,
+                ColorSourceBlend = Blend.One,
+                ColorDestinationBlend = Blend.One,
+
+                BlendFactor = Color.White,
+                ColorWriteChannels = ColorWriteChannels.All
+            };
+            rand = new Random();
         }
         public LightningBolt(Vector3 StartPosition, Vector3 Destination)
         {
+            LightningBlendState = new BlendState()
+            {
+                AlphaBlendFunction = BlendFunction.Max,
+                AlphaSourceBlend = Blend.One,
+                AlphaDestinationBlend = Blend.One,
+
+                ColorBlendFunction = BlendFunction.Max,
+                ColorSourceBlend = Blend.One,
+                ColorDestinationBlend = Blend.One,
+
+                BlendFactor = Color.White,
+                ColorWriteChannels = ColorWriteChannels.All
+            };
+            rand = new Random();
             this.StartPosition = StartPosition;
             this.Destination = Destination;
         }
@@ -64,28 +83,27 @@ namespace ProjectEternity.Core.LightningSystem
             this.ListLightningSection = this.Descriptor.ListTopology;
 
             ArrayVertex = new LightningVertex[MaxParticles * 4];
-            for (int i = 0; i < MaxParticles; i++)
+            for (int I = 0; I < MaxParticles; I++)
             {
-                ArrayVertex[i * 4] = new LightningVertex(new Vector2(0, 0));
-                ArrayVertex[i * 4 + 1] = new LightningVertex(new Vector2(1, 0));
-                ArrayVertex[i * 4 + 2] = new LightningVertex(new Vector2(1, 1));
-                ArrayVertex[i * 4 + 3] = new LightningVertex(new Vector2(0, 1));
+                ArrayVertex[I * 4] = new LightningVertex(new Vector2(0, 0));
+                ArrayVertex[I * 4 + 1] = new LightningVertex(new Vector2(1, 0));
+                ArrayVertex[I * 4 + 2] = new LightningVertex(new Vector2(1, 1));
+                ArrayVertex[I * 4 + 3] = new LightningVertex(new Vector2(0, 1));
             }
 
-            VertexBuffer = new DynamicVertexBuffer(GraphicsDevice, LightningVertex.VertexDeclaration,
-                                                   MaxParticles * 4, BufferUsage.WriteOnly);
+            VertexBuffer = new DynamicVertexBuffer(GraphicsDevice, LightningVertex.VertexDeclaration, MaxParticles * 4, BufferUsage.WriteOnly);
 
             ArrayIndex = new int[MaxParticles * 6];
 
-            for (int i = 0; i < MaxParticles; i++)
+            for (int I = 0; I < MaxParticles; I++)
             {
-                ArrayIndex[i * 6 + 0] = (ushort)(i * 4 + 0);
-                ArrayIndex[i * 6 + 1] = (ushort)(i * 4 + 1);
-                ArrayIndex[i * 6 + 2] = (ushort)(i * 4 + 2);
+                ArrayIndex[I * 6 + 0] = (ushort)(I * 4 + 0);
+                ArrayIndex[I * 6 + 1] = (ushort)(I * 4 + 1);
+                ArrayIndex[I * 6 + 2] = (ushort)(I * 4 + 2);
 
-                ArrayIndex[i * 6 + 3] = (ushort)(i * 4 + 0);
-                ArrayIndex[i * 6 + 4] = (ushort)(i * 4 + 2);
-                ArrayIndex[i * 6 + 5] = (ushort)(i * 4 + 3);
+                ArrayIndex[I * 6 + 3] = (ushort)(I * 4 + 0);
+                ArrayIndex[I * 6 + 4] = (ushort)(I * 4 + 2);
+                ArrayIndex[I * 6 + 5] = (ushort)(I * 4 + 3);
             }
 
             IndexBuffer = new IndexBuffer(GraphicsDevice, typeof(int), ArrayIndex.Length, BufferUsage.WriteOnly);
@@ -122,9 +140,13 @@ namespace ProjectEternity.Core.LightningSystem
         private float ComputeWidth(int WidthLevel)
         {
             if (Descriptor.IsWidthDecreasing)
+            {
                 return Descriptor.BaseWidth / WidthLevel;
+            }
             else
+            {
                 return Descriptor.BaseWidth;
+            }
         }
 
         public void SetLinePosition(Vector3 StartPosition, Vector3 Destination, Vector3 LeftVector, int WidthLevel)
@@ -202,9 +224,7 @@ namespace ProjectEternity.Core.LightningSystem
             device.Indices = IndexBuffer;
 
             lightningDrawEffect.CurrentTechnique.Passes[0].Apply();
-            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                0, UsableParticles * 4,
-                0, UsableParticles * 2);
+            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, UsableParticles * 4, 0, UsableParticles * 2);
 
             device.SetRenderTarget(null);
 
@@ -212,6 +232,34 @@ namespace ProjectEternity.Core.LightningSystem
             {
                 postProcessGlow.ApplyEffect(g, LightningTexture, LightningTexture, Descriptor.GlowIntensity);
             }
+        }
+
+        public void DrawInPlace(GraphicsDevice device)
+        {
+            if (device == null || lightningDrawEffect == null || UsableParticles <= 0)
+            {
+                return;
+            }
+
+            BlendState Blend = device.BlendState;
+            DepthStencilState Depth = device.DepthStencilState;
+            RasterizerState Raster = device.RasterizerState;
+            device.BlendState = LightningBlendState;
+            device.DepthStencilState = DepthStencilState.DepthRead;
+            device.RasterizerState = RasterizerState.CullNone;
+            if (VertexBuffer.IsContentLost)
+            {
+                VertexBuffer.SetData(ArrayVertex);
+            }
+
+            VertexBuffer.SetData(ArrayVertex);
+            device.SetVertexBuffer(VertexBuffer);
+            device.Indices = IndexBuffer;
+            lightningDrawEffect.CurrentTechnique.Passes[0].Apply();
+            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, UsableParticles * 4, 0, UsableParticles * 2);
+            device.BlendState = Blend;
+            device.DepthStencilState = Depth;
+            device.RasterizerState = Raster;
         }
 
         public void Draw(CustomSpriteBatch g)

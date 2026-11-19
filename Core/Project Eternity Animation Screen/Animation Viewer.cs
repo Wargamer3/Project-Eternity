@@ -43,7 +43,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public bool ShowNextPositions;
         private SelectionChoices SelectionChoice;
 
-        private int ActiveKeyFrame { get { return ActiveAnimation.ActiveKeyFrame; } set { ActiveAnimation.ActiveKeyFrame = value; } }
+        private int ActiveKeyFrame
+        {
+            get
+            {
+                return ActiveAnimation.ActiveKeyFrame;
+            }
+
+            set
+            {
+                ActiveAnimation.ActiveKeyFrame = value;
+            }
+        }
 
         #region Cursors
 
@@ -66,8 +77,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public float Zoom;
         public Microsoft.Xna.Framework.Matrix MouseTransformationMatrix;
 
-        private MouseEventArgs MouseEventOriginal = new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0);
-        private MouseEventArgs MouseEventOld = new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0);
+        private MouseEventArgs MouseEventOriginal;
+        private MouseEventArgs MouseEventOld;
 
         public delegate void TimelineChangedHandler();
 
@@ -87,6 +98,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public AnimationViewerControl()
         {
+            MouseEventOriginal = new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0);
+            MouseEventOld = new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0);
             InitializeComponent();
         }
 
@@ -135,7 +148,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ListOldAnimation = new List<AnimationClassEditor>();
 
             // Hook the idle event to constantly redraw our animation.
-            Application.Idle += delegate { Invalidate(); };
+            Application.Idle += delegate
+            {
+                Invalidate();
+            };
 
             Microsoft.Xna.Framework.Input.Mouse.WindowHandle = this.Handle;
 
@@ -177,7 +193,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             List<VisibleTimeline> ListNewItem = SelectedTimeline.CreateNewEditorItem(ActiveAnimation, ActiveLayer, ActiveKeyFrame, MouseToAnimationCoords(MouseEventOld.Location));
 
-            foreach (var NewItem in ListNewItem)
+            foreach (VisibleTimeline NewItem in ListNewItem)
             {
                 OnTimelineSelected(NewItem);
                 ActiveAnimation.ListTimelineEvent.Add(NewItem);
@@ -185,6 +201,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveLayer.AddTimelineEvent(ActiveKeyFrame, NewItem);
                 ActiveLayer.ListVisibleObject.Add(NewItem);
             }
+
 
             OnTimelineSelectionChanged();
             OnTimelineChanged();
@@ -201,8 +218,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 if (ActiveTimeline is PolygonCutterTimeline)
                 {
-                    PolygonCutterHelper NewSpawner = new PolygonCutterHelper(ActiveLayer.renderTarget,
-                        ((PolygonCutterTimeline)ActiveTimeline).ListPolygon, false);
+                    PolygonCutterHelper NewSpawner = new PolygonCutterHelper(ActiveLayer.renderTarget, ((PolygonCutterTimeline)ActiveTimeline).ListPolygon, false);
 
                     if (NewSpawner.ShowDialog() == DialogResult.OK)
                     {
@@ -219,8 +235,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 if (ActiveTimeline is PolygonCutterTimeline)
                 {
-                    PolygonCutterHelper NewSpawner = new PolygonCutterHelper(ActiveLayer.renderTarget,
-                    ((PolygonCutterTimeline)ActiveTimeline).ListPolygon, true);
+                    PolygonCutterHelper NewSpawner = new PolygonCutterHelper(ActiveLayer.renderTarget, ((PolygonCutterTimeline)ActiveTimeline).ListPolygon, true);
 
                     if (NewSpawner.ShowDialog() == DialogResult.OK)
                     {
@@ -247,13 +262,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 SelectionChoice = SelectionChoices.Camera;
             }
 
+
             if (ActiveLayer.IsLocked)
+            {
                 return;
+            }
+
 
             Point Real = MouseToAnimationCoords(e.Location);
 
-            #region Left Click
-
+        #region Left Click
             if (e.Button == MouseButtons.Left)
             {
                 if (Control.ModifierKeys != Keys.Shift && ActiveAnimation.MultipleSelectionRectangle.Width > 0)
@@ -265,22 +283,25 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     {
                         OldRotatingAngle = Math.Atan2(Real.Y - OriginY, Real.X - OriginX);
                         if (OldRotatingAngle < 0)
+                        {
                             OldRotatingAngle += Math.PI * 2;
+                        }
+
                         OriginalRotatingAngle = OldRotatingAngle;
                     }
                     else if (BitmapAction == BitmapActions.ScaleAll || BitmapAction == BitmapActions.ScaleX || BitmapAction == BitmapActions.ScaleY)
                     {
-                        OriginalScaleVector = new Microsoft.Xna.Framework.Vector2(Real.X - ActiveAnimation.MultipleSelectionRectangle.X - ActiveAnimation.MultipleSelectionOrigin.X,
-                                                                                  Real.Y - ActiveAnimation.MultipleSelectionRectangle.Y - ActiveAnimation.MultipleSelectionOrigin.Y);
+                        OriginalScaleVector = new Microsoft.Xna.Framework.Vector2(Real.X - ActiveAnimation.MultipleSelectionRectangle.X - ActiveAnimation.MultipleSelectionOrigin.X, Real.Y - ActiveAnimation.MultipleSelectionRectangle.Y - ActiveAnimation.MultipleSelectionOrigin.Y);
                         OriginalScaleVector.Normalize();
                         OriginScalePosition = new Point(Real.X, Real.Y);
                     }
                 }
 
+
                 if (BitmapAction == BitmapActions.None || (BitmapAction == BitmapActions.Move && ActiveAnimation.ListSelectedObjects.Count == 1 && Control.ModifierKeys == Keys.Control))
                 {
-                    #region Check for Extras
 
+        #region Check for Extras
                     for (int A = 0; A < ActiveLayer.ListVisibleObject.Count; A++)
                     {
                         if (ActiveAnimation.ListSelectedObjects.Contains(ActiveLayer.ListVisibleObject[A]))
@@ -291,6 +312,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             }
                         }
                     }
+
 
                     for (int A = 0; A < ActiveLayer.ListPolygonCutter.Count; A++)
                     {
@@ -303,8 +325,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         }
                     }
 
-                    #endregion
 
+        #endregion
                     if (BitmapAction == BitmapActions.None)
                     {
                         ActiveAnimation.MultipleSelectionRectangle = Microsoft.Xna.Framework.Rectangle.Empty;
@@ -314,12 +336,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             SelectItems(Real.X, Real.Y);
                         }
 
+
                         int BitmapsSelectedCount = ActiveAnimation.ListSelectedObjects.Count;
 
                         if (BitmapsSelectedCount > 0)
                         {
                             if (BitmapsSelectedCount == 1 && BitmapAction == BitmapActions.None)
+                            {
                                 BitmapAction = BitmapActions.Move;
+                            }
+
 
                             OnTimelineChanged();
                         }
@@ -327,16 +353,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
-            #endregion
-
-            #region Right Click
-
+        #endregion
+        #region Right Click
             else if (e.Button == MouseButtons.Right)
             {
                 ActiveAnimation.ListSelectedObjects.Clear();
 
                 if (ActiveLayer == ActiveAnimation.ListAnimationLayer.EngineLayer)
+                {
                     return;
+                }
+
 
                 tsmEditOrigin.Visible = false;
 
@@ -352,6 +379,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         tsmEditOrigin.Visible = true;
                     }
                 }
+
                 for (int P = 0; P < ActiveLayer.ListPolygonCutter.Count; P++)
                 {
                     if (ActiveLayer.ListPolygonCutter[P].CanSelect(Real.X, Real.Y))
@@ -363,11 +391,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
+
                 cmsAnimationViewerOptions.Show(this, PointToClient(Cursor.Position));
             }
 
-            #endregion
 
+        #endregion
             Draw();
 
             MouseEventOriginal = e;
@@ -378,17 +407,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             base.OnMouseMove(e);
             if (ActiveLayer.IsLocked)
+            {
                 return;
+            }
+
 
             if (AxisLock == AxisLocks.X)
+            {
                 e = new MouseEventArgs(e.Button, e.Clicks, MouseEventOld.X, e.Y, e.Delta);
+            }
             else if (AxisLock == AxisLocks.Y)
+            {
                 e = new MouseEventArgs(e.Button, e.Clicks, e.X, MouseEventOld.Y, e.Delta);
+            }
+
 
             Point Real = MouseToAnimationCoords(e.Location);
 
-            #region Mouse Left
-
+        #region Mouse Left
             if (e.Button == MouseButtons.Left)
             {
                 if (SelectionChoice == SelectionChoices.Camera)
@@ -408,21 +444,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     {
                         if (BitmapAction == BitmapActions.Origin)
                         {
-                            ActiveAnimation.MultipleSelectionOrigin = new Microsoft.Xna.Framework.Point(
-                                ActiveAnimation.MultipleSelectionOrigin.X + e.X - MouseEventOld.X,
-                                ActiveAnimation.MultipleSelectionOrigin.Y + e.Y - MouseEventOld.Y);
+                            ActiveAnimation.MultipleSelectionOrigin = new Microsoft.Xna.Framework.Point(ActiveAnimation.MultipleSelectionOrigin.X + e.X - MouseEventOld.X, ActiveAnimation.MultipleSelectionOrigin.Y + e.Y - MouseEventOld.Y);
                         }
                         else
                         {
-                            #region MultipleSelectionRectangle actions
 
+        #region MultipleSelectionRectangle actions
                             if (BitmapAction == BitmapActions.Rotate)
                             {
                                 int OriginX = ActiveAnimation.MultipleSelectionRectangle.X + ActiveAnimation.MultipleSelectionOrigin.X;
                                 int OriginY = ActiveAnimation.MultipleSelectionRectangle.Y + ActiveAnimation.MultipleSelectionOrigin.Y;
                                 PositiveAngle = Angle = Math.Atan2(Real.Y - OriginY, Real.X - OriginX);
                                 if (Angle < 0)
+                                {
                                     PositiveAngle += Math.PI * 2;
+                                }
+
                                 AngleChange = PositiveAngle - OldRotatingAngle;
                             }
                             else if (BitmapAction == BitmapActions.Move)
@@ -432,11 +469,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             }
                             else if (BitmapAction == BitmapActions.ScaleX || BitmapAction == BitmapActions.ScaleY || BitmapAction == BitmapActions.ScaleAll)
                             {
-                                Microsoft.Xna.Framework.Vector2 MouseVector = new Microsoft.Xna.Framework.Vector2(Real.X,
-                                                                                                                  Real.Y);
+                                Microsoft.Xna.Framework.Vector2 MouseVector = new Microsoft.Xna.Framework.Vector2(Real.X, Real.Y);
 
-                                Microsoft.Xna.Framework.Vector2 OriginVector = new Microsoft.Xna.Framework.Vector2(ActiveAnimation.MultipleSelectionRectangle.X + ActiveAnimation.MultipleSelectionOrigin.X,
-                                                                                                                   ActiveAnimation.MultipleSelectionRectangle.Y + ActiveAnimation.MultipleSelectionOrigin.Y);
+                                Microsoft.Xna.Framework.Vector2 OriginVector = new Microsoft.Xna.Framework.Vector2(ActiveAnimation.MultipleSelectionRectangle.X + ActiveAnimation.MultipleSelectionOrigin.X, ActiveAnimation.MultipleSelectionRectangle.Y + ActiveAnimation.MultipleSelectionOrigin.Y);
 
                                 Microsoft.Xna.Framework.Vector2 OriginalScaleResult = new Microsoft.Xna.Framework.Vector2(OriginScalePosition.X, OriginScalePosition.Y) * OriginalScaleVector;
                                 Microsoft.Xna.Framework.Vector2 OriginResult = OriginVector * OriginalScaleVector;
@@ -451,8 +486,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                 ScaleChange = Distance / DistanceScaleOrigin;
                             }
 
-                            #endregion
 
+        #endregion
                             if (BitmapAction == BitmapActions.Extra)
                             {
                                 Real = MouseToAnimationCoords(MouseEventOld.Location);
@@ -477,6 +512,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                         ActiveTimeline.OnUpdatePosition(new Microsoft.Xna.Framework.Vector2(e.X - MouseEventOld.X, e.Y - MouseEventOld.Y));
                                     }
                                 }
+
                                 OldRotatingAngle = PositiveAngle;
                             }
                         }
@@ -484,10 +520,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
-            #endregion
-
-            #region Mouse None
-
+        #endregion
+        #region Mouse None
             else if (e.Button == MouseButtons.None && (ActiveAnimation.ListSelectedObjects.Count > 1 || (ActiveAnimation.ListSelectedObjects.Count == 1 && Control.ModifierKeys != Keys.Control)))
             {
                 Cursor = Cursors.Default;
@@ -500,145 +534,125 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int RecMaxX = RecMinX + ActiveAnimation.MultipleSelectionRectangle.Width;
                     int RecMaxY = RecMinY + ActiveAnimation.MultipleSelectionRectangle.Height;
 
-                    if (Real.X >= RecMinX + ActiveAnimation.MultipleSelectionOrigin.X - 2 && Real.X <= RecMinX + ActiveAnimation.MultipleSelectionOrigin.X + 2 &&
-                        Real.Y >= RecMinY + ActiveAnimation.MultipleSelectionOrigin.Y - 2 && RecMinY <= RecMinY + ActiveAnimation.MultipleSelectionOrigin.Y + 2)
+                    if (Real.X >= RecMinX + ActiveAnimation.MultipleSelectionOrigin.X - 2 && Real.X <= RecMinX + ActiveAnimation.MultipleSelectionOrigin.X + 2
+                        && Real.Y >= RecMinY + ActiveAnimation.MultipleSelectionOrigin.Y - 2 && RecMinY <= RecMinY + ActiveAnimation.MultipleSelectionOrigin.Y + 2)
                     {
                         BitmapAction = BitmapActions.Origin;
                         Cursor = Cursors.Hand;
                     }
-                    else if (Real.X > RecMinX && Real.X < RecMaxX &&
-                        Real.Y > RecMinY && Real.Y < RecMaxY)
+                    else if (Real.X > RecMinX && Real.X < RecMaxX && Real.Y > RecMinY && Real.Y < RecMaxY)
                     {
                         BitmapAction = BitmapActions.Move;
                         Cursor = Cursors.SizeAll;
                     }
 
-                    #region Check for Rotation
-
+        #region Check for Rotation
                     //Left
-                    else if (Real.X >= RecMinX - 20 && Real.X <= RecMinX - 10 &&
-                             Real.Y >= RecMinY && Real.Y <= RecMaxY)
+                    else if (Real.X >= RecMinX - 20 && Real.X <= RecMinX - 10 && Real.Y >= RecMinY && Real.Y <= RecMaxY)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateLeft;
                     }
                     //Right
-                    else if (Real.X >= RecMaxX + 10 && Real.X <= RecMaxX + 20 &&
-                             Real.Y >= RecMinY && Real.Y <= RecMaxY)
+                    else if (Real.X >= RecMaxX + 10 && Real.X <= RecMaxX + 20 && Real.Y >= RecMinY && Real.Y <= RecMaxY)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateRight;
                     }
                     //Up
-                    else if (Real.X >= RecMinX && Real.X <= RecMaxX &&
-                             Real.Y >= RecMinY - 20 && Real.Y <= RecMinY - 10)
+                    else if (Real.X >= RecMinX && Real.X <= RecMaxX && Real.Y >= RecMinY - 20 && Real.Y <= RecMinY - 10)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateUp;
                     }
                     //Down
-                    else if (Real.X >= RecMinX && Real.X <= RecMaxX &&
-                             Real.Y >= RecMaxY + 10 && Real.Y <= RecMaxY + 20)
+                    else if (Real.X >= RecMinX && Real.X <= RecMaxX && Real.Y >= RecMaxY + 10 && Real.Y <= RecMaxY + 20)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateDown;
                     }
                     //Up Left
-                    else if (Real.X >= RecMinX - 20 && Real.X <= RecMinX - 10 &&
-                    Real.Y >= RecMinY - 20 && Real.Y <= RecMinY - 10)
+                    else if (Real.X >= RecMinX - 20 && Real.X <= RecMinX - 10 && Real.Y >= RecMinY - 20 && Real.Y <= RecMinY - 10)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateUpLeft;
                     }
                     //Up Right
-                    else if (Real.X >= RecMaxX + 10 && Real.X <= RecMaxX + 20 &&
-                        Real.Y >= RecMinY - 20 && Real.Y <= RecMinY - 10)
+                    else if (Real.X >= RecMaxX + 10 && Real.X <= RecMaxX + 20 && Real.Y >= RecMinY - 20 && Real.Y <= RecMinY - 10)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateUpRight;
                     }
                     //Down Left
-                    else if (Real.X >= RecMinX - 20 && Real.X <= RecMinX - 10 &&
-                        Real.Y >= RecMaxY + 10 && Real.Y <= RecMaxY + 20)
+                    else if (Real.X >= RecMinX - 20 && Real.X <= RecMinX - 10 && Real.Y >= RecMaxY + 10 && Real.Y <= RecMaxY + 20)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateDownLeft;
                     }
                     //Down Right
-                    else if (Real.X >= RecMaxX + 10 && Real.X <= RecMaxX + 20 &&
-                        Real.Y >= RecMaxY + 10 && Real.Y <= RecMaxY + 20)
+                    else if (Real.X >= RecMaxX + 10 && Real.X <= RecMaxX + 20 && Real.Y >= RecMaxY + 10 && Real.Y <= RecMaxY + 20)
                     {
                         BitmapAction = BitmapActions.Rotate;
                         Cursor = RotateDownRight;
                     }
 
-                    #endregion
-
-                    #region Check for Scale
-
+        #endregion
+        #region Check for Scale
                     //Left
-                    else if (Real.X >= RecMinX - 10 && Real.X <= RecMinX &&
-                             Real.Y >= RecMinY && Real.Y <= RecMaxY)
+                    else if (Real.X >= RecMinX - 10 && Real.X <= RecMinX && Real.Y >= RecMinY && Real.Y <= RecMaxY)
                     {
                         BitmapAction = BitmapActions.ScaleX;
                         Cursor = Cursors.SizeWE;
                     }
                     //Right
-                    else if (Real.X >= RecMaxX && Real.X <= RecMaxX + 10 &&
-                             Real.Y >= RecMinY && Real.Y <= RecMaxY)
+                    else if (Real.X >= RecMaxX && Real.X <= RecMaxX + 10 && Real.Y >= RecMinY && Real.Y <= RecMaxY)
                     {
                         BitmapAction = BitmapActions.ScaleX;
                         Cursor = Cursors.SizeWE;
                     }
                     //Up
-                    else if (Real.X >= RecMinX && Real.X <= RecMaxX &&
-                             Real.Y >= RecMinY - 10 && Real.Y <= RecMinY)
+                    else if (Real.X >= RecMinX && Real.X <= RecMaxX && Real.Y >= RecMinY - 10 && Real.Y <= RecMinY)
                     {
                         BitmapAction = BitmapActions.ScaleY;
                         Cursor = Cursors.SizeNS;
                     }
                     //Down
-                    else if (Real.X >= RecMinX && Real.X <= RecMaxX &&
-                             Real.Y >= RecMaxY && Real.Y <= RecMaxY + 10)
+                    else if (Real.X >= RecMinX && Real.X <= RecMaxX && Real.Y >= RecMaxY && Real.Y <= RecMaxY + 10)
                     {
                         BitmapAction = BitmapActions.ScaleY;
                         Cursor = Cursors.SizeNS;
                     }
                     //Up Left
-                    else if (Real.X >= RecMinX - 10 && Real.X <= RecMinX &&
-                             Real.Y >= RecMinY - 10 && Real.Y <= RecMinY)
+                    else if (Real.X >= RecMinX - 10 && Real.X <= RecMinX && Real.Y >= RecMinY - 10 && Real.Y <= RecMinY)
                     {
                         BitmapAction = BitmapActions.ScaleAll;
                         Cursor = Cursors.SizeNWSE;
                     }
                     //Up Right
-                    else if (Real.X >= RecMaxX && Real.X <= RecMaxX + 10 &&
-                             Real.Y >= RecMinY - 10 && Real.Y <= RecMinY)
+                    else if (Real.X >= RecMaxX && Real.X <= RecMaxX + 10 && Real.Y >= RecMinY - 10 && Real.Y <= RecMinY)
                     {
                         BitmapAction = BitmapActions.ScaleAll;
                         Cursor = Cursors.SizeNESW;
                     }
                     //Down Left
-                    else if (Real.X >= RecMinX - 10 && Real.X <= RecMinX &&
-                             Real.Y >= RecMaxY && Real.Y <= RecMaxY + 10)
+                    else if (Real.X >= RecMinX - 10 && Real.X <= RecMinX && Real.Y >= RecMaxY && Real.Y <= RecMaxY + 10)
                     {
                         BitmapAction = BitmapActions.ScaleAll;
                         Cursor = Cursors.SizeNESW;
                     }
                     //Down Right
-                    else if (Real.X >= RecMaxX && Real.X <= RecMaxX + 10 &&
-                             Real.Y >= RecMaxY && Real.Y <= RecMaxY + 10)
+                    else if (Real.X >= RecMaxX && Real.X <= RecMaxX + 10 && Real.Y >= RecMaxY && Real.Y <= RecMaxY + 10)
                     {
                         BitmapAction = BitmapActions.ScaleAll;
                         Cursor = Cursors.SizeNWSE;
                     }
 
-                    #endregion
+        #endregion
                 }
             }
 
-            #endregion
 
+        #endregion
             MouseEventOld = e;
         }
 
@@ -649,14 +663,20 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             SelectionChoice = SelectionChoices.None;
 
             if (ActiveLayer.IsLocked)
+            {
                 return;
+            }
+
 
             if (BitmapAction != BitmapActions.None)
             {
                 foreach (VisibleTimeline ActiveObject in ActiveAnimation.ListSelectedObjects)
                 {
                     if (!ActiveObject.ContainsKey(ActiveKeyFrame))
+                    {
                         continue;
+                    }
+
 
                     VisibleAnimationObjectKeyFrame KeyFrame = (VisibleAnimationObjectKeyFrame)ActiveObject.Get(ActiveKeyFrame);
 
@@ -667,8 +687,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         KeyFrame.ScaleFactor = ActiveObject.ScaleFactor;
                     }
 
+
                     ActiveObject.MouseUpExtra();
                 }
+
 
                 SaveCurrentAnimation();
 
@@ -776,27 +798,38 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     ActiveAnimation.ActiveAnimationBackground.ResetCamera();
                 }
 
-                for (int L = 0; L < ActiveAnimation.ListAnimationLayer.Count; L++)
-                    ActiveAnimation.ListAnimationLayer[L].ResetAnimationLayer();
 
-                for (int i = 0; i <= NewKeyFrame; i++)
+                for (int L = 0; L < ActiveAnimation.ListAnimationLayer.Count; L++)
+                {
+                    ActiveAnimation.ListAnimationLayer[L].ResetAnimationLayer();
+                }
+
+
+                for (int I = 0; I <= NewKeyFrame; I++)
                 {
                     if (GameScreen.FMODSystem != null)
+                    {
                         GameScreen.FMODSystem.System.update();
+                    }
 
-                    ActiveAnimation.UpdateKeyFrame(i);
+
+                    ActiveAnimation.UpdateKeyFrame(I);
                 }
             }
             else
             {
-                for (int i = ActiveKeyFrame; i <= NewKeyFrame; i++)
+                for (int I = ActiveKeyFrame; I <= NewKeyFrame; I++)
                 {
                     if (GameScreen.FMODSystem != null)
+                    {
                         GameScreen.FMODSystem.System.update();
+                    }
 
-                    ActiveAnimation.UpdateKeyFrame(i);
+
+                    ActiveAnimation.UpdateKeyFrame(I);
                 }
             }
+
             ActiveKeyFrame = NewKeyFrame;
         }
 
@@ -810,8 +843,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             int ActiveMarkerSelected = -2;
             int ActivePolygonCutterSelected = -2;
 
-            #region Select a Visible Object
-
+        #region Select a Visible Object
             for (int A = 0; A < ActiveLayer.ListVisibleObject.Count; A++)
             {
                 //Select Item.
@@ -827,7 +859,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             ActiveBitmapSelected = -1;
                         }
                         else
+                        {
                             ActiveBitmapSelected = A;
+                        }
                     }
                     //Multiple item selection.
                     else
@@ -842,6 +876,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (ActiveBitmapSelected >= 0)
             {
                 ActiveAnimation.ListSelectedObjects.Add(ActiveLayer.ListVisibleObject[ActiveBitmapSelected]);
@@ -849,10 +884,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 CanSelect = false;
             }
 
-            #endregion
 
-            #region Select a Marker
-
+        #endregion
+        #region Select a Marker
             for (int M = 0; M < ActiveLayer.ListActiveMarker.Count; M++)
             {
                 //Select Item.
@@ -868,7 +902,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             ActiveMarkerSelected = -1;
                         }
                         else
+                        {
                             ActiveMarkerSelected = M;
+                        }
                     }
                     //Multiple item selection.
                     else
@@ -883,6 +919,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (ActiveMarkerSelected >= 0)
             {
                 ActiveAnimation.ListSelectedObjects.Add(ActiveLayer.ListActiveMarker[ActiveMarkerSelected]);
@@ -890,17 +927,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 CanSelect = false;
             }
 
-            #endregion
 
-            #region Select a Polygon Cutter
-
+        #endregion
+        #region Select a Polygon Cutter
             for (int P = 0; P < ActiveLayer.ListPolygonCutter.Count; P++)
             {
                 foreach (Polygon ActivePolygon in ActiveLayer.ListPolygonCutter[P].ListPolygon)
                 {
                     //Select Item.
-                    if (ActivePolygon.PolygonCollisionPerTriangle(PosX, PosY) &&
-                        CanSelect)
+                    if (ActivePolygon.PolygonCollisionPerTriangle(PosX, PosY) && CanSelect)
                     {
                         //Single item selection.
                         if (Control.ModifierKeys != Keys.Shift)
@@ -912,7 +947,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                 ActivePolygonCutterSelected = -1;
                             }
                             else
+                            {
                                 ActivePolygonCutterSelected = P;
+                            }
                         }
                         //Multiple item selection.
                         else
@@ -928,6 +965,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (ActivePolygonCutterSelected >= 0)
             {
                 ActiveAnimation.ListSelectedObjects.Add(ActiveLayer.ListPolygonCutter[ActivePolygonCutterSelected]);
@@ -935,13 +973,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 CanSelect = false;
             }
 
-            #endregion
 
-            #region Select AnimationOrigin
-
-            if (PosX >= AnimationOriginX && PosX < AnimationOriginX + ActiveAnimation.AnimationOrigin.Width &&
-                PosY >= AnimationOriginY && PosY < AnimationOriginY + ActiveAnimation.AnimationOrigin.Height &&
-                    CanSelect)
+        #endregion
+        #region Select AnimationOrigin
+            if (PosX >= AnimationOriginX && PosX < AnimationOriginX + ActiveAnimation.AnimationOrigin.Width && PosY >= AnimationOriginY
+                && PosY < AnimationOriginY + ActiveAnimation.AnimationOrigin.Height && CanSelect)
             {
                 //Single item selection.
                 if (Control.ModifierKeys != Keys.Shift)
@@ -952,6 +988,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ActiveAnimation.ListSelectedObjects.Add(ActiveAnimation.AnimationOrigin);
                         OnTimelineSelected(ActiveAnimation.AnimationOrigin);
                     }
+
                     CanSelect = false;
                 }
                 //Multiple item selection.
@@ -969,13 +1006,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 //Single item selection.
                 if (Control.ModifierKeys != Keys.Shift)
+                {
                     ActiveAnimation.ListSelectedObjects.Remove(ActiveAnimation.AnimationOrigin);
+                }
             }
 
-            #endregion
 
-            #region Finish Visible Object selection
-
+        #endregion
+        #region Finish Visible Object selection
             for (int A = 0; A < ActiveLayer.ListVisibleObject.Count; A++)
             {
                 //Mouse isn't selecting the item but the item was selected.
@@ -989,10 +1027,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
-            #endregion
 
-            #region Finish Marker selection
-
+        #endregion
+        #region Finish Marker selection
             for (int M = 0; M < ActiveLayer.ListActiveMarker.Count; M++)
             {
                 //Mouse isn't selecting the item but the item was selected.
@@ -1006,10 +1043,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
-            #endregion
 
-            #region Finish Polygon Cutter selection
-
+        #endregion
+        #region Finish Polygon Cutter selection
             for (int P = 0; P < ActiveLayer.ListPolygonCutter.Count; P++)
             {
                 //Mouse isn't selecting the item but the item was selected.
@@ -1023,12 +1059,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
-            #endregion
 
+        #endregion
             for (int A = ActiveAnimation.ListSelectedObjects.Count - 1; A >= 0; --A)
             {
-                if (ActiveAnimation.ActiveKeyFrame >= ActiveAnimation.ListSelectedObjects[A].DeathFrame
-                    || ActiveAnimation.ActiveKeyFrame < ActiveAnimation.ListSelectedObjects[A].SpawnFrame)
+                if (ActiveAnimation.ActiveKeyFrame >= ActiveAnimation.ListSelectedObjects[A].DeathFrame || ActiveAnimation.ActiveKeyFrame < ActiveAnimation.ListSelectedObjects[A].SpawnFrame)
                 {
                     ActiveAnimation.ListSelectedObjects.RemoveAt(A);
                 }
@@ -1054,16 +1089,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 //Rotate multiple selection rectangle.
                 if (ActiveAnimation.MultipleSelectionRectangle.Width > 0)
                 {
-                    double BitmapAngleFromCenter = Math.Atan2(ActiveObjectKeyFrame.Position.Y - OriginY,
-                                                       ActiveObjectKeyFrame.Position.X - OriginX);
+                    double BitmapAngleFromCenter = Math.Atan2(ActiveObjectKeyFrame.Position.Y - OriginY, ActiveObjectKeyFrame.Position.X - OriginX);
 
                     double NextAngle = BitmapAngleFromCenter - OriginalRotatingAngle + AngleWithMouse;
-                    double DistanceFromCenter = Math.Sqrt(Math.Pow(ActiveObjectKeyFrame.Position.Y - OriginY, 2) +
-                                                           Math.Pow(ActiveObjectKeyFrame.Position.X - OriginX, 2));
+                    double DistanceFromCenter = Math.Sqrt(Math.Pow(ActiveObjectKeyFrame.Position.Y - OriginY, 2) + Math.Pow(ActiveObjectKeyFrame.Position.X - OriginX, 2));
 
-                    ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(
-                                    OriginX + (int)(Math.Cos(NextAngle) * DistanceFromCenter),
-                                    OriginY + (int)(Math.Sin(NextAngle) * DistanceFromCenter));
+                    ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(OriginX + (int)(Math.Cos(NextAngle) * DistanceFromCenter), OriginY + (int)(Math.Sin(NextAngle) * DistanceFromCenter));
 
                     ActiveTimeline.Angle += (float)AngleChange;
                 }
@@ -1071,9 +1102,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             else if (BitmapAction == BitmapActions.Move)
             {
                 //Set the Key Frame position to the mouse position.
-                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(
-                            ActiveObjectKeyFrame.Position.X + TotalTranslationX,
-                            ActiveObjectKeyFrame.Position.Y + TotalTranslationY);
+                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(ActiveObjectKeyFrame.Position.X + TotalTranslationX, ActiveObjectKeyFrame.Position.Y + TotalTranslationY);
             }
             else if (BitmapAction == BitmapActions.ScaleAll)
             {
@@ -1087,9 +1116,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 double DistanceFromCenterY = OriginY - ActiveObjectKeyFrame.Position.Y;
 
                 //Set the Key Frame position to the mouse position.
-                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(
-                            OriginX - (int)(CurrentScaleValueX * DistanceFromCenterX),
-                            OriginY - (int)(CurrentScaleValueY * DistanceFromCenterY));
+                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(OriginX - (int)(CurrentScaleValueX * DistanceFromCenterX), OriginY - (int)(CurrentScaleValueY * DistanceFromCenterY));
 
                 ActiveTimeline.ScaleFactor = new Microsoft.Xna.Framework.Vector2((float)CurrentScaleValueX, (float)CurrentScaleValueY);
             }
@@ -1105,9 +1132,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 double DistanceFromCenterY = OriginY - ActiveObjectKeyFrame.Position.Y;
 
                 //Set the Key Frame position to the mouse position.
-                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(
-                            OriginX - (int)(CurrentScaleValueX * DistanceFromCenterX),
-                            OriginY - (int)(CurrentScaleValueY * DistanceFromCenterY));
+                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(OriginX - (int)(CurrentScaleValueX * DistanceFromCenterX), OriginY - (int)(CurrentScaleValueY * DistanceFromCenterY));
                 ActiveTimeline.ScaleFactor = new Microsoft.Xna.Framework.Vector2((float)CurrentScaleValueX, (float)CurrentScaleValueY);
             }
             else if (BitmapAction == BitmapActions.ScaleY)
@@ -1122,9 +1147,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 double DistanceFromCenterY = OriginY - ActiveObjectKeyFrame.Position.Y;
 
                 //Set the Key Frame position to the mouse position.
-                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(
-                            OriginX - (int)(CurrentScaleValueX * DistanceFromCenterX),
-                            OriginY - (int)(CurrentScaleValueY * DistanceFromCenterY));
+                ActiveTimeline.Position = new Microsoft.Xna.Framework.Vector2(OriginX - (int)(CurrentScaleValueX * DistanceFromCenterX), OriginY - (int)(CurrentScaleValueY * DistanceFromCenterY));
                 ActiveTimeline.ScaleFactor = new Microsoft.Xna.Framework.Vector2((float)CurrentScaleValueX, (float)CurrentScaleValueY);
             }
 
@@ -1137,15 +1160,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ListOldAnimation.Add((AnimationClassEditor)ActiveAnimation.Copy());
             if (ListOldAnimation.Count > 10)
             {
+                ListOldAnimation[0].Unload();
                 ListOldAnimation.RemoveAt(0);
             }
         }
 
         public void Undo()
         {
-            //Last animation in the list is the current one.
-            ActiveAnimation = ListOldAnimation[ListOldAnimation.Count - 2];
-            ListOldAnimation.Remove(ActiveAnimation);
+            if (ListOldAnimation.Count < 2)
+            {
+                return;
+            }
+
+            AnimationClassEditor Restored = (AnimationClassEditor)ListOldAnimation[ListOldAnimation.Count - 2].Copy();
+            ActiveAnimation.Unload();
+            ListOldAnimation[ListOldAnimation.Count - 1].Unload();
+            ListOldAnimation.RemoveAt(ListOldAnimation.Count - 1);
+            ActiveAnimation = Restored;
         }
 
         /// <summary>
@@ -1219,7 +1250,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Zoom += ZoomValueToAdd;
             if (Zoom <= 0)
+            {
                 Zoom = ZoomValueToAdd;
+            }
+
 
             UpdateTransformationMatrix();
         }
@@ -1231,19 +1265,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 Camera = Microsoft.Xna.Framework.Point.Zero;
             }
 
-            MouseTransformationMatrix = Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(-ZoomCenter.X - Camera.X, -ZoomCenter.Y - Camera.Y, 0)) *
-                                          Microsoft.Xna.Framework.Matrix.CreateScale(new Microsoft.Xna.Framework.Vector3(1f / Zoom, 1f / Zoom, 1f)) *
-                                          Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(AnimationClassEditor.Width / 2, AnimationClassEditor.Height / 2, 0));
+            MouseTransformationMatrix = Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(-ZoomCenter.X - Camera.X, -ZoomCenter.Y - Camera.Y,
+                0)) * Microsoft.Xna.Framework.Matrix.CreateScale(new Microsoft.Xna.Framework.Vector3(1f / Zoom, 1f / Zoom,
+                1f)) * Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(AnimationClassEditor.Width / 2, AnimationClassEditor.Height / 2, 0));
 
-            g.Scale = Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(-AnimationClassEditor.Width / 2, -AnimationClassEditor.Height / 2, 0)) *
-                                          Microsoft.Xna.Framework.Matrix.CreateScale(new Microsoft.Xna.Framework.Vector3(Zoom, Zoom, 1f)) *
-                                          Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(ZoomCenter.X + Camera.X, ZoomCenter.Y + Camera.Y, 0));
+            g.Scale = Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(-AnimationClassEditor.Width / 2, -AnimationClassEditor.Height / 2,
+                0)) * Microsoft.Xna.Framework.Matrix.CreateScale(new Microsoft.Xna.Framework.Vector3(Zoom, Zoom,
+                1f)) * Microsoft.Xna.Framework.Matrix.CreateTranslation(new Microsoft.Xna.Framework.Vector3(ZoomCenter.X + Camera.X, ZoomCenter.Y + Camera.Y, 0));
         }
 
         public void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
+
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -1260,6 +1297,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     {
                         ActiveAnimation.ListAnimationLayer.Add(ImportAnimation.ListAnimationLayer[L]);
                     }
+
                     //Force reloading of the scene.
                     int OriginalKeyFrame = ActiveKeyFrame;
                     ActiveKeyFrame++;
@@ -1286,18 +1324,19 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             for (int L = 0; L < ActiveAnimation.ListAnimationLayer.Count; L++)
             {
-                if (ActiveAnimation.ListAnimationLayer[L].renderTarget == null
+                if (ActiveAnimation.ListAnimationLayer[L].renderTarget == null || ActiveAnimation.ListAnimationLayer[L].renderTarget.IsDisposed
                     || ActiveAnimation.ListAnimationLayer[L].renderTarget.Width != GraphicsDevice.PresentationParameters.BackBufferWidth
                     ||  ActiveAnimation.ListAnimationLayer[L].renderTarget.Height != GraphicsDevice.PresentationParameters.BackBufferHeight)
                 {
-                    ActiveAnimation.ListAnimationLayer[L].renderTarget = new RenderTarget2D(
-                        g.GraphicsDevice,
-                        g.GraphicsDevice.PresentationParameters.BackBufferWidth,
-                        g.GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+                    if (ActiveAnimation.ListAnimationLayer[L].renderTarget != null)
+                    {
+                        ActiveAnimation.ListAnimationLayer[L].renderTarget.Dispose();
+                    }
+                    ActiveAnimation.ListAnimationLayer[L].renderTarget = new RenderTarget2D(g.GraphicsDevice, g.GraphicsDevice.PresentationParameters.BackBufferWidth, g.GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
                 }
 
                 GraphicsDevice.SetRenderTarget(ActiveAnimation.ListAnimationLayer[L].renderTarget);
-                GraphicsDevice.Clear(ClearOptions.Target | ClearOptions.Stencil,  Microsoft.Xna.Framework.Color.Transparent, 0, 0);
+                GraphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil,  Microsoft.Xna.Framework.Color.Transparent, 1, 0);
 
                 ActiveAnimation.DrawLayer(g, ActiveAnimation.ListAnimationLayer[L], IsInEditMode, ShowBorderBoxes, ShowNextPositions, null);
             }

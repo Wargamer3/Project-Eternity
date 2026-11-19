@@ -34,9 +34,13 @@ namespace ProjectEternity.Core.Effects
         public override bool CanActivatePassive()
         {
             if (GlobalContext.EffectTargetUnit.RelativePath == UnitName)
+            {
                 return true;
+            }
             else
+            {
                 return false;
+            }
         }
 
         public override BaseSkillRequirement Copy()
@@ -60,8 +64,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public string UnitName
         {
-            get { return _UnitName; }
-            set { _UnitName = value; }
+            get
+            {
+                return _UnitName;
+            }
+
+            set
+            {
+                _UnitName = value;
+            }
         }
 
         #endregion

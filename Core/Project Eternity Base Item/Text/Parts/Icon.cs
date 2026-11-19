@@ -12,7 +12,7 @@ namespace ProjectEternity.Core.Item
         public Vector2 ImagePosition;
 
         public IconPart(DynamicText Owner, ImagesHolder Images, string OriginalText)
-             : base(Owner, OriginalText, "Icon:")
+            : base(Owner, OriginalText, "Icon:")
         {
             this.Images = Images;
             if (Images != null)

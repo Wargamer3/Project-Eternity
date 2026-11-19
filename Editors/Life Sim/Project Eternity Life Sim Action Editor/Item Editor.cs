@@ -9,7 +9,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
     public partial class ItemEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Trait, Action, Skill, Skin, };
+        private enum ItemSelectionChoices { Trait, Capability, Skill, Skin, };
 
         private ItemSelectionChoices ItemSelectionChoice;
 
@@ -61,10 +61,10 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             BW.Write(txtBulk.Text);
             BW.Write((byte)0);
 
-            BW.Write((byte)lsActions.Items.Count);
-            foreach (string ActiveAction in lsActions.Items)
+            BW.Write((byte)lsCapabilities.Items.Count);
+            foreach (string ActiveCapability in lsCapabilities.Items)
             {
-                BW.Write(ActiveAction);
+                BW.Write(ActiveCapability);
             }
 
             FS.Close();
@@ -90,9 +90,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtBulk.Text = LoadedItem.Bulk;
             txtTags.Text = string.Join(", ", LoadedItem.ArrayTags);
 
-            for (int A = 0; A < LoadedItem.ArrayCharacterActionPath.Length; ++A)
+            for (int A = 0; A < LoadedItem.ArrayCapabilityPath.Length; ++A)
             {
-                lsActions.Items.Add(LoadedItem.ArrayCharacterActionPath[A]);
+                lsCapabilities.Items.Add(LoadedItem.ArrayCapabilityPath[A]);
             }
         }
 
@@ -134,15 +134,15 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             DeleteItemFromList(lsTraits);
         }
 
-        private void btnAddAction_Click(object sender, EventArgs e)
+        private void btnAddCapability_Click(object sender, EventArgs e)
         {
-            ItemSelectionChoice = ItemSelectionChoices.Action;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ItemSelectionChoice = ItemSelectionChoices.Capability;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
-        private void btnDeleteAction_Click(object sender, EventArgs e)
+        private void btnDeleteCapability_Click(object sender, EventArgs e)
         {
-            DeleteItemFromList(lsActions);
+            DeleteItemFromList(lsCapabilities);
         }
 
         protected void ListMenuItemsSelected(List<string> Items)
@@ -160,9 +160,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                         lsTraits.Items.Add(Name);
                         break;
 
-                    case ItemSelectionChoices.Action:
+                    case ItemSelectionChoices.Capability:
                         Name = Items[I].Substring(0, Items[0].Length - 4).Substring(35);
-                        lsActions.Items.Add(Name);
+                        lsCapabilities.Items.Add(Name);
                         break;
 
                     case ItemSelectionChoices.Skill:

@@ -38,9 +38,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             effect.Projection = Projection;
 
             vertexes = RacingMap.CreateCube();
-            ArrayAntiGravPropulsor = new AntiGravPropulsor[1];
-            ArrayAntiGravPropulsor[0] = CreateAntiGravPropulsor(g, Projection, 1f, Position);
-            ArrayAntiGravPropulsor[0].Position += new Vector3(0f, 2f, 0f);
+            CreateCornerPropulsors(g, Projection);
         }
 
         public static Vehicule3D GetUnitTestVehicule(Vector3 Position)

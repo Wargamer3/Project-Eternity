@@ -21,7 +21,13 @@ namespace ProjectEternity.Core.Editor
     /// </summary>
     public class ServiceContainer : IServiceProvider
     {
-        Dictionary<Type, object> services = new Dictionary<Type, object>();
+        Dictionary<Type, object> services;
+
+        public ServiceContainer()
+        {
+            services = new Dictionary<Type, object>();
+        }
+
 
 
         /// <summary>

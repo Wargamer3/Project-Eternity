@@ -141,7 +141,10 @@ namespace ProjectEternity.Core.Effects
 
                     case Operators.SignOperators.DividedEqual:
                         if (CurrentSpeed != 0)
+                        {
                             CurrentSpeed /= _Speed * CurrentSpeed;
+                        }
+
                         break;
 
                     case Operators.SignOperators.ModuloEqual:
@@ -149,6 +152,7 @@ namespace ProjectEternity.Core.Effects
                         break;
                 }
             }
+
 
             Params.LocalContext.OwnerProjectile.Speed = new Vector2((float)Math.Cos(CurrentAngle) * CurrentSpeed, (float)Math.Sin(CurrentAngle) * CurrentSpeed);
 
@@ -181,16 +185,30 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute("Speed to add.")]
         public float Speed
         {
-            get { return _Speed; }
-            set { _Speed = value; }
+            get
+            {
+                return _Speed;
+            }
+
+            set
+            {
+                _Speed = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public Operators.NumberTypes NumberType
         {
-            get { return _NumberType; }
-            set { _NumberType = value; }
+            get
+            {
+                return _NumberType;
+            }
+
+            set
+            {
+                _NumberType = value;
+            }
         }
 
         [TypeConverter(typeof(SignOperatorConverter)),
@@ -198,8 +216,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public Operators.SignOperators SignOperator
         {
-            get { return _SignOperator; }
-            set { _SignOperator = value; }
+            get
+            {
+                return _SignOperator;
+            }
+
+            set
+            {
+                _SignOperator = value;
+            }
         }
 
         #endregion
@@ -320,8 +345,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute("Angle in degrees.")]
         public float Angle
         {
-            get { return _Angle; }
-            set { _Angle = value; }
+            get
+            {
+                return _Angle;
+            }
+
+            set
+            {
+                _Angle = value;
+            }
         }
 
         #endregion
@@ -445,8 +477,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute("Maximum number of times this effect can work. Use -1 for infinite.")]
         public int MaxExecutions
         {
-            get { return _MaxExecutions; }
-            set { _MaxExecutions = value; }
+            get
+            {
+                return _MaxExecutions;
+            }
+
+            set
+            {
+                _MaxExecutions = value;
+            }
         }
 
         #endregion
@@ -560,8 +599,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public bool UseGravity
         {
-            get { return _UseGravity; }
-            set { _UseGravity = value; }
+            get
+            {
+                return _UseGravity;
+            }
+
+            set
+            {
+                _UseGravity = value;
+            }
         }
 
         #endregion

@@ -16,6 +16,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public AITunnel NextAITunnel;
 
         public Vector3 Speed;
+        public float Throttle;
+        public float Steer;
+        public bool Boosting;
+        public bool PoseCommanded;
+        public ShipWorld World;
         public readonly float Acceleration;
         public readonly float MaxSpeed;
         public readonly float Friction;
@@ -28,7 +33,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         protected readonly List<AITunnel> ListAITunnel;
         protected readonly List<Object3D> ListCollisionBox;
-        protected AntiGravPropulsor[] ArrayAntiGravPropulsor;
+        internal AntiGravPropulsor[] ArrayAntiGravPropulsor;
 
         public Vehicule(List<AITunnel> ListAITunnel, List<Object3D> ListCollisionBox)
             : base()
@@ -66,20 +71,27 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         public void Update(GameTime gameTime)
         {
+            Throttle = 0f;
+            Steer = 0f;
+            Boosting = false;
             ListActionMenuChoice.Last().Update(gameTime);
-            Speed += RacingMap.Gravity * (float)gameTime.ElapsedGameTime.TotalSeconds;
-            ApplyFriction(gameTime.ElapsedGameTime.TotalSeconds);
-
-            foreach (AntiGravPropulsor AntiGravPropulsor in ArrayAntiGravPropulsor)
+            float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+            if (World != null)
             {
-                Speed += AntiGravPropulsor.UpdatePropulsorTrust(gameTime, Speed, ListCollisionBox);
+                World.Drive(this, dt);
             }
-
-            UpdatePosition(gameTime);
-
-            foreach (AntiGravPropulsor AntiGravPropulsor in ArrayAntiGravPropulsor)
+            else
             {
-                SnapPropulsorToVehicule(AntiGravPropulsor, new Vector3(0f, 2f, 0f));
+                Speed += RacingMap.Gravity * dt;
+                ApplyFriction(dt);
+
+                foreach (AntiGravPropulsor AntiGravPropulsor in ArrayAntiGravPropulsor)
+                {
+                    Speed += AntiGravPropulsor.UpdatePropulsorTrust(gameTime, Speed, ListCollisionBox);
+                }
+
+                UpdatePosition(gameTime);
+                SnapPropulsors();
             }
 
             DoUpdate(gameTime);
@@ -104,12 +116,37 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         protected abstract void DoUpdate(GameTime gameTime);
 
-        protected AntiGravPropulsor CreateAntiGravPropulsor(GraphicsDevice g, Matrix Projection, float Length, Vector3 Position)
+        protected AntiGravPropulsor CreateAntiGravPropulsor(GraphicsDevice g, Matrix Projection, float Length, Vector3 LocalOffset)
         {
             AntiGravPropulsor NewAntiGravPropulsor = new AntiGravPropulsor(g, Projection, Length);
-            NewAntiGravPropulsor.Teleport(Position);
+            NewAntiGravPropulsor.LocalOffset = LocalOffset;
+            NewAntiGravPropulsor.Teleport(Position + Vector3.Transform(LocalOffset, Rotation));
 
             return NewAntiGravPropulsor;
+        }
+
+        protected void CreateCornerPropulsors(GraphicsDevice g, Matrix Projection)
+        {
+            Vector3[] Local =
+            {
+                new Vector3(0.7f, -1f, 0.7f),
+                new Vector3(-0.7f, -1f, 0.7f),
+                new Vector3(0.7f, -1f, -0.7f),
+                new Vector3(-0.7f, -1f, -0.7f),
+            };
+            ArrayAntiGravPropulsor = new AntiGravPropulsor[Local.Length];
+            for (int i = 0; i < Local.Length; i++)
+            {
+                ArrayAntiGravPropulsor[i] = CreateAntiGravPropulsor(g, Projection, 1f, Local[i]);
+            }
+        }
+
+        public void SnapPropulsors()
+        {
+            foreach (AntiGravPropulsor Propulsor in ArrayAntiGravPropulsor)
+            {
+                SnapPropulsorToVehicule(Propulsor, Propulsor.LocalOffset);
+            }
         }
         
         public void ApplyFriction(double TotalSeconds)
@@ -163,6 +200,26 @@ namespace ProjectEternity.GameScreens.RacingScreen
         
         public void Accelerate(GameTime gameTime)
         {
+            if (World != null)
+            {
+                float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+                if (BoostPower > 0)
+                {
+                    Throttle = 1f;
+                    Boosting = true;
+                    BoostPower -= BrakePower * dt;
+                    if (BoostPower < 0)
+                    {
+                        BoostPower = 0;
+                    }
+                }
+                else if (Vector3.Dot(Forward, Speed) < MaxSpeed)
+                {
+                    Throttle = 1f;
+                }
+                return;
+            }
+
             if (BoostPower > 0)
             {
                 Speed += Forward * BrakePower * (float)gameTime.ElapsedGameTime.TotalSeconds;
@@ -181,6 +238,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         public void Decelerate(GameTime gameTime)
         {
+            if (World != null)
+            {
+                Throttle = -1f;
+                return;
+            }
+
             float CurrentSpeed = Speed.Length();
             Vector3 NormalizedSpeed;
             if (CurrentSpeed == 0)
@@ -208,6 +271,20 @@ namespace ProjectEternity.GameScreens.RacingScreen
         //-1 for left, 1 for right
         public void Turn(GameTime gameTime, float RotationSpeed)
         {
+            if (World != null)
+            {
+                Steer += RotationSpeed;
+                if (Steer > 1f)
+                {
+                    Steer = 1f;
+                }
+                if (Steer < -1f)
+                {
+                    Steer = -1f;
+                }
+                return;
+            }
+
             Rotate(gameTime, RotationSpeed);
         }
 
@@ -454,6 +531,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public void AlignWithTunnel(AITunnel CurrentAITunnel)
         {
             Rotate(CurrentAITunnel.Direction.X, Direction.Y, Direction.Z);
+            PoseCommanded = true;
         }
 
         /// <summary>
@@ -473,7 +551,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         public void SnapPropulsorToVehicule(Object3D ActivePropulsor, Vector3 RelativePosition)
         {
-            ActivePropulsor.Position = Position + RelativePosition;
+            ActivePropulsor.Position = Position + Vector3.Transform(RelativePosition, Rotation);
             ActivePropulsor.Rotate(Direction.X, Direction.Y + (float)Math.PI, Direction.Z);
         }
         

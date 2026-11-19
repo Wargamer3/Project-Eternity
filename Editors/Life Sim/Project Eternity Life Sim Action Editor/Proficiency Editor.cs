@@ -217,7 +217,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnAddBaseAction_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.Base;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnRemoveBaseAction_Click(object sender, EventArgs e)
@@ -228,7 +228,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnAddTrainedAction_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.Trained;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnRemoveTrainedAction_Click(object sender, EventArgs e)
@@ -239,7 +239,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnAddExpertAction_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.Expert;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnRemoveExpertAction_Click(object sender, EventArgs e)
@@ -250,7 +250,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnAddMasterAction_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.Master;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnRemoveMasterAction_Click(object sender, EventArgs e)
@@ -261,7 +261,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnAddLegendaryAction_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.Legendary;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnRemoveLegendaryAction_Click(object sender, EventArgs e)

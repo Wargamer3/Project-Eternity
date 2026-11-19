@@ -91,24 +91,45 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public Operators.LogicOperators LogicOperator
         {
-            get { return _LogicOperator; }
-            set { _LogicOperator = value; }
+            get
+            {
+                return _LogicOperator;
+            }
+
+            set
+            {
+                _LogicOperator = value;
+            }
         }
 
         [TypeConverter(typeof(StatusTypeConverter)),
         CategoryAttribute("Requirement Attributes")]
         public StatusTypes StatusType
         {
-            get { return _StatusType; }
-            set { _StatusType = value; }
+            get
+            {
+                return _StatusType;
+            }
+
+            set
+            {
+                _StatusType = value;
+            }
         }
 
         [CategoryAttribute("Requirement Attributes"),
         DescriptionAttribute(".")]
         public string EffectValue
         {
-            get { return _EffectValue; }
-            set { _EffectValue = value; }
+            get
+            {
+                return _EffectValue;
+            }
+
+            set
+            {
+                _EffectValue = value;
+            }
         }
 
         #endregion

@@ -4,26 +4,14 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public abstract class EatAction : LifeSimAIAction
+    public abstract class EatingBehavior : LifeSimBehavior
     {
         public const string EatGoal = "Eat";
-        private const string EatActionName = "Eat";
 
-        public EatAction()
-            : base(EatGoal, EatActionName)
+        protected EatingBehavior(string BehaviorName)
+            : base(EatGoal, BehaviorName)
         {
-        }
-    }
-
-    public class EatJerkyAction : LifeSimAIAction
-    {
-        private const string EatJerkyActionName = "Eat Jerky";
-
-        private bool CanEat;
-
-        public EatJerkyAction()
-            : base(EatAction.EatGoal, EatJerkyActionName)
-        {
+            TimeRequired = 1;
         }
 
         public override bool Execute(GameTime gameTime, NavMapGameManager Map)
@@ -33,34 +21,73 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            throw new NotImplementedException();
+            return Params == null ? new List<AutomatedAction>() : LifePlan.EatFood(Params.Owner);
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            CanEat = Params.Owner.HasItemInCategory("Jerky");
-
-            if (CanEat)
+            EligibilityWeight = 0;
+            if (Params != null
+                && Params.Owner != null
+                && Params.Owner.Hunger >= Params.Owner.HungerBehaviorThreshold
+                && LifePlan.EatFood(Params.Owner).Exists(ActiveAction => ActiveAction.ActionName == "Eat"))
             {
-                AIWeight = 40;
-                TimeRequired = 1;
-            }
-            else
-            {
-                AIWeight = 0;
+                EligibilityWeight = 40;
             }
         }
     }
 
-    public class GoToRestaurantAction : LifeSimAIAction
+    public class EatFoodBehavior : EatingBehavior
     {
-        private const string GoToRestaurantActionName = "Go To Restaurant";
+        private const string EatFoodBehaviorName = "Eat Food";
+
+        public EatFoodBehavior()
+            : base(EatFoodBehaviorName)
+        {
+        }
+
+        public override AIBehavior Copy()
+        {
+            EatFoodBehavior Clone = new EatFoodBehavior();
+            CopyTo(Clone);
+            return Clone;
+        }
+    }
+
+    public class EatJerkyBehavior : EatingBehavior
+    {
+        private const string EatJerkyBehaviorName = "Eat Jerky";
+
+        public EatJerkyBehavior()
+            : base(EatJerkyBehaviorName)
+        {
+        }
+
+        public override AIBehavior Copy()
+        {
+            EatJerkyBehavior Clone = new EatJerkyBehavior();
+            CopyTo(Clone);
+            return Clone;
+        }
+    }
+
+    public class GoToRestaurantBehavior : LifeSimBehavior
+    {
+        private const string GoToRestaurantBehaviorName = "Go To Restaurant";
 
         private bool CanEat;
 
-        public GoToRestaurantAction()
-            : base(EatAction.EatGoal, GoToRestaurantActionName)
+        public GoToRestaurantBehavior()
+            : base(EatingBehavior.EatGoal, GoToRestaurantBehaviorName)
         {
+            TimeRequired = 10;
+        }
+
+        public override AIBehavior Copy()
+        {
+            GoToRestaurantBehavior Clone = new GoToRestaurantBehavior();
+            CopyTo(Clone);
+            return Clone;
         }
 
         public void Execute()
@@ -74,24 +101,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            var a = Map.FindPath(Params.CurrentMapInfo, Params.Owner.Position, "Restaurant");
-            Params.Owner.SetObjective(MoveAction.MoveGoal, new Vector3());
-            List<AutomatedAction> ListMovementGoal = Params.Owner.GetActionForGoal(MoveAction.MoveGoal);
-            return ListMovementGoal;
+            if (Params == null)
+            {
+                return new List<AutomatedAction>();
+            }
+
+            return LifePlan.Restaurant(Params.Owner);
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            CanEat = Params.Owner.HasKnowledgeInCategory("Restaurant");
+            MapInfo Chunk;
+            Vector3 Place;
+            CanEat = Params != null
+                && Params.Owner != null
+                && Params.Owner.Hunger >= Params.Owner.HungerBehaviorThreshold
+                && !LifePlan.HasKnownFoodPlan(Params.Owner)
+                && LifePlan.KnowsRestaurant(Params.Owner, out Chunk, out Place);
 
             if (CanEat)
             {
-                AIWeight = 40;
-                TimeRequired = 10;
+                EligibilityWeight = 40;
             }
             else
             {
-                AIWeight = 0;
+                EligibilityWeight = 0;
             }
         }
     }

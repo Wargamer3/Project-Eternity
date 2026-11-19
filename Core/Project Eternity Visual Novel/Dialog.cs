@@ -54,8 +54,8 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             CutsceneAfter = new Cutscene(null, new Dictionary<string, CutsceneScript>());
         }
 
-        public Dialog(SimpleAnimation LeftCharacter, SimpleAnimation RightCharacter, SimpleAnimation TopCharacter, SimpleAnimation BottomCharacter,
-            VisualNovelBackground Back, ActiveBustCharacterStates ActiveBustCharacterState, string Text, string TextPreview)
+        public Dialog(SimpleAnimation LeftCharacter, SimpleAnimation RightCharacter, SimpleAnimation TopCharacter, SimpleAnimation BottomCharacter, VisualNovelBackground Back,
+            ActiveBustCharacterStates ActiveBustCharacterState, string Text, string TextPreview)
         {
             ListNextDialog = new List<int>();
             ListSpeakerPriority = new List<SpeakerPriority>();
@@ -82,21 +82,36 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             string BackgroundText = "";
             //Add a * before the LeftCharacter name to show it's the one selected.
             if (ActiveBustCharacterState == Dialog.ActiveBustCharacterStates.Left)
+            {
                 LeftCharacterText += "*";
+            }
+
             //Add its name.
             if (LeftCharacter != null)
+            {
                 LeftCharacterText += LeftCharacter.Name;
+            }
+
 
             //Add a * before the RightCharacter name to show it's the one selected.
             if (ActiveBustCharacterState == Dialog.ActiveBustCharacterStates.Right)
+            {
                 RightCharacterText += "*";
+            }
+
             //Add its name.
             if (RightCharacter != null)
+            {
                 RightCharacterText += RightCharacter.Name;
+            }
+
 
             //Add the Background name.
             if (Back != null)
+            {
                 BackgroundText += Back.Name;
+            }
+
             //Set the final text in the lstDialogs.
             return LeftCharacterText + " - " + RightCharacterText + " - " + BackgroundText + Text;
         }

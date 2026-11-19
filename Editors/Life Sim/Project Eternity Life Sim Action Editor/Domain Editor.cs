@@ -82,13 +82,13 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnSetDomainSpell_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.DomainSpell;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnSetAdvancedSpell_Click(object sender, EventArgs e)
         {
             ItemSelectionChoice = ItemSelectionChoices.AdvancedDomainSpell;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
         private void btnSetDomain_Click(object sender, EventArgs e)

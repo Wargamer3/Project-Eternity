@@ -15,17 +15,59 @@ namespace ProjectEternity.Core.Effects
 
         private FormulaParser _ActiveParser;
 
-        public Squad EffectOwnerSquad { get { return _EffectOwnerSquad; } }
-        public Unit EffectOwnerUnit { get { return _EffectOwnerUnit; } }
-        public Character EffectOwnerCharacter { get { return _EffectOwnerCharacter; } }
+        public Squad EffectOwnerSquad
+        {
+            get
+            {
+                return _EffectOwnerSquad;
+            }
+        }
+        public Unit EffectOwnerUnit
+        {
+            get
+            {
+                return _EffectOwnerUnit;
+            }
+        }
+        public Character EffectOwnerCharacter
+        {
+            get
+            {
+                return _EffectOwnerCharacter;
+            }
+        }
 
-        public Squad EffectTargetSquad { get { return _EffectTargetSquad; } }
-        public Unit EffectTargetUnit { get { return _EffectTargetUnit; } }
-        public Character EffectTargetCharacter { get { return _EffectTargetCharacter; } }
-        public FormulaParser ActiveParser { get { return _ActiveParser; } }
+        public Squad EffectTargetSquad
+        {
+            get
+            {
+                return _EffectTargetSquad;
+            }
+        }
+        public Unit EffectTargetUnit
+        {
+            get
+            {
+                return _EffectTargetUnit;
+            }
+        }
+        public Character EffectTargetCharacter
+        {
+            get
+            {
+                return _EffectTargetCharacter;
+            }
+        }
+        public FormulaParser ActiveParser
+        {
+            get
+            {
+                return _ActiveParser;
+            }
+        }
 
-        public void SetContext(Squad EffectOwnerSquad, Unit EffectOwnerUnit, Character EffectOwnerCharacter,
-            Squad EffectTargetSquad, Unit EffectTargetUnit, Character EffectTargetCharacter, FormulaParser ActiveParser)
+        public void SetContext(Squad EffectOwnerSquad, Unit EffectOwnerUnit, Character EffectOwnerCharacter, Squad EffectTargetSquad, Unit EffectTargetUnit, Character EffectTargetCharacter,
+            FormulaParser ActiveParser)
         {
             _EffectOwnerSquad = EffectOwnerSquad;
             _EffectOwnerUnit = EffectOwnerUnit;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -13,9 +13,13 @@ namespace ProjectEternity.Editors.CardEditor
         private enum ItemSelectionChoices { SkillAnimation, Skill, Spell, SpellAnimation };
 
         private ItemSelectionChoices ItemSelectionChoice;
+        private readonly List<string> AdditionalSpells;
+        private readonly List<string> AdditionalSpellAnimations;
 
         public ItemCardEditor()
         {
+            AdditionalSpells = new List<string>();
+            AdditionalSpellAnimations = new List<string>();
             InitializeComponent();
             FilePath = null;
 
@@ -66,13 +70,18 @@ namespace ProjectEternity.Editors.CardEditor
 
             if (string.IsNullOrEmpty(txtSpell.Text))
             {
-                BW.Write((byte)0);
+                BW.Write(checked((byte)AdditionalSpells.Count));
             }
             else
             {
-                BW.Write((byte)1);
+                BW.Write(checked((byte)(AdditionalSpells.Count + 1)));
                 BW.Write(txtSpell.Text);
                 BW.Write(txtSpellAnimation.Text);
+            }
+            for (int S = 0; S < AdditionalSpells.Count; S++)
+            {
+                BW.Write(AdditionalSpells[S]);
+                BW.Write(AdditionalSpellAnimations[S]);
             }
 
             FS.Close();
@@ -84,6 +93,14 @@ namespace ProjectEternity.Editors.CardEditor
             Name = UnitPath.Substring(0, UnitPath.Length - 4).Substring(35);
             ItemCard LoadedCard = new ItemCard(Name, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, Core.Skill.ManualSkillTarget.DicDefaultTarget);
 
+            AdditionalSpells.Clear();
+            AdditionalSpellAnimations.Clear();
+            for (int S = 1; S < LoadedCard.ListSpellName.Count; S++)
+            {
+                AdditionalSpells.Add(LoadedCard.ListSpellName[S]);
+                AdditionalSpellAnimations.Add(LoadedCard.ListSpellActivationAnimationPath[S]);
+            }
+
             this.Text = LoadedCard.Name + " - Project Eternity Item Card Editor";
 
             txtName.Text = LoadedCard.Name;
@@ -94,6 +111,11 @@ namespace ProjectEternity.Editors.CardEditor
             txtMagicCost.Value = LoadedCard.MagicCost;
             cboRarity.SelectedIndex = (int)LoadedCard.Rarity;
             cboCategory.SelectedIndex = (int)LoadedCard.ItemType;
+            if (LoadedCard.ListSpellName.Count > 0)
+            {
+                txtSpell.Text = LoadedCard.ListSpellName[0];
+                txtSpellAnimation.Text = LoadedCard.ListSpellActivationAnimationPath[0];
+            }
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
@@ -115,18 +137,22 @@ namespace ProjectEternity.Editors.CardEditor
 
         private void btnSetSpell_Click(object sender, EventArgs e)
         {
-
+            ItemSelectionChoice = ItemSelectionChoices.Spell;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetSpells));
         }
 
         private void btnSetActivationAnimation_Click(object sender, EventArgs e)
         {
-
+            ItemSelectionChoice = ItemSelectionChoices.SpellAnimation;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations));
         }
 
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -143,6 +169,7 @@ namespace ProjectEternity.Editors.CardEditor
                             Name = Items[I].Substring(0, Items[I].Length - 5).Substring(37);
                             txtSkill.Text = Name;
                         }
+
                         break;
 
                     case ItemSelectionChoices.SkillAnimation:
@@ -153,13 +180,14 @@ namespace ProjectEternity.Editors.CardEditor
                     case ItemSelectionChoices.Spell:
                         if (Items[I] == null)
                         {
-                            txtSkill.Text = string.Empty;
+                            txtSpell.Text = string.Empty;
                         }
                         else
                         {
                             Name = Items[I].Substring(0, Items[I].Length - 4).Substring(31);
-                            txtSkill.Text = Name;
+                            txtSpell.Text = Name;
                         }
+
                         break;
 
                     case ItemSelectionChoices.SpellAnimation:

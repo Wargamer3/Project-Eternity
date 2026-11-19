@@ -20,7 +20,7 @@ namespace ProjectEternity.Core.Effects
             : base(Name, true, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -70,16 +70,30 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public int ExtraMovementsPerTurn
         {
-            get { return _ExtraMovementsPerTurn; }
-            set { _ExtraMovementsPerTurn = value; }
+            get
+            {
+                return _ExtraMovementsPerTurn;
+            }
+
+            set
+            {
+                _ExtraMovementsPerTurn = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public int MaxExtraMovementsPerTurn
         {
-            get { return _MaxExtraMovementsPerTurn; }
-            set { _MaxExtraMovementsPerTurn = value; }
+            get
+            {
+                return _MaxExtraMovementsPerTurn;
+            }
+
+            set
+            {
+                _MaxExtraMovementsPerTurn = value;
+            }
         }
 
         #endregion

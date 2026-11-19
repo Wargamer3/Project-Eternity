@@ -65,20 +65,20 @@ namespace ProjectEternity.Core.Units
             ListUnitSize.Clear();
             ListUnitSizeNegative.Clear();
 
-            foreach (List<string> NewValue in ListValuePerRow)
+            foreach (List<string> ListNewValue in ListValuePerRow)
             {
-                if (NewValue.Count == 0)
+                if (ListNewValue.Count == 0)
                 {
                     continue;
                 }
 
-                if (NewValue[0].StartsWith("!"))
+                if (ListNewValue[0].StartsWith("!"))
                 {
-                    ListUnitSize.Add((byte)UnitStats.ListUnitSize.IndexOf(NewValue[0].Substring(1)));
+                    ListUnitSize.Add((byte)UnitStats.ListUnitSize.IndexOf(ListNewValue[0].Substring(1)));
                 }
                 else
                 {
-                    ListUnitSizeNegative.Add((byte)UnitStats.ListUnitSize.IndexOf(NewValue[0]));
+                    ListUnitSizeNegative.Add((byte)UnitStats.ListUnitSize.IndexOf(ListNewValue[0]));
                 }
             }
         }

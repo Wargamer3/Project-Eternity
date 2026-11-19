@@ -22,8 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<Trait> ListTraits;
         public List<string> ListTraitsRelativePath;
 
-        public CharacterAction[] ArrayCharacterAction;
-        public string[] ArrayCharacterActionPath;
+        public CharacterCapability[] ArrayCapability;
+        public string[] ArrayCapabilityPath;
 
         public Item()
         {
@@ -60,15 +60,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayTags[T] = BR.ReadString();
             }
 
-            byte CharacterActionCount = BR.ReadByte();
-            ArrayCharacterAction = new CharacterAction[CharacterActionCount];
-            ArrayCharacterActionPath = new string[CharacterActionCount];
+            byte CapabilityCount = BR.ReadByte();
+            ArrayCapability = new CharacterCapability[CapabilityCount];
+            ArrayCapabilityPath = new string[CapabilityCount];
 
-            for (int S = 0; S < CharacterActionCount; ++S)
+            for (int S = 0; S < CapabilityCount; ++S)
             {
-                string CharacterActionName = BR.ReadString();
-                ArrayCharacterActionPath[S] = CharacterActionName;
-                ArrayCharacterAction[S] = new CharacterAction(CharacterActionName, Content);
+                string CapabilityName = BR.ReadString();
+                ArrayCapabilityPath[S] = CapabilityName;
+                ArrayCapability[S] = new CharacterCapability(CapabilityName, Content);
             }
 
             BR.Close();

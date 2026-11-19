@@ -132,7 +132,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             if (HasFocus)
             {
-                Map.MovementAnimation.Skip();
+                Map.MovementAnimation.Skip(Map.TileSize);
                 Map.MovementAnimation.Add(ActiveSquad, ActiveSquad.Position, ListMVHoverPoint);
                 ActiveSquad.SetPosition(Map.CursorPosition);
 

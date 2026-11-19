@@ -82,6 +82,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DrawingDepth = DrawingDepthOld;
             }
 
+
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -90,7 +91,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -104,7 +108,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -119,11 +125,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return 50; } }
+        public override int Width
+        {
+            get
+            {
+                return 50;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return 80; } }
+        public override int Height
+        {
+            get
+            {
+                return 80;
+            }
+        }
 
         public override int SpawnFrame
         {

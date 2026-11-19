@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.1.303" />
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,9 +20,11 @@
     <ProjectReference Include="..\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\Project Eternity Rendering\Project Eternity Rendering.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="3D Timeline.cs" />
     <Compile Include="Damage Timeline.cs" />
     <Compile Include="Lightning Spawner Helper.cs" />
     <Compile Include="Lightning Spawner Helper.Designer.cs" DependentUpon="Lightning Spawner Helper.cs" />

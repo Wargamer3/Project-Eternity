@@ -63,7 +63,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             //Show the user a list of sprite to pick.
             if (MarkerViewer.ActiveMarker == null)
+            {
                 ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem("Animations/Sprites", "Select a Sprite to use", false));
+            }
         }
     }
 }

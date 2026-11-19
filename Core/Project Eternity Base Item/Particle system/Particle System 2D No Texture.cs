@@ -32,7 +32,7 @@ namespace ProjectEternity.Core.ParticleSystem
         //
         //      0
         //      1 - first active particle
-        //      2 
+        //      2
         //      3 - first free particle
         //
         // In this case, particles 1 and 2 are active, while 3 and 4 are free.
@@ -40,7 +40,7 @@ namespace ProjectEternity.Core.ParticleSystem
         //
         //      0
         //      1 - first free particle
-        //      2 
+        //      2
         //      3 - first active particle
         //
         // Here, 3 and 0 are active, while 1 and 2 are free.
@@ -124,11 +124,11 @@ namespace ProjectEternity.Core.ParticleSystem
             // Allocate the particle array, and fill in the corner fields (which never change).
             particles = new ParticleVertex[settings.MaxParticles * VertexPerModel];
 
-            for (int i = 0; i < settings.MaxParticles; i++)
+            for (int I = 0; I < settings.MaxParticles; I++)
             {
-                particles[i * VertexPerModel + 0].UV = new Vector2(0, 0);
-                particles[i * VertexPerModel + 1].UV = new Vector2(1, 0);
-                particles[i * VertexPerModel + 2].UV = new Vector2(1, 1);
+                particles[I * VertexPerModel + 0].UV = new Vector2(0, 0);
+                particles[I * VertexPerModel + 1].UV = new Vector2(1, 0);
+                particles[I * VertexPerModel + 2].UV = new Vector2(1, 1);
             }
 
             Effect effect = Content.Load<Effect>(ShaderPath);
@@ -151,21 +151,20 @@ namespace ProjectEternity.Core.ParticleSystem
 
             parameters["Size"].SetValue(settings.Size);
 
-            vertexBuffer = new DynamicVertexBuffer(GraphicsDevice, ParticleVertex.VertexDeclaration,
-                                                   settings.MaxParticles * VertexPerModel, BufferUsage.WriteOnly);
+            vertexBuffer = new DynamicVertexBuffer(GraphicsDevice, ParticleVertex.VertexDeclaration, settings.MaxParticles * VertexPerModel, BufferUsage.WriteOnly);
 
-            ushort[] indices = new ushort[settings.MaxParticles * IndexPerModel];
+            ushort[] ArrayIndices = new ushort[settings.MaxParticles * IndexPerModel];
 
-            for (int i = 0; i < settings.MaxParticles; i++)
+            for (int I = 0; I < settings.MaxParticles; I++)
             {
-                indices[i * IndexPerModel + 0] = (ushort)(i * VertexPerModel + 0);
-                indices[i * IndexPerModel + 1] = (ushort)(i * VertexPerModel + 1);
-                indices[i * IndexPerModel + 2] = (ushort)(i * VertexPerModel + 2);
+                ArrayIndices[I * IndexPerModel + 0] = (ushort)(I * VertexPerModel + 0);
+                ArrayIndices[I * IndexPerModel + 1] = (ushort)(I * VertexPerModel + 1);
+                ArrayIndices[I * IndexPerModel + 2] = (ushort)(I * VertexPerModel + 2);
             }
 
-            indexBuffer = new IndexBuffer(GraphicsDevice, typeof(ushort), indices.Length, BufferUsage.WriteOnly);
+            indexBuffer = new IndexBuffer(GraphicsDevice, typeof(ushort), ArrayIndices.Length, BufferUsage.WriteOnly);
 
-            indexBuffer.SetData(indices);
+            indexBuffer.SetData(ArrayIndices);
         }
 
         public void Update(double ElapsedTotalSeconds)
@@ -180,12 +179,16 @@ namespace ProjectEternity.Core.ParticleSystem
             // would render incorrectly. An easy way to prevent this is to notice
             // that the time value doesn't matter when no particles are being drawn,
             // so we can reset it back to zero any time the active queue is empty.
-
             if (firstActiveParticle == firstFreeParticle)
+            {
                 currentTime = 0;
+            }
+
 
             if (firstRetiredParticle == firstActiveParticle)
+            {
                 drawCounter = 0;
+            }
         }
 
         /// <summary>
@@ -205,7 +208,10 @@ namespace ProjectEternity.Core.ParticleSystem
                 float particleAge = currentTime - particles[firstActiveParticle * VertexPerModel].Time;
 
                 if (particleAge < particleDuration)
+                {
                     break;
+                }
+
 
                 // Remember the time at which we retired this particle.
                 particles[firstActiveParticle * VertexPerModel].Time = drawCounter;
@@ -214,7 +220,9 @@ namespace ProjectEternity.Core.ParticleSystem
                 firstActiveParticle++;
 
                 if (firstActiveParticle >= settings.MaxParticles)
+                {
                     firstActiveParticle = 0;
+                }
             }
         }
 
@@ -237,13 +245,18 @@ namespace ProjectEternity.Core.ParticleSystem
                 // We add 1 to that, just to be safe in case of buggy drivers that
                 // might bend the rules and let the GPU get further behind.
                 if (age < 3)
+                {
                     break;
+                }
+
 
                 // Move the particle from the retired to the free queue.
                 firstRetiredParticle++;
 
                 if (firstRetiredParticle >= settings.MaxParticles)
+                {
                     firstRetiredParticle = 0;
+                }
             }
         }
 
@@ -271,7 +284,7 @@ namespace ProjectEternity.Core.ParticleSystem
             {
                 device.BlendState = settings.BlendState;
                 device.DepthStencilState = DepthStencilState.DepthRead;
-                
+
                 // Set an effect parameter describing the current time. All the vertex
                 // shader particle animation is keyed off this value.
                 effectTimeParameter.SetValue(currentTime);
@@ -289,23 +302,17 @@ namespace ProjectEternity.Core.ParticleSystem
                     {
                         // If the active particles are all in one consecutive range,
                         // we can draw them all in a single call.
-                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                                                     firstActiveParticle * VertexPerModel, (firstFreeParticle - firstActiveParticle) * VertexPerModel,
-                                                     firstActiveParticle * IndexPerModel, (firstFreeParticle - firstActiveParticle) * PrimitivesPerModel);
+                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, firstActiveParticle * VertexPerModel, (firstFreeParticle - firstActiveParticle) * VertexPerModel, firstActiveParticle * IndexPerModel, (firstFreeParticle - firstActiveParticle) * PrimitivesPerModel);
                     }
                     else
                     {
                         // If the active particle range wraps past the end of the queue
                         // back to the start, we must split them over two draw calls.
-                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                                                     firstActiveParticle * VertexPerModel, (settings.MaxParticles - firstActiveParticle) * VertexPerModel,
-                                                     firstActiveParticle * IndexPerModel, (settings.MaxParticles - firstActiveParticle) * PrimitivesPerModel);
+                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, firstActiveParticle * VertexPerModel, (settings.MaxParticles - firstActiveParticle) * VertexPerModel, firstActiveParticle * IndexPerModel, (settings.MaxParticles - firstActiveParticle) * PrimitivesPerModel);
 
                         if (firstFreeParticle > 0)
                         {
-                            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                                                         0, firstFreeParticle * VertexPerModel,
-                                                         0, firstFreeParticle * PrimitivesPerModel);
+                            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, firstFreeParticle * VertexPerModel, 0, firstFreeParticle * PrimitivesPerModel);
                         }
                     }
                 }
@@ -330,25 +337,17 @@ namespace ProjectEternity.Core.ParticleSystem
             {
                 // If the new particles are all in one consecutive range,
                 // we can upload them all in a single call.
-                vertexBuffer.SetData(firstNewParticle * stride * VertexPerModel, particles,
-                                     firstNewParticle * VertexPerModel,
-                                     (firstFreeParticle - firstNewParticle) * VertexPerModel,
-                                     stride, SetDataOptions.NoOverwrite);
+                vertexBuffer.SetData(firstNewParticle * stride * VertexPerModel, particles, firstNewParticle * VertexPerModel, (firstFreeParticle - firstNewParticle) * VertexPerModel, stride, SetDataOptions.NoOverwrite);
             }
             else
             {
                 // If the new particle range wraps past the end of the queue
                 // back to the start, we must split them over two upload calls.
-                vertexBuffer.SetData(firstNewParticle * stride * VertexPerModel, particles,
-                                     firstNewParticle * VertexPerModel,
-                                     (settings.MaxParticles - firstNewParticle) * VertexPerModel,
-                                     stride, SetDataOptions.NoOverwrite);
+                vertexBuffer.SetData(firstNewParticle * stride * VertexPerModel, particles, firstNewParticle * VertexPerModel, (settings.MaxParticles - firstNewParticle) * VertexPerModel, stride, SetDataOptions.NoOverwrite);
 
                 if (firstFreeParticle > 0)
                 {
-                    vertexBuffer.SetData(0, particles,
-                                         0, firstFreeParticle * VertexPerModel,
-                                         stride, SetDataOptions.NoOverwrite);
+                    vertexBuffer.SetData(0, particles, 0, firstFreeParticle * VertexPerModel, stride, SetDataOptions.NoOverwrite);
                 }
             }
 
@@ -362,20 +361,27 @@ namespace ProjectEternity.Core.ParticleSystem
             int nextFreeParticle = firstFreeParticle + 1;
 
             if (nextFreeParticle >= settings.MaxParticles)
+            {
                 nextFreeParticle = 0;
+            }
+
 
             // If there are no free particles, we just have to give up.
             if (nextFreeParticle == firstRetiredParticle)
+            {
                 return;
+            }
+
 
             // Fill in the particle vertex structure.
-            for (int i = 0; i < VertexPerModel; i++)
+            for (int I = 0; I < VertexPerModel; I++)
             {
-                particles[firstFreeParticle * VertexPerModel + i].Time = currentTime;
-				particles[firstFreeParticle * VertexPerModel + i].Speed = velocity;
-				particles[firstFreeParticle * VertexPerModel + i].MinScale = settings.MinScale;
-                particles[firstFreeParticle * VertexPerModel + i].Position = position;
+                particles[firstFreeParticle * VertexPerModel + I].Time = currentTime;
+                particles[firstFreeParticle * VertexPerModel + I].Speed = velocity;
+                particles[firstFreeParticle * VertexPerModel + I].MinScale = settings.MinScale;
+                particles[firstFreeParticle * VertexPerModel + I].Position = position;
             }
+
 
             firstFreeParticle = nextFreeParticle;
         }

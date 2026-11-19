@@ -99,32 +99,60 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public bool Attack
         {
-            get { return _Attack; }
-            set { _Attack = value; }
+            get
+            {
+                return _Attack;
+            }
+
+            set
+            {
+                _Attack = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public bool Transform
         {
-            get { return _Transform; }
-            set { _Transform = value; }
+            get
+            {
+                return _Transform;
+            }
+
+            set
+            {
+                _Transform = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public bool Spirit
         {
-            get { return _Spirit; }
-            set { _Spirit = value; }
+            get
+            {
+                return _Spirit;
+            }
+
+            set
+            {
+                _Spirit = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public bool Move
         {
-            get { return _Move; }
-            set { _Move = value; }
+            get
+            {
+                return _Move;
+            }
+
+            set
+            {
+                _Move = value;
+            }
         }
 
         #endregion

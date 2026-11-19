@@ -40,8 +40,12 @@
             this.txt3DModel = new System.Windows.Forms.TextBox();
             this.gbTags = new System.Windows.Forms.GroupBox();
             this.txtTags = new System.Windows.Forms.TextBox();
+            this.gbCombatFaction = new System.Windows.Forms.GroupBox();
+            this.lblCombatFactionId = new System.Windows.Forms.Label();
+            this.txtCombatFactionId = new System.Windows.Forms.TextBox();
             this.gbSprites.SuspendLayout();
             this.gbTags.SuspendLayout();
+            this.gbCombatFaction.SuspendLayout();
             this.SuspendLayout();
             // 
             // txtMapSprite
@@ -174,12 +178,44 @@
             this.txtTags.Name = "txtTags";
             this.txtTags.Size = new System.Drawing.Size(379, 90);
             this.txtTags.TabIndex = 0;
+            //
+            // gbCombatFaction
             // 
+            this.gbCombatFaction.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.gbCombatFaction.Controls.Add(this.txtCombatFactionId);
+            this.gbCombatFaction.Controls.Add(this.lblCombatFactionId);
+            this.gbCombatFaction.Location = new System.Drawing.Point(12, 270);
+            this.gbCombatFaction.Name = "gbCombatFaction";
+            this.gbCombatFaction.Size = new System.Drawing.Size(385, 52);
+            this.gbCombatFaction.TabIndex = 6;
+            this.gbCombatFaction.TabStop = false;
+            this.gbCombatFaction.Text = "Combat Faction";
+            //
+            // lblCombatFactionId
+            //
+            this.lblCombatFactionId.AutoSize = true;
+            this.lblCombatFactionId.Location = new System.Drawing.Point(6, 22);
+            this.lblCombatFactionId.Name = "lblCombatFactionId";
+            this.lblCombatFactionId.Size = new System.Drawing.Size(64, 13);
+            this.lblCombatFactionId.TabIndex = 0;
+            this.lblCombatFactionId.Text = "Faction ID";
+            //
+            // txtCombatFactionId
+            //
+            this.txtCombatFactionId.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtCombatFactionId.Location = new System.Drawing.Point(76, 19);
+            this.txtCombatFactionId.Name = "txtCombatFactionId";
+            this.txtCombatFactionId.Size = new System.Drawing.Size(303, 20);
+            this.txtCombatFactionId.TabIndex = 1;
+            //
             // DetailsEditor
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(406, 276);
+            this.ClientSize = new System.Drawing.Size(406, 334);
+            this.Controls.Add(this.gbCombatFaction);
             this.Controls.Add(this.gbTags);
             this.Controls.Add(this.gbSprites);
             this.Name = "DetailsEditor";
@@ -188,6 +224,8 @@
             this.gbSprites.PerformLayout();
             this.gbTags.ResumeLayout(false);
             this.gbTags.PerformLayout();
+            this.gbCombatFaction.ResumeLayout(false);
+            this.gbCombatFaction.PerformLayout();
             this.ResumeLayout(false);
 
         }
@@ -205,5 +243,8 @@
         private System.Windows.Forms.Label lblUnitSprite;
         private System.Windows.Forms.Button btnChangeUnitSprite;
         public System.Windows.Forms.TextBox txtPortraitSprite;
+        private System.Windows.Forms.GroupBox gbCombatFaction;
+        private System.Windows.Forms.Label lblCombatFactionId;
+        public System.Windows.Forms.TextBox txtCombatFactionId;
     }
 }

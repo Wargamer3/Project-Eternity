@@ -29,7 +29,7 @@ namespace ProjectEternity.Core.Effects
         protected readonly UnitEffectParams Params;
 
         public SkillEffect(string EffectTypeName, bool IsPassive)
-           : base(EffectTypeName, IsPassive)
+            : base(EffectTypeName, IsPassive)
         {
             Params = null;
         }
@@ -47,18 +47,36 @@ namespace ProjectEternity.Core.Effects
                     ListDebugText.Add("The context used was:");
 
                     if (this.Params.LocalContext.EffectOwnerSquad != null && !string.IsNullOrEmpty(this.Params.LocalContext.EffectOwnerSquad.SquadName))
+                    {
                         ListDebugText.Add("Owner Squad: " + this.Params.LocalContext.EffectOwnerSquad.SquadName);
+                    }
+
                     if (this.Params.LocalContext.EffectOwnerUnit != null)
+                    {
                         ListDebugText.Add("Owner Unit: " + this.Params.LocalContext.EffectOwnerUnit.RelativePath);
+                    }
+
                     if (this.Params.LocalContext.EffectOwnerCharacter != null)
+                    {
                         ListDebugText.Add("Owner Pilot: " + this.Params.LocalContext.EffectOwnerCharacter.FullName);
+                    }
+
 
                     if (this.Params.LocalContext.EffectTargetSquad != null && !string.IsNullOrEmpty(this.Params.LocalContext.EffectTargetSquad.SquadName))
+                    {
                         ListDebugText.Add("Target Squad: " + this.Params.LocalContext.EffectTargetSquad.SquadName);
+                    }
+
                     if (this.Params.LocalContext.EffectTargetUnit != null)
+                    {
                         ListDebugText.Add("Target Unit: " + this.Params.LocalContext.EffectTargetUnit.RelativePath);
+                    }
+
                     if (this.Params.LocalContext.EffectTargetCharacter != null)
+                    {
                         ListDebugText.Add("Target Pilot: " + this.Params.LocalContext.EffectTargetCharacter.FullName);
+                    }
+
 
                     GameScreens.GameScreen.Debug.AddDebugEffect(this, ListDebugText);
                 }
@@ -68,7 +86,9 @@ namespace ProjectEternity.Core.Effects
         protected override void Load(BinaryReader BR)
         {
             if (Lifetime[0].LifetimeType == LifetimeTypePermanent)
+            {
                 Lifetime[0].LifetimeTypeValue = -1;
+            }
         }
 
         protected override void DoQuickLoad(BinaryReader BR, FormulaParser ActiveParser)

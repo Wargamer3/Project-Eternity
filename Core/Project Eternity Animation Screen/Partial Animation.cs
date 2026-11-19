@@ -29,9 +29,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnVisibleTimelineSpawn(ActiveLayer, ActiveBitmap);
 
             if (DicInheritedObject.ContainsKey(ActiveBitmap.Name))
+            {
                 DicInheritedObject[ActiveBitmap.Name] = ActiveBitmap;
+            }
             else
+            {
                 DicInheritedObject.Add(ActiveBitmap.Name, ActiveBitmap);
+            }
         }
 
         public override void OnMarkerTimelineSpawn(AnimationLayer ActiveLayer, MarkerTimeline ActiveMarker)
@@ -39,9 +43,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnMarkerTimelineSpawn(ActiveLayer, ActiveMarker);
 
             if (DicInheritedObject.ContainsKey(ActiveMarker.Name))
+            {
                 DicInheritedObject[ActiveMarker.Name] = ActiveMarker;
+            }
             else
+            {
                 DicInheritedObject.Add(ActiveMarker.Name, ActiveMarker);
+            }
         }
 
         public override void OnPolygonCutterTimelineSpawn(AnimationLayer ActiveLayer, PolygonCutterTimeline ActivePolygonCutter)
@@ -49,9 +57,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnPolygonCutterTimelineSpawn(ActiveLayer, ActivePolygonCutter);
 
             if (DicInheritedObject.ContainsKey(ActivePolygonCutter.Name))
+            {
                 DicInheritedObject[ActivePolygonCutter.Name] = ActivePolygonCutter;
+            }
             else
+            {
                 DicInheritedObject.Add(ActivePolygonCutter.Name, ActivePolygonCutter);
+            }
         }
 
         public override void OnVisibleTimelineDeath(VisibleTimeline RemovedBitmap)
@@ -59,7 +71,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnVisibleTimelineDeath(RemovedBitmap);
 
             if (DicInheritedObject.ContainsKey(RemovedBitmap.Name))
+            {
                 DicInheritedObject[RemovedBitmap.Name] = null;
+            }
         }
 
         public override void OnMarkerTimelineDeath(MarkerTimeline RemovedMarker)
@@ -67,7 +81,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnMarkerTimelineDeath(RemovedMarker);
 
             if (DicInheritedObject.ContainsKey(RemovedMarker.Name))
+            {
                 DicInheritedObject[RemovedMarker.Name] = null;
+            }
         }
 
         public override void OnPolygonCutterTimelineDeath(PolygonCutterTimeline RemovedPolygonCutter)
@@ -75,7 +91,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnPolygonCutterTimelineDeath(RemovedPolygonCutter);
 
             if (DicInheritedObject.ContainsKey(RemovedPolygonCutter.Name))
+            {
                 DicInheritedObject[RemovedPolygonCutter.Name] = null;
+            }
         }
 
         public override void Update(GameTime gameTime)

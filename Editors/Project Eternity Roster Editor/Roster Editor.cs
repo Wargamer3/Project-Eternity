@@ -12,10 +12,10 @@ namespace ProjectEternity.Editors.RosterEditor
 {
     public partial class ProjectEternityRosterEditor : BaseEditor
     {
+        private enum ItemSelectionChoices { Unit, Character };
+
         public List<Character> ListCharacter;
         public List<Unit> ListUnit;
-
-        private enum ItemSelectionChoices { Unit, Character };
 
         private ItemSelectionChoices ItemSelectionChoice;
 

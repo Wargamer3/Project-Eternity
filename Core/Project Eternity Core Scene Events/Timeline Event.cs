@@ -9,7 +9,7 @@ namespace ProjectEternity.Core.Scene
 {
     public class TimelineEvent : SceneEvent
     {
-        AnimationTimelineViewer NewEditor = new AnimationTimelineViewer();
+        AnimationTimelineViewer NewEditor;
 
         public class SceneAnimation : AnimationClassEditor
         {
@@ -26,6 +26,7 @@ namespace ProjectEternity.Core.Scene
         public TimelineEvent()
             : base("Timeline")
         {
+            NewEditor = new AnimationTimelineViewer();
             ActiveAnimation = new SceneAnimation();
             NewEditor.SetActiveAnimation(ActiveAnimation);
         }

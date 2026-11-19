@@ -17,19 +17,31 @@ namespace ProjectEternity.Core.Editor
         private GraphicsDeviceService graphicsDeviceService;
         private SwapChainRenderTarget swapChain;
         private bool IsInit = false;
-        private ServiceContainer services = new ServiceContainer();
+        private ServiceContainer services;
 
         private bool IsDesignTime => DesignMode || LicenseManager.UsageMode == LicenseUsageMode.Designtime;
 
         public GraphicsDevice GraphicsDevice
         {
-            get { return graphicsDeviceService.GraphicsDevice; }
+            get
+            {
+                return graphicsDeviceService.GraphicsDevice;
+            }
         }
 
         public ServiceContainer Services
         {
-            get { return services; }
+            get
+            {
+                return services;
+            }
         }
+
+        public GraphicsDeviceControl()
+        {
+            services = new ServiceContainer();
+        }
+
 
         protected override void OnCreateControl()
         {
@@ -123,9 +135,13 @@ namespace ProjectEternity.Core.Editor
             }
         }
 
-        protected virtual void Initialize() { }
+        protected virtual void Initialize()
+        {
+        }
 
-        protected virtual void Draw() { }
+        protected virtual void Draw()
+        {
+        }
 
         // SetRenderTarget(null) leaves the shared device back buffer. Editor draws have to return to this control.
         protected void SetRenderTargetToControl()
@@ -154,9 +170,7 @@ namespace ProjectEternity.Core.Editor
                 swapChain = null;
             }
 
-            swapChain = new SwapChainRenderTarget(GraphicsDevice, Handle, Width, Height, false,
-                SurfaceFormat.Color, DepthFormat.Depth24, 0,
-                RenderTargetUsage.DiscardContents, PresentInterval.Immediate);
+            swapChain = new SwapChainRenderTarget(GraphicsDevice, Handle, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.DiscardContents, PresentInterval.Immediate);
         }
     }
 }

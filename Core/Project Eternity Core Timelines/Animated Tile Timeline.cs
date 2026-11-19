@@ -179,7 +179,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             AnimatedBitmapSpawnerHelper NewSpawner = new AnimatedBitmapSpawnerHelper();
             if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
@@ -190,13 +190,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 NewAnimatedBitmapSpawner.SpawnFrame = KeyFrame;
                 NewAnimatedBitmapSpawner.DeathFrame = KeyFrame + 10;
                 NewAnimatedBitmapSpawner.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
-                NewAnimatedBitmapSpawner.Add(KeyFrame, new AnimatedTileKeyFrame(NewAnimatedBitmapSpawner.Position,
-                                                                                true, -1, NewAnimatedBitmapSpawner.PixelPerSecond, 312));
+                NewAnimatedBitmapSpawner.Add(KeyFrame, new AnimatedTileKeyFrame(NewAnimatedBitmapSpawner.Position, true, -1, NewAnimatedBitmapSpawner.PixelPerSecond, 312));
 
-                ReturnValue.Add(NewAnimatedBitmapSpawner);
+                ListReturnValue.Add(NewAnimatedBitmapSpawner);
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
@@ -206,6 +205,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 return;
             }
 
+
             //An Event is being executed.
             if (NextEvent != null)
             {
@@ -214,6 +214,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
                 UpdateAnimationSprite(KeyFrame);
             }
+
 
             Offset += PixelPerSecond * (1 / 60f);
 
@@ -225,7 +226,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = (AnimatedTileKeyFrame)ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -249,7 +253,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         MaxWidthValue = (MaxWidth - ActiveKeyFrame.MaxWidth) / KeyFrameChange;
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -262,9 +268,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SpriteEffects ActiveEffect = SpriteEffects.None;
             if (ScaleFactor.X < 0)
+            {
                 ActiveEffect = SpriteEffects.FlipHorizontally;
+            }
+
             if (ScaleFactor.Y < 0)
+            {
                 ActiveEffect |= SpriteEffects.FlipVertically;
+            }
+
 
             int FinalSpriteWidth = (int)(ActiveSprite.Width * ScaleFactor.X);
             int OffsetX = Origin.X + ActiveSprite.Width / 2;
@@ -274,15 +286,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             float StartX = Position.X - (OffsetX + ExtraFilling + AnimationStart) * ScaleFactor.X;
             if (AnimationStart + ExtraFilling < ActiveSprite.Width)
             {
-                g.Draw(ActiveSprite, new Vector2(Position.X + (ActiveSprite.Width - ExtraFilling - OffsetX - AnimationStart) * ScaleFactor.X, Position.Y),
-                    new Rectangle(0, 0, ExtraFilling + AnimationStart, ActiveSprite.Height), Color.White, 0,
-                        new Vector2(0, Origin.Y),
+                g.Draw(ActiveSprite, new Vector2(Position.X + (ActiveSprite.Width - ExtraFilling - OffsetX - AnimationStart) * ScaleFactor.X, Position.Y), new Rectangle(0, 0, ExtraFilling + AnimationStart, ActiveSprite.Height), Color.White, 0, new Vector2(0, Origin.Y),
                     new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
 
                 int RepeatX = _MaxWidth / ActiveSprite.Width - 1;
-                g.Draw(ActiveSprite, new Vector2(StartX - RepeatX * FinalSpriteWidth + AnimationStart * ScaleFactor.X, Position.Y),
-                    new Rectangle(AnimationStart, 0, ActiveSprite.Width - AnimationStart, ActiveSprite.Height), Color.White, 0,
-                        new Vector2(0, Origin.Y),
+                g.Draw(ActiveSprite, new Vector2(StartX - RepeatX * FinalSpriteWidth + AnimationStart * ScaleFactor.X, Position.Y), new Rectangle(AnimationStart, 0, ActiveSprite.Width - AnimationStart, ActiveSprite.Height), Color.White, 0, new Vector2(0, Origin.Y),
                     new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
             }
             else
@@ -290,32 +298,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 int AnimationEnd = ActiveSprite.Width - AnimationStart;
                 StartX = Position.X - (OffsetX + ExtraFilling + AnimationStart - ActiveSprite.Width) * ScaleFactor.X;
 
-                g.Draw(ActiveSprite, new Vector2(Position.X + (ActiveSprite.Width - ExtraFilling - OffsetX - AnimationStart + ActiveSprite.Width) * ScaleFactor.X,  Position.Y),
-                    new Rectangle(0, 0, ExtraFilling - AnimationEnd, ActiveSprite.Height), Color.White, 0,
-                        new Vector2(0, Origin.Y),
+                g.Draw(ActiveSprite, new Vector2(Position.X + (ActiveSprite.Width - ExtraFilling - OffsetX - AnimationStart + ActiveSprite.Width) * ScaleFactor.X, Position.Y), new Rectangle(0, 0, ExtraFilling - AnimationEnd, ActiveSprite.Height), Color.White, 0, new Vector2(0, Origin.Y),
                     new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
 
+                g.Draw(ActiveSprite, new Vector2(Position.X - (_MaxWidth + AnimationStart - ActiveSprite.Width) * ScaleFactor.X, Position.Y), new Rectangle(0, 0, ActiveSprite.Width, ActiveSprite.Height), Color.White, 0, new Vector2(0, Origin.Y), new Vector2(Math.Abs(ScaleFactor.X),
+                    Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
 
-                g.Draw(ActiveSprite, new Vector2(Position.X - (_MaxWidth + AnimationStart - ActiveSprite.Width) * ScaleFactor.X, Position.Y),
-                    new Rectangle(0, 0, ActiveSprite.Width, ActiveSprite.Height), Color.White, 0,
-                        new Vector2(0, Origin.Y),
-                    new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
-
-                g.Draw(ActiveSprite, new Vector2(Position.X - _MaxWidth * ScaleFactor.X, Position.Y),
-                    new Rectangle(AnimationStart, 0, ActiveSprite.Width - AnimationStart, ActiveSprite.Height), Color.White, 0,
-                        new Vector2(0, Origin.Y),
-                    new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
+                g.Draw(ActiveSprite, new Vector2(Position.X - _MaxWidth * ScaleFactor.X, Position.Y), new Rectangle(AnimationStart, 0, ActiveSprite.Width - AnimationStart, ActiveSprite.Height), Color.White, 0, new Vector2(0, Origin.Y), new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)),
+                    ActiveEffect, DrawingDepth);
             }
+
             if (_MaxWidth > ActiveSprite.Width)
             {
                 int RepeatX = _MaxWidth / ActiveSprite.Width;
-                for (int i = 0; i < RepeatX - 1; ++i)
+                for (int I = 0; I < RepeatX - 1; ++I)
                 {
-                    float RealX = StartX - i * FinalSpriteWidth;
-                    g.Draw(ActiveSprite, new Vector2(RealX, Position.Y),
-                        new Rectangle(0, 0, ActiveSprite.Width, ActiveSprite.Height), Color.White, 0,
-                        new Vector2(0, Origin.Y),
-                        new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
+                    float RealX = StartX - I * FinalSpriteWidth;
+                    g.Draw(ActiveSprite, new Vector2(RealX, Position.Y), new Rectangle(0, 0, ActiveSprite.Width, ActiveSprite.Height), Color.White, 0, new Vector2(0, Origin.Y), new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
                 }
             }
         }
@@ -341,14 +340,37 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public int MaxWidth { get { return _MaxWidth; } set { _MaxWidth = value; } }
+        public int MaxWidth
+        {
+            get
+            {
+                return _MaxWidth;
+            }
+
+            set
+            {
+                _MaxWidth = value;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return ActiveSprite.Width; } }
+        public override int Width
+        {
+            get
+            {
+                return ActiveSprite.Width;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return ActiveSprite.Height; } }
+        public override int Height
+        {
+            get
+            {
+                return ActiveSprite.Height;
+            }
+        }
     }
 }

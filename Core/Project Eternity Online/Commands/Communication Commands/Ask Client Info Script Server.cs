@@ -28,8 +28,8 @@ namespace ProjectEternity.Core.Online
 
         protected internal override void Execute(IOnlineConnection Sender)
         {
-            byte[] ClientInfo = OnlineCommunicationServer.GetClientInfo(ClientID);
-            Sender.Send(new ClientInfoScriptServer(ClientInfo));
+            byte[] ArrayClientInfo = OnlineCommunicationServer.GetClientInfo(ClientID);
+            Sender.Send(new ClientInfoScriptServer(ArrayClientInfo));
         }
 
         protected internal override void Read(OnlineReader Sender)

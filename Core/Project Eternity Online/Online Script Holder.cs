@@ -8,14 +8,17 @@ namespace ProjectEternity.Core.Online
         public static Dictionary<string, OnlineScript> LoadAllScripts(params object[] Args)
         {
             Dictionary<string, List<OnlineScript>> DicAllScript = GetAllScriptsByCategory(Args);
-            Dictionary<string, OnlineScript> ReturnValue = new Dictionary<string, OnlineScript>();
+            Dictionary<string, OnlineScript> DicReturnValue = new Dictionary<string, OnlineScript>();
             foreach (KeyValuePair<string, List<OnlineScript>> ActiveListScript in DicAllScript)
             {
                 for (int S = ActiveListScript.Value.Count - 1; S >= 0; --S)
-                    ReturnValue.Add(ActiveListScript.Value[S].Name, ActiveListScript.Value[S]);
+                {
+                    DicReturnValue.Add(ActiveListScript.Value[S].Name, ActiveListScript.Value[S]);
+                }
             }
 
-            return ReturnValue;
+
+            return DicReturnValue;
         }
 
         public static Dictionary<string, List<OnlineScript>> GetAllScriptsByCategory(params object[] Args)

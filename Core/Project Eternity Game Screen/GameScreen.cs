@@ -84,13 +84,19 @@ namespace ProjectEternity.GameScreens
         public void RemoveAllScreens(GameScreen ExcludedScreen = null)
         {
             for (int S = 0; S < ListGameScreen.Count; S++)
+            {
                 if (ListGameScreen[S] != ExcludedScreen)
+                {
                     ListGameScreen[S].Alive = false;
+                }
+            }
         }
 
         public abstract void Load();
 
-        public virtual void Unload() { }
+        public virtual void Unload()
+        {
+        }
 
         /// <summary>
         /// Override the Update to make your own game logic for the screen.
@@ -105,12 +111,16 @@ namespace ProjectEternity.GameScreens
         /// <summary>
         /// Called before the Draw method, used to avoid messing with the main RenderTarget. Will be called even if it doesn't have focus.
         /// </summary>
-        public virtual void BeginDraw(CustomSpriteBatch g) { }
+        public virtual void BeginDraw(CustomSpriteBatch g)
+        {
+        }
 
         /// <summary>
         /// Called after the Draw method, used to draw on top of everything. Will be called even if it doesn't have focus.
         /// </summary>
-        public virtual void EndDraw(CustomSpriteBatch g) { }
+        public virtual void EndDraw(CustomSpriteBatch g)
+        {
+        }
     }
 
     /// <summary>
@@ -132,29 +142,36 @@ namespace ProjectEternity.GameScreens
             this.Screens = Screens;
             this.BackgroundBuffer = BackgroundBuffer;
             //Remove everything else.
-            for (int i = 0; i < ListGameScreen.Count; i++)
-                RemoveScreen(i);
+            for (int G = 0; G < ListGameScreen.Count; G++)
+            {
+                RemoveScreen(G);
+            }
         }
 
         public override void Load()
-        { }
+        {
+        }
 
         public override void Update(GameTime gameTime)
-        {//If all the GameScreen are unloaded and only this GameScreen is loaded.
+        { //If all the GameScreen are unloaded and only this GameScreen is loaded.
             if (ListGameScreen.Count == 1)
-            {//Ask the Game to remove this GameScreen the next time it update.
+            { //Ask the Game to remove this GameScreen the next time it update.
                 RemoveScreen(this);
                 //Create and load the pending GameScreen array.
-                for (int i = 0; i < Screens.Length; i++)
-                    PushScreen(Screens[i]);
+                for (int S = 0; S < Screens.Length; S++)
+                {
+                    PushScreen(Screens[S]);
+                }
             }
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
             if (BackgroundBuffer != null)
+            {
                 g.Draw(BackgroundBuffer, new Vector2(0, 0), Color.White);
-            //g.DrawString(Game.fntArial, "Loading", new Vector2(Game.Width - 100, Game.Height - 80), Color.Black);
+            }
+        //g.DrawString(Game.fntArial, "Loading", new Vector2(Game.Width - 100, Game.Height - 80), Color.Black);
         }
     }
 }

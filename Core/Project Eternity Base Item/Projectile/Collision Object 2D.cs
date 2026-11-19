@@ -40,18 +40,31 @@ namespace ProjectEternity.Core
                 ListCollisionPolygon[P].ComputerCenter();
 
                 if (ListCollisionPolygon[P].Center.X - ListCollisionPolygon[P].Radius < MinX)
+                {
                     MinX = ListCollisionPolygon[P].Center.X - ListCollisionPolygon[P].Radius;
+                }
+
                 if (ListCollisionPolygon[P].Center.X + ListCollisionPolygon[P].Radius > MaxX)
+                {
                     MaxX = ListCollisionPolygon[P].Center.X + ListCollisionPolygon[P].Radius;
+                }
+
 
                 if (ListCollisionPolygon[P].Center.Y - ListCollisionPolygon[P].Radius < MinY)
+                {
                     MinY = ListCollisionPolygon[P].Center.Y - ListCollisionPolygon[P].Radius;
+                }
+
                 if (ListCollisionPolygon[P].Center.Y + ListCollisionPolygon[P].Radius > MaxY)
+                {
                     MaxY = ListCollisionPolygon[P].Center.Y + ListCollisionPolygon[P].Radius;
+                }
+
 
                 TotalX += ListCollisionPolygon[P].Center.X;
                 TotalY += ListCollisionPolygon[P].Center.Y;
             }
+
 
             Position = new Vector2(TotalX / ListCollisionPolygon.Count, TotalY / ListCollisionPolygon.Count);
             Radius = Math.Max(MaxX - MinX, MaxY - MinY) / 2f;

@@ -169,7 +169,10 @@ namespace ProjectEternity.Core.Online
                 MastersListener = new TcpListener(ListeningEndPointMaster);
                 MastersListener.Start();
 
-                Task.Run(() => { WaitForConnections(); });
+                Task.Run(() =>
+                {
+                    WaitForConnections();
+                });
             }
             catch (Exception)
             {

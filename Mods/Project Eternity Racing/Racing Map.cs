@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
     {
         public static Vehicule ActiveVehicule;
         public static Vector3 Gravity = new Vector3(0f, 300f, 0f);
+        private ShipWorld World;
         private List<Vehicule> ListVehicule;
         private List<AITunnel> ListAITunnel;
         private List<PolygonMesh> ListObstacle;
@@ -39,6 +40,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         public override void Load()
         {
+            if (World != null)
+            {
+                World.Dispose();
+            }
+
+            World = new ShipWorld();
             fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Finlander Font");
             ListVehicule.Add(new Vehicule2D(ListAITunnel, ListCollisionBox, GraphicsDevice, new Vector3(5, 0, 0)));
             ListVehicule[0].ListActionMenuChoice.Add(new ActionPanelAIFirstAction(ListVehicule[0]));
@@ -61,6 +68,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             ActiveVehicule = ListVehicule[5];
             Camera = new ChaseCamera(GraphicsDevice, ActiveVehicule);
+            for (int V = 0; V < ListVehicule.Count; ++V)
+            {
+                World.Add(ListVehicule[V]);
+            }
 
             if (!string.IsNullOrEmpty(MapPath))
             {
@@ -77,7 +88,9 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 int ListCollisionBoxCount = BR.ReadInt32();
                 for (int T = 0; T < ListCollisionBoxCount; ++T)
                 {
-                    ListCollisionBox.Add(CollisionBox.Load(BR, GraphicsDevice, Camera.Projection));
+                    CollisionBox LoadedBox = CollisionBox.Load(BR, GraphicsDevice, Camera.Projection);
+                    ListCollisionBox.Add(LoadedBox);
+                    World.AddTrack(LoadedBox);
                 }
 
                 BR.Close();
@@ -304,6 +317,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
             CollisionBox NewCollisionBox = new CollisionBox(GraphicsDevice, Camera.Projection);
             ListCollisionBox.Add(NewCollisionBox);
+            if (World != null)
+            {
+                World.AddTrack(NewCollisionBox);
+            }
 
             return NewCollisionBox;
         }
@@ -320,6 +337,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
             for (int V = ListVehicule.Count - 1; V >= 0; --V)
             {
                 ListVehicule[V].Update(gameTime);
+            }
+
+            if (World != null)
+            {
+                World.Step((float)gameTime.ElapsedGameTime.TotalSeconds);
             }
         }
 

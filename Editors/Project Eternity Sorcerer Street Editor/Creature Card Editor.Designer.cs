@@ -28,768 +28,830 @@
         /// </summary>
         private void InitializeComponent()
         {
-            this.menuStrip1 = new System.Windows.Forms.MenuStrip();
-            this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
-            this.gbCardInformation = new System.Windows.Forms.GroupBox();
-            this.txtCardSacrificed = new System.Windows.Forms.NumericUpDown();
-            this.lblCardSacrificed = new System.Windows.Forms.Label();
-            this.txtAttackAnimation = new System.Windows.Forms.TextBox();
-            this.lblAttackAnimation = new System.Windows.Forms.Label();
-            this.btnSetAttackAnimation = new System.Windows.Forms.Button();
-            this.cboRarity = new System.Windows.Forms.ComboBox();
-            this.lblRarity = new System.Windows.Forms.Label();
-            this.txtMagicCost = new System.Windows.Forms.NumericUpDown();
-            this.lblMagicCost = new System.Windows.Forms.Label();
-            this.lblDescription = new System.Windows.Forms.Label();
-            this.txtDescription = new System.Windows.Forms.TextBox();
-            this.txtName = new System.Windows.Forms.TextBox();
-            this.lblName = new System.Windows.Forms.Label();
-            this.gbCreatureInformation = new System.Windows.Forms.GroupBox();
-            this.btnSetActivationAnimation = new System.Windows.Forms.Button();
-            this.txtSpellAnimation = new System.Windows.Forms.TextBox();
-            this.lblActivationAnimation = new System.Windows.Forms.Label();
-            this.lblSpell = new System.Windows.Forms.Label();
-            this.txtSpell = new System.Windows.Forms.TextBox();
-            this.btnSetSpell = new System.Windows.Forms.Button();
-            this.label1 = new System.Windows.Forms.Label();
-            this.cboSubtype = new System.Windows.Forms.ComboBox();
-            this.lblPassiveSkill = new System.Windows.Forms.Label();
-            this.txtSkill = new System.Windows.Forms.TextBox();
-            this.btnSetSkill = new System.Windows.Forms.Button();
-            this.txtMaxST = new System.Windows.Forms.NumericUpDown();
-            this.lblMaxST = new System.Windows.Forms.Label();
-            this.txtMaxHP = new System.Windows.Forms.NumericUpDown();
-            this.lblMaxHP = new System.Windows.Forms.Label();
-            this.groupBox1 = new System.Windows.Forms.GroupBox();
-            this.txtAir = new System.Windows.Forms.NumericUpDown();
-            this.lblAir = new System.Windows.Forms.Label();
-            this.txtEarth = new System.Windows.Forms.NumericUpDown();
-            this.lblEarth = new System.Windows.Forms.Label();
-            this.txtWater = new System.Windows.Forms.NumericUpDown();
-            this.lblWater = new System.Windows.Forms.Label();
-            this.txtFire = new System.Windows.Forms.NumericUpDown();
-            this.lblFire = new System.Windows.Forms.Label();
-            this.txtNeutral = new System.Windows.Forms.NumericUpDown();
-            this.lblNeutral = new System.Windows.Forms.Label();
-            this.gbAffinities = new System.Windows.Forms.GroupBox();
-            this.cbAffinityAir = new System.Windows.Forms.CheckBox();
-            this.cbAffinityFire = new System.Windows.Forms.CheckBox();
-            this.cbAffinityWater = new System.Windows.Forms.CheckBox();
-            this.cbAffinityEarth = new System.Windows.Forms.CheckBox();
-            this.cbAffinityNeutral = new System.Windows.Forms.CheckBox();
-            this.groupBox3 = new System.Windows.Forms.GroupBox();
-            this.cbLandLimitAir = new System.Windows.Forms.CheckBox();
-            this.cbLandLimitFire = new System.Windows.Forms.CheckBox();
-            this.cbLandLimitWater = new System.Windows.Forms.CheckBox();
-            this.cbLandLimitEarth = new System.Windows.Forms.CheckBox();
-            this.cbLandLimitNeutral = new System.Windows.Forms.CheckBox();
-            this.groupBox4 = new System.Windows.Forms.GroupBox();
-            this.cbItemLimitArmor = new System.Windows.Forms.CheckBox();
-            this.cbItemLimitTools = new System.Windows.Forms.CheckBox();
-            this.cbItemLimitScrolls = new System.Windows.Forms.CheckBox();
-            this.cbItemLimitWeapon = new System.Windows.Forms.CheckBox();
-            this.menuStrip1.SuspendLayout();
-            this.gbCardInformation.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.txtCardSacrificed)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtMagicCost)).BeginInit();
-            this.gbCreatureInformation.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.txtMaxST)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtMaxHP)).BeginInit();
-            this.groupBox1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.txtAir)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtEarth)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtWater)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtFire)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtNeutral)).BeginInit();
-            this.gbAffinities.SuspendLayout();
-            this.groupBox3.SuspendLayout();
-            this.groupBox4.SuspendLayout();
-            this.SuspendLayout();
+            menuStrip1 = new System.Windows.Forms.MenuStrip();
+            tsmSave = new System.Windows.Forms.ToolStripMenuItem();
+            gbCardInformation = new System.Windows.Forms.GroupBox();
+            txtCardSacrificed = new System.Windows.Forms.NumericUpDown();
+            lblCardSacrificed = new System.Windows.Forms.Label();
+            txtAttackAnimation = new System.Windows.Forms.TextBox();
+            lblAttackAnimation = new System.Windows.Forms.Label();
+            btnSetAttackAnimation = new System.Windows.Forms.Button();
+            cboRarity = new System.Windows.Forms.ComboBox();
+            lblRarity = new System.Windows.Forms.Label();
+            txtMagicCost = new System.Windows.Forms.NumericUpDown();
+            lblMagicCost = new System.Windows.Forms.Label();
+            lblDescription = new System.Windows.Forms.Label();
+            txtDescription = new System.Windows.Forms.TextBox();
+            txtName = new System.Windows.Forms.TextBox();
+            lblName = new System.Windows.Forms.Label();
+            gbCreatureInformation = new System.Windows.Forms.GroupBox();
+            btnSetActivationAnimation = new System.Windows.Forms.Button();
+            txtSpellAnimation = new System.Windows.Forms.TextBox();
+            lblActivationAnimation = new System.Windows.Forms.Label();
+            lblSpell = new System.Windows.Forms.Label();
+            txtSpell = new System.Windows.Forms.TextBox();
+            btnSetSpell = new System.Windows.Forms.Button();
+            label1 = new System.Windows.Forms.Label();
+            cboSubtype = new System.Windows.Forms.ComboBox();
+            lblPassiveSkill = new System.Windows.Forms.Label();
+            txtSkill = new System.Windows.Forms.TextBox();
+            btnSetSkill = new System.Windows.Forms.Button();
+            txtMaxST = new System.Windows.Forms.NumericUpDown();
+            lblMaxST = new System.Windows.Forms.Label();
+            txtMaxHP = new System.Windows.Forms.NumericUpDown();
+            lblMaxHP = new System.Windows.Forms.Label();
+            groupBox1 = new System.Windows.Forms.GroupBox();
+            txtAir = new System.Windows.Forms.NumericUpDown();
+            lblAir = new System.Windows.Forms.Label();
+            txtEarth = new System.Windows.Forms.NumericUpDown();
+            lblEarth = new System.Windows.Forms.Label();
+            txtWater = new System.Windows.Forms.NumericUpDown();
+            lblWater = new System.Windows.Forms.Label();
+            txtFire = new System.Windows.Forms.NumericUpDown();
+            lblFire = new System.Windows.Forms.Label();
+            txtNeutral = new System.Windows.Forms.NumericUpDown();
+            lblNeutral = new System.Windows.Forms.Label();
+            gbAffinities = new System.Windows.Forms.GroupBox();
+            cbAffinityAir = new System.Windows.Forms.CheckBox();
+            cbAffinityFire = new System.Windows.Forms.CheckBox();
+            cbAffinityWater = new System.Windows.Forms.CheckBox();
+            cbAffinityEarth = new System.Windows.Forms.CheckBox();
+            cbAffinityNeutral = new System.Windows.Forms.CheckBox();
+            groupBox3 = new System.Windows.Forms.GroupBox();
+            cbLandLimitAir = new System.Windows.Forms.CheckBox();
+            cbLandLimitFire = new System.Windows.Forms.CheckBox();
+            cbLandLimitWater = new System.Windows.Forms.CheckBox();
+            cbLandLimitEarth = new System.Windows.Forms.CheckBox();
+            cbLandLimitNeutral = new System.Windows.Forms.CheckBox();
+            groupBox4 = new System.Windows.Forms.GroupBox();
+            cbItemLimitArmor = new System.Windows.Forms.CheckBox();
+            cbItemLimitTools = new System.Windows.Forms.CheckBox();
+            cbItemLimitScrolls = new System.Windows.Forms.CheckBox();
+            cbItemLimitWeapon = new System.Windows.Forms.CheckBox();
+            txtManualSpellCost = new System.Windows.Forms.NumericUpDown();
+            lblManuelSpellCost = new System.Windows.Forms.Label();
+            menuStrip1.SuspendLayout();
+            gbCardInformation.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)txtCardSacrificed).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtMagicCost).BeginInit();
+            gbCreatureInformation.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)txtMaxST).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtMaxHP).BeginInit();
+            groupBox1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)txtAir).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtEarth).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtWater).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtFire).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtNeutral).BeginInit();
+            gbAffinities.SuspendLayout();
+            groupBox3.SuspendLayout();
+            groupBox4.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)txtManualSpellCost).BeginInit();
+            SuspendLayout();
             // 
             // menuStrip1
             // 
-            this.menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.tsmSave});
-            this.menuStrip1.Location = new System.Drawing.Point(0, 0);
-            this.menuStrip1.Name = "menuStrip1";
-            this.menuStrip1.Size = new System.Drawing.Size(650, 24);
-            this.menuStrip1.TabIndex = 4;
-            this.menuStrip1.Text = "menuStrip1";
+            menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsmSave });
+            menuStrip1.Location = new System.Drawing.Point(0, 0);
+            menuStrip1.Name = "menuStrip1";
+            menuStrip1.Padding = new System.Windows.Forms.Padding(7, 2, 0, 2);
+            menuStrip1.Size = new System.Drawing.Size(758, 24);
+            menuStrip1.TabIndex = 4;
+            menuStrip1.Text = "menuStrip1";
             // 
             // tsmSave
             // 
-            this.tsmSave.Name = "tsmSave";
-            this.tsmSave.Size = new System.Drawing.Size(43, 20);
-            this.tsmSave.Text = "Save";
-            this.tsmSave.Click += new System.EventHandler(this.tsmSave_Click);
+            tsmSave.Name = "tsmSave";
+            tsmSave.Size = new System.Drawing.Size(43, 20);
+            tsmSave.Text = "Save";
+            tsmSave.Click += tsmSave_Click;
             // 
             // gbCardInformation
             // 
-            this.gbCardInformation.Controls.Add(this.txtCardSacrificed);
-            this.gbCardInformation.Controls.Add(this.lblCardSacrificed);
-            this.gbCardInformation.Controls.Add(this.txtAttackAnimation);
-            this.gbCardInformation.Controls.Add(this.lblAttackAnimation);
-            this.gbCardInformation.Controls.Add(this.btnSetAttackAnimation);
-            this.gbCardInformation.Controls.Add(this.cboRarity);
-            this.gbCardInformation.Controls.Add(this.lblRarity);
-            this.gbCardInformation.Controls.Add(this.txtMagicCost);
-            this.gbCardInformation.Controls.Add(this.lblMagicCost);
-            this.gbCardInformation.Controls.Add(this.lblDescription);
-            this.gbCardInformation.Controls.Add(this.txtDescription);
-            this.gbCardInformation.Controls.Add(this.txtName);
-            this.gbCardInformation.Controls.Add(this.lblName);
-            this.gbCardInformation.Location = new System.Drawing.Point(12, 27);
-            this.gbCardInformation.Name = "gbCardInformation";
-            this.gbCardInformation.Size = new System.Drawing.Size(204, 306);
-            this.gbCardInformation.TabIndex = 28;
-            this.gbCardInformation.TabStop = false;
-            this.gbCardInformation.Text = "Card Information";
+            gbCardInformation.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            gbCardInformation.Controls.Add(txtCardSacrificed);
+            gbCardInformation.Controls.Add(lblCardSacrificed);
+            gbCardInformation.Controls.Add(txtAttackAnimation);
+            gbCardInformation.Controls.Add(lblAttackAnimation);
+            gbCardInformation.Controls.Add(btnSetAttackAnimation);
+            gbCardInformation.Controls.Add(cboRarity);
+            gbCardInformation.Controls.Add(lblRarity);
+            gbCardInformation.Controls.Add(txtMagicCost);
+            gbCardInformation.Controls.Add(lblMagicCost);
+            gbCardInformation.Controls.Add(lblDescription);
+            gbCardInformation.Controls.Add(txtDescription);
+            gbCardInformation.Controls.Add(txtName);
+            gbCardInformation.Controls.Add(lblName);
+            gbCardInformation.Location = new System.Drawing.Point(14, 31);
+            gbCardInformation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            gbCardInformation.Name = "gbCardInformation";
+            gbCardInformation.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            gbCardInformation.Size = new System.Drawing.Size(238, 373);
+            gbCardInformation.TabIndex = 28;
+            gbCardInformation.TabStop = false;
+            gbCardInformation.Text = "Card Information";
             // 
             // txtCardSacrificed
             // 
-            this.txtCardSacrificed.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtCardSacrificed.Location = new System.Drawing.Point(130, 71);
-            this.txtCardSacrificed.Name = "txtCardSacrificed";
-            this.txtCardSacrificed.Size = new System.Drawing.Size(68, 20);
-            this.txtCardSacrificed.TabIndex = 2;
+            txtCardSacrificed.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtCardSacrificed.Location = new System.Drawing.Point(152, 82);
+            txtCardSacrificed.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtCardSacrificed.Name = "txtCardSacrificed";
+            txtCardSacrificed.Size = new System.Drawing.Size(79, 23);
+            txtCardSacrificed.TabIndex = 2;
             // 
             // lblCardSacrificed
             // 
-            this.lblCardSacrificed.AutoSize = true;
-            this.lblCardSacrificed.Location = new System.Drawing.Point(6, 73);
-            this.lblCardSacrificed.Name = "lblCardSacrificed";
-            this.lblCardSacrificed.Size = new System.Drawing.Size(82, 13);
-            this.lblCardSacrificed.TabIndex = 46;
-            this.lblCardSacrificed.Text = "Card Sacrificed:";
+            lblCardSacrificed.AutoSize = true;
+            lblCardSacrificed.Location = new System.Drawing.Point(7, 84);
+            lblCardSacrificed.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblCardSacrificed.Name = "lblCardSacrificed";
+            lblCardSacrificed.Size = new System.Drawing.Size(89, 15);
+            lblCardSacrificed.TabIndex = 46;
+            lblCardSacrificed.Text = "Card Sacrificed:";
             // 
             // txtAttackAnimation
             // 
-            this.txtAttackAnimation.Location = new System.Drawing.Point(6, 137);
-            this.txtAttackAnimation.Name = "txtAttackAnimation";
-            this.txtAttackAnimation.Size = new System.Drawing.Size(148, 20);
-            this.txtAttackAnimation.TabIndex = 37;
-            this.txtAttackAnimation.TabStop = false;
+            txtAttackAnimation.Location = new System.Drawing.Point(7, 158);
+            txtAttackAnimation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtAttackAnimation.Name = "txtAttackAnimation";
+            txtAttackAnimation.Size = new System.Drawing.Size(172, 23);
+            txtAttackAnimation.TabIndex = 37;
+            txtAttackAnimation.TabStop = false;
             // 
             // lblAttackAnimation
             // 
-            this.lblAttackAnimation.AutoSize = true;
-            this.lblAttackAnimation.Location = new System.Drawing.Point(6, 121);
-            this.lblAttackAnimation.Name = "lblAttackAnimation";
-            this.lblAttackAnimation.Size = new System.Drawing.Size(90, 13);
-            this.lblAttackAnimation.TabIndex = 36;
-            this.lblAttackAnimation.Text = "Attack Animation:";
+            lblAttackAnimation.AutoSize = true;
+            lblAttackAnimation.Location = new System.Drawing.Point(7, 140);
+            lblAttackAnimation.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblAttackAnimation.Name = "lblAttackAnimation";
+            lblAttackAnimation.Size = new System.Drawing.Size(103, 15);
+            lblAttackAnimation.TabIndex = 36;
+            lblAttackAnimation.Text = "Attack Animation:";
             // 
             // btnSetAttackAnimation
             // 
-            this.btnSetAttackAnimation.Location = new System.Drawing.Point(160, 135);
-            this.btnSetAttackAnimation.Name = "btnSetAttackAnimation";
-            this.btnSetAttackAnimation.Size = new System.Drawing.Size(38, 23);
-            this.btnSetAttackAnimation.TabIndex = 3;
-            this.btnSetAttackAnimation.TabStop = false;
-            this.btnSetAttackAnimation.Text = "Set";
-            this.btnSetAttackAnimation.UseVisualStyleBackColor = true;
-            this.btnSetAttackAnimation.Click += new System.EventHandler(this.btnSetAttackAnimation_Click);
+            btnSetAttackAnimation.Location = new System.Drawing.Point(187, 156);
+            btnSetAttackAnimation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            btnSetAttackAnimation.Name = "btnSetAttackAnimation";
+            btnSetAttackAnimation.Size = new System.Drawing.Size(44, 27);
+            btnSetAttackAnimation.TabIndex = 3;
+            btnSetAttackAnimation.TabStop = false;
+            btnSetAttackAnimation.Text = "Set";
+            btnSetAttackAnimation.UseVisualStyleBackColor = true;
+            btnSetAttackAnimation.Click += btnSetAttackAnimation_Click;
             // 
             // cboRarity
             // 
-            this.cboRarity.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cboRarity.FormattingEnabled = true;
-            this.cboRarity.Items.AddRange(new object[] {
-            "Normal",
-            "Strange",
-            "Rare",
-            "Extra"});
-            this.cboRarity.Location = new System.Drawing.Point(75, 97);
-            this.cboRarity.Name = "cboRarity";
-            this.cboRarity.Size = new System.Drawing.Size(123, 21);
-            this.cboRarity.TabIndex = 3;
+            cboRarity.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cboRarity.FormattingEnabled = true;
+            cboRarity.Items.AddRange(new object[] { "Normal", "Strange", "Rare", "Extra" });
+            cboRarity.Location = new System.Drawing.Point(88, 112);
+            cboRarity.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cboRarity.Name = "cboRarity";
+            cboRarity.Size = new System.Drawing.Size(143, 23);
+            cboRarity.TabIndex = 3;
             // 
             // lblRarity
             // 
-            this.lblRarity.AutoSize = true;
-            this.lblRarity.Location = new System.Drawing.Point(6, 100);
-            this.lblRarity.Name = "lblRarity";
-            this.lblRarity.Size = new System.Drawing.Size(37, 13);
-            this.lblRarity.TabIndex = 34;
-            this.lblRarity.Text = "Rarity:";
+            lblRarity.AutoSize = true;
+            lblRarity.Location = new System.Drawing.Point(7, 115);
+            lblRarity.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblRarity.Name = "lblRarity";
+            lblRarity.Size = new System.Drawing.Size(40, 15);
+            lblRarity.TabIndex = 34;
+            lblRarity.Text = "Rarity:";
             // 
             // txtMagicCost
             // 
-            this.txtMagicCost.Increment = new decimal(new int[] {
-            10,
-            0,
-            0,
-            0});
-            this.txtMagicCost.Location = new System.Drawing.Point(130, 45);
-            this.txtMagicCost.Maximum = new decimal(new int[] {
-            500,
-            0,
-            0,
-            0});
-            this.txtMagicCost.Name = "txtMagicCost";
-            this.txtMagicCost.Size = new System.Drawing.Size(68, 20);
-            this.txtMagicCost.TabIndex = 1;
+            txtMagicCost.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            txtMagicCost.Location = new System.Drawing.Point(152, 52);
+            txtMagicCost.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtMagicCost.Maximum = new decimal(new int[] { 500, 0, 0, 0 });
+            txtMagicCost.Name = "txtMagicCost";
+            txtMagicCost.Size = new System.Drawing.Size(79, 23);
+            txtMagicCost.TabIndex = 1;
             // 
             // lblMagicCost
             // 
-            this.lblMagicCost.AutoSize = true;
-            this.lblMagicCost.Location = new System.Drawing.Point(6, 47);
-            this.lblMagicCost.Name = "lblMagicCost";
-            this.lblMagicCost.Size = new System.Drawing.Size(63, 13);
-            this.lblMagicCost.TabIndex = 32;
-            this.lblMagicCost.Text = "Magic Cost:";
+            lblMagicCost.AutoSize = true;
+            lblMagicCost.Location = new System.Drawing.Point(7, 54);
+            lblMagicCost.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblMagicCost.Name = "lblMagicCost";
+            lblMagicCost.Size = new System.Drawing.Size(70, 15);
+            lblMagicCost.TabIndex = 32;
+            lblMagicCost.Text = "Magic Cost:";
             // 
             // lblDescription
             // 
-            this.lblDescription.AutoSize = true;
-            this.lblDescription.Location = new System.Drawing.Point(6, 160);
-            this.lblDescription.Name = "lblDescription";
-            this.lblDescription.Size = new System.Drawing.Size(63, 13);
-            this.lblDescription.TabIndex = 31;
-            this.lblDescription.Text = "Description:";
+            lblDescription.AutoSize = true;
+            lblDescription.Location = new System.Drawing.Point(7, 185);
+            lblDescription.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblDescription.Name = "lblDescription";
+            lblDescription.Size = new System.Drawing.Size(70, 15);
+            lblDescription.TabIndex = 31;
+            lblDescription.Text = "Description:";
             // 
             // txtDescription
             // 
-            this.txtDescription.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
-            | System.Windows.Forms.AnchorStyles.Left)));
-            this.txtDescription.Location = new System.Drawing.Point(6, 176);
-            this.txtDescription.Multiline = true;
-            this.txtDescription.Name = "txtDescription";
-            this.txtDescription.Size = new System.Drawing.Size(192, 122);
-            this.txtDescription.TabIndex = 8;
+            txtDescription.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            txtDescription.Location = new System.Drawing.Point(7, 203);
+            txtDescription.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtDescription.Multiline = true;
+            txtDescription.Name = "txtDescription";
+            txtDescription.Size = new System.Drawing.Size(223, 160);
+            txtDescription.TabIndex = 8;
             // 
             // txtName
             // 
-            this.txtName.Location = new System.Drawing.Point(50, 19);
-            this.txtName.Name = "txtName";
-            this.txtName.Size = new System.Drawing.Size(148, 20);
-            this.txtName.TabIndex = 0;
+            txtName.Location = new System.Drawing.Point(58, 22);
+            txtName.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtName.Name = "txtName";
+            txtName.Size = new System.Drawing.Size(172, 23);
+            txtName.TabIndex = 0;
             // 
             // lblName
             // 
-            this.lblName.AutoSize = true;
-            this.lblName.Location = new System.Drawing.Point(6, 22);
-            this.lblName.Name = "lblName";
-            this.lblName.Size = new System.Drawing.Size(38, 13);
-            this.lblName.TabIndex = 28;
-            this.lblName.Text = "Name:";
+            lblName.AutoSize = true;
+            lblName.Location = new System.Drawing.Point(7, 25);
+            lblName.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblName.Name = "lblName";
+            lblName.Size = new System.Drawing.Size(42, 15);
+            lblName.TabIndex = 28;
+            lblName.Text = "Name:";
             // 
             // gbCreatureInformation
             // 
-            this.gbCreatureInformation.Controls.Add(this.btnSetActivationAnimation);
-            this.gbCreatureInformation.Controls.Add(this.txtSpellAnimation);
-            this.gbCreatureInformation.Controls.Add(this.lblActivationAnimation);
-            this.gbCreatureInformation.Controls.Add(this.lblSpell);
-            this.gbCreatureInformation.Controls.Add(this.txtSpell);
-            this.gbCreatureInformation.Controls.Add(this.btnSetSpell);
-            this.gbCreatureInformation.Controls.Add(this.label1);
-            this.gbCreatureInformation.Controls.Add(this.cboSubtype);
-            this.gbCreatureInformation.Controls.Add(this.lblPassiveSkill);
-            this.gbCreatureInformation.Controls.Add(this.txtSkill);
-            this.gbCreatureInformation.Controls.Add(this.btnSetSkill);
-            this.gbCreatureInformation.Controls.Add(this.txtMaxST);
-            this.gbCreatureInformation.Controls.Add(this.lblMaxST);
-            this.gbCreatureInformation.Controls.Add(this.txtMaxHP);
-            this.gbCreatureInformation.Controls.Add(this.lblMaxHP);
-            this.gbCreatureInformation.Location = new System.Drawing.Point(222, 27);
-            this.gbCreatureInformation.Name = "gbCreatureInformation";
-            this.gbCreatureInformation.Size = new System.Drawing.Size(142, 306);
-            this.gbCreatureInformation.TabIndex = 29;
-            this.gbCreatureInformation.TabStop = false;
-            this.gbCreatureInformation.Text = "Creature Information";
+            gbCreatureInformation.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            gbCreatureInformation.Controls.Add(txtManualSpellCost);
+            gbCreatureInformation.Controls.Add(lblManuelSpellCost);
+            gbCreatureInformation.Controls.Add(btnSetActivationAnimation);
+            gbCreatureInformation.Controls.Add(txtSpellAnimation);
+            gbCreatureInformation.Controls.Add(lblActivationAnimation);
+            gbCreatureInformation.Controls.Add(lblSpell);
+            gbCreatureInformation.Controls.Add(txtSpell);
+            gbCreatureInformation.Controls.Add(btnSetSpell);
+            gbCreatureInformation.Controls.Add(label1);
+            gbCreatureInformation.Controls.Add(cboSubtype);
+            gbCreatureInformation.Controls.Add(lblPassiveSkill);
+            gbCreatureInformation.Controls.Add(txtSkill);
+            gbCreatureInformation.Controls.Add(btnSetSkill);
+            gbCreatureInformation.Controls.Add(txtMaxST);
+            gbCreatureInformation.Controls.Add(lblMaxST);
+            gbCreatureInformation.Controls.Add(txtMaxHP);
+            gbCreatureInformation.Controls.Add(lblMaxHP);
+            gbCreatureInformation.Location = new System.Drawing.Point(259, 31);
+            gbCreatureInformation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            gbCreatureInformation.Name = "gbCreatureInformation";
+            gbCreatureInformation.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            gbCreatureInformation.Size = new System.Drawing.Size(166, 394);
+            gbCreatureInformation.TabIndex = 29;
+            gbCreatureInformation.TabStop = false;
+            gbCreatureInformation.Text = "Creature Information";
             // 
             // btnSetActivationAnimation
             // 
-            this.btnSetActivationAnimation.Location = new System.Drawing.Point(98, 264);
-            this.btnSetActivationAnimation.Name = "btnSetActivationAnimation";
-            this.btnSetActivationAnimation.Size = new System.Drawing.Size(38, 23);
-            this.btnSetActivationAnimation.TabIndex = 54;
-            this.btnSetActivationAnimation.TabStop = false;
-            this.btnSetActivationAnimation.Text = "Set";
-            this.btnSetActivationAnimation.UseVisualStyleBackColor = true;
-            this.btnSetActivationAnimation.Click += new System.EventHandler(this.btnSetActivationAnimation_Click);
+            btnSetActivationAnimation.Location = new System.Drawing.Point(115, 336);
+            btnSetActivationAnimation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            btnSetActivationAnimation.Name = "btnSetActivationAnimation";
+            btnSetActivationAnimation.Size = new System.Drawing.Size(44, 27);
+            btnSetActivationAnimation.TabIndex = 54;
+            btnSetActivationAnimation.TabStop = false;
+            btnSetActivationAnimation.Text = "Set";
+            btnSetActivationAnimation.UseVisualStyleBackColor = true;
+            btnSetActivationAnimation.Click += btnSetActivationAnimation_Click;
             // 
-            // txtActivationAnimation
+            // txtSpellAnimation
             // 
-            this.txtSpellAnimation.Location = new System.Drawing.Point(6, 264);
-            this.txtSpellAnimation.Name = "txtActivationAnimation";
-            this.txtSpellAnimation.Size = new System.Drawing.Size(86, 20);
-            this.txtSpellAnimation.TabIndex = 53;
-            this.txtSpellAnimation.TabStop = false;
+            txtSpellAnimation.Location = new System.Drawing.Point(8, 336);
+            txtSpellAnimation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtSpellAnimation.Name = "txtSpellAnimation";
+            txtSpellAnimation.Size = new System.Drawing.Size(100, 23);
+            txtSpellAnimation.TabIndex = 53;
+            txtSpellAnimation.TabStop = false;
             // 
             // lblActivationAnimation
             // 
-            this.lblActivationAnimation.AutoSize = true;
-            this.lblActivationAnimation.Location = new System.Drawing.Point(6, 248);
-            this.lblActivationAnimation.Name = "lblActivationAnimation";
-            this.lblActivationAnimation.Size = new System.Drawing.Size(106, 13);
-            this.lblActivationAnimation.TabIndex = 52;
-            this.lblActivationAnimation.Text = "Activation Animation:";
+            lblActivationAnimation.AutoSize = true;
+            lblActivationAnimation.Location = new System.Drawing.Point(8, 317);
+            lblActivationAnimation.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblActivationAnimation.Name = "lblActivationAnimation";
+            lblActivationAnimation.Size = new System.Drawing.Size(123, 15);
+            lblActivationAnimation.TabIndex = 52;
+            lblActivationAnimation.Text = "Activation Animation:";
             // 
             // lblSpell
             // 
-            this.lblSpell.AutoSize = true;
-            this.lblSpell.Location = new System.Drawing.Point(6, 180);
-            this.lblSpell.Name = "lblSpell";
-            this.lblSpell.Size = new System.Drawing.Size(33, 13);
-            this.lblSpell.TabIndex = 51;
-            this.lblSpell.Text = "Spell:";
+            lblSpell.AutoSize = true;
+            lblSpell.Location = new System.Drawing.Point(7, 208);
+            lblSpell.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblSpell.Name = "lblSpell";
+            lblSpell.Size = new System.Drawing.Size(78, 15);
+            lblSpell.TabIndex = 51;
+            lblSpell.Text = "Manual Spell:";
             // 
             // txtSpell
             // 
-            this.txtSpell.Location = new System.Drawing.Point(6, 196);
-            this.txtSpell.Name = "txtSpell";
-            this.txtSpell.Size = new System.Drawing.Size(130, 20);
-            this.txtSpell.TabIndex = 50;
-            this.txtSpell.TabStop = false;
+            txtSpell.Location = new System.Drawing.Point(7, 226);
+            txtSpell.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtSpell.Name = "txtSpell";
+            txtSpell.Size = new System.Drawing.Size(151, 23);
+            txtSpell.TabIndex = 50;
+            txtSpell.TabStop = false;
             // 
             // btnSetSpell
             // 
-            this.btnSetSpell.Location = new System.Drawing.Point(6, 222);
-            this.btnSetSpell.Name = "btnSetSpell";
-            this.btnSetSpell.Size = new System.Drawing.Size(130, 23);
-            this.btnSetSpell.TabIndex = 49;
-            this.btnSetSpell.TabStop = false;
-            this.btnSetSpell.Text = "Set Spell";
-            this.btnSetSpell.UseVisualStyleBackColor = true;
-            this.btnSetSpell.Click += new System.EventHandler(this.btnSetSpell_Click);
+            btnSetSpell.Location = new System.Drawing.Point(7, 256);
+            btnSetSpell.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            btnSetSpell.Name = "btnSetSpell";
+            btnSetSpell.Size = new System.Drawing.Size(152, 27);
+            btnSetSpell.TabIndex = 49;
+            btnSetSpell.TabStop = false;
+            btnSetSpell.Text = "Set Spell";
+            btnSetSpell.UseVisualStyleBackColor = true;
+            btnSetSpell.Click += btnSetSpell_Click;
             // 
             // label1
             // 
-            this.label1.AutoSize = true;
-            this.label1.Location = new System.Drawing.Point(6, 72);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(49, 13);
-            this.label1.TabIndex = 48;
-            this.label1.Text = "Subtype:";
+            label1.AutoSize = true;
+            label1.Location = new System.Drawing.Point(7, 83);
+            label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            label1.Name = "label1";
+            label1.Size = new System.Drawing.Size(53, 15);
+            label1.TabIndex = 48;
+            label1.Text = "Subtype:";
             // 
             // cboSubtype
             // 
-            this.cboSubtype.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cboSubtype.FormattingEnabled = true;
-            this.cboSubtype.Items.AddRange(new object[] {
-            "None",
-            "Animal",
-            "Dragon"});
-            this.cboSubtype.Location = new System.Drawing.Point(6, 88);
-            this.cboSubtype.Name = "cboSubtype";
-            this.cboSubtype.Size = new System.Drawing.Size(130, 21);
-            this.cboSubtype.TabIndex = 7;
+            cboSubtype.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cboSubtype.FormattingEnabled = true;
+            cboSubtype.Items.AddRange(new object[] { "None", "Animal", "Dragon" });
+            cboSubtype.Location = new System.Drawing.Point(7, 102);
+            cboSubtype.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cboSubtype.Name = "cboSubtype";
+            cboSubtype.Size = new System.Drawing.Size(151, 23);
+            cboSubtype.TabIndex = 7;
             // 
             // lblPassiveSkill
             // 
-            this.lblPassiveSkill.AutoSize = true;
-            this.lblPassiveSkill.Location = new System.Drawing.Point(6, 112);
-            this.lblPassiveSkill.Name = "lblPassiveSkill";
-            this.lblPassiveSkill.Size = new System.Drawing.Size(69, 13);
-            this.lblPassiveSkill.TabIndex = 42;
-            this.lblPassiveSkill.Text = "Passive Skill:";
+            lblPassiveSkill.AutoSize = true;
+            lblPassiveSkill.Location = new System.Drawing.Point(7, 129);
+            lblPassiveSkill.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblPassiveSkill.Name = "lblPassiveSkill";
+            lblPassiveSkill.Size = new System.Drawing.Size(72, 15);
+            lblPassiveSkill.TabIndex = 42;
+            lblPassiveSkill.Text = "Passive Skill:";
             // 
             // txtSkill
             // 
-            this.txtSkill.Location = new System.Drawing.Point(6, 128);
-            this.txtSkill.Name = "txtSkill";
-            this.txtSkill.Size = new System.Drawing.Size(130, 20);
-            this.txtSkill.TabIndex = 41;
-            this.txtSkill.TabStop = false;
+            txtSkill.Location = new System.Drawing.Point(7, 148);
+            txtSkill.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtSkill.Name = "txtSkill";
+            txtSkill.Size = new System.Drawing.Size(151, 23);
+            txtSkill.TabIndex = 41;
+            txtSkill.TabStop = false;
             // 
             // btnSetSkill
             // 
-            this.btnSetSkill.Location = new System.Drawing.Point(6, 154);
-            this.btnSetSkill.Name = "btnSetSkill";
-            this.btnSetSkill.Size = new System.Drawing.Size(130, 23);
-            this.btnSetSkill.TabIndex = 40;
-            this.btnSetSkill.TabStop = false;
-            this.btnSetSkill.Text = "Set Skill";
-            this.btnSetSkill.UseVisualStyleBackColor = true;
-            this.btnSetSkill.Click += new System.EventHandler(this.btnSetSkill_Click);
+            btnSetSkill.Location = new System.Drawing.Point(7, 178);
+            btnSetSkill.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            btnSetSkill.Name = "btnSetSkill";
+            btnSetSkill.Size = new System.Drawing.Size(152, 27);
+            btnSetSkill.TabIndex = 40;
+            btnSetSkill.TabStop = false;
+            btnSetSkill.Text = "Set Skill";
+            btnSetSkill.UseVisualStyleBackColor = true;
+            btnSetSkill.Click += btnSetSkill_Click;
             // 
             // txtMaxST
             // 
-            this.txtMaxST.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtMaxST.Increment = new decimal(new int[] {
-            10,
-            0,
-            0,
-            0});
-            this.txtMaxST.Location = new System.Drawing.Point(63, 45);
-            this.txtMaxST.Name = "txtMaxST";
-            this.txtMaxST.Size = new System.Drawing.Size(73, 20);
-            this.txtMaxST.TabIndex = 6;
+            txtMaxST.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtMaxST.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            txtMaxST.Location = new System.Drawing.Point(74, 52);
+            txtMaxST.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtMaxST.Name = "txtMaxST";
+            txtMaxST.Size = new System.Drawing.Size(85, 23);
+            txtMaxST.TabIndex = 6;
             // 
             // lblMaxST
             // 
-            this.lblMaxST.AutoSize = true;
-            this.lblMaxST.Location = new System.Drawing.Point(6, 48);
-            this.lblMaxST.Name = "lblMaxST";
-            this.lblMaxST.Size = new System.Drawing.Size(47, 13);
-            this.lblMaxST.TabIndex = 38;
-            this.lblMaxST.Text = "Max ST:";
+            lblMaxST.AutoSize = true;
+            lblMaxST.Location = new System.Drawing.Point(7, 55);
+            lblMaxST.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblMaxST.Name = "lblMaxST";
+            lblMaxST.Size = new System.Drawing.Size(48, 15);
+            lblMaxST.TabIndex = 38;
+            lblMaxST.Text = "Max ST:";
             // 
             // txtMaxHP
             // 
-            this.txtMaxHP.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtMaxHP.Increment = new decimal(new int[] {
-            10,
-            0,
-            0,
-            0});
-            this.txtMaxHP.Location = new System.Drawing.Point(63, 19);
-            this.txtMaxHP.Name = "txtMaxHP";
-            this.txtMaxHP.Size = new System.Drawing.Size(73, 20);
-            this.txtMaxHP.TabIndex = 5;
+            txtMaxHP.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtMaxHP.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            txtMaxHP.Location = new System.Drawing.Point(74, 22);
+            txtMaxHP.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtMaxHP.Name = "txtMaxHP";
+            txtMaxHP.Size = new System.Drawing.Size(85, 23);
+            txtMaxHP.TabIndex = 5;
             // 
             // lblMaxHP
             // 
-            this.lblMaxHP.AutoSize = true;
-            this.lblMaxHP.Location = new System.Drawing.Point(6, 22);
-            this.lblMaxHP.Name = "lblMaxHP";
-            this.lblMaxHP.Size = new System.Drawing.Size(48, 13);
-            this.lblMaxHP.TabIndex = 36;
-            this.lblMaxHP.Text = "Max HP:";
+            lblMaxHP.AutoSize = true;
+            lblMaxHP.Location = new System.Drawing.Point(7, 25);
+            lblMaxHP.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblMaxHP.Name = "lblMaxHP";
+            lblMaxHP.Size = new System.Drawing.Size(52, 15);
+            lblMaxHP.TabIndex = 36;
+            lblMaxHP.Text = "Max HP:";
             // 
             // groupBox1
             // 
-            this.groupBox1.Controls.Add(this.txtAir);
-            this.groupBox1.Controls.Add(this.lblAir);
-            this.groupBox1.Controls.Add(this.txtEarth);
-            this.groupBox1.Controls.Add(this.lblEarth);
-            this.groupBox1.Controls.Add(this.txtWater);
-            this.groupBox1.Controls.Add(this.lblWater);
-            this.groupBox1.Controls.Add(this.txtFire);
-            this.groupBox1.Controls.Add(this.lblFire);
-            this.groupBox1.Controls.Add(this.txtNeutral);
-            this.groupBox1.Controls.Add(this.lblNeutral);
-            this.groupBox1.Location = new System.Drawing.Point(502, 171);
-            this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(143, 162);
-            this.groupBox1.TabIndex = 33;
-            this.groupBox1.TabStop = false;
-            this.groupBox1.Text = "Terrain Requirements";
+            groupBox1.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            groupBox1.Controls.Add(txtAir);
+            groupBox1.Controls.Add(lblAir);
+            groupBox1.Controls.Add(txtEarth);
+            groupBox1.Controls.Add(lblEarth);
+            groupBox1.Controls.Add(txtWater);
+            groupBox1.Controls.Add(lblWater);
+            groupBox1.Controls.Add(txtFire);
+            groupBox1.Controls.Add(lblFire);
+            groupBox1.Controls.Add(txtNeutral);
+            groupBox1.Controls.Add(lblNeutral);
+            groupBox1.Location = new System.Drawing.Point(586, 197);
+            groupBox1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            groupBox1.Name = "groupBox1";
+            groupBox1.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            groupBox1.Size = new System.Drawing.Size(167, 207);
+            groupBox1.TabIndex = 33;
+            groupBox1.TabStop = false;
+            groupBox1.Text = "Terrain Requirements";
             // 
             // txtAir
             // 
-            this.txtAir.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtAir.Location = new System.Drawing.Point(64, 124);
-            this.txtAir.Name = "txtAir";
-            this.txtAir.Size = new System.Drawing.Size(73, 20);
-            this.txtAir.TabIndex = 49;
+            txtAir.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtAir.Location = new System.Drawing.Point(75, 143);
+            txtAir.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtAir.Name = "txtAir";
+            txtAir.Size = new System.Drawing.Size(85, 23);
+            txtAir.TabIndex = 49;
             // 
             // lblAir
             // 
-            this.lblAir.AutoSize = true;
-            this.lblAir.Location = new System.Drawing.Point(6, 126);
-            this.lblAir.Name = "lblAir";
-            this.lblAir.Size = new System.Drawing.Size(22, 13);
-            this.lblAir.TabIndex = 48;
-            this.lblAir.Text = "Air:";
+            lblAir.AutoSize = true;
+            lblAir.Location = new System.Drawing.Point(7, 145);
+            lblAir.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblAir.Name = "lblAir";
+            lblAir.Size = new System.Drawing.Size(25, 15);
+            lblAir.TabIndex = 48;
+            lblAir.Text = "Air:";
             // 
             // txtEarth
             // 
-            this.txtEarth.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtEarth.Location = new System.Drawing.Point(64, 97);
-            this.txtEarth.Name = "txtEarth";
-            this.txtEarth.Size = new System.Drawing.Size(73, 20);
-            this.txtEarth.TabIndex = 47;
+            txtEarth.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtEarth.Location = new System.Drawing.Point(75, 112);
+            txtEarth.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtEarth.Name = "txtEarth";
+            txtEarth.Size = new System.Drawing.Size(85, 23);
+            txtEarth.TabIndex = 47;
             // 
             // lblEarth
             // 
-            this.lblEarth.AutoSize = true;
-            this.lblEarth.Location = new System.Drawing.Point(6, 99);
-            this.lblEarth.Name = "lblEarth";
-            this.lblEarth.Size = new System.Drawing.Size(35, 13);
-            this.lblEarth.TabIndex = 46;
-            this.lblEarth.Text = "Earth:";
+            lblEarth.AutoSize = true;
+            lblEarth.Location = new System.Drawing.Point(7, 114);
+            lblEarth.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblEarth.Name = "lblEarth";
+            lblEarth.Size = new System.Drawing.Size(37, 15);
+            lblEarth.TabIndex = 46;
+            lblEarth.Text = "Earth:";
             // 
             // txtWater
             // 
-            this.txtWater.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtWater.Location = new System.Drawing.Point(64, 71);
-            this.txtWater.Name = "txtWater";
-            this.txtWater.Size = new System.Drawing.Size(73, 20);
-            this.txtWater.TabIndex = 45;
+            txtWater.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtWater.Location = new System.Drawing.Point(75, 82);
+            txtWater.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtWater.Name = "txtWater";
+            txtWater.Size = new System.Drawing.Size(85, 23);
+            txtWater.TabIndex = 45;
             // 
             // lblWater
             // 
-            this.lblWater.AutoSize = true;
-            this.lblWater.Location = new System.Drawing.Point(6, 73);
-            this.lblWater.Name = "lblWater";
-            this.lblWater.Size = new System.Drawing.Size(39, 13);
-            this.lblWater.TabIndex = 44;
-            this.lblWater.Text = "Water:";
+            lblWater.AutoSize = true;
+            lblWater.Location = new System.Drawing.Point(7, 84);
+            lblWater.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblWater.Name = "lblWater";
+            lblWater.Size = new System.Drawing.Size(41, 15);
+            lblWater.TabIndex = 44;
+            lblWater.Text = "Water:";
             // 
             // txtFire
             // 
-            this.txtFire.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtFire.Location = new System.Drawing.Point(64, 45);
-            this.txtFire.Name = "txtFire";
-            this.txtFire.Size = new System.Drawing.Size(73, 20);
-            this.txtFire.TabIndex = 43;
+            txtFire.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtFire.Location = new System.Drawing.Point(75, 52);
+            txtFire.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtFire.Name = "txtFire";
+            txtFire.Size = new System.Drawing.Size(85, 23);
+            txtFire.TabIndex = 43;
             // 
             // lblFire
             // 
-            this.lblFire.AutoSize = true;
-            this.lblFire.Location = new System.Drawing.Point(6, 47);
-            this.lblFire.Name = "lblFire";
-            this.lblFire.Size = new System.Drawing.Size(27, 13);
-            this.lblFire.TabIndex = 42;
-            this.lblFire.Text = "Fire:";
+            lblFire.AutoSize = true;
+            lblFire.Location = new System.Drawing.Point(7, 54);
+            lblFire.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblFire.Name = "lblFire";
+            lblFire.Size = new System.Drawing.Size(29, 15);
+            lblFire.TabIndex = 42;
+            lblFire.Text = "Fire:";
             // 
             // txtNeutral
             // 
-            this.txtNeutral.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtNeutral.Location = new System.Drawing.Point(64, 19);
-            this.txtNeutral.Name = "txtNeutral";
-            this.txtNeutral.Size = new System.Drawing.Size(73, 20);
-            this.txtNeutral.TabIndex = 41;
+            txtNeutral.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtNeutral.Location = new System.Drawing.Point(75, 22);
+            txtNeutral.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtNeutral.Name = "txtNeutral";
+            txtNeutral.Size = new System.Drawing.Size(85, 23);
+            txtNeutral.TabIndex = 41;
             // 
             // lblNeutral
             // 
-            this.lblNeutral.AutoSize = true;
-            this.lblNeutral.Location = new System.Drawing.Point(6, 21);
-            this.lblNeutral.Name = "lblNeutral";
-            this.lblNeutral.Size = new System.Drawing.Size(44, 13);
-            this.lblNeutral.TabIndex = 40;
-            this.lblNeutral.Text = "Neutral:";
+            lblNeutral.AutoSize = true;
+            lblNeutral.Location = new System.Drawing.Point(7, 24);
+            lblNeutral.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblNeutral.Name = "lblNeutral";
+            lblNeutral.Size = new System.Drawing.Size(49, 15);
+            lblNeutral.TabIndex = 40;
+            lblNeutral.Text = "Neutral:";
             // 
             // gbAffinities
             // 
-            this.gbAffinities.Controls.Add(this.cbAffinityAir);
-            this.gbAffinities.Controls.Add(this.cbAffinityFire);
-            this.gbAffinities.Controls.Add(this.cbAffinityWater);
-            this.gbAffinities.Controls.Add(this.cbAffinityEarth);
-            this.gbAffinities.Controls.Add(this.cbAffinityNeutral);
-            this.gbAffinities.Location = new System.Drawing.Point(370, 27);
-            this.gbAffinities.Name = "gbAffinities";
-            this.gbAffinities.Size = new System.Drawing.Size(126, 138);
-            this.gbAffinities.TabIndex = 34;
-            this.gbAffinities.TabStop = false;
-            this.gbAffinities.Text = "Affinities";
+            gbAffinities.Controls.Add(cbAffinityAir);
+            gbAffinities.Controls.Add(cbAffinityFire);
+            gbAffinities.Controls.Add(cbAffinityWater);
+            gbAffinities.Controls.Add(cbAffinityEarth);
+            gbAffinities.Controls.Add(cbAffinityNeutral);
+            gbAffinities.Location = new System.Drawing.Point(432, 31);
+            gbAffinities.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            gbAffinities.Name = "gbAffinities";
+            gbAffinities.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            gbAffinities.Size = new System.Drawing.Size(147, 159);
+            gbAffinities.TabIndex = 34;
+            gbAffinities.TabStop = false;
+            gbAffinities.Text = "Affinities";
             // 
             // cbAffinityAir
             // 
-            this.cbAffinityAir.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbAffinityAir.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbAffinityAir.Location = new System.Drawing.Point(9, 111);
-            this.cbAffinityAir.Name = "cbAffinityAir";
-            this.cbAffinityAir.Size = new System.Drawing.Size(111, 17);
-            this.cbAffinityAir.TabIndex = 53;
-            this.cbAffinityAir.Text = "Air:";
-            this.cbAffinityAir.UseVisualStyleBackColor = true;
+            cbAffinityAir.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbAffinityAir.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbAffinityAir.Location = new System.Drawing.Point(10, 128);
+            cbAffinityAir.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbAffinityAir.Name = "cbAffinityAir";
+            cbAffinityAir.Size = new System.Drawing.Size(130, 20);
+            cbAffinityAir.TabIndex = 53;
+            cbAffinityAir.Text = "Air:";
+            cbAffinityAir.UseVisualStyleBackColor = true;
             // 
             // cbAffinityFire
             // 
-            this.cbAffinityFire.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbAffinityFire.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbAffinityFire.Location = new System.Drawing.Point(9, 42);
-            this.cbAffinityFire.Name = "cbAffinityFire";
-            this.cbAffinityFire.Size = new System.Drawing.Size(111, 17);
-            this.cbAffinityFire.TabIndex = 52;
-            this.cbAffinityFire.Text = "Fire:";
-            this.cbAffinityFire.UseVisualStyleBackColor = true;
+            cbAffinityFire.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbAffinityFire.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbAffinityFire.Location = new System.Drawing.Point(10, 48);
+            cbAffinityFire.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbAffinityFire.Name = "cbAffinityFire";
+            cbAffinityFire.Size = new System.Drawing.Size(130, 20);
+            cbAffinityFire.TabIndex = 52;
+            cbAffinityFire.Text = "Fire:";
+            cbAffinityFire.UseVisualStyleBackColor = true;
             // 
             // cbAffinityWater
             // 
-            this.cbAffinityWater.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbAffinityWater.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbAffinityWater.Location = new System.Drawing.Point(9, 65);
-            this.cbAffinityWater.Name = "cbAffinityWater";
-            this.cbAffinityWater.Size = new System.Drawing.Size(111, 17);
-            this.cbAffinityWater.TabIndex = 51;
-            this.cbAffinityWater.Text = "Water:";
-            this.cbAffinityWater.UseVisualStyleBackColor = true;
+            cbAffinityWater.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbAffinityWater.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbAffinityWater.Location = new System.Drawing.Point(10, 75);
+            cbAffinityWater.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbAffinityWater.Name = "cbAffinityWater";
+            cbAffinityWater.Size = new System.Drawing.Size(130, 20);
+            cbAffinityWater.TabIndex = 51;
+            cbAffinityWater.Text = "Water:";
+            cbAffinityWater.UseVisualStyleBackColor = true;
             // 
             // cbAffinityEarth
             // 
-            this.cbAffinityEarth.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbAffinityEarth.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbAffinityEarth.Location = new System.Drawing.Point(9, 88);
-            this.cbAffinityEarth.Name = "cbAffinityEarth";
-            this.cbAffinityEarth.Size = new System.Drawing.Size(111, 17);
-            this.cbAffinityEarth.TabIndex = 50;
-            this.cbAffinityEarth.Text = "Earth:";
-            this.cbAffinityEarth.UseVisualStyleBackColor = true;
+            cbAffinityEarth.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbAffinityEarth.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbAffinityEarth.Location = new System.Drawing.Point(10, 102);
+            cbAffinityEarth.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbAffinityEarth.Name = "cbAffinityEarth";
+            cbAffinityEarth.Size = new System.Drawing.Size(130, 20);
+            cbAffinityEarth.TabIndex = 50;
+            cbAffinityEarth.Text = "Earth:";
+            cbAffinityEarth.UseVisualStyleBackColor = true;
             // 
             // cbAffinityNeutral
             // 
-            this.cbAffinityNeutral.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbAffinityNeutral.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbAffinityNeutral.Location = new System.Drawing.Point(9, 19);
-            this.cbAffinityNeutral.Name = "cbAffinityNeutral";
-            this.cbAffinityNeutral.Size = new System.Drawing.Size(111, 17);
-            this.cbAffinityNeutral.TabIndex = 49;
-            this.cbAffinityNeutral.Text = "Neutral:";
-            this.cbAffinityNeutral.UseVisualStyleBackColor = true;
+            cbAffinityNeutral.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbAffinityNeutral.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbAffinityNeutral.Location = new System.Drawing.Point(10, 22);
+            cbAffinityNeutral.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbAffinityNeutral.Name = "cbAffinityNeutral";
+            cbAffinityNeutral.Size = new System.Drawing.Size(130, 20);
+            cbAffinityNeutral.TabIndex = 49;
+            cbAffinityNeutral.Text = "Neutral:";
+            cbAffinityNeutral.UseVisualStyleBackColor = true;
             // 
             // groupBox3
             // 
-            this.groupBox3.Controls.Add(this.cbLandLimitAir);
-            this.groupBox3.Controls.Add(this.cbLandLimitFire);
-            this.groupBox3.Controls.Add(this.cbLandLimitWater);
-            this.groupBox3.Controls.Add(this.cbLandLimitEarth);
-            this.groupBox3.Controls.Add(this.cbLandLimitNeutral);
-            this.groupBox3.Location = new System.Drawing.Point(370, 171);
-            this.groupBox3.Name = "groupBox3";
-            this.groupBox3.Size = new System.Drawing.Size(126, 162);
-            this.groupBox3.TabIndex = 54;
-            this.groupBox3.TabStop = false;
-            this.groupBox3.Text = "Land Limits";
+            groupBox3.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            groupBox3.Controls.Add(cbLandLimitAir);
+            groupBox3.Controls.Add(cbLandLimitFire);
+            groupBox3.Controls.Add(cbLandLimitWater);
+            groupBox3.Controls.Add(cbLandLimitEarth);
+            groupBox3.Controls.Add(cbLandLimitNeutral);
+            groupBox3.Location = new System.Drawing.Point(432, 197);
+            groupBox3.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            groupBox3.Name = "groupBox3";
+            groupBox3.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            groupBox3.Size = new System.Drawing.Size(147, 207);
+            groupBox3.TabIndex = 54;
+            groupBox3.TabStop = false;
+            groupBox3.Text = "Land Limits";
             // 
             // cbLandLimitAir
             // 
-            this.cbLandLimitAir.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbLandLimitAir.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbLandLimitAir.Location = new System.Drawing.Point(9, 111);
-            this.cbLandLimitAir.Name = "cbLandLimitAir";
-            this.cbLandLimitAir.Size = new System.Drawing.Size(111, 17);
-            this.cbLandLimitAir.TabIndex = 53;
-            this.cbLandLimitAir.Text = "Air:";
-            this.cbLandLimitAir.UseVisualStyleBackColor = true;
+            cbLandLimitAir.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbLandLimitAir.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbLandLimitAir.Location = new System.Drawing.Point(10, 128);
+            cbLandLimitAir.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbLandLimitAir.Name = "cbLandLimitAir";
+            cbLandLimitAir.Size = new System.Drawing.Size(130, 20);
+            cbLandLimitAir.TabIndex = 53;
+            cbLandLimitAir.Text = "Air:";
+            cbLandLimitAir.UseVisualStyleBackColor = true;
             // 
             // cbLandLimitFire
             // 
-            this.cbLandLimitFire.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbLandLimitFire.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbLandLimitFire.Location = new System.Drawing.Point(9, 42);
-            this.cbLandLimitFire.Name = "cbLandLimitFire";
-            this.cbLandLimitFire.Size = new System.Drawing.Size(111, 17);
-            this.cbLandLimitFire.TabIndex = 52;
-            this.cbLandLimitFire.Text = "Fire:";
-            this.cbLandLimitFire.UseVisualStyleBackColor = true;
+            cbLandLimitFire.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbLandLimitFire.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbLandLimitFire.Location = new System.Drawing.Point(10, 48);
+            cbLandLimitFire.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbLandLimitFire.Name = "cbLandLimitFire";
+            cbLandLimitFire.Size = new System.Drawing.Size(130, 20);
+            cbLandLimitFire.TabIndex = 52;
+            cbLandLimitFire.Text = "Fire:";
+            cbLandLimitFire.UseVisualStyleBackColor = true;
             // 
             // cbLandLimitWater
             // 
-            this.cbLandLimitWater.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbLandLimitWater.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbLandLimitWater.Location = new System.Drawing.Point(9, 65);
-            this.cbLandLimitWater.Name = "cbLandLimitWater";
-            this.cbLandLimitWater.Size = new System.Drawing.Size(111, 17);
-            this.cbLandLimitWater.TabIndex = 51;
-            this.cbLandLimitWater.Text = "Water:";
-            this.cbLandLimitWater.UseVisualStyleBackColor = true;
+            cbLandLimitWater.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbLandLimitWater.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbLandLimitWater.Location = new System.Drawing.Point(10, 75);
+            cbLandLimitWater.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbLandLimitWater.Name = "cbLandLimitWater";
+            cbLandLimitWater.Size = new System.Drawing.Size(130, 20);
+            cbLandLimitWater.TabIndex = 51;
+            cbLandLimitWater.Text = "Water:";
+            cbLandLimitWater.UseVisualStyleBackColor = true;
             // 
             // cbLandLimitEarth
             // 
-            this.cbLandLimitEarth.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbLandLimitEarth.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbLandLimitEarth.Location = new System.Drawing.Point(9, 88);
-            this.cbLandLimitEarth.Name = "cbLandLimitEarth";
-            this.cbLandLimitEarth.Size = new System.Drawing.Size(111, 17);
-            this.cbLandLimitEarth.TabIndex = 50;
-            this.cbLandLimitEarth.Text = "Earth:";
-            this.cbLandLimitEarth.UseVisualStyleBackColor = true;
+            cbLandLimitEarth.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbLandLimitEarth.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbLandLimitEarth.Location = new System.Drawing.Point(10, 102);
+            cbLandLimitEarth.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbLandLimitEarth.Name = "cbLandLimitEarth";
+            cbLandLimitEarth.Size = new System.Drawing.Size(130, 20);
+            cbLandLimitEarth.TabIndex = 50;
+            cbLandLimitEarth.Text = "Earth:";
+            cbLandLimitEarth.UseVisualStyleBackColor = true;
             // 
             // cbLandLimitNeutral
             // 
-            this.cbLandLimitNeutral.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.cbLandLimitNeutral.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbLandLimitNeutral.Location = new System.Drawing.Point(9, 19);
-            this.cbLandLimitNeutral.Name = "cbLandLimitNeutral";
-            this.cbLandLimitNeutral.Size = new System.Drawing.Size(111, 17);
-            this.cbLandLimitNeutral.TabIndex = 49;
-            this.cbLandLimitNeutral.Text = "Neutral:";
-            this.cbLandLimitNeutral.UseVisualStyleBackColor = true;
+            cbLandLimitNeutral.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+            cbLandLimitNeutral.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbLandLimitNeutral.Location = new System.Drawing.Point(10, 22);
+            cbLandLimitNeutral.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbLandLimitNeutral.Name = "cbLandLimitNeutral";
+            cbLandLimitNeutral.Size = new System.Drawing.Size(130, 20);
+            cbLandLimitNeutral.TabIndex = 49;
+            cbLandLimitNeutral.Text = "Neutral:";
+            cbLandLimitNeutral.UseVisualStyleBackColor = true;
             // 
             // groupBox4
             // 
-            this.groupBox4.Controls.Add(this.cbItemLimitArmor);
-            this.groupBox4.Controls.Add(this.cbItemLimitTools);
-            this.groupBox4.Controls.Add(this.cbItemLimitScrolls);
-            this.groupBox4.Controls.Add(this.cbItemLimitWeapon);
-            this.groupBox4.Location = new System.Drawing.Point(502, 27);
-            this.groupBox4.Name = "groupBox4";
-            this.groupBox4.Size = new System.Drawing.Size(143, 138);
-            this.groupBox4.TabIndex = 55;
-            this.groupBox4.TabStop = false;
-            this.groupBox4.Text = "Item Limits";
+            groupBox4.Controls.Add(cbItemLimitArmor);
+            groupBox4.Controls.Add(cbItemLimitTools);
+            groupBox4.Controls.Add(cbItemLimitScrolls);
+            groupBox4.Controls.Add(cbItemLimitWeapon);
+            groupBox4.Location = new System.Drawing.Point(586, 31);
+            groupBox4.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            groupBox4.Name = "groupBox4";
+            groupBox4.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            groupBox4.Size = new System.Drawing.Size(167, 159);
+            groupBox4.TabIndex = 55;
+            groupBox4.TabStop = false;
+            groupBox4.Text = "Item Limits";
             // 
             // cbItemLimitArmor
             // 
-            this.cbItemLimitArmor.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbItemLimitArmor.Location = new System.Drawing.Point(9, 42);
-            this.cbItemLimitArmor.Name = "cbItemLimitArmor";
-            this.cbItemLimitArmor.Size = new System.Drawing.Size(128, 17);
-            this.cbItemLimitArmor.TabIndex = 52;
-            this.cbItemLimitArmor.Text = "Armor:";
-            this.cbItemLimitArmor.UseVisualStyleBackColor = true;
+            cbItemLimitArmor.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbItemLimitArmor.Location = new System.Drawing.Point(10, 48);
+            cbItemLimitArmor.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbItemLimitArmor.Name = "cbItemLimitArmor";
+            cbItemLimitArmor.Size = new System.Drawing.Size(149, 20);
+            cbItemLimitArmor.TabIndex = 52;
+            cbItemLimitArmor.Text = "Armor:";
+            cbItemLimitArmor.UseVisualStyleBackColor = true;
             // 
             // cbItemLimitTools
             // 
-            this.cbItemLimitTools.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbItemLimitTools.Location = new System.Drawing.Point(9, 65);
-            this.cbItemLimitTools.Name = "cbItemLimitTools";
-            this.cbItemLimitTools.Size = new System.Drawing.Size(128, 17);
-            this.cbItemLimitTools.TabIndex = 51;
-            this.cbItemLimitTools.Text = "Tools:";
-            this.cbItemLimitTools.UseVisualStyleBackColor = true;
+            cbItemLimitTools.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbItemLimitTools.Location = new System.Drawing.Point(10, 75);
+            cbItemLimitTools.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbItemLimitTools.Name = "cbItemLimitTools";
+            cbItemLimitTools.Size = new System.Drawing.Size(149, 20);
+            cbItemLimitTools.TabIndex = 51;
+            cbItemLimitTools.Text = "Tools:";
+            cbItemLimitTools.UseVisualStyleBackColor = true;
             // 
             // cbItemLimitScrolls
             // 
-            this.cbItemLimitScrolls.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbItemLimitScrolls.Location = new System.Drawing.Point(9, 88);
-            this.cbItemLimitScrolls.Name = "cbItemLimitScrolls";
-            this.cbItemLimitScrolls.Size = new System.Drawing.Size(128, 17);
-            this.cbItemLimitScrolls.TabIndex = 50;
-            this.cbItemLimitScrolls.Text = "Scrolls:";
-            this.cbItemLimitScrolls.UseVisualStyleBackColor = true;
+            cbItemLimitScrolls.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbItemLimitScrolls.Location = new System.Drawing.Point(10, 102);
+            cbItemLimitScrolls.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbItemLimitScrolls.Name = "cbItemLimitScrolls";
+            cbItemLimitScrolls.Size = new System.Drawing.Size(149, 20);
+            cbItemLimitScrolls.TabIndex = 50;
+            cbItemLimitScrolls.Text = "Scrolls:";
+            cbItemLimitScrolls.UseVisualStyleBackColor = true;
             // 
             // cbItemLimitWeapon
             // 
-            this.cbItemLimitWeapon.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.cbItemLimitWeapon.Location = new System.Drawing.Point(9, 19);
-            this.cbItemLimitWeapon.Name = "cbItemLimitWeapon";
-            this.cbItemLimitWeapon.Size = new System.Drawing.Size(128, 17);
-            this.cbItemLimitWeapon.TabIndex = 49;
-            this.cbItemLimitWeapon.Text = "Weapon:";
-            this.cbItemLimitWeapon.UseVisualStyleBackColor = true;
+            cbItemLimitWeapon.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            cbItemLimitWeapon.Location = new System.Drawing.Point(10, 22);
+            cbItemLimitWeapon.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            cbItemLimitWeapon.Name = "cbItemLimitWeapon";
+            cbItemLimitWeapon.Size = new System.Drawing.Size(149, 20);
+            cbItemLimitWeapon.TabIndex = 49;
+            cbItemLimitWeapon.Text = "Weapon:";
+            cbItemLimitWeapon.UseVisualStyleBackColor = true;
+            // 
+            // txtManualSpellCost
+            // 
+            txtManualSpellCost.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtManualSpellCost.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            txtManualSpellCost.Location = new System.Drawing.Point(73, 289);
+            txtManualSpellCost.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtManualSpellCost.Maximum = int.MaxValue;
+            txtManualSpellCost.Name = "txtManualSpellCost";
+            txtManualSpellCost.Size = new System.Drawing.Size(85, 23);
+            txtManualSpellCost.TabIndex = 55;
+            // 
+            // lblManuelSpellCost
+            // 
+            lblManuelSpellCost.AutoSize = true;
+            lblManuelSpellCost.Location = new System.Drawing.Point(6, 292);
+            lblManuelSpellCost.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblManuelSpellCost.Name = "lblManuelSpellCost";
+            lblManuelSpellCost.Size = new System.Drawing.Size(34, 15);
+            lblManuelSpellCost.TabIndex = 56;
+            lblManuelSpellCost.Text = "Cost:";
             // 
             // CreatureCardEditor
             // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(650, 337);
-            this.Controls.Add(this.groupBox4);
-            this.Controls.Add(this.groupBox3);
-            this.Controls.Add(this.gbAffinities);
-            this.Controls.Add(this.groupBox1);
-            this.Controls.Add(this.gbCreatureInformation);
-            this.Controls.Add(this.menuStrip1);
-            this.Controls.Add(this.gbCardInformation);
-            this.MainMenuStrip = this.menuStrip1;
-            this.Name = "CreatureCardEditor";
-            this.Text = "Creature Card Editor";
-            this.menuStrip1.ResumeLayout(false);
-            this.menuStrip1.PerformLayout();
-            this.gbCardInformation.ResumeLayout(false);
-            this.gbCardInformation.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.txtCardSacrificed)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtMagicCost)).EndInit();
-            this.gbCreatureInformation.ResumeLayout(false);
-            this.gbCreatureInformation.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.txtMaxST)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtMaxHP)).EndInit();
-            this.groupBox1.ResumeLayout(false);
-            this.groupBox1.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.txtAir)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtEarth)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtWater)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtFire)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.txtNeutral)).EndInit();
-            this.gbAffinities.ResumeLayout(false);
-            this.groupBox3.ResumeLayout(false);
-            this.groupBox4.ResumeLayout(false);
-            this.ResumeLayout(false);
-            this.PerformLayout();
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            ClientSize = new System.Drawing.Size(758, 430);
+            Controls.Add(groupBox4);
+            Controls.Add(groupBox3);
+            Controls.Add(gbAffinities);
+            Controls.Add(groupBox1);
+            Controls.Add(gbCreatureInformation);
+            Controls.Add(menuStrip1);
+            Controls.Add(gbCardInformation);
+            MainMenuStrip = menuStrip1;
+            Margin = new System.Windows.Forms.Padding(5, 3, 5, 3);
+            Name = "CreatureCardEditor";
+            Text = "Creature Card Editor";
+            menuStrip1.ResumeLayout(false);
+            menuStrip1.PerformLayout();
+            gbCardInformation.ResumeLayout(false);
+            gbCardInformation.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)txtCardSacrificed).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtMagicCost).EndInit();
+            gbCreatureInformation.ResumeLayout(false);
+            gbCreatureInformation.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)txtMaxST).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtMaxHP).EndInit();
+            groupBox1.ResumeLayout(false);
+            groupBox1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)txtAir).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtEarth).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtWater).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtFire).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtNeutral).EndInit();
+            gbAffinities.ResumeLayout(false);
+            groupBox3.ResumeLayout(false);
+            groupBox4.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)txtManualSpellCost).EndInit();
+            ResumeLayout(false);
+            PerformLayout();
 
         }
 
@@ -855,5 +917,7 @@
         private System.Windows.Forms.TextBox txtSpellAnimation;
         private System.Windows.Forms.Label lblActivationAnimation;
         private System.Windows.Forms.Button btnSetActivationAnimation;
+        private System.Windows.Forms.NumericUpDown txtManualSpellCost;
+        private System.Windows.Forms.Label lblManuelSpellCost;
     }
 }

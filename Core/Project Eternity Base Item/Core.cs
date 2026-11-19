@@ -20,40 +20,70 @@ namespace ProjectEternity.Core
             {
                 case LogicOperators.Equal:
                     if (Value1 == Value2)
+                    {
                         return true;
+                    }
                     else
+                    {
                         return false;
+                    }
+
 
                 case LogicOperators.Greater:
                     if (Value1 > Value2)
+                    {
                         return true;
+                    }
                     else
+                    {
                         return false;
+                    }
+
 
                 case LogicOperators.GreaterOrEqual:
                     if (Value1 >= Value2)
+                    {
                         return true;
+                    }
                     else
+                    {
                         return false;
+                    }
+
 
                 case LogicOperators.Lower:
                     if (Value1 < Value2)
+                    {
                         return true;
+                    }
                     else
+                    {
                         return false;
+                    }
+
 
                 case LogicOperators.LowerOrEqual:
                     if (Value1 <= Value2)
+                    {
                         return true;
+                    }
                     else
+                    {
                         return false;
+                    }
+
 
                 case LogicOperators.NotEqual:
                     if (Value1 != Value2)
+                    {
                         return true;
+                    }
                     else
+                    {
                         return false;
+                    }
             }
+
 
             return false;
         }
@@ -61,7 +91,32 @@ namespace ProjectEternity.Core
 
     public static class RandomHelper
     {
-        public static Random Random = new Random();
+        public static Random Random;
+
+        [ThreadStatic]
+        private static Random ThreadRandom;
+
+        static RandomHelper()
+        {
+            Random = new Random();
+        }
+
+
+        public static Random SetThreadRandom(Random TrialRandom)
+        {
+            Random PreviousRandom = ThreadRandom;
+            ThreadRandom = TrialRandom;
+            return PreviousRandom;
+        }
+
+        private static Random GetRandom()
+        {
+            if (ThreadRandom != null)
+            {
+                return ThreadRandom;
+            }
+            return Random;
+        }
 
         /// <summary>
         /// Return a number equal or greater than 0 and lower but not equeal than MaxValue
@@ -70,12 +125,12 @@ namespace ProjectEternity.Core
         /// <returns></returns>
         public static int Next(int MaxValue)
         {
-            return Random.Next(MaxValue);
+            return GetRandom().Next(MaxValue);
         }
 
         public static double NextDouble()
         {
-            return Random.NextDouble();
+            return GetRandom().NextDouble();
         }
 
         /// <summary>
@@ -86,16 +141,23 @@ namespace ProjectEternity.Core
         public static bool RandomActivationCheck(int ChanceToActivate)
         {
             if (ChanceToActivate <= 0)
+            {
                 return false;
+            }
             else if (ChanceToActivate >= 100)
+            {
                 return true;
+            }
             else
             {
-                float Precision = Random.Next(100) + 1;
+                float Precision = Next(100) + 1;
 
                 if (Precision <= ChanceToActivate)
+                {
                     return true;
+                }
             }
+
             return false;
         }
     }
@@ -107,9 +169,15 @@ namespace ProjectEternity.Core
 
     public static class ReflectionHelper
     {
-        private static readonly object ResolverGate = new object();
+        private static readonly object ResolverGate;
         private static bool ResolverReady;
         private static Dictionary<string, string> PluginAssemblyPaths;
+
+        static ReflectionHelper()
+        {
+            ResolverGate = new object();
+        }
+
 
         /// <summary>
         /// New system to load .net 6 plugins. This is required because .net 6 uses AssemblyLoadContext instead of AppDomain.
@@ -131,8 +199,7 @@ namespace ProjectEternity.Core
             }
             catch (Exception LoadError)
             {
-                bool AlreadyLoaded = LoadError is FileLoadException || (LoadError is InvalidOperationException
-                    && LoadError.Message.IndexOf("already loaded", StringComparison.OrdinalIgnoreCase) >= 0);
+                bool AlreadyLoaded = LoadError is FileLoadException || (LoadError is InvalidOperationException && LoadError.Message.IndexOf("already loaded", StringComparison.OrdinalIgnoreCase) >= 0);
 
                 if (!AlreadyLoaded)
                 {
@@ -140,12 +207,12 @@ namespace ProjectEternity.Core
                 }
 
                 string AssemblyFileName = Path.GetFileNameWithoutExtension(FullPath);
-                Assembly[] LoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-                for (int A = 0; A < LoadedAssemblies.Length; A++)
+                Assembly[] ArrayLoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int A = 0; A < ArrayLoadedAssemblies.Length; A++)
                 {
-                    if (LoadedAssemblies[A].GetName().Name == AssemblyFileName)
+                    if (ArrayLoadedAssemblies[A].GetName().Name == AssemblyFileName)
                     {
-                        return LoadedAssemblies[A];
+                        return ArrayLoadedAssemblies[A];
                     }
                 }
 
@@ -201,12 +268,12 @@ namespace ProjectEternity.Core
 
         private static Assembly FindLoadedAssembly(string AssemblyName)
         {
-            Assembly[] LoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int A = 0; A < LoadedAssemblies.Length; A++)
+            Assembly[] ArrayLoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+            for (int A = 0; A < ArrayLoadedAssemblies.Length; A++)
             {
-                if (LoadedAssemblies[A].GetName().Name == AssemblyName)
+                if (ArrayLoadedAssemblies[A].GetName().Name == AssemblyName)
                 {
-                    return LoadedAssemblies[A];
+                    return ArrayLoadedAssemblies[A];
                 }
             }
 
@@ -215,14 +282,14 @@ namespace ProjectEternity.Core
 
         private static string FindPluginAssembly(string AssemblyName)
         {
-            Dictionary<string, string> Paths = PluginAssemblyPaths;
-            if (Paths == null)
+            Dictionary<string, string> DicPaths = PluginAssemblyPaths;
+            if (DicPaths == null)
             {
-                Paths = IndexPluginAssemblies();
+                DicPaths = IndexPluginAssemblies();
             }
 
             string AssemblyPath;
-            if (!Paths.TryGetValue(AssemblyName, out AssemblyPath))
+            if (!DicPaths.TryGetValue(AssemblyName, out AssemblyPath))
             {
                 return null;
             }
@@ -239,33 +306,33 @@ namespace ProjectEternity.Core
                     return PluginAssemblyPaths;
                 }
 
-                Dictionary<string, string> Paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, string> DicPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 string BaseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-                string[] Files = Directory.GetFiles(BaseDir, "*.dll", SearchOption.AllDirectories);
-                for (int F = 0; F < Files.Length; F++)
+                string[] ArrayFiles = Directory.GetFiles(BaseDir, "*.dll", SearchOption.AllDirectories);
+                for (int F = 0; F < ArrayFiles.Length; F++)
                 {
-                    string Name = Path.GetFileNameWithoutExtension(Files[F]);
+                    string Name = Path.GetFileNameWithoutExtension(ArrayFiles[F]);
                     string Existing;
-                    if (!Paths.TryGetValue(Name, out Existing))
+                    if (!DicPaths.TryGetValue(Name, out Existing))
                     {
-                        Paths[Name] = Files[F];
+                        DicPaths[Name] = ArrayFiles[F];
                         continue;
                     }
 
                     bool ExistingAtRoot = string.Equals(Path.GetDirectoryName(Existing), BaseDir, StringComparison.OrdinalIgnoreCase);
-                    bool CandidateAtRoot = string.Equals(Path.GetDirectoryName(Files[F]), BaseDir, StringComparison.OrdinalIgnoreCase);
+                    bool CandidateAtRoot = string.Equals(Path.GetDirectoryName(ArrayFiles[F]), BaseDir, StringComparison.OrdinalIgnoreCase);
                     if (ExistingAtRoot && !CandidateAtRoot)
                     {
-                        Paths[Name] = Files[F];
+                        DicPaths[Name] = ArrayFiles[F];
                     }
-                    else if (CandidateAtRoot == ExistingAtRoot && Files[F].Length < Existing.Length)
+                    else if (CandidateAtRoot == ExistingAtRoot && ArrayFiles[F].Length < Existing.Length)
                     {
-                        Paths[Name] = Files[F];
+                        DicPaths[Name] = ArrayFiles[F];
                     }
                 }
 
-                PluginAssemblyPaths = Paths;
-                return Paths;
+                PluginAssemblyPaths = DicPaths;
+                return DicPaths;
             }
         }
 
@@ -281,10 +348,10 @@ namespace ProjectEternity.Core
 
         public static void ForEachUnseenAssembly(HashSet<Assembly> SeenAssemblies, Action<Assembly> VisitAssembly)
         {
-            Assembly[] LoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int A = 0; A < LoadedAssemblies.Length; A++)
+            Assembly[] ArrayLoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+            for (int A = 0; A < ArrayLoadedAssemblies.Length; A++)
             {
-                Assembly ActiveAssembly = LoadedAssemblies[A];
+                Assembly ActiveAssembly = ArrayLoadedAssemblies[A];
                 if (ActiveAssembly == null || ActiveAssembly.IsDynamic)
                 {
                     continue;
@@ -354,15 +421,20 @@ namespace ProjectEternity.Core
                     continue;
                 }
 
+
                 Type ObjectType = ActiveType.BaseType;
                 bool InstanceIsBaseObject = false;
                 while (ObjectType != null && !InstanceIsBaseObject)
                 {
                     if (ObjectType == TypeOfT)
+                    {
                         InstanceIsBaseObject = true;
+                    }
+
 
                     ObjectType = ObjectType.BaseType;
                 }
+
 
                 if (InstanceIsBaseObject)
                 {
@@ -373,6 +445,7 @@ namespace ProjectEternity.Core
                     }
                 }
             }
+
             return ListObject;
         }
         public static List<T> GetObjectsFromBaseInterface<T>(Type TypeOfT, Type[] ArrayTypes, params object[] Args)
@@ -385,6 +458,7 @@ namespace ProjectEternity.Core
                     continue;
                 }
 
+
                 foreach (Type ActiveInterface in ActiveType.GetInterfaces())
                 {
                     Type ObjectType = ActiveInterface;
@@ -392,10 +466,14 @@ namespace ProjectEternity.Core
                     while (ObjectType != null && !InstanceIsBaseObject)
                     {
                         if (ObjectType == TypeOfT)
+                        {
                             InstanceIsBaseObject = true;
+                        }
+
 
                         ObjectType = ObjectType.BaseType;
                     }
+
 
                     if (InstanceIsBaseObject)
                     {
@@ -407,6 +485,7 @@ namespace ProjectEternity.Core
                     }
                 }
             }
+
             return ListObject;
         }
 
@@ -456,9 +535,10 @@ namespace ProjectEternity.Core
                 {
                     continue;
                 }
+
                 List<Holder<T>> ListHolder = GetObjectsFromBaseTypes<Holder<T>>(TypeOfHolder, ActiveAssembly.GetTypes());
 
-                foreach (var NewHolder in ListHolder)
+                foreach (Holder<T> NewHolder in ListHolder)
                 {
                     KeyValuePair<string, List<T>> ContentByName = NewHolder.GetNameAndContent(Args);
 
@@ -472,6 +552,7 @@ namespace ProjectEternity.Core
                     }
                 }
             }
+
             return DicGetContentByName;
         }
     }

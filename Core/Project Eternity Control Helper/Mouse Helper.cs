@@ -106,8 +106,7 @@ namespace ProjectEternity.Core.ControlHelper
 
         private static bool IsMouseOutOfBound()
         {
-            return MouseStateCurrent.X < 0 || MouseStateCurrent.X > Constants.Width ||
-                MouseStateCurrent.Y < 0 || MouseStateCurrent.Y > Constants.Height;
+            return MouseStateCurrent.X < 0 || MouseStateCurrent.X > Constants.Width || MouseStateCurrent.Y < 0 || MouseStateCurrent.Y > Constants.Height;
         }
 
         internal static void ResetState()

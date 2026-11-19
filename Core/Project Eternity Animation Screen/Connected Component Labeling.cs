@@ -7,6 +7,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 {
     public class UnsafeLabel
     {
+
+        public int Index;
+        public HashSet<UnsafeLabel> Parents;
         public UnsafeLabel(int LabelName)
         {
             Index = LabelName;
@@ -19,13 +22,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             foreach (UnsafeLabel Lave in Parents)
             {
                 if (Lave.Index != Index)
-                Lave.UpdateParent(NewIndex);
+                {
+                    Lave.UpdateParent(NewIndex);
+                }
             }
+
             return Index;
         }
-
-        public int Index;
-        public HashSet<UnsafeLabel> Parents;
     }
 
     public struct Shape
@@ -67,14 +70,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             else
             {
                 if (NewPixel.X < X1)
+                {
                     X1 = NewPixel.X;
+                }
                 else if (NewPixel.X > X2)
+                {
                     X2 = NewPixel.X;
+                }
+
 
                 if (NewPixel.Y < Y1)
+                {
                     Y1 = NewPixel.Y;
+                }
                 else if (NewPixel.Y > Y2)
+                {
                     Y2 = NewPixel.Y;
+                }
             }
         }
 
@@ -90,19 +102,40 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             else
             {
                 if (NewPixel.X < X1)
+                {
                     X1 = (int)NewPixel.X;
+                }
                 else if (NewPixel.X > X2)
+                {
                     X2 = (int)NewPixel.X;
+                }
+
 
                 if (NewPixel.Y < Y1)
+                {
                     Y1 = (int)NewPixel.Y;
+                }
                 else if (NewPixel.Y > Y2)
+                {
                     Y2 = (int)NewPixel.Y;
+                }
             }
         }
 
-        public int Width { get { return X2 - X1; } }
-        public int Height { get { return Y2 - Y1; } }
+        public int Width
+        {
+            get
+            {
+                return X2 - X1;
+            }
+        }
+        public int Height
+        {
+            get
+            {
+                return Y2 - Y1;
+            }
+        }
     }
 
     public struct Colorstruct

@@ -115,7 +115,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 return 0;
             }
-            set { }
+
+            set
+            {
+            }
         }
 
         [CategoryAttribute("Spawner Attributes"),
@@ -126,7 +129,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 return 0;
             }
-            set { }
+
+            set
+            {
+            }
         }
 
         #endregion

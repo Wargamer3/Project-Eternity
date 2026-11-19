@@ -17,7 +17,9 @@ namespace ProjectEternity.Core.AI
             lstFollowingScripts.Items.AddRange(this.ArrayFollowingScript);
 
             if (this.ArrayFollowingScript.Length > 0)
+            {
                 lstFollowingScripts.SelectedIndex = 0;
+            }
         }
 
         private void lstFollowingScripts_SelectedIndexChanged(object sender, System.EventArgs e)

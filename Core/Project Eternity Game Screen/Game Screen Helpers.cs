@@ -21,7 +21,13 @@ namespace ProjectEternity.GameScreens
         private static Texture2D sprPureBlack;
         private static Texture2D sprPureWhite;
 
-        public static Texture2D sprPixel { get { return _sprPixel; } }
+        public static Texture2D sprPixel
+        {
+            get
+            {
+                return _sprPixel;
+            }
+        }
 
         public static DebugScreen Debug;
 
@@ -52,7 +58,10 @@ namespace ProjectEternity.GameScreens
             float Angle = (float)Math.Acos(Vector2.Dot(Axis, -Vector2.UnitX));
 
             if (StartPos.Y > EndPos.Y)
+            {
                 Angle = MathHelper.TwoPi - Angle;
+            }
+
 
             g.Draw(sprPixel, LineSize, null, ActiveColor, Angle, Vector2.Zero, SpriteEffects.None, 0);
         }
@@ -158,13 +167,12 @@ namespace ProjectEternity.GameScreens
 
             if (DrawBackgroundUnderBorder)
             {
-                g.Draw(Background, new Rectangle((int)Position.X, (int)Position.Y, Width, Height),
-                    new Rectangle(0, 0, Background.Width, Background.Height), BackgroundColor);
+                g.Draw(Background, new Rectangle((int)Position.X, (int)Position.Y, Width, Height), new Rectangle(0, 0, Background.Width, Background.Height), BackgroundColor);
             }
             else
             {
-                g.Draw(Background, new Rectangle((int)Position.X + CornerSizeTopWidth, (int)Position.Y + CornerSizeTopHeight, Width - CornerSizeTopWidth * 2, Height - CornerSizeTopHeight  * 2),
-                    new Rectangle(CornerSizeTopOriginWidth, CornerSizeTopOriginHeight, Background.Width - CornerSizeTopOriginWidth * 2, Background.Height - CornerSizeTopOriginHeight * 2), BackgroundColor);
+                g.Draw(Background, new Rectangle((int)Position.X + CornerSizeTopWidth, (int)Position.Y + CornerSizeTopHeight, Width - CornerSizeTopWidth * 2, Height - CornerSizeTopHeight  * 2), new Rectangle(CornerSizeTopOriginWidth, CornerSizeTopOriginHeight,
+                    Background.Width - CornerSizeTopOriginWidth * 2, Background.Height - CornerSizeTopOriginHeight * 2), BackgroundColor);
             }
             if (!SameColorForBorder)
             {
@@ -172,32 +180,29 @@ namespace ProjectEternity.GameScreens
             }
 
             //Top Center.
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + CornerSizeTopWidth, (int)Position.Y, Width - CornerSizeTopWidth * 2, CornerSizeTopHeight),
-                new Rectangle(CornerSizeTopOriginWidth, 0, BackgroundWidth - CornerSizeTopOriginWidth * 2, CornerSizeTopOriginHeight), BackgroundColor);
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + CornerSizeTopWidth, (int)Position.Y, Width - CornerSizeTopWidth * 2, CornerSizeTopHeight), new Rectangle(CornerSizeTopOriginWidth, 0, BackgroundWidth - CornerSizeTopOriginWidth * 2, CornerSizeTopOriginHeight), BackgroundColor);
             //Bottom Center.
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + CornerSizeBottomWidth, (int)Position.Y + Height - CornerSizeBottomHeight, Width - CornerSizeBottomWidth * 2, CornerSizeBottomHeight),
-                new Rectangle(CornerSizeBottomOriginWidth, BackgroundHeight - CornerSizeBottomOriginHeight, BackgroundWidth - CornerSizeBottomOriginWidth * 2, CornerSizeBottomOriginHeight), BackgroundColor);
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + CornerSizeBottomWidth, (int)Position.Y + Height - CornerSizeBottomHeight, Width - CornerSizeBottomWidth * 2, CornerSizeBottomHeight), new Rectangle(CornerSizeBottomOriginWidth, BackgroundHeight - CornerSizeBottomOriginHeight,
+                BackgroundWidth - CornerSizeBottomOriginWidth * 2, CornerSizeBottomOriginHeight), BackgroundColor);
 
             //Left Center
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X, (int)Position.Y + CornerSizeTopHeight, CornerSizeTopWidth, Height - CornerSizeTopHeight - CornerSizeBottomHeight),
-                new Rectangle(0, CornerSizeTopOriginHeight, CornerSizeTopOriginHeight, BackgroundHeight - CornerSizeTopOriginHeight - CornerSizeBottomOriginHeight), BackgroundColor);
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X, (int)Position.Y + CornerSizeTopHeight, CornerSizeTopWidth, Height - CornerSizeTopHeight - CornerSizeBottomHeight), new Rectangle(0, CornerSizeTopOriginHeight, CornerSizeTopOriginHeight,
+                BackgroundHeight - CornerSizeTopOriginHeight - CornerSizeBottomOriginHeight), BackgroundColor);
             //Right Center
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + Width - CornerSizeTopWidth, (int)Position.Y + CornerSizeTopHeight, CornerSizeTopWidth, Height - CornerSizeTopHeight - CornerSizeBottomHeight),
-                new Rectangle(BackgroundWidth - CornerSizeTopOriginWidth, CornerSizeTopOriginHeight, CornerSizeTopOriginWidth, BackgroundHeight - CornerSizeTopOriginHeight - CornerSizeBottomOriginHeight), BackgroundColor);
-            
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + Width - CornerSizeTopWidth, (int)Position.Y + CornerSizeTopHeight, CornerSizeTopWidth, Height - CornerSizeTopHeight - CornerSizeBottomHeight), new Rectangle(BackgroundWidth - CornerSizeTopOriginWidth, CornerSizeTopOriginHeight,
+                CornerSizeTopOriginWidth, BackgroundHeight - CornerSizeTopOriginHeight - CornerSizeBottomOriginHeight), BackgroundColor);
+
             //Top Left Corner.
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X, (int)Position.Y, CornerSizeTopWidth, CornerSizeTopHeight),
-                new Rectangle(0, 0, CornerSizeTopOriginWidth, CornerSizeTopOriginHeight), BackgroundColor);
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X, (int)Position.Y, CornerSizeTopWidth, CornerSizeTopHeight), new Rectangle(0, 0, CornerSizeTopOriginWidth, CornerSizeTopOriginHeight), BackgroundColor);
             //Bottom Left Corner.
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X, (int)(Position.Y) + Height - CornerSizeBottomHeight, CornerSizeBottomWidth, CornerSizeBottomHeight),
-                new Rectangle(0, BackgroundHeight - CornerSizeBottomOriginHeight, CornerSizeBottomOriginWidth, CornerSizeBottomOriginHeight), BackgroundColor);
-            
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X, (int)(Position.Y) + Height - CornerSizeBottomHeight, CornerSizeBottomWidth, CornerSizeBottomHeight), new Rectangle(0, BackgroundHeight - CornerSizeBottomOriginHeight, CornerSizeBottomOriginWidth, CornerSizeBottomOriginHeight),
+                BackgroundColor);
+
             //Right Top
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + Width - CornerSizeTopWidth, (int)Position.Y, CornerSizeTopWidth, CornerSizeTopHeight),
-                new Rectangle(BackgroundWidth - CornerSizeTopOriginWidth, 0, CornerSizeTopOriginWidth, CornerSizeTopOriginWidth), BackgroundColor);
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + Width - CornerSizeTopWidth, (int)Position.Y, CornerSizeTopWidth, CornerSizeTopHeight), new Rectangle(BackgroundWidth - CornerSizeTopOriginWidth, 0, CornerSizeTopOriginWidth, CornerSizeTopOriginWidth), BackgroundColor);
             //Right Bottom
-            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + Width - CornerSizeBottomWidth, (int)Position.Y + Height - CornerSizeBottomHeight, CornerSizeBottomWidth, CornerSizeBottomHeight),
-                new Rectangle(BackgroundWidth - CornerSizeBottomOriginWidth, BackgroundHeight - CornerSizeBottomOriginHeight, CornerSizeBottomOriginWidth, CornerSizeBottomOriginHeight), BackgroundColor);
+            g.Draw(BackgroundBorder, new Rectangle((int)Position.X + Width - CornerSizeBottomWidth, (int)Position.Y + Height - CornerSizeBottomHeight, CornerSizeBottomWidth, CornerSizeBottomHeight), new Rectangle(BackgroundWidth - CornerSizeBottomOriginWidth,
+                BackgroundHeight - CornerSizeBottomOriginHeight, CornerSizeBottomOriginWidth, CornerSizeBottomOriginHeight), BackgroundColor);
         }
 
         public static void DrawEmptyBox(CustomSpriteBatch g, Vector2 Position, int Width, int Height)
@@ -228,70 +233,70 @@ namespace ProjectEternity.GameScreens
             int BottomSideLimit = Width + Width + Height;
             int LeftSideLimit = MaxSize;
 
-            for (int i = StartPostion; i < MaxSize; i += OffsetBetweenLines)
+            for (int I = StartPostion; I < MaxSize; I += OffsetBetweenLines)
             {
                 int HorizontalLineSize;
                 int VerticalLineSize;
-                if (i < TopSideLimit)//Top
+                if (I < TopSideLimit)//Top
                 {
-                    if (i + FullLineSize - TopSideLimit < 0)
+                    if (I + FullLineSize - TopSideLimit < 0)
                     {
                         HorizontalLineSize = FullLineSize;
                         VerticalLineSize = 0;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + i, (int)Position.Y, HorizontalLineSize, 1), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + I, (int)Position.Y, HorizontalLineSize, 1), Color.White);
                     }
                     else//Top Right Corner
                     {
-                        HorizontalLineSize = TopSideLimit - i;
-                        VerticalLineSize = i + FullLineSize - TopSideLimit;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + i, (int)Position.Y, HorizontalLineSize, 1), Color.White);
+                        HorizontalLineSize = TopSideLimit - I;
+                        VerticalLineSize = I + FullLineSize - TopSideLimit;
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + I, (int)Position.Y, HorizontalLineSize, 1), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y, 1, VerticalLineSize), Color.White);
                     }
                 }
-                else if (i < RightSideLimit)//Right
+                else if (I < RightSideLimit)//Right
                 {
-                    if (i + FullLineSize - RightSideLimit < 0)
+                    if (I + FullLineSize - RightSideLimit < 0)
                     {
                         HorizontalLineSize = 0;
                         VerticalLineSize = FullLineSize;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y + (i - TopSideLimit), 1, VerticalLineSize), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y + (I - TopSideLimit), 1, VerticalLineSize), Color.White);
                     }
                     else//Bottom Right Corner
                     {
-                        VerticalLineSize = RightSideLimit - i;
-                        HorizontalLineSize = i + FullLineSize - RightSideLimit;
+                        VerticalLineSize = RightSideLimit - I;
+                        HorizontalLineSize = I + FullLineSize - RightSideLimit;
                         g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y + Height - VerticalLineSize, 1, VerticalLineSize), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X + Width - HorizontalLineSize, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
                     }
                 }
-                else if (i < BottomSideLimit)//Bottom
+                else if (I < BottomSideLimit)//Bottom
                 {
-                    if (i + FullLineSize - BottomSideLimit < 0)
+                    if (I + FullLineSize - BottomSideLimit < 0)
                     {
                         HorizontalLineSize = FullLineSize;
                         VerticalLineSize = 0;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width - (i - RightSideLimit) - HorizontalLineSize, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width - (I - RightSideLimit) - HorizontalLineSize, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
                     }
                     else//Bottom Left Corner
                     {
-                        HorizontalLineSize = BottomSideLimit - i;
-                        VerticalLineSize = i + FullLineSize - BottomSideLimit;
+                        HorizontalLineSize = BottomSideLimit - I;
+                        VerticalLineSize = I + FullLineSize - BottomSideLimit;
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height - VerticalLineSize, 1, VerticalLineSize), Color.White);
                     }
                 }
                 else//Left
                 {
-                    if (i + FullLineSize - LeftSideLimit < 0)
+                    if (I + FullLineSize - LeftSideLimit < 0)
                     {
                         HorizontalLineSize = 0;
                         VerticalLineSize = FullLineSize;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height - (i - BottomSideLimit) - VerticalLineSize, 1, VerticalLineSize), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height - (I - BottomSideLimit) - VerticalLineSize, 1, VerticalLineSize), Color.White);
                     }
                     else//Top Left Corner
                     {
-                        VerticalLineSize = LeftSideLimit - i;
-                        HorizontalLineSize = i + FullLineSize - LeftSideLimit;
+                        VerticalLineSize = LeftSideLimit - I;
+                        HorizontalLineSize = I + FullLineSize - LeftSideLimit;
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y, 1, VerticalLineSize), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y, HorizontalLineSize, 1), Color.White);
                     }
@@ -313,70 +318,70 @@ namespace ProjectEternity.GameScreens
             int BottomSideLimit = Width + Width + Height;
             int LeftSideLimit = MaxSize;
 
-            for (int i = StartPostion; i < MaxSize; i += OffsetBetweenLines)
+            for (int I = StartPostion; I < MaxSize; I += OffsetBetweenLines)
             {
                 int HorizontalLineSize;
                 int VerticalLineSize;
-                if (i < TopSideLimit)//Top
+                if (I < TopSideLimit)//Top
                 {
-                    if (i + FullLineSize - TopSideLimit < 0)
+                    if (I + FullLineSize - TopSideLimit < 0)
                     {
                         HorizontalLineSize = FullLineSize;
                         VerticalLineSize = 0;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + i, (int)Position.Y, HorizontalLineSize, 1), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + I, (int)Position.Y, HorizontalLineSize, 1), Color.White);
                     }
                     else//Top Right Corner
                     {
-                        HorizontalLineSize = TopSideLimit - i;
-                        VerticalLineSize = i + FullLineSize - TopSideLimit;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + i, (int)Position.Y, HorizontalLineSize, 1), Color.White);
+                        HorizontalLineSize = TopSideLimit - I;
+                        VerticalLineSize = I + FullLineSize - TopSideLimit;
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + I, (int)Position.Y, HorizontalLineSize, 1), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y, 1, VerticalLineSize), Color.White);
                     }
                 }
-                else if (i < RightSideLimit)//Right
+                else if (I < RightSideLimit)//Right
                 {
-                    if (i + FullLineSize - RightSideLimit < 0)
+                    if (I + FullLineSize - RightSideLimit < 0)
                     {
                         HorizontalLineSize = 0;
                         VerticalLineSize = FullLineSize;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y + (i - TopSideLimit), 1, VerticalLineSize), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y + (I - TopSideLimit), 1, VerticalLineSize), Color.White);
                     }
                     else//Bottom Right Corner
                     {
-                        VerticalLineSize = RightSideLimit - i;
-                        HorizontalLineSize = i + FullLineSize - RightSideLimit;
+                        VerticalLineSize = RightSideLimit - I;
+                        HorizontalLineSize = I + FullLineSize - RightSideLimit;
                         g.Draw(sprPixel, new Rectangle((int)Position.X + Width, (int)Position.Y + Height - VerticalLineSize, 1, VerticalLineSize), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X + Width - HorizontalLineSize, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
                     }
                 }
-                else if (i < BottomSideLimit)//Bottom
+                else if (I < BottomSideLimit)//Bottom
                 {
-                    if (i + FullLineSize - BottomSideLimit < 0)
+                    if (I + FullLineSize - BottomSideLimit < 0)
                     {
                         HorizontalLineSize = FullLineSize;
                         VerticalLineSize = 0;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width - (i - RightSideLimit) - HorizontalLineSize, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X + Width - (I - RightSideLimit) - HorizontalLineSize, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
                     }
                     else//Bottom Left Corner
                     {
-                        HorizontalLineSize = BottomSideLimit - i;
-                        VerticalLineSize = i + FullLineSize - BottomSideLimit;
+                        HorizontalLineSize = BottomSideLimit - I;
+                        VerticalLineSize = I + FullLineSize - BottomSideLimit;
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height, HorizontalLineSize, 1), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height - VerticalLineSize, 1, VerticalLineSize), Color.White);
                     }
                 }
                 else//Left
                 {
-                    if (i + FullLineSize - LeftSideLimit < 0)
+                    if (I + FullLineSize - LeftSideLimit < 0)
                     {
                         HorizontalLineSize = 0;
                         VerticalLineSize = FullLineSize;
-                        g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height - (i - BottomSideLimit) - VerticalLineSize, 1, VerticalLineSize), Color.White);
+                        g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + Height - (I - BottomSideLimit) - VerticalLineSize, 1, VerticalLineSize), Color.White);
                     }
                     else//Top Left Corner
                     {
-                        VerticalLineSize = LeftSideLimit - i;
-                        HorizontalLineSize = i + FullLineSize - LeftSideLimit;
+                        VerticalLineSize = LeftSideLimit - I;
+                        HorizontalLineSize = I + FullLineSize - LeftSideLimit;
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y, 1, VerticalLineSize), Color.White);
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y, HorizontalLineSize, 1), Color.White);
                     }
@@ -428,12 +433,12 @@ namespace ProjectEternity.GameScreens
                 if (TextFont.MeasureString(Text.Substring(0, CurrentLength + 1)).X >= MaxWidth)
                 {
                     //Check for spaces to split there first.
-                    for (int i = CurrentLength - 1; i >= 0; --i)
+                    for (int T = CurrentLength - 1; T >= 0; --T)
                     {
-                        if (Text[i] == ' ')
+                        if (Text[T] == ' ')
                         {
-                            Output += Text.Substring(0, i + 1) + "\r\n";
-                            Text = Text.Remove(0, i + 1);
+                            Output += Text.Substring(0, T + 1) + "\r\n";
+                            Text = Text.Remove(0, T + 1);
                             TextMaxWidth = TextFont.MeasureString(Text).X;
                             CurrentLength = 0;
                             break;

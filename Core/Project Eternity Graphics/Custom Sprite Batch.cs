@@ -8,7 +8,13 @@ namespace ProjectEternity.Core.Graphics
         public Matrix Scale;
         private SpriteBatch g;
 
-        public GraphicsDevice GraphicsDevice { get { return g.GraphicsDevice; } }
+        public GraphicsDevice GraphicsDevice
+        {
+            get
+            {
+                return g.GraphicsDevice;
+            }
+        }
 
         public CustomSpriteBatch(SpriteBatch g)
         {
@@ -36,7 +42,8 @@ namespace ProjectEternity.Core.Graphics
             g.Begin(sortMode, blendState, samplerState, depthStencilState, rasterizerState, effect, Scale);
         }
 
-        public void Begin(SpriteSortMode sortMode, BlendState blendState, SamplerState samplerState, DepthStencilState depthStencilState, RasterizerState rasterizerState, Effect effect, Matrix transformMatrix)
+        public void Begin(SpriteSortMode sortMode, BlendState blendState, SamplerState samplerState, DepthStencilState depthStencilState, RasterizerState rasterizerState, Effect effect,
+            Matrix transformMatrix)
         {
             g.Begin(sortMode, blendState, samplerState, depthStencilState, rasterizerState, effect, Scale * transformMatrix);
         }
@@ -131,6 +138,11 @@ namespace ProjectEternity.Core.Graphics
             g.DrawString(spriteFont, Text, Position, TextColor, rotation, origin, scale, effects, layerDept);
         }
 
+        public void DrawString(SpriteFont spriteFont, string Text, Vector2 Position, Color TextColor, float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth)
+        {
+            g.DrawString(spriteFont, Text, Position, TextColor, rotation, origin, scale, effects, layerDepth);
+        }
+
         public void DrawStringBackground(SpriteFont spriteFont, string Text, Vector2 Position, Color TextColor, Texture2D sprPixel, Color BackgroundColor)
         {
             Vector2 TextSize = spriteFont.MeasureString(Text);
@@ -187,7 +199,10 @@ namespace ProjectEternity.Core.Graphics
             float angle = (float)System.Math.Acos(Vector2.Dot(Line, -Vector2.UnitX));
 
             if (StartPos.Y > EndPos.Y)
+            {
                 angle = MathHelper.TwoPi - angle;
+            }
+
 
             Draw(sprPixel, LineSize, null, ActiveColor, angle, Vector2.Zero, SpriteEffects.None, 0);
         }

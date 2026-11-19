@@ -8,10 +8,10 @@ namespace ProjectEternity.Editors.MapEditor
 {
     public partial class MapStatistics : Form
     {
+        private enum ItemSelectionChoices { Backgrounds, Foregrounds, BGM };
+
         public List<string> ListBackgroundsPath;
         public List<string> ListForegroundsPath;
-
-        private enum ItemSelectionChoices { Backgrounds, Foregrounds, BGM };
         private ItemSelectionChoices ItemSelectionChoice;
 
         public DefaultGameModesConditions frmDefaultGameModesConditions;
@@ -127,7 +127,7 @@ namespace ProjectEternity.Editors.MapEditor
                         break;
 
                     case ItemSelectionChoices.BGM:
-                        Name = Items[I].Substring(17);
+                        Name = Items[I].Substring(19);
                         txtBGM.Text = Name;
                         break;
                 }

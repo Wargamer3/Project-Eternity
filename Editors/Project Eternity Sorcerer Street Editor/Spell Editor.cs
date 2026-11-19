@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -22,9 +22,9 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
             List<string> ListAllowedRequirements = new List<string>() { "SorcererStreetRequirement" };
             List<string> ListAllowedEffect = new List<string>() { "SorcererStreetEffect" };
 
-            ManualSkillTarget[] ArraySkillTargets = ManualSkillTarget.DicDefaultTarget.Values.Where(T => ListAllowedTargets.Contains(T.GetType().BaseType.Name)).OrderBy(T => T.ToString()).ToArray();
-            BaseSkillRequirement[] ArrayRequirement = BaseSkillRequirement.DicDefaultRequirement.Values.Where(R => ListAllowedRequirements.Contains(R.GetType().BaseType.Name)).OrderBy(R => R.ToString()).ToArray();
-            BaseEffect[] ArrayEffects = BaseEffect.DicDefaultEffect.Values.Where(E => ListAllowedEffect.Contains(E.GetType().BaseType.Name)).OrderBy(E => E.ToString()).ToArray();
+            ManualSkillTarget[] ArraySkillTargets = ManualSkillTarget.DicDefaultTarget.Values.Where(T => T is ManualSkillActivationSorcererStreet).OrderBy(T => T.ToString()).ToArray();
+            BaseSkillRequirement[] ArrayRequirement = BaseSkillRequirement.DicDefaultRequirement.Values.Where(R => R is SorcererStreetRequirement).OrderBy(R => R.ToString()).ToArray();
+            BaseEffect[] ArrayEffects = BaseEffect.DicDefaultEffect.Values.Where(E => E is SorcererStreetEffect).OrderBy(E => E.ToString()).ToArray();
 
             foreach (ManualSkillTarget ActiveTarget in ArraySkillTargets)
             {
@@ -68,24 +68,23 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
             this.Text = ItemName + " - Spell Editor";
-
             //Create the Part file.
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
-
             BW.Write((int)txtRange.Value);
-
             ((ManualSkillTarget)cboTargetType.SelectedItem).Save(BW);
-
             BW.Write(txtDescription.Text);
-
             BW.Write(lvRequirements.Items.Count);
             for (int R = 0; R < lvRequirements.Items.Count; R++)
+            {
                 ((BaseSkillRequirement)lvRequirements.Items[R].Tag).Save(BW);
+            }
 
             BW.Write(lvEffects.Items.Count);
             for (int E = 0; E < lvEffects.Items.Count; E++)
-               ((BaseEffect)lvEffects.Items[E].Tag).WriteEffect(BW);
+            {
+                ((BaseEffect)lvEffects.Items[E].Tag).WriteEffect(BW);
+            }
 
             FS.Close();
             BW.Close();
@@ -125,7 +124,7 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
 
         private void btnAddRequirement_Click(object sender, EventArgs e)
         {
-            BaseSkillRequirement NewRequirement = BaseSkillRequirement.DicDefaultRequirement.First().Value.Copy();
+            BaseSkillRequirement NewRequirement = ((BaseSkillRequirement)cboRequirementType.Items[0]).Copy();
             ListViewItem NewListViewItem = new ListViewItem(NewRequirement.SkillRequirementName);
             NewListViewItem.Tag = NewRequirement;
             lvRequirements.Items.Add(NewListViewItem);
@@ -134,7 +133,9 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void btnRemoveRequirement_Click(object sender, EventArgs e)
         {
             if (lvRequirements.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             lvRequirements.Items.Remove(lvRequirements.SelectedItems[0]);
         }
@@ -161,13 +162,13 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void cboRequirementType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvRequirements.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseSkillRequirement NewSkillEffect = ((BaseSkillRequirement)cboRequirementType.SelectedItem).Copy();
             BaseSkillRequirement OldSkillRequirement = (BaseSkillRequirement)lvRequirements.SelectedItems[0].Tag;
-
             NewSkillEffect.CopyMembers(OldSkillRequirement);
-
             lvRequirements.SelectedItems[0].Tag = NewSkillEffect;
             lvRequirements.SelectedItems[0].Text = cboRequirementType.Text;
             pgRequirement.SelectedObject = NewSkillEffect;
@@ -175,7 +176,7 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
 
         private void btnAddEffect_Click(object sender, EventArgs e)
         {
-            BaseEffect NewEffect = BaseEffect.DicDefaultEffect.First().Value.Copy();
+            BaseEffect NewEffect = ((BaseEffect)cboEffectType.Items[0]).Copy();
             NewEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypePermanent;
             ListViewItem NewListViewItem = new ListViewItem(NewEffect.EffectTypeName);
             NewListViewItem.Tag = NewEffect;
@@ -187,7 +188,9 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void btnRemoveEffect_Click(object sender, EventArgs e)
         {
             if (lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             lvEffects.Items.Remove(lvEffects.SelectedItems[0]);
         }
@@ -205,13 +208,10 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
             }
 
             pgEffect.SelectedObject = lvEffects.SelectedItems[0].Tag;
-
             cboEffectType.Text = lvEffects.SelectedItems[0].Text;
             gbEffectInformation.Enabled = true;
             gbLifetimeTypes.Enabled = true;
-
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             //Lifetime types.
             if (ActiveEffect.Lifetime[0].LifetimeType == SkillEffect.LifetimeTypePermanent)
             {
@@ -243,7 +243,9 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
                 txtMaximumStack.Enabled = true;
             }
             else
+            {
                 cbLifetimeStacking.Checked = false;
+            }
 
             AllowEvents = true;
         }
@@ -251,13 +253,13 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void cboEffectType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect NewSkillEffect = ((BaseEffect)cboEffectType.SelectedItem).Copy();
             BaseEffect OldSkillEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             NewSkillEffect.CopyMembers(OldSkillEffect);
-
             lvEffects.SelectedItems[0].Tag = NewSkillEffect;
             lvEffects.SelectedItems[0].Text = cboEffectType.Text;
             pgEffect.SelectedObject = NewSkillEffect;
@@ -268,10 +270,11 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void rbLifetimePermanent_CheckedChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             if (rbLifetimePermanent.Checked)
             {
                 ActiveEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypePermanent;
@@ -282,10 +285,11 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void rbLifetimeTurns_CheckedChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             if (rbLifetimeTurns.Checked)
             {
                 ActiveEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
@@ -296,10 +300,11 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void rbLifetimeBattle_CheckedChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             if (rbLifetimeBattle.Checked)
             {
                 ActiveEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeBattle;
@@ -310,10 +315,11 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void rbCastleReached_CheckedChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             if (rbCastleReached.Checked)
             {
                 ActiveEffect.Lifetime[0].LifetimeType = ActionPanelCastlePhase.CastleReached;
@@ -324,10 +330,11 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void cbLifetimeStacking_CheckedChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             if (cbLifetimeStacking.Checked)
             {
                 ActiveEffect.IsStacking = true;
@@ -344,20 +351,22 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         private void txtMaximumLifetime_TextChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             ActiveEffect.Lifetime[0].LifetimeTypeValue = (int)txtMaximumLifetime.Value;
         }
 
         private void txtMaximumStack_ValueChanged(object sender, EventArgs e)
         {
             if (!AllowEvents || lvEffects.SelectedItems.Count == 0)
+            {
                 return;
+            }
 
             BaseEffect ActiveEffect = (BaseEffect)lvEffects.SelectedItems[0].Tag;
-
             ActiveEffect.MaximumStack = (int)txtMaximumStack.Value;
         }
 

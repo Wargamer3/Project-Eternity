@@ -39,27 +39,28 @@ namespace ProjectEternity.Core.Item
             }
 
             ListEffectTarget = new List<List<string>>(Clone.ListEffectTarget.Count);
-            foreach (List<string> ActiveEffectTarget in Clone.ListEffectTarget)
+            foreach (List<string> ListActiveEffectTarget in Clone.ListEffectTarget)
             {
-                ListEffectTarget.Add(ActiveEffectTarget);
+                ListEffectTarget.Add(new List<string>(ListActiveEffectTarget));
             }
 
             ListEffectTargetReal = new List<List<AutomaticSkillTargetType>>(Clone.ListEffectTargetReal.Count);
-            foreach (List<AutomaticSkillTargetType> ActiveListEffectTargetReal in Clone.ListEffectTargetReal)
+            foreach (List<AutomaticSkillTargetType> ListActiveListEffectTargetReal in Clone.ListEffectTargetReal)
             {
-                List<AutomaticSkillTargetType> ActiveAutomaticSkillTargetType = new List<AutomaticSkillTargetType>(ActiveListEffectTargetReal.Count);
-                foreach (AutomaticSkillTargetType ActiveEffectTargetReal in ActiveListEffectTargetReal)
+                List<AutomaticSkillTargetType> ListActiveAutomaticSkillTargetType = new List<AutomaticSkillTargetType>(ListActiveListEffectTargetReal.Count);
+                foreach (AutomaticSkillTargetType ActiveEffectTargetReal in ListActiveListEffectTargetReal)
                 {
-                    ActiveAutomaticSkillTargetType.Add(ActiveEffectTargetReal.Copy());
+                    ListActiveAutomaticSkillTargetType.Add(ActiveEffectTargetReal.Copy());
                 }
-                ListEffectTargetReal.Add(ActiveAutomaticSkillTargetType);
+                ListEffectTargetReal.Add(ListActiveAutomaticSkillTargetType);
             }
 
             _ActivationPercentage = Clone._ActivationPercentage;
+            _Weight = Clone._Weight;
         }
 
-        public BaseSkillActivation(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public BaseSkillActivation(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             ActivationPercentage = BR.ReadByte();
             _Weight = BR.ReadInt32();
@@ -81,17 +82,17 @@ namespace ProjectEternity.Core.Item
             {
                 int ListActivationTypesCount = BR.ReadInt32();
 
-                List<string> NewListActivationType = new List<string>(ListActivationTypesCount);
-                List<AutomaticSkillTargetType> NewListEffectTargetReal = new List<AutomaticSkillTargetType>(ListActivationTypesCount);
+                List<string> ListNewListActivationType = new List<string>(ListActivationTypesCount);
+                List<AutomaticSkillTargetType> ListNewListEffectTargetReal = new List<AutomaticSkillTargetType>(ListActivationTypesCount);
                 for (int A = 0; A < ListActivationTypesCount; A++)
                 {
                     string ListActivationType = BR.ReadString();
-                    NewListActivationType.Add(ListActivationType);
-                    NewListEffectTargetReal.Add(DicAutomaticSkillTarget[ListActivationType].Copy());
+                    ListNewListActivationType.Add(ListActivationType);
+                    ListNewListEffectTargetReal.Add(DicAutomaticSkillTarget[ListActivationType].Copy());
                 }
 
-                ListEffectTarget.Add(NewListActivationType);
-                ListEffectTargetReal.Add(NewListEffectTargetReal);
+                ListEffectTarget.Add(ListNewListActivationType);
+                ListEffectTargetReal.Add(ListNewListEffectTargetReal);
 
                 ListEffect.Add(BaseEffect.FromFile(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget));
             }
@@ -102,7 +103,10 @@ namespace ProjectEternity.Core.Item
             bool CanActivate = true;
             //Check if you can attack with ActivationPercentage.
             if (!RandomHelper.RandomActivationCheck(ActivationPercentage))
+            {
                 return false;
+            }
+
 
             for (int R = 0; R < ListRequirement.Count && CanActivate; R++)
             {
@@ -114,6 +118,7 @@ namespace ProjectEternity.Core.Item
                     CanActivate = false;
                 }
             }
+
 
             if (CanActivate)
             {
@@ -128,6 +133,7 @@ namespace ProjectEternity.Core.Item
                     }
                 }
             }
+
 
             return false;
         }
@@ -188,16 +194,30 @@ namespace ProjectEternity.Core.Item
         DescriptionAttribute(".")]
         public byte ActivationPercentage
         {
-            get { return _ActivationPercentage; }
-            set { _ActivationPercentage = value; }
+            get
+            {
+                return _ActivationPercentage;
+            }
+
+            set
+            {
+                _ActivationPercentage = value;
+            }
         }
 
         [CategoryAttribute("Activation Attributes"),
         DescriptionAttribute(".")]
         public int Weight
         {
-            get { return _Weight; }
-            set { _Weight = value; }
+            get
+            {
+                return _Weight;
+            }
+
+            set
+            {
+                _Weight = value;
+            }
         }
     }
 }

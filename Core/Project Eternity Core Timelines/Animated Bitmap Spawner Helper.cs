@@ -49,13 +49,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             //Show the user a list of sprite to pick.
             if (SpawnViewer.BitmapName == null)
+            {
                 btnSetSprite_Click(sender, e);
+            }
         }
 
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
+
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

@@ -83,7 +83,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             MarkerTimeline NewSetMarkerEvent = new MarkerTimeline();
 
             if (AnimationMarker != null)
+            {
                 NewSetMarkerEvent.AnimationMarker = AnimationMarker.Copy();
+            }
+
 
             NewSetMarkerEvent.BitmapName = BitmapName;
             NewSetMarkerEvent._MarkerType = _MarkerType;
@@ -96,7 +99,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             MarkerHelper NewSpawner = new MarkerHelper();
             if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
@@ -107,14 +110,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 NewSetMarkerEvent.SpawnFrame = KeyFrame;
                 NewSetMarkerEvent.DeathFrame = KeyFrame + 10;
                 NewSetMarkerEvent.IsUsed = true;//Disable the spawner as we spawn the Marker manually.
-                NewSetMarkerEvent.Add(KeyFrame,
-                                            new VisibleAnimationObjectKeyFrame(new Vector2(NewSpawner.MarkerViewer.ActiveMarker.Position.X, NewSpawner.MarkerViewer.ActiveMarker.Position.Y),
-                                                                                true, -1));
+                NewSetMarkerEvent.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewSpawner.MarkerViewer.ActiveMarker.Position.X, NewSpawner.MarkerViewer.ActiveMarker.Position.Y), true, -1));
 
-                ReturnValue.Add(NewSetMarkerEvent);
+                ListReturnValue.Add(NewSetMarkerEvent);
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
@@ -135,13 +136,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 UpdateAnimationSprite(KeyFrame);
             }
 
+
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
 
             if (DicAnimationKeyFrame.TryGetValue(KeyFrame, out ActiveKeyFrame))
             {
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -160,6 +165,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (AnimationMarker != null)
             {
                 AnimationMarker.UpdateKeyFrame(AnimationMarker.ActiveKeyFrame);
@@ -172,11 +178,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     AnimationMarker.ListActiveSFX.Clear();
 
                     for (int L = 0; L < AnimationMarker.ListAnimationLayer.Count; L++)
+                    {
                         AnimationMarker.ListAnimationLayer[L].ResetAnimationLayer();
+                    }
+
 
                     AnimationMarker.UpdateKeyFrame(0);
                     if (AnimationMarker.ActiveKeyFrame > 0)
+                    {
                         AnimationMarker.UpdateKeyFrame(AnimationMarker.ActiveKeyFrame);
+                    }
                 }
             }
         }
@@ -209,16 +220,31 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public string MarkerType { get { return _MarkerType; } set { _MarkerType = value; } }
+        public string MarkerType
+        {
+            get
+            {
+                return _MarkerType;
+            }
+
+            set
+            {
+                _MarkerType = value;
+            }
+        }
 
         public override int Width
         {
             get
             {
                 if (Sprite == null)
+                {
                     return 32;
+                }
                 else
+                {
                     return Sprite.Width;
+                }
             }
         }
 
@@ -227,9 +253,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             get
             {
                 if (Sprite == null)
+                {
                     return 32;
+                }
                 else
+                {
                     return Sprite.Height;
+                }
             }
         }
 

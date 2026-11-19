@@ -8,8 +8,7 @@ namespace ProjectEternity.Core.Effects
     public class CsvConverter : TypeConverter
     {
         // Overrides the ConvertTo method of TypeConverter.
-        public override object ConvertTo(ITypeDescriptorContext context,
-           CultureInfo culture, object value, Type destinationType)
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
         {
             if (destinationType == typeof(string))
             {

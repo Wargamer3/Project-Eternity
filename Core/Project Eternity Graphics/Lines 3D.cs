@@ -25,10 +25,8 @@ namespace ProjectEternity.Core.Graphics
             int Index = 0;
             for (int X = -GridWidth; X < GridWidth; ++X)
             {
-                ArrayVertex[Index * 2] = new VertexPositionColor(
-                    new Vector3(X * LineLength, 0, -LineLength * GridDepth - LineLength / 2), Color.White);
-                ArrayVertex[Index * 2 + 1] = new VertexPositionColor(
-                    new Vector3(X * LineLength, 0, LineLength * GridDepth - LineLength / 2), Color.White);
+                ArrayVertex[Index * 2] = new VertexPositionColor(new Vector3(X * LineLength, 0, -LineLength * GridDepth - LineLength / 2), Color.White);
+                ArrayVertex[Index * 2 + 1] = new VertexPositionColor(new Vector3(X * LineLength, 0, LineLength * GridDepth - LineLength / 2), Color.White);
 
                 ArrayIndices[Index * 2] = (short)(Index * 2);
                 ArrayIndices[Index * 2 + 1] = (short)(Index * 2 + 1);
@@ -37,10 +35,8 @@ namespace ProjectEternity.Core.Graphics
             }
             for (int Z = -GridWidth; Z < GridWidth; ++Z)
             {
-                ArrayVertex[Index * 2] = new VertexPositionColor(
-                    new Vector3(-LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
-                ArrayVertex[Index * 2 + 1] = new VertexPositionColor(
-                    new Vector3(LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
+                ArrayVertex[Index * 2] = new VertexPositionColor(new Vector3(-LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
+                ArrayVertex[Index * 2 + 1] = new VertexPositionColor(new Vector3(LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
 
                 ArrayIndices[Index * 2] = (short)(Index * 2);
                 ArrayIndices[Index * 2 + 1] = (short)(Index * 2 + 1);

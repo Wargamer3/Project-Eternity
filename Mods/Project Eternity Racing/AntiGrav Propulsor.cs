@@ -16,7 +16,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public float AbsorbtionStrength;//Strength applied to stop fall
         public float RepulsiveStrength;//Strength applied to regain proper altitude
         public float Length;
+        public Vector3 LocalOffset;
         float PreferedAltitude = 0.2f;
+
+        public float PreferredAltitude { get { return PreferedAltitude; } }
 
         public AntiGravPropulsor(GraphicsDevice g, Matrix Projection, float Length)
             : base(g, Projection)

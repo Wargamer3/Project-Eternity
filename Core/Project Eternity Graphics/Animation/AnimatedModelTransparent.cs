@@ -106,9 +106,9 @@ namespace ProjectEternity.Core.Graphics
 
         private void DrawModel(AnimatedModel ModelToDraw, Matrix View, Matrix Projection, Matrix World)
         {
-            var model = ModelToDraw.Model;
-            Matrix[] transforms = new Matrix[model.Bones.Count];
-            model.CopyAbsoluteBoneTransformsTo(transforms);
+            Model model = ModelToDraw.Model;
+            Matrix[] ArrayTransforms = new Matrix[model.Bones.Count];
+            model.CopyAbsoluteBoneTransformsTo(ArrayTransforms);
 
             foreach (ModelMesh ActiveMesh in model.Meshes)
             {
@@ -121,6 +121,7 @@ namespace ProjectEternity.Core.Graphics
                     part.Effect.Parameters["ViewMatrix"].SetValue(View);
                     part.Effect.Parameters["ProjectionMatrix"].SetValue(Projection);
                 }
+
 
                 ActiveMesh.Draw();
             }

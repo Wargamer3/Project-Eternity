@@ -51,9 +51,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             get
             {
                 if (CurrentDialog != null)
+                {
                     return CurrentDialog.Back;
+                }
                 else
+                {
                     return null;
+                }
             }
         }
 
@@ -62,9 +66,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             get
             {
                 if (CurrentDialog != null)
+                {
                     return CurrentDialog.LeftCharacter;
+                }
                 else
+                {
                     return null;
+                }
             }
         }
 
@@ -73,9 +81,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             get
             {
                 if (CurrentDialog != null)
+                {
                     return CurrentDialog.RightCharacter;
+                }
                 else
+                {
                     return null;
+                }
             }
         }
 
@@ -84,9 +96,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             get
             {
                 if (CurrentDialog != null)
+                {
                     return CurrentDialog.ActiveBustCharacterState;
+                }
                 else
+                {
                     return Dialog.ActiveBustCharacterStates.None;
+                }
             }
         }
 
@@ -170,11 +186,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 DicCutsceneScript = CutsceneScriptHolder.LoadAllScripts();
             }
 
+
             if (Content != null)
             {
                 fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Finlander Font");
                 fntMultiDialogFont = Content.Load<SpriteFont>("Fonts/VisualNovelMultiDialogFont");
             }
+
 
             ChoicesScrollbar = new BoxScrollbar(new Vector2(Constants.Width - 20, Constants.Height - VNBoxHeight), VNBoxHeight, 4, OnScrollbarChange);
 
@@ -187,39 +205,40 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
                 BR.BaseStream.Seek(0, SeekOrigin.Begin);
 
-                #region Assets
-
+        #region Assets
                 int CharacterCount = BR.ReadInt32();
                 for (int C = 0; C < CharacterCount; C++)
                 {
                     ListCharacter.Add(new VisualNovelCharacter(BR));
                 }
 
+
                 int BustCharacterCount = BR.ReadInt32();
-                for (int i = 0; i < BustCharacterCount; i++)
+                for (int I = 0; I < BustCharacterCount; I++)
                 {
                     ListBustPortrait.Add(new SimpleAnimation(BR, Content, "Visual Novels/Bust Portraits/"));
                 }
 
+
                 int PortraitCharacterCount = BR.ReadInt32();
-                for (int i = 0; i < PortraitCharacterCount; i++)
+                for (int I = 0; I < PortraitCharacterCount; I++)
                 {
                     ListPortrait.Add(new SimpleAnimation(BR, Content, "Visual Novels/Portraits/"));
                 }
 
-                int BackgroundCount = BR.ReadInt32();//Number of backgrounds.
-                for (int i = 0; i < BackgroundCount; i++)
+
+                int BackgroundCount = BR.ReadInt32(); //Number of backgrounds.
+                for (int I = 0; I < BackgroundCount; I++)
                 {
                     string Name = BR.ReadString();
                     string Path = BR.ReadString();
                     ListBackground.Add(new VisualNovelBackground(Name, Path, Content.Load<Texture2D>("Visual Novels/Backgrounds/" + Path)));
                 }
 
-                #endregion
 
-                #region Dialog
-
-                int ListDialogCount = BR.ReadInt32();//Number of script.
+        #endregion
+        #region Dialog
+                int ListDialogCount = BR.ReadInt32(); //Number of script.
                 for (int D = 0; D < ListDialogCount; D++)
                 {
                     //Base info.
@@ -238,9 +257,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                     int BackgroundIndex = BR.ReadInt32();
 
                     //Init the assets.
-
-                    #region Left Character
-
+        #region Left Character
                     SimpleAnimation LeftCharacter;
                     if (LeftCharacterIndex > 0)
                     {
@@ -266,6 +283,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                         LeftCharacter = null;
                     }
 
+
                     if (LeftCharacter != null)
                     {
                         if (LeftCharacter.IsAnimated)
@@ -274,16 +292,16 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                             LeftCharacter.Load(Content, "");
                         }
 
+
                         if (LeftCharacterIndex > 0)
                         {
                             LeftCharacter.Path = ListCharacter[LeftCharacterIndex - 1].LoadedCharacter.FullName;
                         }
                     }
 
-                    #endregion
 
-                    #region Right Character
-
+        #endregion
+        #region Right Character
                     SimpleAnimation RightCharacter;
                     if (RightCharacterIndex > 0)
                     {
@@ -309,6 +327,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                         RightCharacter = null;
                     }
 
+
                     if (RightCharacter != null)
                     {
                         if (RightCharacter.IsAnimated)
@@ -317,16 +336,16 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                             RightCharacter.Load(Content, "");
                         }
 
+
                         if (RightCharacterIndex > 0)
                         {
                             RightCharacter.Path = ListCharacter[RightCharacterIndex - 1].LoadedCharacter.FullName;
                         }
                     }
 
-                    #endregion
 
-                    #region Top Character
-
+        #endregion
+        #region Top Character
                     SimpleAnimation TopCharacter;
 
                     if (TopCharacterIndex > 0)
@@ -353,6 +372,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                         TopCharacter = null;
                     }
 
+
                     if (TopCharacter != null)
                     {
                         if (TopCharacter.IsAnimated)
@@ -361,16 +381,16 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                             TopCharacter.Load(Content, "");
                         }
 
+
                         if (TopCharacterIndex > 0)
                         {
                             TopCharacter.Path = ListCharacter[TopCharacterIndex - 1].LoadedCharacter.FullName;
                         }
                     }
 
-                    #endregion
 
-                    #region Bottom Character
-
+        #endregion
+        #region Bottom Character
                     SimpleAnimation BottomCharacter;
 
                     if (BottomCharacterIndex > 0)
@@ -397,6 +417,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                         BottomCharacter = null;
                     }
 
+
                     if (BottomCharacter != null)
                     {
                         if (BottomCharacter.IsAnimated)
@@ -405,19 +426,25 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                             BottomCharacter.Load(Content, "");
                         }
 
+
                         if (BottomCharacterIndex > 0)
                         {
                             BottomCharacter.Path = ListCharacter[BottomCharacterIndex - 1].LoadedCharacter.FullName;
                         }
                     }
 
-                    #endregion
 
+        #endregion
                     VisualNovelBackground Back;
                     if (BackgroundIndex > 0)
+                    {
                         Back = ListBackground[BackgroundIndex - 1];
+                    }
                     else
+                    {
                         Back = null;
+                    }
+
 
                     int ActiveChar = BR.ReadByte();
                     int ActiveTopChar = BR.ReadByte();
@@ -446,43 +473,58 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                         }
                     }
 
+
                     //Add its linked dialogs.
                     int LinkedDialogsSize = BR.ReadInt32();
                     for (int L = 0; L < LinkedDialogsSize; L++)
                     {
                         NewDialog.ListNextDialog.Add(BR.ReadInt32());
                     }
+
                     ListDialog.Add(NewDialog);
 
                     //Check if it's a Timeline Dialog.
                     if (PositionX == 0)
+                    {
                         Timeline.Add(NewDialog);
+                    }
+
 
                     NewDialog.CutsceneBefore = new Cutscene(null, BR, DicCutsceneScript);
                     NewDialog.CutsceneDuring = new Cutscene(null, BR, DicCutsceneScript);
                     NewDialog.CutsceneAfter = new Cutscene(null, BR, DicCutsceneScript);
                 }
 
-                #endregion
 
+        #endregion
                 BR.Close();
                 FS.Close();
             }
+
             if (Timeline.Count > 0)
             {
-                Timeline.Sort(delegate(Dialog d1, Dialog d2) { return d1.Position.Y.CompareTo(d2.Position.Y); });
+                Timeline.Sort(delegate (Dialog d1, Dialog d2)
+                {
+                    return d1.Position.Y.CompareTo(d2.Position.Y);
+                });
                 CurrentDialog = Timeline[0];
                 if (Content != null)
                 {
                     UpdateTextChoices();
                 }
 
+
                 if (CurrentDialog.CutsceneBefore.ListCutsceneBehavior.Count > 0)
+                {
                     PushScreen(CurrentDialog.CutsceneBefore);
+                }
             }
 
+
             if (UseLocalization)
+            {
                 ReadLocalizationFile();
+            }
         }
 
         public void Save()
@@ -490,47 +532,49 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             FileStream FS = new FileStream("Content/Visual Novels/" + VisualNovelPath + ".pevn", FileMode.Create);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
 
-            #region Assets
-
+        #region Assets
             BW.Write(ListCharacter.Count);
             for (int C = 0; C < ListCharacter.Count; C++)
             {
                 ListCharacter[C].Save(BW);
             }
 
+
             BW.Write(ListBustPortrait.Count);
-            for (int i = 0; i < ListBustPortrait.Count; i++)
+            for (int B = 0; B < ListBustPortrait.Count; B++)
             {
-                BW.Write(ListBustPortrait[i].IsAnimated);
-                BW.Write(ListBustPortrait[i].Name);
-                BW.Write(ListBustPortrait[i].Path);
+                BW.Write(ListBustPortrait[B].IsAnimated);
+                BW.Write(ListBustPortrait[B].Name);
+                BW.Write(ListBustPortrait[B].Path);
             }
+
 
             BW.Write(ListPortrait.Count);
-            for (int i = 0; i < ListPortrait.Count; i++)
+            for (int P = 0; P < ListPortrait.Count; P++)
             {
-                BW.Write(ListPortrait[i].IsAnimated);
-                BW.Write(ListPortrait[i].Name);
-                BW.Write(ListPortrait[i].Path);
+                BW.Write(ListPortrait[P].IsAnimated);
+                BW.Write(ListPortrait[P].Name);
+                BW.Write(ListPortrait[P].Path);
             }
 
-            BW.Write(ListBackground.Count);//Number of backgrounds.
-            for (int i = 0; i < ListBackground.Count; i++)
+
+            BW.Write(ListBackground.Count); //Number of backgrounds.
+            for (int B = 0; B < ListBackground.Count; B++)
             {
-                BW.Write(ListBackground[i].Name);
-                BW.Write(ListBackground[i].Path);
+                BW.Write(ListBackground[B].Name);
+                BW.Write(ListBackground[B].Path);
             }
 
-            #endregion
 
-            BW.Write(ListDialog.Count);//Number of Dialogs.
+        #endregion
+            BW.Write(ListDialog.Count); //Number of Dialogs.
             for (int D = 0; D < ListDialog.Count; D++)
             {
                 //Basic Script info.
                 BW.Write(ListDialog[D].Position.X);
                 BW.Write(ListDialog[D].Position.Y);
 
-                Dialog SavedDialog = ListDialog[D];//Used so no casting will be needed later.
+                Dialog SavedDialog = ListDialog[D]; //Used so no casting will be needed later.
 
                 int CharacterIndex;
                 int PortraitIndex;
@@ -556,9 +600,14 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 BW.Write(PortraitIndex);
 
                 if (SavedDialog.Back != null)
+                {
                     BW.Write(ListBackground.IndexOf(SavedDialog.Back) + 1);
+                }
                 else
+                {
                     BW.Write(0);
+                }
+
 
                 BW.Write((byte)SavedDialog.ActiveBustCharacterState);
                 BW.Write((byte)SavedDialog.TopPortaitVisibleState);
@@ -580,15 +629,20 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                     }
                 }
 
+
                 //Save it's linked dialogs.
                 BW.Write(SavedDialog.ListNextDialog.Count);
                 for (int L = 0; L < SavedDialog.ListNextDialog.Count; L++)
+                {
                     BW.Write(SavedDialog.ListNextDialog[L]);
+                }
+
 
                 SavedDialog.CutsceneBefore.Save(BW);
                 SavedDialog.CutsceneDuring.Save(BW);
                 SavedDialog.CutsceneAfter.Save(BW);
             }
+
 
             BW.Close();
             FS.Close();
@@ -738,7 +792,10 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
         public override void Update(GameTime gameTime)
         {
             if (IsPaused || CurrentDialog == null)
+            {
                 return;
+            }
+
 
             ChoicesScrollbar.Update(gameTime);
 
@@ -746,34 +803,44 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             if (LeftCharacter != null)
             {
                 if (LeftCharacter.IsAnimated)
+                {
                     LeftCharacter.Update(gameTime);
+                }
             }
+
             //Right character.
             if (RightCharacter != null)
             {
                 if (RightCharacter.IsAnimated)
+                {
                     RightCharacter.Update(gameTime);
+                }
             }
+
 
             CurrentDialog.CutsceneDuring.Update(gameTime);
 
             //Skip the visual novel.
             if (HasControl() && InputHelper.InputSkipPressed())
-            {//If at the last scene.
+            { //If at the last scene.
                 if (TimelineIndex == Timeline.Count)
                 {
                     if (OnVisualNovelEnded != null)
+                    {
                         OnVisualNovelEnded();
+                    }
+
 
                     //Skip to the next screen.
                     RemoveScreen(this);
                     Content.Unload();
                 }
                 else
-                {//Move the the next waypoint.
+                { //Move the the next waypoint.
                     IncrementTimeline();
                 }
             }
+
 
             if (InputHelper.InputUpPressed())
             {
@@ -794,6 +861,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 }
             }
 
+
             if (InputHelper.InputConfirmPressed() && !WaitingForOtherPlayers)
             {
                 if (HasControl() || (Room != null && OnlineClient != null && !HasMultipleChoices() && OnlineClient.Host.Roles.IsRoomHost) || Room.ListUniqueOnlineConnection.Count == 1)
@@ -807,13 +875,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                     }
                 }
                 else if (Room != null && OnlineClient != null && Room.ListUniqueOnlineConnection.Count > 1 && HasMultipleChoices())
-                {//Wait for all players
+                { //Wait for all players
                     OnlineClient.Host.Send(new ConfirmChoiceVisualNovelScriptClient(VisualNovelPath, ListDialog.IndexOf(CurrentDialog), DialogChoice));
                     WaitingForOtherPlayers = true;
                 }
             }
             else if (HasControl() && InputHelper.InputCancelPressed())
-            {//Show/Hide the sumary.
+            { //Show/Hide the sumary.
                 PushScreen(new ExtraMenu(this, fntFinlanderFont, TimelineIndexMax));
             }
         }
@@ -824,7 +892,10 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             DicDialogChoiceConfirmation.Clear();
 
             if (CurrentDialog.CutsceneAfter.ListCutsceneBehavior.Count > 0)
+            {
                 PushScreen(CurrentDialog.CutsceneAfter);
+            }
+
 
             if (TimelineIndex < Timeline.Count)
             {
@@ -838,11 +909,17 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                     if (HasMultipleChoices())
                     {
                         if (ListDialog[CurrentDialog.ListNextDialog[DialogChoice]].CutsceneBefore.ListCutsceneBehavior.Count > 0)
+                        {
                             PushScreen(ListDialog[CurrentDialog.ListNextDialog[DialogChoice]].CutsceneBefore);
+                        }
+
 
                         if (ListDialog[CurrentDialog.ListNextDialog[DialogChoice]].CutsceneAfter.ListCutsceneBehavior.Count > 0)
+                        {
                             PushScreen(ListDialog[CurrentDialog.ListNextDialog[DialogChoice]].CutsceneAfter);
+                        }
                     }
+
 
                     IncrementTimeline();
                     if (TimelineIndex >= Timeline.Count)
@@ -850,15 +927,21 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                         HasEnded = true;
 
                         if (OnVisualNovelEnded != null)
+                        {
                             OnVisualNovelEnded();
+                        }
+
 
                         RemoveScreen(this);
                     }
                 }
             }
 
+
             if (!HasEnded && CurrentDialog.CutsceneBefore.ListCutsceneBehavior.Count > 0)
+            {
                 PushScreen(CurrentDialog.CutsceneBefore);
+            }
         }
 
         private void IncrementTimeline()
@@ -882,6 +965,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 UpdateTextChoices();
             }
 
+
             //Update the MaxTime.
             if (TimelineIndex > TimelineIndexMax)
             {
@@ -889,7 +973,9 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
 
                 //Make sure this is called only on the first time.
                 if (OnVisualNovelFrameChanged != null)
+                {
                     OnVisualNovelFrameChanged();
+                }
             }
         }
 
@@ -902,7 +988,10 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
             MaxDialogChoice = (Constants.Height - (int)TextEndY) / 25;
 
             if (MaxDialogChoice >= CurrentDialog.ListNextDialog.Count)
+            {
                 MaxDialogChoice = CurrentDialog.ListNextDialog.Count;
+            }
+
 
             ChoicesScrollbar.SetValue(0);
             ChoicesScrollbar.ChangeMaxValue(Math.Max(1, CurrentDialog.ListNextDialog.Count - MaxDialogChoice));
@@ -935,32 +1024,37 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
         public override void Draw(CustomSpriteBatch g)
         {
             if (IsPaused)
+            {
                 return;
+            }
+
 
             g.End();
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
 
-            #region Bust Dialog rendering
-
+        #region Bust Dialog rendering
             //Background first.
             if (CurrentBackground != null)
             {
                 g.Draw(CurrentBackground.Sprite, new Rectangle(0, 0, CurrentBackground.Sprite.Width, CurrentBackground.Sprite.Height), Color.White);
             }
 
+
             //Left Character.
             if (LeftCharacter != null)
             {
-                DrawCharacter(g, LeftCharacter, LeftPosition, SpriteEffects.FlipHorizontally, ActiveChar != Dialog.ActiveBustCharacterStates.Left && ActiveChar != Dialog.ActiveBustCharacterStates.Both);
+                DrawCharacter(g, LeftCharacter, LeftPosition, SpriteEffects.FlipHorizontally, ActiveChar != Dialog.ActiveBustCharacterStates.Left
+                    && ActiveChar != Dialog.ActiveBustCharacterStates.Both);
             }
+
             //Right character.
             if (RightCharacter != null)
             {
                 DrawCharacter(g, RightCharacter, RightPosition, SpriteEffects.None, ActiveChar != Dialog.ActiveBustCharacterStates.Right && ActiveChar != Dialog.ActiveBustCharacterStates.Both);
             }
 
-            #endregion
 
+        #endregion
             if (CurrentDialog != null)
             {
                 if (CurrentDialog.TopPortaitVisibleState != Dialog.PortaitVisibleStates.Invisible)
@@ -970,16 +1064,27 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                     g.Draw(sprPixel, new Rectangle(16, 16, 96, 96), Color.Gray);
 
                     if (CurrentDialog.TopCharacter != null)
+                    {
                         g.Draw(CurrentDialog.TopCharacter.StaticSprite, new Vector2(16, 16), Color.White);
+                    }
+
 
                     if (!string.IsNullOrEmpty(CurrentDialog.TextTop))
+                    {
                         DrawText(g, new Vector2(125, 8), CurrentDialog.TextTop);
+                    }
                     else if (LastDialog != null)
+                    {
                         DrawText(g, new Vector2(125, 8), LastDialog.Text);
+                    }
+
 
                     if (CurrentDialog.TopPortaitVisibleState == Dialog.PortaitVisibleStates.Greyed)
+                    {
                         g.Draw(sprPixel, new Rectangle(0, 0, Constants.Width, VNBoxHeight), Color.FromNonPremultiplied(128, 128, 128, 128));
+                    }
                 }
+
 
                 //Text.
                 DrawTextBox(g, 0, Constants.Height - VNBoxHeight);
@@ -989,15 +1094,22 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                     g.Draw(sprPixel, new Rectangle(16, Constants.Height - VNBoxHeight + 16, 96, 96), Color.Gray);
 
                     if (CurrentDialog.BottomCharacter != null)
+                    {
                         g.Draw(CurrentDialog.BottomCharacter.StaticSprite, new Vector2(16, Constants.Height - VNBoxHeight + 16), Color.White);
+                    }
+
 
                     DrawText(g, new Vector2(125, Constants.Height - VNBoxHeight + 8), CurrentDialog.Text);
 
                     if (CurrentDialog.BottomPortaitVisibleState == Dialog.PortaitVisibleStates.Greyed)
+                    {
                         g.Draw(sprPixel, new Rectangle(0, Constants.Height - VNBoxHeight, Constants.Width, VNBoxHeight), Color.FromNonPremultiplied(128, 128, 128, 128));
+                    }
                 }
                 else
+                {
                     DrawText(g, new Vector2(5, Constants.Height - VNBoxHeight), CurrentDialog.Text);
+                }
             }
         }
 
@@ -1021,21 +1133,21 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 int TextEndY = (int)fntFinlanderFont.MeasureString(CurrentDialog.Text).Y;
 
                 //Draw the linked Dialogs TextPreview.
-                for (int i = DialogChoiceMinIndex, D = 0; D < MaxDialogChoice; ++D, ++i)
+                for (int N = DialogChoiceMinIndex, D = 0; D < MaxDialogChoice; ++D, ++N)
                 {
                     g.Draw(sprPixel, new Rectangle((int)Position.X + 14, (int)Position.Y + 13 + TextEndY + D * 25, 5, 5), Color.Black);
-                    g.DrawString(fntFinlanderFont, ListDialog[CurrentDialog.ListNextDialog[i]].TextPreview, new Vector2(Position.X + 24, Position.Y + TextEndY + D * 25), Color.White);
-                    if (i == DialogChoice && !WaitingForOtherPlayers)
+                    g.DrawString(fntFinlanderFont, ListDialog[CurrentDialog.ListNextDialog[N]].TextPreview, new Vector2(Position.X + 24, Position.Y + TextEndY + D * 25), Color.White);
+                    if (N == DialogChoice && !WaitingForOtherPlayers)
                     {
                         g.Draw(sprPixel, new Rectangle((int)Position.X + 24, (int)Position.Y + 5 + TextEndY + D * 25, 400, fntFinlanderFont.LineSpacing), Color.FromNonPremultiplied(255, 255, 255, 100));
                     }
 
-                    if (DicDialogChoiceConfirmation.ContainsKey(i))
+                    if (DicDialogChoiceConfirmation.ContainsKey(N))
                     {
                         g.Draw(sprPixel, new Rectangle((int)Position.X, (int)Position.Y + 10 + TextEndY + D * 25, 12, 12), Color.DarkMagenta);
 
                         DrawRectangle(g, new Vector2(Position.X + 1, Position.Y + 10 + TextEndY + D * 25), new Vector2(Position.X + 12, Position.Y + 22 + TextEndY + D * 25), Color.Black);
-                        g.DrawString(fntMultiDialogFont, DicDialogChoiceConfirmation[i].ToString(), new Vector2(Position.X + 4, Position.Y + 10 + TextEndY + D * 25), Color.Magenta);
+                        g.DrawString(fntMultiDialogFont, DicDialogChoiceConfirmation[N].ToString(), new Vector2(Position.X + 4, Position.Y + 10 + TextEndY + D * 25), Color.Magenta);
                     }
                 }
 
@@ -1056,19 +1168,16 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 {
                     int OriginX = (int)AnimationOriginPosition.X;
                     if (ActiveSpriteEffects == SpriteEffects.FlipHorizontally)
+                    {
                         OriginX = DrawnCharacter.ActiveAnimation.ListAnimationLayer[L].renderTarget.Width - (int)AnimationOriginPosition.X;
+                    }
 
-                    g.Draw(DrawnCharacter.ActiveAnimation.ListAnimationLayer[L].renderTarget,
-                        new Vector2(50, 50), null, Color.White, 0,
-                        new Vector2(0, 0),
-                        new Vector2(1, 1), ActiveSpriteEffects, 0);
+
+                    g.Draw(DrawnCharacter.ActiveAnimation.ListAnimationLayer[L].renderTarget, new Vector2(50, 50), null, Color.White, 0, new Vector2(0, 0), new Vector2(1, 1), ActiveSpriteEffects, 0);
 
                     if (IsShadowed)
                     {
-                        g.Draw(DrawnCharacter.ActiveAnimation.ListAnimationLayer[L].renderTarget,
-                            new Vector2(Position.X, Position.Y), null, Color.FromNonPremultiplied(0, 0, 0, 127), 0,
-                            new Vector2(OriginX, AnimationOriginPosition.Y),
-                            new Vector2(1, 1), ActiveSpriteEffects, 0);
+                        g.Draw(DrawnCharacter.ActiveAnimation.ListAnimationLayer[L].renderTarget, new Vector2(Position.X, Position.Y), null, Color.FromNonPremultiplied(0, 0, 0, 127), 0, new Vector2(OriginX, AnimationOriginPosition.Y), new Vector2(1, 1), ActiveSpriteEffects, 0);
                     }
                 }
             }
@@ -1079,17 +1188,15 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 {
                     X = Constants.Width - DrawnCharacter.StaticSprite.Width;
                 }
+
                 int Y = Constants.Height - VNBoxHeight - DrawnCharacter.StaticSprite.Height;
 
-                g.Draw(DrawnCharacter.StaticSprite, new Rectangle(X, Y, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height),
-                                              new Rectangle(0, 0, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height),
-                                              Color.White, 0, Vector2.Zero, ActiveSpriteEffects, 0);
+                g.Draw(DrawnCharacter.StaticSprite, new Rectangle(X, Y, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height), new Rectangle(0, 0, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height), Color.White, 0, Vector2.Zero, ActiveSpriteEffects, 0);
 
                 if (IsShadowed)
                 {
-                    g.Draw(DrawnCharacter.StaticSprite, new Rectangle(X, Y, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height),
-                                                  new Rectangle(0, 0, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height),
-                                                  Color.FromNonPremultiplied(0, 0, 0, 127), 0, Vector2.Zero, ActiveSpriteEffects, 0);
+                    g.Draw(DrawnCharacter.StaticSprite, new Rectangle(X, Y, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height), new Rectangle(0, 0, DrawnCharacter.StaticSprite.Width, DrawnCharacter.StaticSprite.Height), Color.FromNonPremultiplied(0, 0, 0, 127), 0, Vector2.Zero,
+                        ActiveSpriteEffects, 0);
                 }
             }
         }

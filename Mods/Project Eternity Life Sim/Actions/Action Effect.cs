@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public abstract void OnEquip();
 
-        public abstract void ActivateFromMenu(CharacterAction ActionToExecute);
+        public abstract void ActivateFromMenu(CharacterCapability ActionToExecute);
 
         public abstract void ActivateAutomatedAction();
 

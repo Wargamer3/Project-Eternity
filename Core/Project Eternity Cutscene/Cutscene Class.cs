@@ -25,14 +25,17 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, CutsceneScript> LoadAllScripts(Type HolderType, params object[] Args)
         {
             Dictionary<string, List<CutsceneScript>> DicAllScript = GetScriptsByCategory(HolderType, Args);
-            Dictionary<string, CutsceneScript> ReturnValue = new Dictionary<string, CutsceneScript>();
+            Dictionary<string, CutsceneScript> DicReturnValue = new Dictionary<string, CutsceneScript>();
             foreach (KeyValuePair<string, List<CutsceneScript>> ActiveListScript in DicAllScript)
             {
                 for (int S = ActiveListScript.Value.Count - 1; S >= 0; --S)
-                    ReturnValue.Add(ActiveListScript.Value[S].Name, ActiveListScript.Value[S]);
+                {
+                    DicReturnValue.Add(ActiveListScript.Value[S].Name, ActiveListScript.Value[S]);
+                }
             }
 
-            return ReturnValue;
+
+            return DicReturnValue;
         }
 
         public static Dictionary<string, List<CutsceneScript>> GetScriptsByCategory()
@@ -130,8 +133,8 @@ namespace ProjectEternity.Core.Scripts
                 ScriptOwner = this;
             }
 
-            #region Action Scripts
 
+        #region Action Scripts
             NextActionScriptID = ScriptCount;
             for (int S = 0; S < ScriptCount; S++)
             {
@@ -147,6 +150,7 @@ namespace ProjectEternity.Core.Scripts
                         break;
                 }
 
+
                 NewScript.Load(BR);
 
                 if (NewScript is CutsceneActionScript)
@@ -157,25 +161,28 @@ namespace ProjectEternity.Core.Scripts
                     //Load the Events
                     for (int E = 0; E < ((CutsceneActionScript)NewScript).ArrayEvents.Count(); E++)
                     {
-                        ArrayEventCount = BR.ReadInt32();//Number of Scripts linked to the Event.
-                        for (int i = 0; i < ArrayEventCount; i++)
+                        ArrayEventCount = BR.ReadInt32(); //Number of Scripts linked to the Event.
+                        for (int I = 0; I < ArrayEventCount; I++)
                         {
                             ((CutsceneActionScript)NewScript).ArrayEvents[E].Add(new EventInfo(BR.ReadInt32(), BR.ReadInt32()));
                         }
                     }
+
                     DicActionScript.Add(S, (CutsceneActionScript)NewScript);
                 }
                 else
+                {
                     throw new Exception("The cutscene failed to load. " + NewScript.Name + "didn't load properly.");
+                }
+
 
                 NewScript.ScriptSize.X = PosX;
                 NewScript.ScriptSize.Y = PosY;
             }
 
-            #endregion
 
-            #region Data Container
-
+        #endregion
+        #region Data Container
             int ScriptDataContainer = BR.ReadInt32();
             for (int D = 0; D < ScriptDataContainer; D++)
             {
@@ -191,20 +198,26 @@ namespace ProjectEternity.Core.Scripts
                     ListDataContainer.Add(((CutsceneDataContainer)NewScript));
                 }
                 else
+                {
                     throw new Exception("The cutscene failed to load. " + NewScript.Name + "didn't load properly.");
+                }
+
 
                 NewScript.Load(BR);
                 NewScript.ScriptSize.X = PosX;
                 NewScript.ScriptSize.Y = PosY;
             }
 
-            #endregion
+        #endregion
         }
 
         public void LoadForEditor()
         {
             if (!File.Exists("Content/Cutscenes/" + CutscenePath + ".pec"))
+            {
                 return;
+            }
+
 
             FileStream FS = new FileStream("Content/Cutscenes/" + CutscenePath + ".pec", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS);
@@ -218,7 +231,10 @@ namespace ProjectEternity.Core.Scripts
         public override void Load()
         {
             if (!File.Exists("Content/Cutscenes/" + CutscenePath + ".pec"))
+            {
                 return;
+            }
+
 
             FileStream FS = new FileStream("Content/Cutscenes/" + CutscenePath + ".pec", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS);
@@ -230,10 +246,12 @@ namespace ProjectEternity.Core.Scripts
                 DicActionScript[S].AfterCutsceneLoad();
             }
 
+
             for (int D = 0; D < ListDataContainer.Count; D++)
             {
                 ListDataContainer[D].AfterCutsceneLoad();
             }
+
 
             FS.Close();
             BR.Close();
@@ -267,10 +285,10 @@ namespace ProjectEternity.Core.Scripts
                 for (int E = 0; E < DicActionScript[S].ArrayEvents.Count(); E++)
                 {
                     BW.Write(DicActionScript[S].ArrayEvents[E].Count);//Number of Scripts linked to the Event.
-                    for (int i = 0; i < DicActionScript[S].ArrayEvents[E].Count; i++)
+                    for (int I = 0; I < DicActionScript[S].ArrayEvents[E].Count; I++)
                     {
-                        BW.Write(DicActionScript[S].ArrayEvents[E][i].LinkedScriptIndex);
-                        BW.Write(DicActionScript[S].ArrayEvents[E][i].LinkedScriptTriggerIndex);
+                        BW.Write(DicActionScript[S].ArrayEvents[E][I].LinkedScriptIndex);
+                        BW.Write(DicActionScript[S].ArrayEvents[E][I].LinkedScriptTriggerIndex);
                     }
                 }
             }
@@ -302,14 +320,19 @@ namespace ProjectEternity.Core.Scripts
                 {
                     ListCutsceneBehavior[C].ExecuteEvent(ListCutsceneBehavior[C], 0);
                 }
+
                 return;
             }
+
 
             WarmUpSeconds += gameTime.ElapsedGameTime.TotalSeconds;
 
             //Hack for xna to counter insane increase in FPS after a loading
             if (gameTime.IsRunningSlowly && WarmUpSeconds <= 2)
+            {
                 return;
+            }
+
 
             bool CutsceneIsActive = CheckIfCutsceneIsActive();
 
@@ -319,23 +342,30 @@ namespace ProjectEternity.Core.Scripts
                 CutsceneIsActive = ListSubCutscene[C].CheckIfCutsceneIsActive();
             }
 
+
             if (!CutsceneIsActive)
             {
                 RemoveScreen(this);
 
                 if (OnCutsceneEnded != null)
+                {
                     OnCutsceneEnded();
+                }
             }
+
 
             for (int C = 0; C < ListCutsceneBehavior.Count; C++)
             {
                 ExecuteUpdate(ListCutsceneBehavior[C], 1, gameTime);
             }
 
+
             for (int S = 0; S < DicActionScript.Count; S++)
             {
                 if (DicActionScript[S].IsActive && !DicActionScript[S].IsEnded)
+                {
                     DicActionScript[S].Update(gameTime);
+                }
             }
         }
 
@@ -346,10 +376,13 @@ namespace ProjectEternity.Core.Scripts
                 ListSubCutscene[C].Draw(g);
             }
 
+
             for (int S = 0; S < DicActionScript.Count; S++)
             {
                 if (DicActionScript[S].IsDrawn && !DicActionScript[S].IsEnded)
+                {
                     DicActionScript[S].Draw(g);
+                }
             }
         }
 
@@ -381,8 +414,11 @@ namespace ProjectEternity.Core.Scripts
             for (int C = 0; C < ListCutsceneBehavior.Count; C++)
             {
                 if (CheckIfScriptIsActive(ListCutsceneBehavior[C]))
+                {
                     CutsceneIsActive = true;
+                }
             }
+
 
             return CutsceneIsActive;
         }
@@ -412,12 +448,16 @@ namespace ProjectEternity.Core.Scripts
             for (int S = 0; S < ListDataContainer.Count; S++)
             {
                 if (ListDataContainer[S].Name != ScriptName)
+                {
                     continue;
+                }
+
                 if (ListDataContainer[S].ID == ID)
                 {
                     return ListDataContainer[S];
                 }
             }
+
             return null;
         }
 
@@ -429,7 +469,9 @@ namespace ProjectEternity.Core.Scripts
         public bool CheckIfScriptIsActive(CutsceneActionScript Script)
         {
             if (Script.IsActive && !Script.IsEnded)
+            {
                 return true;
+            }
             else
             {
                 for (int E = 0; E < Script.ArrayEvents.Length; E++)
@@ -437,10 +479,13 @@ namespace ProjectEternity.Core.Scripts
                     for (int S = 0; S < Script.ArrayEvents[E].Count; S++)
                     {
                         if (CheckIfScriptIsActive(DicActionScript[Script.ArrayEvents[E][S].LinkedScriptIndex]))
+                        {
                             return true;
+                        }
                     }
                 }
             }
+
             return false;
         }
     }

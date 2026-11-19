@@ -142,8 +142,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
-        public void Skip()
+        public void Skip(Point TileSize)
         {
+            // Animated positions are tile centers; queued waypoints are tile corners.
+            Vector3 CenterOffset = new Vector3(TileSize.X / 2, TileSize.Y / 2, 0);
             foreach (KeyValuePair<UnitMapComponent, List<Vector3>> ActiveUnitMap in DicMovingMapUnitByNextPosition)
             {
                 Vector3 StartPosition = DicMovingMapUnitByPosition[ActiveUnitMap.Key];
@@ -151,12 +153,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 if (ActiveUnitMap.Value.Count == 1)
                 {
-                    LastPosition = ActiveUnitMap.Value[ActiveUnitMap.Value.Count - 1];
+                    LastPosition = ActiveUnitMap.Value[ActiveUnitMap.Value.Count - 1] + CenterOffset;
                 }
                 else if (ActiveUnitMap.Value.Count > 1)
                 {
-                    StartPosition = ActiveUnitMap.Value[ActiveUnitMap.Value.Count - 2];
-                    LastPosition = ActiveUnitMap.Value[ActiveUnitMap.Value.Count - 1];
+                    StartPosition = ActiveUnitMap.Value[ActiveUnitMap.Value.Count - 2] + CenterOffset;
+                    LastPosition = ActiveUnitMap.Value[ActiveUnitMap.Value.Count - 1] + CenterOffset;
                 }
 
                 if (StartPosition.X < LastPosition.X)

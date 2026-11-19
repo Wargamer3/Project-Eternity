@@ -1,4 +1,4 @@
-﻿namespace ProjectEternity.Editors.CardEditor
+namespace ProjectEternity.Editors.CardEditor
 {
     partial class SpellCardEditor
     {
@@ -54,6 +54,10 @@
             this.txtTags = new System.Windows.Forms.TextBox();
             this.gbFlavorText = new System.Windows.Forms.GroupBox();
             this.txtFlavorText = new System.Windows.Forms.TextBox();
+            this.gbPresentation = new System.Windows.Forms.GroupBox();
+            this.cbPresentation = new System.Windows.Forms.CheckBox();
+            this.pgPresentation = new System.Windows.Forms.PropertyGrid();
+            this.btnBrowsePresentationAudio = new System.Windows.Forms.Button();
             this.menuStrip1.SuspendLayout();
             this.gbCardInformation.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtCardSacrificed)).BeginInit();
@@ -346,9 +350,33 @@
             // 
             // SpellCardEditor
             // 
+            this.gbPresentation.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right;
+            this.gbPresentation.Location = new System.Drawing.Point(618, 27);
+            this.gbPresentation.Size = new System.Drawing.Size(310, 441);
+            this.gbPresentation.Text = "Presentation (paths relative to Content)";
+            this.gbPresentation.Controls.Add(this.pgPresentation);
+            this.gbPresentation.Controls.Add(this.btnBrowsePresentationAudio);
+            this.gbPresentation.Controls.Add(this.cbPresentation);
+            this.pgPresentation.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pgPresentation.Enabled = false;
+            this.pgPresentation.ToolbarVisible = false;
+            this.cbPresentation.Dock = System.Windows.Forms.DockStyle.Top;
+            this.cbPresentation.Height = 26;
+            this.cbPresentation.Text = "Use Visual Effect";
+            this.cbPresentation.CheckedChanged += new System.EventHandler(this.cbPresentation_CheckedChanged);
+            this.btnBrowsePresentationAudio.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.btnBrowsePresentationAudio.Height = 28;
+            this.btnBrowsePresentationAudio.Enabled = false;
+            this.btnBrowsePresentationAudio.Text = "Browse selected audio property...";
+            this.btnBrowsePresentationAudio.Click += new System.EventHandler(this.btnBrowsePresentationAudio_Click);
+            this.gbDescription.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left;
+            this.gbTags.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            this.gbFlavorText.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(618, 339);
+            this.ClientSize = new System.Drawing.Size(940, 480);
+            this.MinimumSize = new System.Drawing.Size(956, 519);
+            this.Controls.Add(this.gbPresentation);
             this.Controls.Add(this.gbFlavorText);
             this.Controls.Add(this.gbTags);
             this.Controls.Add(this.gbDescription);
@@ -402,5 +430,9 @@
         private System.Windows.Forms.CheckBox cbDoublecast;
         private System.Windows.Forms.GroupBox gbFlavorText;
         public System.Windows.Forms.TextBox txtFlavorText;
+        private System.Windows.Forms.GroupBox gbPresentation;
+        private System.Windows.Forms.CheckBox cbPresentation;
+        private System.Windows.Forms.PropertyGrid pgPresentation;
+        private System.Windows.Forms.Button btnBrowsePresentationAudio;
     }
 }

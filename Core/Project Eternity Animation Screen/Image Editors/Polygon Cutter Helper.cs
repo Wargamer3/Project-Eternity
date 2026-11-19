@@ -109,26 +109,27 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private void PolygonCutterViewer_MouseMove(object sender, MouseEventArgs e)
         {
 
-            if (e.Button == MouseButtons.Left && PolygonCutterViewer.SelectedPolygonTriangle.SelectionType != PolygonTriangle.SelectionTypes.None
-                && SelectionChoice == SelectionChoices.Move)
+            if (e.Button == MouseButtons.Left && PolygonCutterViewer.SelectedPolygonTriangle.SelectionType != PolygonTriangle.SelectionTypes.None && SelectionChoice == SelectionChoices.Move)
             {
                 PolygonTriangle SelectedPolygonTriangle = PolygonCutterViewer.SelectedPolygonTriangle;
 
-                #region Move
-
+        #region Move
                 Polygon ActivePolygon = SelectedPolygonTriangle.ActivePolygon;
 
-                if (SelectedPolygonTriangle.SelectionType == PolygonTriangle.SelectionTypes.Vertex)// Move Vertex.
+                if (SelectedPolygonTriangle.SelectionType == PolygonTriangle.SelectionTypes.Vertex) // Move Vertex.
                 {
                     ReplaceVertexIndex = -1;
 
-                    if (Control.ModifierKeys == Keys.Alt)//Snap to closest vertex.
+                    if (Control.ModifierKeys == Keys.Alt) //Snap to closest vertex.
                     {
                         double MinDistanceToVertex = 5;
                         for (int V = 0; V < ActivePolygon.ArrayVertex.Length; V++)
                         {
                             if (V == SelectedPolygonTriangle.VertexIndex)
+                            {
                                 continue;
+                            }
+
 
                             double DistanceToVertexX = e.X - ActivePolygon.ArrayVertex[V].X;
                             double DistanceToVertexY = e.Y - ActivePolygon.ArrayVertex[V].Y;
@@ -141,6 +142,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             }
                         }
                     }
+
                     if (ReplaceVertexIndex >= 0)
                     {
                         ActivePolygon.ArrayVertex[SelectedPolygonTriangle.VertexIndex].X = ActivePolygon.ArrayVertex[ReplaceVertexIndex].X;
@@ -154,12 +156,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ActivePolygon.UpdateWorldPosition(Vector2.Zero, 0f);
                     }
                 }
-                else//Move Polygon
+                else //Move Polygon
                 {
                     SelectedPolygonTriangle.Move(e.X - MouseEventOld.X, e.Y - MouseEventOld.Y);
                 }
 
-                #endregion
+        #endregion
             }
             else
             {
@@ -178,6 +180,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
+
                 switch (SelectionChoice)
                 {
                     case SelectionChoices.SplitPolygon:
@@ -186,10 +189,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (Control.ModifierKeys == Keys.Control && PolygonCutterViewer.SelectedPolygonTriangle != null)
             {
                 PolygonCutterViewer.SelectedPolygonTriangle.SelectionType = PolygonTriangle.SelectionTypes.Polygon;
             }
+
             MouseEventOld = e;
         }
 
@@ -202,7 +207,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 PolygonTriangle SelectedPolygonTriangle = PolygonCutterViewer.SelectedPolygonTriangle;
 
                 if (SelectedPolygonTriangle.SelectionType != PolygonTriangle.SelectionTypes.None)
+                {
                     ActivePolygon = SelectedPolygonTriangle.ActivePolygon;
+                }
+
 
                 switch (SelectionChoice)
                 {
@@ -214,6 +222,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             ActivePolygon.UpdateWorldPosition(Vector2.Zero, 0f);
                         }
 
+
                         SelectionChoice = SelectionChoices.None;
                         break;
 
@@ -223,8 +232,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         {
                             Polygon NewPolygon = PolygonCutterViewer.ListPolygon[P].SplitPolygon(PolygonCutterViewer.SplittingPoint1, PolygonCutterViewer.SplittingPoint2);
                             if (NewPolygon != null)
+                            {
                                 ListNewPolygons.Add(NewPolygon);
+                            }
                         }
+
 
                         PolygonCutterViewer.ListPolygon.AddRange(ListNewPolygons);
                         for (int P = PolygonCutterViewer.ListPolygon.Count - 1; P >= 0; --P)
@@ -232,6 +244,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             PolygonCutterViewer.ListPolygon[P].FuseOverlappingVertex();
                             PolygonCutterViewer.ListPolygon[P].UpdateWorldPosition(Vector2.Zero, 0f);
                         }
+
                         PolygonCutterViewer.SplittingPoint2 = PolygonCutterViewer.SplittingPoint1 = Vector2.Zero;
                         break;
 
@@ -245,11 +258,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             PolygonCutterViewer.ListSelectedPolygon.Clear();
                             SelectionChoice = SelectionChoices.None;
                         }
+
                         SelectedPolygonTriangle.SelectionType = PolygonTriangle.SelectionTypes.Polygon;
                         PolygonCutterViewer.ListSelectedPolygon.Add(ActivePolygon);
                         break;
                 }
             }
+
 
             if (PolygonCutterViewer.EditOrigin)
             {

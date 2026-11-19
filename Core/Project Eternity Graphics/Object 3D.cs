@@ -38,12 +38,42 @@ namespace ProjectEternity.Core.Graphics
     {
         protected readonly BasicEffect ObjectEffect;
         private PolygonMesh _CollisionBox;
-        public PolygonMesh CollisionBox { get { return _CollisionBox; } }
+        public PolygonMesh CollisionBox
+        {
+            get
+            {
+                return _CollisionBox;
+            }
+        }
 
-        public Vector3 Forward { get { return RotationMatrix.Forward; } }
-        public Vector3 Right { get { return RotationMatrix.Right; } }
-        public Vector3 Up { get { return RotationMatrix.Up; } }
-        public Matrix Rotation { get { return RotationMatrix; } }
+        public Vector3 Forward
+        {
+            get
+            {
+                return RotationMatrix.Forward;
+            }
+        }
+        public Vector3 Right
+        {
+            get
+            {
+                return RotationMatrix.Right;
+            }
+        }
+        public Vector3 Up
+        {
+            get
+            {
+                return RotationMatrix.Up;
+            }
+        }
+        public Matrix Rotation
+        {
+            get
+            {
+                return RotationMatrix;
+            }
+        }
 
         private Matrix PositionMatrix;
         public Matrix RotationMatrix;
@@ -184,7 +214,7 @@ namespace ProjectEternity.Core.Graphics
 
             return MouseRight >= MinRight && MouseRight <= MaxRight && MouseUp >= MinUp && MouseUp <= MaxUp;
         }
-        
+
         public void MoveWithMouse(int MouseX, int MouseY, int OldMouseX, int OldMouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
         {
             Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
@@ -261,7 +291,7 @@ namespace ProjectEternity.Core.Graphics
             Vector3 NearPointOld = ActiveViewport.Unproject(NearSourceOld, Projection, View, World);
 
             Vector3 MovementDirection = Vector3.Right;
-            
+
             float MouseValue= Vector3.Dot(MovementDirection, NearPoint);
             float MouseValueOld = Vector3.Dot(MovementDirection, NearPointOld);
 
@@ -292,9 +322,9 @@ namespace ProjectEternity.Core.Graphics
 
             float zFactor = -NearPoint.Y / direction.Y;
             Vector3 zeroWorldPoint = NearPoint + direction * zFactor;
-            
+
             Vector3 ProjectedPoint = ProjectPointOnPlane(Vector3.Up, Position, zeroWorldPoint);
-            
+
             float FinalAngle = (float)Math.Atan2(Position.X - ProjectedPoint.X, Position.Z - ProjectedPoint.Z);
 
             Rotate(FinalAngle, TotalPitch, TotalRoll);
@@ -302,7 +332,7 @@ namespace ProjectEternity.Core.Graphics
 
         public Vector3 ProjectPointOnPlane(Vector3 planeNormal, Vector3 planePoint, Vector3 point)
         {
-            var distance = -Vector3.Dot(planeNormal, (point - planePoint));
+            float distance = -Vector3.Dot(planeNormal, (point - planePoint));
             return point + planeNormal * distance;
         }
 
@@ -383,7 +413,13 @@ namespace ProjectEternity.Core.Graphics
     {
         protected VertexPositionColor[] ArrayVertex;
 
-        private int TriangleCount { get { return ArrayVertex.Length / 3; } }
+        private int TriangleCount
+        {
+            get
+            {
+                return ArrayVertex.Length / 3;
+            }
+        }
 
         public Object3DColored(GraphicsDevice g, Matrix Projection)
             : base(g, Projection)
@@ -392,7 +428,7 @@ namespace ProjectEternity.Core.Graphics
         }
 
         public Object3DColored(GraphicsDevice g, Matrix Projection, VertexPositionColor[] ArrayVertex)
-        : this(g, Projection)
+            : this(g, Projection)
         {
             this.ArrayVertex = ArrayVertex;
         }

@@ -132,9 +132,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     Vector2 ParticleSize = ActiveParticleSystem.Parameters["Size"].GetValueVector2();
                     Vector3 CenterPosition = new Vector3();
 
-                    for (int i = 0; i < 4; i++)
+                    for (int I = 0; I < 4; I++)
                     {
-                        CenterPosition += ActiveParticleSystem.ArrayParticles[Index * 4 + i].Position;
+                        CenterPosition += ActiveParticleSystem.ArrayParticles[Index * 4 + I].Position;
                     }
                     CenterPosition /= 4;
                     CenterPosition.Y += ParticleSize.Y;
@@ -165,7 +165,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 {
                     _Rotation = value;
                     Vector3 Axis = value * 0.0174533f;
-                    
+
                     for (int V = 3; V >=0; --V)
                     {
                         Matrix TranslationMatrix1 = Matrix.CreateTranslation(-Center);
@@ -405,10 +405,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             int Index = 0;
             for (int X = -GridWidth; X < GridWidth; ++X)
             {
-                ArrayBackgroundGridVertex[Index * 2] = new VertexPositionColor(
-                    new Vector3(X * LineLength, 0, -LineLength * GridDepth - LineLength / 2), Color.White);
-                ArrayBackgroundGridVertex[Index * 2 + 1] = new VertexPositionColor(
-                    new Vector3(X * LineLength, 0, LineLength * GridDepth - LineLength / 2), Color.White);
+                ArrayBackgroundGridVertex[Index * 2] = new VertexPositionColor(new Vector3(X * LineLength, 0, -LineLength * GridDepth - LineLength / 2), Color.White);
+                ArrayBackgroundGridVertex[Index * 2 + 1] = new VertexPositionColor(new Vector3(X * LineLength, 0, LineLength * GridDepth - LineLength / 2), Color.White);
 
                 ArrayBackgroundGridIndices[Index * 2] = (short)(Index * 2);
                 ArrayBackgroundGridIndices[Index * 2 + 1] = (short)(Index * 2 + 1);
@@ -417,10 +415,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
             for (int Z = -GridWidth; Z < GridWidth; ++Z)
             {
-                ArrayBackgroundGridVertex[Index * 2] = new VertexPositionColor(
-                    new Vector3(-LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
-                ArrayBackgroundGridVertex[Index * 2 + 1] = new VertexPositionColor(
-                    new Vector3(LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
+                ArrayBackgroundGridVertex[Index * 2] = new VertexPositionColor(new Vector3(-LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
+                ArrayBackgroundGridVertex[Index * 2 + 1] = new VertexPositionColor(new Vector3(LineLength * GridWidth - LineLength / 2, 0, Z * LineLength), Color.White);
 
                 ArrayBackgroundGridIndices[Index * 2] = (short)(Index * 2);
                 ArrayBackgroundGridIndices[Index * 2 + 1] = (short)(Index * 2 + 1);
@@ -516,26 +512,48 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             if (WorldType == WorldTypes.Limited)
             {
                 if (CameraPosition.X > WorldWidth)
+                {
                     CameraPosition.X = WorldWidth;
+                }
+
                 if (CameraPosition.X < -WorldWidth)
+                {
                     CameraPosition.X = -WorldWidth;
+                }
+
 
                 if (CameraPosition.Z > WorldDepth)
+                {
                     CameraPosition.Z = WorldDepth;
+                }
+
                 if (CameraPosition.Z < -WorldDepth)
+                {
                     CameraPosition.Z = -WorldDepth;
+                }
             }
             else if (WorldType == WorldTypes.Looped)
             {
                 if (CameraPosition.X > WorldWidth)
+                {
                     CameraPosition.X -= WorldWidth;
+                }
+
                 if (CameraPosition.X < -WorldWidth)
+                {
                     CameraPosition.X += WorldWidth;
+                }
+
 
                 if (CameraPosition.Z > WorldDepth)
+                {
                     CameraPosition.Z -= WorldDepth;
+                }
+
                 if (CameraPosition.Z < -WorldDepth)
+                {
                     CameraPosition.Z += WorldDepth;
+                }
             }
         }
 
@@ -560,9 +578,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             View = Matrix.CreateLookAt(CameraPosition, target, CameraRotation.Up);
 
-            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                    aspectRatio,
-                                                                    1, 10000);
+            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
 
             foreach (AnimationBackground3DBase ActiveBackground in ListBackground)
             {

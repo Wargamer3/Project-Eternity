@@ -1,4 +1,4 @@
-﻿using Roslyn;
+using Roslyn;
 using System;
 using System.IO;
 using System.Reflection;
@@ -32,7 +32,7 @@ namespace ProjectEternity.Core.Item
     /// </summary>
     public abstract class BaseEffect
     {
-        public static readonly Dictionary<string, BaseEffect> DicDefaultEffect = new Dictionary<string, BaseEffect>();//When you just need a placeholder outside of a game.
+        public static readonly Dictionary<string, BaseEffect> DicDefaultEffect;//When you just need a placeholder outside of a game.
 
         public List<BaseEffectLifetime> Lifetime;
         public bool IsStacking;
@@ -46,6 +46,12 @@ namespace ProjectEternity.Core.Item
 
         public readonly string EffectTypeName;
 
+        static BaseEffect()
+        {
+            DicDefaultEffect = new Dictionary<string, BaseEffect>();
+        }
+
+
         public BaseEffect(string EffectTypeName, bool IsPassive)
         {
             IsUsed = false;
@@ -55,8 +61,8 @@ namespace ProjectEternity.Core.Item
             ListFollowingSkill = new List<BaseAutomaticSkill>();
         }
 
-        public static BaseEffect FromFile(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public static BaseEffect FromFile(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             string EffectName = BR.ReadString();
 
@@ -79,7 +85,7 @@ namespace ProjectEternity.Core.Item
             }
 
             NewSkillEffect.Load(BR);
-            
+
             NewSkillEffect.IsStacking = IsStacking;
             NewSkillEffect.MaximumStack = MaximumStack;
             NewSkillEffect.Range = Range;
@@ -107,8 +113,8 @@ namespace ProjectEternity.Core.Item
 
         protected abstract void Load(BinaryReader BR);
 
-        protected void QuickLoad(BinaryReader BR, FormulaParser ActiveParser, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        protected void QuickLoad(BinaryReader BR, FormulaParser ActiveParser, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             //Regular Load
             bool IsStacking = BR.ReadBoolean();
@@ -192,6 +198,152 @@ namespace ProjectEternity.Core.Item
             }
         }
 
+        public abstract bool CanActivate();
+
+        /// <summary>Updates the calling project's AI preview using the effect's current context.</summary>
+        /// <remarks>Read the effect's settings and write changes only to the preview state.</remarks>
+        /// <returns>True when the effect's outcome was accounted for, including a preview with no change.</returns>
+        public virtual bool PreviewForAI()
+        {
+            return false;
+        }
+
+        public virtual void SetupParamsBeforeCopy()
+        {
+
+        }
+
+        public BaseEffect Copy()
+        {
+            BaseEffect NewCopy = DoCopy();
+
+            NewCopy.IsStacking = IsStacking;
+            NewCopy.MaximumStack = MaximumStack;
+            NewCopy.Range = Range;
+
+            NewCopy.Lifetime = new List<BaseEffectLifetime>(Lifetime.Count);
+            for (int L = 0; L < Lifetime.Count; L++)
+            {
+                NewCopy.Lifetime.Add(new BaseEffectLifetime(Lifetime[L].LifetimeType, Lifetime[L].LifetimeTypeValue));
+            }
+
+            NewCopy.ListFollowingSkill = new List<BaseAutomaticSkill>(ListFollowingSkill.Count);
+
+            foreach (BaseAutomaticSkill ActiveFollowingSkill in ListFollowingSkill)
+            {
+                NewCopy.ListFollowingSkill.Add(new BaseAutomaticSkill(ActiveFollowingSkill));
+            }
+
+            return NewCopy;
+        }
+
+        /// <summary>
+        /// Reload memebers
+        /// </summary>
+        /// <param name="Copy"></param>
+        public void CopyMembers(BaseEffect Copy)
+        {
+            IsStacking = Copy.IsStacking;
+            MaximumStack = Copy.MaximumStack;
+            Range = Copy.Range;
+
+            List<BaseEffectLifetime> ListCopiedLifetime = new List<BaseEffectLifetime>(Copy.Lifetime.Count);
+            for (int L = 0; L < Copy.Lifetime.Count; L++)
+            {
+                ListCopiedLifetime.Add(new BaseEffectLifetime(Copy.Lifetime[L].LifetimeType, Copy.Lifetime[L].LifetimeTypeValue));
+            }
+            Lifetime = ListCopiedLifetime;
+
+            if (Copy.GetType() == GetType())
+            {
+                DoCopyMembers(Copy);
+            }
+
+            List<BaseAutomaticSkill> ListCopiedFollowingSkill = new List<BaseAutomaticSkill>(Copy.ListFollowingSkill.Count);
+
+            foreach (BaseAutomaticSkill ActiveFollowingSkill in Copy.ListFollowingSkill)
+            {
+                ListCopiedFollowingSkill.Add(new BaseAutomaticSkill(ActiveFollowingSkill));
+            }
+            ListFollowingSkill = ListCopiedFollowingSkill;
+        }
+
+        public virtual BaseEffect CopyAndReload(string ParamsID)
+        {
+            BaseEffect NewCopy = Copy();
+            NewCopy.DoReload(ParamsID);
+
+            return NewCopy;
+        }
+
+        protected virtual void DoReload(string ParamsID)
+        {
+        }
+
+        protected abstract BaseEffect DoCopy();//Do a copy that will copy global params into the local params
+
+        protected abstract void DoCopyMembers(BaseEffect Copy);
+
+        public void ResetState()
+        {
+            IsUsed = false;
+        }
+
+        protected bool HasExecuted => IsUsed;
+
+        // Prepare choices needed by presentation after confirmation and before effects execute.
+        public virtual void PreparePresentation()
+        {
+        }
+
+        public virtual void ExecuteEffect()
+        {
+            if (!IsPassive && IsUsed)
+            {
+                return;
+            }
+
+
+            IsUsed = true;
+
+            ActivationInfo = DoExecuteEffect();
+
+            foreach (BaseAutomaticSkill ActiveSkill in ListFollowingSkill)
+            {
+                ActiveSkill.AddSkillEffectsToTarget(BaseSkillRequirement.OnCreatedRequirementName);
+            }
+        }
+
+        /// <summary>
+        ///
+        /// </summary>
+        /// <returns>Activation info used for logs</returns>
+        protected abstract string DoExecuteEffect();
+
+        protected internal abstract void ReactivateEffect();
+
+        public override bool Equals(object obj)
+        {
+            if (obj is BaseEffect)
+            {
+                return EffectTypeName == ((BaseEffect)obj).EffectTypeName;
+            }
+            else
+            {
+                return base.Equals(obj);
+            }
+        }
+
+        public override int GetHashCode()
+        {
+            return base.GetHashCode();
+        }
+
+        public override string ToString()
+        {
+            return EffectTypeName;
+        }
+
         public static Dictionary<string, BaseEffect> LoadAllEffects()
         {
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
@@ -205,7 +357,7 @@ namespace ProjectEternity.Core.Item
                 }
             });
 
-            var ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects", "*.csx", SearchOption.AllDirectories);
+            List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects", "*.csx", SearchOption.AllDirectories);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
                 if (!ReflectionHelper.TrackPluginAssembly(SeenAssemblies, ActiveAssembly))
@@ -213,11 +365,13 @@ namespace ProjectEternity.Core.Item
                     continue;
                 }
 
-                foreach(KeyValuePair<string, BaseEffect> ActiveEffect in LoadFromAssembly(ActiveAssembly, typeof(BaseEffect)))
+
+                foreach (KeyValuePair<string, BaseEffect> ActiveEffect in LoadFromAssembly(ActiveAssembly, typeof(BaseEffect)))
                 {
                     DicEffect.Add(ActiveEffect.Key, ActiveEffect.Value);
                 }
             }
+
 
             return DicEffect;
         }
@@ -260,129 +414,6 @@ namespace ProjectEternity.Core.Item
             }
 
             return DicEffect;
-        }
-
-        public abstract bool CanActivate();
-
-        public virtual void SetupParamsBeforeCopy()
-        {
-
-        }
-
-        public BaseEffect Copy()
-        {
-            BaseEffect NewCopy = DoCopy();
-
-            NewCopy.IsStacking = IsStacking;
-            NewCopy.MaximumStack = MaximumStack;
-
-            for (int L = 0; L < 0; L++)
-            {
-                NewCopy.Lifetime[L].Lifetime = 0;
-                NewCopy.Lifetime[L].LifetimeType = Lifetime[L].LifetimeType;
-                NewCopy.Lifetime[L].LifetimeTypeValue = Lifetime[L].LifetimeTypeValue;
-            }
-
-            NewCopy.ListFollowingSkill = new List<BaseAutomaticSkill>(ListFollowingSkill.Count);
-
-            foreach (BaseAutomaticSkill ActiveFollowingSkill in ListFollowingSkill)
-            {
-                NewCopy.ListFollowingSkill.Add(new BaseAutomaticSkill(ActiveFollowingSkill));
-            }
-
-            return NewCopy;
-        }
-        
-        /// <summary>
-        /// Reload memebers
-        /// </summary>
-        /// <param name="Copy"></param>
-        public void CopyMembers(BaseEffect Copy)
-        {
-            Lifetime = Copy.Lifetime;
-            IsStacking = Copy.IsStacking;
-            MaximumStack = Copy.MaximumStack;
-
-            for (int L = 0; L < 0; L++)
-            {
-                Lifetime[L].LifetimeType = Copy.Lifetime[L].LifetimeType;
-                Lifetime[L].LifetimeTypeValue = Copy.Lifetime[L].LifetimeTypeValue;
-            }
-
-            if (Copy.GetType() == GetType())
-            {
-                DoCopyMembers(Copy);
-            }
-
-            ListFollowingSkill = new List<BaseAutomaticSkill>(Copy.ListFollowingSkill.Count);
-
-            foreach (BaseAutomaticSkill ActiveFollowingSkill in Copy.ListFollowingSkill)
-            {
-                ListFollowingSkill.Add(ActiveFollowingSkill);
-            }
-        }
-
-        public virtual BaseEffect CopyAndReload(string ParamsID)
-        {
-            BaseEffect NewCopy = Copy();
-            NewCopy.CopyMembers(NewCopy);
-            NewCopy.DoReload(ParamsID);
-
-            return NewCopy;
-        }
-
-        protected virtual void DoReload(string ParamsID)
-        {
-        }
-
-        protected abstract BaseEffect DoCopy();//Do a copy that will copy global params into the local params
-
-        protected abstract void DoCopyMembers(BaseEffect Copy);
-
-        public void ResetState()
-        {
-            IsUsed = false;
-        }
-
-        public void ExecuteEffect()
-        {
-            if (!IsPassive && IsUsed)
-                return;
-
-            IsUsed = true;
-
-            ActivationInfo = DoExecuteEffect();
-
-            foreach (BaseAutomaticSkill ActiveSkill in ListFollowingSkill)
-            {
-                ActiveSkill.AddSkillEffectsToTarget(BaseSkillRequirement.OnCreatedRequirementName);
-            }
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns>Activation info used for logs</returns>
-        protected abstract string DoExecuteEffect();
-
-        protected internal abstract void ReactivateEffect();
-
-        public override bool Equals(object obj)
-        {
-            if (obj is BaseEffect)
-                return EffectTypeName == ((BaseEffect)obj).EffectTypeName;
-            else
-                return base.Equals(obj);
-        }
-
-        public override int GetHashCode()
-        {
-            return base.GetHashCode();
-        }
-
-        public override string ToString()
-        {
-            return EffectTypeName;
         }
     }
 }

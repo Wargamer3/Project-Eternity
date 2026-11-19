@@ -119,9 +119,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 {
                     Vector3 Position = ActiveBillboardSystem.ArrayParticles[P].Position;
                     Vector2 UV = ActiveBillboardSystem.ArrayParticles[P].UV;
-                    Vector4 ParticlePosition = Vector4.Transform(Vector4.Transform(new Vector4(Position, 1),
-                                                                View),
-                                                                Projection);
+                    Vector4 ParticlePosition = Vector4.Transform(Vector4.Transform(new Vector4(Position, 1), View), Projection);
 
                     Vector2 ParticleSize = Size * Projection.M11;
                     float Angle = 0;
@@ -141,11 +139,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
             else
             {
-                Vector3 NearPoint = Viewport.Unproject(NearSource,
-                    Projection, View, World);
+                Vector3 NearPoint = Viewport.Unproject(NearSource, Projection, View, World);
 
-                Vector3 FarPoint = Viewport.Unproject(FarSource,
-                    Projection, View, World);
+                Vector3 FarPoint = Viewport.Unproject(FarSource, Projection, View, World);
 
                 // Create a ray from the near clip plane to the far clip plane.
                 Vector3 direction = FarPoint - NearPoint;
@@ -154,10 +150,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
                 for (int P = 0; P < ActiveBillboardSystem.FirstFreeParticle; P += 4)
                 {
-                    var DistanceToTriangle = RayIntersectsTriangle(MouseRay,
-                    ActiveBillboardSystem.ArrayParticles[0].Position,
-                    ActiveBillboardSystem.ArrayParticles[1].Position,
-                    ActiveBillboardSystem.ArrayParticles[2].Position);
+                    System.Nullable<float> DistanceToTriangle = RayIntersectsTriangle(MouseRay, ActiveBillboardSystem.ArrayParticles[0].Position, ActiveBillboardSystem.ArrayParticles[1].Position, ActiveBillboardSystem.ArrayParticles[2].Position);
 
                     if (DistanceToTriangle.HasValue)
                     {
@@ -168,10 +161,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                     else
                     {
-                        DistanceToTriangle = RayIntersectsTriangle(MouseRay,
-                            ActiveBillboardSystem.ArrayParticles[0].Position,
-                            ActiveBillboardSystem.ArrayParticles[2].Position,
-                            ActiveBillboardSystem.ArrayParticles[3].Position);
+                        DistanceToTriangle = RayIntersectsTriangle(MouseRay, ActiveBillboardSystem.ArrayParticles[0].Position, ActiveBillboardSystem.ArrayParticles[2].Position, ActiveBillboardSystem.ArrayParticles[3].Position);
 
                         if (DistanceToTriangle.HasValue)
                         {
@@ -183,6 +173,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
             }
+
 
             return MinDistanceToTriangle;
         }
@@ -279,19 +270,28 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             int MaxRepeatX = 0;
             if (ActiveBillboardSystem.RepeatX)
+            {
                 MaxRepeatX = MaxRepeat;
+            }
+
 
             for (int X = -MaxRepeatX; X <= MaxRepeatX; ++X)
             {
                 int MaxRepeatY = 0;
                 if (ActiveBillboardSystem.RepeatY)
+                {
                     MaxRepeatY = MaxRepeat;
+                }
+
 
                 for (int Y = -MaxRepeatY; Y <= MaxRepeatY; Y++)
                 {
                     int MaxRepeatZ = 0;
                     if (ActiveBillboardSystem.RepeatZ)
+                    {
                         MaxRepeatZ = MaxRepeat;
+                    }
+
 
                     for (int Z = -MaxRepeatZ; Z <= MaxRepeatZ; Z++)
                     {

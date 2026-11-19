@@ -25,9 +25,14 @@ namespace ProjectEternity.Core.Online
         internal OnlineScript ReadScript()
         {
             if (ActiveStream.DataAvailable)
+            {
                 BeginRead();
+            }
             else
+            {
                 return null;
+            }
+
 
             while (CanRead)
             {
@@ -39,6 +44,7 @@ namespace ProjectEternity.Core.Online
                 return NewScript;
             }
 
+
             return null;
         }
 
@@ -47,9 +53,14 @@ namespace ProjectEternity.Core.Online
             List<OnlineScript> ListReadScript = new List<OnlineScript>();
 
             if (ActiveStream.DataAvailable)
+            {
                 BeginRead();
+            }
             else
+            {
                 return ListReadScript;
+            }
+
 
             while (CanRead)
             {
@@ -76,6 +87,7 @@ namespace ProjectEternity.Core.Online
                         Trace.TraceError(DateTimeOffset.Now + " - Reading " + ex.Message);
                     }
 
+
                     Trace.TraceError(DateTimeOffset.Now + " - Reading " + ex.StackTrace);
                     Trace.Flush();
                     ReadBufferPos = OriginalReadBufferPos;
@@ -83,15 +95,21 @@ namespace ProjectEternity.Core.Online
                 }
             }
 
+
             return ListReadScript;
         }
 
         internal IEnumerable<OnlineScript> ReadScripts()
         {
             if (ActiveStream.DataAvailable)
+            {
                 BeginRead();
+            }
             else
+            {
                 yield break;
+            }
+
 
             while (CanRead)
             {
@@ -119,16 +137,22 @@ namespace ProjectEternity.Core.Online
                         Trace.TraceError(DateTimeOffset.Now + " - Reading " + ex.Message);
                     }
 
+
                     Trace.TraceError(DateTimeOffset.Now + " - Reading " + ex.StackTrace);
                     Trace.Flush();
                     ReadBufferPos = OriginalReadBufferPos;
                     yield break;
                 }
 
+
                 if (NewScript == null)
+                {
                     yield break;
+                }
                 else
+                {
                     yield return NewScript;
+                }
             }
         }
 

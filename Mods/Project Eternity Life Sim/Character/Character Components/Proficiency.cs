@@ -36,32 +36,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public int Roll()
         {
-            int RollValue = RandomHelper.Next(DiceValue);
-            if (NumberOfDice > 1)
-            {
-                for (int D = 1; D < NumberOfDice; ++D)
-                {
-                    RollValue += RandomHelper.Next(DiceValue);
-                }
-            }
-
+            int RollValue = RollDice();
             LastRollText = "{{DiceRoll:" + NumberOfDice + "d" + DiceValue + "}}";
             return RollValue;
         }
 
         public int Roll(int ExtraValue)
         {
-            int RollValue = RandomHelper.Next(DiceValue);
-            if (NumberOfDice > 1)
-            {
-                for (int D = 1; D < NumberOfDice; ++D)
-                {
-                    RollValue += RandomHelper.Next(DiceValue);
-                }
-            }
-
+            int RollValue = RollDice();
             LastRollText = "{{DiceRoll:" + NumberOfDice + "d" + DiceValue + " + " + ExtraValue + "}}";
             return RollValue + ExtraValue;
+        }
+
+        int RollDice()
+        {
+            if (DiceValue < 1)
+            {
+                return 0;
+            }
+
+            int Count = NumberOfDice < 1 ? 1 : NumberOfDice;
+            int RollValue = RandomHelper.Next(DiceValue) + 1;
+            for (int D = 1; D < Count; ++D)
+            {
+                RollValue += RandomHelper.Next(DiceValue) + 1;
+            }
+
+            return RollValue;
         }
     }
 
@@ -72,24 +73,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Name;
         public string Description;
         public byte BaseValue;
+
+        public Proficiency()
+        {
+            Name = string.Empty;
+            Description = string.Empty;
+            DiceText = string.Empty;
+            ListStatModifier = new List<PlayerCharacter.CharacterStats>();
+            ListBaseAction = new List<CharacterCapability>();
+            ListBaseActionRelativePath = new List<string>();
+            ListTrainedAction = new List<CharacterCapability>();
+            ListTrainedActionRelativePath = new List<string>();
+            ListExpertAction = new List<CharacterCapability>();
+            ListExpertActionRelativePath = new List<string>();
+            ListMasterAction = new List<CharacterCapability>();
+            ListMasterActionRelativePath = new List<string>();
+            ListLegendaryAction = new List<CharacterCapability>();
+            ListLegendaryActionRelativePath = new List<string>();
+        }
         public string DiceText;
         public DiceRoll DiceRoll;
 
         public List<PlayerCharacter.CharacterStats> ListStatModifier;
 
-        public List<CharacterAction> ListBaseAction;
+        public List<CharacterCapability> ListBaseAction;
         public List<string> ListBaseActionRelativePath;
 
-        public List<CharacterAction> ListTrainedAction;
+        public List<CharacterCapability> ListTrainedAction;
         public List<string> ListTrainedActionRelativePath;
 
-        public List<CharacterAction> ListExpertAction;
+        public List<CharacterCapability> ListExpertAction;
         public List<string> ListExpertActionRelativePath;
 
-        public List<CharacterAction> ListMasterAction;
+        public List<CharacterCapability> ListMasterAction;
         public List<string> ListMasterActionRelativePath;
 
-        public List<CharacterAction> ListLegendaryAction;
+        public List<CharacterCapability> ListLegendaryAction;
         public List<string> ListLegendaryActionRelativePath;
 
         public Proficiency(string FilePath)
@@ -111,7 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListBaseActionCount = BR.ReadByte();
-            ListBaseAction = new List<CharacterAction>(ListBaseActionCount);
+            ListBaseAction = new List<CharacterCapability>(ListBaseActionCount);
             ListBaseActionRelativePath = new List<string>(ListBaseActionCount);
             for (int A = 0; A < ListBaseActionCount; ++A)
             {
@@ -119,7 +138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListTrainedActionCount = BR.ReadByte();
-            ListTrainedAction = new List<CharacterAction>(ListTrainedActionCount);
+            ListTrainedAction = new List<CharacterCapability>(ListTrainedActionCount);
             ListTrainedActionRelativePath = new List<string>(ListTrainedActionCount);
             for (int A = 0; A < ListTrainedActionCount; ++A)
             {
@@ -127,7 +146,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListExpertActionCount = BR.ReadByte();
-            ListExpertAction = new List<CharacterAction>(ListExpertActionCount);
+            ListExpertAction = new List<CharacterCapability>(ListExpertActionCount);
             ListExpertActionRelativePath = new List<string>(ListExpertActionCount);
             for (int A = 0; A < ListExpertActionCount; ++A)
             {
@@ -135,7 +154,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListMasterActionCount = BR.ReadByte();
-            ListMasterAction = new List<CharacterAction>(ListMasterActionCount);
+            ListMasterAction = new List<CharacterCapability>(ListMasterActionCount);
             ListMasterActionRelativePath = new List<string>(ListMasterActionCount);
             for (int A = 0; A < ListMasterActionCount; ++A)
             {
@@ -143,7 +162,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListLegendaryActionCount = BR.ReadByte();
-            ListLegendaryAction = new List<CharacterAction>(ListLegendaryActionCount);
+            ListLegendaryAction = new List<CharacterCapability>(ListLegendaryActionCount);
             ListLegendaryActionRelativePath = new List<string>(ListLegendaryActionCount);
             for (int A = 0; A < ListLegendaryActionCount; ++A)
             {
@@ -208,33 +227,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         break;
                 }
 
-                foreach (PlayerCharacter.CharacterStats ActiveStat in LinkedProficiency.ListStatModifier)
+                if (LinkedProficiency != null && LinkedProficiency.ListStatModifier != null)
                 {
-                    switch (ActiveStat)
+                    foreach (PlayerCharacter.CharacterStats ActiveStat in LinkedProficiency.ListStatModifier)
                     {
-                        case PlayerCharacter.CharacterStats.STR:
-                            StatBonus += Owner.STR;
-                            break;
+                        switch (ActiveStat)
+                        {
+                            case PlayerCharacter.CharacterStats.STR:
+                                StatBonus += Owner.STR;
+                                break;
 
-                        case PlayerCharacter.CharacterStats.DEX:
-                            StatBonus += Owner.DEX;
-                            break;
+                            case PlayerCharacter.CharacterStats.DEX:
+                                StatBonus += Owner.DEX;
+                                break;
 
-                        case PlayerCharacter.CharacterStats.CON:
-                            StatBonus += Owner.CON;
-                            break;
+                            case PlayerCharacter.CharacterStats.CON:
+                                StatBonus += Owner.CON;
+                                break;
 
-                        case PlayerCharacter.CharacterStats.INT:
-                            StatBonus += Owner.INT;
-                            break;
+                            case PlayerCharacter.CharacterStats.INT:
+                                StatBonus += Owner.INT;
+                                break;
 
-                        case PlayerCharacter.CharacterStats.WIS:
-                            StatBonus += Owner.WIS;
-                            break;
+                            case PlayerCharacter.CharacterStats.WIS:
+                                StatBonus += Owner.WIS;
+                                break;
 
-                        case PlayerCharacter.CharacterStats.CHA:
-                            StatBonus += Owner.CHA;
-                            break;
+                            case PlayerCharacter.CharacterStats.CHA:
+                                StatBonus += Owner.CHA;
+                                break;
+                        }
                     }
                 }
             }

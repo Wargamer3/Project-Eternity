@@ -8,10 +8,34 @@ namespace ProjectEternity.Core.Units
     {
         public readonly Unit ActiveUnit;
 
-        public override int Width { get { return ActiveUnit.SpriteMap.Width; } }
-        public override int Height { get { return ActiveUnit.SpriteMap.Height; } }
-        public override bool[,] ArrayMapSize { get { return ActiveUnit.UnitStat.ArrayMapSize; } }
-        public override bool IsActive { get { return ActiveUnit.HP > 0; } }
+        public override int Width
+        {
+            get
+            {
+                return ActiveUnit.SpriteMap.Width;
+            }
+        }
+        public override int Height
+        {
+            get
+            {
+                return ActiveUnit.SpriteMap.Height;
+            }
+        }
+        public override bool[, ] ArrayMapSize
+        {
+            get
+            {
+                return ActiveUnit.UnitStat.ArrayMapSize;
+            }
+        }
+        public override bool IsActive
+        {
+            get
+            {
+                return ActiveUnit.HP > 0;
+            }
+        }
 
         public UnitMap(Unit ActiveUnit)
         {

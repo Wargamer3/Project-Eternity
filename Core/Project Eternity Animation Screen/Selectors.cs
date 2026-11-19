@@ -14,14 +14,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 QuoteSetHelper NewSpawner = new QuoteSetHelper((Quote)value);
                 if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
                     value = NewSpawner.ActiveQuote;
+                }
             }
+
             return value;
         }
     }
@@ -35,14 +37,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 SFXHelper NewSpawner = new SFXHelper((SFX)value);
                 if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
                     value = NewSpawner.SFX;
+                }
             }
+
             return value;
         }
     }
@@ -56,14 +60,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 MarkerHelper NewSpawner = new MarkerHelper((MarkerTimeline)value);
                 if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
                     value = NewSpawner.MarkerViewer.ActiveMarker;
+                }
             }
+
             return value;
         }
     }
@@ -77,8 +83,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 PolygonCutterTimeline.PolygonCutterKeyFrame KeyFrame = (PolygonCutterTimeline.PolygonCutterKeyFrame)context.Instance;

@@ -58,15 +58,12 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
             this.Text = ItemName + " - Character Editor";
-
             //Create the Part file.
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
-
             BW.Write(txtName.Text);
             BW.Write(txtDescription.Text);
             BW.Write((int)txtPrice.Value);
-
             if (frmDetailsEditor == null)
             {
                 BW.Write("");
@@ -82,41 +79,34 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                 BW.Write(frmDetailsEditor.txtTags.Text);
             }
 
-            #region Skills
-
+        #region Skills
             BW.Write((byte)lsSpells.Items.Count);
-
-            foreach(ManualSkill ActiveSpell in lsSpells.Items)
+            foreach (ManualSkill ActiveSpell in lsSpells.Items)
             {
                 BW.Write(ActiveSpell.FullName);
                 BW.Write(ActiveSpell.ActivationCost);
             }
 
             BW.Write((byte)lsPassiveSkills.Items.Count);
-
             foreach (BaseAutomaticSkill ActiveSpell in lsPassiveSkills.Items)
             {
                 BW.Write(ActiveSpell.RelativePath);
             }
 
-            #endregion
-
+        #endregion
             BW.Write((byte)lsWhitelist.Items.Count);
-
             foreach (string ActiveItem in lsWhitelist.Items)
             {
                 BW.Write(ActiveItem);
             }
 
             BW.Write((byte)lsBlacklist.Items.Count);
-
             foreach (string ActiveItem in lsBlacklist.Items)
             {
                 BW.Write(ActiveItem);
             }
 
             BW.Write((byte)lsAIBooks.Items.Count);
-
             foreach (string ActiveBook in lsAIBooks.Items)
             {
                 BW.Write(ActiveBook);
@@ -132,9 +122,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             }
 
             frmAIEditor.Save(BW);
-
-            #region Quotes
-
+        #region Quotes
             if (frmQuoteEditor == null)
             {
                 BW.Write(0);
@@ -145,15 +133,17 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             {
                 BW.Write(frmQuoteEditor.lsMapQuotes.Items.Count - 1);
                 for (int Q = 1; Q < frmQuoteEditor.lsMapQuotes.Items.Count; Q++)
+                {
                     BW.Write((string)frmQuoteEditor.lsMapQuotes.Items[Q]);
+                }
 
                 BW.Write(frmQuoteEditor.lsVersusQuotes.Items.Count - 1);
                 for (int Q = 1; Q < frmQuoteEditor.lsVersusQuotes.Items.Count; Q++)
+                {
                     BW.Write((string)frmQuoteEditor.lsVersusQuotes.Items[Q]);
-
+                }
 
                 BW.Write((byte)frmQuoteEditor.lvBaseQuotes.Items.Count);
-
                 QuoteSet Quotes;
                 //Base quotes
                 for (int I = 0; I < frmQuoteEditor.lvBaseQuotes.Items.Count; I++)
@@ -170,8 +160,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                 }
             }
 
-            #endregion
-
+        #endregion
             FS.Close();
             BW.Close();
         }
@@ -179,25 +168,19 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         private void LoadCharacter(string CharacterPath)
         {
             Name = CharacterPath.Substring(0, CharacterPath.Length - 4).Substring(35);
-
             PlayerCharacter LoadedCharacter = new PlayerCharacter(Name, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, ManualSkillTarget.DicDefaultTarget);
-
             this.Text = LoadedCharacter.Name + " - Character Editor";
-
             txtName.Text = LoadedCharacter.Name;
             txtDescription.Text = LoadedCharacter.Description;
             txtPrice.Value = LoadedCharacter.Price;
-
             frmQuoteEditor = new CharacterQuotesEditor();
             frmDetailsEditor = new DetailsEditor();
             frmRelationshipEditor = new RelationshipEditor(LoadedCharacter.ArrayRelationshipBonus);
             frmAIEditor = new AIEditor(LoadedCharacter);
-
             frmDetailsEditor.txtMapSprite.Text = LoadedCharacter.SpriteMapPath;
             frmDetailsEditor.txtShopSprite.Text = LoadedCharacter.SpriteShopPath;
             frmDetailsEditor.txt3DModel.Text = LoadedCharacter.Model3DPath;
             frmDetailsEditor.txtTags.Text = LoadedCharacter.Tags;
-
             for (int S = 0; S < LoadedCharacter.ArraySpell.Length; ++S)
             {
                 lsSpells.Items.Add(LoadedCharacter.ArraySpell[S]);
@@ -220,15 +203,21 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
 
             //Map names
             for (int I = 0; I < LoadedCharacter.ListQuoteSetMapName.Count; I++)
+            {
                 frmQuoteEditor.lsMapQuotes.Items.Add(LoadedCharacter.ListQuoteSetMapName[I]);
+            }
 
             //Versus names
             for (int I = 0; I < LoadedCharacter.ListQuoteSetVersusName.Count; I++)
+            {
                 frmQuoteEditor.lsVersusQuotes.Items.Add(LoadedCharacter.ListQuoteSetVersusName[I]);
+            }
 
             //Base quotes
             for (int I = 0; I < LoadedCharacter.ArrayBaseQuoteSet.Length; I++)
+            {
                 frmQuoteEditor.lvBaseQuotes.Items[I].Tag = LoadedCharacter.ArrayBaseQuoteSet[I];
+            }
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
@@ -376,7 +365,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

@@ -48,7 +48,7 @@ namespace ProjectEternity.Core.Online
 
         public void AddOrReplaceScripts(Dictionary<string, OnlineScript> DicNewScript)
         {
-            foreach (var ActiveScript in DicNewScript)
+            foreach (KeyValuePair<string, OnlineScript> ActiveScript in DicNewScript)
             {
                 if (!this.DicOnlineScripts.ContainsKey(ActiveScript.Key))
                 {
@@ -108,7 +108,10 @@ namespace ProjectEternity.Core.Online
         public void StartReadingScriptAsync()
         {
             CancelToken = new CancellationTokenSource();
-            Task.Run(() => { ReadScriptAsync(); });
+            Task.Run(() =>
+            {
+                ReadScriptAsync();
+            });
         }
 
         private void ReadScriptAsync()

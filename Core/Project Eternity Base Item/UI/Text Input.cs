@@ -121,9 +121,9 @@ namespace ProjectEternity.Core.Item
             float MouseX = MouseHelper.MouseStateCurrent.X - TextInputPosition.X;
             float LastTextX = 0;
 
-            for (int i = 1; i <= TextVisible.Length; ++i)
+            for (int T = 1; T <= TextVisible.Length; ++T)
             {
-                float TextX = fntText.MeasureString(TextVisible.Substring(0, i)).X;
+                float TextX = fntText.MeasureString(TextVisible.Substring(0, T)).X;
 
                 if (MouseX <= TextX)
                 {
@@ -131,11 +131,11 @@ namespace ProjectEternity.Core.Item
 
                     if (MouseX <= TextX - SelectedCharacterSize / 2)
                     {
-                        return MessageStartIndex + i - 1;
+                        return MessageStartIndex + T - 1;
                     }
                     else
                     {
-                        return MessageStartIndex + i;
+                        return MessageStartIndex + T;
                     }
                 }
 
@@ -156,9 +156,9 @@ namespace ProjectEternity.Core.Item
 
         private void ReadKeys()
         {
-            Keys[] PressedKeys = KeyboardHelper.KeyPressed();
+            Keys[] ArrayPressedKeys = KeyboardHelper.KeyPressed();
 
-            foreach (Keys ActiveKey in PressedKeys)
+            foreach (Keys ActiveKey in ArrayPressedKeys)
             {
                 if (!LastPressedKeys.Contains(ActiveKey))
                 {
@@ -182,7 +182,10 @@ namespace ProjectEternity.Core.Item
 
                         case Keys.Enter:
                             if (!string.IsNullOrEmpty(Text))
+                            {
                                 OnConfirm(this, Text);
+                            }
+
                             break;
 
                         case Keys.Right:
@@ -191,6 +194,7 @@ namespace ProjectEternity.Core.Item
                                 MessageCursorIndex++;
                                 UpdateMessengerCursor();
                             }
+
                             break;
 
                         case Keys.Left:
@@ -199,6 +203,7 @@ namespace ProjectEternity.Core.Item
                                 MessageCursorIndex--;
                                 UpdateMessengerCursor();
                             }
+
                             break;
 
                         case Keys.Space:
@@ -217,6 +222,7 @@ namespace ProjectEternity.Core.Item
                                     Text = Text.Remove(--MessageCursorIndex, 1);
                                 }
                             }
+
                             UpdateMessengerCursor();
                             break;
 
@@ -232,6 +238,7 @@ namespace ProjectEternity.Core.Item
                                     Text = Text.Remove(MessageCursorIndex, 1);
                                 }
                             }
+
                             UpdateMessengerCursor();
                             break;
 
@@ -268,6 +275,7 @@ namespace ProjectEternity.Core.Item
                                 break;
                             }
 
+
                             if (KeyboardHelper.KeyHold(Keys.LeftShift) || KeyboardHelper.KeyHold(Keys.RightShift))
                             {
                                 AddText(ActiveKey.ToString());
@@ -276,18 +284,21 @@ namespace ProjectEternity.Core.Item
                             {
                                 AddText(ActiveKey.ToString().ToLower());
                             }
+
                             break;
                     }
                 }
             }
 
-            if (PressedKeys.Length > 0)
+
+            if (ArrayPressedKeys.Length > 0)
             {
                 IsCursorVisible = true;
                 BlinkingTimer = 0d;
             }
 
-            LastPressedKeys = PressedKeys;
+
+            LastPressedKeys = ArrayPressedKeys;
         }
 
         private void AddText(string TextToAdd)

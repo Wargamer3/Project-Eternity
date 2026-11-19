@@ -47,7 +47,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public AnimationClass SetAnimation(string NewAnimation)
         {
             if (CurrentAnimation == NewAnimation)
+            {
                 return DicAnimation[NewAnimation];
+            }
+
 
             DicActiveAnimationObject.Clear();
 
@@ -61,6 +64,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DicAnimation.Add(NewAnimation, NewAnimationClass);
             }
 
+
             CurrentAnimation = NewAnimation;
 
             if (ListAnimationLayer != null)
@@ -71,16 +75,19 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     {
                         ActiveBitmap.OnDeathFrame(this);
                     }
+
                     foreach (MarkerTimeline ActiveMarker in ListAnimationLayer[L].ListActiveMarker)
                     {
                         ActiveMarker.OnDeathFrame(this);
                     }
+
                     foreach (PolygonCutterTimeline ActivePolygonCutter in ListAnimationLayer[L].ListPolygonCutter)
                     {
                         ActivePolygonCutter.OnDeathFrame(this);
                     }
                 }
             }
+
 
             ListAnimationLayer = DicAnimation[CurrentAnimation].ListAnimationLayer;
             ActiveKeyFrame = 0;
@@ -93,6 +100,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ListAnimationLayer[L].ResetAnimationLayer();
             }
 
+
             Init();
 
             return NewAnimationClass;
@@ -101,7 +109,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public PartialAnimation AddPartialAnimation(string NewAnimation)
         {
             if (ListActivePartialAnimationName.Contains(NewAnimation))
+            {
                 return ListActivePartialAnimation[ListActivePartialAnimationName.IndexOf(NewAnimation)];
+            }
+
 
             PartialAnimation TempAnimation;
             DicPartialAnimation.TryGetValue(NewAnimation, out TempAnimation);
@@ -111,6 +122,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 TempAnimation = (PartialAnimation)CreateAnimation(NewAnimation, true);
                 DicPartialAnimation.Add(NewAnimation, TempAnimation);
             }
+
             ListActivePartialAnimation.Add(TempAnimation);
             ListActivePartialAnimationName.Add(NewAnimation);
 
@@ -146,17 +158,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             AnimationClass ActiveAnimation = null;
 
             if (IsPartialAnimation)
+            {
                 ActiveAnimation = new PartialAnimation(AnimationName, this);
+            }
             else
+            {
                 ActiveAnimation = new AnimationClass(AnimationName);
+            }
+
 
             ActiveAnimation.DicTimeline = DicTimeline;
             ActiveAnimation.LoadFromFile();
 
-            for(int A = ActiveAnimation.ListAnimationLayer.Count - 1; A >= 0; --A)
+            for (int A = ActiveAnimation.ListAnimationLayer.Count - 1; A >= 0; --A)
             {
                 ActiveAnimation.ListAnimationLayer[A].Owner = this;
             }
+
 
             return ActiveAnimation;
         }
@@ -168,9 +186,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnVisibleTimelineSpawn(ActiveLayer, ActiveBitmap);
 
             if (DicActiveAnimationObject.ContainsKey(ActiveBitmap.Name))
+            {
                 DicActiveAnimationObject[ActiveBitmap.Name] = ActiveBitmap;
+            }
             else
+            {
                 DicActiveAnimationObject.Add(ActiveBitmap.Name, ActiveBitmap);
+            }
         }
 
         public override void OnMarkerTimelineSpawn(AnimationLayer ActiveLayer, MarkerTimeline ActiveMarker)
@@ -178,9 +200,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnMarkerTimelineSpawn(ActiveLayer, ActiveMarker);
 
             if (DicActiveAnimationObject.ContainsKey(ActiveMarker.Name))
+            {
                 DicActiveAnimationObject[ActiveMarker.Name] = ActiveMarker;
+            }
             else
+            {
                 DicActiveAnimationObject.Add(ActiveMarker.Name, ActiveMarker);
+            }
         }
 
         public override void OnPolygonCutterTimelineSpawn(AnimationLayer ActiveLayer, PolygonCutterTimeline ActivePolygonCutter)
@@ -188,9 +214,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnPolygonCutterTimelineSpawn(ActiveLayer, ActivePolygonCutter);
 
             if (DicActiveAnimationObject.ContainsKey(ActivePolygonCutter.Name))
+            {
                 DicActiveAnimationObject[ActivePolygonCutter.Name] = ActivePolygonCutter;
+            }
             else
+            {
                 DicActiveAnimationObject.Add(ActivePolygonCutter.Name, ActivePolygonCutter);
+            }
         }
 
         public override void OnVisibleTimelineDeath(VisibleTimeline RemovedBitmap)
@@ -198,7 +228,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnVisibleTimelineDeath(RemovedBitmap);
 
             if (DicActiveAnimationObject.ContainsKey(RemovedBitmap.Name))
+            {
                 DicActiveAnimationObject[RemovedBitmap.Name] = null;
+            }
         }
 
         public override void OnMarkerTimelineDeath(MarkerTimeline RemovedMarker)
@@ -206,7 +238,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnMarkerTimelineDeath(RemovedMarker);
 
             if (DicActiveAnimationObject.ContainsKey(RemovedMarker.Name))
+            {
                 DicActiveAnimationObject[RemovedMarker.Name] = null;
+            }
         }
 
         public override void OnPolygonCutterTimelineDeath(PolygonCutterTimeline RemovedPolygonCutter)
@@ -214,7 +248,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.OnPolygonCutterTimelineDeath(RemovedPolygonCutter);
 
             if (DicActiveAnimationObject.ContainsKey(RemovedPolygonCutter.Name))
+            {
                 DicActiveAnimationObject[RemovedPolygonCutter.Name] = null;
+            }
         }
 
         #endregion
@@ -264,21 +300,27 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 {
                     ActiveBitmap.OnDeathFrame(this);
                 }
+
                 foreach (MarkerTimeline ActiveMarker in ActivePartialAnimation.ListAnimationLayer[L].ListActiveMarker)
                 {
                     ActiveMarker.OnDeathFrame(this);
                 }
+
                 foreach (PolygonCutterTimeline ActivePolygonCutter in ActivePartialAnimation.ListAnimationLayer[L].ListPolygonCutter)
                 {
                     ActivePolygonCutter.OnDeathFrame(this);
                 }
+
                 ActivePartialAnimation.ListAnimationLayer[L].ResetAnimationLayer();
             }
+
 
             ActivePartialAnimation.ActiveKeyFrame = ActivePartialAnimation.LoopStart;
 
             for (int F = 0; F < ActivePartialAnimation.ActiveKeyFrame; F++)
+            {
                 ActivePartialAnimation.UpdateKeyFrame(F);
+            }
         }
 
         public int GetPartialAnimationKeyFrame(string AnimationName)
@@ -286,8 +328,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             for (int P = ListActivePartialAnimation.Count - 1; P >= 0; --P)
             {
                 if (ListActivePartialAnimation[P].AnimationPath == AnimationName)
+                {
                     return ListActivePartialAnimation[P].ActiveKeyFrame;
+                }
             }
+
 
             return -1;
         }
@@ -311,6 +356,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 OnLoopEnd();
             }
 
+
             for (int A = 0; A < ListActivePartialAnimation.Count; A++)
             {
                 PartialAnimation ActivePartialAnimation = ListActivePartialAnimation[A];
@@ -318,7 +364,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 foreach (KeyValuePair<string, VisibleTimeline> ActiveObject in ActivePartialAnimation.DicInheritedObject)
                 {
                     if (ActiveObject.Value == null)
+                    {
                         continue;
+                    }
+
 
                     VisibleTimeline ActiveAnimationObject;
                     DicActiveAnimationObject.TryGetValue(ActiveObject.Key, out ActiveAnimationObject);
@@ -327,6 +376,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ActiveAnimationObject.Alpha = 0;
                     }
                 }
+
 
                 if (ActivePartialAnimation.ActiveKeyFrame >= ActivePartialAnimation.LoopEnd)
                 {
@@ -342,21 +392,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             while (ListRenderTarget.Count < ListAnimationLayer.BasicLayerCount)
             {
-                ListRenderTarget.Add(new RenderTarget2D(
-                    GraphicsDevice,
-                    GraphicsDevice.PresentationParameters.BackBufferWidth,
-                    GraphicsDevice.PresentationParameters.BackBufferHeight));
+                ListRenderTarget.Add(new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight));
             }
 
             for (int L = 0; L < ListAnimationLayer.BasicLayerCount; L++)
             {
-                if (ListRenderTarget[L].Width != GraphicsDevice.PresentationParameters.BackBufferWidth ||
-                    ListRenderTarget[L].Height != GraphicsDevice.PresentationParameters.BackBufferHeight)
+                if (ListRenderTarget[L].Width != GraphicsDevice.PresentationParameters.BackBufferWidth || ListRenderTarget[L].Height != GraphicsDevice.PresentationParameters.BackBufferHeight)
                 {
-                    ListRenderTarget[L] = new RenderTarget2D(
-                        GraphicsDevice,
-                        GraphicsDevice.PresentationParameters.BackBufferWidth,
-                        GraphicsDevice.PresentationParameters.BackBufferHeight);
+                    ListRenderTarget[L] = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
                 }
 
                 GraphicsDevice.SetRenderTarget(ListRenderTarget[L]);
@@ -367,7 +410,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 for (int A = 0; A < ListActivePartialAnimation.Count; A++)
                 {
                     TransformationMatrix2D = ListActivePartialAnimation[A].TransformationMatrix2D;
-                    
+
                     if (L < ListActivePartialAnimation[A].ListAnimationLayer.BasicLayerCount)
                     {
                         DrawLayer(g, ListActivePartialAnimation[A].ListAnimationLayer[L], false, false, null, true);

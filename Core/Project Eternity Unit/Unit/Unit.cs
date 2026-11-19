@@ -36,11 +36,11 @@ namespace ProjectEternity.Core.Units
             }
         }
 
-        public static readonly Dictionary<string, Unit> DicDefaultUnitType = new Dictionary<string, Unit>();//When you just need a placeholder outside of a game.
+        public static readonly Dictionary<string, Unit> DicDefaultUnitType;//When you just need a placeholder outside of a game.
 
-        public static char[] Grades = new char[6] { '-', 'S', 'A', 'B', 'C', 'D' };
+        public static char[] Grades;
 
-        public static readonly List<char> ListRank = new List<char>() { '-', 'S', 'A', 'B', 'C', 'D' };
+        public static readonly List<char> ListRank;
 
         /// <summary>
         /// List of Unit path refered by their Name.
@@ -52,14 +52,32 @@ namespace ProjectEternity.Core.Units
 
         #region Variables
 
-        public FMODSound BattleTheme { get { return string.IsNullOrEmpty(Pilot.BattleThemeName) ? null : Character.DicBattleTheme[Pilot.BattleThemeName]; } }
+        public FMODSound BattleTheme
+        {
+            get
+            {
+                return string.IsNullOrEmpty(Pilot.BattleThemeName) ? null : Character.DicBattleTheme[Pilot.BattleThemeName];
+            }
+        }
 
-        public string BattleThemeName { get { return Pilot.BattleThemeName; } }
+        public string BattleThemeName
+        {
+            get
+            {
+                return Pilot.BattleThemeName;
+            }
+        }
 
         public abstract string UnitTypeName { get; }//Used to reconstruct Units from files.
 
         protected UnitStats _UnitStat;
-        public UnitStats UnitStat { get { return _UnitStat; } }
+        public UnitStats UnitStat
+        {
+            get
+            {
+                return _UnitStat;
+            }
+        }
 
         public TagSystem TeamTags;//Used to make units unavailable
         public string UnitTags;//Used to categorize units
@@ -79,23 +97,107 @@ namespace ProjectEternity.Core.Units
 
         protected int _HP;
         protected int _EN;
-        public int HP { get { return _HP; } }
-        public int EN { get { return _EN; } }
-        public byte SizeIndex { get { return _UnitStat.SizeIndex; } }
+        public int HP
+        {
+            get
+            {
+                return _HP;
+            }
+        }
+        public int EN
+        {
+            get
+            {
+                return _EN;
+            }
+        }
+        public byte SizeIndex
+        {
+            get
+            {
+                return _UnitStat.SizeIndex;
+            }
+        }
 
         #region Stats getters
 
-        public int MaxHP { get { return _UnitStat.MaxHP; } set { _UnitStat.MaxHP = value; } }
+        public int MaxHP
+        {
+            get
+            {
+                return _UnitStat.MaxHP;
+            }
 
-        public int MaxEN { get { return _UnitStat.MaxEN; } set { _UnitStat.MaxEN = value; } }
+            set
+            {
+                _UnitStat.MaxHP = value;
+            }
+        }
 
-        public int RegenEN { get { return _UnitStat.RegenEN; } set { _UnitStat.RegenEN = value; } }
+        public int MaxEN
+        {
+            get
+            {
+                return _UnitStat.MaxEN;
+            }
 
-        public int Armor { get { return _UnitStat.Armor; } set { _UnitStat.Armor = value; } }
+            set
+            {
+                _UnitStat.MaxEN = value;
+            }
+        }
 
-        public int Mobility { get { return _UnitStat.Mobility; } set { _UnitStat.Mobility = value; } }
+        public int RegenEN
+        {
+            get
+            {
+                return _UnitStat.RegenEN;
+            }
 
-        public int MaxMovement { get { return _UnitStat.MaxMovement; } set { _UnitStat.MaxMovement = value; } }
+            set
+            {
+                _UnitStat.RegenEN = value;
+            }
+        }
+
+        public int Armor
+        {
+            get
+            {
+                return _UnitStat.Armor;
+            }
+
+            set
+            {
+                _UnitStat.Armor = value;
+            }
+        }
+
+        public int Mobility
+        {
+            get
+            {
+                return _UnitStat.Mobility;
+            }
+
+            set
+            {
+                _UnitStat.Mobility = value;
+            }
+        }
+
+        public int MaxMovement
+        {
+            get
+            {
+                return _UnitStat.MaxMovement;
+            }
+
+            set
+            {
+                _UnitStat.MaxMovement = value;
+            }
+        }
 
         #endregion
 
@@ -106,9 +208,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0];
+                }
                 else
+                {
                     return null;
+                }
             }
         }
 
@@ -117,9 +223,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].Name;
+                }
                 else
+                {
                     return "";
+                }
             }
         }
 
@@ -128,9 +238,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].Level;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -139,9 +253,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].EXP;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -150,9 +268,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].NextEXP;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -161,14 +283,21 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].Will;
+                }
                 else
+                {
                     return 0;
+                }
             }
+
             set
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     ArrayCharacterActive[0].Will = value;
+                }
             }
         }
 
@@ -177,14 +306,21 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].SP;
+                }
                 else
+                {
                     return 0;
+                }
             }
+
             set
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     ArrayCharacterActive[0].SP = value;
+                }
             }
         }
 
@@ -193,9 +329,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].MaxSP;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -204,14 +344,21 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].PilotPoints;
+                }
                 else
+                {
                     return 0;
+                }
             }
+
             set
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     ArrayCharacterActive[0].PilotPoints = value;
+                }
             }
         }
 
@@ -220,9 +367,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].MEL;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -231,9 +382,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].RNG;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -242,9 +397,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].DEF;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -253,9 +412,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].SKL;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -264,9 +427,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].EVA;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -275,9 +442,13 @@ namespace ProjectEternity.Core.Units
             get
             {
                 if (ArrayCharacterActive.Length > 0)
+                {
                     return ArrayCharacterActive[0].HIT;
+                }
                 else
+                {
                     return 0;
+                }
             }
         }
 
@@ -288,33 +459,106 @@ namespace ProjectEternity.Core.Units
         public int MaxCharacter = 5;
         public Character[] ArrayCharacterActive;
         public UnitPart[] ArrayParts;
-        public BaseAutomaticSkill[] ArrayUnitAbility { get { return _UnitStat.ArrayUnitAbility; } }
+        public BaseAutomaticSkill[] ArrayUnitAbility
+        {
+            get
+            {
+                return _UnitStat.ArrayUnitAbility;
+            }
+        }
 
-        public UnitAnimations Animations { get { return _UnitStat.Animations; } }
+        public UnitAnimations Animations
+        {
+            get
+            {
+                return _UnitStat.Animations;
+            }
+        }
 
-        public Dictionary<byte, byte> DicRankByMovement { get { return _UnitStat.DicRankByMovement; } }
+        public Dictionary<byte, byte> DicRankByMovement
+        {
+            get
+            {
+                return _UnitStat.DicRankByMovement;
+            }
+        }
 
         public List<string> ListIgnoreSkill;//List used to ignore other skills.
-        public List<string> ListCharacterIDWhitelist { get { return _UnitStat.ListCharacterIDWhitelist; } }
+        public List<string> ListCharacterIDWhitelist
+        {
+            get
+            {
+                return _UnitStat.ListCharacterIDWhitelist;
+            }
+        }
 
         private Attack ChargedAttack;
-        public bool CanAttack { get { foreach (Attack ActiveAttack in ListAttack) { if (ActiveAttack.CanAttack) return true; }; return false; } }//If the character is in range to attack.
+        public bool CanAttack
+        {
+            get
+            {
+                foreach (Attack ActiveAttack in ListAttack)
+                {
+                    if (ActiveAttack.CanAttack)
+                    {
+                        return true;
+                    }
+                };
+                return false;
+            }
+        }//If the character is in range to attack.
 
         private List<Attack> _ListAttack;
         private List<TemporaryAttackPickup> ListAttackTemporary;//Picked up weapons and others.
-        public List<Attack> ListAttack { get { return _ListAttack; } }
+        public List<Attack> ListAttack
+        {
+            get
+            {
+                return _ListAttack;
+            }
+        }
 
-        public Attack PLAAttack { get { return _UnitStat.PLAAttack; } }
+        public Attack PLAAttack
+        {
+            get
+            {
+                return _UnitStat.PLAAttack;
+            }
+        }
 
-        public Attack CurrentAttack { get { return _UnitStat.CurrentAttack; }
-            set { _UnitStat.CurrentAttack = value; } }
+        public Attack CurrentAttack
+        {
+            get
+            {
+                return _UnitStat.CurrentAttack;
+            }
+
+            set
+            {
+                _UnitStat.CurrentAttack = value;
+            }
+        }
 
         public string AttackAccuracy;
         public List<string> ListMAPAttackAccuracy;
 
-        public StatsBoosts Boosts { get { return _UnitStat.Boosts; } }
+        public StatsBoosts Boosts
+        {
+            get
+            {
+                return _UnitStat.Boosts;
+            }
+        }
 
         #endregion
+
+
+        static Unit()
+        {
+            DicDefaultUnitType = new Dictionary<string, Unit>();
+            Grades = new char[6] { '-', 'S', 'A', 'B', 'C', 'D' };
+            ListRank = new List<char>() { '-', 'S', 'A', 'B', 'C', 'D' };
+        }
 
         protected Unit()
             : this(null)
@@ -436,23 +680,21 @@ namespace ProjectEternity.Core.Units
             return DicUnitType;
         }
 
-        public static Unit FromFullName(string Name, Microsoft.Xna.Framework.Content.ContentManager Content,
-            Dictionary<string, Unit> DicUnitType, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public static Unit FromFullName(string Name, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, Unit> DicUnitType, Dictionary<string,
+            BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
-            string[] UnitInfo = Name.Split(new[] { "/" }, StringSplitOptions.None);
-            return FromType(UnitInfo[0], Name.Remove(0, UnitInfo[0].Length + 1), Content, DicUnitType, DicRequirement, DicEffect, DicAutomaticSkillTarget);
+            string[] ArrayUnitInfo = Name.Split(new[] { "/" }, StringSplitOptions.None);
+            return FromType(ArrayUnitInfo[0], Name.Remove(0, ArrayUnitInfo[0].Length + 1), Content, DicUnitType, DicRequirement, DicEffect, DicAutomaticSkillTarget);
         }
 
-        public static Unit FromType(string UnitType, string RelativePath, Microsoft.Xna.Framework.Content.ContentManager Content,
-            Dictionary<string, Unit> DicUnitType, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public static Unit FromType(string UnitType, string RelativePath, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, Unit> DicUnitType, Dictionary<string,
+            BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             return DicUnitType[UnitType].FromFile(RelativePath, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget);
         }
 
-        public abstract Unit FromFile(string RelativePath, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget);
+        public abstract Unit FromFile(string RelativePath, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string,
+            BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget);
 
         public void QuickSave(BinaryWriter BW)
         {
@@ -505,8 +747,8 @@ namespace ProjectEternity.Core.Units
 
         protected abstract void DoQuickSave(BinaryWriter BW);
 
-        public void QuickLoad(BinaryReader BR, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public void QuickLoad(BinaryReader BR, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string,
+            BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             _HP = BR.ReadInt32();
             _EN = BR.ReadInt32();
@@ -547,8 +789,8 @@ namespace ProjectEternity.Core.Units
         protected abstract void DoQuickLoad(BinaryReader BR, Microsoft.Xna.Framework.Content.ContentManager Content);
 
         public static Unit LoadUnitWithProgress(BinaryReader BR, List<Character> ListTeamCharacter, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, Unit> DicUnitType,
-            Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+            Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string,
+            ManualSkillTarget> DicManualSkillTarget)
         {
             string UnitFullName = BR.ReadString();
             string UnitTypeName = BR.ReadString();
@@ -680,7 +922,8 @@ namespace ProjectEternity.Core.Units
             }
         }
 
-        public void UpdateNonMAPAttacks(Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType, bool CanMove)
+        public void UpdateNonMAPAttacks(Vector3 StartPosition, int UnitTeam, Vector3 TargetPosition, int TargetTeam, bool[,] ArrayTargetMapSize, Point TerrainSize, byte TargetMovementType,
+            bool CanMove)
         {
             foreach (Attack ActiveAttack in ListAttack)
             {
@@ -704,8 +947,7 @@ namespace ProjectEternity.Core.Units
         }
 
         public void AddTemporaryAttack(string NewAttackName, string SpritePath, Texture2D sprWeapon, Effect Effect3D, byte Ammo, Microsoft.Xna.Framework.Content.ContentManager Content,
-            Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+            Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             TemporaryAttackPickup ExistingAttack = null;
             foreach (TemporaryAttackPickup ActiveAttack in ListAttackTemporary)
@@ -728,9 +970,8 @@ namespace ProjectEternity.Core.Units
             UpdateUsableAttacks();
         }
 
-        public void AddTemporaryAttack(TemporaryAttackPickup AttackPickup, Microsoft.Xna.Framework.Content.ContentManager Content,
-            Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public void AddTemporaryAttack(TemporaryAttackPickup AttackPickup, Microsoft.Xna.Framework.Content.ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
+            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             TemporaryAttackPickup ExistingAttack = null;
             foreach (TemporaryAttackPickup ActiveAttack in ListAttackTemporary)
@@ -825,8 +1066,8 @@ namespace ProjectEternity.Core.Units
             return (byte)((_UnitStat.PostMVLevel + Pilot.PostMVLevel) / 2);
         }
 
-        public virtual void ReloadSkills(Unit Copy, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public virtual void ReloadSkills(Unit Copy, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             for (int P = 0; P < ArrayParts.Length; ++P)
             {
@@ -929,7 +1170,10 @@ namespace ProjectEternity.Core.Units
             Boosts.Reset();
             ListIgnoreSkill.Clear();
             if (ArrayCharacterActive == null)
+            {
                 return;
+            }
+
 
             for (int C = ArrayCharacterActive.Length - 1; C >= 0; --C)
             {
@@ -937,6 +1181,7 @@ namespace ProjectEternity.Core.Units
                 {
                     continue;
                 }
+
                 ArrayCharacterActive[C].BonusMEL = 0;
                 ArrayCharacterActive[C].BonusRNG = 0;
                 ArrayCharacterActive[C].BonusDEF = 0;
@@ -1049,42 +1294,50 @@ namespace ProjectEternity.Core.Units
         }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="ActiveSquad">Can be null if not using a Squad</param>
         public virtual void OnPlayerPhaseStart(int ActivePlayerIndex, Squad ActiveSquad)
-        { }
+        {
+        }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="ActiveSquad">Can be null if not using a Squad</param>
         public virtual void OnTurnEnd(int ActivePlayerIndex, Squad ActiveSquad)
-        { }
+        {
+        }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="ActiveSquad">Can be null if not using a Squad</param>
         /// <param name="ListActionMenuChoice">Action Panel Holder</param>
         public virtual List<ActionPanel> OnInputPressed(int ActivePlayerIndex, Squad ActiveSquad, ActionPanelHolder ListActionMenuChoice)
-        { return new List<ActionPanel>(); }
+        {
+            return new List<ActionPanel>();
+        }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="ActiveSquad">Can be null if not using a Squad</param>
         /// <param name="ListActionMenuChoice">Action Panel Holder</param>
         public virtual List<ActionPanel> OnMenuMovement(int ActivePlayerIndex, Squad ActiveSquad, ActionPanelHolder ListActionMenuChoice)
-        { return new List<ActionPanel>(); }
+        {
+            return new List<ActionPanel>();
+        }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="ActiveSquad">Can be null if not using a Squad</param>
         /// <param name="ListActionMenuChoice">Action Panel Holder</param>
         public virtual List<ActionPanel> OnMenuSelect(int ActivePlayerIndex, Squad ActiveSquad, ActionPanelHolder ListActionMenuChoice)
-        { return new List<ActionPanel>(); }
+        {
+            return new List<ActionPanel>();
+        }
 
         public abstract GameScreens.GameScreen GetCustomizeScreen(List<Unit> ListPresentUnit, int SelectedUnitIndex, FormulaParser ActiveParser);
 

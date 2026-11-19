@@ -29,7 +29,7 @@ namespace ProjectEternity.Core.Scene
         {
             return new GotoEvent();
         }
-        
+
         public override void Update(GameTime gameTime)
         {
             Owner.Goto(GotoIndex);

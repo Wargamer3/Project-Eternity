@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows.Forms;
 using ProjectEternity.Core.Editor;
 
@@ -55,8 +56,8 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                         break;
 
                     case ItemSelectionChoices.Model:
-                        Name = Items[I].Substring(0, Items[I].Length - 4).Substring(42);
-                        txt3DModel.Text = Name;
+                        txt3DModel.Text = Items[I] == null ? string.Empty
+                            : Path.GetRelativePath(Path.Combine("Content", "Life Sim", "Characters", "Models"), Items[I]);
                         break;
                 }
             }

@@ -13,7 +13,13 @@ namespace ProjectEternity.Core
         private static SpriteFont fntWhiteFont;
         private static SpriteFont _fntShadowFont;
 
-        public static SpriteFont fntShadowFont { get { return _fntShadowFont; } }
+        public static SpriteFont fntShadowFont
+        {
+            get
+            {
+                return _fntShadowFont;
+            }
+        }
 
         public static void LoadHelpers(Microsoft.Xna.Framework.Content.ContentManager Content)
         {
@@ -29,9 +35,9 @@ namespace ProjectEternity.Core
 
             string[] ArrayWorkingString = Text.Split('\n', '\r');
 
-            for (int i = 0; i < ArrayWorkingString.Length; ++i)
+            for (int W = 0; W < ArrayWorkingString.Length; ++W)
             {
-                string WorkingString = ArrayWorkingString[i];
+                string WorkingString = ArrayWorkingString[W];
                 int CurrentChar = Math.Min(TextMaxWidthInPixel / 10, WorkingString.Length);
 
                 while (WorkingString.Length > 0)
@@ -92,8 +98,13 @@ namespace ProjectEternity.Core
 
         public static void DrawText(CustomSpriteBatch g, string Text, Vector2 Position, Color TextColor)
         {
-            g.DrawString(_fntShadowFont, Text, Position, Color.Black, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.01f);
-            g.DrawString(fntWhiteFont, Text, Position, TextColor, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
+            DrawText(g, Text, Position, TextColor, 1f);
+        }
+
+        public static void DrawText(CustomSpriteBatch g, string Text, Vector2 Position, Color TextColor, float Scale)
+        {
+            g.DrawString(_fntShadowFont, Text, Position, Color.Black, 0f, Vector2.Zero, Scale, SpriteEffects.None, 0.01f);
+            g.DrawString(fntWhiteFont, Text, Position, TextColor, 0f, Vector2.Zero, Scale, SpriteEffects.None, 0f);
         }
 
         public static void DrawTextRightAligned(CustomSpriteBatch g, string Text, Vector2 Position, Color TextColor)

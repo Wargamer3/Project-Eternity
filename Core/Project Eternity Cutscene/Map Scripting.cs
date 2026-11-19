@@ -33,7 +33,9 @@ namespace ProjectEternity.Core.Scripts
 
             ArrayEvents = new List<EventInfo>[ArrayNameCondition.Count()];
             for (int E = ArrayEvents.Count() - 1; E >= 0; --E)
+            {
                 ArrayEvents[E] = new List<EventInfo>();
+            }
         }
 
         public abstract MapScript CopyScript();
@@ -43,7 +45,7 @@ namespace ProjectEternity.Core.Scripts
         public abstract void Load(BinaryReader BR);
 
         public abstract void Update(int Index);
-        
+
         public override string ToString()
         {
             return Name;
@@ -52,10 +54,10 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, MapCondition> LoadConditions<T>(params object[] Args) where T : MapCondition
         {
             Dictionary<string, MapCondition> DicMapCondition = new Dictionary<string, MapCondition>();
-            string[] Files = Directory.GetFiles("Scripts", "*.dll");
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Scripts", "*.dll");
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
@@ -74,10 +76,10 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, MapTrigger> LoadTriggers<T>(params object[] Args) where T : MapTrigger
         {
             Dictionary<string, MapTrigger> DicMapTrigger = new Dictionary<string, MapTrigger>();
-            string[] Files = Directory.GetFiles("Scripts", "*.dll");
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Scripts", "*.dll");
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
@@ -109,18 +111,17 @@ namespace ProjectEternity.Core.Scripts
                 for (int E = 0; E < ListMapScript[S].ArrayEvents.Count(); E++)
                 {
                     BW.Write(ListMapScript[S].ArrayEvents[E].Count);//Number of Scripts linked to the Event.
-                    for (int i = 0; i < ListMapScript[S].ArrayEvents[E].Count; i++)
+                    for (int I = 0; I < ListMapScript[S].ArrayEvents[E].Count; I++)
                     {
-                        BW.Write(ListMapScript[S].ArrayEvents[E][i].LinkedScriptIndex);
-                        BW.Write(ListMapScript[S].ArrayEvents[E][i].LinkedScriptTriggerIndex);
+                        BW.Write(ListMapScript[S].ArrayEvents[E][I].LinkedScriptIndex);
+                        BW.Write(ListMapScript[S].ArrayEvents[E][I].LinkedScriptTriggerIndex);
                     }
                 }
             }
         }
 
-        public static List<MapScript> LoadMapScripts(BinaryReader BR,
-                Dictionary<string, MapEvent> DicMapEvent, Dictionary<string, MapCondition> DicMapCondition, Dictionary<string, MapTrigger> DicMapTrigger,
-                out List<MapEvent> ListMapEvent)
+        public static List<MapScript> LoadMapScripts(BinaryReader BR, Dictionary<string, MapEvent> DicMapEvent, Dictionary<string, MapCondition> DicMapCondition, Dictionary<string,
+            MapTrigger> DicMapTrigger, out List<MapEvent> ListMapEvent)
         {
             ListMapEvent = new List<MapEvent>();
             MapScript NewScript = null;
@@ -162,7 +163,7 @@ namespace ProjectEternity.Core.Scripts
                 for (int E = 0; E < (NewScript).ArrayEvents.Count(); E++)
                 {
                     ArrayEventCount = BR.ReadInt32();//Number of Scripts linked to the Event.
-                    for (int i = 0; i < ArrayEventCount; i++)
+                    for (int I = 0; I < ArrayEventCount; I++)
                     {
                         (NewScript).ArrayEvents[E].Add(new EventInfo(BR.ReadInt32(), BR.ReadInt32()));
                     }
@@ -210,7 +211,9 @@ namespace ProjectEternity.Core.Scripts
             MapScriptType = MapScriptTypes.Trigger;
         }
 
-        public virtual void Preload() { }
+        public virtual void Preload()
+        {
+        }
     }
 
     public class MapScriptGUIHelper
@@ -293,15 +296,9 @@ namespace ProjectEternity.Core.Scripts
 
             g.Draw(imgScriptTopMiddle, new Rectangle(imgScriptTopLeft.Width, 0, NewScript.ScriptSize.Width - imgScriptTopRight.Width - 1, imgScriptTopMiddle.Height), Color.White);
 
-            g.Draw(imgScriptMiddleMiddle, new Rectangle(imgScriptMiddleLeft.Width,
-                                                        imgScriptTopLeft.Height,
-                                                        NewScript.ScriptSize.Width - imgScriptMiddleLeft.Width - imgScriptMiddleRight.Width,
-                                                        NewScript.ScriptSize.Height - imgScriptTopMiddle.Height - imgScriptBottomMiddle.Height), Color.White);
+            g.Draw(imgScriptMiddleMiddle, new Rectangle(imgScriptMiddleLeft.Width, imgScriptTopLeft.Height, NewScript.ScriptSize.Width - imgScriptMiddleLeft.Width - imgScriptMiddleRight.Width, NewScript.ScriptSize.Height - imgScriptTopMiddle.Height - imgScriptBottomMiddle.Height), Color.White);
 
-            g.Draw(imgScriptBottomMiddle, new Rectangle(imgScriptBottomLeft.Width,
-                                                        NewScript.ScriptSize.Height - imgScriptBottomMiddle.Height,
-                                                        NewScript.ScriptSize.Width - imgScriptBottomLeft.Width - imgScriptBottomRight.Width,
-                                                        imgScriptBottomMiddle.Height), Color.White);
+            g.Draw(imgScriptBottomMiddle, new Rectangle(imgScriptBottomLeft.Width, NewScript.ScriptSize.Height - imgScriptBottomMiddle.Height, NewScript.ScriptSize.Width - imgScriptBottomLeft.Width - imgScriptBottomRight.Width, imgScriptBottomMiddle.Height), Color.White);
 
             g.Draw(imgScriptTopRight, new Vector2(NewScript.ScriptSize.Width - imgScriptTopRight.Width, 0), Color.White);
             g.Draw(imgScriptMiddleRight, new Rectangle(NewScript.ScriptSize.Width - imgScriptMiddleRight.Width, imgScriptTopRight.Height, 1, NewScript.ScriptSize.Height - imgScriptTopMiddle.Height - imgScriptBottomMiddle.Height), Color.White);
@@ -315,17 +312,15 @@ namespace ProjectEternity.Core.Scripts
             }
             for (int E = NewScript.ArrayNameCondition.Length - 1; E >= 0; --E)
             {
-                g.DrawString(fntScriptName, NewScript.ArrayNameCondition[E], new Vector2(
-                                                                                         NewScript.ScriptSize.Width - 5 - fntScriptName.MeasureString(NewScript.ArrayNameCondition[E]).X,
-                                                                                         NewScript.ScriptSize.Height - NewScript.ArrayNameCondition.Length * 12 - 4 + E * 12), Color.White);
+                g.DrawString(fntScriptName, NewScript.ArrayNameCondition[E], new Vector2(NewScript.ScriptSize.Width - 5 - fntScriptName.MeasureString(NewScript.ArrayNameCondition[E]).X, NewScript.ScriptSize.Height - NewScript.ArrayNameCondition.Length * 12 - 4 + E * 12), Color.White);
             }
             g.End();
 
             GraphicsDevice.SetRenderTarget(null);
-            Color[] texdata = new Color[NewScript.ScriptSize.Width * NewScript.ScriptSize.Height];
-            ScriptBuffer.GetData(texdata);
+            Color[] ArrayTexdata = new Color[NewScript.ScriptSize.Width * NewScript.ScriptSize.Height];
+            ScriptBuffer.GetData(ArrayTexdata);
             NewScript.ScriptTexture = new Texture2D(GraphicsDevice, NewScript.ScriptSize.Width, NewScript.ScriptSize.Height);
-            NewScript.ScriptTexture.SetData(texdata);
+            NewScript.ScriptTexture.SetData(ArrayTexdata);
         }
 
         public void CreateScript(MapScript OriginalToCopy)
@@ -341,17 +336,20 @@ namespace ProjectEternity.Core.Scripts
             {
                 for (int E = 0; E < ListMapScript[S].ArrayEvents.Length; E++)
                 {
-                    for (int i = 0; i < ListMapScript[S].ArrayEvents[E].Count; i++)
+                    for (int I = 0; I < ListMapScript[S].ArrayEvents[E].Count; I++)
                     {
-                        if (ListMapScript[S].ArrayEvents[E][i].LinkedScriptIndex == ActiveScriptIndex)
-                            ListMapScript[S].ArrayEvents[E].RemoveAt(i--);
-                        else if (ListMapScript[S].ArrayEvents[E][i].LinkedScriptIndex > ActiveScriptIndex)
+                        if (ListMapScript[S].ArrayEvents[E][I].LinkedScriptIndex == ActiveScriptIndex)
                         {
-                            ListMapScript[S].ArrayEvents[E][i] = new EventInfo(ListMapScript[S].ArrayEvents[E][i].LinkedScriptIndex - 1, ListMapScript[S].ArrayEvents[E][i].LinkedScriptTriggerIndex);
+                            ListMapScript[S].ArrayEvents[E].RemoveAt(I--);
+                        }
+                        else if (ListMapScript[S].ArrayEvents[E][I].LinkedScriptIndex > ActiveScriptIndex)
+                        {
+                            ListMapScript[S].ArrayEvents[E][I] = new EventInfo(ListMapScript[S].ArrayEvents[E][I].LinkedScriptIndex - 1, ListMapScript[S].ArrayEvents[E][I].LinkedScriptTriggerIndex);
                         }
                     }
                 }
             }
+
             ListMapScript.RemoveAt(ActiveScriptIndex);
             ActiveScriptIndex = -1;
         }
@@ -374,8 +372,8 @@ namespace ProjectEternity.Core.Scripts
                     //Triggers.
                     for (int T = ListMapScript[S].ArrayNameTrigger.Length - 1; T >= 0; --T)
                     {
-                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X - 10 && MouseRec.X <= ListMapScript[S].ScriptSize.X - 5
-                             && MouseRec.Y >= ListMapScript[S].ScriptSize.Y + 19 + T * 12 && MouseRec.Y <= ListMapScript[S].ScriptSize.Y + 24 + T * 12)
+                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X - 10 && MouseRec.X <= ListMapScript[S].ScriptSize.X - 5 && MouseRec.Y >= ListMapScript[S].ScriptSize.Y + 19 + T * 12
+                            && MouseRec.Y <= ListMapScript[S].ScriptSize.Y + 24 + T * 12)
                         {
                             ScriptLink = ListMapScript[S];
                             ScriptLinkIndex = S;
@@ -388,8 +386,7 @@ namespace ProjectEternity.Core.Scripts
                     //Events.
                     for (int E = ListMapScript[S].ArrayNameCondition.Length - 1; E >= 0; --E)
                     {
-                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 5
-                            && MouseRec.X <= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 10
+                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 5 && MouseRec.X <= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 10
                             && MouseRec.Y >= ListMapScript[S].ScriptSize.Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 1 + E * 12
                             && MouseRec.Y <= ListMapScript[S].ScriptSize.Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 6 + E * 12)
                         {
@@ -409,8 +406,7 @@ namespace ProjectEternity.Core.Scripts
         {
             System.Drawing.Rectangle MouseRec = new System.Drawing.Rectangle(e.X + ScriptStartingPos.X, e.Y + ScriptStartingPos.Y, 1, 1);
 
-            #region Action Scripts
-
+        #region Action Scripts
             for (int S = ListMapScript.Count - 1; S >= 0; --S)
             {
                 if (MouseRec.IntersectsWith(ListMapScript[S].ScriptSize))
@@ -427,26 +423,26 @@ namespace ProjectEternity.Core.Scripts
                     }
                 }
 
-                #region Linking
-
+        #region Linking
                 else
                 {
-                    #region Triggers
 
+        #region Triggers
                     for (int T = ListMapScript[S].ArrayNameTrigger.Length - 1; T >= 0; --T)
                     {
-                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X - 10 && MouseRec.X <= ListMapScript[S].ScriptSize.X - 5
-                             && MouseRec.Y >= ListMapScript[S].ScriptSize.Y + 19 + T * 12 && MouseRec.Y <= ListMapScript[S].ScriptSize.Y + 24 + T * 12)
+                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X - 10 && MouseRec.X <= ListMapScript[S].ScriptSize.X - 5 && MouseRec.Y >= ListMapScript[S].ScriptSize.Y + 19 + T * 12
+                            && MouseRec.Y <= ListMapScript[S].ScriptSize.Y + 24 + T * 12)
                         {
                             EventInfo NewEvent = new EventInfo(S, T);
                             if (LeftClick)
                             {
                                 if (ScriptLink != null && ScriptLink != ListMapScript[S])
-                                {//Event to Trigger.
+                                { //Event to Trigger.
                                     if (ScriptLinkType == ScriptLinkTypes.Event && !ScriptLink.ArrayEvents[ScriptLinkEventIndex].Contains(NewEvent))
                                     {
                                         ScriptLink.ArrayEvents[ScriptLinkEventIndex].Add(NewEvent);
                                     }
+
                                     ScriptLink = null;
                                     ScriptLinkIndex = -1;
                                     ScriptLinkEventIndex = -1;
@@ -456,32 +452,35 @@ namespace ProjectEternity.Core.Scripts
                             }
                             else if (RightClick)
                             {
-                                for (int i = ListMapScript.Count - 1; i >= 0; --i)
-                                    for (int E = ListMapScript[i].ArrayEvents.Length - 1; E >= 0; --E)
-                                        ListMapScript[i].ArrayEvents[0].Remove(NewEvent);
+                                for (int M = ListMapScript.Count - 1; M >= 0; --M)
+                                {
+                                    for (int E = ListMapScript[M].ArrayEvents.Length - 1; E >= 0; --E)
+                                    {
+                                        ListMapScript[M].ArrayEvents[0].Remove(NewEvent);
+                                    }
+                                }
                             }
                         }
                     }
 
-                    #endregion
 
-                    #region Events
-
+        #endregion
+        #region Events
                     for (int E = ListMapScript[S].ArrayNameCondition.Length - 1; E >= 0; --E)
                     {
-                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 5 &&
-                            MouseRec.X <= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 10 &&
-                            MouseRec.Y >= ListMapScript[S].ScriptSize.Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 1 + E * 12 &&
-                            MouseRec.Y <= ListMapScript[S].ScriptSize.Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 6 + E * 12)
+                        if (MouseRec.X >= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 5 && MouseRec.X <= ListMapScript[S].ScriptSize.X + ListMapScript[S].ScriptSize.Width + 10
+                            && MouseRec.Y >= ListMapScript[S].ScriptSize.Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 1 + E * 12
+                            && MouseRec.Y <= ListMapScript[S].ScriptSize.Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 6 + E * 12)
                         {
                             if (LeftClick)
                             {
                                 if (ScriptLink != null && ScriptLink != ListMapScript[S])
-                                {//Trigger to Event.
+                                { //Trigger to Event.
                                     if (ScriptLinkType == ScriptLinkTypes.Trigger)
                                     {
                                         ListMapScript[S].ArrayEvents[E].Add(new EventInfo(ScriptLinkIndex, ScriptLinkEventIndex));
                                     }
+
                                     ScriptLink = null;
                                     ScriptLinkIndex = -1;
                                     ScriptLinkEventIndex = -1;
@@ -493,18 +492,19 @@ namespace ProjectEternity.Core.Scripts
                             {
                                 ListMapScript[S].ArrayEvents[E].Clear();
                             }
+
                             return;
                         }
                     }
 
-                    #endregion
+        #endregion
                 }
 
-                #endregion
+        #endregion
             }
 
-            #endregion
 
+        #endregion
             ScriptLink = null;
             ScriptLinkIndex = -1;
             ScriptLinkEventIndex = -1;
@@ -526,11 +526,17 @@ namespace ProjectEternity.Core.Scripts
                 for (int S = ListMapScript.Count - 1; S >= 0; --S)
                 {
                     if (ListMapScript[S].ScriptSize.Right > MaxX)
+                    {
                         MaxX = ListMapScript[S].ScriptSize.Right;
+                    }
+
 
                     if (ListMapScript[S].ScriptSize.Bottom > MaxY)
+                    {
                         MaxY = ListMapScript[S].ScriptSize.Bottom;
+                    }
                 }
+
 
                 MaxX += 10;
                 MaxY += 10;
@@ -539,6 +545,7 @@ namespace ProjectEternity.Core.Scripts
             {
                 ScriptLinkEndPos = e;
             }
+
             MousePosOld = e;
         }
 
@@ -557,28 +564,32 @@ namespace ProjectEternity.Core.Scripts
                 {
                     g.Draw(sprPixel, new Rectangle(X - 10, Y + 19 + T * 12, 5, 5), Color.Black);
                 }
+
                 for (int E = ListMapScript[S].ArrayNameCondition.Length - 1; E >= 0; --E)
                 {
-                    g.Draw(sprPixel, new Rectangle(X + ListMapScript[S].ScriptSize.Width + 5,
-                                                   Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 1 + E * 12, 5, 5), Color.Black);
+                    g.Draw(sprPixel, new Rectangle(X + ListMapScript[S].ScriptSize.Width + 5, Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 1 + E * 12, 5, 5), Color.Black);
 
-                    for (int i = 0; i < ListMapScript[S].ArrayEvents[E].Count; i++)
+                    for (int I = 0; I < ListMapScript[S].ArrayEvents[E].Count; I++)
                     {
-                        DrawLine(g, new Vector2(X + ListMapScript[S].ScriptSize.Width + 7,
-                                                Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 3 + E * 12),
-                                    new Vector2(ListMapScript[ListMapScript[S].ArrayEvents[E][i].LinkedScriptIndex].ScriptSize.X - ScriptStartingPos.X - 8,
-                                                ListMapScript[ListMapScript[S].ArrayEvents[E][i].LinkedScriptIndex].ScriptSize.Y - ScriptStartingPos.Y + 21 + ListMapScript[S].ArrayEvents[E][i].LinkedScriptTriggerIndex * 12), Color.Black);
+                        DrawLine(g, new Vector2(X + ListMapScript[S].ScriptSize.Width + 7, Y + ListMapScript[S].ScriptSize.Height - ListMapScript[S].ArrayNameCondition.Length * 12 + 3 + E * 12),
+                            new Vector2(ListMapScript[ListMapScript[S].ArrayEvents[E][I].LinkedScriptIndex].ScriptSize.X - ScriptStartingPos.X - 8,
+                            ListMapScript[ListMapScript[S].ArrayEvents[E][I].LinkedScriptIndex].ScriptSize.Y - ScriptStartingPos.Y + 21 + ListMapScript[S].ArrayEvents[E][I].LinkedScriptTriggerIndex * 12), Color.Black);
                     }
                 }
             }
 
+
             if (ActiveScriptIndex >= 0 && ActiveScriptIndex < ListMapScript.Count)
+            {
                 g.Draw(sprPixel, new Rectangle(ListMapScript[ActiveScriptIndex].ScriptSize.X, ListMapScript[ActiveScriptIndex].ScriptSize.Y, ListMapScript[ActiveScriptIndex].ScriptSize.Width, ListMapScript[ActiveScriptIndex].ScriptSize.Height), Color.Black);
+            }
+
 
             if (ScriptLink != null)
             {
                 DrawLine(g, new Vector2(ScriptLinkStartPos.X, ScriptLinkStartPos.Y), new Vector2(ScriptLinkEndPos.X, ScriptLinkEndPos.Y), Color.Black);
             }
+
 
             g.End();
         }
@@ -592,7 +603,10 @@ namespace ProjectEternity.Core.Scripts
             //Get line angle.
             float angle = (float)Math.Acos(Vector2.Dot(v, -Vector2.UnitX));
             if (StartPos.Y > EndPos.Y)
+            {
                 angle = MathHelper.TwoPi - angle;
+            }
+
             spriteBatch.Draw(sprPixel, LineSize, null, color, angle, Vector2.Zero, SpriteEffects.None, 0);
         }
     }

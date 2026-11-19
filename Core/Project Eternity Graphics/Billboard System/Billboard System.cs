@@ -182,8 +182,11 @@ namespace ProjectEternity.Core.Graphics
                 {
                     Vector3[] ArrayPosition = new Vector3[4];
 
-                    for (int i = 0; i < 4; i++)
-                        ArrayPosition[i] = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+                    for (int I = 0; I < 4; I++)
+                    {
+                        ArrayPosition[I] = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+                    }
+
 
                     AddParticle(ArrayPosition);
                 }
@@ -201,12 +204,12 @@ namespace ProjectEternity.Core.Graphics
             // Allocate the particle array, and fill in the corner fields (which never change).
             ArrayParticles = new BillboardVertex[MaxParticles * 4];
 
-            for (int i = 0; i < MaxParticles; i++)
+            for (int I = 0; I < MaxParticles; I++)
             {
-                ArrayParticles[i * 4 + 0].UV = new Vector2(0, 0);
-                ArrayParticles[i * 4 + 1].UV = new Vector2(1, 0);
-                ArrayParticles[i * 4 + 2].UV = new Vector2(1, 1);
-                ArrayParticles[i * 4 + 3].UV = new Vector2(0, 1);
+                ArrayParticles[I * 4 + 0].UV = new Vector2(0, 0);
+                ArrayParticles[I * 4 + 1].UV = new Vector2(1, 0);
+                ArrayParticles[I * 4 + 2].UV = new Vector2(1, 1);
+                ArrayParticles[I * 4 + 3].UV = new Vector2(0, 1);
             }
 
             Effect effect = Content.Load<Effect>("Shaders/Billboard System");
@@ -240,21 +243,20 @@ namespace ProjectEternity.Core.Graphics
             _RepeatOffset.Y = sprBackground.Height;
 
             // Create a dynamic vertex buffer.
-            vertexBuffer = new DynamicVertexBuffer(GraphicsDevice, BillboardVertex.VertexDeclaration,
-                                                   MaxParticles * 4, BufferUsage.WriteOnly);
+            vertexBuffer = new DynamicVertexBuffer(GraphicsDevice, BillboardVertex.VertexDeclaration, MaxParticles * 4, BufferUsage.WriteOnly);
 
             // Create and populate the index buffer.
             ushort[] ArrayIndex = new ushort[MaxParticles * 6];
 
-            for (int i = 0; i < MaxParticles; i++)
+            for (int I = 0; I < MaxParticles; I++)
             {
-                ArrayIndex[i * 6 + 0] = (ushort)(i * 4 + 0);
-                ArrayIndex[i * 6 + 1] = (ushort)(i * 4 + 1);
-                ArrayIndex[i * 6 + 2] = (ushort)(i * 4 + 2);
+                ArrayIndex[I * 6 + 0] = (ushort)(I * 4 + 0);
+                ArrayIndex[I * 6 + 1] = (ushort)(I * 4 + 1);
+                ArrayIndex[I * 6 + 2] = (ushort)(I * 4 + 2);
 
-                ArrayIndex[i * 6 + 3] = (ushort)(i * 4 + 0);
-                ArrayIndex[i * 6 + 4] = (ushort)(i * 4 + 2);
-                ArrayIndex[i * 6 + 5] = (ushort)(i * 4 + 3);
+                ArrayIndex[I * 6 + 3] = (ushort)(I * 4 + 0);
+                ArrayIndex[I * 6 + 4] = (ushort)(I * 4 + 2);
+                ArrayIndex[I * 6 + 5] = (ushort)(I * 4 + 3);
             }
 
             indexBuffer = new IndexBuffer(GraphicsDevice, typeof(ushort), ArrayIndex.Length, BufferUsage.WriteOnly);
@@ -265,7 +267,10 @@ namespace ProjectEternity.Core.Graphics
         public void Update(GameTime gameTime)
         {
             if (gameTime == null)
+            {
                 throw new ArgumentNullException("gameTime");
+            }
+
 
             CurrentTime += (float)gameTime.ElapsedGameTime.TotalSeconds;
 
@@ -274,14 +279,18 @@ namespace ProjectEternity.Core.Graphics
             // would render incorrectly. An easy way to prevent this is to notice
             // that the time value doesn't matter when no particles are being drawn,
             // so we can reset it back to zero any time the active queue is empty.
-
             if (FirstActiveParticle == FirstFreeParticle)
+            {
                 CurrentTime = 0;
+            }
+
 
             if (FirstRetiredParticle == FirstActiveParticle)
+            {
                 drawCounter = 0;
+            }
         }
-        
+
         public void SetTexture(Texture2D ActiveTexture)
         {
             Parameters["t0"].SetValue(ActiveTexture);
@@ -303,6 +312,7 @@ namespace ProjectEternity.Core.Graphics
                 vertexBuffer.SetData(ArrayParticles);
             }
 
+
             // If there are any particles waiting in the newly added queue,
             // we'd better upload them to the GPU ready for drawing.
             if (FirstNewParticle != FirstFreeParticle)
@@ -310,14 +320,20 @@ namespace ProjectEternity.Core.Graphics
                 AddNewParticlesToVertexBuffer();
             }
 
+
             // If there are any active particles, draw them now!
             if (FirstActiveParticle != FirstFreeParticle)
             {
                 device.BlendState = BlendState;
                 if (_UseAlphaBlend)
+                {
                     device.DepthStencilState = DepthStencilState.DepthRead;
+                }
                 else
+                {
                     device.DepthStencilState = DepthStencilState.Default;
+                }
+
 
                 // Set an effect parameter describing the viewport size. This is
                 // needed to convert particle sizes into screen space point sizes.
@@ -340,31 +356,27 @@ namespace ProjectEternity.Core.Graphics
                     {
                         // If the active particles are all in one consecutive range,
                         // we can draw them all in a single call.
-                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                                                     FirstActiveParticle * 4, (FirstFreeParticle - FirstActiveParticle) * 4,
-                                                     FirstActiveParticle * 6, (FirstFreeParticle - FirstActiveParticle) * 2);
+                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, FirstActiveParticle * 4, (FirstFreeParticle - FirstActiveParticle) * 4, FirstActiveParticle * 6, (FirstFreeParticle - FirstActiveParticle) * 2);
                     }
                     else
                     {
                         // If the active particle range wraps past the end of the queue
                         // back to the start, we must split them over two draw calls.
-                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                                                     FirstActiveParticle * 4, (MaxParticles - FirstActiveParticle) * 4,
-                                                     FirstActiveParticle * 6, (MaxParticles - FirstActiveParticle) * 2);
+                        device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, FirstActiveParticle * 4, (MaxParticles - FirstActiveParticle) * 4, FirstActiveParticle * 6, (MaxParticles - FirstActiveParticle) * 2);
 
                         if (FirstFreeParticle > 0)
                         {
-                            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0,
-                                                         0, FirstFreeParticle * 4,
-                                                         0, FirstFreeParticle * 2);
+                            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, FirstFreeParticle * 4, 0, FirstFreeParticle * 2);
                         }
                     }
                 }
+
 
                 // Reset some of the renderstates that we changed,
                 // so as not to mess up any other subsequent drawing.
                 device.DepthStencilState = DepthStencilState.Default;
             }
+
 
             drawCounter++;
         }
@@ -381,25 +393,17 @@ namespace ProjectEternity.Core.Graphics
             {
                 // If the new particles are all in one consecutive range,
                 // we can upload them all in a single call.
-                vertexBuffer.SetData(FirstNewParticle * stride * 4, ArrayParticles,
-                                     FirstNewParticle * 4,
-                                     (FirstFreeParticle - FirstNewParticle) * 4,
-                                     stride, SetDataOptions.NoOverwrite);
+                vertexBuffer.SetData(FirstNewParticle * stride * 4, ArrayParticles, FirstNewParticle * 4, (FirstFreeParticle - FirstNewParticle) * 4, stride, SetDataOptions.NoOverwrite);
             }
             else
             {
                 // If the new particle range wraps past the end of the queue
                 // back to the start, we must split them over two upload calls.
-                vertexBuffer.SetData(FirstNewParticle * stride * 4, ArrayParticles,
-                                     FirstNewParticle * 4,
-                                     (MaxParticles - FirstNewParticle) * 4,
-                                     stride, SetDataOptions.NoOverwrite);
+                vertexBuffer.SetData(FirstNewParticle * stride * 4, ArrayParticles, FirstNewParticle * 4, (MaxParticles - FirstNewParticle) * 4, stride, SetDataOptions.NoOverwrite);
 
                 if (FirstFreeParticle > 0)
                 {
-                    vertexBuffer.SetData(0, ArrayParticles,
-                                         0, FirstFreeParticle * 4,
-                                         stride, SetDataOptions.NoOverwrite);
+                    vertexBuffer.SetData(0, ArrayParticles, 0, FirstFreeParticle * 4, stride, SetDataOptions.NoOverwrite);
                 }
             }
 
@@ -415,10 +419,7 @@ namespace ProjectEternity.Core.Graphics
             {
                 ArrayParticles[Index + V].Position += Movement;
             }
-            vertexBuffer.SetData(Index * stride * 4, ArrayParticles,
-                                 Index * 4,
-                                 4,
-                                 stride, SetDataOptions.None);
+            vertexBuffer.SetData(Index * stride * 4, ArrayParticles, Index * 4, 4, stride, SetDataOptions.None);
         }
 
         public void AddParticle(Vector3[] ArrayPosition)
@@ -427,18 +428,25 @@ namespace ProjectEternity.Core.Graphics
             int nextFreeParticle = FirstFreeParticle + 1;
 
             if (nextFreeParticle >= MaxParticles)
+            {
                 nextFreeParticle = 0;
+            }
+
 
             // If there are no free particles, we just have to give up.
             if (nextFreeParticle == FirstRetiredParticle)
+            {
                 return;
+            }
+
 
             // Fill in the particle vertex structure.
-            for (int i = 0; i < 4; i++)
+            for (int P = 0; P < 4; P++)
             {
-                ArrayParticles[FirstFreeParticle * 4 + i].Time = CurrentTime;
-                ArrayParticles[FirstFreeParticle * 4 + i].Position = ArrayPosition[i];
+                ArrayParticles[FirstFreeParticle * 4 + P].Time = CurrentTime;
+                ArrayParticles[FirstFreeParticle * 4 + P].Position = ArrayPosition[P];
             }
+
 
             FirstFreeParticle = nextFreeParticle;
         }
@@ -449,38 +457,43 @@ namespace ProjectEternity.Core.Graphics
             int nextFreeParticle = FirstFreeParticle + 1;
 
             if (nextFreeParticle >= MaxParticles)
+            {
                 nextFreeParticle = 0;
+            }
+
 
             // If there are no free particles, we just have to give up.
             if (nextFreeParticle == FirstRetiredParticle)
+            {
                 return;
+            }
+
 
             // Fill in the particle vertex structure.
-            for (int i = 0; i < 4; i++)
+            for (int I = 0; I < 4; I++)
             {
-                ArrayParticles[FirstFreeParticle * 4 + i].Time = CurrentTime;
+                ArrayParticles[FirstFreeParticle * 4 + I].Time = CurrentTime;
                 if (RotateTowardCamera)
                 {
-                    ArrayParticles[FirstFreeParticle * 4 + i].Position = Position;
+                    ArrayParticles[FirstFreeParticle * 4 + I].Position = Position;
                 }
             }
+
 
             FirstFreeParticle = nextFreeParticle;
         }
 
         public void RemoveParticle(int Index)
         {
-            BillboardVertex[] NewArrayParticles = new BillboardVertex[ArrayParticles.Length];
-            Array.Copy(ArrayParticles, NewArrayParticles, Index * 4);
-            Array.Copy(ArrayParticles, (Index + 1) * 4, NewArrayParticles, Index * 4, ArrayParticles.Length - (Index + 1) * 4);
-            ArrayParticles = NewArrayParticles;
+            BillboardVertex[] ArrayNewArrayParticles = new BillboardVertex[ArrayParticles.Length];
+            Array.Copy(ArrayParticles, ArrayNewArrayParticles, Index * 4);
+            Array.Copy(ArrayParticles, (Index + 1) * 4, ArrayNewArrayParticles, Index * 4, ArrayParticles.Length - (Index + 1) * 4);
+            ArrayParticles = ArrayNewArrayParticles;
 
             --FirstFreeParticle;
 
             int stride = BillboardVertex.SizeInBytes;
-            vertexBuffer.SetData(0, ArrayParticles,
-                                 0, FirstFreeParticle * 4,
-                                 stride, SetDataOptions.Discard);
+            vertexBuffer.SetData(0, ArrayParticles, 0, FirstFreeParticle * 4, stride, SetDataOptions.Discard);
         }
 
         public override string ToString()
@@ -530,23 +543,21 @@ namespace ProjectEternity.Core.Graphics
                     {
                         Vector3 CenterPosition = new Vector3();
 
-                        for (int i = 0; i < 4; i++)
+                        for (int I = 0; I < 4; I++)
                         {
-                            CenterPosition += ArrayParticles[P * 4 + i].Position;
+                            CenterPosition += ArrayParticles[P * 4 + I].Position;
                         }
                         CenterPosition /= 4;
                         CenterPosition.Y += ParticleSize.Y;
-                        for (int i = 0; i < 4; i++)
+                        for (int I = 0; I < 4; I++)
                         {
-                            ArrayParticles[P * 4 + i].Position = CenterPosition;
+                            ArrayParticles[P * 4 + I].Position = CenterPosition;
                         }
                     }
                 }
 
                 int stride = BillboardVertex.SizeInBytes;
-                vertexBuffer.SetData(0, ArrayParticles, 0,
-                                     FirstFreeParticle * 4,
-                                     stride, SetDataOptions.Discard);
+                vertexBuffer.SetData(0, ArrayParticles, 0, FirstFreeParticle * 4, stride, SetDataOptions.Discard);
             }
         }
 
@@ -605,7 +616,7 @@ namespace ProjectEternity.Core.Graphics
                 _RepeatOffset = value;
             }
         }
-        
+
         [CategoryAttribute("Object Attributes"),
         DescriptionAttribute(".")]
         public Vector3 Speed

@@ -44,17 +44,20 @@ namespace ProjectEternity.Core
             int MaxY = (int)(RelativeY + Radius) / SubdivisionSize;
 
             if (MinX == MaxX && MinY == MaxY)
+            {
                 return new int[1] { MinX };
+            }
+
 
             int LineWidth = SubdivisionSize;
             int XDiff = MaxX - MinX + 1;
             int ArraySize = XDiff * (MaxY - MinY + 1);
-            int[] ReturnValue = new int[ArraySize];
+            int[] ArrayReturnValue = new int[ArraySize];
             int Index = 0;
             int Value = MinX;
-            for (int i = 0; i < ArraySize; ++i)
+            for (int I = 0; I < ArraySize; ++I)
             {
-                ReturnValue[Index++] = Value++;
+                ArrayReturnValue[Index++] = Value++;
                 if (Value > MaxX)
                 {
                     Value += LineWidth - XDiff;
@@ -62,7 +65,8 @@ namespace ProjectEternity.Core
                 }
             }
 
-            return ReturnValue;
+
+            return ArrayReturnValue;
         }
 
         public void AddToZone(T NewObject)
@@ -71,13 +75,13 @@ namespace ProjectEternity.Core
 
             if (ArraySubZone.Length > 0)
             {
-                int[] Keys = GetKeysFromCircle(NewObject.Collision.Position, NewObject.Collision.Radius);
+                int[] ArrayKeys = GetKeysFromCircle(NewObject.Collision.Position, NewObject.Collision.Radius);
 
-                for (int K = 0; K < Keys.Length; ++K)
+                for (int K = 0; K < ArrayKeys.Length; ++K)
                 {
-                    if (Keys[K] >= 0 && Keys[K] < ArraySubZone.Length)
+                    if (ArrayKeys[K] >= 0 && ArrayKeys[K] < ArraySubZone.Length)
                     {
-                        ArraySubZone[Keys[K]].AddToZone(NewObject);
+                        ArraySubZone[ArrayKeys[K]].AddToZone(NewObject);
                     }
                 }
             }
@@ -140,12 +144,12 @@ namespace ProjectEternity.Core
             where V : class, ICollisionObjectHolder2D<V>
         {
             HashSet<T> SetUniqueObject = new HashSet<T>();
-            int[] Keys = GetKeysFromCircle(CollisionBox.Position, CollisionBox.Radius);
-            for (int K = 0; K < Keys.Length; ++K)
+            int[] ArrayKeys = GetKeysFromCircle(CollisionBox.Position, CollisionBox.Radius);
+            for (int K = 0; K < ArrayKeys.Length; ++K)
             {
-                if (Keys[K] >= 0)
+                if (ArrayKeys[K] >= 0)
                 {
-                    foreach (T ActiveObstacle in ArraySubZone[Keys[K]].ListObjectInZoneAndOverlappingParents)
+                    foreach (T ActiveObstacle in ArraySubZone[ArrayKeys[K]].ListObjectInZoneAndOverlappingParents)
                     {
                         SetUniqueObject.Add(ActiveObstacle);
                     }

@@ -41,7 +41,10 @@ namespace ProjectEternity.Core.Online
 
             if (Host != null)
             {
-                Task.Run(() => { UpdateLoop(); });
+                Task.Run(() =>
+                {
+                    UpdateLoop();
+                });
             }
         }
 

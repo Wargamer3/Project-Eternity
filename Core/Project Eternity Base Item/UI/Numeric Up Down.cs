@@ -37,15 +37,15 @@ namespace ProjectEternity.Core.Item
 
             if (MouseHelper.InputLeftButtonPressed())
             {
-                if (MouseHelper.MouseStateCurrent.X >= ButtonX && MouseHelper.MouseStateCurrent.Y >= TopButtonY
-                && MouseHelper.MouseStateCurrent.X <= ButtonX + ButtonWidth && MouseHelper.MouseStateCurrent.Y <= TopButtonY + ButtonHeight)
+                if (MouseHelper.MouseStateCurrent.X >= ButtonX && MouseHelper.MouseStateCurrent.Y >= TopButtonY && MouseHelper.MouseStateCurrent.X <= ButtonX + ButtonWidth
+                    && MouseHelper.MouseStateCurrent.Y <= TopButtonY + ButtonHeight)
                 {
                     int InternalValue = int.Parse(Text);
                     SetText(MathHelper.Min(int.MaxValue, InternalValue + 1).ToString());
                     OnConfirm(this, Text);
                 }
-                else if (MouseHelper.MouseStateCurrent.X >= ButtonX && MouseHelper.MouseStateCurrent.Y >= BottomButtonY
-                    && MouseHelper.MouseStateCurrent.X <= ButtonX + ButtonWidth && MouseHelper.MouseStateCurrent.Y <= BottomButtonY + ButtonHeight)
+                else if (MouseHelper.MouseStateCurrent.X >= ButtonX && MouseHelper.MouseStateCurrent.Y >= BottomButtonY && MouseHelper.MouseStateCurrent.X <= ButtonX + ButtonWidth
+                    && MouseHelper.MouseStateCurrent.Y <= BottomButtonY + ButtonHeight)
                 {
                     int InternalValue = int.Parse(Text);
                     SetText(MathHelper.Max(int.MinValue, InternalValue - 1).ToString());

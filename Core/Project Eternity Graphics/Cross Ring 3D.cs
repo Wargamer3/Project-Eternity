@@ -70,7 +70,7 @@ namespace ProjectEternity.Core.Graphics
             Vector3 Forward = Vector3.Transform(Vector3.Forward, RotationMatrix);
             Vector3 Right = Vector3.Transform(Vector3.Right, RotationMatrix);
             Vector3 Up = Vector3.Transform(Vector3.Up, RotationMatrix);
-            
+
             MouseObject = new VertexPositionColor[24];
 
             Vector3[] ArrayFace = new Vector3[8];
@@ -252,5 +252,5 @@ namespace ProjectEternity.Core.Graphics
             SelectedRing = null;
             ResetRingsColors();
         }
-    } 
+    }
 }

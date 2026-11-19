@@ -27,7 +27,10 @@ namespace ProjectEternity.Core.Scripts
             public override void Update(Microsoft.Xna.Framework.GameTime gameTime)
             {
                 if (_CurrentLoop < _NumberOfLoop)
+                {
                     ExecuteEvent(this, 0);
+                }
+
                 _CurrentLoop++;
                 if (_CurrentLoop == _NumberOfLoop)
                 {

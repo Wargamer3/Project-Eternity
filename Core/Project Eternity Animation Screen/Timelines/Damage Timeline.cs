@@ -56,7 +56,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             [CategoryAttribute("Animated Bitmap Attributes"),
             DescriptionAttribute(".")]
-            public string Damage { get { return _Damage; } set { _Damage = value; } }
+            public string Damage
+            {
+                get
+                {
+                    return _Damage;
+                }
+
+                set
+                {
+                    _Damage = value;
+                }
+            }
 
             #endregion
         }
@@ -139,20 +150,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             DamageTimeline NewDamageTimeline = new DamageTimeline(ActiveAnimation.Content);
             NewDamageTimeline.Position = new Vector2(535, 170);
             NewDamageTimeline.SpawnFrame = KeyFrame;
             NewDamageTimeline.DeathFrame = KeyFrame + 10;
             NewDamageTimeline.IsUsed = true;//Disable the spawner as we spawn the Marker manually.
-            NewDamageTimeline.Add(KeyFrame,
-                                    new DamageKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y),
-                                                                        true, -1));
+            NewDamageTimeline.Add(KeyFrame, new DamageKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y), true, -1));
 
-            ReturnValue.Add(NewDamageTimeline);
+            ListReturnValue.Add(NewDamageTimeline);
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
@@ -169,6 +178,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 UpdateAnimationSprite(KeyFrame);
             }
 
+
             DamageKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -177,7 +187,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = (DamageKeyFrame)ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
                 OnNewKeyFrameAnimationSprite(ActiveKeyFrame);
@@ -194,8 +207,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ComputeNextDamage(NextActiveKeyFrame);
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
+
                 if (!ActiveKeyFrame.IsProgressive || KeyFrame == SpawnFrame)
                 {
                     DoDamage(DamageCurrent);
@@ -209,16 +225,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         private int ComputeDamage(DamageKeyFrame KeyFrame)
         {
-            string[] DamageSplit = KeyFrame.Damage.Replace(" ", "").Split('/');
-            if (DamageSplit.Length == 1)
+            string[] ArrayDamageSplit = KeyFrame.Damage.Replace(" ", "").Split('/');
+            if (ArrayDamageSplit.Length == 1)
             {
                 int DamageDealt = GetDamageFromText(KeyFrame.Damage);
                 return DamageDealt;
             }
-            else if (DamageSplit.Length == 2)
+            else if (ArrayDamageSplit.Length == 2)
             {
-                int DamageDealt = GetDamageFromText(DamageSplit[0]);
-                return (int)(DamageDealt / Convert.ToDouble(DamageSplit[1], System.Globalization.CultureInfo.InvariantCulture));
+                int DamageDealt = GetDamageFromText(ArrayDamageSplit[0]);
+                return (int)(DamageDealt / Convert.ToDouble(ArrayDamageSplit[1], System.Globalization.CultureInfo.InvariantCulture));
             }
 
             return 0;
@@ -227,7 +243,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected virtual int GetDamageFromText(string Text)
         {
             if (char.IsDigit(Text[0]))
+            {
                 return Convert.ToInt32(Text);
+            }
+
 
             return 9999999;
         }
@@ -250,16 +269,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             RoundTrip = new int[Math.Max(DamageString.Length, DamageCurrent.ToString().Length)];
 
-            for (int i = DamageString.Length - 1; i >= 0; --i)
+            for (int R = DamageString.Length - 1; R >= 0; --R)
             {
                 if (DamageDifference > 0)
                 {
-                    RoundTrip[i] = DamageDifference;
+                    RoundTrip[R] = DamageDifference;
                     DamageDifference /= 10;
                 }
                 else
                 {
-                    RoundTrip[i] = 0;
+                    RoundTrip[R] = 0;
                 }
             }
         }
@@ -278,24 +297,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 string DrawnString = "";
                 char CurrentChar;
 
-                for (int i = DamageString.Length - 1; i >= 0; --i)
+                for (int R = DamageString.Length - 1; R >= 0; --R)
                 {
-                    if (i >= RoundTrip.Length)
+                    if (R >= RoundTrip.Length)
                     {
                         continue;
                     }
-                    int CurrentRoundTrip = RoundTrip[i];
+
+                    int CurrentRoundTrip = RoundTrip[R];
                     if (CurrentRoundTrip == 0)
                     {
-                        DrawnString += DamageString[i];
+                        DrawnString += DamageString[R];
 
-                        g.DrawString(fntDamage, DamageString[i].ToString(),
-                            new Vector2(TextSize.X - fntDamage.MeasureString(DrawnString).X, 0),
-                            Color.White);
+                        g.DrawString(fntDamage, DamageString[R].ToString(), new Vector2(TextSize.X - fntDamage.MeasureString(DrawnString).X, 0), Color.White);
 
                         continue;
                     }
-                    CurrentChar = DamageOldString[i];
+
+                    CurrentChar = DamageOldString[R];
                     DrawnString += CurrentChar;
 
                     int CurrentNumber = CurrentChar - '0';
@@ -305,23 +324,25 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int DrawnNumberNext = DrawnNumber + DamageChangeSign;
 
                     if (DrawnNumberNext > 9)
+                    {
                         DrawnNumberNext = 0;
+                    }
                     else if (DrawnNumberNext < 0)
+                    {
                         DrawnNumberNext = 9;
+                    }
+
 
                     // First number is 0 changing to 1, don't draw it.
-                    if (i == 0 && DrawnNumber == 0)
+                    if (R == 0 && DrawnNumber == 0)
                     {
                         continue;
                     }
 
-                    g.DrawString(fntDamage, DrawnNumber.ToString(),
-                        new Vector2(TextSize.X - fntDamage.MeasureString(DrawnString).X, (float)(-Decimal * TextSize.Y)),
-                        Color.White);
 
-                    g.DrawString(fntDamage, DrawnNumberNext.ToString(),
-                        new Vector2(TextSize.X - fntDamage.MeasureString(DrawnString).X, (float)(TextSize.Y - Decimal * TextSize.Y)),
-                        Color.White);
+                    g.DrawString(fntDamage, DrawnNumber.ToString(), new Vector2(TextSize.X - fntDamage.MeasureString(DrawnString).X, (float)(-Decimal * TextSize.Y)), Color.White);
+
+                    g.DrawString(fntDamage, DrawnNumberNext.ToString(), new Vector2(TextSize.X - fntDamage.MeasureString(DrawnString).X, (float)(TextSize.Y - Decimal * TextSize.Y)), Color.White);
                 }
             }
         }
@@ -329,46 +350,83 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public override void BeginDraw(CustomSpriteBatch g)
         {
             if (TextSize.X == 0 || TextSize.Y == 0)
-                return;
-
-            if (renderTarget == null ||
-                renderTarget.Width != (int)TextSize.X ||
-                renderTarget.Height != (int)TextSize.Y)
             {
-                renderTarget = new RenderTarget2D(
-                    GameScreen.GraphicsDevice,
-                    (int)TextSize.X,
-                    (int)TextSize.Y);
+                return;
             }
+
+
+            if (renderTarget == null || renderTarget.Width != (int)TextSize.X || renderTarget.Height != (int)TextSize.Y)
+            {
+                if (renderTarget != null)
+                {
+                    renderTarget.Dispose();
+                }
+                renderTarget = new RenderTarget2D(GameScreen.GraphicsDevice, (int)TextSize.X, (int)TextSize.Y);
+            }
+
+            g.End();
             GameScreen.GraphicsDevice.SetRenderTarget(renderTarget);
             GameScreen.GraphicsDevice.Clear(Color.Transparent);
+            g.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend);
             DrawDamage(g);
+        }
+
+        public override void ReleaseResources()
+        {
+            if (renderTarget != null)
+            {
+                renderTarget.Dispose();
+            }
+            renderTarget = null;
+        }
+
+        public override void OnDeathFrame(AnimationClass Animation)
+        {
+            ReleaseResources();
+            base.OnDeathFrame(Animation);
         }
 
         public override void Draw(CustomSpriteBatch g, bool IsInEditMode)
         {
             if (TextSize.X == 0 || TextSize.Y == 0)
+            {
                 return;
+            }
+
 
             SpriteEffects ActiveEffect = SpriteEffects.None;
             if (ScaleFactor.X < 0 || IsFlipped)
+            {
                 ActiveEffect = SpriteEffects.FlipHorizontally;
-            if (ScaleFactor.Y < 0)
-                ActiveEffect |= SpriteEffects.FlipVertically;
+            }
 
-            g.Draw(renderTarget,
-                Position, null,
-                Color.FromNonPremultiplied(255, 255, 255, Alpha),
-                Angle, new Vector2(Origin.X, Origin.Y),
-                new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
+            if (ScaleFactor.Y < 0)
+            {
+                ActiveEffect |= SpriteEffects.FlipVertically;
+            }
+
+
+            g.Draw(renderTarget, Position, null, Color.FromNonPremultiplied(255, 255, 255, Alpha), Angle, new Vector2(Origin.X, Origin.Y), new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
         }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return (int)TextSize.X; } }
+        public override int Width
+        {
+            get
+            {
+                return (int)TextSize.X;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return (int)TextSize.Y; } }
+        public override int Height
+        {
+            get
+            {
+                return (int)TextSize.Y;
+            }
+        }
     }
 }

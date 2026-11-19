@@ -5,12 +5,18 @@ namespace ProjectEternity.Core.Graphics
 {
     public class Animation3D
     {
-        public List<BoneTimeline> ListTimeline = new List<BoneTimeline>();
+        public List<BoneTimeline> ListTimeline;
 
         public string Name;
         public double Duration;
 
         public bool IsLooping = true;
+
+        public Animation3D()
+        {
+            ListTimeline = new List<BoneTimeline>();
+        }
+
 
         public Animation3D Clone()
         {

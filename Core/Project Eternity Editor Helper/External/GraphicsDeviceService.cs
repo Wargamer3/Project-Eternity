@@ -21,6 +21,11 @@ namespace ProjectEternity.Core.Editor
         GraphicsDevice graphicsDevice;
         PresentationParameters parameters;
 
+        public event EventHandler<EventArgs> DeviceCreated;
+        public event EventHandler<EventArgs> DeviceDisposing;
+        public event EventHandler<EventArgs> DeviceReset;
+        public event EventHandler<EventArgs> DeviceResetting;
+
         GraphicsDeviceService()
         {
             DeviceWindow = new Form
@@ -96,12 +101,10 @@ namespace ProjectEternity.Core.Editor
 
         public GraphicsDevice GraphicsDevice
         {
-            get { return graphicsDevice; }
+            get
+            {
+                return graphicsDevice;
+            }
         }
-
-        public event EventHandler<EventArgs> DeviceCreated;
-        public event EventHandler<EventArgs> DeviceDisposing;
-        public event EventHandler<EventArgs> DeviceReset;
-        public event EventHandler<EventArgs> DeviceResetting;
     }
 }

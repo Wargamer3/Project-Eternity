@@ -297,7 +297,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -316,17 +318,23 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
 
                             lsVersusQuotes.Items.Add(Name);
                         }
+
                         break;
 
                     case ItemSelectionChoices.Portrait:
                         Name = Items[I].Substring(0, Items[0].Length - 4).Substring(8);
                         if (lvBaseQuotes.SelectedIndices.Count == 1)
                         {
-                            if (lsVersusQuotes.SelectedIndex >= 1)//Base + Versus quotes.
+                            if (lsVersusQuotes.SelectedIndex >= 1) //Base + Versus quotes.
+                            {
                                 ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).PortraitPath = Name;
-                            else//Base quotes.
+                            }
+                            else //Base quotes.
+                            {
                                 ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).PortraitPath = Name;
+                            }
                         }
+
                         txtPortraitPath.Text = Name;
                         break;
                 }

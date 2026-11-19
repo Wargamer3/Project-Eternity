@@ -149,7 +149,9 @@ namespace ProjectEternity.Core.Scripts
 
         public abstract void Load(BinaryReader BR);
 
-        public virtual void AfterCutsceneLoad() { }
+        public virtual void AfterCutsceneLoad()
+        {
+        }
 
         public abstract void Save(BinaryWriter BW);
 
@@ -173,6 +175,7 @@ namespace ProjectEternity.Core.Scripts
             PixelData* BufferData;
             PixelData* ScriptData;
             for (int Y = InputImage.ImageBase.Height - 1 + EndY; Y >= 0; --Y)
+            {
                 for (int X = InputImage.ImageBase.Width - 1 + EndX; X >= 0; --X)
                 {
                     BufferData = (PixelData*)(this.ImagePointer + (StartY + Y) * this.ImageWidth + (StartX + X) * sizeof(PixelData));
@@ -182,6 +185,7 @@ namespace ProjectEternity.Core.Scripts
                     BufferData->Green = ScriptData->Green;
                     BufferData->Blue = ScriptData->Blue;
                 }
+            }
         }
 
         public override string ToString()
@@ -231,7 +235,9 @@ namespace ProjectEternity.Core.Scripts
 
             ArrayEvents = new List<EventInfo>[NameEvents.Count()];
             for (int E = ArrayEvents.Count() - 1; E >= 0; --E)
+            {
                 ArrayEvents[E] = new List<EventInfo>();
+            }
         }
 
         public abstract void ExecuteTrigger(int Index);

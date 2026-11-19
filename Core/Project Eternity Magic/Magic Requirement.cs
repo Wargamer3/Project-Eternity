@@ -103,7 +103,7 @@ namespace ProjectEternity.Core.Magic
     public class ChannelExternalManaEffect : MagicEffect
     {
         public static string Name = "Channel External Mana";
-        
+
         public ChannelExternalManaEffect(MagicUserParams Params)
             : base(Name, true, Params)
         {

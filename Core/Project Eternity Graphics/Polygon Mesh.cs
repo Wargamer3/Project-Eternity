@@ -9,7 +9,13 @@ namespace ProjectEternity.Core.Graphics
         {
             public Vector3 Axis;
             public float Distance;
-            public bool Collided { get { return Distance > 0; } }
+            public bool Collided
+            {
+                get
+                {
+                    return Distance > 0;
+                }
+            }
 
             public PolygonMeshCollisionResult(Vector3 Axis, float Distance)
             {
@@ -67,17 +73,17 @@ namespace ProjectEternity.Core.Graphics
             ComputerCenter();
             ComputeEdges();
         }
-        
+
         public void ComputerCenter()
         {
             float totalX = 0;
             float totalY = 0;
             float totalZ = 0;
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                totalX += ArrayVertex[i].X;
-                totalY += ArrayVertex[i].Y;
-                totalZ += ArrayVertex[i].Z;
+                totalX += ArrayVertex[V].X;
+                totalY += ArrayVertex[V].Y;
+                totalZ += ArrayVertex[V].Z;
             }
 
             Center = new Vector3(totalX / (float)ArrayVertex.Length, totalY / (float)ArrayVertex.Length, totalZ / (float)ArrayVertex.Length);
@@ -112,22 +118,33 @@ namespace ProjectEternity.Core.Graphics
                     Vertex1 = ArrayVertex[V];
 
                     if (V + 1 >= ArrayVertex.Length)
+                    {
                         Vertex2 = ArrayVertex[0];
+                    }
                     else
+                    {
                         Vertex2 = ArrayVertex[V + 1];
+                    }
+
 
                     if (V + 2 >= ArrayVertex.Length)
+                    {
                         Vertex3 = ArrayVertex[V + 2 - ArrayVertex.Length];
+                    }
                     else
+                    {
                         Vertex3 = ArrayVertex[V + 2];
+                    }
 
-                    var side1 = Vertex2 - Vertex1;
-                    var side2 = Vertex3 - Vertex1;
+
+                    Vector3 side1 = Vertex2 - Vertex1;
+                    Vector3 side2 = Vertex3 - Vertex1;
 
                     ArrayAxis[V] = Vector3.Cross(side1, side2);
                     ArrayAxis[V].Normalize();
                 }
             }
+
             return true;
         }
 
@@ -147,14 +164,14 @@ namespace ProjectEternity.Core.Graphics
             Matrix Translation1 = Matrix.CreateTranslation(-Center);
             Matrix Rotation = Matrix.CreateFromYawPitchRoll(Yaw, Pitch, Roll);
             Matrix Translation2 = Matrix.CreateTranslation(Center);
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                ArrayVertex[i] = Vector3.Transform(ArrayVertex[i], Translation1 * Rotation * Translation2);
-                ArrayEdge[i] = Vector3.Transform(ArrayEdge[i], Translation1 * Rotation * Translation2);
+                ArrayVertex[V] = Vector3.Transform(ArrayVertex[V], Translation1 * Rotation * Translation2);
+                ArrayEdge[V] = Vector3.Transform(ArrayEdge[V], Translation1 * Rotation * Translation2);
             }
-            for (int i = 0; i < ArrayAxis.Length; i++)
+            for (int A = 0; A < ArrayAxis.Length; A++)
             {
-                ArrayAxis[i] = Vector3.Transform(ArrayAxis[i], Rotation);
+                ArrayAxis[A] = Vector3.Transform(ArrayAxis[A], Rotation);
             }
         }
 
@@ -163,9 +180,9 @@ namespace ProjectEternity.Core.Graphics
             Matrix Translation1 = Matrix.CreateTranslation(-Center);
             Matrix Scale = Matrix.CreateScale(ScaleValue);
             Matrix Translation2 = Matrix.CreateTranslation(Center);
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                ArrayVertex[i] = Vector3.Transform(ArrayVertex[i], Translation1 * Scale * Translation2);
+                ArrayVertex[V] = Vector3.Transform(ArrayVertex[V], Translation1 * Scale * Translation2);
             }
 
             ComputeEdges();
@@ -188,46 +205,59 @@ namespace ProjectEternity.Core.Graphics
             Vector3 AxisTranslation = Vector3.Zero;
             float minIntervalDistance = float.MaxValue;
             float intervalDistance;
-            Vector3[] CrossProduct = new Vector3[EdgeCountA * EdgeCountB];
-            for (int EdgeIndexA = EdgeCountA - 1; EdgeIndexA >= 0; --EdgeIndexA)
+            Vector3[] ArrayCrossProduct = new Vector3[EdgeCountA * EdgeCountB];
+            for (int E = EdgeCountA - 1; E >= 0; --E)
             {
-                for (int EdgeIndexB = EdgeCountB - 1; EdgeIndexB >= 0; --EdgeIndexB)
+                for (int I = EdgeCountB - 1; I >= 0; --I)
                 {
-                    CrossProduct[EdgeIndexA + EdgeIndexB * EdgeCountA] = Vector3.Cross(PolygonA.ArrayEdge[EdgeIndexA], PolygonB.ArrayEdge[EdgeIndexB]);
+                    ArrayCrossProduct[E + I * EdgeCountA] = Vector3.Cross(PolygonA.ArrayEdge[E], PolygonB.ArrayEdge[I]);
                 }
             }
 
-            for (int AxisIndex = 0; AxisIndex < AxisCountA + AxisCountB + CrossProduct.Length; AxisIndex++)
+
+            for (int C = 0; C < AxisCountA + AxisCountB + ArrayCrossProduct.Length; C++)
             {
-                if (AxisIndex < AxisCountA)
+                if (C < AxisCountA)
                 {
-                    Axis = PolygonA.ArrayAxis[AxisIndex];
+                    Axis = PolygonA.ArrayAxis[C];
                 }
-                else if (AxisIndex < AxisCountA + AxisCountB)
+                else if (C < AxisCountA + AxisCountB)
                 {
-                    Axis = PolygonB.ArrayAxis[AxisIndex - AxisCountA];
+                    Axis = PolygonB.ArrayAxis[C - AxisCountA];
                 }
                 else
                 {
-                    Axis = CrossProduct[AxisIndex - AxisCountA - AxisCountB];
+                    Axis = ArrayCrossProduct[C - AxisCountA - AxisCountB];
                 }
+
 
                 ProjectPolygon(Axis, PolygonA, out minA, out maxA);
                 ProjectPolygon(Axis, PolygonB, out minB, out maxB);
 
                 if (IntervalDistance(minA, maxA, minB, maxB) >= 0)
+                {
                     Intersection = false;
+                }
+
 
                 float AxeVitesse = Vector3.Dot(Axis, Speed);
 
                 if (AxeVitesse < 0)
+                {
                     minA += AxeVitesse;
+                }
                 else
+                {
                     maxA += AxeVitesse;
+                }
+
 
                 intervalDistance = IntervalDistance(minA, maxA, minB, maxB);
                 if (intervalDistance >= 0)
+                {
                     IntersectionNext = false;
+                }
+
 
                 if (Intersection || IntersectionNext)
                 {
@@ -240,16 +270,20 @@ namespace ProjectEternity.Core.Graphics
 
                         Vector3 p = PolygonA.Center - PolygonB.Center;
                         if (Vector3.Dot(p, AxisTranslation) < 0)
+                        {
                             AxisTranslation = -AxisTranslation;
+                        }
                     }
                 }
             }
+
             if (IntersectionNext)
             {
                 PolygonMeshCollisionResult CollisionResult = new PolygonMeshCollisionResult(AxisTranslation, minIntervalDistance);
-                
+
                 return CollisionResult;
             }
+
 
             return new PolygonMeshCollisionResult(Vector3.Zero, -1);
         }
@@ -270,26 +304,37 @@ namespace ProjectEternity.Core.Graphics
             float minIntervalDistance = float.MaxValue;
             float intervalDistance;
 
-            for (int AxisIndex = 0; AxisIndex < AxisCountA; AxisIndex++)
+            for (int A = 0; A < AxisCountA; A++)
             {
-                Axis = PolygonA.ArrayAxis[AxisIndex];
+                Axis = PolygonA.ArrayAxis[A];
 
                 ProjectPolygon(Axis, PolygonA, out minA, out maxA);
                 maxB = minB = Vector3.Dot(Axis, PolygonB);
 
                 if (IntervalDistance(minA, maxA, minB, maxB) >= 0)
+                {
                     Intersection = false;
+                }
+
 
                 float AxeVitesse = Vector3.Dot(Axis, Speed);
 
                 if (AxeVitesse < 0)
+                {
                     minA += AxeVitesse;
+                }
                 else
+                {
                     maxA += AxeVitesse;
+                }
+
 
                 intervalDistance = IntervalDistance(minA, maxA, minB, maxB);
                 if (intervalDistance >= 0)
+                {
                     IntersectionNext = false;
+                }
+
 
                 if (Intersection || IntersectionNext)
                 {
@@ -302,16 +347,20 @@ namespace ProjectEternity.Core.Graphics
 
                         Vector3 p = PolygonA.Center - PolygonB;
                         if (Vector3.Dot(p, AxisTranslation) < 0)
+                        {
                             AxisTranslation = -AxisTranslation;
+                        }
                     }
                 }
             }
+
             if (IntersectionNext)
             {
                 PolygonMeshCollisionResult CollisionResult = new PolygonMeshCollisionResult(AxisTranslation, minIntervalDistance);
 
                 return CollisionResult;
             }
+
 
             return new PolygonMeshCollisionResult(Vector3.Zero, -1);
         }
@@ -338,9 +387,13 @@ namespace ProjectEternity.Core.Graphics
         public static float IntervalDistance(float MinA, float MaxA, float MinB, float MaxB)
         {
             if (MinA < MinB)
+            {
                 return MinB - MaxA;
+            }
             else
+            {
                 return MinA - MaxB;
+            }
         }
 
         public static void ProjectPolygon(Vector3 Axis, PolygonMesh Polygon, out float Min, out float Max)
@@ -348,9 +401,9 @@ namespace ProjectEternity.Core.Graphics
             float DotProduct = Vector3.Dot(Axis, Polygon.ArrayVertex[0]);
             Min = DotProduct;
             Max = DotProduct;
-            for (int i = 0; i < Polygon.ArrayVertex.Length; i++)
+            for (int V = 0; V < Polygon.ArrayVertex.Length; V++)
             {
-                DotProduct = Vector3.Dot(Axis, Polygon.ArrayVertex[i]);
+                DotProduct = Vector3.Dot(Axis, Polygon.ArrayVertex[V]);
                 if (DotProduct < Min)
                 {
                     Min = DotProduct;

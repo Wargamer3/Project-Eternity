@@ -42,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }*/
         }
 
-        public override void ActivateFromMenu(CharacterAction ActionToExecute)
+        public override void ActivateFromMenu(CharacterCapability ActionToExecute)
         {
             //Pretend TargetType would launch this menu
             Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelAttackFreeCam(Params, ActionToExecute));
@@ -51,12 +51,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void ActivateAutomatedAction()
         {
-            Params.Owner.ListAutomatedAction.Add(new AutomatedActionEat(Params));
+            Params.Owner.ListCurrentAIObjectiveStep.Add(new AutomatedActionEat(Params));
         }
 
         public override ActionEffect LoadCopy(BinaryReader BR)
         {
-            return new AttackActionEffect(BR);
+            return new EatActionEffect(BR);
         }
     }
 
@@ -105,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            return new AutomatedActionAttack(Params);
+            return new AutomatedActionEat(Params);
         }
 
         public override void Draw(CustomSpriteBatch g)

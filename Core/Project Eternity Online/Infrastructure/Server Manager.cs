@@ -117,7 +117,10 @@ namespace ProjectEternity.Core.Online
                 MastersListener = new TcpListener(ListeningEndPointMaster);
                 MastersListener.Start();
 
-                Task.Run(() => { Update(); });
+                Task.Run(() =>
+                {
+                    Update();
+                });
             }
             catch (Exception)
             {

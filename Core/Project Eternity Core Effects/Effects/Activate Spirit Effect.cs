@@ -66,8 +66,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public string Value
         {
-            get { return _ActivateSpiritValue; }
-            set { _ActivateSpiritValue = value; }
+            get
+            {
+                return _ActivateSpiritValue;
+            }
+
+            set
+            {
+                _ActivateSpiritValue = value;
+            }
         }
 
         #endregion

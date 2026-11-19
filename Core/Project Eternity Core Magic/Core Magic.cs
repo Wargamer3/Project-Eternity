@@ -26,9 +26,7 @@ namespace ProjectEternity.Core.Magic
         public MagicCoreOffset(MagicUserParams Params, Projectile2DParams AttackParams, float OffsetX, float OffsetY)
             : base("Offset Core", 0, 0, 40, Params, AttackParams)
         {
-            SetAttributes(
-                  new MagicElementAttributeSlider("Offset X", OffsetX, -100d, 100d, (X) => this.OffsetX = (float)X),
-                  new MagicElementAttributeSlider("Offset Y", OffsetY, -100d, 100d, (Y) => this.OffsetY = (float)Y));
+            SetAttributes(new MagicElementAttributeSlider("Offset X", OffsetX, -100d, 100d, (X) => this.OffsetX = (float)X), new MagicElementAttributeSlider("Offset Y", OffsetY, -100d, 100d, (Y) => this.OffsetY = (float)Y));
 
             this.OffsetX = OffsetX;
             this.OffsetY = OffsetY;

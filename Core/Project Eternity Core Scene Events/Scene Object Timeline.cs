@@ -67,20 +67,18 @@ namespace ProjectEternity.Core.Scene
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             SceneObjectTimeline NewDamageTimeline = new SceneObjectTimeline(SceneObject);
             NewDamageTimeline.Position = new Vector2(535, 170);
             NewDamageTimeline.SpawnFrame = KeyFrame;
             NewDamageTimeline.DeathFrame = KeyFrame + 10;
             NewDamageTimeline.IsUsed = true;//Disable the spawner as we spawn the Timeline manually.
-            NewDamageTimeline.Add(KeyFrame,
-                                    new VisibleAnimationObjectKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y),
-                                                                        true, -1));
+            NewDamageTimeline.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y), true, -1));
 
-            ReturnValue.Add(NewDamageTimeline);
+            ListReturnValue.Add(NewDamageTimeline);
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
@@ -91,6 +89,7 @@ namespace ProjectEternity.Core.Scene
                 UpdateAnimationSprite(KeyFrame);
             }
 
+
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -99,7 +98,10 @@ namespace ProjectEternity.Core.Scene
                 ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
                 OnNewKeyFrameAnimationSprite(ActiveKeyFrame);
@@ -112,7 +114,9 @@ namespace ProjectEternity.Core.Scene
                         OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -129,11 +133,23 @@ namespace ProjectEternity.Core.Scene
 
         [CategoryAttribute("Ranged Attack Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return 32; } }
+        public override int Width
+        {
+            get
+            {
+                return 32;
+            }
+        }
 
         [CategoryAttribute("Ranged Attack Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return 32; } }
+        public override int Height
+        {
+            get
+            {
+                return 32;
+            }
+        }
 
         public override int SpawnFrame
         {

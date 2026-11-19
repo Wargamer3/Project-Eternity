@@ -37,8 +37,8 @@ namespace ProjectEternity.Core.Attacks
         public GroundCollisions GroundCollision;
         public byte BounceLimit;
 
-        public PERAttackAttributes(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public PERAttackAttributes(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             ProjectileSpeed = BR.ReadSingle();
             AffectedByGravity = BR.ReadBoolean();

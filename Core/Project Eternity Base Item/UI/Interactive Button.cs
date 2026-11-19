@@ -17,20 +17,43 @@ namespace ProjectEternity.Core.Item
         private readonly Rectangle ButtonCollsionBox;
         public bool CanBeChecked;
 
-        public bool IsIdle { get { return Button.GetFrame() == 0; } }
-        public bool IsDisabled { get { return Button.GetFrame() == 1; } }
-        public bool IsHover { get { return Button.GetFrame() == 2; } }
-        public bool IsChecked { get { return Button.GetFrame() == 3; } }
+        public bool IsIdle
+        {
+            get
+            {
+                return Button.GetFrame() == 0;
+            }
+        }
+        public bool IsDisabled
+        {
+            get
+            {
+                return Button.GetFrame() == 1;
+            }
+        }
+        public bool IsHover
+        {
+            get
+            {
+                return Button.GetFrame() == 2;
+            }
+        }
+        public bool IsChecked
+        {
+            get
+            {
+                return Button.GetFrame() == 3;
+            }
+        }
 
-        public InteractiveButton(Microsoft.Xna.Framework.Content.ContentManager Content, string ButtonPath, Vector2 AnimationPosition,
-            OnOver OnOverDelegate, OnClick OnClickDelegate)
+        public InteractiveButton(Microsoft.Xna.Framework.Content.ContentManager Content, string ButtonPath, Vector2 AnimationPosition, OnOver OnOverDelegate, OnClick OnClickDelegate)
             : this(Content, ButtonPath, AnimationPosition, 4, OnOverDelegate, OnClickDelegate)
         {
 
         }
 
-        public InteractiveButton(Microsoft.Xna.Framework.Content.ContentManager Content, string ButtonPath, Vector2 AnimationPosition, int ImagesPerLine,
-            OnOver OnOverDelegate, OnClick OnClickDelegate)
+        public InteractiveButton(Microsoft.Xna.Framework.Content.ContentManager Content, string ButtonPath, Vector2 AnimationPosition, int ImagesPerLine, OnOver OnOverDelegate,
+            OnClick OnClickDelegate)
         {
             this.OnOverDelegate = OnOverDelegate;
             this.OnClickDelegate = OnClickDelegate;
@@ -41,8 +64,7 @@ namespace ProjectEternity.Core.Item
             ButtonCollsionBox = Button.GetCollisionBox();
         }
 
-        public InteractiveButton(Microsoft.Xna.Framework.Content.ContentManager Content, string ButtonPath, Vector2 ButtonPosition,
-            string IconPath, Vector2 IconOffset, int IconImagesPerLine,
+        public InteractiveButton(Microsoft.Xna.Framework.Content.ContentManager Content, string ButtonPath, Vector2 ButtonPosition, string IconPath, Vector2 IconOffset, int IconImagesPerLine,
             OnOver OnOverDelegate, OnClick OnClickDelegate)
         {
             this.OnOverDelegate = OnOverDelegate;
@@ -152,7 +174,9 @@ namespace ProjectEternity.Core.Item
         {
             Button.Draw(g);
             if (Icon != null)
+            {
                 Icon.Draw(g);
+            }
         }
     }
 }

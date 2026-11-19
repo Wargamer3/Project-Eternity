@@ -7,7 +7,7 @@ namespace ProjectEternity.Core.Online
 {
     public unsafe class OnlineConfiguration
     {
-        public Dictionary<string, OnlineScript> DicOnlineScripts = new Dictionary<string, OnlineScript>();
+        public Dictionary<string, OnlineScript> DicOnlineScripts;
 
         private List<IOnlineConnection> ListPlayerClient;
         private IOnlineConnection Host;
@@ -15,10 +15,17 @@ namespace ProjectEternity.Core.Online
         private bool CanListen;
         private readonly OnlineWriter WriteBuffer;
 
-        public bool IsHost { get { return Host == null; } }
+        public bool IsHost
+        {
+            get
+            {
+                return Host == null;
+            }
+        }
 
         public OnlineConfiguration()
         {
+            DicOnlineScripts = new Dictionary<string, OnlineScript>();
             ListPlayerClient = new List<IOnlineConnection>();
             Host = null;
         }
@@ -105,7 +112,7 @@ namespace ProjectEternity.Core.Online
 
             return UserClient.Connected;
         }
-        
+
         public void Update()
         {
             CheckForNewClient();
@@ -131,7 +138,10 @@ namespace ProjectEternity.Core.Online
             foreach (IOnlineConnection OnlinePlayer in ListPlayerClient)
             {
                 if (OnlinePlayer == Sender)
+                {
                     continue;
+                }
+
 
                 OnlinePlayer.SendWriteBuffer();
             }

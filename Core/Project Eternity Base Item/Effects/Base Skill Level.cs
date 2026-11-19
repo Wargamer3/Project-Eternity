@@ -40,8 +40,8 @@ namespace ProjectEternity.Core.Item
             Price = Clone.Price;
         }
 
-        public BaseSkillLevel(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public BaseSkillLevel(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             ActivationsCount = BR.ReadInt32();
             Price = BR.ReadInt32();
@@ -70,8 +70,15 @@ namespace ProjectEternity.Core.Item
         DescriptionAttribute(".")]
         public int ActivationsCount
         {
-            get { return _ActivationsCount; }
-            set { _ActivationsCount = value; }
+            get
+            {
+                return _ActivationsCount;
+            }
+
+            set
+            {
+                _ActivationsCount = value;
+            }
         }
     }
 }

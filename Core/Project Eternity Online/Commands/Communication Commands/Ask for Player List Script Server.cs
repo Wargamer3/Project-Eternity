@@ -27,8 +27,8 @@ namespace ProjectEternity.Core.Online
 
         protected internal override void Execute(IOnlineConnection Sender)
         {
-            Dictionary<string, byte[]> ListPlayerName = OnlineServer.GetPlayerNames();
-            Sender.Send(new PlayerListScriptServer(ListPlayerName));
+            Dictionary<string, byte[]> DicListPlayerName = OnlineServer.GetPlayerNames();
+            Sender.Send(new PlayerListScriptServer(DicListPlayerName));
         }
 
         protected internal override void Read(OnlineReader Sender)

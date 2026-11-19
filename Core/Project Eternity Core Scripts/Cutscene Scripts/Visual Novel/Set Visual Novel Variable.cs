@@ -33,14 +33,20 @@ namespace ProjectEternity.Core.Scripts
                         if (scriptUnit != null)
                         {
                             if (scriptUnit.ActiveVisualNovel.DicMapVariables.ContainsKey(_VariableName))
+                            {
                                 scriptUnit.ActiveVisualNovel.DicMapVariables[_VariableName] = _VariableValue;
+                            }
                             else
+                            {
                                 scriptUnit.ActiveVisualNovel.DicMapVariables.Add(_VariableName, _VariableValue);
+                            }
+
 
                             ExecuteEvent(this, 0);
                             IsEnded = true;
                             break;
                         }
+
                         break;
                 }
             }

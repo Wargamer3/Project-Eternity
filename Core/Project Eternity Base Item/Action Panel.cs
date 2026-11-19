@@ -92,8 +92,11 @@ namespace ProjectEternity.Core.Item
                 }
             }
 
+
             if (CurrentIndex >= 0)
+            {
                 ListActionMenuChoice.Last().ListNextChoice[CurrentIndex] = Panel;
+            }
         }
 
         /// <summary>
@@ -166,13 +169,13 @@ namespace ProjectEternity.Core.Item
             NewActionPanel.DoRead(BR);
 
             int ListActionPanelCount = BR.ReadInt32();
-            ActionPanel[] ListActionPanel = new ActionPanel[ListActionPanelCount];
+            ActionPanel[] ArrayListActionPanel = new ActionPanel[ListActionPanelCount];
             for (int A = 0; A < ListActionPanelCount; ++A)
             {
-                ListActionPanel[A] = Read(BR, DicActionPanel);
+                ArrayListActionPanel[A] = Read(BR, DicActionPanel);
             }
 
-            NewActionPanel.AddChoicesToCurrentPanel(ListActionPanel);
+            NewActionPanel.AddChoicesToCurrentPanel(ArrayListActionPanel);
 
             return NewActionPanel;
 

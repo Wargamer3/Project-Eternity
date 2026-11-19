@@ -87,18 +87,23 @@ namespace ProjectEternity.Core.Online
 
         public void AppendString(string NewEntry)
         {
-            byte[] TextData;
+            byte[] ArrayTextData;
 
             if (string.IsNullOrEmpty(NewEntry))
-                TextData = new byte[0];
+            {
+                ArrayTextData = new byte[0];
+            }
             else
-                TextData = System.Text.Encoding.Unicode.GetBytes(NewEntry); //UTF-16 encoding
+            {
+                ArrayTextData = System.Text.Encoding.Unicode.GetBytes(NewEntry); //UTF-16 encoding
+            }
 
-            AppendInt32(TextData.Length);
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + TextData.Length];
+
+            AppendInt32(ArrayTextData.Length);
+            byte[] ArrayAllData = new byte[WriteBuffer.Length + ArrayTextData.Length];
 
             Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-            Buffer.BlockCopy(TextData, 0, ArrayAllData, WriteBuffer.Length, TextData.Length);
+            Buffer.BlockCopy(ArrayTextData, 0, ArrayAllData, WriteBuffer.Length, ArrayTextData.Length);
 
             WriteBuffer = ArrayAllData;
         }
@@ -114,7 +119,10 @@ namespace ProjectEternity.Core.Online
             ArrayData[3] = DataPointer[3];
 
             if (BitConverter.IsLittleEndian)
+            {
                 Array.Reverse(ArrayData);
+            }
+
 
             Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
             ArrayAllData[WriteBuffer.Length] = ArrayData[0];
@@ -140,7 +148,10 @@ namespace ProjectEternity.Core.Online
             ArrayData[7] = DataPointer[7];
 
             if (BitConverter.IsLittleEndian)
+            {
                 Array.Reverse(ArrayData);
+            }
+
 
             Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
             ArrayAllData[WriteBuffer.Length] = ArrayData[0];

@@ -39,20 +39,21 @@ namespace ProjectEternity.Core.Scene
             BinaryReader BR = new BinaryReader(FS);
 
             MaxSceneEvent = BR.ReadInt32();
-            var DicScene = LoadAllSceneEvents();
+            Dictionary<string, SceneEvent> DicScene = LoadAllSceneEvents();
 
-            for (int i = 0; i < MaxSceneEvent; ++i)
+            for (int S = 0; S < MaxSceneEvent; ++S)
             {
                 int SceneEventCount = BR.ReadInt32();
 
-                DicSceneEventByFrame.Add(i, new List<SceneEvent>(SceneEventCount));
-                for (int j = 0; j < SceneEventCount; ++j)
+                DicSceneEventByFrame.Add(S, new List<SceneEvent>(SceneEventCount));
+                for (int J = 0; J < SceneEventCount; ++J)
                 {
-                    var NewSceneEvent = DicScene[BR.ReadString()].Copy();
+                    SceneEvent NewSceneEvent = DicScene[BR.ReadString()].Copy();
                     NewSceneEvent.Load(BR);
-                    DicSceneEventByFrame[i].Add(NewSceneEvent);
+                    DicSceneEventByFrame[S].Add(NewSceneEvent);
                 }
             }
+
 
             FS.Close();
             BR.Close();
@@ -65,13 +66,13 @@ namespace ProjectEternity.Core.Scene
 
             BW.Write(MaxSceneEvent);
 
-            for (int i = 0; i < MaxSceneEvent; ++i)
+            for (int S = 0; S < MaxSceneEvent; ++S)
             {
-                BW.Write(DicSceneEventByFrame[i].Count);
-                for (int j = 0; j < DicSceneEventByFrame[j].Count; ++j)
+                BW.Write(DicSceneEventByFrame[S].Count);
+                for (int J = 0; J < DicSceneEventByFrame[J].Count; ++J)
                 {
-                    BW.Write(DicSceneEventByFrame[i][j].SceneEventType);
-                    DicSceneEventByFrame[i][j].Save(BW);
+                    BW.Write(DicSceneEventByFrame[S][J].SceneEventType);
+                    DicSceneEventByFrame[S][J].Save(BW);
                 }
             }
 
@@ -83,17 +84,17 @@ namespace ProjectEternity.Core.Scene
         {
             Dictionary<string, SceneEvent> DicSceneEventByType = new Dictionary<string, SceneEvent>();
 
-            string[] Files = Directory.GetFiles("Timelines", "*.dll");
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Timelines", "*.dll");
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
                 }
-                List<SceneEvent> Scenes = ReflectionHelper.GetObjectsFromBaseTypes<SceneEvent>(TypeOfTimeline, ActiveAssembly.GetTypes());
+                List<SceneEvent> ListScenes = ReflectionHelper.GetObjectsFromBaseTypes<SceneEvent>(TypeOfTimeline, ActiveAssembly.GetTypes());
 
-                foreach (SceneEvent Instance in Scenes)
+                foreach (SceneEvent Instance in ListScenes)
                 {
                     DicSceneEventByType.Add(Instance.SceneEventType, Instance);
                 }
@@ -108,17 +109,17 @@ namespace ProjectEternity.Core.Scene
 
             Type TypeOfScene = typeof(SceneEvent);
 
-            string[] Files = Directory.GetFiles("Scenes", "*.dll");
-            for (int F = 0; F < Files.Length; F++)
+            string[] ArrayFiles = Directory.GetFiles("Scenes", "*.dll");
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (ActiveAssembly == null)
                 {
                     continue;
                 }
-                List<SceneEvent> Scenes = ReflectionHelper.GetObjectsFromBaseTypes<SceneEvent>(TypeOfScene, ActiveAssembly.GetTypes());
+                List<SceneEvent> ListScenes = ReflectionHelper.GetObjectsFromBaseTypes<SceneEvent>(TypeOfScene, ActiveAssembly.GetTypes());
 
-                foreach (SceneEvent Instance in Scenes)
+                foreach (SceneEvent Instance in ListScenes)
                 {
                     DicSceneEventByType.Add(Instance.SceneEventType, Instance);
                 }

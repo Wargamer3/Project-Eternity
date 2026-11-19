@@ -13,13 +13,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public Rectangle MultipleSelectionRectangle;
         public Point MultipleSelectionOrigin;
 
-        private TimeSpan TotalGameTime = new TimeSpan();
+        private TimeSpan TotalGameTime;
         public const int Width = 640;
         public const int Height = 480;
 
         public AnimationClassEditor(string AnimationPath)
             : base(AnimationPath)
         {
+            TotalGameTime = new TimeSpan();
             ActiveKeyFrame = 0;
             ListTimelineEvent = new List<Timeline>();
             ListSelectedObjects = new List<Timeline>();
@@ -28,7 +29,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public override void Load()
         {
             foreach (KeyValuePair<string, Timeline> Timeline in LoadAllTimelines())
+            {
                 DicTimeline.Add(Timeline.Key, Timeline.Value);
+            }
+
 
             base.Load();
 
@@ -44,7 +48,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override AnimationClass Copy()
         {
-            return new AnimationClassEditor(AnimationPath);
+            AnimationClassEditor Copy = new AnimationClassEditor(AnimationPath) { Content = Content };
+            Copy.UpdateFrom(this);
+            foreach (KeyValuePair<string, Timeline> Entry in DicTimeline)
+            {
+                Copy.DicTimeline.Add(Entry.Key, Entry.Value);
+            }
+
+            return Copy;
         }
 
         public void Update(int Interval)
@@ -62,10 +73,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public void AddLayer(AnimationLayer NewLayer)
         {
-            NewLayer.renderTarget = new RenderTarget2D(
-                GraphicsDevice,
-                GraphicsDevice.PresentationParameters.BackBufferWidth,
-                GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            NewLayer.renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
 
             ListAnimationLayer.Add(NewLayer);
         }
@@ -82,6 +90,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     continue;
                 }
 
+
                 int ObjectMinX;
                 int ObjectMinY;
                 int ObjectMaxX;
@@ -93,16 +102,29 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     continue;
                 }
 
+
                 if (ObjectMinX < MinX)
+                {
                     MinX = ObjectMinX;
+                }
+
                 if (ObjectMaxX > MaxX)
+                {
                     MaxX = ObjectMaxX;
+                }
+
 
                 if (ObjectMinY < MinY)
+                {
                     MinY = ObjectMinY;
+                }
+
                 if (ObjectMaxY > MaxY)
+                {
                     MaxY = ObjectMaxY;
+                }
             }
+
 
             MultipleSelectionRectangle.X = MinX;
             MultipleSelectionRectangle.Y = MinY;
@@ -119,7 +141,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             GraphicsDevice.Clear(Color.White);
 
             if (ActiveAnimationBackground != null)
+            {
                 ActiveAnimationBackground.Draw(g, ScreenWidth, ScreenHeight);
+            }
+
 
             g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise);
 
@@ -144,9 +169,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
+
                 if (IsInEditMode || ActiveLayer.ListPolygonCutter.Count <= 0)
+                {
                     g.Draw(ActiveLayer.renderTarget, Vector2.Zero, null, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.1f);
+                }
             }
+
 
             g.End();
 
@@ -181,14 +210,21 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public void DrawLayer(CustomSpriteBatch g, AnimationLayer ActiveLayer, bool IsInEditMode, bool ShowBorderBoxes, bool ShowNextPositions, AnimationLayer Parent, bool DrawChild = true)
         {
             if (!ActiveLayer.IsVisible)
+            {
                 return;
+            }
+
 
             if (DrawChild)
             {
                 if (ActiveLayer.LayerBlendState == AnimationLayer.LayerBlendStates.Add)
+                {
                     g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+                }
                 else if (ActiveLayer.LayerBlendState == AnimationLayer.LayerBlendStates.Substract)
+                {
                     g.Begin(SpriteSortMode.BackToFront, AnimationClass.NegativeBlendState);
+                }
                 else
                 {
                     GraphicsDevice.Clear(ClearOptions.Stencil, Color.Black, 0, 0);
@@ -204,6 +240,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (ActiveLayer.LayerBlendState != AnimationLayer.LayerBlendStates.Merge)
             {
                 for (int A = 0; A < ActiveLayer.ListVisibleObject.Count; A++)
@@ -212,25 +249,32 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             for (int M = 0; M < ActiveLayer.ListActiveMarker.Count; M++)
             {
                 if (ActiveLayer.ListActiveMarker[M].Sprite != null)
                 {
                     SpriteEffects ActiveEffect = SpriteEffects.None;
                     if (ActiveLayer.ListActiveMarker[M].ScaleFactor.X < 0)
+                    {
                         ActiveEffect = SpriteEffects.FlipHorizontally;
-                    if (ActiveLayer.ListActiveMarker[M].ScaleFactor.Y < 0)
-                        ActiveEffect |= SpriteEffects.FlipVertically;
+                    }
 
-                    g.Draw(ActiveLayer.ListActiveMarker[M].Sprite, new Vector2(ActiveLayer.ListActiveMarker[M].Position.X, ActiveLayer.ListActiveMarker[M].Position.Y),
-                        null, Color.White, ActiveLayer.ListActiveMarker[M].Angle,
-                        new Vector2(ActiveLayer.ListActiveMarker[M].Sprite.Width / 2, ActiveLayer.ListActiveMarker[M].Sprite.Height / 2),
-                        new Vector2(Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.X), Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.Y)),
-                        ActiveEffect, ActiveLayer.ListActiveMarker[M].DrawingDepth);
+                    if (ActiveLayer.ListActiveMarker[M].ScaleFactor.Y < 0)
+                    {
+                        ActiveEffect |= SpriteEffects.FlipVertically;
+                    }
+
+
+                    g.Draw(ActiveLayer.ListActiveMarker[M].Sprite, new Vector2(ActiveLayer.ListActiveMarker[M].Position.X, ActiveLayer.ListActiveMarker[M].Position.Y), null, Color.White, ActiveLayer.ListActiveMarker[M].Angle, new Vector2(ActiveLayer.ListActiveMarker[M].Sprite.Width / 2,
+                        ActiveLayer.ListActiveMarker[M].Sprite.Height / 2), new Vector2(Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.X), Math.Abs(ActiveLayer.ListActiveMarker[M].ScaleFactor.Y)), ActiveEffect, ActiveLayer.ListActiveMarker[M].DrawingDepth);
                 }
             }
 
+
             g.End();
+
+            DrawSceneTimelines(g, ActiveLayer, IsInEditMode, g.Scale);
 
             if (DrawChild)
             {
@@ -240,10 +284,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
 
-            #region Edit Mode
-
+        #region Edit Mode
             if (IsInEditMode)
             {
                 for (int A = 0; A < ActiveLayer.ListVisibleObject.Count; A++)
@@ -260,15 +304,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ActiveLayer.ListVisibleObject[A].DrawExtra(g, sprPixel);
                     }
 
-                    #region Draw next positions
 
+        #region Draw next positions
                     if (ShowNextPositions)
                     {
                         ActiveLayer.ListVisibleObject[A].DrawNextPositions(g, sprPixel, DrawColor);
                     }
 
-                    #endregion
 
+        #endregion
                     if (ShowBorderBoxes)
                     {
                         g.Draw(sprPixel, new Rectangle(MinX, MinY, VisibleObjectWidth, 1), null, DrawColor, 0, Vector2.Zero, SpriteEffects.None, 0);
@@ -277,11 +321,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         g.Draw(sprPixel, new Rectangle(MaxX, MinY, 1, VisibleObjectHeight), null, DrawColor, 0, Vector2.Zero, SpriteEffects.None, 0);
                     }
 
+
                     if (ListSelectedObjects.Contains(ActiveLayer.ListVisibleObject[A]) && MultipleSelectionRectangle.Width > 0)
                     {
                         g.Draw(sprPixel, new Rectangle((int)(ActiveLayer.ListVisibleObject[A].Position.X - 2) + 1, (int)(ActiveLayer.ListVisibleObject[A].Position.Y - 2) + 1, 3, 3), null, Color.White, 0, Vector2.Zero, SpriteEffects.None, 0);
                     }
                 }
+
 
                 for (int M = 0; M < ActiveLayer.ListActiveMarker.Count; M++)
                 {
@@ -290,13 +336,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
                     Color DrawColor = Color.Black;
                     if (ListSelectedObjects.Contains(ActiveLayer.ListActiveMarker[M]))
+                    {
                         DrawColor = Color.Red;
+                    }
+
 
                     //Draw next positions
                     if (ShowNextPositions)
                     {
                         ActiveLayer.ListActiveMarker[M].DrawNextPositionForMakers(g, sprPixel);
                     }
+
 
                     if (ShowBorderBoxes)
                     {
@@ -306,11 +356,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         g.Draw(sprPixel, new Rectangle(MinX + ActiveLayer.ListActiveMarker[M].Width, MinY, 1, ActiveLayer.ListActiveMarker[M].Height), null, DrawColor, 0, Vector2.Zero, SpriteEffects.None, 0);
                     }
 
+
                     if (ListSelectedObjects.Contains(ActiveLayer.ListActiveMarker[M]) && MultipleSelectionRectangle.Width > 0)
                     {
                         g.Draw(sprPixel, new Rectangle((int)(ActiveLayer.ListActiveMarker[M].Position.X - 2) + 1, (int)(ActiveLayer.ListActiveMarker[M].Position.Y - 2) + 1, 3, 3), null, Color.White, 0, Vector2.Zero, SpriteEffects.None, 0);
                     }
                 }
+
 
                 for (int P = 0; P < ActiveLayer.ListPolygonCutter.Count; P++)
                 {
@@ -321,8 +373,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
-            #endregion
 
+        #endregion
             g.End();
         }
     }

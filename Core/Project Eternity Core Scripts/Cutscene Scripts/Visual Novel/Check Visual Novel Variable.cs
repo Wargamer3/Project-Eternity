@@ -41,14 +41,20 @@ namespace ProjectEternity.Core.Scripts
                             {
                                 bool ConditionIsTrue = Operators.CompareValue(LogicOperator, Value, _VariableValue);
                                 if (ConditionIsTrue)
+                                {
                                     ExecuteEvent(this, 0);
+                                }
                                 else
+                                {
                                     ExecuteEvent(this, 1);
+                                }
                             }
+
 
                             IsEnded = true;
                             break;
                         }
+
                         break;
                 }
             }
@@ -106,8 +112,15 @@ namespace ProjectEternity.Core.Scripts
             DescriptionAttribute(".")]
             public Operators.LogicOperators LogicOperator
             {
-                get { return _LogicOperator; }
-                set { _LogicOperator = value; }
+                get
+                {
+                    return _LogicOperator;
+                }
+
+                set
+                {
+                    _LogicOperator = value;
+                }
             }
 
             [CategoryAttribute("Visual Novel"),

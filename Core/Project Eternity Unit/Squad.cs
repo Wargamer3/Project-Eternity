@@ -16,13 +16,37 @@ namespace ProjectEternity.Core.Units
     public class Squad : UnitMapComponent
     {
         private Unit[] ArrayUnit;
-        public Unit CurrentLeader { get { return ListUnitIndex.Count > 0 && ListUnitIndex[0] >= 0 ? ArrayUnit[ListUnitIndex[0]] : null; } }
+        public Unit CurrentLeader
+        {
+            get
+            {
+                return ListUnitIndex.Count > 0 && ListUnitIndex[0] >= 0 ? ArrayUnit[ListUnitIndex[0]] : null;
+            }
+        }
 
-        private Unit CurrentWingmanA { get { return ListUnitIndex.Count > 1 && ListUnitIndex[1] >= 0 ? ArrayUnit[ListUnitIndex[1]] : null; } }
+        private Unit CurrentWingmanA
+        {
+            get
+            {
+                return ListUnitIndex.Count > 1 && ListUnitIndex[1] >= 0 ? ArrayUnit[ListUnitIndex[1]] : null;
+            }
+        }
 
-        private Unit CurrentWingmanB { get { return ListUnitIndex.Count > 2 && ListUnitIndex[2] >= 0 ? ArrayUnit[ListUnitIndex[2]] : null; } }
+        private Unit CurrentWingmanB
+        {
+            get
+            {
+                return ListUnitIndex.Count > 2 && ListUnitIndex[2] >= 0 ? ArrayUnit[ListUnitIndex[2]] : null;
+            }
+        }
 
-        private Unit CurrentWingmanC { get { return ListUnitIndex.Count > 3 && ListUnitIndex[3] >= 0 ? ArrayUnit[ListUnitIndex[3]] : null; } }
+        private Unit CurrentWingmanC
+        {
+            get
+            {
+                return ListUnitIndex.Count > 3 && ListUnitIndex[3] >= 0 ? ArrayUnit[ListUnitIndex[3]] : null;
+            }
+        }
 
         private List<int> ListUnitIndex;
 
@@ -39,10 +63,34 @@ namespace ProjectEternity.Core.Units
 
         private Matrix WorldPositionMatrix;
 
-        public override int Width { get { return CurrentLeader.SpriteMap.Width; } }
-        public override int Height { get { return CurrentLeader.SpriteMap.Height; } }
-        public override bool[,] ArrayMapSize { get { return CurrentLeader.UnitStat.ArrayMapSize; } }
-        public override bool IsActive { get { return (CurrentLeader != null || IsEventSquad) && !IsDead; } }
+        public override int Width
+        {
+            get
+            {
+                return CurrentLeader.SpriteMap.Width;
+            }
+        }
+        public override int Height
+        {
+            get
+            {
+                return CurrentLeader.SpriteMap.Height;
+            }
+        }
+        public override bool[, ] ArrayMapSize
+        {
+            get
+            {
+                return CurrentLeader.UnitStat.ArrayMapSize;
+            }
+        }
+        public override bool IsActive
+        {
+            get
+            {
+                return (CurrentLeader != null || IsEventSquad) && !IsDead;
+            }
+        }
 
         /// <summary>
         /// Returns CurrentLeader(0), CurrentWingmanA(1) or CurrentWingmanB(2) depending of the index.
@@ -70,7 +118,10 @@ namespace ProjectEternity.Core.Units
 
                     default:
                         if (i < 0 || i >= ListUnitIndex.Count)
+                        {
                             return null;
+                        }
+
                         return ArrayUnit[ListUnitIndex[i]];
                 }
             }
@@ -90,11 +141,20 @@ namespace ProjectEternity.Core.Units
             {
                 int ActiveUnit = 0;
                 if (ArrayUnit[0].HP > 0)
+                {
                     ++ActiveUnit;
+                }
+
                 if (ArrayUnit.Length >= 2 && ArrayUnit[1].HP > 0)
+                {
                     ++ActiveUnit;
+                }
+
                 if (ArrayUnit.Length >= 3 && ArrayUnit[2].HP > 0)
+                {
                     ++ActiveUnit;
+                }
+
 
                 return ActiveUnit;
             }
@@ -167,11 +227,18 @@ namespace ProjectEternity.Core.Units
                     ArrayUnit[U].ArrayCharacterActive[C].SP = ArrayUnit[U].ArrayCharacterActive[C].MaxSP;
                 }
 
+
                 //Load the Battle Themes.
                 for (int C = ArrayUnit[U].ArrayCharacterActive.Length - 1; C >= 0; --C)
+                {
                     if (!string.IsNullOrEmpty(ArrayUnit[U].ArrayCharacterActive[C].BattleThemeName))
+                    {
                         if (!Character.DicBattleTheme.ContainsKey(ArrayUnit[U].ArrayCharacterActive[C].BattleThemeName))
+                        {
                             Character.DicBattleTheme.Add(ArrayUnit[U].ArrayCharacterActive[C].BattleThemeName, new FMOD.FMODSound(GameScreens.GameScreen.FMODSystem, "Content/Assets/BGM/" + ArrayUnit[U].ArrayCharacterActive[C].BattleThemeName));
+                        }
+                    }
+                }
             }
         }
 
@@ -181,10 +248,7 @@ namespace ProjectEternity.Core.Units
 
             if (ItemHeld != null)
             {
-                ItemHeld.Item3D.SetPosition(
-                    Position.X,
-                    (Position.Z + 1f),
-                    (Position.Y - 0.5f));
+                ItemHeld.Item3D.SetPosition(Position.X, (Position.Z + 1f), (Position.Y - 0.5f));
             }
 
             if (CurrentLeader.Unit3DModel == null)
@@ -236,11 +300,19 @@ namespace ProjectEternity.Core.Units
         public override void DrawExtraOnMap(CustomSpriteBatch g, Vector3 Position, Color UnitColor)
         {
             if (CurrentWingmanA != null)
+            {
                 g.Draw(CurrentWingmanA.SpriteMap, new Rectangle((int)Position.X, (int)Position.Y, CurrentWingmanA.SpriteMap.Width / 2, CurrentWingmanA.SpriteMap.Height / 2), Color.White);
+            }
+
             if (CurrentWingmanB != null)
+            {
                 g.Draw(CurrentWingmanB.SpriteMap, new Rectangle((int)Position.X + CurrentLeader.SpriteMap.Width / 2, (int)Position.Y, CurrentWingmanB.SpriteMap.Width / 2, CurrentWingmanB.SpriteMap.Height / 2), Color.White);
+            }
+
             if (CurrentWingmanC != null)
+            {
                 g.Draw(CurrentWingmanC.SpriteMap, new Rectangle((int)Position.X, (int)Position.Y + CurrentLeader.SpriteMap.Width / 2, CurrentWingmanB.SpriteMap.Height / 2, CurrentWingmanB.SpriteMap.Height / 2), Color.White);
+            }
         }
 
         public override void DrawOverlayOnMap(CustomSpriteBatch g, Vector3 Position)
@@ -261,15 +333,15 @@ namespace ProjectEternity.Core.Units
 
         public override void OnMenuSelect(ActionPanel PanelOwner, int ActivePlayerIndex, ActionPanelHolder ListActionMenuChoice)
         {
-            List<ActionPanel> DicActionPanel = new List<ActionPanel>();
+            List<ActionPanel> ListDicActionPanel = new List<ActionPanel>();
 
             for (int U = UnitsAliveInSquad - 1; U >= 0; --U)
             {
                 foreach (ActionPanel OptionalPanel in ArrayUnit[U].OnMenuSelect(ActivePlayerIndex, this, ListActionMenuChoice))
                 {
-                    if (OptionalPanel != null && !DicActionPanel.Contains(OptionalPanel))
+                    if (OptionalPanel != null && !ListDicActionPanel.Contains(OptionalPanel))
                     {
-                        DicActionPanel.Add(OptionalPanel);
+                        ListDicActionPanel.Add(OptionalPanel);
                         PanelOwner.AddChoiceToCurrentPanel(OptionalPanel);
                     }
                 }
@@ -302,8 +374,8 @@ namespace ProjectEternity.Core.Units
             }
         }
 
-        public void ReloadSkills(Dictionary<string, Unit> DicUnitType, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-             Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public void ReloadSkills(Dictionary<string, Unit> DicUnitType, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             for (int U = 0; U < ArrayUnit.Length; ++U)
             {
@@ -314,9 +386,13 @@ namespace ProjectEternity.Core.Units
         public Unit At(int Index)
         {
             if (Index < ArrayUnit.Length)
+            {
                 return ArrayUnit[Index];
+            }
             else
+            {
                 return null;
+            }
         }
 
         public int IndexOf(Unit ActiveUnit)
@@ -324,8 +400,11 @@ namespace ProjectEternity.Core.Units
             for (int U = ArrayUnit.Length - 1; U >= 0; --U)
             {
                 if (ArrayUnit[U] == ActiveUnit)
+                {
                     return U;
+                }
             }
+
             return -1;
         }
 
@@ -336,13 +415,17 @@ namespace ProjectEternity.Core.Units
         public void SetWingmanA(int WingmanAIndex)
         {
             if (WingmanAIndex >= 0 || WingmanAIndex < ArrayUnit.Length)
+            {
                 ListUnitIndex[1] = WingmanAIndex;
+            }
         }
 
         public void SetWingmanB(int WingmanBIndex)
         {
             if (WingmanBIndex >= 0 || WingmanBIndex < ArrayUnit.Length)
+            {
                 ListUnitIndex[2] = WingmanBIndex;
+            }
         }
 
         public void SetNewLeader(Unit NewLeader)
@@ -360,9 +443,9 @@ namespace ProjectEternity.Core.Units
             ArrayUnit[2] = NewLeader;
         }
 
-        public static Squad LoadSquadWithProgression(BinaryReader BR, List<Character> ListTeamCharacter, ContentManager Content, Dictionary<string, Unit> DicUnitType,
-            Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public static Squad LoadSquadWithProgression(BinaryReader BR, List<Character> ListTeamCharacter, ContentManager Content, Dictionary<string, Unit> DicUnitType, Dictionary<string,
+            BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string,
+            ManualSkillTarget> DicManualSkillTarget)
         {
             string SquadName = BR.ReadString();
             bool IsNameLocked = BR.ReadBoolean();
@@ -376,10 +459,16 @@ namespace ProjectEternity.Core.Units
             Unit NewWingmanB = null;
 
             if (UnitsInSquad >= 2)
+            {
                 NewWingmanA = Unit.LoadUnitWithProgress(BR, ListTeamCharacter, Content, DicUnitType, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            }
+
 
             if (UnitsInSquad >= 3)
+            {
                 NewWingmanB = Unit.LoadUnitWithProgress(BR, ListTeamCharacter, Content, DicUnitType, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            }
+
 
             Squad NewSquad = new Squad(SquadName, NewLeader, NewWingmanA, NewWingmanB);
             NewSquad.IsNameLocked = IsNameLocked;
@@ -400,7 +489,9 @@ namespace ProjectEternity.Core.Units
 
             BW.Write(UnitsInSquad);
             for (int U = 0; U < ArrayUnit.Length; U++)
+            {
                 ArrayUnit[U].Save(BW);
+            }
         }
 
         public void QuickSave(BinaryWriter BW)
@@ -424,6 +515,7 @@ namespace ProjectEternity.Core.Units
                 BW.Write(SquadAI.Path);
             }
 
+
             BW.Write(ArrayUnit.Length);
             for (int U = 0; U < ArrayUnit.Length; ++U)
             {
@@ -431,10 +523,13 @@ namespace ProjectEternity.Core.Units
                 ArrayUnit[U].QuickSave(BW);
             }
 
+
             //List of Attacked Teams.
             BW.Write(ListAttackedTeam.Count);
             for (int U = 0; U < ListAttackedTeam.Count; ++U)
+            {
                 BW.Write(ListAttackedTeam[U]);
+            }
         }
 
         public override string ToString()

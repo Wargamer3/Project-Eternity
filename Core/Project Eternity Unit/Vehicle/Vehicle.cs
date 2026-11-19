@@ -116,14 +116,8 @@ namespace ProjectEternity.Core.Vehicle
             {
                 if (ActiveSeat.User != null)
                 {
-                    Vector3 UserPositon = new Vector3(Position.X - sprVehicle.Width / 2 + ActiveSeat.SeatOffset.X,
-                        Position.Y, Position.Z - sprVehicle.Height / 2 + ActiveSeat.SeatOffset.Y);
-                    var a = Matrix.CreateTranslation(
-                        new Vector3(
-                            -Position.X,
-                            -Position.Y,
-                            -Position.Z))
-                        * Matrix.CreateRotationY(Yaw) * Matrix.CreateTranslation(Position);
+                    Vector3 UserPositon = new Vector3(Position.X - sprVehicle.Width / 2 + ActiveSeat.SeatOffset.X, Position.Y, Position.Z - sprVehicle.Height / 2 + ActiveSeat.SeatOffset.Y);
+                    Matrix a = Matrix.CreateTranslation(new Vector3(-Position.X, -Position.Y, -Position.Z)) * Matrix.CreateRotationY(Yaw) * Matrix.CreateTranslation(Position);
                     Vector3 UserPos2 = Vector3.Transform(UserPositon, a);
 
                     ActiveSeat.User.SetPosition(new Vector3(UserPos2.X, UserPos2.Y + 8, UserPos2.Z));

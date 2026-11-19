@@ -17,14 +17,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 AnimatedBitmapSpawnerHelper NewSpawner = new AnimatedBitmapSpawnerHelper((string)value);
                 if (NewSpawner.ShowDialog() == DialogResult.OK)
+                {
                     value = NewSpawner.SpawnViewer.Bitmap;
+                }
             }
+
             return value;
         }
     }
@@ -38,8 +40,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 SpriteSheetHelper NewSpawner = (SpriteSheetHelper)value;
@@ -78,8 +79,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
         {
-            IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                provider.GetService(typeof(IWindowsFormsEditorService));
+            IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
             if (svc != null)
             {
                 AnimatedChainSpawnerHelper NewSpawner = new AnimatedChainSpawnerHelper((string)value);

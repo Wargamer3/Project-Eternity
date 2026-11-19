@@ -7,13 +7,19 @@ namespace ProjectEternity.Core.Graphics
     public class BoneTimeline
     {
         public string Name = "";
-        public List<KeyFrame3D> ListKeyFrame = new List<KeyFrame3D>();
+        public List<KeyFrame3D> ListKeyFrame;
 
         private AnimationBone ModelBone = null;
 
         private int CurrentKeyFrameIndex = 0;
         public KeyFrame3D CurrentKeyFrame;
         public KeyFrame3D NextKeyFrame;
+
+        public BoneTimeline()
+        {
+            ListKeyFrame = new List<KeyFrame3D>();
+        }
+
 
         public void AssignBoneFromBaseModel(AnimationBone ModelBone)
         {
@@ -24,15 +30,19 @@ namespace ProjectEternity.Core.Graphics
 
         public void SetPosition(float ElapsedTime)
         {
-            List<KeyFrame3D> keyframes = ListKeyFrame;
-            if (keyframes.Count == 0)
+            List<KeyFrame3D> ListKeyframes = ListKeyFrame;
+            if (ListKeyframes.Count == 0)
+            {
                 return;
+            }
+
 
             while (ElapsedTime >= NextKeyFrame.Time && CurrentKeyFrameIndex < ListKeyFrame.Count - 2)
             {
                 CurrentKeyFrameIndex++;
                 SetKeyframes();
             }
+
 
             Quaternion Rotation;
             Vector3 Translation;
@@ -49,6 +59,7 @@ namespace ProjectEternity.Core.Graphics
                 Rotation = Quaternion.Slerp(CurrentKeyFrame.Rotation, NextKeyFrame.Rotation, Progression);
                 Translation = Vector3.Lerp(CurrentKeyFrame.Translation, NextKeyFrame.Translation, Progression);
             }
+
 
             if (ModelBone != null)
             {
@@ -82,9 +93,13 @@ namespace ProjectEternity.Core.Graphics
             CurrentKeyFrame = ListKeyFrame[CurrentKeyFrameIndex];
 
             if (CurrentKeyFrameIndex == ListKeyFrame.Count - 1)
+            {
                 NextKeyFrame = CurrentKeyFrame;
+            }
             else
+            {
                 NextKeyFrame = ListKeyFrame[CurrentKeyFrameIndex + 1];
+            }
         }
     }
 }

@@ -75,12 +75,18 @@ namespace ProjectEternity.Core.Item
 
         public bool HasMainPanel
         {
-            get { return ListActionPanel.Count > 0; }
+            get
+            {
+                return ListActionPanel.Count > 0;
+            }
         }
 
         public bool HasSubPanels
         {
-            get { return ListActionPanel.Count > 1; }
+            get
+            {
+                return ListActionPanel.Count > 1;
+            }
         }
     }
 }

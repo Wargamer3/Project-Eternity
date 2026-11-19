@@ -131,8 +131,7 @@ namespace ProjectEternity.Core.Online
                 {
                     IOnlineConnection ActivePlayer = ActiveGroup.ListGroupMember[P];
 
-                    if (ListPlayerToRemove.Contains(ActivePlayer)
-                        || (!ActivePlayer.IsConnected() && ActivePlayer.HasLeftServer()))
+                    if (ListPlayerToRemove.Contains(ActivePlayer) || (!ActivePlayer.IsConnected() && ActivePlayer.HasLeftServer()))
                     {
                         string PlayerID = ActiveGroup.ListGroupMember[P].ID;
                         ActiveGroup.RemoveOnlinePlayer(P);
@@ -188,7 +187,10 @@ namespace ProjectEternity.Core.Online
                 this.IP = PublicIP;
                 this.Port = ClientsPort;
 
-                Task.Run(() => { Update(); });
+                Task.Run(() =>
+                {
+                    Update();
+                });
             }
             catch (Exception)
             {
@@ -222,14 +224,14 @@ namespace ProjectEternity.Core.Online
 
         public Dictionary<string, byte[]> GetPlayerNames()
         {
-            Dictionary<string, byte[]> ListPlayerName;
+            Dictionary<string, byte[]> DicListPlayerName;
 
             lock (DicGlobalPlayerInfoByName)
             {
-                ListPlayerName = new Dictionary<string, byte[]>(DicGlobalPlayerInfoByName);
+                DicListPlayerName = new Dictionary<string, byte[]>(DicGlobalPlayerInfoByName);
             }
 
-            return ListPlayerName;
+            return DicListPlayerName;
         }
 
         public void Identify(IOnlineConnection NewClient, byte[] ClientInfo)

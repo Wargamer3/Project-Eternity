@@ -26,9 +26,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
                                                                      aspectRatio,
                                                                      1, 10000);
             TeleportRelative(Position);
-            ArrayAntiGravPropulsor = new AntiGravPropulsor[1];
-            ArrayAntiGravPropulsor[0] = CreateAntiGravPropulsor(g, Projection, 1f, Position);
-            ArrayAntiGravPropulsor[0].Position += new Vector3(0f, 2f, 0f);
+            CreateCornerPropulsors(g, Projection);
         }
 
         public override void Load(ContentManager Content, GraphicsDevice g)

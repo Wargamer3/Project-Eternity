@@ -10,17 +10,17 @@ namespace ProjectEternity.Core.ControlHelper
         public static KeyboardState PlayerState;
         public static KeyboardState PlayerStateLast;
 
-        public static Keys[] MoveLeft = new Keys[] { Keys.Left };
-        public static Keys[] MoveRight = new Keys[] { Keys.Right };
-        public static Keys[] MoveUp = new Keys[] { Keys.Up };
-        public static Keys[] MoveDown = new Keys[] { Keys.Down };
-        public static Keys[] ConfirmChoice = new Keys[] { Keys.X };
-        public static Keys[] CancelChoice = new Keys[] { Keys.Z };
-        public static Keys[] Command1 = new Keys[] { Keys.A };
-        public static Keys[] Command2 = new Keys[] { Keys.S };
-        public static Keys[] LButton = new Keys[] { Keys.D };
-        public static Keys[] RButton = new Keys[] { Keys.C };
-        public static Keys[] Skip = new Keys[] { Keys.Escape, Keys.Enter };
+        public static Keys[] MoveLeft;
+        public static Keys[] MoveRight;
+        public static Keys[] MoveUp;
+        public static Keys[] MoveDown;
+        public static Keys[] ConfirmChoice;
+        public static Keys[] CancelChoice;
+        public static Keys[] Command1;
+        public static Keys[] Command2;
+        public static Keys[] LButton;
+        public static Keys[] RButton;
+        public static Keys[] Skip;
 
         internal static int InputLeftStatus = 0;
         internal static int InputRightStatus = 0;
@@ -34,206 +34,325 @@ namespace ProjectEternity.Core.ControlHelper
         internal static int InputRButtonStatus = 0;
         internal static int InputSkipStatus = 0;
 
+        static KeyboardHelper()
+        {
+            MoveLeft = new Keys[] { Keys.Left };
+            MoveRight = new Keys[] { Keys.Right };
+            MoveUp = new Keys[] { Keys.Up };
+            MoveDown = new Keys[] { Keys.Down };
+            ConfirmChoice = new Keys[] { Keys.X };
+            CancelChoice = new Keys[] { Keys.Z };
+            Command1 = new Keys[] { Keys.A };
+            Command2 = new Keys[] { Keys.S };
+            LButton = new Keys[] { Keys.D };
+            RButton = new Keys[] { Keys.C };
+            Skip = new Keys[] { Keys.Escape, Keys.Enter };
+        }
+
+
         internal static bool InputPressed(int StatusValue)
         {
             if (StatusValue == 0)
+            {
                 return false;
+            }
             else if (StatusValue == (int)InputStatus.FirstPress)
+            {
                 return true;
+            }
             else if (StatusValue <= (int)InputStatus.SecondPress)
             {
                 if (StatusValue % 50 == 0)
+                {
                     return true;
+                }
             }
             else if (StatusValue <= (int)InputStatus.ThirdPress)
             {
                 if (StatusValue % 10 == 0)
+                {
                     return true;
+                }
             }
             else if (StatusValue <= (int)InputStatus.FourthPress)
             {
                 if (StatusValue % 5 == 0)
+                {
                     return true;
+                }
             }
             else if (StatusValue <= (int)InputStatus.LastPress)
             {
                 if (StatusValue % 2 == 0)
+                {
                     return true;
+                }
             }
             else
+            {
                 return true;
+            }
+
             return false;
         }
-        
+
         public static void UpdateKeyboardStatus()
         {
             bool KeyPressed;
 
-            #region Left
-
+        #region Left
             KeyPressed = false;
 
             for (int K = 0; K < MoveLeft.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(MoveLeft[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputLeftStatus++;
+            }
             else
+            {
                 InputLeftStatus = 0;
+            }
 
-            #endregion
 
-            #region Right
-
+        #endregion
+        #region Right
             KeyPressed = false;
 
             for (int K = 0; K < MoveRight.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(MoveRight[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputRightStatus++;
+            }
             else
+            {
                 InputRightStatus = 0;
+            }
 
-            #endregion
 
-            #region Up
-
+        #endregion
+        #region Up
             KeyPressed = false;
 
             for (int K = 0; K < MoveUp.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(MoveUp[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputUpStatus++;
+            }
             else
+            {
                 InputUpStatus = 0;
+            }
 
-            #endregion
 
-            #region Down
-
+        #endregion
+        #region Down
             KeyPressed = false;
 
             for (int K = 0; K < MoveDown.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(MoveDown[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputDownStatus++;
+            }
             else
+            {
                 InputDownStatus = 0;
+            }
 
-            #endregion
 
-            #region Confirm
-
+        #endregion
+        #region Confirm
             KeyPressed = false;
 
             for (int K = 0; K < ConfirmChoice.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(ConfirmChoice[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputConfirmStatus++;
+            }
             else
+            {
                 InputConfirmStatus = 0;
+            }
 
-            #endregion
 
-            #region Cancel
-
+        #endregion
+        #region Cancel
             KeyPressed = false;
 
             for (int K = 0; K < CancelChoice.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(CancelChoice[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputCancelStatus++;
+            }
             else
+            {
                 InputCancelStatus = 0;
+            }
 
-            #endregion
 
-            #region Command 1
-
+        #endregion
+        #region Command 1
             KeyPressed = false;
 
             for (int K = 0; K < Command1.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(Command1[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputCommand1Status++;
+            }
             else
+            {
                 InputCommand1Status = 0;
+            }
 
-            #endregion
 
-            #region Command 2
-
+        #endregion
+        #region Command 2
             KeyPressed = false;
 
             for (int K = 0; K < Command2.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(Command2[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputCommand2Status++;
+            }
             else
+            {
                 InputCommand2Status = 0;
+            }
 
-            #endregion
 
-            #region L Button
-
+        #endregion
+        #region L Button
             KeyPressed = false;
 
             for (int K = 0; K < LButton.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(LButton[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputLButtonStatus++;
+            }
             else
+            {
                 InputLButtonStatus = 0;
+            }
 
-            #endregion
 
-            #region R Button
-
+        #endregion
+        #region R Button
             KeyPressed = false;
 
             for (int K = 0; K < RButton.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(RButton[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputRButtonStatus++;
+            }
             else
+            {
                 InputRButtonStatus = 0;
+            }
 
-            #endregion
 
-            #region Skip
-
+        #endregion
+        #region Skip
             KeyPressed = false;
 
             for (int K = 0; K < Skip.Length; K++)
+            {
                 if (PlayerState.IsKeyDown(Skip[K]))
+                {
                     KeyPressed = true;
+                }
+            }
+
 
             if (KeyPressed)
+            {
                 InputSkipStatus++;
+            }
             else
+            {
                 InputSkipStatus = 0;
+            }
 
-            #endregion
 
+        #endregion
             KeyboardHelper.PlayerState = Keyboard.GetState();
         }
 

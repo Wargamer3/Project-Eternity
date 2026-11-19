@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen.Online
 
             protected override void Execute(IOnlineConnection Host)
             {
-                Map.MovementAnimation.Skip();
+                Map.MovementAnimation.Skip(Map.TileSize);
             }
 
             protected override void Read(OnlineReader Sender)

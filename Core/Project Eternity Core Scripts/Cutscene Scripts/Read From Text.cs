@@ -71,25 +71,29 @@ namespace ProjectEternity.Core.Scripts
                 {
                     DicScripts = Owner.DicCutsceneScript;
                 }
-                string[] Content = _Text.Split(new string[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+
+                string[] ArrayContent = _Text.Split(new string[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries);
 
                 string PreviousEvent = null;
                 CutsceneActionScript LastActionScript = null;
-                foreach (string Line in Content)
+                foreach (string Line in ArrayContent)
                 {
-                    string[] LineContent = Line.Split(new string[1] { ", " }, StringSplitOptions.None);
-                    string ScriptName = LineContent[0];
+                    string[] ArrayActiveLineContent = Line.Split(new string[1] { ", " }, StringSplitOptions.None);
+                    string ScriptName = ArrayActiveLineContent[0];
                     CutsceneScript LineScript = DicScripts[ScriptName].CopyScript(Owner);
-                    System.Reflection.PropertyInfo[] ScriptProperties = LineScript.GetType().GetProperties();
+                    System.Reflection.PropertyInfo[] ArrayScriptProperties = LineScript.GetType().GetProperties();
 
                     int i = 1;
-                    foreach (System.Reflection.PropertyInfo Property in ScriptProperties)
+                    foreach (System.Reflection.PropertyInfo Property in ArrayScriptProperties)
                     {
                         if (Property.CanWrite)
                         {
                             string Value = "";
-                            if (i < LineContent.Length)
-                                Value = LineContent[i];
+                            if (i < ArrayActiveLineContent.Length)
+                            {
+                                Value = ArrayActiveLineContent[i];
+                            }
+
 
                             string[] ArrayLineContent = Value.Split(new string[1] { "," }, StringSplitOptions.RemoveEmptyEntries);
                             if (Property.PropertyType­.IsArray)
@@ -101,16 +105,17 @@ namespace ProjectEternity.Core.Scripts
                                 object EnumValue = Enum.Parse(Property.PropertyType, Value);
                                 Property.SetValue(LineScript, Convert.ChangeType(EnumValue, Property.PropertyType, CultureInfo.InvariantCulture));
                             }
-                            else if (Value.StartsWith("{"))//Structs like Vector2
+                            else if (Value.StartsWith("{")) //Structs like Vector2
                             {
                                 object PropertReference = Property.GetValue(LineScript);
                                 string[] ArrayLineContentField = Value.Split(new string[] { "{", ":", " ", "}" }, StringSplitOptions.RemoveEmptyEntries);
 
-                                for (int j = 0; j < ArrayLineContentField.Length; j += 2)
+                                for (int L = 0; L < ArrayLineContentField.Length; L += 2)
                                 {
-                                    System.Reflection.FieldInfo FieldToSet = PropertReference.GetType().GetField(ArrayLineContentField[j]);
-                                    FieldToSet.SetValue(PropertReference, Convert.ChangeType(ArrayLineContentField[j + 1], FieldToSet.FieldType, CultureInfo.InvariantCulture));
+                                    System.Reflection.FieldInfo FieldToSet = PropertReference.GetType().GetField(ArrayLineContentField[L]);
+                                    FieldToSet.SetValue(PropertReference, Convert.ChangeType(ArrayLineContentField[L + 1], FieldToSet.FieldType, CultureInfo.InvariantCulture));
                                 }
+
 
                                 Property.SetValue(LineScript, PropertReference);
                             }
@@ -119,9 +124,11 @@ namespace ProjectEternity.Core.Scripts
                                 Property.SetValue(LineScript, Convert.ChangeType(Value, Property.PropertyType, CultureInfo.InvariantCulture));
                             }
 
+
                             ++i;
                         }
                     }
+
 
                     CutsceneActionScript LineActionScript = LineScript as CutsceneActionScript;
 
@@ -136,6 +143,7 @@ namespace ProjectEternity.Core.Scripts
                             Owner.AddActionScript(LineActionScript);
                         }
 
+
                         if (PreviousEvent == null)
                         {
                             ListTextScriptToTrigger.Add(LineActionScript);
@@ -146,10 +154,11 @@ namespace ProjectEternity.Core.Scripts
                             LastActionScript.ArrayEvents[EventIndex].Add(new EventInfo(CurrentScriptCount, 0));
                         }
 
+
                         PreviousEvent = null;
-                        if (LineContent.Length > i)
+                        if (ArrayActiveLineContent.Length > i)
                         {
-                            PreviousEvent = LineContent[i];
+                            PreviousEvent = ArrayActiveLineContent[i];
                             LastActionScript = LineActionScript;
                         }
                         else

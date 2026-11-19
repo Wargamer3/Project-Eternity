@@ -64,16 +64,30 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public Operators.LogicOperators LogicOperator
         {
-            get { return _LogicOperator; }
-            set { _LogicOperator = value; }
+            get
+            {
+                return _LogicOperator;
+            }
+
+            set
+            {
+                _LogicOperator = value;
+            }
         }
 
         [CategoryAttribute("Requirement Attributes"),
         DescriptionAttribute(".")]
         public string Will
         {
-            get { return _WillNeeded; }
-            set { _WillNeeded = value; }
+            get
+            {
+                return _WillNeeded;
+            }
+
+            set
+            {
+                _WillNeeded = value;
+            }
         }
 
         #endregion

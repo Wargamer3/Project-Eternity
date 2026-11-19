@@ -24,10 +24,10 @@ namespace ProjectEternity.Editors.MapEditor
         private Area ActiveArea;
 
         private bool AllowEvents;
+        private SorcererStreetMap ActiveMap;
 
         public BattleMapViewerControl BattleMapViewer { get; set; }
         public IMapHelper Helper { get; set; }
-        private SorcererStreetMap ActiveMap;
 
         public TabPage InitTab(MenuStrip mnuToolBar)
         {
@@ -213,15 +213,13 @@ namespace ProjectEternity.Editors.MapEditor
         {
             MapLayer TopLayer = (MapLayer)Helper.GetLayersAndSubLayers()[BattleMapViewer.SelectedListLayerIndex];
             TerrainSorcererStreet ExistingTerrain = ActiveArea.FindExistingTerrain(GridX, GridY, BattleMapViewer.SelectedListLayerIndex);
-
             if (ExistingTerrain != null)
             {
                 return;
             }
             else
             {
-                var ActiveTerrain = TopLayer.ArrayTerrain[GridX, GridY];
-
+                TerrainSorcererStreet ActiveTerrain = TopLayer.ArrayTerrain[GridX, GridY];
                 ActiveArea.ListTerrainInArea.Add(ActiveTerrain);
                 DrawableTile ActiveTile = TopLayer.ArrayTile[ActiveTerrain.GridPosition.X, ActiveTerrain.GridPosition.Y];
                 int ImageIndex = lvAreasTiles.Items.Count;

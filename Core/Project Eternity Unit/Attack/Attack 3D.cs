@@ -12,14 +12,16 @@ namespace ProjectEternity.Core.Attacks
             public Vector2 UV;
             public float Time;
 
-            public static readonly VertexDeclaration VertexDeclaration = new VertexDeclaration
-            (
-                new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0),
-                new VertexElement(sizeof(float) * 3, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0),
-                new VertexElement(sizeof(float) * 3 + sizeof(float) * 2, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1)
-             );
+            public static readonly VertexDeclaration VertexDeclaration;
 
             public const int SizeInBytes = sizeof(float) * 3 + sizeof(float) * 2 + sizeof(float);
+
+            static Attack3DVertex()
+            {
+                VertexDeclaration = new VertexDeclaration (new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(sizeof(float) * 3, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0),
+                    new VertexElement(sizeof(float) * 3 + sizeof(float) * 2, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1));
+            }
+
         }
 
         public Attack3DVertex[] ArrayVertex;
@@ -50,9 +52,7 @@ namespace ProjectEternity.Core.Attacks
 
             float aspectRatio = g.Viewport.Width / (float)g.Viewport.Height;
 
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                    aspectRatio,
-                                                                    1, 10000);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
             effectProjectionParameter.SetValue(Projection);
 
             ArrayVertex = new Attack3DVertex[4];
@@ -62,27 +62,26 @@ namespace ProjectEternity.Core.Attacks
             ArrayVertex[2].UV = new Vector2(1, 1);
             ArrayVertex[3].UV = new Vector2(0, 1);
 
-            for (int i = 0; i < 4; ++i)
+            for (int V = 0; V < 4; ++V)
             {
-                ArrayVertex[i].Time = currentTime;
+                ArrayVertex[V].Time = currentTime;
             }
 
-            AttackVertexBuffer = new DynamicVertexBuffer(g, Attack3DVertex.VertexDeclaration,
-                                                   4, BufferUsage.WriteOnly);
+            AttackVertexBuffer = new DynamicVertexBuffer(g, Attack3DVertex.VertexDeclaration, 4, BufferUsage.WriteOnly);
 
-            ushort[] indices = new ushort[6];
+            ushort[] ArrayIndices = new ushort[6];
 
-            indices[0] = 0;
-            indices[1] = 1;
-            indices[2] = 2;
+            ArrayIndices[0] = 0;
+            ArrayIndices[1] = 1;
+            ArrayIndices[2] = 2;
 
-            indices[3] = 0;
-            indices[4] = 2;
-            indices[5] = 3;
+            ArrayIndices[3] = 0;
+            ArrayIndices[4] = 2;
+            ArrayIndices[5] = 3;
 
-            AttackIndexBuffer = new IndexBuffer(g, typeof(ushort), indices.Length, BufferUsage.WriteOnly);
+            AttackIndexBuffer = new IndexBuffer(g, typeof(ushort), ArrayIndices.Length, BufferUsage.WriteOnly);
 
-            AttackIndexBuffer.SetData(indices);
+            AttackIndexBuffer.SetData(ArrayIndices);
         }
 
         public void SetViewMatrix(Matrix View)
@@ -94,9 +93,9 @@ namespace ProjectEternity.Core.Attacks
         {
             Vector3 Position = new Vector3(X, Y, Z);
 
-            for (int i = 0; i < 4; ++i)
+            for (int V = 0; V < 4; ++V)
             {
-                ArrayVertex[i].Position = Position;
+                ArrayVertex[V].Position = Position;
             }
             AttackVertexBuffer.SetData(ArrayVertex);
         }

@@ -31,7 +31,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected override void Initialize()
         {
             // Hook the idle event to constantly redraw our animation.
-            Application.Idle += delegate { Invalidate(); };
+            Application.Idle += delegate
+            {
+                Invalidate();
+            };
 
             content = new ContentManager(Services, "Content");
 
@@ -77,11 +80,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
                 }
 
+
                 PolygonEffect.Projection = Projection;
 
                 OldWidth = ClientSize.Width;
                 OldHeight = ClientSize.Height;
             }
+
 
             g.Begin();
 
@@ -101,6 +106,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             //Draw selected polygons.
             PolygonEffect.Texture = sprRedTexture;
             PolygonEffect.CurrentTechnique.Passes[0].Apply();
@@ -110,10 +116,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActivePolygon.Draw(GraphicsDevice);
             }
 
+
             DrawPolygons(g);
 
             if (SplittingPoint1 != SplittingPoint2)
+            {
                 DrawLine(g, SplittingPoint1, SplittingPoint2, Color.Black);
+            }
+
 
             g.End();
         }
@@ -145,7 +155,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             float angle = (float)Math.Acos(Vector2.Dot(v, -Vector2.UnitX));
 
             if (StartPos.Y > EndPos.Y)
+            {
                 angle = MathHelper.TwoPi - angle;
+            }
+
 
             spriteBatch.Draw(sprPixel, LineSize, null, ActiveColor, angle, Vector2.Zero, SpriteEffects.None, 0);
         }

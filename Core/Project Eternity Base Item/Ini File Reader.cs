@@ -21,7 +21,7 @@ namespace ProjectEternity.Core.Item
         {
             Dictionary<string, List<Tuple<string, string>>> DicContentByHeader = new Dictionary<string, List<Tuple<string, string>>>();
             string CurrentHeader = null;
-            List<Tuple<string, string>> DicFieldAndValue = null;
+            List<Tuple<string, string>> ListDicFieldAndValue = null;
             while (CanRead)
             {
                 string ActiveLine = InitSR.ReadLine();
@@ -29,8 +29,8 @@ namespace ProjectEternity.Core.Item
                 if (CurrentHeader == null && ActiveLine.StartsWith("[") && ActiveLine.EndsWith("]"))
                 {
                     CurrentHeader = ActiveLine.Remove(ActiveLine.Length - 1, 1).Substring(1);
-                    DicFieldAndValue = new List<Tuple<string, string>>();
-                    DicContentByHeader.Add(CurrentHeader, DicFieldAndValue);
+                    ListDicFieldAndValue = new List<Tuple<string, string>>();
+                    DicContentByHeader.Add(CurrentHeader, ListDicFieldAndValue);
                 }
                 else if (string.IsNullOrWhiteSpace(ActiveLine))
                 {
@@ -41,7 +41,7 @@ namespace ProjectEternity.Core.Item
                     int IndexOfEquals = ActiveLine.IndexOf("=");
                     string Key = ActiveLine.Substring(0, IndexOfEquals);
                     string Value = ActiveLine.Substring(IndexOfEquals + 1);
-                    DicFieldAndValue.Add(Tuple.Create(Key, Value));
+                    ListDicFieldAndValue.Add(Tuple.Create(Key, Value));
                 }
             }
 

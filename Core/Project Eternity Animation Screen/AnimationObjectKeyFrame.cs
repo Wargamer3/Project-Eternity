@@ -216,14 +216,19 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 return (byte)ListSpecialEffectNode.Count;
             }
+
             set
             {
                 if (value < ListSpecialEffectNode.Count)
+                {
                     ListSpecialEffectNode.RemoveRange(value, ListSpecialEffectNode.Count - value);
+                }
                 else
                 {
                     while (value > ListSpecialEffectNode.Count)
+                    {
                         ListSpecialEffectNode.Add(new Vector2(_Position.X, _Position.Y));
+                    }
                 }
             }
         }

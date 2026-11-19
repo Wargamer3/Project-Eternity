@@ -11,14 +11,16 @@ namespace ProjectEternity.Core.Units
             public Vector2 UV;
             public float Time;
 
-            public static readonly VertexDeclaration VertexDeclaration = new VertexDeclaration
-            (
-                new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0),
-                new VertexElement(sizeof(float) * 3, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0),
-                new VertexElement(sizeof(float) * 3 + sizeof(float) * 2, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1)
-             );
+            public static readonly VertexDeclaration VertexDeclaration;
 
             public const int SizeInBytes = sizeof(float) * 3 + sizeof(float) * 2 + sizeof(float);
+
+            static UnitMap3DVertex()
+            {
+                VertexDeclaration = new VertexDeclaration (new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(sizeof(float) * 3, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0),
+                    new VertexElement(sizeof(float) * 3 + sizeof(float) * 2, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1));
+            }
+
         }
 
         public UnitMap3DVertex[] particles;
@@ -53,9 +55,7 @@ namespace ProjectEternity.Core.Units
 
             float aspectRatio = g.Viewport.Width / (float)g.Viewport.Height;
 
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                    aspectRatio,
-                                                                    1, 10000);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
             effectProjectionParameter.SetValue(Projection);
 
             particles = new UnitMap3DVertex[4];
@@ -65,29 +65,28 @@ namespace ProjectEternity.Core.Units
             particles[2].UV = new Vector2(1, 1);
             particles[3].UV = new Vector2(0, 1);
 
-            for (int i = 0; i < 4; ++i)
+            for (int P = 0; P < 4; ++P)
             {
-                particles[i].Time = currentTime;
+                particles[P].Time = currentTime;
             }
 
             // Create a dynamic vertex buffer.
-            vertexBuffer = new DynamicVertexBuffer(g, UnitMap3DVertex.VertexDeclaration,
-                                                   4, BufferUsage.WriteOnly);
+            vertexBuffer = new DynamicVertexBuffer(g, UnitMap3DVertex.VertexDeclaration, 4, BufferUsage.WriteOnly);
 
             // Create and populate the index buffer.
-            ushort[] indices = new ushort[6];
+            ushort[] ArrayIndices = new ushort[6];
 
-            indices[0] = (ushort)(0);
-            indices[1] = (ushort)(1);
-            indices[2] = (ushort)(2);
+            ArrayIndices[0] = (ushort)(0);
+            ArrayIndices[1] = (ushort)(1);
+            ArrayIndices[2] = (ushort)(2);
 
-            indices[3] = (ushort)(0);
-            indices[4] = (ushort)(2);
-            indices[5] = (ushort)(3);
+            ArrayIndices[3] = (ushort)(0);
+            ArrayIndices[4] = (ushort)(2);
+            ArrayIndices[5] = (ushort)(3);
 
-            indexBuffer = new IndexBuffer(g, typeof(ushort), indices.Length, BufferUsage.WriteOnly);
+            indexBuffer = new IndexBuffer(g, typeof(ushort), ArrayIndices.Length, BufferUsage.WriteOnly);
 
-            indexBuffer.SetData(indices);
+            indexBuffer.SetData(ArrayIndices);
         }
 
         public UnitMap3D(GraphicsDevice g, Effect UnitEffect3D, Texture2D Sprite, int NumberOfImages, float Scale, float currentTime)
@@ -111,9 +110,7 @@ namespace ProjectEternity.Core.Units
 
             float aspectRatio = g.Viewport.Width / (float)g.Viewport.Height;
 
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                    aspectRatio,
-                                                                    1, 10000);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
             effectProjectionParameter.SetValue(Projection);
 
             particles = new UnitMap3DVertex[4];
@@ -123,29 +120,28 @@ namespace ProjectEternity.Core.Units
             particles[2].UV = new Vector2(1, 1);
             particles[3].UV = new Vector2(0, 1);
 
-            for (int i = 0; i < 4; ++i)
+            for (int P = 0; P < 4; ++P)
             {
-                particles[i].Time = currentTime;
+                particles[P].Time = currentTime;
             }
 
             // Create a dynamic vertex buffer.
-            vertexBuffer = new DynamicVertexBuffer(g, UnitMap3DVertex.VertexDeclaration,
-                                                   4, BufferUsage.WriteOnly);
+            vertexBuffer = new DynamicVertexBuffer(g, UnitMap3DVertex.VertexDeclaration, 4, BufferUsage.WriteOnly);
 
             // Create and populate the index buffer.
-            ushort[] indices = new ushort[6];
+            ushort[] ArrayIndices = new ushort[6];
 
-            indices[0] = (ushort)(0);
-            indices[1] = (ushort)(1);
-            indices[2] = (ushort)(2);
+            ArrayIndices[0] = (ushort)(0);
+            ArrayIndices[1] = (ushort)(1);
+            ArrayIndices[2] = (ushort)(2);
 
-            indices[3] = (ushort)(0);
-            indices[4] = (ushort)(2);
-            indices[5] = (ushort)(3);
+            ArrayIndices[3] = (ushort)(0);
+            ArrayIndices[4] = (ushort)(2);
+            ArrayIndices[5] = (ushort)(3);
 
-            indexBuffer = new IndexBuffer(g, typeof(ushort), indices.Length, BufferUsage.WriteOnly);
+            indexBuffer = new IndexBuffer(g, typeof(ushort), ArrayIndices.Length, BufferUsage.WriteOnly);
 
-            indexBuffer.SetData(indices);
+            indexBuffer.SetData(ArrayIndices);
         }
 
         public void SetViewMatrix(Matrix View)
@@ -162,9 +158,9 @@ namespace ProjectEternity.Core.Units
         {
             Vector3 Position = new Vector3(X, Y, Z);
 
-            for (int i = 0; i < 4; ++i)
+            for (int P = 0; P < 4; ++P)
             {
-                particles[i].Position = Position;
+                particles[P].Position = Position;
             }
             vertexBuffer.SetData(particles);
         }

@@ -9,15 +9,15 @@ namespace ProjectEternity
         private static Thread SplashThread = null;
         
         private string Status;
-        private bool IsOpen;
 
         public SplashScreen()
         {
             InitializeComponent();
             UpdateTimer.Interval = 50;
             UpdateTimer.Start();
-            IsOpen = true;
         }
+
+        public static bool IsShown { get { return Splash != null; } }
         
         static public void ShowSplashScreen()
         {
@@ -35,7 +35,11 @@ namespace ProjectEternity
         {
             if (Splash != null && Splash.IsDisposed == false)
             {
-                Splash.IsOpen = false;
+                Splash.Invoke(new System.Action(Splash.Close));
+            }
+            if (SplashThread != null)
+            {
+                SplashThread.Join();
             }
             SplashThread = null;
             Splash = null;
@@ -55,12 +59,12 @@ namespace ProjectEternity
         private void UpdateTimer_Tick(object sender, System.EventArgs e)
         {
             lblStatus.Text = Status;
-            
-            if (!IsOpen)
-            {
-                UpdateTimer.Stop();
-                Close();
-            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            UpdateTimer.Stop();
+            base.OnFormClosing(e);
         }
     }
 }

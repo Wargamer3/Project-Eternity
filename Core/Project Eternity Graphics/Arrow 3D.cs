@@ -20,77 +20,70 @@ namespace ProjectEternity.Core.Graphics
             //FrontBottomRight
             ArrayFace[3] = new Vector3(-0.5f, -0.5f, 0.0f);
 
-            Matrix RotZ180 = Matrix.CreateRotationZ(
-                               -(float)Math.PI);
+            Matrix RotZ180 = Matrix.CreateRotationZ(-(float)Math.PI);
 
             ArrayVertex = new VertexPositionColor[42];
 
             #region Arrow Body
 
             //front face
-            for (int i = 0; i <= 2; i++)
+            for (int V = 0; V <= 2; V++)
             {
-                ArrayVertex[i] = new VertexPositionColor(ArrayFace[i] + Vector3.UnitZ * 0.5f, ArrowColor);
+                ArrayVertex[V] = new VertexPositionColor(ArrayFace[V] + Vector3.UnitZ * 0.5f, ArrowColor);
 
-                ArrayVertex[i + 3] = new VertexPositionColor(Vector3.Transform(ArrayFace[i], RotZ180) + Vector3.UnitZ * 0.5f, ArrowColor);
+                ArrayVertex[V + 3] = new VertexPositionColor(Vector3.Transform(ArrayFace[V], RotZ180) + Vector3.UnitZ * 0.5f, ArrowColor);
             }
 
             //left face
-            Matrix RotY90 = Matrix.CreateRotationY(
-                               -(float)Math.PI / 2f);
+            Matrix RotY90 = Matrix.CreateRotationY(-(float)Math.PI / 2f);
 
-            Matrix RotY270 = Matrix.CreateRotationY(
-                               (float)Math.PI / 2f);
+            Matrix RotY270 = Matrix.CreateRotationY((float)Math.PI / 2f);
 
-            for (int i = 0; i <= 2; i++)
+            for (int V = 0; V <= 2; V++)
             {
-                ArrayVertex[i + 6] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i].Position, RotY90), ArrowColor);
+                ArrayVertex[V + 6] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V].Position, RotY90), ArrowColor);
 
-                ArrayVertex[i + 6 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i + 3].Position, RotY90), ArrowColor);
+                ArrayVertex[V + 6 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V + 3].Position, RotY90), ArrowColor);
             }
 
             //Right face
-            for (int i = 0; i <= 2; i++)
+            for (int V = 0; V <= 2; V++)
             {
-                ArrayVertex[i + 12] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i].Position, RotY270), ArrowColor);
+                ArrayVertex[V + 12] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V].Position, RotY270), ArrowColor);
 
-                ArrayVertex[i + 12 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i + 3].Position, RotY270), ArrowColor);
+                ArrayVertex[V + 12 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V + 3].Position, RotY270), ArrowColor);
             }
 
             //Top face
-            Matrix RotX90 = Matrix.CreateRotationX(
-                                -(float)Math.PI / 2f);
-            Matrix RotX270 = Matrix.CreateRotationX(
-                                (float)Math.PI / 2f);
+            Matrix RotX90 = Matrix.CreateRotationX(-(float)Math.PI / 2f);
+            Matrix RotX270 = Matrix.CreateRotationX((float)Math.PI / 2f);
 
-            for (int i = 0; i <= 2; i++)
+            for (int V = 0; V <= 2; V++)
             {
-                ArrayVertex[i + 18] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i].Position, RotX90), ArrowColor);
+                ArrayVertex[V + 18] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V].Position, RotX90), ArrowColor);
 
-                ArrayVertex[i + 18 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i + 3].Position, RotX90), ArrowColor);
+                ArrayVertex[V + 18 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V + 3].Position, RotX90), ArrowColor);
             }
 
             //Bottom face
-            for (int i = 0; i <= 2; i++)
+            for (int V = 0; V <= 2; V++)
             {
-                ArrayVertex[i + 24] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i].Position, RotX270), ArrowColor);
+                ArrayVertex[V + 24] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V].Position, RotX270), ArrowColor);
 
-                ArrayVertex[i + 24 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[i + 3].Position, RotX270), ArrowColor);
+                ArrayVertex[V + 24 + 3] = new VertexPositionColor(Vector3.Transform(ArrayVertex[V + 3].Position, RotX270), ArrowColor);
             }
 
-            for (int i = 0; i < 30; i++)
+            for (int V = 0; V < 30; V++)
             {
-                ArrayVertex[i] = new VertexPositionColor(ArrayVertex[i].Position + Vector3.UnitZ * 0.5f, ArrowColor);
+                ArrayVertex[V] = new VertexPositionColor(ArrayVertex[V].Position + Vector3.UnitZ * 0.5f, ArrowColor);
             }
 
             #endregion
 
             #region Arrow Head
 
-            Matrix RotZ90 = Matrix.CreateRotationZ(
-                                -(float)Math.PI / 2f);
-            Matrix RotZ270 = Matrix.CreateRotationZ(
-                                (float)Math.PI / 2f);
+            Matrix RotZ90 = Matrix.CreateRotationZ(-(float)Math.PI / 2f);
+            Matrix RotZ270 = Matrix.CreateRotationZ((float)Math.PI / 2f);
 
             ArrayVertex[30] = new VertexPositionColor(new Vector3(0f, 0f, -1f), ArrowColor);
             ArrayVertex[31] = new VertexPositionColor(new Vector3(-1f, 0f, 0f), ArrowColor);
@@ -113,9 +106,9 @@ namespace ProjectEternity.Core.Graphics
 
         public void ChangeColor(Color ArrowColor)
         {
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                ArrayVertex[i] = new VertexPositionColor(ArrayVertex[i].Position, ArrowColor);
+                ArrayVertex[V] = new VertexPositionColor(ArrayVertex[V].Position, ArrowColor);
             }
         }
     }

@@ -12,10 +12,10 @@ namespace ProjectEternity.Core.Graphics
 
         private Model OriginalModel = null;
         private ModelAnimationInfo AnimationInformation = null;
-        private List<AnimationBone> ListBone = new List<AnimationBone>();
+        private List<AnimationBone> ListBone;
         private Animation3D ActiveAnimation = null;
-        private Dictionary<string, Animation3D> ListAnimation = new Dictionary<string, Animation3D>();
-        private Dictionary<string, AnimatedModel> ListAnimationModel = new Dictionary<string, AnimatedModel>();
+        private Dictionary<string, Animation3D> ListAnimation;
+        private Dictionary<string, AnimatedModel> ListAnimationModel;
 
         private float AnimationTimeElapsed = 0;
         public bool IsLooping = false;
@@ -25,11 +25,17 @@ namespace ProjectEternity.Core.Graphics
 
         public AnimatedModel(string FilePath)
         {
+            ListBone = new List<AnimationBone>();
+            ListAnimation = new Dictionary<string, Animation3D>();
+            ListAnimationModel = new Dictionary<string, AnimatedModel>();
             this.FilePath = FilePath;
         }
 
         public AnimatedModel(AnimatedModel Clone)
         {
+            ListBone = new List<AnimationBone>();
+            ListAnimation = new Dictionary<string, Animation3D>();
+            ListAnimationModel = new Dictionary<string, AnimatedModel>();
             FilePath = Clone.FilePath;
             OriginalModel = Clone.OriginalModel;
             AnimationInformation = ((ModelAnimationInfo)OriginalModel.Tag).Clone();
@@ -73,6 +79,11 @@ namespace ProjectEternity.Core.Graphics
             ListAnimationModel.Add(AnimationName, NewAnimation);
         }
 
+        public bool HasAnimation(string AnimationName)
+        {
+            return ListAnimation.ContainsKey(AnimationName);
+        }
+
         public void PlayAnimation(string AnimationName)
         {
             if (ActiveAnimation != ListAnimation[AnimationName])
@@ -87,8 +98,11 @@ namespace ProjectEternity.Core.Graphics
             foreach (AnimationBone ActiveTimelineObject in ListBone)
             {
                 if (ActiveTimelineObject.Name == name)
+                {
                     return ActiveTimelineObject;
+                }
             }
+
 
             return null;
         }
@@ -185,7 +199,10 @@ namespace ProjectEternity.Core.Graphics
         public void Draw(Matrix View, Matrix Projection, Matrix World)
         {
             if (OriginalModel == null)
+            {
                 return;
+            }
+
 
             Matrix[] ArrayBoneTransform = new Matrix[AnimationInformation.ListBoneIndex.Count];
 
@@ -194,6 +211,7 @@ namespace ProjectEternity.Core.Graphics
                 AnimationBone ActiveBone = ListBone[AnimationInformation.ListBoneIndex[B]];
                 ArrayBoneTransform[B] = ActiveBone.InverseTransform * ActiveBone.AbsoluteTransform;
             }
+
 
             foreach (ModelMesh ActiveMesh in OriginalModel.Meshes)
             {
@@ -215,6 +233,7 @@ namespace ProjectEternity.Core.Graphics
                         SkinEffect.SetBoneTransforms(ArrayBoneTransform);
                     }
                 }
+
 
                 ActiveMesh.Draw();
             }

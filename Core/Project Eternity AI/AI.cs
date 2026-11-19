@@ -9,19 +9,28 @@ namespace ProjectEternity.Core.AI
 {
     public abstract class AIScriptHolder : Holder<AIScript>
     {
-        public static Dictionary<string, AIScript> DicAIScripts = new Dictionary<string, AIScript>();
+        public static Dictionary<string, AIScript> DicAIScripts;
+
+        static AIScriptHolder()
+        {
+            DicAIScripts = new Dictionary<string, AIScript>();
+        }
+
 
         public static Dictionary<string, AIScript> LoadAllScripts(params object[] Args)
         {
             Dictionary<string, List<AIScript>> DicAllScript = GetAllScriptsByCategory(Args);
-            Dictionary<string, AIScript> ReturnValue = new Dictionary<string, AIScript>();
+            Dictionary<string, AIScript> DicReturnValue = new Dictionary<string, AIScript>();
             foreach (KeyValuePair<string, List<AIScript>> ActiveListScript in DicAllScript)
             {
                 for (int S = ActiveListScript.Value.Count - 1; S >= 0; --S)
-                    ReturnValue.Add(ActiveListScript.Value[S].Name, ActiveListScript.Value[S]);
+                {
+                    DicReturnValue.Add(ActiveListScript.Value[S].Name, ActiveListScript.Value[S]);
+                }
             }
 
-            return ReturnValue;
+
+            return DicReturnValue;
         }
 
         public static Dictionary<string, List<AIScript>> GetAllScriptsByCategory(params object[] Args)
@@ -75,28 +84,34 @@ namespace ProjectEternity.Core.AI
                 for (int F = 0; F < NewScript.ArrayFollowingScript.Length; ++F)
                 {
                     int ListScriptIndexCount = BR.ReadInt32();
-                    for (int i = 0; i < ListScriptIndexCount; ++i)
+                    for (int I = 0; I < ListScriptIndexCount; ++I)
                     {
                         NewScript.ArrayFollowingScript[F].ListScriptIndex.Add(BR.ReadInt32());
                         NewScript.ArrayFollowingScript[F].ListScript.Add(null);
                     }
                 }
 
+
                 for (int R = 0; R < NewScript.ArrayReferences.Length; ++R)
                 {
                     NewScript.ArrayReferences[R].ReferencedScriptIndex = BR.ReadInt32();
                 }
 
+
                 ListScript.Add(NewScript);
 
-                var NewEvent = NewScript as ScriptEvent;
+                ScriptEvent NewEvent = NewScript as ScriptEvent;
 
                 if (NewEvent != null)
+                {
                     ListEvent.Add(NewEvent);
+                }
+
 
                 NewScript.ScriptSize.X = PosX;
                 NewScript.ScriptSize.Y = PosY;
             }
+
 
             for (int S = 0; S < ListScript.Count; ++S)
             {
@@ -109,10 +124,13 @@ namespace ProjectEternity.Core.AI
                     }
                 }
 
+
                 foreach (ReferenceToScript Reference in ListScript[S].ArrayReferences)
                 {
                     if (Reference.ReferencedScriptIndex >= 0)
+                    {
                         Reference.ReferencedScript = (ScriptReference)ListScript[Reference.ReferencedScriptIndex];
+                    }
                 }
             }
         }
@@ -134,7 +152,7 @@ namespace ProjectEternity.Core.AI
             BW.Write(ListScript.Count);
             for (int S = 0; S < ListScript.Count; ++S)
             {
-                var ActiveScript = ListScript[S];
+                AIScript ActiveScript = ListScript[S];
                 BW.Write(ActiveScript.Name);
                 BW.Write(ActiveScript.ScriptSize.X);
                 BW.Write(ActiveScript.ScriptSize.Y);
@@ -144,12 +162,13 @@ namespace ProjectEternity.Core.AI
                 for (int F = 0; F < ActiveScript.ArrayFollowingScript.Length; ++F)
                 {
                     BW.Write(ActiveScript.ArrayFollowingScript[F].ListScript.Count);
-                    for (int i = 0; i < ActiveScript.ArrayFollowingScript[F].ListScript.Count; ++i)
+                    for (int I = 0; I < ActiveScript.ArrayFollowingScript[F].ListScript.Count; ++I)
                     {
-                        int IndexOf = ListScript.IndexOf((AIScript)ActiveScript.ArrayFollowingScript[F].ListScript[i]);
+                        int IndexOf = ListScript.IndexOf((AIScript)ActiveScript.ArrayFollowingScript[F].ListScript[I]);
                         BW.Write(IndexOf);
                     }
                 }
+
 
                 for (int R = 0; R < ActiveScript.ArrayReferences.Length; ++R)
                 {
@@ -162,14 +181,14 @@ namespace ProjectEternity.Core.AI
         public void UpdateStep(GameTime gameTime)
         {
             ListReturnValue.Clear();
-            List<object> FollowingScriptResult = new List<object>();
+            List<object> ListFollowingScriptResult = new List<object>();
 
             foreach (ScriptEvent ActiveEvent in ListEvent)
             {
                 if (ActiveEvent.Name == "On Step" || ActiveEvent.Name == "Custom Event")
                 {
-                    ActiveEvent.OnCalled(gameTime, out FollowingScriptResult);
-                    ListReturnValue.AddRange(FollowingScriptResult);
+                    ActiveEvent.OnCalled(gameTime, out ListFollowingScriptResult);
+                    ListReturnValue.AddRange(ListFollowingScriptResult);
                 }
             }
         }
@@ -177,14 +196,14 @@ namespace ProjectEternity.Core.AI
         public void Update(GameTime gameTime, string EventName)
         {
             ListReturnValue.Clear();
-            List<object> FollowingScriptResult = new List<object>();
+            List<object> ListFollowingScriptResult = new List<object>();
 
             foreach (ScriptEvent ActiveEvent in ListEvent)
             {
                 if (ActiveEvent.Name == EventName)
                 {
-                    ActiveEvent.OnCalled(gameTime, out FollowingScriptResult);
-                    ListReturnValue.AddRange(FollowingScriptResult);
+                    ActiveEvent.OnCalled(gameTime, out ListFollowingScriptResult);
+                    ListReturnValue.AddRange(ListFollowingScriptResult);
                 }
             }
         }
@@ -295,13 +314,13 @@ namespace ProjectEternity.Core.AI
             bool IsEverythingCompleted = true;
             IsCompleted = true;
             Result = new List<object>();
-            List<object> FollowingScriptResult = new List<object>();
+            List<object> ListFollowingScriptResult = new List<object>();
 
-            for (int i = 0; i < ArrayFollowingScript[Index].ListScript.Count && IsEverythingCompleted; ++i)
+            for (int S = 0; S < ArrayFollowingScript[Index].ListScript.Count && IsEverythingCompleted; ++S)
             {
-                ArrayFollowingScript[Index].ListScript[i].Evaluate(gameTime, Input, out IsCompleted, out FollowingScriptResult);
+                ArrayFollowingScript[Index].ListScript[S].Evaluate(gameTime, Input, out IsCompleted, out ListFollowingScriptResult);
                 IsEverythingCompleted &= IsCompleted;
-                Result.AddRange(FollowingScriptResult);
+                Result.AddRange(ListFollowingScriptResult);
             }
         }
 

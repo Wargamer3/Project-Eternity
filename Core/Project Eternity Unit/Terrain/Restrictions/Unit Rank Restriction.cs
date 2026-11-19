@@ -11,7 +11,7 @@ namespace ProjectEternity.Core.Units
 
         private readonly UnitAndTerrainValues Parent;
 
-        private readonly List<string> ListChoice = new List<string>() { "S", "A", "B", "C", "D", "-" };
+        private readonly List<string> ListChoice;
 
         public Dictionary<byte, List<byte>> DicAllowedMovementRankPositive;
         public Dictionary<byte, List<byte>> DicAllowedMovementNegativeRankPositive;//Anyone but these movement tier
@@ -22,6 +22,7 @@ namespace ProjectEternity.Core.Units
         public UnitRankRestriction(UnitAndTerrainValues Parent)
             : base(RestrictionName)
         {
+            ListChoice = new List<string>() { "S", "A", "B", "C", "D", "-" };
             this.Parent = Parent;
 
             DicAllowedMovementRankPositive = new Dictionary<byte, List<byte>>();
@@ -34,6 +35,7 @@ namespace ProjectEternity.Core.Units
         public UnitRankRestriction(BinaryReader BR, UnitAndTerrainValues Parent)
             : base(RestrictionName)
         {
+            ListChoice = new List<string>() { "S", "A", "B", "C", "D", "-" };
             this.Parent = Parent;
 
             int DicAllowedMovementRankPositiveCount = BR.ReadInt32();
@@ -205,39 +207,39 @@ namespace ProjectEternity.Core.Units
             DicAllowedMovementNegativeRankPositive.Clear();
             DicAllowedMovementNegativeRankNegative.Clear();
 
-            foreach (List<string> NewValue in ListValuePerRow)
+            foreach (List<string> ListNewValue in ListValuePerRow)
             {
-                if (NewValue.Count == 0)
+                if (ListNewValue.Count == 0)
                 {
                     continue;
                 }
 
-                if (NewValue[0].StartsWith("!"))
+                if (ListNewValue[0].StartsWith("!"))
                 {
-                    byte MovementIndex = (byte)Parent.ListTerrainType.IndexOf(Parent.ListTerrainType.Find(x => x.Name == NewValue[0].Substring(1)));
+                    byte MovementIndex = (byte)Parent.ListTerrainType.IndexOf(Parent.ListTerrainType.Find(x => x.Name == ListNewValue[0].Substring(1)));
 
-                    if (NewValue.Count == 2)
+                    if (ListNewValue.Count == 2)
                     {
 
                     }
                 }
                 else
                 {
-                    byte MovementIndex = (byte)Parent.ListTerrainType.IndexOf(Parent.ListTerrainType.Find(x => x.Name == NewValue[0]));
+                    byte MovementIndex = (byte)Parent.ListTerrainType.IndexOf(Parent.ListTerrainType.Find(x => x.Name == ListNewValue[0]));
 
-                    if (NewValue.Count >= 2)
+                    if (ListNewValue.Count >= 2)
                     {
                         List<byte> ListNewRankPositive = new List<byte>();
                         List<byte> ListNewRankNegative = new List<byte>();
-                        for (int V = 1; V < NewValue.Count; ++V)
+                        for (int V = 1; V < ListNewValue.Count; ++V)
                         {
-                            if (NewValue[V].StartsWith("!"))
+                            if (ListNewValue[V].StartsWith("!"))
                             {
-                                ListNewRankNegative.Add((byte)ListChoice.IndexOf(NewValue[V].Substring(1)));
+                                ListNewRankNegative.Add((byte)ListChoice.IndexOf(ListNewValue[V].Substring(1)));
                             }
                             else
                             {
-                                ListNewRankPositive.Add((byte)ListChoice.IndexOf(NewValue[V]));
+                                ListNewRankPositive.Add((byte)ListChoice.IndexOf(ListNewValue[V]));
                             }
                         }
 

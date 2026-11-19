@@ -11,8 +11,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class AttackActionEffect : ActionEffect
     {
-        private Weapon ReferenceWeapon;
-
         public LifeSimManualSkillTargetType TargetType;
         public List<BaseEffect> ListEffect;
 
@@ -31,18 +29,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public override void OnEquip()
-        {/*
-            foreach (Weapon ActiveWeapon in Params.Owner.ListWeapon)
-            {
-                if (ActiveWeapon.Name == Params.Owner.ActiveWeaponName)
-                {
-                    ReferenceWeapon = ActiveWeapon;
-                    break;
-                }
-            }*/
+        {
         }
 
-        public override void ActivateFromMenu(CharacterAction ActionToExecute)
+        public override void ActivateFromMenu(CharacterCapability ActionToExecute)
         {
             //Pretend TargetType would launch this menu
             Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelAttackFreeCam(Params, ActionToExecute));
@@ -51,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void ActivateAutomatedAction()
         {
-            Params.Owner.ListAutomatedAction.Add(new AutomatedActionAttack(Params));
+            Params.Owner.ListCurrentAIObjectiveStep.Add(new AutomatedActionAttack(Params));
         }
 
         public override ActionEffect LoadCopy(BinaryReader BR)
@@ -65,12 +55,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string PanelName = "AttackFreeCam";
 
         protected readonly LifeSimCharacterParams Params;
-        private readonly CharacterAction ActionToExecute;
+        private readonly CharacterCapability ActionToExecute;
 
         private Camera3D Camera;
         private PlayerCharacter HoverCharacter;
 
-        public ActionPanelAttackFreeCam(LifeSimCharacterParams Params, CharacterAction ActionToExecute)
+        public ActionPanelAttackFreeCam(LifeSimCharacterParams Params, CharacterCapability ActionToExecute)
             : base(PanelName, Params.User, Params.RootMapContainer, Params.User.ActionHolder, true)
         {
             this.Params = Params;
@@ -86,7 +76,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            PlayerCharacter FoundCharacter = Owner.InvisibleCharacterAsCursor.SharedMapContex.ActiveMap.MoveCursorAndGetCharacterUnderMouse();
+            LifeSimMap Grid = Owner.Cursor.ActiveMap;
+            PlayerCharacter FoundCharacter = Grid == null ? null : Grid.MoveCursorAndGetCharacterUnderMouse();
 
             if (FoundCharacter != null)
             {
@@ -99,7 +90,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Params.ActivationContext.User = Params.Owner;
                 Params.ActivationContext.Target = HoverCharacter;
 
-                Params.Owner.ListAutomatedAction.Add(new AutomatedActionDumbWalk(Params));
+                if (Params.Owner.TurnBased)
+                {
+                    OverworldEncounter Encounter = Params.RootMapContainer == null
+                        ? null
+                        : Params.RootMapContainer.Encounters.Current;
+                    if (Encounter == null)
+                    {
+                        Params.Owner.Logs.AddLog("Cannot Strike outside the active encounter.");
+                    }
+                    else if (!Encounter.TryStrike(Params.Owner, HoverCharacter))
+                    {
+                        Params.Owner.Logs.AddLog(Encounter.Fight.LastResult);
+                    }
+
+                    RemoveAllSubActionPanels();
+                    Camera.Update(gameTime);
+                    return;
+                }
+
+                Params.Owner.ListCurrentAIObjectiveStep.Add(Params.Owner.PlanPath(Params.CurrentMapInfo, HoverCharacter.Position, true));
 
                 foreach (ActionEffect ActiveAction in ActionToExecute.ListActionEffect)
                 {
@@ -126,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelFreeCam(Owner, MapManager, ListActionMenuChoice);
+            return new ActionPanelAttackFreeCam(Params, ActionToExecute);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -138,164 +148,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class AutomatedActionAttack : AutomatedAction
+    public class AutomatedActionAttack : LifeSimStep
     {
-        private const string PanelName = "Attack";
-
         private readonly LifeSimCharacterParams Params;
 
-        private double Timer;
-        public DiceRoll DiceRoll;
-
         public AutomatedActionAttack(LifeSimCharacterParams Params)
-            : base(PanelName, Params.Owner)
+            : base("Attack", Params.Owner, 0.3)
         {
             this.Params = Params;
-            DiceRoll = new DiceRoll("2d20");
         }
 
-        public override void OnStarted()
+        protected override void OnFinished()
         {
-            Timer = 60;
-        }
-
-        public override bool Update(GameTime gameTime)
-        {
-            if (Timer <= 0)
-            {
-                int Damage = DiceRoll.Roll(Params.ActivationContext.User.STR);
-                string DiceRollText = Params.ActivationContext.ActivatedAction + "\n\r" + DiceRoll.LastRollText;
-                DiceRollText += "{{DiceResult:" + Damage + "}}";
-                DiceRollText += Params.ActivationContext.User.Name + " did " + Damage + " damage to " + Params.ActivationContext.Target.Name;
-
-                Params.ActivationContext.Target.CurrentHP -= Damage;
-                Timer = 60;
-                Params.ActivationContext.User.Logs.AddLog(DiceRollText);
-                Params.ActivationContext.Target.Logs.AddLog(DiceRollText);
-
-                return false;
-            }
-
-            return true;
-        }
-
-        public override void OnCancel()
-        {
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
+            string Result;
+            LifeSimCombatOperations.TryBeginRealTimeStrike(Params.Owner, Params.ActivationContext.Target, 0.3, out Result);
         }
 
         protected override AutomatedAction Copy()
         {
             return new AutomatedActionAttack(Params);
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-        }
-
-        public override void DrawIcon(CustomSpriteBatch g, Vector2 Position)
-        {
-            GameScreen.DrawBox(g, new Vector2(Position.X, Position.Y), 30, 30, Color.White);
-
-            TextHelper.DrawText(g, "A", new Vector2(Position.X + 5, Position.Y + 5), Color.White);
-        }
-    }
-
-    public class AutomatedActionDumbWalk : AutomatedAction
-    {
-        private const string PanelName = "Dumb Walk";
-
-        private readonly LifeSimCharacterParams Params;
-
-        private Vector3 DestinationPosition;
-
-        private double Timer;
-
-        public AutomatedActionDumbWalk(LifeSimCharacterParams Params)
-            : base(PanelName, Params.Owner)
-        {
-            this.Params = new LifeSimCharacterParams(Params);
-        }
-
-        public AutomatedActionDumbWalk(LifeSimCharacterParams Params, Vector3 DestinationPosition)
-            : base(PanelName, Params.Owner)
-        {
-            this.Params = new LifeSimCharacterParams(Params);
-            this.DestinationPosition = DestinationPosition;
-        }
-
-        public override void OnStarted()
-        {
-            Timer = 60;
-        }
-
-        public override bool Update(GameTime gameTime)
-        {
-            Vector3 NextPosition = Params.Owner.Position;
-
-            if (Params.Owner.Position.X < DestinationPosition.X)
-            {
-                NextPosition.X += (float)(gameTime.ElapsedGameTime.TotalSeconds * 5);
-            }
-            else if (Params.Owner.Position.X > DestinationPosition.X)
-            {
-                NextPosition.X -= (float)(gameTime.ElapsedGameTime.TotalSeconds * 5);
-            }
-            if (Params.Owner.Position.Y < DestinationPosition.Y)
-            {
-                NextPosition.Y += (float)(gameTime.ElapsedGameTime.TotalSeconds * 5);
-            }
-            else if (Params.Owner.Position.Y > DestinationPosition.Y)
-            {
-                NextPosition.Y += (float)(gameTime.ElapsedGameTime.TotalSeconds * 5);
-            }
-
-            Params.Owner.SetPosition(NextPosition);
-
-            if (Timer <= 0)
-            {
-                Timer = 60;
-                Params.ActivationContext.Target.Logs.AddLog(Params.ActivationContext.User.Name + " moved next to " + Params.ActivationContext.Target.Name);
-                Params.ActivationContext.User.Logs.AddLog(Params.ActivationContext.User.Name + " moved next to " + Params.ActivationContext.Target.Name);
-                return false;
-            }
-
-            return true;
-        }
-
-        public override void OnCancel()
-        {
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override AutomatedAction Copy()
-        {
-            return new AutomatedActionDumbWalk(Params);
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-        }
-
-        public override void DrawIcon(CustomSpriteBatch g, Vector2 Position)
-        {
-            GameScreen.DrawBox(g, new Vector2(Position.X, Position.Y), 30, 30, Color.White);
-
-            TextHelper.DrawText(g, "M", new Vector2(Position.X + 5, Position.Y + 5), Color.White);
         }
     }
 }

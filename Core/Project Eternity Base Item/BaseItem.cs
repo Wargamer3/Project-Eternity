@@ -7,31 +7,28 @@ namespace ProjectEternity.Core.Item
 {
     public class LogicOperatorConverter : TypeConverter
     {
-        public override bool GetStandardValuesSupported(
-                          ITypeDescriptorContext context)
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context)
         {
             return true;
         }
 
-        public override StandardValuesCollection
-                 GetStandardValues(ITypeDescriptorContext context)
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
         {
             return new StandardValuesCollection(new string[] { "Equal", "Not equal", "Greater", "Greater or equal", "Lower", "Lower or equal" });
         }
 
-        public override bool CanConvertTo(ITypeDescriptorContext context,
-                              Type destinationType)
+        public override bool CanConvertTo(ITypeDescriptorContext context, Type destinationType)
         {
             if (destinationType == typeof(Operators.LogicOperators))
+            {
                 return true;
+            }
+
 
             return base.CanConvertTo(context, destinationType);
         }
 
-        public override object ConvertTo(ITypeDescriptorContext context,
-                           CultureInfo culture,
-                           object value,
-                           Type destinationType)
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
         {
             if (value.GetType() == typeof(string))
             {
@@ -44,17 +41,18 @@ namespace ProjectEternity.Core.Item
             return null;
         }
 
-        public override bool CanConvertFrom(ITypeDescriptorContext context,
-                          Type sourceType)
+        public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
         {
             if (sourceType == typeof(string))
+            {
                 return true;
+            }
+
 
             return base.CanConvertFrom(context, sourceType);
         }
 
-        public override object ConvertFrom(ITypeDescriptorContext context,
-                          CultureInfo culture, object value)
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
         {
             string StatusType = (string)value;
 
@@ -84,31 +82,28 @@ namespace ProjectEternity.Core.Item
 
     public class SignOperatorConverter : TypeConverter
     {
-        public override bool GetStandardValuesSupported(
-                          ITypeDescriptorContext context)
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context)
         {
             return true;
         }
 
-        public override StandardValuesCollection
-                 GetStandardValues(ITypeDescriptorContext context)
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
         {
             return new StandardValuesCollection(new string[] { "=", "+=", "-=", "*=", "/=", "%=" });
         }
 
-        public override bool CanConvertTo(ITypeDescriptorContext context,
-                              Type destinationType)
+        public override bool CanConvertTo(ITypeDescriptorContext context, Type destinationType)
         {
             if (destinationType == typeof(Operators.SignOperators))
+            {
                 return true;
+            }
+
 
             return base.CanConvertTo(context, destinationType);
         }
 
-        public override object ConvertTo(ITypeDescriptorContext context,
-                           CultureInfo culture,
-                           object value,
-                           Type destinationType)
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
         {
             if (value.GetType() == typeof(string))
             {
@@ -121,17 +116,18 @@ namespace ProjectEternity.Core.Item
             return null;
         }
 
-        public override bool CanConvertFrom(ITypeDescriptorContext context,
-                          Type sourceType)
+        public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
         {
             if (sourceType == typeof(string))
+            {
                 return true;
+            }
+
 
             return base.CanConvertFrom(context, sourceType);
         }
 
-        public override object ConvertFrom(ITypeDescriptorContext context,
-                          CultureInfo culture, object value)
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
         {
             string StatusType = (string)value;
 
@@ -164,9 +160,33 @@ namespace ProjectEternity.Core.Item
         private bool IsActive;
         public SharableInt32 Pointer;
         private int BaseValue;
-        public int Value { get { return UsePointer ? Pointer.Value : BaseValue; } set { if (UsePointer) Pointer.Value = value; else BaseValue = value; } }
+        public int Value
+        {
+            get
+            {
+                return UsePointer ? Pointer.Value : BaseValue;
+            }
 
-        private bool UsePointer { get { return Pointer != null && Pointer.IsActive; } }
+            set
+            {
+                if (UsePointer)
+                {
+                    Pointer.Value = value;
+                }
+                else
+                {
+                    BaseValue = value;
+                }
+            }
+        }
+
+        private bool UsePointer
+        {
+            get
+            {
+                return Pointer != null && Pointer.IsActive;
+            }
+        }
 
         public SharableInt32()
         {
@@ -256,9 +276,13 @@ namespace ProjectEternity.Core.Item
         {
             ShopItem OtherShopItem = obj as ShopItem;
             if (OtherShopItem == null)
+            {
                 return base.Equals(obj);
+            }
             else
+            {
                 return RelativePath == OtherShopItem.RelativePath;
+            }
         }
 
         public override int GetHashCode()
@@ -274,7 +298,7 @@ namespace ProjectEternity.Core.Item
 
     public class Blueprint : ShopItem
     {
-        public static List<Blueprint> ListBlueprints = new List<Blueprint>();
+        public static List<Blueprint> ListBlueprints;
 
         public struct ItemRequirement
         {
@@ -285,6 +309,12 @@ namespace ProjectEternity.Core.Item
         public List<ItemRequirement> ListRequirement;
         public ShopItem Creation;
         public bool CanCreate;
+
+        static Blueprint()
+        {
+            ListBlueprints = new List<Blueprint>();
+        }
+
 
         public Blueprint(string Name, string Description, int Price, List<ItemRequirement> ListRequirement, ShopItem Creation)
             : base(Name, Description, Price)

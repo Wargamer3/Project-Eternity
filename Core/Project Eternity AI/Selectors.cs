@@ -18,12 +18,11 @@ namespace ProjectEternity.Core.AI
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
+                IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
                 if (svc != null)
                 {
-                    FollowingScripts[] ActiveParams = (FollowingScripts[])value;
-                    FollowingScriptOrderEditor NewEditor = new FollowingScriptOrderEditor(ActiveParams);
+                    FollowingScripts[] ArrayActiveParams = (FollowingScripts[])value;
+                    FollowingScriptOrderEditor NewEditor = new FollowingScriptOrderEditor(ArrayActiveParams);
                     NewEditor.ShowDialog();
                     value = NewEditor.ArrayFollowingScript;
                 }
@@ -40,14 +39,13 @@ namespace ProjectEternity.Core.AI
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
+                IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
                 if (svc != null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAIs);
-                    if (Items != null && Items.Count > 0)
+                    List<string> ListItems = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAIs);
+                    if (ListItems != null && ListItems.Count > 0)
                     {
-                        value = Items[0].Substring(0, Items[0].Length - 5).Substring(12);
+                        value = ListItems[0].Substring(0, ListItems[0].Length - 5).Substring(12);
                     }
                 }
                 return value;

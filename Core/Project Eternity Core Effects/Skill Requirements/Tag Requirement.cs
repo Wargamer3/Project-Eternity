@@ -57,8 +57,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public string Tag
         {
-            get { return _Tag; }
-            set { _Tag = value; }
+            get
+            {
+                return _Tag;
+            }
+
+            set
+            {
+                _Tag = value;
+            }
         }
 
         #endregion

@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             LightningSpawnerHelper NewSpawner = new LightningSpawnerHelper();
             if (NewSpawner.ShowDialog() == DialogResult.OK)
@@ -113,14 +113,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 NewParticleEmitorTimeline.SpawnFrame = KeyFrame;
                 NewParticleEmitorTimeline.DeathFrame = KeyFrame + 10;
                 NewParticleEmitorTimeline.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
-                NewParticleEmitorTimeline.Add(
-                    KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewParticleEmitorTimeline.Position.X, NewParticleEmitorTimeline.Position.Y),
-                                                    true, -1));
+                NewParticleEmitorTimeline.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewParticleEmitorTimeline.Position.X, NewParticleEmitorTimeline.Position.Y), true, -1));
 
-                ReturnValue.Add(NewParticleEmitorTimeline);
+                ListReturnValue.Add(NewParticleEmitorTimeline);
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
@@ -146,6 +144,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DrawingDepth = DrawingDepthOld;
             }
 
+
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -154,7 +153,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -168,7 +170,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -179,8 +183,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void Draw(CustomSpriteBatch g, bool IsInEditMode)
         {
-            if (g.GraphicsDevice.PresentationParameters.BackBufferWidth != RenderWidth
-                || g.GraphicsDevice.PresentationParameters.BackBufferHeight != RenderHeight)
+            if (g.GraphicsDevice.PresentationParameters.BackBufferWidth != RenderWidth || g.GraphicsDevice.PresentationParameters.BackBufferHeight != RenderHeight)
             {
                 RenderWidth = g.GraphicsDevice.PresentationParameters.BackBufferWidth;
                 RenderHeight = g.GraphicsDevice.PresentationParameters.BackBufferHeight;
@@ -202,10 +205,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return InternalWidth; } }
+        public override int Width
+        {
+            get
+            {
+                return InternalWidth;
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return InternalHeight; } }
+        public override int Height
+        {
+            get
+            {
+                return InternalHeight;
+            }
+        }
     }
 }

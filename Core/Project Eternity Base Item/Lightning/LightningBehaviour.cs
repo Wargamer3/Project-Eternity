@@ -6,26 +6,26 @@ namespace ProjectEternity.Core.LightningSystem
 {
     public struct Range
     {
+        public float Min;
+        public float Max;
         public Range(float Min, float Max)
         {
             this.Min = Min;
             this.Max = Max;
         }
-        public float Min;
-        public float Max;
     }
 
     public class LightningDescriptor
     {
-        public Range SubdivisionFraction = new Range(0.45f, 0.55f);
-        public Range JitterForwardDeviation = new Range(-1.0f, 1.0f);
-        public Range JitterLeftDeviation = new Range(-1.0f, 1.0f);//How many pixels the part can derive
+        public Range SubdivisionFraction;
+        public Range JitterForwardDeviation;
+        public Range JitterLeftDeviation;//How many pixels the part can derive
         public float JitterDeviationRadius = 3.0f;
         public float JitterDecayRate = 0.6f;
         public float ForkLengthPercentage = 0.5f;
         public float ForkDecayRate = 0.5f;
-        public Range ForkForwardDeviation = new Range(0.0f, 1.0f);
-        public Range ForkLeftDeviation = new Range(-1.0f, 1.0f);
+        public Range ForkForwardDeviation;
+        public Range ForkLeftDeviation;
         public Color InteriorColor = Color.White;
         public Color ExteriorColor = Color.Blue;
         public float BaseWidth = 0.6f;
@@ -33,7 +33,18 @@ namespace ProjectEternity.Core.LightningSystem
         public bool IsGlowEnabled = true;
         public float GlowIntensity = 0.5f;
         public float AnimationFramerate = -1.0f;
-        public readonly List<LightingSection> ListTopology = new List<LightingSection>();
+        public readonly List<LightingSection> ListTopology;
+
+        public LightningDescriptor()
+        {
+            SubdivisionFraction = new Range(0.45f, 0.55f);
+            JitterForwardDeviation = new Range(-1.0f, 1.0f);
+            JitterLeftDeviation = new Range(-1.0f, 1.0f);
+            ForkForwardDeviation = new Range(0.0f, 1.0f);
+            ForkLeftDeviation = new Range(-1.0f, 1.0f);
+            ListTopology = new List<LightingSection>();
+        }
+
 
         public static LightningDescriptor LightningTree(LightningBolt Owner)
         {

@@ -20,7 +20,7 @@ namespace ProjectEternity.Core.Units
         public const byte TerrainUndergroundIndex = 7;
 
 
-        public static readonly List<string> ListUnitSize = new List<string>() { UnitSizeLLL, UnitSizeLL, UnitSizeL, UnitSizeM, UnitSizeS, UnitSizeSS };
+        public static readonly List<string> ListUnitSize;
 
         public const string UnitSizeLLL = "LLL";
         public const string UnitSizeLL = "LL";
@@ -61,11 +61,66 @@ namespace ProjectEternity.Core.Units
         public SharableInt32 _Mobility;
         public SharableInt32 _MaxMovement;
 
-        public SharableInt32 HPUpgrades { get { return ArrayUpgrade[0]; } set { ArrayUpgrade[0] = value; } }
-        public SharableInt32 ENUpgrades { get { return ArrayUpgrade[1]; } set { ArrayUpgrade[1] = value; } }
-        public SharableInt32 ArmorUpgrades { get { return ArrayUpgrade[2]; } set { ArrayUpgrade[2] = value; } }
-        public SharableInt32 MobilityUpgrades { get { return ArrayUpgrade[3]; } set { ArrayUpgrade[3] = value; } }
-        public SharableInt32 AttackUpgrades { get { return ArrayUpgrade[4]; } set { ArrayUpgrade[4] = value; } }
+        public SharableInt32 HPUpgrades
+        {
+            get
+            {
+                return ArrayUpgrade[0];
+            }
+
+            set
+            {
+                ArrayUpgrade[0] = value;
+            }
+        }
+        public SharableInt32 ENUpgrades
+        {
+            get
+            {
+                return ArrayUpgrade[1];
+            }
+
+            set
+            {
+                ArrayUpgrade[1] = value;
+            }
+        }
+        public SharableInt32 ArmorUpgrades
+        {
+            get
+            {
+                return ArrayUpgrade[2];
+            }
+
+            set
+            {
+                ArrayUpgrade[2] = value;
+            }
+        }
+        public SharableInt32 MobilityUpgrades
+        {
+            get
+            {
+                return ArrayUpgrade[3];
+            }
+
+            set
+            {
+                ArrayUpgrade[3] = value;
+            }
+        }
+        public SharableInt32 AttackUpgrades
+        {
+            get
+            {
+                return ArrayUpgrade[4];
+            }
+
+            set
+            {
+                ArrayUpgrade[4] = value;
+            }
+        }
 
         public SharableInt32[] ArrayUpgrade;
 
@@ -97,19 +152,91 @@ namespace ProjectEternity.Core.Units
         public UnitAnimations Animations;
         public List<string> ListCharacterIDWhitelist;
 
-        public int MaxHP { get { return (int)((_MaxHP.Value + (HPUpgrades.Value * 200)) * Boosts.HPMaxMultiplier) + Boosts.HPMaxModifier; } set { _MaxHP.Value = value; } }
+        public int MaxHP
+        {
+            get
+            {
+                return (int)((_MaxHP.Value + (HPUpgrades.Value * 200)) * Boosts.HPMaxMultiplier) + Boosts.HPMaxModifier;
+            }
 
-        public int MaxEN { get { return (int)((_MaxEN.Value + (ENUpgrades.Value * 10)) * Boosts.ENMaxMultiplier) + Boosts.ENMaxModifier; } set { _MaxEN.Value = value; } }
+            set
+            {
+                _MaxHP.Value = value;
+            }
+        }
 
-        public int RegenEN { get { return _RegenEN.Value; } set { _RegenEN.Value = value; } }
+        public int MaxEN
+        {
+            get
+            {
+                return (int)((_MaxEN.Value + (ENUpgrades.Value * 10)) * Boosts.ENMaxMultiplier) + Boosts.ENMaxModifier;
+            }
 
-        public int Armor { get { return (int)((_Armor.Value + (ArmorUpgrades.Value * 60)) * Boosts.ArmorMultiplier) + Boosts.ArmorModifier; } set { _Armor.Value = value; } }
+            set
+            {
+                _MaxEN.Value = value;
+            }
+        }
 
-        public int Mobility { get { return (int)((_Mobility.Value + (MobilityUpgrades.Value * 5)) * Boosts.MobilityMultiplier) + Boosts.MobilityModifier; } set { _Mobility.Value = value; } }
+        public int RegenEN
+        {
+            get
+            {
+                return _RegenEN.Value;
+            }
 
-        public int MaxMovement { get { return (int)((_MaxMovement.Value * Boosts.MVMaxMultiplier) + Boosts.MVMaxModifier); } set { _MaxMovement.Value = value; } }
+            set
+            {
+                _RegenEN.Value = value;
+            }
+        }
+
+        public int Armor
+        {
+            get
+            {
+                return (int)((_Armor.Value + (ArmorUpgrades.Value * 60)) * Boosts.ArmorMultiplier) + Boosts.ArmorModifier;
+            }
+
+            set
+            {
+                _Armor.Value = value;
+            }
+        }
+
+        public int Mobility
+        {
+            get
+            {
+                return (int)((_Mobility.Value + (MobilityUpgrades.Value * 5)) * Boosts.MobilityMultiplier) + Boosts.MobilityModifier;
+            }
+
+            set
+            {
+                _Mobility.Value = value;
+            }
+        }
+
+        public int MaxMovement
+        {
+            get
+            {
+                return (int)((_MaxMovement.Value * Boosts.MVMaxMultiplier) + Boosts.MVMaxModifier);
+            }
+
+            set
+            {
+                _MaxMovement.Value = value;
+            }
+        }
 
         #endregion
+
+
+        static UnitStats()
+        {
+            ListUnitSize = new List<string>() { UnitSizeLLL, UnitSizeLL, UnitSizeL, UnitSizeM, UnitSizeS, UnitSizeSS };
+        }
 
         private UnitStats()
         {
@@ -154,8 +281,8 @@ namespace ProjectEternity.Core.Units
             this.ArrayMapSize = ArrayMapSize;
         }
 
-        public UnitStats(string Name, BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public UnitStats(string Name, BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
             : this()
         {
             this.Name = Name;
@@ -181,6 +308,7 @@ namespace ProjectEternity.Core.Units
                 DicRankByMovement.Add(BR.ReadByte(), BR.ReadByte());
             }
 
+
             UnitTypeIndex = BR.ReadByte();
 
             SizeIndex = BR.ReadByte();
@@ -192,8 +320,11 @@ namespace ProjectEternity.Core.Units
             for (int X = 0; X < SizeWidth; X++)
             {
                 for (int Y = 0; Y < SizeHeight; Y++)
+                {
                     ArrayMapSize[X, Y] = BR.ReadBoolean();
+                }
             }
+
 
             //Read Pilots whitelist.
             ListCharacterIDWhitelist = new List<string>();
@@ -204,6 +335,7 @@ namespace ProjectEternity.Core.Units
 
                 ListCharacterIDWhitelist.Add(CharacterName);
             }
+
 
             Int32 ListAttackCount = BR.ReadInt32();
             ListAttack = new List<Attack>(ListAttackCount);
@@ -223,22 +355,26 @@ namespace ProjectEternity.Core.Units
                     NewAttack = new Attack(BR, Content, AttackName, DicRequirement, DicEffect, DicAutomaticSkillTarget);
                 }
 
+
                 NewAttack.RefillAmmo();
                 if (NewAttack.Pri == WeaponPrimaryProperty.PLA)
                 {
                     PLAAttack = NewAttack;
                 }
 
+
                 Int32 ListAttackContextCount = BR.ReadInt32();
-                for (int AC = 0; AC < ListAttackContextCount; ++AC)
+                for (int I = 0; I < ListAttackContextCount; ++I)
                 {
                     NewAttack.Animations.Add(new AttackContext(BR));
                 }
+
 
                 NewAttack.Visibility = Visibility;
 
                 ListAttack.Add(NewAttack);
             }
+
 
             Animations = new UnitAnimations(BR);
 
@@ -251,8 +387,8 @@ namespace ProjectEternity.Core.Units
             }
         }
 
-        public UnitStats(string Name, ContentManager Content, IniFile UnitFile, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public UnitStats(string Name, ContentManager Content, IniFile UnitFile, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
             : this()
         {
             this.Name = Name;
@@ -270,7 +406,8 @@ namespace ProjectEternity.Core.Units
             {
                 DicRankByMovement.Add(Convert.ToByte(ActiveField.Key), Convert.ToByte(ActiveField.Value));
             }
-            
+
+
             SizeIndex = (byte)UnitStats.ListUnitSize.IndexOf(UnitFile.ReadField("Unit Stats", "Size"));
 
             int SizeWidth = Convert.ToInt32(UnitFile.ReadField("Unit Stats", "Size Mask Width"));
@@ -286,6 +423,7 @@ namespace ProjectEternity.Core.Units
                 ArrayMapSize[X, Y] = Convert.ToBoolean(ActiveField.Value);
             }
 
+
             SpawnCost = Convert.ToInt32(UnitFile.ReadField("Unit Stats", "Spawn Cost"));
 
             //Read Pilots whitelist.
@@ -297,16 +435,20 @@ namespace ProjectEternity.Core.Units
                 ListCharacterIDWhitelist.Add(CharacterName);
             }
 
+
             Dictionary<string, string> DicAttackAnimations = UnitFile.ReadHeader("Attack Animations");
-            
+
             ListAttack = new List<Attack>();
             foreach (KeyValuePair<string, string> ActiveField in UnitFile.ReadHeader("Attacks"))
             {
                 Attack NewAttack = new Attack(ActiveField.Value, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget);
                 NewAttack.RefillAmmo();
                 if (NewAttack.Pri == WeaponPrimaryProperty.PLA)
+                {
                     PLAAttack = NewAttack;
-                
+                }
+
+
                 //Load Animation paths.
                 foreach (KeyValuePair<string, string> ActiveAnimationField in DicAttackAnimations)
                 {
@@ -316,20 +458,24 @@ namespace ProjectEternity.Core.Units
                         NewAttack.Animations[0].Animations[An] = new AnimationInfo(ActiveField.Key);
                     }
                 }
+
                 ListAttack.Add(NewAttack);
             }
+
 
             foreach (KeyValuePair<string, string> ActiveField in UnitFile.ReadHeader("Animations"))
             {
                 int A = Convert.ToInt32(ActiveField.Key.Substring(5));
                 Animations[A] = ActiveField.Value;
             }
-            
+
+
             List<BaseAutomaticSkill> ListAbility = new List<BaseAutomaticSkill>();
             foreach (KeyValuePair<string, string> ActiveField in UnitFile.ReadHeader("Abilities"))
             {
                 ListAbility.Add(new BaseAutomaticSkill("Content/Units/Abilities/" + ActiveField.Value + ".pes", ActiveField.Value, DicRequirement, DicEffect, DicAutomaticSkillTarget));
             }
+
 
             ArrayUnitAbility = ListAbility.ToArray();
         }
@@ -339,11 +485,13 @@ namespace ProjectEternity.Core.Units
             PLAAttack = null;
 
             //Add the weapon stocked in the Unit's parts to a generic weapon list.
-            for (int i = 0; i < ListAttack.Count; i++)
+            for (int A = 0; A < ListAttack.Count; A++)
             {
-                ListAttack[i].RefillAmmo();
-                if (ListAttack[i].Pri == WeaponPrimaryProperty.PLA)
-                    PLAAttack = ListAttack[i];
+                ListAttack[A].RefillAmmo();
+                if (ListAttack[A].Pri == WeaponPrimaryProperty.PLA)
+                {
+                    PLAAttack = ListAttack[A];
+                }
             }
         }
 
@@ -402,7 +550,10 @@ namespace ProjectEternity.Core.Units
             int FinalY = (int)(Math.Floor(PositionToCheck.Y / TerrainSize.Y) - Math.Floor(Position.Y / TerrainSize.Y));
 
             if (FinalX < 0 || FinalY < 0 || FinalX >= ArrayMapSize.GetLength(0) || FinalY >= ArrayMapSize.GetLength(1) || (int)Position.Z != (int)PositionToCheck.Z)
+            {
                 return false;
+            }
+
 
             return ArrayMapSize[FinalX, FinalY];
         }
@@ -415,17 +566,30 @@ namespace ProjectEternity.Core.Units
         public float GetClearance()
         {
             if (UnitStats.ListUnitSize[SizeIndex] == UnitStats.UnitSizeLLL)
+            {
                 return 3;
+            }
             else if (UnitStats.ListUnitSize[SizeIndex] == UnitStats.UnitSizeLL)
+            {
                 return 2;
+            }
             else if (UnitStats.ListUnitSize[SizeIndex] == UnitStats.UnitSizeL)
+            {
                 return 1;
+            }
             else if (UnitStats.ListUnitSize[SizeIndex] == UnitStats.UnitSizeM)
+            {
                 return 1;
+            }
             else if (UnitStats.ListUnitSize[SizeIndex] == UnitStats.UnitSizeS)
+            {
                 return 1;
+            }
             else if (UnitStats.ListUnitSize[SizeIndex] == UnitStats.UnitSizeSS)
+            {
                 return 0.75f;
+            }
+
 
             return 1;
         }

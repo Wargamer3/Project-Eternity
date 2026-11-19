@@ -45,9 +45,7 @@ namespace ProjectEternity.Core.LightningSystem
             g.Begin(SpriteSortMode.Immediate, BlendState.Opaque);
             glowEffect.CurrentTechnique.Passes[0].Apply();
 
-            g.Draw(sourceRT,
-                                new Rectangle(0,0,width,height),
-                                Color.White);
+            g.Draw(sourceRT, new Rectangle(0,0,width,height), Color.White);
             g.End();
             //resolve
             graphicsDevice.SetRenderTarget(null);
@@ -67,6 +65,6 @@ namespace ProjectEternity.Core.LightningSystem
             DoTechnique(g, "Copy", combineRT, targetRT, width, height);
         }
 
-        
+
     }
 }

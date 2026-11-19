@@ -23,11 +23,10 @@ namespace ProjectEternity.Core.Graphics
             this.Parent = Parent;
 
             // I am not supporting scaling in animation in this
-            // example, so I extract the bind scaling from the 
-            // bind transform and save it. 
+            // example, so I extract the bind scaling from the
+            // bind transform and save it.
 
-            this.Scale = new Vector3(Transform.Right.Length(),
-                Transform.Up.Length(), Transform.Backward.Length());
+            this.Scale = new Vector3(Transform.Right.Length(), Transform.Up.Length(), Transform.Backward.Length());
 
             Transform.Right = Transform.Right / Scale.X;
             Transform.Up = Transform.Up / Scale.Y;
@@ -41,10 +40,7 @@ namespace ProjectEternity.Core.Graphics
 
         private void ComputeAbsoluteTransform()
         {
-            Matrix TransformMatrix = Matrix.CreateScale(Scale) *
-                Matrix.CreateFromQuaternion(Rotation) *
-                Matrix.CreateTranslation(Translation) *
-                Transform;
+            Matrix TransformMatrix = Matrix.CreateScale(Scale) * Matrix.CreateFromQuaternion(Rotation) * Matrix.CreateTranslation(Translation) * Transform;
 
             if (Parent != null)
             {

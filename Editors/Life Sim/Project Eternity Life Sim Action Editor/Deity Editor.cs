@@ -97,7 +97,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             for (int M = 0; M < lsClericSpells.Items.Count; ++M)
             {
                 BW.Write(lsClericSpells.Items[M].ToString());
-                BW.Write(((CharacterAction)lsClericSpells.Items[M]).LockedLevel);
+                BW.Write(((CharacterCapability)lsClericSpells.Items[M]).LockedLevel);
             }
 
             BW.Write(txtDivineIntercessionDescription.Text);
@@ -159,7 +159,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 lsDomains.Items.Add(ActiveDomain);
             }
 
-            foreach (CharacterAction ActiveAction in LoadedDeity.DevoteeBenefits.ListSpell)
+            foreach (CharacterCapability ActiveAction in LoadedDeity.DevoteeBenefits.ListSpell)
             {
                 lsClericSpells.Items.Add(ActiveAction);
             }

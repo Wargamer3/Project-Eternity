@@ -21,8 +21,25 @@ namespace ProjectEternity.Core.Units
 
         public Point MapSize;//Size of the Unit on the map.
         private int _ActionsRemaining;//How many can this Unit move this turn.
-        public bool CanMove { get { return _ActionsRemaining > 0; } }
-        public int ActionsRemaining { get { return _ActionsRemaining; } set { _ActionsRemaining = value; } }
+        public bool CanMove
+        {
+            get
+            {
+                return _ActionsRemaining > 0;
+            }
+        }
+        public int ActionsRemaining
+        {
+            get
+            {
+                return _ActionsRemaining;
+            }
+
+            set
+            {
+                _ActionsRemaining = value;
+            }
+        }
         public byte CurrentTerrainIndex;//How the Unit is currently moving.
         public bool IsUnderTerrain;
         public bool IsPlayerControlled;
@@ -34,8 +51,25 @@ namespace ProjectEternity.Core.Units
         public bool IsOnGround;
         public bool IsStunned;//If stunned, take longer to stop moving on ground
         protected Vector3 _Speed;
-        public Vector3 Position { get { return _Position; } }
-        public Vector3 Speed { get { return _Speed; } set { _Speed = value; } }
+        public Vector3 Position
+        {
+            get
+            {
+                return _Position;
+            }
+        }
+        public Vector3 Speed
+        {
+            get
+            {
+                return _Speed;
+            }
+
+            set
+            {
+                _Speed = value;
+            }
+        }
 
         private HoldableItem _ItemHeld;
         public HoldableItem ItemHeld => _ItemHeld;
@@ -66,7 +100,8 @@ namespace ProjectEternity.Core.Units
         public abstract void DrawTimeOfDayOverlayOnMap(CustomSpriteBatch g, Vector3 Position, int TimeOfDay);
 
         public virtual void OnMenuSelect(ActionPanel PanelOwner, int ActivePlayerIndex, ActionPanelHolder ListActionMenuChoice)
-        {  }
+        {
+        }
 
         public void StartTurn()
         {
@@ -114,17 +149,26 @@ namespace ProjectEternity.Core.Units
 
         public float X
         {
-            get { return _Position.X; }
+            get
+            {
+                return _Position.X;
+            }
         }
 
         public float Y
         {
-            get { return _Position.Y; }
+            get
+            {
+                return _Position.Y;
+            }
         }
 
         public float Z
         {
-            get { return _Position.Z; }
+            get
+            {
+                return _Position.Z;
+            }
         }
     }
 
@@ -137,10 +181,34 @@ namespace ProjectEternity.Core.Units
 
         private Matrix WorldPosition;
 
-        public override int Width { get { return SpriteMap.SpriteWidth; } }
-        public override int Height { get { return SpriteMap.SpriteHeight; } }
-        public override bool[,] ArrayMapSize { get { return new bool[,] { { true } }; } }
-        public override bool IsActive { get { return true; } }
+        public override int Width
+        {
+            get
+            {
+                return SpriteMap.SpriteWidth;
+            }
+        }
+        public override int Height
+        {
+            get
+            {
+                return SpriteMap.SpriteHeight;
+            }
+        }
+        public override bool[, ] ArrayMapSize
+        {
+            get
+            {
+                return new bool[, ] { { true } };
+            }
+        }
+        public override bool IsActive
+        {
+            get
+            {
+                return true;
+            }
+        }
 
         public override void SetPosition(Vector3 Position)
         {

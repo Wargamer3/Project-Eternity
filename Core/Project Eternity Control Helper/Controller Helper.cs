@@ -6,12 +6,14 @@ namespace ProjectEternity.Core.ControlHelper
 {
     public class ControllerHelper
     {
-        private GamePadState LasGamePadState = new GamePadState();
-        private GamePadState CurrentGamePadState = new GamePadState();
+        private GamePadState LasGamePadState;
+        private GamePadState CurrentGamePadState;
         private PlayerIndex ControllerIndex;
 
         public ControllerHelper(PlayerIndex ControllerIndex)
         {
+            LasGamePadState = new GamePadState();
+            CurrentGamePadState = new GamePadState();
             this.ControllerIndex = ControllerIndex;
         }
 
@@ -35,6 +37,19 @@ namespace ProjectEternity.Core.ControlHelper
         public bool IsButtonDown(Buttons ButtonToCheck)
         {
             return CurrentGamePadState.IsButtonDown(ButtonToCheck);
+        }
+
+        public bool IsConnected
+        {
+            get
+            {
+                return CurrentGamePadState.IsConnected;
+            }
+        }
+
+        public Vector2 LeftStickPosition()
+        {
+            return CurrentGamePadState.ThumbSticks.Left;
         }
 
         public Vector2 RightStickPosition()

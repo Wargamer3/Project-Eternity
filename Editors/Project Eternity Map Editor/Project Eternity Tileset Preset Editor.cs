@@ -13,6 +13,8 @@ namespace ProjectEternity.Editors.TilesetEditor
 {
     public abstract partial class ProjectEternityTilesetPresetEditor : BaseEditor
     {
+        private enum ItemSelectionChoices { Tile, BattleBackgroundAnimation };
+
         public interface ITilesetPresetHelper
         {
             string[] GetTerrainTypes();
@@ -35,8 +37,6 @@ namespace ProjectEternity.Editors.TilesetEditor
         protected TilesetPresetInformation TilesetInfo;
         protected int BrushIndex = 0;
         bool AllowEvent;
-
-        private enum ItemSelectionChoices { Tile, BattleBackgroundAnimation };
 
         private ItemSelectionChoices ItemSelectionChoice;
 

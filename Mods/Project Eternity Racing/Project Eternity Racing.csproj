@@ -4,6 +4,7 @@
     <RootNamespace>ProjectEternity.GameScreens.RacingScreen</RootNamespace>
     <AssemblyName>Project Eternity Racing</AssemblyName>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Mods\</OutputPath>
@@ -32,6 +33,7 @@
     <Compile Include="Cameras\Chase Camera.cs" />
     <Compile Include="Vehicule 3D.cs" />
     <Compile Include="Racing Map.cs" />
+    <Compile Include="Ship World.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Vehicule.cs" />
   </ItemGroup>

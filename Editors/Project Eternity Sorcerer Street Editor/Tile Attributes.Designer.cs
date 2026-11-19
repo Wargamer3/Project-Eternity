@@ -59,6 +59,7 @@
             "Warp",
             "Bridge",
             "Spell Circle",
+            "Fountain",
             "Path Switch",
             "Card Shop",
             "Magic Trap",

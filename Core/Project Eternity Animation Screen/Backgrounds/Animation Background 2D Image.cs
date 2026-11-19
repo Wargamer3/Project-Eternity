@@ -44,18 +44,27 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             float FinalX = 0;
             if (_UseParallaxScrolling)
+            {
                 FinalX += ((CurrentPosition.X - CameraX) * (1 - _Depth)) % ScreenWidth;
+            }
             else
+            {
                 FinalX += (CurrentPosition.X - CameraX) % ScreenWidth;
+            }
+
 
             float FinalY = 0;
             if (_UseParallaxScrolling)
+            {
                 FinalY += ((CurrentPosition.Y - CameraY) * (1 - _Depth));
+            }
             else
+            {
                 FinalY += (CurrentPosition.Y - CameraY) % ScreenHeight;
+            }
 
-            return FinalX <= Position.X && FinalX + sprBackground.Width >= Position.X
-                && FinalY <= Position.Y && FinalY + sprBackground.Height >= Position.Y;
+
+            return FinalX <= Position.X && FinalX + sprBackground.Width >= Position.X && FinalY <= Position.Y && FinalY + sprBackground.Height >= Position.Y;
         }
 
         public override void Draw(CustomSpriteBatch g, float CameraX, float CameraY, int ScreenWidth, int ScreenHeight)
@@ -69,6 +78,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 FinalX += (CurrentPosition.X - CameraX);
             }
+
 
             float FinalY = SpriteCenter.Y;
             if (_UseParallaxScrolling)
@@ -87,10 +97,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 FinalX %= _RepeatXOffset;
                 if (FinalX < 0)
+                {
                     FinalX += _RepeatXOffset;
+                }
+
                 StartX = -1;
                 RepeatXNumber = (int)Math.Ceiling(ScreenWidth / (double)_RepeatXOffset) + 1;
             }
+
 
             int StartY = 0;
             int RepeatYNumber = 1;
@@ -98,10 +112,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 FinalY %= _RepeatYOffset;
                 if (FinalY < 0)
+                {
                     FinalY += _RepeatYOffset;
+                }
+
                 StartY = -1;
                 RepeatYNumber = (int)Math.Ceiling(ScreenHeight / (double)sprBackground.Height) + 1;
             }
+
 
             bool FlipX = false;
             bool FlipY = false;
@@ -117,20 +135,21 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         FlipEffect = SpriteEffects.FlipHorizontally;
                     }
 
+
                     if (FlipY)
                     {
                         FlipEffect |= SpriteEffects.FlipVertically;
                     }
 
-                    g.Draw(sprBackground,
-                        new Vector2(FinalX + X * _RepeatXOffset, FinalY + Y * _RepeatYOffset),
-                        null, _Color, 0, SpriteCenter, _Scale, FlipEffect, _Depth);
+
+                    g.Draw(sprBackground, new Vector2(FinalX + X * _RepeatXOffset, FinalY + Y * _RepeatYOffset), null, _Color, 0, SpriteCenter, _Scale, FlipEffect, _Depth);
 
                     if (_FlipOnRepeatY)
                     {
                         FlipY = !FlipY;
                     }
                 }
+
 
                 if (_FlipOnRepeatX)
                 {

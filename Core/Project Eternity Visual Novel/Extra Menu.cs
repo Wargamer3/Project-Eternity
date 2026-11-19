@@ -30,10 +30,10 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
 
         public override void Load()
         {
-            for (int i = 0; i <= TimelineIndexMax && i < Owner.Timeline.Count; ++i)
+            for (int T = 0; T <= TimelineIndexMax && T < Owner.Timeline.Count; ++T)
             {
                 //Crop the text before drawing it.
-                string[] ArrayText = Owner.Timeline[i].Text.Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+                string[] ArrayText = Owner.Timeline[T].Text.Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
                 string TextBuffer;
                 if (ArrayText.Length > 1)
                 {
@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
                 }
                 else
                 {
-                    TextBuffer = TextHelper.FitToWidth(fntFinlanderFont, Owner.Timeline[i].Text, Constants.Width - 100)[0];
+                    TextBuffer = TextHelper.FitToWidth(fntFinlanderFont, Owner.Timeline[T].Text, Constants.Width - 100)[0];
                 }
                 ListDialogSummary.Add(TextBuffer);
             }
@@ -80,22 +80,14 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
         {
             DrawBox(g, new Vector2(50, 50), Constants.Width - 100, Constants.Height - 200, Color.White);
 
-            for (int i = SummaryStartIndex, CurrentText = 0; i < ListDialogSummary.Count && CurrentText <= 11; ++i, ++CurrentText)
+            for (int D = SummaryStartIndex, C = 0; D < ListDialogSummary.Count && C <= 11; ++D, ++C)
             {
-                if (i == CurosorIndex)
+                if (D == CurosorIndex)
                 {
-                    g.Draw(sprPixel,
-                        new Rectangle(55,
-                        55 + (CurrentText * (fntFinlanderFont.LineSpacing + 2)),
-                        Constants.Width - 110,
-                        fntFinlanderFont.LineSpacing + 2), 
-                        Color.FromNonPremultiplied(255, 255, 255, 100));
+                    g.Draw(sprPixel, new Rectangle(55, 55 + (C * (fntFinlanderFont.LineSpacing + 2)), Constants.Width - 110, fntFinlanderFont.LineSpacing + 2), Color.FromNonPremultiplied(255, 255, 255, 100));
                 }
 
-                g.DrawString(fntFinlanderFont, ListDialogSummary[i],
-                    new Vector2(55,
-                    50 + CurrentText * (fntFinlanderFont.LineSpacing + 2)),
-                    Color.White);
+                g.DrawString(fntFinlanderFont, ListDialogSummary[D], new Vector2(55, 50 + C * (fntFinlanderFont.LineSpacing + 2)), Color.White);
             }
         }
     }

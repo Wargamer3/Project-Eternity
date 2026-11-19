@@ -63,19 +63,29 @@ namespace ProjectEternity.Core.Scripts
                     {
                         case TimerTypes.Miliseconds:
                             if (TimerValue.Milliseconds >= _EndingValue)
+                            {
                                 IsTimerEnded = true;
+                            }
+
                             break;
 
                         case TimerTypes.Seconds:
                             if (TimerValue.Seconds >= _EndingValue)
+                            {
                                 IsTimerEnded = true;
+                            }
+
                             break;
 
                         case TimerTypes.Minutes:
                             if (TimerValue.Minutes >= _EndingValue)
+                            {
                                 IsTimerEnded = true;
+                            }
+
                             break;
                     }
+
                     if (IsTimerEnded)
                     {
                         if (_Loop)
@@ -99,6 +109,7 @@ namespace ProjectEternity.Core.Scripts
                         {
                             IsEnded = true;
                         }
+
                         //Timer Ended Trigger.
                         ExecuteEvent(this, 1);
                     }

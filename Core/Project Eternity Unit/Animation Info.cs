@@ -15,7 +15,7 @@ namespace ProjectEternity.Core.Units
         }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="AnimationType"></param>
         /// <returns>Timelines by Key Frames</returns>

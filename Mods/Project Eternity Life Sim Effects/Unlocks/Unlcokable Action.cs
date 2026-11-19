@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class UnlcokableAction : UnlcokableItemType
     {
-        public const string UnlockableTypeName = "Character Action";
+        public const string UnlockableTypeName = "Character Capability";
 
         public string ActionPath;
 

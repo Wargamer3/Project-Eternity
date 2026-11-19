@@ -65,8 +65,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public string PilotSkill
         {
-            get { return _PilotSkill; }
-            set { _PilotSkill = value; }
+            get
+            {
+                return _PilotSkill;
+            }
+
+            set
+            {
+                _PilotSkill = value;
+            }
         }
 
         #endregion

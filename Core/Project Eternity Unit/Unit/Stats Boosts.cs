@@ -16,7 +16,7 @@ namespace ProjectEternity.Core.Units
             public bool Spirit;
             public bool Move;
         }
-        
+
         public PostActionValue PostMovementModifier;
         public PostActionValue PostAttackModifier;
         public bool AttackFirstModifier;

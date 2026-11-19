@@ -41,11 +41,41 @@ namespace ProjectEternity.Core.Online
         private Dictionary<string, ChatTab> DicChatHistory;
         private string _ActiveChatTabID;
 
-        public string ActiveTabID { get { return _ActiveChatTabID; } }
-        public string ActiveTabName { get { return DicChatHistory[_ActiveChatTabID].Name; } }
-        public int ActiveTabScrollUpValue { get { return DicChatHistory[_ActiveChatTabID].ChatScrollUpValueInPixel; } }
-        public List<ChatMessage> ListActiveTabHistory { get { return DicChatHistory[_ActiveChatTabID].ListChatHistory; } }
-        public IEnumerable<KeyValuePair<string, ChatTab>> DicTab { get { return DicChatHistory; } }
+        public string ActiveTabID
+        {
+            get
+            {
+                return _ActiveChatTabID;
+            }
+        }
+        public string ActiveTabName
+        {
+            get
+            {
+                return DicChatHistory[_ActiveChatTabID].Name;
+            }
+        }
+        public int ActiveTabScrollUpValue
+        {
+            get
+            {
+                return DicChatHistory[_ActiveChatTabID].ChatScrollUpValueInPixel;
+            }
+        }
+        public List<ChatMessage> ListActiveTabHistory
+        {
+            get
+            {
+                return DicChatHistory[_ActiveChatTabID].ListChatHistory;
+            }
+        }
+        public IEnumerable<KeyValuePair<string, ChatTab>> DicTab
+        {
+            get
+            {
+                return DicChatHistory;
+            }
+        }
 
         public ChatManager()
         {
@@ -57,14 +87,14 @@ namespace ProjectEternity.Core.Online
         {
             if (!DicChatHistory.ContainsKey(TabID))
             {
-                Dictionary<string, ChatTab> NewDicChatHistory = new Dictionary<string, ChatTab>();
-                NewDicChatHistory.Add(TabID, new ChatTab(TabName));
+                Dictionary<string, ChatTab> DicNewDicChatHistory = new Dictionary<string, ChatTab>();
+                DicNewDicChatHistory.Add(TabID, new ChatTab(TabName));
                 foreach (KeyValuePair<string, ChatTab> ActiveTab in DicChatHistory)
                 {
-                    NewDicChatHistory.Add(ActiveTab.Key, ActiveTab.Value);
+                    DicNewDicChatHistory.Add(ActiveTab.Key, ActiveTab.Value);
                 }
 
-                DicChatHistory = NewDicChatHistory;
+                DicChatHistory = DicNewDicChatHistory;
             }
 
             _ActiveChatTabID = TabID;
@@ -127,7 +157,7 @@ namespace ProjectEternity.Core.Online
 
         public void SaveMessage(string Source, ChatMessage NewMessage)
         {
-            using (StreamWriter file = new StreamWriter("Logs/" + Source + ".txt", append: true))
+            using (StreamWriter file = new StreamWriter("Logs/" + Source + ".txt", true))
             {
                 string Date = "[" + NewMessage.Date.ToString(DateTimeFormatInfo.InvariantInfo) + "]";
                 string Color = "[" + NewMessage.MessageColor + "]";

@@ -7,7 +7,13 @@ namespace ProjectEternity.Core.Online
         protected byte[] ReadBuffer;
         protected int ReadBufferPos;
 
-        public bool CanRead { get { return ReadBufferPos < ReadBuffer.Length; } }
+        public bool CanRead
+        {
+            get
+            {
+                return ReadBufferPos < ReadBuffer.Length;
+            }
+        }
 
         protected ByteReader()
         {
@@ -124,7 +130,10 @@ namespace ProjectEternity.Core.Online
             ArrayData[3] = ReadBuffer[ReadBufferPos + 3];
 
             if (BitConverter.IsLittleEndian)
+            {
                 Array.Reverse(ArrayData);
+            }
+
 
             ReadBufferPos += 4;
 
@@ -144,7 +153,10 @@ namespace ProjectEternity.Core.Online
             ArrayData[7] = ReadBuffer[ReadBufferPos + 7];
 
             if (BitConverter.IsLittleEndian)
+            {
                 Array.Reverse(ArrayData);
+            }
+
 
             ReadBufferPos += 8;
 

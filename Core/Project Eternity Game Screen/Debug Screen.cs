@@ -46,13 +46,17 @@ namespace ProjectEternity.GameScreens
             {
                 --LineIndex;
                 if (LineIndex < 0)
+                {
                     LineIndex = MinIndex;
+                }
             }
             else if (InputHelper.InputDownPressed())
             {
                 ++LineIndex;
                 if (LineIndex > MinIndex)
+                {
                     LineIndex = 0;
+                }
             }
             else if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
             {
@@ -64,23 +68,23 @@ namespace ProjectEternity.GameScreens
         {
             ListDebugText = new List<string>();
 
-            for (int i = 0; i < ListDebugEffect.Count; ++i)
+            for (int D = 0; D < ListDebugEffect.Count; ++D)
             {
-                string ActivationInfo = ListDebugEffect[i].Effect.ActivationInfo;
+                string ActivationInfo = ListDebugEffect[D].Effect.ActivationInfo;
 
                 if (!string.IsNullOrWhiteSpace(ActivationInfo))
                 {
-                    ListDebugText.Add("The following effect was activated: " + ListDebugEffect[i].Effect.EffectTypeName);
+                    ListDebugText.Add("The following effect was activated: " + ListDebugEffect[D].Effect.EffectTypeName);
                     ListDebugText.Add(ActivationInfo);
                 }
                 else
                 {
-                    ListDebugText.Add("The following effect was activated: " + ListDebugEffect[i].Effect.EffectTypeName);
+                    ListDebugText.Add("The following effect was activated: " + ListDebugEffect[D].Effect.EffectTypeName);
                 }
 
                 if (ShowContext)
                 {
-                    ListDebugText.AddRange(ListDebugEffect[i].ListDebugText);
+                    ListDebugText.AddRange(ListDebugEffect[D].ListDebugText);
                 }
             }
 
@@ -104,9 +108,9 @@ namespace ProjectEternity.GameScreens
 
             int StartY = 15;
 
-            for (int i = LineIndex; i < LineIndex + 22 && i < ListDebugText.Count; ++i)
+            for (int D = LineIndex; D < LineIndex + 22 && D < ListDebugText.Count; ++D)
             {
-                TextHelper.DrawText(g, ListDebugText[i], new Vector2(15, StartY + (i - LineIndex) * 20), Color.White);
+                TextHelper.DrawText(g, ListDebugText[D], new Vector2(15, StartY + (D - LineIndex) * 20), Color.White);
             }
         }
     }

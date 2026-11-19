@@ -26,7 +26,7 @@ namespace ProjectEternity.Core.AI
                 bool IsCompleted = false;
                 ExecuteFollowingScripts(0, gameTime, null, out IsCompleted, out Result);
             }
-            
+
             public override AIScript CopyScript()
             {
                 return new OnStep();
@@ -97,7 +97,9 @@ namespace ProjectEternity.Core.AI
                     SubRoutineToUse = Owner.Copy();
 
                     if (File.Exists("Content/AIs/" + _ScriptToUsePath + ".peai"))
+                    {
                         SubRoutineToUse.Load(_ScriptToUsePath);
+                    }
                 }
             }
 
@@ -250,7 +252,10 @@ namespace ProjectEternity.Core.AI
             public void Evaluate(GameTime gameTime, object Input, out bool IsCompleted, out List<object> Result)
             {
                 if (ListReturnValue == null)
+                {
                     ListReturnValue = (List<object>)Input;
+                }
+
 
                 ExecuteFollowingScripts(0, gameTime, ListReturnValue[Index], out IsCompleted, out Result);
             }
@@ -293,53 +298,83 @@ namespace ProjectEternity.Core.AI
         {
             private Operators.LogicOperators _LogicOperator;
 
+            public Operator()
+                : base(150, 50, "Logic Operator", new string[0], new string[2] { "Left Number", "Right Number" })
+            {
+            }
+
             public static bool CompareValue(Operators.LogicOperators Operator, double Value1, double Value2)
             {
                 switch (Operator)
                 {
                     case Operators.LogicOperators.Equal:
                         if (Value1 == Value2)
+                        {
                             return true;
+                        }
                         else
+                        {
                             return false;
+                        }
+
 
                     case Operators.LogicOperators.Greater:
                         if (Value1 > Value2)
+                        {
                             return true;
+                        }
                         else
+                        {
                             return false;
+                        }
+
 
                     case Operators.LogicOperators.GreaterOrEqual:
                         if (Value1 >= Value2)
+                        {
                             return true;
+                        }
                         else
+                        {
                             return false;
+                        }
+
 
                     case Operators.LogicOperators.Lower:
                         if (Value1 < Value2)
+                        {
                             return true;
+                        }
                         else
+                        {
                             return false;
+                        }
+
 
                     case Operators.LogicOperators.LowerOrEqual:
                         if (Value1 <= Value2)
+                        {
                             return true;
+                        }
                         else
+                        {
                             return false;
+                        }
+
 
                     case Operators.LogicOperators.NotEqual:
                         if (Value1 != Value2)
+                        {
                             return true;
+                        }
                         else
+                        {
                             return false;
+                        }
                 }
 
-                return false;
-            }
 
-            public Operator()
-                : base(150, 50, "Logic Operator", new string[0], new string[2] { "Left Number", "Right Number" })
-            {
+                return false;
             }
 
             public object GetContent()
@@ -406,14 +441,14 @@ namespace ProjectEternity.Core.AI
             {
                 bool IsEverythingCompleted = true;
                 Result = new List<object>();
-                List<object> FollowingScriptResult = new List<object>();
+                List<object> ListFollowingScriptResult = new List<object>();
 
                 foreach (object ActiveObject in (List<object>)ArrayReferences[0].ReferencedScript.GetContent())
                 {
-                    ExecuteFollowingScripts(0, gameTime, ActiveObject, out IsCompleted, out FollowingScriptResult);
+                    ExecuteFollowingScripts(0, gameTime, ActiveObject, out IsCompleted, out ListFollowingScriptResult);
                     IsEverythingCompleted &= IsCompleted;
-                    Result.AddRange(FollowingScriptResult);
-                    if (FollowingScriptResult.Contains("break"))
+                    Result.AddRange(ListFollowingScriptResult);
+                    if (ListFollowingScriptResult.Contains("break"))
                     {
                         break;
                     }
@@ -958,9 +993,9 @@ namespace ProjectEternity.Core.AI
 
             public void Evaluate(GameTime gameTime, object Input, out bool IsCompleted, out List<object> Result)
             {
-                List<object> Target = (List<object>)ArrayReferences[0].ReferencedScript.GetContent();
+                List<object> ListTarget = (List<object>)ArrayReferences[0].ReferencedScript.GetContent();
 
-                ExecuteFollowingScripts(0, gameTime, Target[RandomHelper.Next(Target.Count - 1)], out IsCompleted, out Result);
+                ExecuteFollowingScripts(0, gameTime, ListTarget[RandomHelper.Next(ListTarget.Count - 1)], out IsCompleted, out Result);
                 IsCompleted = true;
             }
 
@@ -979,9 +1014,9 @@ namespace ProjectEternity.Core.AI
 
             public object GetContent()
             {
-                List<object> Target = (List<object>)ArrayReferences[0].ReferencedScript.GetContent();
-                
-                return Target[0];
+                List<object> ListTarget = (List<object>)ArrayReferences[0].ReferencedScript.GetContent();
+
+                return ListTarget[0];
             }
 
             public override AIScript CopyScript()
@@ -999,8 +1034,8 @@ namespace ProjectEternity.Core.AI
 
             public object GetContent()
             {
-                List<object> Target = (List<object>)ArrayReferences[0].ReferencedScript.GetContent();
-                return (double)Target.Count;
+                List<object> ListTarget = (List<object>)ArrayReferences[0].ReferencedScript.GetContent();
+                return (double)ListTarget.Count;
             }
 
             public override AIScript CopyScript()

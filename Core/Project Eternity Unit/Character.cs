@@ -15,7 +15,7 @@ namespace ProjectEternity.Core.Characters
     {
         public enum CharacterLinkTypes : byte { None = 0x00, EXP = 0x01, Level = 0x02, MEL = 0x04, RNG = 0x08, DEF = 0x10, SKL = 0x20, EVA = 0x40, HIT = 0x80 };
 
-        public static List<char> ListGrade = new List<char> { 'S', 'A', 'B', 'C', 'D' };
+        public static List<char> ListGrade;
 
         public class QuoteSet
         {
@@ -103,7 +103,7 @@ namespace ProjectEternity.Core.Characters
         public TagSystem TeamTags;
         public EffectHolder Effects;
 
-        public static Dictionary<string, FMODSound> DicBattleTheme = new Dictionary<string, FMODSound>();
+        public static Dictionary<string, FMODSound> DicBattleTheme;
         public string BattleThemeName;
         public ManualSkill AceBonus;
 
@@ -120,23 +120,68 @@ namespace ProjectEternity.Core.Characters
         public byte ChargedAttackCancelLevel;
         public Dictionary<byte, byte> DicRankByMovement;
         private SharableInt32 _EXP;
-        public int EXP { private set { _EXP.Value = value; } get { return _EXP.Value; } }
+        public int EXP
+        {
+            private set
+            {
+                _EXP.Value = value;
+            }
 
-        public int NextEXP { get { return 500; } }// How long until a character levels up.
+            get
+            {
+                return _EXP.Value;
+            }
+        }
+
+        public int NextEXP
+        {
+            get
+            {
+                return 500;
+            }
+        }// How long until a character levels up.
         private SharableInt32 _Level;
-        public int Level { set { _Level.Value = value; } get { return _Level.Value; } }// The characters current level. MEL, RNG, DEF, SKL, EVA, HIT, and SP all improve slightly with every level up.
+        public int Level
+        {
+            set
+            {
+                _Level.Value = value;
+            }
+
+            get
+            {
+                return _Level.Value;
+            }
+        }// The characters current level. MEL, RNG, DEF, SKL, EVA, HIT, and SP all improve slightly with every level up.
 
         public int MaxLevel;
 
         private int _Will;
-        public int Will { get { return Math.Min(MaxWill, _Will + WillBonus); } set { _Will = value < MaxWill ? value : MaxWill; } }// Starts at 100 for all pilots, can be improved via items, pilot skills, and Ace Bonus. Morale is used in the damage formula.
+        public int Will
+        {
+            get
+            {
+                return Math.Min(MaxWill, _Will + WillBonus);
+            }
+
+            set
+            {
+                _Will = value < MaxWill ? value : MaxWill;
+            }
+        }// Starts at 100 for all pilots, can be improved via items, pilot skills, and Ace Bonus. Morale is used in the damage formula.
         public int WillBonus;
         public int MaxWill;
         public CharacterPersonality Personality;
         public Character Slave;
 
         public int SP;// Spirit Points are used to cast spirits, the game's equivelant of magic.
-        public int MaxSP { get { return ArrayLevelMaxSP[Level - 1] + BonusMaxSP; } }
+        public int MaxSP
+        {
+            get
+            {
+                return ArrayLevelMaxSP[Level - 1] + BonusMaxSP;
+            }
+        }
 
         public int BonusMaxSP;
         public int PilotPoints;// Pilot Points. They are gained by successfully completing objectives and defeating enemy units. They are used to upgrade Pilot Stats.
@@ -146,17 +191,53 @@ namespace ProjectEternity.Core.Characters
 
         public List<string> ListQuoteSetVersusName;
 
-        public int MEL { get { return BaseMEL.Value + BonusMEL; } }// Melee. Used for damage calculations involving Melee Attacks. (Swords, Axes, Punches, etc.)
+        public int MEL
+        {
+            get
+            {
+                return BaseMEL.Value + BonusMEL;
+            }
+        }// Melee. Used for damage calculations involving Melee Attacks. (Swords, Axes, Punches, etc.)
 
-        public int RNG { get { return BaseRNG.Value + BonusRNG; } }// Ranged. Used for damage calculations involving Ranged Attacks. (Rifles, Bazookas, Machineguns, etc.)
+        public int RNG
+        {
+            get
+            {
+                return BaseRNG.Value + BonusRNG;
+            }
+        }// Ranged. Used for damage calculations involving Ranged Attacks. (Rifles, Bazookas, Machineguns, etc.)
 
-        public int DEF { get { return BaseDEF.Value + BonusDEF; } }// Defense. Used for calculations involving receiving damage from enemy attack.
+        public int DEF
+        {
+            get
+            {
+                return BaseDEF.Value + BonusDEF;
+            }
+        }// Defense. Used for calculations involving receiving damage from enemy attack.
 
-        public int SKL { get { return BaseSKL.Value + BonusSKL; } }// Skill. Used for calculations to determine critical rate percentage.
+        public int SKL
+        {
+            get
+            {
+                return BaseSKL.Value + BonusSKL;
+            }
+        }// Skill. Used for calculations to determine critical rate percentage.
 
-        public int EVA { get { return BaseEVA.Value + BonusEVA; } }// Evasion. Used for calculations to determine whether or not the pilot's unit will dodge an attack.
+        public int EVA
+        {
+            get
+            {
+                return BaseEVA.Value + BonusEVA;
+            }
+        }// Evasion. Used for calculations to determine whether or not the pilot's unit will dodge an attack.
 
-        public int HIT { get { return BaseHIT.Value + BonusHIT; } }// Hit. Used for calculations to determine whether or not the pilot's attack will hit an enemy.
+        public int HIT
+        {
+            get
+            {
+                return BaseHIT.Value + BonusHIT;
+            }
+        }// Hit. Used for calculations to determine whether or not the pilot's attack will hit an enemy.
 
         private SharableInt32 BaseMEL;
         private SharableInt32 BaseRNG;
@@ -187,24 +268,68 @@ namespace ProjectEternity.Core.Characters
         // This is shown in places like the status screen.
         public Texture2D sprPortrait;
 
-        public QuoteSet QuoteSetBattleStart { get { return ArrayBaseQuoteSet[0]; } }
+        public QuoteSet QuoteSetBattleStart
+        {
+            get
+            {
+                return ArrayBaseQuoteSet[0];
+            }
+        }
 
-        public QuoteSet QuoteSetDodge { get { return ArrayBaseQuoteSet[1]; } }
+        public QuoteSet QuoteSetDodge
+        {
+            get
+            {
+                return ArrayBaseQuoteSet[1];
+            }
+        }
 
-        public QuoteSet QuoteSetDamaged { get { return ArrayBaseQuoteSet[2]; } }
+        public QuoteSet QuoteSetDamaged
+        {
+            get
+            {
+                return ArrayBaseQuoteSet[2];
+            }
+        }
 
-        public QuoteSet QuoteSetDestroyed { get { return ArrayBaseQuoteSet[3]; } }
+        public QuoteSet QuoteSetDestroyed
+        {
+            get
+            {
+                return ArrayBaseQuoteSet[3];
+            }
+        }
 
-        public QuoteSet QuoteSetSupportAttack { get { return ArrayBaseQuoteSet[4]; } }
+        public QuoteSet QuoteSetSupportAttack
+        {
+            get
+            {
+                return ArrayBaseQuoteSet[4];
+            }
+        }
 
-        public QuoteSet QuoteSetSupportDefend { get { return ArrayBaseQuoteSet[5]; } }
+        public QuoteSet QuoteSetSupportDefend
+        {
+            get
+            {
+                return ArrayBaseQuoteSet[5];
+            }
+        }
 
-        public QuoteSet[] ArrayBaseQuoteSet = new QuoteSet[6];
+        public QuoteSet[] ArrayBaseQuoteSet;
 
         #endregion
 
+
+        static Character()
+        {
+            ListGrade = new List<char> { 'S', 'A', 'B', 'C', 'D' };
+            DicBattleTheme = new Dictionary<string, FMODSound>();
+        }
+
         public Character()
         {
+            ArrayBaseQuoteSet = new QuoteSet[6];
             _EXP = new SharableInt32();
             _Level = new SharableInt32();
             BaseMEL = new SharableInt32();
@@ -238,8 +363,8 @@ namespace ProjectEternity.Core.Characters
             DicAttackQuoteSet = new Dictionary<string, QuoteSet>();
         }
 
-        public Character(string CharacterPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public Character(string CharacterPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : this()
         {
             FileStream FS = new FileStream("Content/Deathmatch/Characters/" + CharacterPath + ".pec", FileMode.Open, FileAccess.Read);
@@ -257,11 +382,13 @@ namespace ProjectEternity.Core.Characters
                 ArrayPortraitBustPath[B] = BR.ReadString();
             }
 
+
             ArrayPortraitBoxPath = new string[BR.ReadInt32()];
             for (int B = 0; B < ArrayPortraitBoxPath.Length; ++B)
             {
                 ArrayPortraitBoxPath[B] = BR.ReadString();
             }
+
 
             Tags = BR.ReadString();
             FullName = CharacterPath;
@@ -279,6 +406,7 @@ namespace ProjectEternity.Core.Characters
                 Slave = new Character(SlaveName, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
             }
 
+
             Int32 SpiritListCount = BR.ReadInt32();
             ArrayPilotSpirit = new ManualSkill[SpiritListCount];
 
@@ -288,6 +416,7 @@ namespace ProjectEternity.Core.Characters
                 ArrayPilotSpirit[S].ActivationCost = BR.ReadInt32();
                 ArrayPilotSpirit[S].LevelRequirement = BR.ReadInt32();
             }
+
 
             Int32 SkillListCount = BR.ReadInt32();
             ArrayPilotSkill = new BaseAutomaticSkill[SkillListCount];
@@ -302,6 +431,7 @@ namespace ProjectEternity.Core.Characters
                 Int32 SkillLevelsCount = BR.ReadInt32();
                 ArrayPilotSkillLevels[S] = new SkillLevels(BR, SkillLevelsCount);
             }
+
 
             Int32 RelationshipBonusCount = BR.ReadInt32();
             ArrayRelationshipBonus = new BaseAutomaticSkill[RelationshipBonusCount];
@@ -320,6 +450,7 @@ namespace ProjectEternity.Core.Characters
                     ArrayRelationshipBonus[S].ListSkillLevel[L].ListActivation[0].ListRequirement.Add(NewSkillRequirement);
                 }
             }
+
 
             //If it's a pilot, read its stats.
             if (CanPilot)
@@ -344,6 +475,7 @@ namespace ProjectEternity.Core.Characters
                     ArrayLevelMaxSP[L] = BR.ReadInt32();
                 }
 
+
                 int TerrainGradeCount = BR.ReadInt32();
                 DicRankByMovement = new Dictionary<byte, byte>(TerrainGradeCount);
                 for (int G = 0; G < TerrainGradeCount; ++G)
@@ -351,14 +483,19 @@ namespace ProjectEternity.Core.Characters
                     DicRankByMovement.Add(BR.ReadByte(), BR.ReadByte());
                 }
 
+
                 PostMVLevel = BR.ReadByte();
                 ReMoveLevel = BR.ReadByte();
                 ChargedAttackCancelLevel = BR.ReadByte();
             }
 
+
             int ListQuoteSetVersusNameCount = BR.ReadInt32();
             for (int Q = 0; Q < ListQuoteSetVersusNameCount; Q++)
+            {
                 ListQuoteSetVersusName.Add(BR.ReadString());
+            }
+
 
             //Base quotes
             for (int I = 0; I < 6; I++)
@@ -367,18 +504,25 @@ namespace ProjectEternity.Core.Characters
 
                 int ListQuoteCount = BR.ReadInt32();
                 for (int Q = 0; Q < ListQuoteCount; Q++)
+                {
                     ArrayBaseQuoteSet[I].ListQuote.Add(BR.ReadString());
+                }
+
 
                 //Versus quotes.
                 int ListQuoteVersusCount = BR.ReadInt32();
                 for (int Q = 0; Q < ListQuoteVersusCount; Q++)
+                {
                     ArrayBaseQuoteSet[I].ListQuoteVersus.Add(BR.ReadString());
+                }
+
 
                 ArrayBaseQuoteSet[I].PortraitPath = BR.ReadString();
             }
 
+
             int DicAttackQuoteSetCount = BR.ReadInt32();
-            for (int i = 0; i < DicAttackQuoteSetCount; i++)
+            for (int I = 0; I < DicAttackQuoteSetCount; I++)
             {
                 QuoteSet NewQuoteSet = new QuoteSet();
 
@@ -386,16 +530,23 @@ namespace ProjectEternity.Core.Characters
 
                 int ListQuoteCount = BR.ReadInt32();
                 for (int Q = 0; Q < ListQuoteCount; Q++)
+                {
                     NewQuoteSet.ListQuote.Add(BR.ReadString());
+                }
+
 
                 int ListQuoteVersusCount = BR.ReadInt32();
                 for (int Q = 0; Q < ListQuoteVersusCount; Q++)
+                {
                     NewQuoteSet.ListQuoteVersus.Add(BR.ReadString());
+                }
+
 
                 NewQuoteSet.PortraitPath = BR.ReadString();
 
                 DicAttackQuoteSet.Add(QuoteSetName, NewQuoteSet);
             }
+
 
             FS.Close();
             BR.Close();
@@ -408,10 +559,15 @@ namespace ProjectEternity.Core.Characters
                     SpritePath = PortraitPath;
                 }
 
+
                 if (File.Exists("Content/Visual Novels/Portraits/" + SpritePath + ".xnb"))
+                {
                     this.sprPortrait = Content.Load<Texture2D>("Visual Novels/Portraits/" + SpritePath);
+                }
                 else
+                {
                     this.sprPortrait = Content.Load<Texture2D>("Deathmatch/Characters/Portraits/Default");
+                }
             }
         }
 
@@ -497,8 +653,8 @@ namespace ProjectEternity.Core.Characters
             }
         }
 
-        public void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             for (int S = 0; S < ArrayPilotSpirit.Length; ++S)
             {
@@ -533,8 +689,8 @@ namespace ProjectEternity.Core.Characters
             BW.Write(SP);
         }
 
-        public void QuickLoad(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public void QuickLoad(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             EXP = BR.ReadInt32();
             Level = BR.ReadInt32();

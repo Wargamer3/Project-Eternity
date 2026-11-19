@@ -66,8 +66,15 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public string Value
         {
-            get { return _IgnoreEnemySkillValue; }
-            set { _IgnoreEnemySkillValue = value; }
+            get
+            {
+                return _IgnoreEnemySkillValue;
+            }
+
+            set
+            {
+                _IgnoreEnemySkillValue = value;
+            }
         }
 
         #endregion

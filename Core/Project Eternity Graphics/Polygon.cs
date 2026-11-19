@@ -40,9 +40,13 @@ namespace ProjectEternity.Core.Graphics
             EdgeIndex1 = VertexIndex;
 
             if ((VertexIndex - TriangleIndex) < 2)
+            {
                 EdgeIndex2 = (short)(VertexIndex + 1);
+            }
             else
+            {
                 EdgeIndex2 = TriangleIndex;
+            }
         }
 
         public PolygonTriangle(SelectionTypes SelectionType, Polygon ActivePolygon, short TriangleIndex, short VertexIndex)
@@ -55,9 +59,13 @@ namespace ProjectEternity.Core.Graphics
             EdgeIndex1 = VertexIndex;
 
             if ((VertexIndex - TriangleIndex) < 2)
+            {
                 EdgeIndex2 = (short)(VertexIndex + 1);
+            }
             else
+            {
                 EdgeIndex2 = TriangleIndex;
+            }
         }
 
         public static PolygonTriangle EdgeSelection(Polygon ActivePolygon, short EdgeIndex)
@@ -111,7 +119,10 @@ namespace ProjectEternity.Core.Graphics
         public void Draw(CustomSpriteBatch g, GraphicsDevice GraphicsDevice, Texture2D sprPixel)
         {
             if (ActivePolygon == null)
+            {
                 return;
+            }
+
 
             Draw(g, GraphicsDevice, sprPixel, this);
         }
@@ -130,39 +141,53 @@ namespace ProjectEternity.Core.Graphics
                     Vector2 Vertex2 = Selection.ActivePolygon.ArrayVertex[Selection.ActivePolygon.ArrayIndex[I + 1]];
 
                     if (Selection.EdgeIndex1 == I && Selection.EdgeIndex2 == (I + 1) && Selection.SelectionType == SelectionTypes.Edge)
+                    {
                         g.DrawLine(sprPixel, Vertex1, Vertex2, Color.Red, 1);
+                    }
                     else
+                    {
                         g.DrawLine(sprPixel, Vertex1, Vertex2, Color.Black, 1);
+                    }
+
 
                     if (I + 2 < Selection.ActivePolygon.ArrayIndex.Length)
                     {
                         Vector2 Vertex3 = Selection.ActivePolygon.ArrayVertex[Selection.ActivePolygon.ArrayIndex[I + 2]];
-                        
+
                         if (Selection.EdgeIndex1 == (I + 1) && Selection.EdgeIndex2 == (I + 2) && Selection.SelectionType == SelectionTypes.Edge)
+                        {
                             g.DrawLine(sprPixel, Vertex2, Vertex3, Color.Red, 1);
+                        }
                         else
+                        {
                             g.DrawLine(sprPixel, Vertex2, Vertex3, Color.Black, 1);
+                        }
+
 
                         if (Selection.EdgeIndex1 == (I + 2) && Selection.EdgeIndex2 == I && Selection.SelectionType == SelectionTypes.Edge)
+                        {
                             g.DrawLine(sprPixel, Vertex3, Vertex1, Color.Red, 1);
+                        }
                         else
+                        {
                             g.DrawLine(sprPixel, Vertex3, Vertex1, Color.Black, 1);
+                        }
                     }
                 }
+
 
                 for (int V = 0; V < Selection.ActivePolygon.ArrayVertex.Length; V++)
                 {
                     if (Selection.SelectionType == SelectionTypes.Vertex && Selection.VertexIndex == V)
                     {
-                        g.Draw(sprPixel, new Rectangle((int)Selection.ActivePolygon.ArrayVertex[V].X - 2,
-                                                        (int)Selection.ActivePolygon.ArrayVertex[V].Y - 2, 5, 5), Color.Red);
+                        g.Draw(sprPixel, new Rectangle((int)Selection.ActivePolygon.ArrayVertex[V].X - 2, (int)Selection.ActivePolygon.ArrayVertex[V].Y - 2, 5, 5), Color.Red);
                     }
                     else
                     {
-                        g.Draw(sprPixel, new Rectangle((int)Selection.ActivePolygon.ArrayVertex[V].X - 2,
-                                                        (int)Selection.ActivePolygon.ArrayVertex[V].Y - 2, 5, 5), Color.Black);
+                        g.Draw(sprPixel, new Rectangle((int)Selection.ActivePolygon.ArrayVertex[V].X - 2, (int)Selection.ActivePolygon.ArrayVertex[V].Y - 2, 5, 5), Color.Black);
                     }
                 }
+
 
                 //Triangle Selected.
                 if (Selection.SelectionType == SelectionTypes.Triangle)
@@ -184,7 +209,13 @@ namespace ProjectEternity.Core.Graphics
         public Vector2[] ArrayUVCoordinates;
         public Color[] ArrayColorPoints;
 
-        public int VertexCount { get { return ArrayVertex.Length; } }
+        public int VertexCount
+        {
+            get
+            {
+                return ArrayVertex.Length;
+            }
+        }
 
         public int TriangleCount;
 
@@ -245,15 +276,27 @@ namespace ProjectEternity.Core.Graphics
                 ArrayVertex[V] = new Vector2(VertexX, VertexY);
 
                 if (VertexX < MinX)
+                {
                     MinX = VertexX;
+                }
+
                 if (VertexX > MaxX)
+                {
                     MaxX = VertexX;
+                }
+
 
                 if (VertexY < MinY)
+                {
                     MinY = VertexY;
+                }
+
                 if (VertexY > MaxY)
+                {
                     MaxY = VertexY;
+                }
             }
+
 
             int ArrayIndiceLength = BR.ReadInt32();
             ArrayIndex = new short[ArrayIndiceLength];
@@ -261,6 +304,7 @@ namespace ProjectEternity.Core.Graphics
             {
                 ArrayIndex[V] = BR.ReadInt16();
             }
+
             TriangleCount = ArrayIndex.Length / 3;
 
             ComputeColorAndUVCoordinates(MaxWidth, MaxHeight);
@@ -315,21 +359,34 @@ namespace ProjectEternity.Core.Graphics
             float MaxX = float.MinValue;
             float MaxY = float.MinValue;
 
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                if (ArrayVertex[i].X < MinX)
-                    MinX = ArrayVertex[i].X;
-                if (ArrayVertex[i].X > MaxX)
-                    MaxX = ArrayVertex[i].X;
+                if (ArrayVertex[V].X < MinX)
+                {
+                    MinX = ArrayVertex[V].X;
+                }
 
-                if (ArrayVertex[i].Y < MinY)
-                    MinY = ArrayVertex[i].Y;
-                if (ArrayVertex[i].Y > MaxY)
-                    MaxY = ArrayVertex[i].Y;
+                if (ArrayVertex[V].X > MaxX)
+                {
+                    MaxX = ArrayVertex[V].X;
+                }
 
-                totalX += ArrayVertex[i].X;
-                totalY += ArrayVertex[i].Y;
+
+                if (ArrayVertex[V].Y < MinY)
+                {
+                    MinY = ArrayVertex[V].Y;
+                }
+
+                if (ArrayVertex[V].Y > MaxY)
+                {
+                    MaxY = ArrayVertex[V].Y;
+                }
+
+
+                totalX += ArrayVertex[V].X;
+                totalY += ArrayVertex[V].Y;
             }
+
 
             Center = new Vector2(totalX / ArrayVertex.Length, totalY / ArrayVertex.Length);
             Radius = Math.Max(MaxX - MinX, MaxY - MinY) / 2;
@@ -338,7 +395,9 @@ namespace ProjectEternity.Core.Graphics
         public bool ComputePerpendicularAxis()
         {
             if (ArrayVertex.Length < 2)
+            {
                 return false;
+            }
             else if (ArrayVertex.Length == 2)
             {
                 ArrayAxis = new Vector2[1] { ArrayVertex[1] - ArrayVertex[0] };
@@ -354,15 +413,21 @@ namespace ProjectEternity.Core.Graphics
                     Vertex1 = ArrayVertex[V];
 
                     if (V + 1 >= ArrayVertex.Length)
+                    {
                         Vertex2 = ArrayVertex[0];
+                    }
                     else
+                    {
                         Vertex2 = ArrayVertex[V + 1];
+                    }
+
 
                     ArrayAxis[V] = Vertex2 - Vertex1;
                     ArrayAxis[V] = new Vector2(-ArrayAxis[V].Y, ArrayAxis[V].X);
                     ArrayAxis[V].Normalize();
                 }
             }
+
             return true;
         }
 
@@ -374,8 +439,7 @@ namespace ProjectEternity.Core.Graphics
             //Select Vertex.
             for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                if (PosX >= ArrayVertex[V].X - 2 && PosX <= ArrayVertex[V].X + 2
-                    && PosY >= ArrayVertex[V].Y - 2 && PosY <= ArrayVertex[V].Y + 2)
+                if (PosX >= ArrayVertex[V].X - 2 && PosX <= ArrayVertex[V].X + 2 && PosY >= ArrayVertex[V].Y - 2 && PosY <= ArrayVertex[V].Y + 2)
                 {
                     return PolygonTriangle.VertexSelection(this, V);
                 }
@@ -418,17 +482,20 @@ namespace ProjectEternity.Core.Graphics
                     {
                         ++EdgeCount;
                     }
+
                     if (Math.Abs(DistanceToEdgeValue) < MinDistanceToEdge)
                     {
                         MinDistanceToEdge = Math.Abs(DistanceToEdgeValue);
                         ClosestEdgeIndex = (short)(I + 0);
                     }
                 }
+
                 if (Math.Abs(DistanceToEdgeValue) < MinDistanceToEdge)
                 {
                     MinDistanceToEdge = Math.Abs(DistanceToEdgeValue);
                     ClosestEdgeIndex = (short)(I + 0);
                 }
+
 
                 DistanceToEdgeValue = DistanceToEdge(Vertex2, Vertex3, CollisionPoint, out InsideEdge);
                 if (InsideEdge)
@@ -437,17 +504,20 @@ namespace ProjectEternity.Core.Graphics
                     {
                         ++EdgeCount;
                     }
+
                     if (Math.Abs(DistanceToEdgeValue) < MinDistanceToEdge)
                     {
                         MinDistanceToEdge = Math.Abs(DistanceToEdgeValue);
                         ClosestEdgeIndex = (short)(I + 1);
                     }
                 }
+
                 if (Math.Abs(DistanceToEdgeValue) < MinDistanceToEdge)
                 {
                     MinDistanceToEdge = Math.Abs(DistanceToEdgeValue);
                     ClosestEdgeIndex = (short)(I + 1);
                 }
+
 
                 DistanceToEdgeValue = DistanceToEdge(Vertex3, Vertex1, CollisionPoint, out InsideEdge);
                 if (InsideEdge)
@@ -456,26 +526,36 @@ namespace ProjectEternity.Core.Graphics
                     {
                         ++EdgeCount;
                     }
+
                     if (Math.Abs(DistanceToEdgeValue) < MinDistanceToEdge)
                     {
                         MinDistanceToEdge = Math.Abs(DistanceToEdgeValue);
                         ClosestEdgeIndex = (short)(I + 2);
                     }
                 }
+
                 if (Math.Abs(DistanceToEdgeValue) < MinDistanceToEdge)
                 {
                     MinDistanceToEdge = Math.Abs(DistanceToEdgeValue);
                     ClosestEdgeIndex = (short)(I + 2);
                 }
 
+
                 if (EdgeCount == 3)
+                {
                     TriangleFoundIndex = I;
+                }
             }
 
+
             if (TriangleFoundIndex >= 0)
+            {
                 return TriangleFoundIndex;
+            }
             else
+            {
                 return -1;
+            }
         }
 
         public bool PolygonCollisionPerTriangle(float PosX, float PosY)
@@ -496,8 +576,11 @@ namespace ProjectEternity.Core.Graphics
                 DistanceToEdge(Point3, Point1, CollisionPoint, out InsideEdge3);
 
                 if (InsideEdge1 && InsideEdge2 && InsideEdge3)
+                {
                     return true;
+                }
             }
+
 
             return false;
         }
@@ -536,12 +619,7 @@ namespace ProjectEternity.Core.Graphics
 
                 Vector2 CollisionPoint = Vector2.Zero;
 
-                if (Polygon.DoLinesIntersect(
-                    NearVertex,
-                    FarVertex + Speed,
-                    Vertex1,
-                    Vertex2,
-                    ref CollisionPoint))
+                if (Polygon.DoLinesIntersect(NearVertex, FarVertex + Speed, Vertex1, Vertex2, ref CollisionPoint))
                 {
                     float DistanceToPoint = (NearVertex - CollisionPoint).Length();
 
@@ -553,12 +631,7 @@ namespace ProjectEternity.Core.Graphics
                     }
                 }
 
-                if (Polygon.DoLinesIntersect(
-                    NearVertex,
-                    FarVertex + Speed,
-                    Vertex2,
-                    Vertex3,
-                    ref CollisionPoint))
+                if (Polygon.DoLinesIntersect(NearVertex, FarVertex + Speed, Vertex2, Vertex3, ref CollisionPoint))
                 {
                     float DistanceToPoint = (NearVertex - CollisionPoint).Length();
 
@@ -570,12 +643,7 @@ namespace ProjectEternity.Core.Graphics
                     }
                 }
 
-                if (Polygon.DoLinesIntersect(
-                    NearVertex,
-                    FarVertex + Speed,
-                    Vertex3,
-                    Vertex1,
-                    ref CollisionPoint))
+                if (Polygon.DoLinesIntersect(NearVertex, FarVertex + Speed, Vertex3, Vertex1, ref CollisionPoint))
                 {
                     float DistanceToPoint = (NearVertex - CollisionPoint).Length();
 
@@ -606,33 +674,45 @@ namespace ProjectEternity.Core.Graphics
             Vector2 AxisTranslation = Vector2.Zero;
             float minIntervalDistance = float.MaxValue;
 
-            for (int AxisIndex = 0; AxisIndex < AxisCountA + AxisCountB; AxisIndex++)
+            for (int A = 0; A < AxisCountA + AxisCountB; A++)
             {
-                if (AxisIndex < AxisCountA)
+                if (A < AxisCountA)
                 {
-                    Axis = PolygonA.ArrayAxis[AxisIndex];
+                    Axis = PolygonA.ArrayAxis[A];
                 }
                 else
                 {
-                    Axis = PolygonB.ArrayAxis[AxisIndex - AxisCountA];
+                    Axis = PolygonB.ArrayAxis[A - AxisCountA];
                 }
+
 
                 ProjectPolygon(Axis, PolygonA, out minA, out maxA);
                 ProjectPolygon(Axis, PolygonB, out minB, out maxB);
 
                 if (IntervalDistance(minA, maxA, minB, maxB) >= 0)
+                {
                     Intersection = false;
+                }
+
 
                 float AxeVitesse = Vector2.Dot(Axis, PolygonASpeed);
 
                 if (AxeVitesse < 0)
+                {
                     minA += AxeVitesse;
+                }
                 else
+                {
                     maxA += AxeVitesse;
+                }
+
 
                 float intervalDistance = IntervalDistance(minA, maxA, minB, maxB);
                 if (intervalDistance >= 0)
+                {
                     IntersectionNext = false;
+                }
+
 
                 if (Intersection || IntersectionNext)
                 {
@@ -645,10 +725,13 @@ namespace ProjectEternity.Core.Graphics
 
                         Vector2 p = PolygonA.Center - PolygonB.Center;
                         if (Vector2.Dot(p, AxisTranslation) < 0)
+                        {
                             AxisTranslation = -AxisTranslation;
+                        }
                     }
                 }
             }
+
             if (IntersectionNext)
             {
                 PolygonCollisionResult CollisionResult = new PolygonCollisionResult(AxisTranslation, minIntervalDistance);
@@ -657,6 +740,7 @@ namespace ProjectEternity.Core.Graphics
                 //Vector2 FinalPosition = Position + Speed + MovementCorection;
                 return CollisionResult;
             }
+
 
             return new PolygonCollisionResult(Vector2.Zero, -1);
         }
@@ -676,29 +760,38 @@ namespace ProjectEternity.Core.Graphics
             Vector2 AxisTranslation = Vector2.Zero;
             float minIntervalDistance = float.MaxValue;
 
-            for (int AxisIndex = 0; AxisIndex < AxisCountA + AxisCountB; AxisIndex++)
+            for (int A = 0; A < AxisCountA + AxisCountB; A++)
             {
-                if (AxisIndex < AxisCountA)
+                if (A < AxisCountA)
                 {
-                    Axis = PolygonA.ArrayAxis[AxisIndex];
+                    Axis = PolygonA.ArrayAxis[A];
                 }
                 else
                 {
-                    Axis = PolygonB.ArrayAxis[AxisIndex - AxisCountA];
+                    Axis = PolygonB.ArrayAxis[A - AxisCountA];
                 }
+
 
                 ProjectPolygon(Axis, PolygonA, out minA, out maxA);
                 ProjectPolygon(Axis, PolygonB, out minB, out maxB);
 
                 if (IntervalDistance(minA, maxA, minB, maxB) >= 0)
+                {
                     Intersection = false;
+                }
+
 
                 float AxeVitesse = Vector2.Dot(Axis, PolygonASpeed);
 
                 if (AxeVitesse < 0)
+                {
                     minA += AxeVitesse;
+                }
                 else
+                {
                     maxA += AxeVitesse;
+                }
+
 
                 float AxeOffset = Vector2.Dot(Axis, PolygonAOffset);
 
@@ -707,7 +800,10 @@ namespace ProjectEternity.Core.Graphics
 
                 float intervalDistance = IntervalDistance(minA, maxA, minB, maxB);
                 if (intervalDistance >= 0)
+                {
                     IntersectionNext = false;
+                }
+
 
                 if (Intersection || IntersectionNext)
                 {
@@ -720,10 +816,13 @@ namespace ProjectEternity.Core.Graphics
 
                         Vector2 p = PolygonA.Center - PolygonB.Center;
                         if (Vector2.Dot(p, AxisTranslation) < 0)
+                        {
                             AxisTranslation = -AxisTranslation;
+                        }
                     }
                 }
             }
+
             if (IntersectionNext)
             {
                 PolygonCollisionResult CollisionResult = new PolygonCollisionResult(AxisTranslation, minIntervalDistance);
@@ -732,6 +831,7 @@ namespace ProjectEternity.Core.Graphics
                 //Vector2 FinalPosition = Position + Speed + MovementCorection;
                 return CollisionResult;
             }
+
 
             return new PolygonCollisionResult(Vector2.Zero, -1);
         }
@@ -752,33 +852,45 @@ namespace ProjectEternity.Core.Graphics
             Vector2 AxisTranslation = Vector2.Zero;
             float minIntervalDistance = float.MaxValue;
 
-            for (int AxisIndex = 0; AxisIndex < AxisCountA + AxisCountB; AxisIndex++)
+            for (int A = 0; A < AxisCountA + AxisCountB; A++)
             {
-                if (AxisIndex < AxisCountA)
+                if (A < AxisCountA)
                 {
-                    Axis = PolygonA.ArrayAxis[AxisIndex];
+                    Axis = PolygonA.ArrayAxis[A];
                 }
                 else
                 {
-                    Axis = PolygonB.ArrayAxis[AxisIndex - AxisCountA];
+                    Axis = PolygonB.ArrayAxis[A - AxisCountA];
                 }
+
 
                 ProjectPolygon(Axis, PolygonA, out minA, out maxA);
                 ProjectPolygon(Axis, PolygonB, out minB, out maxB);
 
                 if (IntervalDistance(minA, maxA, minB, maxB) >= 0)
+                {
                     Intersection = false;
+                }
+
 
                 float AxeVitesse = Vector2.Dot(Axis, Speed);
 
                 if (AxeVitesse < 0)
+                {
                     minA += AxeVitesse;
+                }
                 else
+                {
                     maxA += AxeVitesse;
+                }
+
 
                 float intervalDistance = IntervalDistance(minA, maxA, minB, maxB);
                 if (intervalDistance >= 0)
+                {
                     IntersectionNext = false;
+                }
+
 
                 if (Intersection || IntersectionNext)
                 {
@@ -790,14 +902,20 @@ namespace ProjectEternity.Core.Graphics
 
                         Vector2 p = PolygonA.Center - PolygonB.Center;
                         if (Vector2.Dot(p, AxisTranslation) < 0)
+                        {
                             AxisTranslation = -AxisTranslation;
+                        }
 
-                        if (AxisIndex >= AxisCountA)
+
+                        if (A >= AxisCountA)
+                        {
                             PolygonBResult = new PolygonCollisionResult(AxisTranslation, minIntervalDistance);
+                        }
 
                     }
                 }
             }
+
 
             if (IntersectionNext)
             {
@@ -807,6 +925,7 @@ namespace ProjectEternity.Core.Graphics
                 //Vector2 FinalPosition = Position + Speed + MovementCorection;
                 return CollisionResult;
             }
+
 
             return new PolygonCollisionResult(Vector2.Zero, -1);
         }
@@ -826,43 +945,47 @@ namespace ProjectEternity.Core.Graphics
                 {
                     CollisionVertex2 = PolygonToCheck.ArrayVertex[0];
                 }
+
                 Collision = DoLinesIntersect(StartPoint, EndPoint, CollisionVertex1, CollisionVertex2, ref ptIntersection);
 
                 if (Collision)
+                {
                     return true;
+                }
             }
+
             return false;
         }
 
         public void AddVertexOnEdge(Vector2 NewVertex, short PreviousVertexIndex, short NextVertexIndex)
         {
-            Vector2[] NewArrayVertex = new Vector2[ArrayVertex.Length + 1];
-            Array.Copy(ArrayVertex, NewArrayVertex, ArrayVertex.Length);
-            NewArrayVertex[NewArrayVertex.Length - 1] = NewVertex;
+            Vector2[] ArrayNewArrayVertex = new Vector2[ArrayVertex.Length + 1];
+            Array.Copy(ArrayVertex, ArrayNewArrayVertex, ArrayVertex.Length);
+            ArrayNewArrayVertex[ArrayNewArrayVertex.Length - 1] = NewVertex;
 
             int LastIndex = ArrayIndex.Length;
-            short[] NewArrayIndices = new short[ArrayIndex.Length + 3];
-            Array.Copy(ArrayIndex, NewArrayIndices, ArrayIndex.Length);
+            short[] ArrayNewArrayIndices = new short[ArrayIndex.Length + 3];
+            Array.Copy(ArrayIndex, ArrayNewArrayIndices, ArrayIndex.Length);
 
-            NewArrayIndices[LastIndex] = ArrayIndex[PreviousVertexIndex];
-            NewArrayIndices[LastIndex + 1] = (short)VertexCount;
-            NewArrayIndices[LastIndex + 2] = ArrayIndex[NextVertexIndex];
+            ArrayNewArrayIndices[LastIndex] = ArrayIndex[PreviousVertexIndex];
+            ArrayNewArrayIndices[LastIndex + 1] = (short)VertexCount;
+            ArrayNewArrayIndices[LastIndex + 2] = ArrayIndex[NextVertexIndex];
 
             Vector2 NewUV = ComputeUVFromEdgeNeighbours(ArrayIndex[PreviousVertexIndex], ArrayIndex[NextVertexIndex], NewVertex);
-            Vector2[] NewArrayUV = new Vector2[ArrayUVCoordinates.Length + 1];
-            Array.Copy(ArrayUVCoordinates, NewArrayUV, ArrayUVCoordinates.Length);
+            Vector2[] ArrayNewArrayUV = new Vector2[ArrayUVCoordinates.Length + 1];
+            Array.Copy(ArrayUVCoordinates, ArrayNewArrayUV, ArrayUVCoordinates.Length);
 
-            NewArrayUV[ArrayUVCoordinates.Length] = NewUV;
+            ArrayNewArrayUV[ArrayUVCoordinates.Length] = NewUV;
 
-            Color[] NewArrayColor = new Color[ArrayColorPoints.Length + 1];
-            Array.Copy(ArrayColorPoints, NewArrayColor, ArrayColorPoints.Length);
+            Color[] ArrayNewArrayColor = new Color[ArrayColorPoints.Length + 1];
+            Array.Copy(ArrayColorPoints, ArrayNewArrayColor, ArrayColorPoints.Length);
 
-            NewArrayColor[ArrayColorPoints.Length] = ArrayColorPoints[ArrayIndex[PreviousVertexIndex]];
+            ArrayNewArrayColor[ArrayColorPoints.Length] = ArrayColorPoints[ArrayIndex[PreviousVertexIndex]];
 
-            ArrayVertex = NewArrayVertex;
-            ArrayIndex = NewArrayIndices;
-            ArrayUVCoordinates = NewArrayUV;
-            ArrayColorPoints = NewArrayColor;
+            ArrayVertex = ArrayNewArrayVertex;
+            ArrayIndex = ArrayNewArrayIndices;
+            ArrayUVCoordinates = ArrayNewArrayUV;
+            ArrayColorPoints = ArrayNewArrayColor;
 
             TriangleCount = ArrayIndex.Length / 3;
 
@@ -871,17 +994,28 @@ namespace ProjectEternity.Core.Graphics
             float MinY = float.MaxValue;
             float MaxY = float.MinValue;
 
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                if (ArrayVertex[i].X < MinX)
-                    MinX = ArrayVertex[i].X;
-                if (ArrayVertex[i].X > MaxX)
-                    MaxX = ArrayVertex[i].X;
+                if (ArrayVertex[V].X < MinX)
+                {
+                    MinX = ArrayVertex[V].X;
+                }
 
-                if (ArrayVertex[i].Y < MinY)
-                    MinY = ArrayVertex[i].Y;
-                if (ArrayVertex[i].Y > MaxY)
-                    MaxY = ArrayVertex[i].Y;
+                if (ArrayVertex[V].X > MaxX)
+                {
+                    MaxX = ArrayVertex[V].X;
+                }
+
+
+                if (ArrayVertex[V].Y < MinY)
+                {
+                    MinY = ArrayVertex[V].Y;
+                }
+
+                if (ArrayVertex[V].Y > MaxY)
+                {
+                    MaxY = ArrayVertex[V].Y;
+                }
             }
         }
 
@@ -909,9 +1043,9 @@ namespace ProjectEternity.Core.Graphics
                 ThirdIndex = ArrayIndex[SelectedEdgeArrayIndex + 1];
             }
 
-            Vector2[] NewArrayVertex = new Vector2[ArrayVertex.Length + 1];
-            Array.Copy(ArrayVertex, NewArrayVertex, ArrayVertex.Length);
-            NewArrayVertex[ArrayVertex.Length] = NewVertex;
+            Vector2[] ArrayNewArrayVertex = new Vector2[ArrayVertex.Length + 1];
+            Array.Copy(ArrayVertex, ArrayNewArrayVertex, ArrayVertex.Length);
+            ArrayNewArrayVertex[ArrayVertex.Length] = NewVertex;
             short NewVertexIndex = (short)ArrayVertex.Length;
 
             short[] ArrayNewTriangleIndex1 = new short[3];
@@ -924,31 +1058,31 @@ namespace ProjectEternity.Core.Graphics
             ArrayNewTriangleIndex2[2] = ThirdIndex;
 
             int LastIndex = ArrayIndex.Length;
-            short[] NewArrayIndices = new short[ArrayIndex.Length + 3];
-            Array.Copy(ArrayIndex, NewArrayIndices, ArrayIndex.Length);
+            short[] ArrayNewArrayIndices = new short[ArrayIndex.Length + 3];
+            Array.Copy(ArrayIndex, ArrayNewArrayIndices, ArrayIndex.Length);
 
-            NewArrayIndices[SelectedEdgeArrayIndex] = ArrayNewTriangleIndex1[0];
-            NewArrayIndices[SelectedEdgeArrayIndex + 1] = ArrayNewTriangleIndex1[1];
-            NewArrayIndices[SelectedEdgeArrayIndex + 2] = ArrayNewTriangleIndex1[2];
-            NewArrayIndices[LastIndex] = ArrayNewTriangleIndex2[0];
-            NewArrayIndices[LastIndex + 1] = ArrayNewTriangleIndex2[1];
-            NewArrayIndices[LastIndex + 2] = ArrayNewTriangleIndex2[2];
+            ArrayNewArrayIndices[SelectedEdgeArrayIndex] = ArrayNewTriangleIndex1[0];
+            ArrayNewArrayIndices[SelectedEdgeArrayIndex + 1] = ArrayNewTriangleIndex1[1];
+            ArrayNewArrayIndices[SelectedEdgeArrayIndex + 2] = ArrayNewTriangleIndex1[2];
+            ArrayNewArrayIndices[LastIndex] = ArrayNewTriangleIndex2[0];
+            ArrayNewArrayIndices[LastIndex + 1] = ArrayNewTriangleIndex2[1];
+            ArrayNewArrayIndices[LastIndex + 2] = ArrayNewTriangleIndex2[2];
 
             Vector2 NewUV = ComputeUVFromEdgeNeighbours(ArrayIndex[PreviousVertexIndex], ArrayIndex[NextVertexIndex], NewVertex);
-            Vector2[] NewArrayUV = new Vector2[ArrayUVCoordinates.Length + 1];
-            Array.Copy(ArrayUVCoordinates, NewArrayUV, ArrayUVCoordinates.Length);
+            Vector2[] ArrayNewArrayUV = new Vector2[ArrayUVCoordinates.Length + 1];
+            Array.Copy(ArrayUVCoordinates, ArrayNewArrayUV, ArrayUVCoordinates.Length);
 
-            NewArrayUV[ArrayUVCoordinates.Length] = NewUV;
+            ArrayNewArrayUV[ArrayUVCoordinates.Length] = NewUV;
 
-            Color[] NewArrayColor = new Color[ArrayColorPoints.Length + 1];
-            Array.Copy(ArrayColorPoints, NewArrayColor, ArrayColorPoints.Length);
+            Color[] ArrayNewArrayColor = new Color[ArrayColorPoints.Length + 1];
+            Array.Copy(ArrayColorPoints, ArrayNewArrayColor, ArrayColorPoints.Length);
 
-            NewArrayColor[ArrayColorPoints.Length] = ArrayColorPoints[ArrayIndex[PreviousVertexIndex]];
+            ArrayNewArrayColor[ArrayColorPoints.Length] = ArrayColorPoints[ArrayIndex[PreviousVertexIndex]];
 
-            ArrayVertex = NewArrayVertex;
-            ArrayIndex = NewArrayIndices;
-            ArrayUVCoordinates = NewArrayUV;
-            ArrayColorPoints = NewArrayColor;
+            ArrayVertex = ArrayNewArrayVertex;
+            ArrayIndex = ArrayNewArrayIndices;
+            ArrayUVCoordinates = ArrayNewArrayUV;
+            ArrayColorPoints = ArrayNewArrayColor;
 
             TriangleCount = ArrayIndex.Length / 3;
         }
@@ -963,83 +1097,84 @@ namespace ProjectEternity.Core.Graphics
                     ArrayIndex[I] = VertexIndexNew;
                 }
             }
+
             //Remove Vertex.
-            Vector2[] NewArrayVertex = new Vector2[ArrayVertex.Length - 1];
-            Array.Copy(ArrayVertex, 0, NewArrayVertex, 0, VertexIndexCurrent);
-            Array.Copy(ArrayVertex, VertexIndexCurrent + 1, NewArrayVertex,
-                VertexIndexCurrent, ArrayVertex.Length - VertexIndexCurrent - 1);
+            Vector2[] ArrayNewArrayVertex = new Vector2[ArrayVertex.Length - 1];
+            Array.Copy(ArrayVertex, 0, ArrayNewArrayVertex, 0, VertexIndexCurrent);
+            Array.Copy(ArrayVertex, VertexIndexCurrent + 1, ArrayNewArrayVertex, VertexIndexCurrent, ArrayVertex.Length - VertexIndexCurrent - 1);
 
-            Vector2[] NewArrayUV = new Vector2[ArrayUVCoordinates.Length - 1];
-            Array.Copy(ArrayUVCoordinates, 0, NewArrayUV, 0, VertexIndexCurrent);
-            Array.Copy(ArrayUVCoordinates, VertexIndexCurrent + 1, NewArrayUV,
-                VertexIndexCurrent, ArrayUVCoordinates.Length - VertexIndexCurrent - 1);
+            Vector2[] ArrayNewArrayUV = new Vector2[ArrayUVCoordinates.Length - 1];
+            Array.Copy(ArrayUVCoordinates, 0, ArrayNewArrayUV, 0, VertexIndexCurrent);
+            Array.Copy(ArrayUVCoordinates, VertexIndexCurrent + 1, ArrayNewArrayUV, VertexIndexCurrent, ArrayUVCoordinates.Length - VertexIndexCurrent - 1);
 
-            Color[] NewArrayColor = new Color[ArrayColorPoints.Length - 1];
-            Array.Copy(ArrayColorPoints, 0, NewArrayColor, 0, VertexIndexCurrent);
-            Array.Copy(ArrayColorPoints, VertexIndexCurrent + 1, NewArrayColor,
-                VertexIndexCurrent, ArrayColorPoints.Length - VertexIndexCurrent - 1);
+            Color[] ArrayNewArrayColor = new Color[ArrayColorPoints.Length - 1];
+            Array.Copy(ArrayColorPoints, 0, ArrayNewArrayColor, 0, VertexIndexCurrent);
+            Array.Copy(ArrayColorPoints, VertexIndexCurrent + 1, ArrayNewArrayColor, VertexIndexCurrent, ArrayColorPoints.Length - VertexIndexCurrent - 1);
 
             //Update Indices.
             for (int I = 0; I < ArrayIndex.Length; I++)
             {
                 if (ArrayIndex[I] > VertexIndexCurrent)
+                {
                     ArrayIndex[I]--;
+                }
             }
 
-            ArrayVertex = NewArrayVertex;
-            ArrayUVCoordinates = NewArrayUV;
-            ArrayColorPoints = NewArrayColor;
+
+            ArrayVertex = ArrayNewArrayVertex;
+            ArrayUVCoordinates = ArrayNewArrayUV;
+            ArrayColorPoints = ArrayNewArrayColor;
             TriangleCount = ArrayIndex.Length / 3;
         }
 
         public void RemoveVertex(int VertexIndexCurrent)
         {
             int InsertionIndex = 0;
-            short[] NewArrayIndices = new short[ArrayIndex.Length];
+            short[] ArrayNewArrayIndices = new short[ArrayIndex.Length];
 
             //Remove Triangles.
             for (int I = 0; I < ArrayIndex.Length; I += 3)
             {
-                if (ArrayIndex[I] != VertexIndexCurrent
-                    && ArrayIndex[I + 1] != VertexIndexCurrent
-                    && ArrayIndex[I + 2] != VertexIndexCurrent)
+                if (ArrayIndex[I] != VertexIndexCurrent && ArrayIndex[I + 1] != VertexIndexCurrent && ArrayIndex[I + 2] != VertexIndexCurrent)
                 {
-                    NewArrayIndices[InsertionIndex] = ArrayIndex[I];
-                    NewArrayIndices[InsertionIndex + 1] = ArrayIndex[I + 1];
-                    NewArrayIndices[InsertionIndex + 2] = ArrayIndex[I + 2];
+                    ArrayNewArrayIndices[InsertionIndex] = ArrayIndex[I];
+                    ArrayNewArrayIndices[InsertionIndex + 1] = ArrayIndex[I + 1];
+                    ArrayNewArrayIndices[InsertionIndex + 2] = ArrayIndex[I + 2];
                     InsertionIndex += 3;
                 }
             }
-            Array.Resize(ref NewArrayIndices, InsertionIndex);
-            ArrayIndex = NewArrayIndices;
+
+            Array.Resize(ref ArrayNewArrayIndices, InsertionIndex);
+            ArrayIndex = ArrayNewArrayIndices;
 
             //Remove Vertex.
-            Vector2[] NewArrayVertex = new Vector2[ArrayVertex.Length - 1];
-            Array.Copy(ArrayVertex, 0, NewArrayVertex, 0, VertexIndexCurrent);
-            Array.Copy(ArrayVertex, VertexIndexCurrent + 1, NewArrayVertex,
-                VertexIndexCurrent, ArrayVertex.Length - VertexIndexCurrent - 1);
+            Vector2[] ArrayNewArrayVertex = new Vector2[ArrayVertex.Length - 1];
+            Array.Copy(ArrayVertex, 0, ArrayNewArrayVertex, 0, VertexIndexCurrent);
+            Array.Copy(ArrayVertex, VertexIndexCurrent + 1, ArrayNewArrayVertex, VertexIndexCurrent, ArrayVertex.Length - VertexIndexCurrent - 1);
 
             //Update Indices.
             for (int I = 0; I < ArrayIndex.Length; I++)
             {
                 if (ArrayIndex[I] > VertexIndexCurrent)
+                {
                     ArrayIndex[I]--;
+                }
             }
 
-            ArrayVertex = NewArrayVertex;
+
+            ArrayVertex = ArrayNewArrayVertex;
             TriangleCount = ArrayIndex.Length / 3;
         }
 
         public void RemoveTriangle(int TriangleIndexCurrent)
         {
-            short[] NewArrayIndices = new short[ArrayIndex.Length - 3];
+            short[] ArrayNewArrayIndices = new short[ArrayIndex.Length - 3];
 
             //Remove Triangle.
-            Array.Copy(ArrayIndex, 0, NewArrayIndices, 0, TriangleIndexCurrent);
-            Array.Copy(ArrayIndex, TriangleIndexCurrent + 3, NewArrayIndices,
-                TriangleIndexCurrent, ArrayIndex.Length - TriangleIndexCurrent - 3);
+            Array.Copy(ArrayIndex, 0, ArrayNewArrayIndices, 0, TriangleIndexCurrent);
+            Array.Copy(ArrayIndex, TriangleIndexCurrent + 3, ArrayNewArrayIndices, TriangleIndexCurrent, ArrayIndex.Length - TriangleIndexCurrent - 3);
 
-            ArrayIndex = NewArrayIndices;
+            ArrayIndex = ArrayNewArrayIndices;
             TriangleCount--;
 
             RemoveUnlinkedVertex();
@@ -1049,29 +1184,29 @@ namespace ProjectEternity.Core.Graphics
         {
             int InsertionIndex = 0;
 
-            Vector2[] NewArrayVertex = new Vector2[ArrayVertex.Length];
+            Vector2[] ArrayNewArrayVertex = new Vector2[ArrayVertex.Length];
             for (int V = 0; V < ArrayVertex.Length; V++)
             {
                 if (ArrayIndex.Contains((short)V))
                 {
-                    NewArrayVertex[InsertionIndex] = ArrayVertex[V];
+                    ArrayNewArrayVertex[InsertionIndex] = ArrayVertex[V];
                     ++InsertionIndex;
                 }
             }
-            Array.Resize(ref NewArrayVertex, InsertionIndex);
-            ArrayVertex = NewArrayVertex;
+            Array.Resize(ref ArrayNewArrayVertex, InsertionIndex);
+            ArrayVertex = ArrayNewArrayVertex;
         }
 
         public Polygon SplitPolygon(Vector2 SplitterVertex1, Vector2 SplitterVertex2)
         {
-            List<Vector2> NewPolygon1 = new List<Vector2>();
-            List<Vector2> NewPolygon2 = new List<Vector2>();
-            List<Vector2> NewPolygonUV1 = new List<Vector2>();
-            List<Vector2> NewPolygonUV2 = new List<Vector2>();
-            List<short> NewPolygonIndex1 = new List<short>();
-            List<short> NewPolygonIndex2 = new List<short>();
-            List<Color> NewColorPoints1 = new List<Color>();
-            List<Color> NewColorPoints2 = new List<Color>();
+            List<Vector2> ListNewPolygon1 = new List<Vector2>();
+            List<Vector2> ListNewPolygon2 = new List<Vector2>();
+            List<Vector2> ListNewPolygonUV1 = new List<Vector2>();
+            List<Vector2> ListNewPolygonUV2 = new List<Vector2>();
+            List<short> ListNewPolygonIndex1 = new List<short>();
+            List<short> ListNewPolygonIndex2 = new List<short>();
+            List<Color> ListNewColorPoints1 = new List<Color>();
+            List<Color> ListNewColorPoints2 = new List<Color>();
             short[] ArrayPolygonVertexReference1 = new short[ArrayVertex.Length];
             short[] ArrayPolygonVertexReference2 = new short[ArrayVertex.Length];
 
@@ -1088,32 +1223,33 @@ namespace ProjectEternity.Core.Graphics
                 float VertexValue = ArrayVertexValue[V] = Vector2.Dot(SplittingAxis, ArrayVertex[V]);
                 if (VertexValue < SplitterVertexValue)
                 {
-                    ArrayPolygonVertexReference1[V] = (short)NewPolygon1.Count;
+                    ArrayPolygonVertexReference1[V] = (short)ListNewPolygon1.Count;
                     ArrayPolygonVertexReference2[V] = -1;
-                    NewPolygon1.Add(ArrayVertex[V]);
-                    NewPolygonUV1.Add(ArrayUVCoordinates[V]);
-                    NewColorPoints1.Add(ArrayColorPoints[V]);
+                    ListNewPolygon1.Add(ArrayVertex[V]);
+                    ListNewPolygonUV1.Add(ArrayUVCoordinates[V]);
+                    ListNewColorPoints1.Add(ArrayColorPoints[V]);
                 }
                 else if (VertexValue > SplitterVertexValue)
                 {
                     ArrayPolygonVertexReference1[V] = -1;
-                    ArrayPolygonVertexReference2[V] = (short)NewPolygon2.Count;
-                    NewPolygon2.Add(ArrayVertex[V]);
-                    NewPolygonUV2.Add(ArrayUVCoordinates[V]);
-                    NewColorPoints2.Add(ArrayColorPoints[V]);
+                    ArrayPolygonVertexReference2[V] = (short)ListNewPolygon2.Count;
+                    ListNewPolygon2.Add(ArrayVertex[V]);
+                    ListNewPolygonUV2.Add(ArrayUVCoordinates[V]);
+                    ListNewColorPoints2.Add(ArrayColorPoints[V]);
                 }
                 else
                 {
-                    ArrayPolygonVertexReference1[V] = (short)NewPolygon1.Count;
-                    NewPolygon1.Add(ArrayVertex[V]);
-                    NewPolygonUV1.Add(ArrayUVCoordinates[V]);
-                    NewColorPoints1.Add(ArrayColorPoints[V]);
-                    ArrayPolygonVertexReference2[V] = (short)NewPolygon2.Count;
-                    NewPolygon2.Add(ArrayVertex[V]);
-                    NewPolygonUV2.Add(ArrayUVCoordinates[V]);
-                    NewColorPoints2.Add(ArrayColorPoints[V]);
+                    ArrayPolygonVertexReference1[V] = (short)ListNewPolygon1.Count;
+                    ListNewPolygon1.Add(ArrayVertex[V]);
+                    ListNewPolygonUV1.Add(ArrayUVCoordinates[V]);
+                    ListNewColorPoints1.Add(ArrayColorPoints[V]);
+                    ArrayPolygonVertexReference2[V] = (short)ListNewPolygon2.Count;
+                    ListNewPolygon2.Add(ArrayVertex[V]);
+                    ListNewPolygonUV2.Add(ArrayUVCoordinates[V]);
+                    ListNewColorPoints2.Add(ArrayColorPoints[V]);
                 }
             }
+
 
             for (int I = 0; I < ArrayIndex.Length; I += 3)
             {
@@ -1124,6 +1260,7 @@ namespace ProjectEternity.Core.Graphics
                 {
                     ArrayTriangleVertexValue[V] = ArrayVertexValue[ArrayIndex[I + V]];
                 }
+
                 for (int V = 0; V < 3; ++V)
                 {
                     float MinEdgeValue = Math.Min(ArrayTriangleVertexValue[V], ArrayTriangleVertexValue[(V + 1) % 3]);
@@ -1135,34 +1272,35 @@ namespace ProjectEternity.Core.Graphics
                     }
                 }
 
-                if (ListSplitedEdgeIndex.Count == 0)// No edges to split.
+
+                if (ListSplitedEdgeIndex.Count == 0) // No edges to split.
                 {
                     if (ArrayVertexValue[ArrayIndex[I]] < SplitterVertexValue)
                     {
                         for (int V = 0; V < 3; ++V)
                         {
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[ArrayIndex[I + V]]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[ArrayIndex[I + V]]);
                         }
                     }
                     else
                     {
                         for (int V = 0; V < 3; ++V)
                         {
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[ArrayIndex[I + V]]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[ArrayIndex[I + V]]);
                         }
                     }
-                    if (NewPolygonIndex1.Contains(-1) || NewPolygonIndex2.Contains(-1))
+
+                    if (ListNewPolygonIndex1.Contains(-1) || ListNewPolygonIndex2.Contains(-1))
                     {
                         return null;
                     }
                 }
-                else if (ListSplitedEdgeIndex.Count == 1)// Split one edge and one point.
+                else if (ListSplitedEdgeIndex.Count == 1) // Split one edge and one point.
                 {
                 }
 
-                #region Split 2 edges
-
-                else if (ListSplitedEdgeIndex.Count == 2)// Split 2 edges.
+        #region Split 2 edges
+                else if (ListSplitedEdgeIndex.Count == 2) // Split 2 edges.
                 {
                     int UnslicedEdgeIndex = 3 - ListSplitedEdgeIndex[0] - ListSplitedEdgeIndex[1];
                     short UnslicedEdgeVertex = ArrayIndex[I + UnslicedEdgeIndex];
@@ -1170,9 +1308,14 @@ namespace ProjectEternity.Core.Graphics
                     float UnslicedVertexValue2 = 0;
 
                     if (UnslicedEdgeIndex < 2)
+                    {
                         UnslicedVertexValue2 = (short)(ArrayTriangleVertexValue[UnslicedEdgeIndex + 1]);
+                    }
                     else
+                    {
                         UnslicedVertexValue2 = ArrayTriangleVertexValue[0];
+                    }
+
 
                     short SlicedEdge1Vertex1 = ArrayIndex[I + ListSplitedEdgeIndex[0]];
                     short SlicedEdge1Vertex2;
@@ -1180,45 +1323,53 @@ namespace ProjectEternity.Core.Graphics
                     short SlicedEdge2Vertex2;
 
                     if (ListSplitedEdgeIndex[0] < 2)
+                    {
                         SlicedEdge1Vertex2 = ArrayIndex[I + ListSplitedEdgeIndex[0] + 1];
+                    }
                     else
+                    {
                         SlicedEdge1Vertex2 = ArrayIndex[I];
+                    }
+
 
                     if (ListSplitedEdgeIndex[1] < 2)
+                    {
                         SlicedEdge2Vertex2 = ArrayIndex[I + ListSplitedEdgeIndex[1] + 1];
+                    }
                     else
+                    {
                         SlicedEdge2Vertex2 = ArrayIndex[I];
+                    }
+
 
                     Vector2 SlicedEdge1 = ArrayVertex[SlicedEdge1Vertex2] - ArrayVertex[SlicedEdge1Vertex1];
                     Vector2 SlicedEdge2 = ArrayVertex[SlicedEdge2Vertex2] - ArrayVertex[SlicedEdge2Vertex1];
 
-                    short[] Polygon1PointOfIntersectionIndex = new short[2];
-                    short[] Polygon2PointOfIntersectionIndex = new short[2];
-                    Polygon1PointOfIntersectionIndex[0] = (short)NewPolygon1.Count;
-                    Polygon2PointOfIntersectionIndex[0] = (short)NewPolygon2.Count;
-                    Vector2 PointOfIntersection1 = LineIntersectionPoint(ArrayVertex[SlicedEdge1Vertex1], ArrayVertex[SlicedEdge1Vertex2],
-                        SplitterVertex1, SplitterVertex2);
+                    short[] ArrayPolygon1PointOfIntersectionIndex = new short[2];
+                    short[] ArrayPolygon2PointOfIntersectionIndex = new short[2];
+                    ArrayPolygon1PointOfIntersectionIndex[0] = (short)ListNewPolygon1.Count;
+                    ArrayPolygon2PointOfIntersectionIndex[0] = (short)ListNewPolygon2.Count;
+                    Vector2 PointOfIntersection1 = LineIntersectionPoint(ArrayVertex[SlicedEdge1Vertex1], ArrayVertex[SlicedEdge1Vertex2], SplitterVertex1, SplitterVertex2);
                     Vector2 PointOfIntersectionUV1 = ComputeUVFromEdgeNeighbours(SlicedEdge1Vertex1, SlicedEdge1Vertex2, PointOfIntersection1);
 
-                    NewPolygon1.Add(PointOfIntersection1);
-                    NewPolygon2.Add(PointOfIntersection1);
-                    NewPolygonUV1.Add(PointOfIntersectionUV1);
-                    NewPolygonUV2.Add(PointOfIntersectionUV1);
-                    NewColorPoints1.Add(ArrayColorPoints[0]);
-                    NewColorPoints2.Add(ArrayColorPoints[0]);
+                    ListNewPolygon1.Add(PointOfIntersection1);
+                    ListNewPolygon2.Add(PointOfIntersection1);
+                    ListNewPolygonUV1.Add(PointOfIntersectionUV1);
+                    ListNewPolygonUV2.Add(PointOfIntersectionUV1);
+                    ListNewColorPoints1.Add(ArrayColorPoints[0]);
+                    ListNewColorPoints2.Add(ArrayColorPoints[0]);
 
-                    Polygon1PointOfIntersectionIndex[1] = (short)NewPolygon1.Count;
-                    Polygon2PointOfIntersectionIndex[1] = (short)NewPolygon2.Count;
-                    Vector2 PointOfIntersection2 = LineIntersectionPoint(ArrayVertex[SlicedEdge2Vertex1], ArrayVertex[SlicedEdge2Vertex2],
-                        SplitterVertex1, SplitterVertex2);
+                    ArrayPolygon1PointOfIntersectionIndex[1] = (short)ListNewPolygon1.Count;
+                    ArrayPolygon2PointOfIntersectionIndex[1] = (short)ListNewPolygon2.Count;
+                    Vector2 PointOfIntersection2 = LineIntersectionPoint(ArrayVertex[SlicedEdge2Vertex1], ArrayVertex[SlicedEdge2Vertex2], SplitterVertex1, SplitterVertex2);
                     Vector2 PointOfIntersectionUV2 = ComputeUVFromEdgeNeighbours(SlicedEdge2Vertex1, SlicedEdge2Vertex2, PointOfIntersection2);
 
-                    NewPolygon1.Add(PointOfIntersection2);
-                    NewPolygon2.Add(PointOfIntersection2);
-                    NewPolygonUV1.Add(PointOfIntersectionUV2);
-                    NewPolygonUV2.Add(PointOfIntersectionUV2);
-                    NewColorPoints1.Add(ArrayColorPoints[0]);
-                    NewColorPoints2.Add(ArrayColorPoints[0]);
+                    ListNewPolygon1.Add(PointOfIntersection2);
+                    ListNewPolygon2.Add(PointOfIntersection2);
+                    ListNewPolygonUV1.Add(PointOfIntersectionUV2);
+                    ListNewPolygonUV2.Add(PointOfIntersectionUV2);
+                    ListNewColorPoints1.Add(ArrayColorPoints[0]);
+                    ListNewColorPoints2.Add(ArrayColorPoints[0]);
 
                     if (ArrayTriangleVertexValue[ListSplitedEdgeIndex[0]] < SplitterVertexValue)
                     {
@@ -1226,34 +1377,34 @@ namespace ProjectEternity.Core.Graphics
                         if (UnslicedVertexValue1 < SplitterVertexValue && UnslicedVertexValue2 < SplitterVertexValue)
                         {
                             //First triangle.
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge1Vertex1]);
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[0]);
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[UnslicedEdgeVertex]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge1Vertex1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[UnslicedEdgeVertex]);
                             //Second triangle.
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[0]);
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[1]);
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[UnslicedEdgeVertex]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[UnslicedEdgeVertex]);
 
                             //Other side triangle.
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[0]);
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge2Vertex1]);
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge2Vertex1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[1]);
                         }
                         else
                         {
                             //First triangle.
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge1Vertex1]);
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[0]);
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge1Vertex1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[1]);
 
                             //First other side triangle.
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[0]);
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge1Vertex2]);
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge1Vertex2]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[1]);
                             //Second other side triangle.
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[1]);
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[UnslicedEdgeVertex]);
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge2Vertex1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[UnslicedEdgeVertex]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge2Vertex1]);
                         }
                     }
                     else if (ArrayTriangleVertexValue[ListSplitedEdgeIndex[0]] > SplitterVertexValue)
@@ -1262,75 +1413,75 @@ namespace ProjectEternity.Core.Graphics
                         if (UnslicedVertexValue1 > SplitterVertexValue && UnslicedVertexValue2 > SplitterVertexValue)
                         {
                             //First triangle.
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge1Vertex1]);
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[0]);
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[UnslicedEdgeVertex]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge1Vertex1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[UnslicedEdgeVertex]);
                             //Second triangle.
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[0]);
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[1]);
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[UnslicedEdgeVertex]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[UnslicedEdgeVertex]);
 
                             //Other side triangle.
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[0]);
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge2Vertex1]);
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge2Vertex1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[1]);
                         }
                         else
                         {
                             //First triangle.
-                            NewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge1Vertex1]);
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[0]);
-                            NewPolygonIndex2.Add(Polygon2PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygonVertexReference2[SlicedEdge1Vertex1]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex2.Add(ArrayPolygon2PointOfIntersectionIndex[1]);
 
                             //First other side triangle.
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[0]);
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge2Vertex1]);
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge2Vertex1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[1]);
                             //Second other side triangle.
-                            NewPolygonIndex1.Add(Polygon1PointOfIntersectionIndex[0]);
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[UnslicedEdgeVertex]);
-                            NewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge2Vertex1]);
+                            ListNewPolygonIndex1.Add(ArrayPolygon1PointOfIntersectionIndex[0]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[UnslicedEdgeVertex]);
+                            ListNewPolygonIndex1.Add(ArrayPolygonVertexReference1[SlicedEdge2Vertex1]);
                         }
                     }
-                    if (NewPolygonIndex1.Contains(-1) || NewPolygonIndex2.Contains(-1))
+
+                    if (ListNewPolygonIndex1.Contains(-1) || ListNewPolygonIndex2.Contains(-1))
                     {
                         return null;
                     }
                 }
 
-                #endregion
-
+        #endregion
                 else
                 {
                     throw new Exception("An error occured while cutting the polygon.");
                 }
             }
 
-            #region Create new polygons
 
-            if (NewPolygon1.Count == 0 || NewPolygon2.Count == 0)
+        #region Create new polygons
+            if (ListNewPolygon1.Count == 0 || ListNewPolygon2.Count == 0)
             {
                 return null;
             }
             else
             {
-                ArrayVertex = NewPolygon1.ToArray();
-                ArrayIndex = NewPolygonIndex1.ToArray();
-                ArrayUVCoordinates = NewPolygonUV1.ToArray();
-                ArrayColorPoints = NewColorPoints1.ToArray();
+                ArrayVertex = ListNewPolygon1.ToArray();
+                ArrayIndex = ListNewPolygonIndex1.ToArray();
+                ArrayUVCoordinates = ListNewPolygonUV1.ToArray();
+                ArrayColorPoints = ListNewColorPoints1.ToArray();
 
                 TriangleCount = ArrayIndex.Length / 3;
                 UpdateWorldPosition(Vector2.Zero, 0f);
 
-                if (NewPolygon2.Count > 0)
+                if (ListNewPolygon2.Count > 0)
                 {
                     Polygon NewPolygon = new Polygon()
                     {
-                        ArrayVertex = NewPolygon2.ToArray(),
-                        ArrayIndex = NewPolygonIndex2.ToArray(),
-                        ArrayUVCoordinates = NewPolygonUV2.ToArray(),
-                        ArrayColorPoints = NewColorPoints2.ToArray(),
-                        TriangleCount = NewPolygonIndex2.Count / 3,
+                        ArrayVertex = ListNewPolygon2.ToArray(),
+                        ArrayIndex = ListNewPolygonIndex2.ToArray(),
+                        ArrayUVCoordinates = ListNewPolygonUV2.ToArray(),
+                        ArrayColorPoints = ListNewColorPoints2.ToArray(),
+                        TriangleCount = ListNewPolygonIndex2.Count / 3,
                     };
                     NewPolygon.UpdateWorldPosition(Vector2.Zero, 0f);
 
@@ -1342,66 +1493,66 @@ namespace ProjectEternity.Core.Graphics
                 }
             }
 
-            #endregion
+        #endregion
         }
 
         public void SplitTriangle(Vector2 NewVertex, int TriangleIndex)
         {
             int LastIndex = ArrayIndex.Length;
 
-            Vector2[] NewArrayVertex = new Vector2[ArrayVertex.Length + 1];
-            Vector2[] NewArrayUVCoordinates = new Vector2[ArrayUVCoordinates.Length + 1];
-            short[] NewArrayIndices = new short[ArrayIndex.Length + 6];
-            Color[] NewArrayColor = new Color[ArrayColorPoints.Length + 1];
+            Vector2[] ArrayNewArrayVertex = new Vector2[ArrayVertex.Length + 1];
+            Vector2[] ArrayNewArrayUVCoordinates = new Vector2[ArrayUVCoordinates.Length + 1];
+            short[] ArrayNewArrayIndices = new short[ArrayIndex.Length + 6];
+            Color[] ArrayNewArrayColor = new Color[ArrayColorPoints.Length + 1];
 
-            Array.Copy(ArrayVertex, NewArrayVertex, ArrayVertex.Length);
-            Array.Copy(ArrayUVCoordinates, NewArrayUVCoordinates, ArrayUVCoordinates.Length);
-            Array.Copy(ArrayIndex, NewArrayIndices, ArrayIndex.Length);
-            Array.Copy(ArrayColorPoints, NewArrayColor, ArrayColorPoints.Length);
+            Array.Copy(ArrayVertex, ArrayNewArrayVertex, ArrayVertex.Length);
+            Array.Copy(ArrayUVCoordinates, ArrayNewArrayUVCoordinates, ArrayUVCoordinates.Length);
+            Array.Copy(ArrayIndex, ArrayNewArrayIndices, ArrayIndex.Length);
+            Array.Copy(ArrayColorPoints, ArrayNewArrayColor, ArrayColorPoints.Length);
 
-            NewArrayVertex[NewArrayVertex.Length - 1] = NewVertex;
-            NewArrayUVCoordinates[NewArrayUVCoordinates.Length - 1] = ComputeUVFromEdgeNeighbours(TriangleIndex, NewVertex);
+            ArrayNewArrayVertex[ArrayNewArrayVertex.Length - 1] = NewVertex;
+            ArrayNewArrayUVCoordinates[ArrayNewArrayUVCoordinates.Length - 1] = ComputeUVFromEdgeNeighbours(TriangleIndex, NewVertex);
 
-            NewArrayIndices[LastIndex] = ArrayIndex[TriangleIndex];
-            NewArrayIndices[LastIndex + 1] = ArrayIndex[TriangleIndex + 1];
-            NewArrayIndices[LastIndex + 2] = (short)VertexCount;
+            ArrayNewArrayIndices[LastIndex] = ArrayIndex[TriangleIndex];
+            ArrayNewArrayIndices[LastIndex + 1] = ArrayIndex[TriangleIndex + 1];
+            ArrayNewArrayIndices[LastIndex + 2] = (short)VertexCount;
 
-            NewArrayIndices[LastIndex + 3] = ArrayIndex[TriangleIndex + 1];
-            NewArrayIndices[LastIndex + 4] = ArrayIndex[TriangleIndex + 2];
-            NewArrayIndices[LastIndex + 5] = (short)VertexCount;
+            ArrayNewArrayIndices[LastIndex + 3] = ArrayIndex[TriangleIndex + 1];
+            ArrayNewArrayIndices[LastIndex + 4] = ArrayIndex[TriangleIndex + 2];
+            ArrayNewArrayIndices[LastIndex + 5] = (short)VertexCount;
 
-            NewArrayIndices[TriangleIndex] = ArrayIndex[TriangleIndex + 2];
-            NewArrayIndices[TriangleIndex + 1] = ArrayIndex[TriangleIndex];
-            NewArrayIndices[TriangleIndex + 2] = (short)VertexCount;
+            ArrayNewArrayIndices[TriangleIndex] = ArrayIndex[TriangleIndex + 2];
+            ArrayNewArrayIndices[TriangleIndex + 1] = ArrayIndex[TriangleIndex];
+            ArrayNewArrayIndices[TriangleIndex + 2] = (short)VertexCount;
 
 
-            NewArrayColor[ArrayColorPoints.Length] = ArrayColorPoints[ArrayIndex[TriangleIndex]];
+            ArrayNewArrayColor[ArrayColorPoints.Length] = ArrayColorPoints[ArrayIndex[TriangleIndex]];
 
-            ArrayVertex = NewArrayVertex;
-            ArrayIndex = NewArrayIndices;
-            ArrayUVCoordinates = NewArrayUVCoordinates;
-            ArrayColorPoints = NewArrayColor;
+            ArrayVertex = ArrayNewArrayVertex;
+            ArrayIndex = ArrayNewArrayIndices;
+            ArrayUVCoordinates = ArrayNewArrayUVCoordinates;
+            ArrayColorPoints = ArrayNewArrayColor;
 
             TriangleCount = ArrayIndex.Length / 3;
         }
 
         public void FuseOverlappingVertex()
         {
-            for (int V1 = ArrayVertex.Length - 1; V1 >= 0; --V1)
+            for (int V = ArrayVertex.Length - 1; V >= 0; --V)
             {
-                for (int V2 = ArrayVertex.Length - 1; V2 >= 0; --V2)
+                for (int I = ArrayVertex.Length - 1; I >= 0; --I)
                 {
-                    if (V1 == V2)
+                    if (V == I)
                     {
                         continue;
                     }
 
-                    Vector2 CurrentVertex = ArrayVertex[V1];
-                    Vector2 OtherVertex = ArrayVertex[V2];
+                    Vector2 CurrentVertex = ArrayVertex[V];
+                    Vector2 OtherVertex = ArrayVertex[I];
 
                     if (Vector2.Distance(CurrentVertex, OtherVertex) < 0.0001f)
                     {
-                        ReplaceVertex(V1, (short)V2);
+                        ReplaceVertex(V, (short)I);
                         break;
                     }
                 }
@@ -1437,30 +1588,54 @@ namespace ProjectEternity.Core.Graphics
             float MinUVY = float.MaxValue;
             float MaxUVY = float.MinValue;
 
-            for (int i = 0; i < 3; i++)
+            for (int I = 0; I < 3; I++)
             {
-                short ActiveIndex = ArrayIndex[TriangleIndex + i];
+                short ActiveIndex = ArrayIndex[TriangleIndex + I];
 
                 if (ArrayVertex[ActiveIndex].X < MinPosX)
+                {
                     MinPosX = ArrayVertex[ActiveIndex].X;
+                }
+
                 if (ArrayVertex[ActiveIndex].X > MaxPosX)
+                {
                     MaxPosX = ArrayVertex[ActiveIndex].X;
+                }
+
 
                 if (ArrayVertex[ActiveIndex].Y < MinPosY)
+                {
                     MinPosY = ArrayVertex[ActiveIndex].Y;
+                }
+
                 if (ArrayVertex[ActiveIndex].Y > MaxPosY)
+                {
                     MaxPosY = ArrayVertex[ActiveIndex].Y;
+                }
+
 
                 if (ArrayUVCoordinates[ActiveIndex].X < MinUVX)
+                {
                     MinUVX = ArrayUVCoordinates[ActiveIndex].X;
+                }
+
                 if (ArrayUVCoordinates[ActiveIndex].X > MaxUVX)
+                {
                     MaxUVX = ArrayUVCoordinates[ActiveIndex].X;
+                }
+
 
                 if (ArrayUVCoordinates[ActiveIndex].Y < MinUVY)
+                {
                     MinUVY = ArrayUVCoordinates[ActiveIndex].Y;
+                }
+
                 if (ArrayUVCoordinates[ActiveIndex].Y > MaxUVY)
+                {
                     MaxUVY = ArrayUVCoordinates[ActiveIndex].Y;
+                }
             }
+
 
             float PercentIncreaseX = ((PointValueX - MinPosX) / (MaxPosX - MinPosX));
             float PercentIncreaseY = ((PointValueY - MinPosY) / (MaxPosY - MinPosY));
@@ -1512,21 +1687,12 @@ namespace ProjectEternity.Core.Graphics
         public static bool DoLinesIntersect(Vector2 StartPoint1, Vector2 EndPoint1, Vector2 StartPoint2, Vector2 EndPoint2, ref Vector2 ptIntersection)
         {
             // Denominator for ua and ub are the same, so store this calculation
-            double d =
-               (EndPoint2.Y - StartPoint2.Y) * (EndPoint1.X - StartPoint1.X)
-               -
-               (EndPoint2.X - StartPoint2.X) * (EndPoint1.Y - StartPoint1.Y);
+            double d = (EndPoint2.Y - StartPoint2.Y) * (EndPoint1.X - StartPoint1.X) - (EndPoint2.X - StartPoint2.X) * (EndPoint1.Y - StartPoint1.Y);
 
             //n_a and n_b are calculated as seperate values for readability
-            double n_a =
-               (EndPoint2.X - StartPoint2.X) * (StartPoint1.Y - StartPoint2.Y)
-               -
-               (EndPoint2.Y - StartPoint2.Y) * (StartPoint1.X - StartPoint2.X);
+            double n_a = (EndPoint2.X - StartPoint2.X) * (StartPoint1.Y - StartPoint2.Y) - (EndPoint2.Y - StartPoint2.Y) * (StartPoint1.X - StartPoint2.X);
 
-            double n_b =
-               (EndPoint1.X - StartPoint1.X) * (StartPoint1.Y - StartPoint2.Y)
-               -
-               (EndPoint1.Y - StartPoint1.Y) * (StartPoint1.X - StartPoint2.X);
+            double n_b = (EndPoint1.X - StartPoint1.X) * (StartPoint1.Y - StartPoint2.Y) - (EndPoint1.Y - StartPoint1.Y) * (StartPoint1.X - StartPoint2.X);
 
             // Make sure there is not a division by zero - this also indicates that
             // the lines are parallel.
@@ -1534,7 +1700,10 @@ namespace ProjectEternity.Core.Graphics
             // other (coincidental).  This check is not done because it is not
             // necessary for this implementation (the parallel check accounts for this).
             if (d == 0)
+            {
                 return false;
+            }
+
 
             // Calculate the intermediate fractional point that the lines potentially intersect.
             double ua = n_a / d;
@@ -1549,6 +1718,7 @@ namespace ProjectEternity.Core.Graphics
                 ptIntersection.Y = StartPoint1.Y + (float)(ua * (EndPoint1.Y - StartPoint1.Y));
                 return true;
             }
+
             return false;
         }
 
@@ -1574,9 +1744,13 @@ namespace ProjectEternity.Core.Graphics
         public static float IntervalDistance(float MinA, float MaxA, float MinB, float MaxB)
         {
             if (MinA < MinB)
+            {
                 return MinB - MaxA;
+            }
             else
+            {
                 return MinA - MaxB;
+            }
         }
 
         public static void ProjectPolygon(Vector2 Axis, Polygon Polygon, out float Min, out float Max)
@@ -1584,9 +1758,9 @@ namespace ProjectEternity.Core.Graphics
             float DotProduct = Vector2.Dot(Axis, Polygon.ArrayVertex[0]);
             Min = DotProduct;
             Max = DotProduct;
-            for (int i = 0; i < Polygon.ArrayVertex.Length; i++)
+            for (int V = 0; V < Polygon.ArrayVertex.Length; V++)
             {
-                DotProduct = Vector2.Dot(Axis, Polygon.ArrayVertex[i]);
+                DotProduct = Vector2.Dot(Axis, Polygon.ArrayVertex[V]);
                 if (DotProduct < Min)
                 {
                     Min = DotProduct;
@@ -1609,9 +1783,14 @@ namespace ProjectEternity.Core.Graphics
                 Vector2 ActiveVertex = Polygon.ArrayVertex[V];
                 Vector2 ActiveEndVertex;
                 if (V + 1 < Polygon.ArrayVertex.Length)
+                {
                     ActiveEndVertex = Polygon.ArrayVertex[V + 1];
+                }
                 else
+                {
                     ActiveEndVertex = Polygon.ArrayVertex[0];
+                }
+
 
                 float minA = Vector2.Dot(PerpendicularAxis, Vertex);
                 float maxA = minA;
@@ -1627,7 +1806,7 @@ namespace ProjectEternity.Core.Graphics
                 ParallelMaxB = ParallelMinA;
 
                 if (minB < minA && maxB < minA)
-                {//No collisions
+                { //No collisions
                 }
                 //Perpenducular collision detected.
                 else if (minB <= minA && maxB >= maxA)
@@ -1639,8 +1818,9 @@ namespace ProjectEternity.Core.Graphics
                         ParallelMinA = Temp;
                     }
 
+
                     if ((ParallelMinB < ParallelMinA && ParallelMaxB < ParallelMinA) || (ParallelMinB > ParallelMaxA && ParallelMaxB > ParallelMaxA))
-                    {//No collisions
+                    { //No collisions
                     }
                     //Parallel collision detected.
                     else
@@ -1658,6 +1838,7 @@ namespace ProjectEternity.Core.Graphics
                 }
             }
 
+
             if (CollisionDetected > 0)
             {
                 PolygonCollisionResult CollisionResult = new PolygonCollisionResult(AxisTranslation, minIntervalDistance);
@@ -1665,25 +1846,27 @@ namespace ProjectEternity.Core.Graphics
                 return CollisionResult;
             }
             else
+            {
                 return new PolygonCollisionResult(Vector2.Zero, -1);
+            }
         }
 
         public void UpdateWorldPosition(Vector2 Translation, float Angle)
         {
             Matrix TransformationMatrix = Matrix.CreateRotationZ(Angle) * Matrix.CreateTranslation(Translation.X, Translation.Y, 0);
 
-            Vector2[] tempPoints = new Vector2[VertexCount];
+            Vector2[] ArrayTempPoints = new Vector2[VertexCount];
 
-            Vector2.Transform(ArrayVertex, ref TransformationMatrix, tempPoints);
+            Vector2.Transform(ArrayVertex, ref TransformationMatrix, ArrayTempPoints);
 
             ArrayFinalVertex = new VertexPositionColorTexture[VertexCount];
 
             // for every point we need to assembly the cache
-            for (int i = 0; i < VertexCount; i++)
+            for (int F = 0; F < VertexCount; F++)
             {
-                ArrayFinalVertex[i].Position = new Vector3(tempPoints[i], 0);
-                ArrayFinalVertex[i].TextureCoordinate = ArrayUVCoordinates[i];
-                ArrayFinalVertex[i].Color = Color.White;
+                ArrayFinalVertex[F].Position = new Vector3(ArrayTempPoints[F], 0);
+                ArrayFinalVertex[F].TextureCoordinate = ArrayUVCoordinates[F];
+                ArrayFinalVertex[F].Color = Color.White;
             }
         }
 
@@ -1692,9 +1875,9 @@ namespace ProjectEternity.Core.Graphics
             ArrayUVCoordinates = new Vector2[VertexCount];
             ArrayColorPoints = new Color[VertexCount];
 
-            for (int i = 0; i < ArrayVertex.Length; i++)
+            for (int V = 0; V < ArrayVertex.Length; V++)
             {
-                ArrayUVCoordinates[i] = new Vector2(ArrayVertex[i].X / MaxWidth, ArrayVertex[i].Y / MaxHeight);
+                ArrayUVCoordinates[V] = new Vector2(ArrayVertex[V].X / MaxWidth, ArrayVertex[V].Y / MaxHeight);
             }
         }
 

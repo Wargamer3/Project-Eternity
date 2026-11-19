@@ -11,8 +11,7 @@ namespace ProjectEternity.Core.LightningSystem
 
         private Vector3 GetForkDelta(Vector3 ForwardVector, Vector3 LeftVector)
         {
-            Vector2 ForkDelta = Decay(Owner.ForkArmLength, Descriptor.ForkDecayRate) *
-                                new Vector2(Random(Descriptor.ForkForwardDeviation), Random(Descriptor.ForkLeftDeviation));
+            Vector2 ForkDelta = Decay(Owner.ForkArmLength, Descriptor.ForkDecayRate) * new Vector2(Random(Descriptor.ForkForwardDeviation), Random(Descriptor.ForkLeftDeviation));
 
             return ForkDelta.X * ForwardVector + ForkDelta.Y * LeftVector;
         }

@@ -18,9 +18,27 @@ namespace ProjectEternity.Core.Item
         public int SpriteHeight;
         private Rectangle[] ArraySpriteSource;
 
-        public bool IsOnLastFrame { get { return AnimationSpriteRealPosition == ArraySpriteSource.Length - 1; } }
-        public bool AnimationEnded { get { return AnimationSpriteRealPosition >= ArraySpriteSource.Length; } }
-        public int FrameCount { get { return ArraySpriteSource.Length; } }
+        public bool IsOnLastFrame
+        {
+            get
+            {
+                return AnimationSpriteRealPosition == ArraySpriteSource.Length - 1;
+            }
+        }
+        public bool AnimationEnded
+        {
+            get
+            {
+                return AnimationSpriteRealPosition >= ArraySpriteSource.Length;
+            }
+        }
+        public int FrameCount
+        {
+            get
+            {
+                return ArraySpriteSource.Length;
+            }
+        }
 
         protected AnimatedSprite()
         {
@@ -63,11 +81,11 @@ namespace ProjectEternity.Core.Item
 
                 //Check if the animation is split on multiple lines
                 int StripIndexMultiline = ImageInformation.IndexOf("_");
-                string[] Parameters = ImageInformation.Split(new string[1] { "_" }, StringSplitOptions.RemoveEmptyEntries);
+                string[] ArrayParameters = ImageInformation.Split(new string[1] { "_" }, StringSplitOptions.RemoveEmptyEntries);
                 if (StripIndexMultiline >= 0)
                 {
-                    NumberOfLines = Convert.ToInt32(Parameters[1]);
-                    ImagesPerLines = Convert.ToInt32(Parameters[0]) / NumberOfLines;
+                    NumberOfLines = Convert.ToInt32(ArrayParameters[1]);
+                    ImagesPerLines = Convert.ToInt32(ArrayParameters[0]) / NumberOfLines;
                 }
                 else
                 {

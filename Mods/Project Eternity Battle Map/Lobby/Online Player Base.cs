@@ -180,9 +180,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         protected void OpenPackedInventory(byte[] Packed, out BinaryReader ProfileReader, out BinaryReader UnlockReader)
         {
-            BinaryReader Reader = new BinaryReader(new MemoryStream(Packed), Encoding.UTF8);
-            byte[] ProfileBytes = Reader.ReadBytes(Reader.ReadInt32());
-            byte[] UnlockBytes = Reader.ReadBytes(Reader.ReadInt32());
+            BinaryReader BR = new BinaryReader(new MemoryStream(Packed), Encoding.UTF8);
+            byte[] ProfileBytes = BR.ReadBytes(BR.ReadInt32());
+            byte[] UnlockBytes = BR.ReadBytes(BR.ReadInt32());
             ProfileReader = new BinaryReader(new MemoryStream(ProfileBytes), Encoding.UTF8);
             UnlockReader = new BinaryReader(new MemoryStream(UnlockBytes), Encoding.UTF8);
             ReadProfileAndRecords(ProfileReader);
@@ -209,13 +209,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public byte[] SaveToBytes()
         {
             MemoryStream Stream = new MemoryStream();
-            BinaryWriter Writer = new BinaryWriter(Stream, Encoding.UTF8, true);
-            Writer.Write(GameplayType.ToString());
-            Writer.Write(Level);
-            Writer.Write(EXP);
-            Records.Save(Writer);
-            DoSaveLocally(Writer);
-            Writer.Flush();
+            BinaryWriter BW = new BinaryWriter(Stream, Encoding.UTF8, true);
+            BW.Write(GameplayType.ToString());
+            BW.Write(Level);
+            BW.Write(EXP);
+            Records.Save(BW);
+            DoSaveLocally(BW);
+            BW.Flush();
             return Stream.ToArray();
         }
 

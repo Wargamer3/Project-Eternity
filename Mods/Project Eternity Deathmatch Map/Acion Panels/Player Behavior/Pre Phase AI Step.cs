@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
             int UnitsNotUpdatedCount = ListAISquad.Count;
 
-            Map.MovementAnimation.Skip();
+            Map.MovementAnimation.Skip(Map.TileSize);
 
             for (int S = 0; S < ListAISquad.Count; S++)
             {

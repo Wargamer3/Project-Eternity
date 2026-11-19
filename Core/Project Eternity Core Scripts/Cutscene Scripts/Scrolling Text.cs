@@ -103,9 +103,9 @@ namespace ProjectEternity.Core.Scripts
 
                 string[] ArrayWorkingString = Text.Split('\n', '\r');
 
-                for (int i = 0; i < ArrayWorkingString.Length; ++i)
+                for (int W = 0; W < ArrayWorkingString.Length; ++W)
                 {
-                    string WorkingString = ArrayWorkingString[i];
+                    string WorkingString = ArrayWorkingString[W];
                     int CurrentChar = Math.Min(TextMaxWidthInPixel / 10, WorkingString.Length);
 
                     while (WorkingString.Length > 0)

@@ -7,9 +7,15 @@ namespace ProjectEternity.Core.LightningSystem
     {
         public LightingSection NextSection;
         public int Level;
-        protected static Random rand = new Random();
+        protected static Random rand;
         protected LightningDescriptor Descriptor => Owner.Descriptor;
         protected LightningBolt Owner;
+
+        static LightingSection()
+        {
+            rand = new Random();
+        }
+
 
         public LightingSection(LightningBolt Owner, int Level)
         {
@@ -32,8 +38,7 @@ namespace ProjectEternity.Core.LightningSystem
 
         protected Vector3 GetJittered(Vector3 StartPosition, Vector3 Destination, Vector3 ForwardVector, Vector3 LeftVector)
         {
-            Vector2 delta = Decay(Descriptor.JitterDeviationRadius, Descriptor.JitterDecayRate) *
-                                new Vector2(Random(Descriptor.JitterForwardDeviation), Random(Descriptor.JitterLeftDeviation));
+            Vector2 delta = Decay(Descriptor.JitterDeviationRadius, Descriptor.JitterDecayRate) * new Vector2(Random(Descriptor.JitterForwardDeviation), Random(Descriptor.JitterLeftDeviation));
 
             return Vector3.Lerp(StartPosition, Destination, Random(Descriptor.SubdivisionFraction)) + delta.X * ForwardVector + delta.Y * LeftVector;
         }

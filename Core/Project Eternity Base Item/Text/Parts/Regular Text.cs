@@ -20,19 +20,19 @@ namespace ProjectEternity.Core.Item
         public Color TextColor;
 
         public RegularText(DynamicText Owner, string OriginalText)
-             : base(Owner, OriginalText, "Text:")
+            : base(Owner, OriginalText, "Text:")
         {
             DicTextByPosition = new Dictionary<Vector2, string>();
         }
 
         public RegularText(DynamicText Owner, string OriginalText, string Prefix)
-             : base(Owner, OriginalText, Prefix)
+            : base(Owner, OriginalText, Prefix)
         {
             DicTextByPosition = new Dictionary<Vector2, string>();
         }
 
         public RegularText(DynamicText Owner, FontsHolder Fonts, string OriginalText, string Prefix)
-             : base(Owner, OriginalText, Prefix)
+            : base(Owner, OriginalText, Prefix)
         {
             this.Fonts = Fonts;
             DicTextByPosition = new Dictionary<Vector2, string>();
@@ -53,10 +53,10 @@ namespace ProjectEternity.Core.Item
             Vector2 ActivePosition = Position;
             float TextWidth = 0;
 
-            for (int i = 0; i < ArrayWorkingString.Length; ++i)
+            for (int W = 0; W < ArrayWorkingString.Length; ++W)
             {
                 TextWidth = 0;
-                string WorkingString = ArrayWorkingString[i];
+                string WorkingString = ArrayWorkingString[W];
                 float RemainingSpaceOnLine = GetRemainingSpaceOnLine(ActivePosition);
                 int CurrentChar = WorkingString.Length;
 
@@ -150,7 +150,7 @@ namespace ProjectEternity.Core.Item
                     }
                 }
 
-                if (i + 1 < ArrayWorkingString.Length || (IsAColumn && ArrayWorkingString[ArrayWorkingString.Length - 1].Length > 1))
+                if (W + 1 < ArrayWorkingString.Length || (IsAColumn && ArrayWorkingString[ArrayWorkingString.Length - 1].Length > 1))
                 {
                     ActivePosition.Y += Owner.LineHeight;
                     ActivePosition.X = 0;
@@ -402,26 +402,31 @@ namespace ProjectEternity.Core.Item
                     Green = t;
                     Blue = p;
                     break;
+
                 case 1:
                     Red = q;
                     Green = Value;
                     Blue = p;
                     break;
+
                 case 2:
                     Red = p;
                     Green = Value;
                     Blue = t;
                     break;
+
                 case 3:
                     Red = p;
                     Green = q;
                     Blue = Value;
                     break;
+
                 case 4:
                     Red = t;
                     Green = p;
                     Blue = Value;
                     break;
+
                 default:       // case 5:
                     Red = Value;
                     Green = p;
@@ -436,9 +441,9 @@ namespace ProjectEternity.Core.Item
             {
                 foreach (KeyValuePair<Vector2, string> ActiveLine in DicTextByPosition)
                 {
-                    for (int i = 0; i < ActiveLine.Value.Length; ++i)
+                    for (int V = 0; V < ActiveLine.Value.Length; ++V)
                     {
-                        string ActiveChar = ActiveLine.Value.Substring(i, 1);
+                        string ActiveChar = ActiveLine.Value.Substring(V, 1);
                         Color CurrentColor = Color.White;
                         if (Rainbow)
                         {
@@ -453,7 +458,7 @@ namespace ProjectEternity.Core.Item
                             YOffset = (float)Math.Sin(DynamicText.CurrentDrawnCharacterIndex + (DynamicText.AnimationProgression / 10f)) * 10;
                         }
 
-                        g.DrawString(fntTextFont, ActiveChar, ActiveLine.Key + Offset + new Vector2(fntTextFont.MeasureString(ActiveLine.Value.Substring(0, i)).X, YOffset), CurrentColor);
+                        g.DrawString(fntTextFont, ActiveChar, ActiveLine.Key + Offset + new Vector2(fntTextFont.MeasureString(ActiveLine.Value.Substring(0, V)).X, YOffset), CurrentColor);
 
                         ++DynamicText.CurrentDrawnCharacterIndex;
                     }

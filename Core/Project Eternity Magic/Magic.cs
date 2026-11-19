@@ -38,7 +38,7 @@ namespace ProjectEternity.Core.Magic
             return new EffectActivationSelf(GlobalContext);
         }
     }
-    
+
     public class MagicCoreAttributes
     {
         public BaseEffect CurrentSpell;
@@ -169,7 +169,13 @@ namespace ProjectEternity.Core.Magic
         protected MagicUserParams MagicParams;
 
         private MagicElementAttribute[] _ArrayAttributes;
-        public MagicElementAttribute[] ArrayAttributes { get { return _ArrayAttributes; } }
+        public MagicElementAttribute[] ArrayAttributes
+        {
+            get
+            {
+                return _ArrayAttributes;
+            }
+        }
 
         protected MagicElement(string Name, bool CanRotate, int Radius, MagicUserParams MagicParams)
         {
@@ -271,7 +277,7 @@ namespace ProjectEternity.Core.Magic
                 }
             });
 
-            var ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Magic", "*.csx", SearchOption.AllDirectories);
+            List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Magic", "*.csx", SearchOption.AllDirectories);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
                 if (!ReflectionHelper.TrackPluginAssembly(SeenAssemblies, ActiveAssembly))
@@ -279,11 +285,13 @@ namespace ProjectEternity.Core.Magic
                     continue;
                 }
 
+
                 foreach (KeyValuePair<string, MagicElement> ActiveEffect in LoadFromAssembly(ActiveAssembly, typeof(MagicElement)))
                 {
                     DicMagicElement.Add(ActiveEffect.Key, ActiveEffect.Value);
                 }
             }
+
 
             return DicMagicElement;
         }
@@ -306,11 +314,11 @@ namespace ProjectEternity.Core.Magic
         {
             Dictionary<string, MagicElement> DicMagicCoreByType = new Dictionary<string, MagicElement>();
 
-            string[] Files = Directory.GetFiles("Magic", "*.dll");
+            string[] ArrayFiles = Directory.GetFiles("Magic", "*.dll");
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
-            for (int F = 0; F < Files.Length; F++)
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (!ReflectionHelper.TrackPluginAssembly(SeenAssemblies, ActiveAssembly))
                 {
                     continue;
@@ -330,11 +338,11 @@ namespace ProjectEternity.Core.Magic
         {
             Dictionary<string, MagicElement> DicMagicCoreByType = new Dictionary<string, MagicElement>();
 
-            string[] Files = Directory.GetFiles("Magic", "*.dll");
+            string[] ArrayFiles = Directory.GetFiles("Magic", "*.dll");
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
-            for (int F = 0; F < Files.Length; F++)
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (!ReflectionHelper.TrackPluginAssembly(SeenAssemblies, ActiveAssembly))
                 {
                     continue;
@@ -354,11 +362,11 @@ namespace ProjectEternity.Core.Magic
         {
             Dictionary<string, MagicElement> DicMagicCoreByType = new Dictionary<string, MagicElement>();
 
-            string[] Files = Directory.GetFiles("Magic", "*.dll");
+            string[] ArrayFiles = Directory.GetFiles("Magic", "*.dll");
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
-            for (int F = 0; F < Files.Length; F++)
+            for (int F = 0; F < ArrayFiles.Length; F++)
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
+                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
                 if (!ReflectionHelper.TrackPluginAssembly(SeenAssemblies, ActiveAssembly))
                 {
                     continue;
@@ -477,8 +485,7 @@ namespace ProjectEternity.Core.Magic
     {
         protected Projectile2DParams AttackParams;
 
-        protected ProjectileMagicCore(string Name, int BasePower, int RequiredMana, int Radius,
-            MagicUserParams Params, Projectile2DParams AttackParams)
+        protected ProjectileMagicCore(string Name, int BasePower, int RequiredMana, int Radius, MagicUserParams Params, Projectile2DParams AttackParams)
             : base(Name, BasePower, RequiredMana, Radius, Params)
         {
             this.AttackParams = new Projectile2DParams(AttackParams);

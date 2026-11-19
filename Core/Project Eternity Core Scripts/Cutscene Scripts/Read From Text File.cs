@@ -16,24 +16,25 @@ namespace ProjectEternity.Core.Scripts
                 : base(140, 70, "Read From File", new string[] { "Execute" }, new string[] { "Script Executed" })
             {
             }
-            public void CastToMyType<T>(T hackToInferNeededType, object givenObject) where T : class
+            public void CastToMyType<T>(T hackToInferNeededType, object givenObject)
+                where T : class
             {
-                var newObject = givenObject as T;
+                T newObject = givenObject as T;
             }
 
             public override void ExecuteTrigger(int Index)
             {
                 Dictionary<string, CutsceneScript> DicScripts = LoadAllScripts();
-                string[] Content = new string[] { "" };
-                foreach (string Line in Content)
+                string[] ArrayContent = new string[] { "" };
+                foreach (string Line in ArrayContent)
                 {
-                    string[] LineContent = Line.Split(new string[1] { " " }, StringSplitOptions.RemoveEmptyEntries);
-                    string ScriptName = LineContent[0];
+                    string[] ArrayLineContent = Line.Split(new string[1] { " " }, StringSplitOptions.RemoveEmptyEntries);
+                    string ScriptName = ArrayLineContent[0];
                     CutsceneScript LineScript = DicScripts[ScriptName];
-                    System.Reflection.PropertyInfo[] ScriptProperties = LineScript.GetType().GetProperties();
-                    for (int i = 0; i < ScriptProperties.Length; ++i)
+                    System.Reflection.PropertyInfo[] ArrayScriptProperties = LineScript.GetType().GetProperties();
+                    for (int S = 0; S < ArrayScriptProperties.Length; ++S)
                     {
-                        ScriptProperties[i].SetValue(LineScript, Convert.ChangeType(LineContent[i + 1], ScriptProperties[i].PropertyType));
+                        ArrayScriptProperties[S].SetValue(LineScript, Convert.ChangeType(ArrayLineContent[S + 1], ArrayScriptProperties[S].PropertyType));
                     }
                 }
             }

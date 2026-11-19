@@ -60,9 +60,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                     int ArrayUVCoordinatesLength = BR.ReadInt32();
                     NewPolygon.ArrayUVCoordinates = new Vector2[ArrayUVCoordinatesLength];
-                    for (int UV = 0; UV < ArrayUVCoordinatesLength; UV++)
+                    for (int U = 0; U < ArrayUVCoordinatesLength; U++)
                     {
-                        NewPolygon.ArrayUVCoordinates[UV] = new Vector2(BR.ReadSingle(), BR.ReadSingle());
+                        NewPolygon.ArrayUVCoordinates[U] = new Vector2(BR.ReadSingle(), BR.ReadSingle());
                     }
 
                     NewPolygon.ComputePerpendicularAxis();
@@ -94,10 +94,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
 
                     BW.Write(ListPolygon[P].ArrayUVCoordinates.Length);
-                    for (int UV = 0; UV < ListPolygon[P].ArrayUVCoordinates.Length; UV++)
+                    for (int U = 0; U < ListPolygon[P].ArrayUVCoordinates.Length; U++)
                     {
-                        BW.Write(ListPolygon[P].ArrayUVCoordinates[UV].X);
-                        BW.Write(ListPolygon[P].ArrayUVCoordinates[UV].Y);
+                        BW.Write(ListPolygon[P].ArrayUVCoordinates[U].X);
+                        BW.Write(ListPolygon[P].ArrayUVCoordinates[U].Y);
                     }
                 }
             }
@@ -180,16 +180,28 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int VertexY = (int)ActivePolygon.ArrayVertex[V].Y;
 
                     if (VertexX < MinX)
+                    {
                         MinX = VertexX;
+                    }
+
                     if (VertexX > MaxX)
+                    {
                         MaxX = VertexX;
+                    }
+
 
                     if (VertexY < MinY)
+                    {
                         MinY = VertexY;
+                    }
+
                     if (VertexY > MaxY)
+                    {
                         MaxY = VertexY;
+                    }
                 }
             }
+
 
             SourceRectangle = new Rectangle((int)MinX, (int)MinY, (int)(MaxX - MinX), (int)(MaxY - MinY));
             Origin = new Point(Width / 2, Height / 2);
@@ -204,12 +216,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DicAnimationKeyFrame.Add(Key, NewPolygonCutterKeyFrame);
             }
 
+
             int FirstKey = int.MaxValue;
             foreach (int ActiveKey in DicAnimationKeyFrame.Keys)
             {
                 if (FirstKey > ActiveKey)
+                {
                     FirstKey = ActiveKey;
+                }
             }
+
             PolygonCutterKeyFrame FirstKeyFrame = (PolygonCutterKeyFrame)DicAnimationKeyFrame[FirstKey];
             for (int P = 0; P < FirstKeyFrame.ListPolygon.Count; P++)
             {
@@ -261,9 +277,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
-            Vector2[] LocalPoints = new Vector2[4]
+            Vector2[] ArrayLocalPoints = new Vector2[4]
             {
                 new Vector2(MousePosition.X - 40, MousePosition.Y - 40),
                 new Vector2(MousePosition.X - 40, MousePosition.Y + 40),
@@ -274,7 +290,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             PolygonCutterTimeline NewCreatePolygonCutterEvent = new PolygonCutterTimeline("New Polygon Cutter", Vector2.Zero, ActiveLayer);
             PolygonCutterHelper NewSpawner = new PolygonCutterHelper(ActiveLayer.renderTarget, NewCreatePolygonCutterEvent.ListPolygon, true);
 
-            NewSpawner.PolygonCutterViewer.ListPolygon.Add(new Polygon(LocalPoints, GameScreen.GraphicsDevice.Viewport.Width, GameScreen.GraphicsDevice.Viewport.Height));
+            NewSpawner.PolygonCutterViewer.ListPolygon.Add(new Polygon(ArrayLocalPoints, GameScreen.GraphicsDevice.Viewport.Width, GameScreen.GraphicsDevice.Viewport.Height));
 
             if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
@@ -282,8 +298,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 NewCreatePolygonCutterEvent.DeathFrame = KeyFrame + 10;
                 NewCreatePolygonCutterEvent.IsUsed = true;//Disable the spawner as we spawn the timeline manually.
 
-                PolygonCutterKeyFrame NewPolygonCutterKeyFrame = new PolygonCutterKeyFrame(ActiveLayer, NewCreatePolygonCutterEvent.Position,
-                                                                                true, -1);
+                PolygonCutterKeyFrame NewPolygonCutterKeyFrame = new PolygonCutterKeyFrame(ActiveLayer, NewCreatePolygonCutterEvent.Position, true, -1);
 
                 foreach (Polygon NewPolygon in NewSpawner.PolygonCutterViewer.ListPolygon)
                 {
@@ -294,10 +309,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
                 NewCreatePolygonCutterEvent.Add(KeyFrame, NewPolygonCutterKeyFrame);
 
-                ReturnValue.Add(NewCreatePolygonCutterEvent);
+                ListReturnValue.Add(NewCreatePolygonCutterEvent);
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
@@ -325,14 +340,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         ListPolygon[P].ArrayVertex[V] = new Vector2(EventOld.ListPolygon[P].ArrayVertex[V].X + (int)Result.X, EventOld.ListPolygon[P].ArrayVertex[V].Y + (int)Result.Y);
                     }
 
+
                     if (PolygonCutterType == PolygonCutterTypes.Crop)
                     {
                         ListPolygon[P].ComputeColorAndUVCoordinates(ActiveLayer.Owner.ScreenWidth, ActiveLayer.Owner.ScreenHeight);
                     }
+
                     ListPolygon[P].ComputePerpendicularAxis();
                     ListPolygon[P].UpdateWorldPosition(Position, Angle);
                 }
             }
+
 
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
 
@@ -340,7 +358,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -363,6 +384,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             ListPolygon.Add(ActivePolygon);
                         }
                     }
+
                     for (int P = 0; P < NextActivePolygonCutterKeyFrame.ListPolygon.Count; P++)
                     {
                         Polygon ActivePolygon = NextActivePolygonCutterKeyFrame.ListPolygon[P];
@@ -372,6 +394,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             ActivePolygon.ComputeColorAndUVCoordinates(AnimationClass.GraphicsDevice.PresentationParameters.BackBufferWidth, AnimationClass.GraphicsDevice.PresentationParameters.BackBufferHeight);
                         }
                     }
+
 
                     if (ActiveKeyFrame.IsProgressive)
                     {
@@ -396,16 +419,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                     ArrayMoveValue[P] = new Vector2[NextActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex.Length];
                                     for (int V = 0; V < NextActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex.Length; V++)
                                     {
-                                        ArrayMoveValue[P][V] = new Vector2(
-                                                                (ActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].X - NextActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].X) / KeyFrameChange,
-                                                                (ActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].Y - NextActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].Y) / KeyFrameChange);
+                                        ArrayMoveValue[P][V] = new Vector2((ActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].X - NextActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].X) / KeyFrameChange,
+                                            (ActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].Y - NextActivePolygonCutterKeyFrame.ListPolygon[P].ArrayVertex[V].Y) / KeyFrameChange);
                                     }
                                 }
                             }
                         }
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -425,14 +449,25 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int PolygonY = (int)(Position.Y + ActivePolygon.ArrayVertex[V].Y);
 
                     if (PolygonX < MinX)
+                    {
                         MinX = PolygonX;
+                    }
+
                     if (PolygonX > MaxX)
+                    {
                         MaxX = PolygonX;
+                    }
+
 
                     if (PolygonY < MinY)
+                    {
                         MinY = PolygonY;
+                    }
+
                     if (PolygonY > MaxY)
+                    {
                         MaxY = PolygonY;
+                    }
                 }
             }
         }
@@ -443,6 +478,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 ActivePolygon.UpdateWorldPosition(Translation, Angle);
             }
+
 
             float MinX = float.MaxValue;
             float MaxX = float.MinValue;
@@ -457,16 +493,28 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int VertexY = (int)ActivePolygon.ArrayVertex[V].Y;
 
                     if (VertexX < MinX)
+                    {
                         MinX = VertexX;
+                    }
+
                     if (VertexX > MaxX)
+                    {
                         MaxX = VertexX;
+                    }
+
 
                     if (VertexY < MinY)
+                    {
                         MinY = VertexY;
+                    }
+
                     if (VertexY > MaxY)
+                    {
                         MaxY = VertexY;
+                    }
                 }
             }
+
 
             SourceRectangle = new Rectangle((int)MinX, (int)MinY, (int)(MaxX - MinX), (int)(MaxY - MinY));
         }
@@ -476,12 +524,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             foreach (Polygon ActivePolygon in ListPolygon)
             {
                 for (int V = 0; V < ActivePolygon.ArrayVertex.Length; V++)
-                { 
+                {
                     int KeyFrameX = (int)ActivePolygon.ArrayVertex[V].X - 2;
                     int KeyFrameY = (int)ActivePolygon.ArrayVertex[V].Y - 2;
 
-                    if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 &&
-                        RealY >= KeyFrameY && RealY < KeyFrameY + 5)
+                    if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 && RealY >= KeyFrameY && RealY < KeyFrameY + 5)
                     {
                         return true;
                     }
@@ -504,12 +551,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int KeyFrameX = (int)ActiveKeyFramePolygon.ArrayVertex[V].X - 2;
                     int KeyFrameY = (int)ActiveKeyFramePolygon.ArrayVertex[V].Y - 2;
 
-                    if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 &&
-                        RealY >= KeyFrameY && RealY < KeyFrameY + 5)
+                    if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 && RealY >= KeyFrameY && RealY < KeyFrameY + 5)
                     {
-                        ActiveKeyFramePolygon.ArrayVertex[V] =
-                            new Vector2(ActiveKeyFramePolygon.ArrayVertex[V].X + MouseChangeX,
-                                ActiveKeyFramePolygon.ArrayVertex[V].Y + MouseChangeY);
+                        ActiveKeyFramePolygon.ArrayVertex[V] = new Vector2(ActiveKeyFramePolygon.ArrayVertex[V].X + MouseChangeX, ActiveKeyFramePolygon.ArrayVertex[V].Y + MouseChangeY);
 
                         ActivePolygon.ArrayVertex[V] = ActiveKeyFramePolygon.ArrayVertex[V];
                         break;
@@ -537,8 +581,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 for (int V = 0; V < ActivePolygon.ArrayVertex.Length; V++)
                 {
-                    g.Draw(GameScreen.sprPixel, new Rectangle((int)ActivePolygon.ArrayVertex[V].X - 2,
-                                                    (int)ActivePolygon.ArrayVertex[V].Y - 2, 5, 5), Color.Black);
+                    g.Draw(GameScreen.sprPixel, new Rectangle((int)ActivePolygon.ArrayVertex[V].X - 2, (int)ActivePolygon.ArrayVertex[V].Y - 2, 5, 5), Color.Black);
                 }
             }
         }
@@ -570,11 +613,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return SourceRectangle.Width; } }
+        public override int Width
+        {
+            get
+            {
+                return SourceRectangle.Width;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return SourceRectangle.Height; } }
+        public override int Height
+        {
+            get
+            {
+                return SourceRectangle.Height;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]

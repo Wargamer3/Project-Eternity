@@ -80,24 +80,45 @@ namespace ProjectEternity.Core.Effects
         DescriptionAttribute(".")]
         public Operators.LogicOperators LogicOperator
         {
-            get { return _LogicOperator; }
-            set { _LogicOperator = value; }
+            get
+            {
+                return _LogicOperator;
+            }
+
+            set
+            {
+                _LogicOperator = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute(".")]
         public Operators.NumberTypes NumberType
         {
-            get { return _NumberType; }
-            set { _NumberType = value; }
+            get
+            {
+                return _NumberType;
+            }
+
+            set
+            {
+                _NumberType = value;
+            }
         }
 
         [CategoryAttribute("Requirement Attributes"),
         DescriptionAttribute(".")]
         public string HPLeft
         {
-            get { return _HPLeft; }
-            set { _HPLeft = value; }
+            get
+            {
+                return _HPLeft;
+            }
+
+            set
+            {
+                _HPLeft = value;
+            }
         }
 
         #endregion

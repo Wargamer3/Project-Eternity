@@ -17,7 +17,7 @@ namespace ProjectEternity.Core.Effects
             : base(Name, GlobalContext)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }

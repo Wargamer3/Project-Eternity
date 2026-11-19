@@ -1,33 +1,64 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public abstract class MoveAction : LifeSimAIAction
+    public abstract class MovementBehavior : LifeSimBehavior
     {
         public const string MoveGoal = "Move";
         public const string MoveDistance = "Distance";
 
-        public MoveAction()
+        public MovementBehavior()
             : base(MoveGoal, MoveGoal)
         {
             UpdatePrecondition(string.Empty, null);
         }
+
+        public static List<AutomatedAction> Follow(LifeSimCharacterParams Params, Vector3 EndPosition, bool Hurried, float Pace = 1f)
+        {
+            List<AutomatedAction> Steps = new List<AutomatedAction>();
+            if (Params == null || Params.Owner == null)
+            {
+                return Steps;
+            }
+
+            Params.Owner.MovePace = Pace;
+
+            Vector3 Goal = EndPosition;
+            object Stored = Params.Owner.GetObjective(MoveGoal);
+            if (Stored is Vector3 Place)
+            {
+                Goal = Place;
+            }
+
+            FollowPath Path = Params.Owner.PlanPath(Params.CurrentMapInfo, Goal, Hurried);
+            if (Path.Segments.Count == 0)
+            {
+                return Steps;
+            }
+
+            Steps.Add(Path);
+            return Steps;
+        }
     }
 
-    public class WalkToPositionAction : LifeSimAIAction
+    public class WalkToPositionBehavior : LifeSimBehavior
     {
-        private const string WalkToPositionActionName = "Walk To Position";
+        private const string WalkToPositionBehaviorName = "Walk To Position";
 
         private Vector3 EndPosition;
-        private bool IsWalking;
 
-        public WalkToPositionAction()
-            : base(MoveAction.MoveGoal, WalkToPositionActionName)
+        public WalkToPositionBehavior()
+            : base(MovementBehavior.MoveGoal, WalkToPositionBehaviorName)
         {
-            IsWalking = false;
+        }
+
+        public override AIBehavior Copy()
+        {
+            WalkToPositionBehavior Clone = new WalkToPositionBehavior();
+            CopyTo(Clone);
+            return Clone;
         }
 
         public override bool Execute(GameTime gameTime, NavMapGameManager Map)
@@ -40,76 +71,175 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            int RandomPositionX = Math.Max(0, RandomHelper.Next(Params.ActiveMap.MapSize.X * Params.ActiveMap.TileSize.X));
-            int RandomPositionY = Math.Max(0, RandomHelper.Next(Params.ActiveMap.MapSize.Y * Params.ActiveMap.TileSize.Y));
+            if (!HasDestination())
+            {
+                return new List<AutomatedAction>();
+            }
 
-            return new List<AutomatedAction>() { new AutomatedActionDumbWalk(Params, new Vector3(RandomPositionX, RandomPositionY, 0)) };
+            return MovementBehavior.Follow(Params, EndPosition, false);
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            if (Event != string.Empty)
+            object ObjectivePosition = Params == null || Params.Owner == null ? null : Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            if (!(ObjectivePosition is Vector3))
             {
+                EligibilityWeight = 0;
+                return;
             }
-            else if (!IsWalking)
+
+            EndPosition = (Vector3)ObjectivePosition;
+            EligibilityWeight = 1;
+        }
+
+        bool HasDestination()
+        {
+            if (Params == null || Params.Owner == null)
             {
-                object ObjectivePosition = Params.Owner.GetObjective(MoveAction.MoveGoal);
-                if (ObjectivePosition == null)
-                {
-                    AIWeight = 1;
-                    return;
-                }
-
-                IsWalking = true;
-                EndPosition = (Vector3)ObjectivePosition;
-                int Distance = (int)Params.Owner.GetObjective(MoveAction.MoveDistance);
-
+                return false;
             }
+
+            return Params.Owner.GetObjective(MovementBehavior.MoveGoal) is Vector3;
         }
     }
 
-    public class RunToPositionAction : LifeSimAIAction
+    public class RunToPositionBehavior : LifeSimBehavior
     {
-        private const string RunToPositionActionName = "Run To Position";
+        private const string RunToPositionBehaviorName = "Run To Position";
 
         private Vector3 EndPosition;
-        private bool IsWalking;
 
-        public RunToPositionAction()
-            : base(MoveAction.MoveGoal, RunToPositionActionName)
+        public RunToPositionBehavior()
+            : base(MovementBehavior.MoveGoal, RunToPositionBehaviorName)
         {
+        }
+
+        public override AIBehavior Copy()
+        {
+            RunToPositionBehavior Clone = new RunToPositionBehavior();
+            CopyTo(Clone);
+            return Clone;
         }
 
         public override bool Execute(GameTime gameTime, NavMapGameManager Map)
         {
-            throw new NotImplementedException();
+            return true;
         }
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            throw new NotImplementedException();
+            if (Params == null || Params.Owner == null
+                || !(Params.Owner.GetObjective(MovementBehavior.MoveGoal) is Vector3))
+            {
+                return new List<AutomatedAction>();
+            }
+
+            return MovementBehavior.Follow(Params, EndPosition, true);
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            if (Event != string.Empty)
+            object ObjectivePosition = Params == null || Params.Owner == null
+                ? null : Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            if (!(ObjectivePosition is Vector3 Destination))
             {
+                EligibilityWeight = 0;
+                return;
             }
-            else if (!IsWalking)
+
+            EndPosition = Destination;
+            EligibilityWeight = 1;
+        }
+    }
+
+    public class TiptoeBehavior : LifeSimBehavior
+    {
+        public const float Pace = 0.45f;
+        private const string TiptoeBehaviorName = "Tiptoe";
+
+        public TiptoeBehavior()
+            : base(MovementBehavior.MoveGoal, TiptoeBehaviorName)
+        {
+        }
+
+        public override AIBehavior Copy()
+        {
+            TiptoeBehavior Clone = new TiptoeBehavior();
+            CopyTo(Clone);
+            return Clone;
+        }
+
+        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
+        {
+            return true;
+        }
+
+        public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
+        {
+            return MovementBehavior.Follow(Params, Vector3.Zero, false, Pace);
+        }
+
+        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
+        {
+            if (Params == null || Params.Owner == null || Params.Owner.GetObjective(MovementBehavior.MoveGoal) == null)
             {
-                object ObjectivePosition = Params.Owner.GetObjective(MoveAction.MoveGoal);
-                if (ObjectivePosition == null)
-                {
-                    AIWeight = 0;
-                    return;
-                }
-
-                IsWalking = true;
-                EndPosition = (Vector3)ObjectivePosition;
-                int Distance = (int)Params.Owner.GetObjective(MoveAction.MoveDistance);
-                int CharacterSpeed = Params.Owner.DicExtraStatByName["Speed"];
-
+                EligibilityWeight = 0;
+                return;
             }
+
+            EligibilityWeight = 1;
+        }
+    }
+
+    public class DriveBehavior : LifeSimBehavior
+    {
+        private const string DriveBehaviorName = "Drive";
+
+        public DriveBehavior()
+            : base(MovementBehavior.MoveGoal, DriveBehaviorName)
+        {
+        }
+
+        public override AIBehavior Copy()
+        {
+            DriveBehavior Clone = new DriveBehavior();
+            CopyTo(Clone);
+            return Clone;
+        }
+
+        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
+        {
+            return true;
+        }
+
+        public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
+        {
+            if (Params == null || Params.Owner == null)
+            {
+                return new List<AutomatedAction>();
+            }
+
+            Params.Owner.MovePace = 1f;
+            object Stored = Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            Vector3 Goal = Stored is Vector3 Place ? Place : Vector3.Zero;
+            return LifePlan.Drive(Params.Owner, Goal);
+        }
+
+        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
+        {
+            if (Params == null || Params.Owner == null || Params.Owner.Belief == null)
+            {
+                EligibilityWeight = 0;
+                return;
+            }
+
+            if (Params.Owner.GetObjective(MovementBehavior.MoveGoal) == null || Params.Owner.Belief.FindTagged("Car") == null)
+            {
+                EligibilityWeight = 0;
+                return;
+            }
+
+            EligibilityWeight = 2;
         }
     }
 }

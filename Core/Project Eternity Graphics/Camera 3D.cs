@@ -24,9 +24,7 @@ namespace ProjectEternity.Core.Graphics
             RotateCameraPitch((float)-Math.PI / 8f);
             RotateCameraYaw((float)-Math.PI / 4f);
             float aspectRatio = g.Viewport.Width / (float)g.Viewport.Height;
-            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                     aspectRatio,
-                                                                     1, 10000);
+            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
         }
 
         public abstract void Update(GameTime gameTime);

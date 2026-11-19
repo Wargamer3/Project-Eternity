@@ -278,7 +278,10 @@ namespace ProjectEternity.Core.Online
 
                 Database.HandleOldData(IP, Port);
 
-                Task.Run(() => { Update(); });
+                Task.Run(() =>
+                {
+                    Update();
+                });
             }
             catch (Exception)
             {

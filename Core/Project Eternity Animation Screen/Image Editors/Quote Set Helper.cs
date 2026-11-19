@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
     public partial class QuoteSetHelper : Form
     {
         public Quote ActiveQuote;
-        
+
         public QuoteSetHelper(Quote ActiveQuote)
         {
             InitializeComponent();
@@ -184,7 +184,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
+
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

@@ -54,7 +54,7 @@ namespace ProjectEternity.Core.Magic
         {
             GlobalContext = Clone.GlobalContext;
             LocalContext = new MagicUserContext();
-            
+
             LocalContext.ActiveUser = Clone.LocalContext.ActiveUser;
             LocalContext.ActiveTarget = Clone.LocalContext.ActiveTarget;
 

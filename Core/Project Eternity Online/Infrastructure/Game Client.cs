@@ -46,7 +46,10 @@ namespace ProjectEternity.Core.Online
 
             CancelToken = new CancellationTokenSource();
 
-            Task.Run(() => { UpdateLoop(); });
+            Task.Run(() =>
+            {
+                UpdateLoop();
+            });
         }
 
         public void ChangeHost(IPAddress HostAddress, int HostPort)
@@ -80,7 +83,7 @@ namespace ProjectEternity.Core.Online
                 }
             }
         }
-        
+
         public void UpdateLoop()
         {
             while (!CancelToken.IsCancellationRequested)

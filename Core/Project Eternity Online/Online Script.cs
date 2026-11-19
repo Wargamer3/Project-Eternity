@@ -6,6 +6,11 @@ namespace ProjectEternity.Core.Online
     {
         public readonly string Name;
 
+        protected OnlineScript(string Name)
+        {
+            this.Name = Name;
+        }
+
         public abstract OnlineScript Copy();
         protected internal abstract void Read(OnlineReader Sender);
         /// <summary>
@@ -13,11 +18,6 @@ namespace ProjectEternity.Core.Online
         /// </summary>
         protected internal abstract void Execute(IOnlineConnection ActivePlayer);
         protected abstract void DoWrite(OnlineWriter WriteBuffer);
-
-        protected OnlineScript(string Name)
-        {
-            this.Name = Name;
-        }
 
         internal void Write(OnlineWriter WriteBuffer)
         {

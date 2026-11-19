@@ -56,88 +56,143 @@
         public static bool InputLeftReleased()
         {
             for (int K = 0; K < KeyboardHelper.MoveLeft.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.MoveLeft[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputRightReleased()
         {
             for (int K = 0; K < KeyboardHelper.MoveRight.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.MoveRight[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputUpReleased()
         {
             for (int K = 0; K < KeyboardHelper.MoveUp.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.MoveUp[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputDownReleased()
         {
             for (int K = 0; K < KeyboardHelper.MoveDown.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.MoveDown[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputConfirmReleased()
         {
             for (int K = 0; K < KeyboardHelper.ConfirmChoice.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.ConfirmChoice[K]))
+                {
                     return true;
+                }
+            }
+
 
             return MouseHelper.InputLeftButtonReleased();
         }
         public static bool InputCancelReleased()
         {
             for (int K = 0; K < KeyboardHelper.CancelChoice.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.CancelChoice[K]))
+                {
                     return true;
+                }
+            }
+
 
             return MouseHelper.InputRightButtonReleased();
         }
         public static bool InputCommand1Released()
         {
             for (int K = 0; K < KeyboardHelper.Command1.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.Command1[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputCommand2Released()
         {
             for (int K = 0; K < KeyboardHelper.Command2.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.Command2[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputLButtonReleased()
         {
             for (int K = 0; K < KeyboardHelper.LButton.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.LButton[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputRButtonReleased()
         {
             for (int K = 0; K < KeyboardHelper.RButton.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.RButton[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }
         public static bool InputSkipReleased()
         {
             for (int K = 0; K < KeyboardHelper.Skip.Length; K++)
+            {
                 if (KeyboardHelper.KeyReleased(KeyboardHelper.Skip[K]))
+                {
                     return true;
+                }
+            }
+
 
             return false;
         }

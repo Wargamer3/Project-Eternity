@@ -151,7 +151,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             AnimatedBitmapSpawnerHelper NewSpawner = new AnimatedBitmapSpawnerHelper();
             if (NewSpawner.ShowDialog() == System.Windows.Forms.DialogResult.OK)
@@ -162,13 +162,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 NewAnimatedBitmapTimeline.SpawnFrame = KeyFrame;
                 NewAnimatedBitmapTimeline.DeathFrame = KeyFrame + 10;
                 NewAnimatedBitmapTimeline.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
-                NewAnimatedBitmapTimeline.Add(KeyFrame, new AnimatedBitmapKeyFrame(NewAnimatedBitmapTimeline.Position,
-                                                                                true, -1, NewAnimatedBitmapTimeline.ActiveSprite.FramesPerSecond));
+                NewAnimatedBitmapTimeline.Add(KeyFrame, new AnimatedBitmapKeyFrame(NewAnimatedBitmapTimeline.Position, true, -1, NewAnimatedBitmapTimeline.ActiveSprite.FramesPerSecond));
 
-                ReturnValue.Add(NewAnimatedBitmapTimeline);
+                ListReturnValue.Add(NewAnimatedBitmapTimeline);
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
@@ -177,6 +176,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 return;
             }
+
             //An Event is being executed.
             if (NextEvent != null)
             {
@@ -193,11 +193,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DrawingDepth = DrawingDepthOld;
             }
 
+
             ActiveSprite.Update(ActiveSprite.FramesPerSecond * (1 / 60f));
             if (ActiveSprite.AnimationEnded)
             {
                 ActiveSprite.LoopAnimation();
             }
+
 
             AnimatedBitmapKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
@@ -207,7 +209,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = (AnimatedBitmapKeyFrame)ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -228,7 +233,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         AnimationValue = (ActiveSprite.FramesPerSecond - ActiveKeyFrame.FramesPerSecond) / KeyFrameChange;
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -241,9 +248,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SpriteEffects ActiveEffect = SpriteEffects.None;
             if (ScaleFactor.X < 0)
+            {
                 ActiveEffect = SpriteEffects.FlipHorizontally;
+            }
+
             if (ScaleFactor.Y < 0)
+            {
                 ActiveEffect |= SpriteEffects.FlipVertically;
+            }
+
 
             ActiveSprite.Draw(g, Position, Color.FromNonPremultiplied(255, 255, 255, Alpha), Angle, DrawingDepth, new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect);
         }
@@ -268,10 +281,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return ActiveSprite.SpriteWidth; } }
+        public override int Width
+        {
+            get
+            {
+                return ActiveSprite.SpriteWidth;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return ActiveSprite.SpriteHeight; } }
+        public override int Height
+        {
+            get
+            {
+                return ActiveSprite.SpriteHeight;
+            }
+        }
     }
 }

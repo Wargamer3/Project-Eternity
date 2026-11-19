@@ -7,10 +7,23 @@ namespace ProjectEternity.Core.Units
 {
     public class UnitAndTerrainValues
     {
-        public static UnitAndTerrainValues Default = new UnitAndTerrainValues();
+        public static UnitAndTerrainValues Default;
 
-        public List<string> ListUnitType = new List<string>();
-        public List<TerrainType> ListTerrainType = new List<TerrainType>();
+        public List<string> ListUnitType;
+        public List<TerrainType> ListTerrainType;
+
+        static UnitAndTerrainValues()
+        {
+            Default = new UnitAndTerrainValues();
+        }
+
+
+        public UnitAndTerrainValues()
+        {
+            ListUnitType = new List<string>();
+            ListTerrainType = new List<TerrainType>();
+        }
+
 
         public void Load()
         {

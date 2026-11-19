@@ -144,7 +144,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             SpriteSheetHelperDialog.SpriteSheetViewer.DicActiveSpriteSheetBitmap.Clear();
             if (SpriteSheetHelperDialog.ShowDialog() == DialogResult.OK && SpriteSheetHelperDialog.SpriteSheetViewer.DicActiveSpriteSheetBitmap.Count > 0)
@@ -165,17 +165,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     NewSpawnSpriteSheetBitmap.SpawnFrame = KeyFrame;
                     NewSpawnSpriteSheetBitmap.DeathFrame = KeyFrame + 10;
                     NewSpawnSpriteSheetBitmap.IsUsed = true;//Disable the spawner as we spawn the SpawnSpriteSheetBitmap manually.
-                    NewSpawnSpriteSheetBitmap.Add(
-                        KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewSpawnSpriteSheetBitmap.Position.X, NewSpawnSpriteSheetBitmap.Position.Y),
-                                                        true, -1));
+                    NewSpawnSpriteSheetBitmap.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewSpawnSpriteSheetBitmap.Position.X, NewSpawnSpriteSheetBitmap.Position.Y), true, -1));
 
-                    ReturnValue.Add(NewSpawnSpriteSheetBitmap);
+                    ListReturnValue.Add(NewSpawnSpriteSheetBitmap);
 
                     ++Index;
                 }
             }
 
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
@@ -194,6 +192,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DrawingDepth = DrawingDepthOld;
             }
 
+
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -202,7 +201,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -216,7 +218,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -229,15 +233,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SpriteEffects ActiveEffect = SpriteEffects.None;
             if (ScaleFactor.X < 0)
+            {
                 ActiveEffect = SpriteEffects.FlipHorizontally;
-            if (ScaleFactor.Y < 0)
-                ActiveEffect |= SpriteEffects.FlipVertically;
+            }
 
-            g.Draw(SpriteSheet,
-                new Vector2(Position.X, Position.Y),
-                SourceRectangle, Color.FromNonPremultiplied(255, 255, 255, Alpha),
-                Angle, new Vector2(Origin.X, Origin.Y),
-                new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
+            if (ScaleFactor.Y < 0)
+            {
+                ActiveEffect |= SpriteEffects.FlipVertically;
+            }
+
+
+            g.Draw(SpriteSheet, new Vector2(Position.X, Position.Y), SourceRectangle, Color.FromNonPremultiplied(255, 255, 255, Alpha), Angle, new Vector2(Origin.X, Origin.Y), new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
         }
 
         [Editor(typeof(SpriteSheetSelector), typeof(UITypeEditor)),
@@ -271,10 +277,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return SourceRectangle.Width; } }
+        public override int Width
+        {
+            get
+            {
+                return SourceRectangle.Width;
+            }
+        }
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return SourceRectangle.Height; } }
+        public override int Height
+        {
+            get
+            {
+                return SourceRectangle.Height;
+            }
+        }
     }
 }

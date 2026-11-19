@@ -74,6 +74,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
         }
 
+        public virtual void ReleaseResources()
+        {
+        }
+
         public abstract List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, Point MousePosition);
 
         public abstract int[] Keys { get; }
@@ -115,7 +119,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             foreach (int Key in Keys)
             {
                 if (Key < KeyFrame && Key > HighestPreviousKeyFrame)
+                {
                     HighestPreviousKeyFrame = Key;
+                }
+
 
                 if (Key > KeyFrame && Key < LowestNextKeyFrame)
                 {
@@ -124,8 +131,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+
             if (LowerNextKeyFrameFound)
+            {
                 NextKeyFrame = LowestNextKeyFrame;
+            }
         }
 
         public AnimationObjectKeyFrame CreateOrRetriveKeyFrame(AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
@@ -135,7 +145,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 CreateKeyFrame(ActiveLayer, KeyFrame);
             }
-            
+
             return Get(KeyFrame);
         }
 
@@ -186,6 +196,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public abstract int SpawnFrame { get; set; }
         public abstract int DeathFrame { get; set; }
-        public string TimelineEventType { get { return _TimelineEventType; } }
+        public string TimelineEventType
+        {
+            get
+            {
+                return _TimelineEventType;
+            }
+        }
     }
 }

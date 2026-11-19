@@ -34,7 +34,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private int TimelineActiveItems;
         private int TimelineVisibleItemCount;
 
-        private int ActiveKeyFrame { get { return ActiveAnimation.ActiveKeyFrame; } set { ActiveAnimation.ActiveKeyFrame = value; } }
+        private int ActiveKeyFrame
+        {
+            get
+            {
+                return ActiveAnimation.ActiveKeyFrame;
+            }
+
+            set
+            {
+                ActiveAnimation.ActiveKeyFrame = value;
+            }
+        }
 
         private int MaximumKeyFrame;
         private int PlaybackStartKeyFrame;
@@ -91,7 +102,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public void Update(int Interval)
         {
             if (GameScreen.FMODSystem != null)
+            {
                 GameScreen.FMODSystem.System.update();
+            }
+
 
             ActiveAnimation.Update(Interval);
 
@@ -99,13 +113,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             if (PlaybackEndKeyFrame >= 0)
             {
                 if (ActiveKeyFrame > PlaybackEndKeyFrame)
+                {
                     OnKeyFrameChange(PlaybackStartKeyFrame);
+                }
             }
             else
             {
                 if (ActiveKeyFrame > MaximumKeyFrame)
+                {
                     OnKeyFrameChange(0);
+                }
             }
+
 
             DrawTimeline();
         }
@@ -123,7 +142,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public void OnTimelineChanged()
         {
             if (TimelineChanged != null)
+            {
                 TimelineChanged();
+            }
         }
 
         public void OnTimelineSelected(Timeline ActiveTimelineEvent)
@@ -131,16 +152,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ActiveAnimation.ListSelectedObjects.Add(ActiveTimelineEvent);
 
             if (TimelineSelected != null)
+            {
                 TimelineSelected(ActiveTimelineEvent);
+            }
+
 
             if (TimelineChanged != null)
+            {
                 TimelineChanged();
+            }
         }
 
         public void OnKeyFrameSelected(AnimationObjectKeyFrame ActiveKeyFrame)
         {
             if (KeyFrameSelected != null)
+            {
                 KeyFrameSelected(ActiveKeyFrame);
+            }
         }
 
         #region Events
@@ -148,7 +176,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public void panTimelineViewer_Resize(object sender, EventArgs e)
         {
             if (ActiveAnimation == null)
+            {
                 return;
+            }
+
 
             TimelineHeight = Height - 20;
             TimelineVisibleItemCount = TimelineHeight / 20;
@@ -167,10 +198,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             MouseEventOld = e;
 
             if (e.X < 0)
+            {
                 return;
+            }
 
-            #region Left Button
 
+        #region Left Button
             if (e.Button == MouseButtons.Left)
             {
                 if (e.X < TimelineStartX)
@@ -178,17 +211,20 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     TimelineDragDropSelectedItemIndex = -2;
                     int VisibleIndex = 0;
 
-                    for (int i = 0; i < TimelineActiveItems && VisibleIndex < TimelineVisibleItemCount; i++)
+                    for (int I = 0; I < TimelineActiveItems && VisibleIndex < TimelineVisibleItemCount; I++)
                     {
-                        ActiveTimelineEvent = GetTimelineEvent(i);
+                        ActiveTimelineEvent = GetTimelineEvent(I);
 
                         //End of TimelineEvent list.
                         if (ActiveTimelineEvent == null)
-                            break;
-
-                        if (e.Y >= (VisibleIndex + 1) * 20 && e.Y < (VisibleIndex + 2) * 20 && i >= vsbTimeline.Value)
                         {
-                            TimelineDragDropSelectedItemIndex = i;
+                            break;
+                        }
+
+
+                        if (e.Y >= (VisibleIndex + 1) * 20 && e.Y < (VisibleIndex + 2) * 20 && I >= vsbTimeline.Value)
+                        {
+                            TimelineDragDropSelectedItemIndex = I;
                         }
                         else
                         {
@@ -198,12 +234,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                 GroupTimeline ActiveGroup = ActiveTimelineEvent as GroupTimeline;
 
                                 if (ActiveGroup != null)
+                                {
                                     SelectTimelineGroup(ActiveGroup, false);
+                                }
                             }
                         }
-                        if (i >= vsbTimeline.Value)
+
+                        if (I >= vsbTimeline.Value)
+                        {
                             VisibleIndex++;
+                        }
                     }
+
 
                     if (TimelineDragDropSelectedItemIndex >= 0)
                     {
@@ -230,6 +272,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             OnTimelineSelected(ActiveTimelineEvent);
                         }
                     }
+
                     DrawTimeline();
                 }
                 else if (e.Y <= 20)
@@ -248,73 +291,85 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int MouseFrameHalf = (e.X - TimelineStartX + ScrollbarStartIndex + 4) / 8;
                     int MouseEventFrame = (e.X - TimelineStartX + ScrollbarStartIndex) / 8;
 
-                    for (int i = vsbTimeline.Value, VisibleIndex = 0; i < TimelineActiveItems && VisibleIndex < TimelineVisibleItemCount; i++, VisibleIndex++)
+                    for (int I = vsbTimeline.Value, V = 0; I < TimelineActiveItems && V < TimelineVisibleItemCount; I++, V++)
                     {
-                        if (e.Y < (VisibleIndex + 1) * 20 || e.Y >= (VisibleIndex + 2) * 20)
+                        if (e.Y < (V + 1) * 20 || e.Y >= (V + 2) * 20)
+                        {
                             continue;
+                        }
 
-                        Timeline ActiveEvent = GetTimelineEvent(i);
+
+                        Timeline ActiveEvent = GetTimelineEvent(I);
                         ActiveTimelineEvent = ActiveEvent;
 
                         AnimationObjectKeyFrame ActiveAnimationObjectKeyFrame = null;
 
                         if (MouseEventFrame == ActiveEvent.SpawnFrame)
+                        {
                             TimelineResizeSide = TimelineResizeSides.Left;
+                        }
                         else if (MouseFrameHalf == ActiveEvent.DeathFrame)
+                        {
                             TimelineResizeSide = TimelineResizeSides.Right;
+                        }
                         else if (ActiveEvent.TryGetValue(MouseEventFrame, out ActiveAnimationObjectKeyFrame))
                         {
                             OnKeyFrameSelected(ActiveAnimationObjectKeyFrame);
                             TimelineResizeSide = TimelineResizeSides.MoveKeyFrame;
                         }
                         else if (MouseEventFrame > ActiveEvent.SpawnFrame && MouseEventFrame < ActiveEvent.DeathFrame)
+                        {
                             TimelineResizeSide = TimelineResizeSides.All;
+                        }
                     }
                 }
             }
 
-            #endregion
-
-            #region Right Button
-
+        #endregion
+        #region Right Button
             else if (e.Button == MouseButtons.Right)
             {
                 Timeline ActiveEvent;
 
                 if (e.X < TimelineStartX)
                 {
-                    for (int i = vsbTimeline.Value, VisibleIndex = 0; i < TimelineActiveItems && VisibleIndex < TimelineVisibleItemCount; i++, VisibleIndex++)
+                    for (int I = vsbTimeline.Value, V = 0; I < TimelineActiveItems && V < TimelineVisibleItemCount; I++, V++)
                     {
-                        ActiveEvent = GetTimelineEvent(i);
+                        ActiveEvent = GetTimelineEvent(I);
 
-                        if (e.Y < (VisibleIndex + 1) * 20 || e.Y >= (VisibleIndex + 2) * 20)
+                        if (e.Y < (V + 1) * 20 || e.Y >= (V + 2) * 20)
                         {
                             ActiveAnimation.ListSelectedObjects.Remove(ActiveEvent);
                             continue;
                         }
 
+
                         ActiveAnimation.ListSelectedObjects.Add(ActiveEvent);
                         ActiveTimelineEvent = ActiveEvent;
                     }
+
                     DrawTimeline();
                 }
                 else
                 {
                     ActiveKeyFrame = (e.X - TimelineStartX + ScrollbarStartIndex) / 8;
 
-                    for (int i = vsbTimeline.Value, VisibleIndex = 0; i < TimelineActiveItems && VisibleIndex < TimelineVisibleItemCount; i++, VisibleIndex++)
+                    for (int I = vsbTimeline.Value, V = 0; I < TimelineActiveItems && V < TimelineVisibleItemCount; I++, V++)
                     {
-                        if (e.Y < (VisibleIndex + 1) * 20 || e.Y >= (VisibleIndex + 2) * 20)
+                        if (e.Y < (V + 1) * 20 || e.Y >= (V + 2) * 20)
+                        {
                             continue;
+                        }
 
-                        ActiveEvent = GetTimelineEvent(i);
+
+                        ActiveEvent = GetTimelineEvent(I);
 
                         ActiveTimelineEvent = ActiveEvent;
                     }
                 }
             }
 
-            #endregion
+        #endregion
         }
 
         private void panTimelineViewer_MouseUp(object sender, MouseEventArgs e)
@@ -342,8 +397,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
+
                 if (TimelineResizeSide != TimelineResizeSides.None)
+                {
                     TimelineChanged();
+                }
+
 
                 TimelineResizeSide = TimelineResizeSides.None;
             }
@@ -396,13 +455,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private void panTimelineViewer_MouseMove(object sender, MouseEventArgs e)
         {
             if (e.X < 0)
+            {
                 return;
+            }
+
 
             int MouseFrameHalf = (e.X - TimelineStartX + ScrollbarStartIndex + 4) / 8;
             int MouseFrame = (e.X - TimelineStartX + ScrollbarStartIndex) / 8;
 
-            #region Left Button
-
+        #region Left Button
             if (e.Button == MouseButtons.Left)
             {
                 int MouseFrameOld = (MouseEventOld.X - TimelineStartX + ScrollbarStartIndex) / 8;
@@ -431,7 +492,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         if (Control.ModifierKeys == Keys.Alt)
                         {
                             if (MouseFrame > PlaybackStartKeyFrame)
+                            {
                                 PlaybackEndKeyFrame = MouseFrame;
+                            }
                         }
                         else
                         {
@@ -441,17 +504,19 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     else if (ActiveTimelineEvent != null)
                     {
                         if (MouseFrame == MouseFrameOld)
+                        {
                             return;
+                        }
+
 
                         AnimationObjectKeyFrame ExistingKeyFrameObject;
                         int NextKeyFrame;
 
-                        #region Move Timeline
-
+        #region Move Timeline
                         switch (TimelineResizeSide)
                         {
-                            #region Left
 
+        #region Left
                             case TimelineResizeSides.Left:
                                 if (MouseFrame >= ActiveTimelineEvent.DeathFrame || MouseFrame < 0)
                                 {
@@ -465,18 +530,26 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                         MouseEventOriginal = e;
                                         break;
                                     }
+
                                     return;
                                 }
 
+
                                 if (ActiveTimelineEvent.TryGetValue(MouseFrame, out ExistingKeyFrameObject))
+                                {
                                     ActiveTimelineEvent.DeleteKeyFrame(MouseFrame);
+                                }
+
 
                                 //Remove the Spawner from the Timeline.
                                 ActiveLayer.RemoveTimelineEvent(ActiveTimelineEvent.SpawnFrame, ActiveTimelineEvent);
 
                                 ActiveTimelineEvent.GetSurroundingKeyFrames(ActiveTimelineEvent.SpawnFrame - 1, out _, out NextKeyFrame);
-                                if (NextKeyFrame  == MouseFrame)//Don't reduce the timeline if there's a keyframe there
+                                if (NextKeyFrame == MouseFrame) //Don't reduce the timeline if there's a keyframe there
+                                {
                                     return;
+                                }
+
 
                                 AnimationObjectKeyFrame KeyFrameToMove = ActiveTimelineEvent.Get(ActiveTimelineEvent.SpawnFrame);
                                 ActiveTimelineEvent.Remove(ActiveTimelineEvent.SpawnFrame);
@@ -491,17 +564,21 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                 ActiveLayer.AddTimelineEvent(ActiveTimelineEvent.SpawnFrame, ActiveTimelineEvent);
                                 break;
 
-                            #endregion
-
-                            #region Right
-
+        #endregion
+        #region Right
                             case TimelineResizeSides.Right:
                                 if (ActiveTimelineEvent.SpawnFrame >= MouseFrame || MouseFrame < ActiveTimelineEvent.SpawnFrame || ActiveLayer == ActiveAnimation.ListAnimationLayer.EngineLayer)
+                                {
                                     return;
+                                }
+
 
                                 ActiveTimelineEvent.GetSurroundingKeyFrames(MouseFrame - 1, out _, out NextKeyFrame);
-                                if (NextKeyFrame >= MouseFrame)//Don't reduce the timeline if there's a keyframe there
+                                if (NextKeyFrame >= MouseFrame) //Don't reduce the timeline if there's a keyframe there
+                                {
                                     return;
+                                }
+
 
                                 ActiveTimelineEvent.DeathFrame = MouseFrame;
 
@@ -510,15 +587,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                 {
                                     MaximumKeyFrame = ActiveTimelineEvent.DeathFrame + 1;
                                 }
+
                                 break;
 
-                            #endregion
-
-                            #region All
-
+        #endregion
+        #region All
                             case TimelineResizeSides.All:
                                 if (MouseFrame < ActiveTimelineEvent.SpawnFrame || ActiveLayer == ActiveAnimation.ListAnimationLayer.EngineLayer)
+                                {
                                     return;
+                                }
+
 
                                 MouseEventOld = e;
 
@@ -537,10 +616,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                 {
                                     MaximumKeyFrame = ActiveTimelineEvent.DeathFrame + 1;
                                 }
+
                                 break;
 
-                            #endregion
-
+        #endregion
                             case TimelineResizeSides.MoveKeyFrame:
 
                                 if (MouseFrame < ActiveTimelineEvent.DeathFrame || MouseFrame < ActiveTimelineEvent.SpawnFrame)
@@ -548,19 +627,20 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                                     ActiveTimelineEvent.MoveKeyFrame(MouseFrameOriginal, MouseFrame);
                                     MouseEventOriginal = e;
                                 }
+
                                 break;
                         }
 
-                        #endregion
 
+        #endregion
                         TimelineChanged();
                     }
                 }
+
                 DrawTimeline();
             }
 
-            #endregion
-
+        #endregion
             else if (e.Button == MouseButtons.Right)
             {
             }
@@ -569,27 +649,39 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveTimelineEvent = null;
             }
 
+
             if (ActiveTimelineEvent == null)
             {
                 if (e.X < TimelineStartX)
-                    return;
-
-                for (int i = vsbTimeline.Value, VisibleIndex = 0; i < TimelineActiveItems && VisibleIndex < TimelineVisibleItemCount; i++, VisibleIndex++)
                 {
-                    if (e.Y < (VisibleIndex + 1) * 20 || e.Y >= (VisibleIndex + 2) * 20)
-                        continue;
+                    return;
+                }
 
-                    Timeline ItemTag = GetTimelineEvent(i);
+
+                for (int I = vsbTimeline.Value, V = 0; I < TimelineActiveItems && V < TimelineVisibleItemCount; I++, V++)
+                {
+                    if (e.Y < (V + 1) * 20 || e.Y >= (V + 2) * 20)
+                    {
+                        continue;
+                    }
+
+
+                    Timeline ItemTag = GetTimelineEvent(I);
 
                     if (ItemTag != null)
                     {
                         if (MouseFrame == ItemTag.SpawnFrame || MouseFrameHalf == ItemTag.DeathFrame)
+                        {
                             Cursor.Current = Cursors.VSplit;
+                        }
                         else if (MouseFrame < ItemTag.DeathFrame)
+                        {
                             Cursor.Current = Cursors.Hand;
+                        }
                     }
                 }
             }
+
 
             MouseEventOld = e;
         }
@@ -607,7 +699,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             uint InsertIndex = 0;
 
             while (ActiveLayer.DicGroupEvent.ContainsKey(InsertIndex))
+            {
                 InsertIndex++;
+            }
+
 
             NewGroup.KeyValue = InsertIndex;
             ActiveLayer.DicGroupEvent.Add(InsertIndex, NewGroup);
@@ -625,6 +720,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             ActiveAnimation.ListTimelineEvent.Remove(ActiveTimelineEvent);
             ActiveLayer.RemoveTimelineEvent(ActiveTimelineEvent.SpawnFrame, ActiveTimelineEvent);
+            ActiveTimelineEvent.ReleaseResources();
+            if (ActiveTimelineEvent is VisibleTimeline Visible)
+            {
+                ActiveLayer.ListVisibleObject.Remove(Visible);
+            }
+
             UpdateTimelineVisibleItems();
             DrawTimeline();
         }
@@ -657,11 +758,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         Timeline ItemToMove = GetTimelineEvent(TimelineDragDropSelectedItemIndex, true);
 
                         if (SelectGroup != null)
+                        {
                             InsertTimelineEvent(NewDragDropInsertIndex, ItemToMove, true);
+                        }
                     }
                 }
+
                 FinishTimelineEventRemove();
             }
+
             TimelineDragDropInsertIndex = -1;
             DrawTimeline();
         }
@@ -679,20 +784,31 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         GroupTimeline SelectGroup = GetTimelineEvent(NewDragDropInsertIndex) as GroupTimeline;
 
                         if (SelectGroup != null)
+                        {
                             TimelineDragDropInsertIndex = -1;
+                        }
                         else
+                        {
                             TimelineDragDropInsertIndex = (MousePos.Y - 10) / 21 + vsbTimeline.Value;
+                        }
                     }
                     else
+                    {
                         TimelineDragDropInsertIndex = -2;
+                    }
                 }
                 else
+                {
                     TimelineDragDropInsertIndex = TimelineActiveItems;
+                }
+
 
                 DrawTimeline();
             }
             else
+            {
                 TimelineDragDropInsertIndex = -2;
+            }
         }
 
         #endregion
@@ -711,27 +827,38 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     ActiveAnimation.ActiveAnimationBackground.ResetCamera();
                 }
 
-                for (int L = 0; L < ActiveAnimation.ListAnimationLayer.Count; L++)
-                    ActiveAnimation.ListAnimationLayer[L].ResetAnimationLayer();
 
-                for (int i = 0; i <= NewKeyFrame; i++)
+                for (int L = 0; L < ActiveAnimation.ListAnimationLayer.Count; L++)
+                {
+                    ActiveAnimation.ListAnimationLayer[L].ResetAnimationLayer();
+                }
+
+
+                for (int I = 0; I <= NewKeyFrame; I++)
                 {
                     if (GameScreen.FMODSystem != null)
+                    {
                         GameScreen.FMODSystem.System.update();
+                    }
 
-                    ActiveAnimation.UpdateKeyFrame(i);
+
+                    ActiveAnimation.UpdateKeyFrame(I);
                 }
             }
             else
             {
-                for (int i = ActiveKeyFrame; i <= NewKeyFrame; i++)
+                for (int I = ActiveKeyFrame; I <= NewKeyFrame; I++)
                 {
                     if (GameScreen.FMODSystem != null)
+                    {
                         GameScreen.FMODSystem.System.update();
+                    }
 
-                    ActiveAnimation.UpdateKeyFrame(i);
+
+                    ActiveAnimation.UpdateKeyFrame(I);
                 }
             }
+
             ActiveKeyFrame = NewKeyFrame;
             // Removed selected objects that are not visible in the current key frame. (Because they were selected from the timline)
             for (int A = ActiveAnimation.ListSelectedObjects.Count - 1; A >= 0; --A)
@@ -758,21 +885,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             int TimelineWidth = Width - TimelineStartX;
 
             //Draw Key Frame limit lines.
-            for (int X = ScrollbarStartIndex < 8 ? -ScrollbarStartIndex : -ScrollbarStartIndex % 8, i = ScrollbarStartIndex < 8 ? 0 : 5 - (ScrollbarStartIndex / 8) % 5; X < TimelineStartX + TimelineWidth - 1 - TimelineStartX; X += 8)
+            for (int X = ScrollbarStartIndex < 8 ? -ScrollbarStartIndex : -ScrollbarStartIndex % 8,
+                I = ScrollbarStartIndex < 8 ? 0 : 5 - (ScrollbarStartIndex / 8) % 5; X < TimelineStartX + TimelineWidth - 1 - TimelineStartX; X += 8)
             {
-                if (i == 0)
+                if (I == 0)
                 {
                     panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Black, TimelineStartX + X, 0, TimelineStartX + X, 5);
                     panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Black, TimelineStartX + X, 15, TimelineStartX + X, 20);
-                    i = 4;
+                    I = 4;
                 }
                 else
                 {
                     panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Gray, TimelineStartX + X, 0, TimelineStartX + X, 5);
                     panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Gray, TimelineStartX + X, 15, TimelineStartX + X, 20);
-                    i--;
+                    I--;
                 }
             }
+
             panTimelineViewerGraphicDevice.Graphics.DrawRectangle(Pens.Black, new Rectangle(TimelineStartX, 0, TimelineWidth - 1, TimelineHeight - 1));
             panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Black, 0, 20, TimelineStartX + TimelineWidth - 1, 20);
 
@@ -781,9 +910,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             if (ActiveAnimation != null)
             {
-                for (int i = 0; i < ActiveAnimation.ListTimelineEvent.Count && VisibleIndex < TimelineVisibleItemCount; i++)
+                for (int T = 0; T < ActiveAnimation.ListTimelineEvent.Count && VisibleIndex < TimelineVisibleItemCount; T++)
                 {
-                    Timeline ActiveEvent = ActiveAnimation.ListTimelineEvent[i];
+                    Timeline ActiveEvent = ActiveAnimation.ListTimelineEvent[T];
 
                     GroupTimeline ActiveGroup = ActiveEvent as GroupTimeline;
 
@@ -794,19 +923,27 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     else
                     {
                         if (Index >= vsbTimeline.Value)
+                        {
                             DrawTimelineEvent(0, ref VisibleIndex, ActiveEvent);
+                        }
+
 
                         ++Index;
                     }
 
+
                     if (TimelineDragDropInsertIndex >= 0)
+                    {
                         panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Black, 5, 20 + (TimelineDragDropInsertIndex - vsbTimeline.Value) * 21, TimelineStartX - 5, 20 + (TimelineDragDropInsertIndex - vsbTimeline.Value) * 21);
+                    }
                 }
+
 
                 if (PlaybackEndKeyFrame >= 0)
                 {
                     panTimelineViewerGraphicDevice.Graphics.FillRectangle(PlaybackBrush, new Rectangle(TimelineStartX + PlaybackStartKeyFrame * 8 - ScrollbarStartIndex, 0, (PlaybackEndKeyFrame - PlaybackStartKeyFrame) * 8 - ScrollbarStartIndex, TimelineHeight - 1));
                 }
+
 
                 //Draw the timeline cursor.
                 panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.LightSalmon, new Rectangle(TimelineStartX + ActiveKeyFrame * 8 - ScrollbarStartIndex, 0, 8, 20));
@@ -814,12 +951,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Red, TimelineStartX + ActiveKeyFrame * 8 - ScrollbarStartIndex, 0, TimelineStartX + ActiveKeyFrame * 8 - ScrollbarStartIndex, TimelineHeight - 1);
             }
 
+
             //Draw the Key Frames.
-            for (int X = -ScrollbarStartIndex % 40 + 1, i = (ScrollbarStartIndex / 40) * 5; X < TimelineWidth - 1; X += 40, i += 5)
-                panTimelineViewerGraphicDevice.Graphics.DrawString(i.ToString(), fntTimeline, Brushes.Black, TimelineStartX + X, 6);
+            for (int X = -ScrollbarStartIndex % 40 + 1, I = (ScrollbarStartIndex / 40) * 5; X < TimelineWidth - 1; X += 40, I += 5)
+            {
+                panTimelineViewerGraphicDevice.Graphics.DrawString(I.ToString(), fntTimeline, Brushes.Black, TimelineStartX + X, 6);
+            }
 
-            #region Scrollbar
 
+        #region Scrollbar
             panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.DarkGray, new Rectangle(TimelineStartX, TimelineHeight, TimelineWidth, 20));
             panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.LightGray, new Rectangle(TimelineStartX + 1, TimelineHeight + 1, 18, 18));
             panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.LightGray, new Rectangle(TimelineStartX + TimelineWidth - 19, TimelineHeight + 1, 18, 18));
@@ -831,8 +971,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.LightGray, new Rectangle(TimelineStartX + 20 + ScrollbarPos, TimelineHeight + 1, ScrollbarWidth, 18));
 
-            #endregion
-
+        #endregion
             panTimelineViewerGraphicDevice.Render();
         }
 
@@ -841,7 +980,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             if (Index >= vsbTimeline.Value)
             {
                 if (ActiveAnimation.ListSelectedObjects.Contains(ActiveGroup))
+                {
                     panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.CornflowerBlue, new Rectangle(10, 20 + VisibleIndex * 21, 100, 20));
+                }
+
 
                 if (ActiveGroup.IsOpen)
                 {
@@ -855,16 +997,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Black, 2 + Indent * 5, 30 + VisibleIndex * 21, 6 + Indent * 5, 26 + VisibleIndex * 21);
                     panTimelineViewerGraphicDevice.Graphics.DrawLine(Pens.Black, 2 + Indent * 5, 22 + VisibleIndex * 21, 2 + Indent * 5, 30 + VisibleIndex * 21);
                 }
+
                 panTimelineViewerGraphicDevice.Graphics.DrawString(ActiveGroup.Name, fntListView, Brushes.Black, 10 + Indent * 5, 20 + VisibleIndex * 21);
                 ++VisibleIndex;
             }
+
             Index++;
 
             if (ActiveGroup.IsOpen)
             {
-                for (int i = 0; i < ActiveGroup.ListEvent.Count; i++)
+                for (int E = 0; E < ActiveGroup.ListEvent.Count; E++)
                 {
-                    Timeline ChildEvent = ActiveGroup.ListEvent[i];
+                    Timeline ChildEvent = ActiveGroup.ListEvent[E];
                     GroupTimeline ChildGroup = ChildEvent as GroupTimeline;
 
                     if (ChildGroup != null)
@@ -874,7 +1018,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     else
                     {
                         if (Index >= vsbTimeline.Value)
+                        {
                             DrawTimelineEvent(Indent + 1, ref VisibleIndex, ChildEvent);
+                        }
+
                         Index++;
                     }
                 }
@@ -884,7 +1031,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private void DrawTimelineEvent(int Indent, ref int VisibleIndex, Timeline ActiveTimeline)
         {
             if (ActiveAnimation.ListSelectedObjects.Contains(ActiveTimeline))
+            {
                 panTimelineViewerGraphicDevice.Graphics.FillRectangle(Brushes.CornflowerBlue, new Rectangle(10, 20 + VisibleIndex * 21, 100, 20));
+            }
+
 
             panTimelineViewerGraphicDevice.Graphics.DrawString(ActiveTimeline.Name, fntListView, Brushes.Black, 10 + Indent * 5, 20 + VisibleIndex * 21);
             int StartPos = Math.Max(TimelineStartX, TimelineStartX + ActiveTimeline.SpawnFrame * 8 - ScrollbarStartIndex);
@@ -904,6 +1054,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveTimeline.DrawKeyFrames(panTimelineViewerGraphicDevice.Graphics, TimelineStartX, ScrollbarStartIndex, VisibleIndex);
             }
 
+
             ++VisibleIndex;
         }
 
@@ -914,7 +1065,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ScrollbarStartIndex = Math.Min(MaximumKeyFrame, ScrollbarStartIndex + (int)(Value * (MaximumKeyFrame / ScrollbarActualWidth)));
 
             if (ScrollbarStartIndex < 0)
+            {
                 ScrollbarStartIndex = 0;
+            }
+
 
             int VisibleFrames = (Width - TimelineStartX) / 8;
 
@@ -924,6 +1078,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 int LargeChange = MaximumKeyFrame / (Width - TimelineStartX - 40);
                 ScrollbarWidth = (int)Math.Max(10, ScrollbarActualWidth / 10);
             }
+
             DrawTimeline();
         }
 
@@ -934,22 +1089,27 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         private void SelectTimelineGroup(GroupTimeline ActiveGroup, bool IsSelected)
         {
-            for (int i = 0; i < ActiveGroup.ListEvent.Count; i++)
+            for (int E = 0; E < ActiveGroup.ListEvent.Count; E++)
             {
                 if (IsSelected)
                 {
-                    if (!ActiveAnimation.ListSelectedObjects.Contains(ActiveGroup.ListEvent[i]))
-                        ActiveAnimation.ListSelectedObjects.Add(ActiveGroup.ListEvent[i]);
+                    if (!ActiveAnimation.ListSelectedObjects.Contains(ActiveGroup.ListEvent[E]))
+                    {
+                        ActiveAnimation.ListSelectedObjects.Add(ActiveGroup.ListEvent[E]);
+                    }
                 }
                 else
                 {
-                    ActiveAnimation.ListSelectedObjects.Remove(ActiveGroup.ListEvent[i]);
+                    ActiveAnimation.ListSelectedObjects.Remove(ActiveGroup.ListEvent[E]);
                 }
 
-                GroupTimeline ChildGroup = ActiveGroup.ListEvent[i] as GroupTimeline;
+
+                GroupTimeline ChildGroup = ActiveGroup.ListEvent[E] as GroupTimeline;
 
                 if (ChildGroup != null)
+                {
                     SelectTimelineGroup(ChildGroup, IsSelected);
+                }
             }
         }
 
@@ -957,33 +1117,43 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             TimelineActiveItems = 0;
 
-            for (int i = 0; i < ActiveAnimation.ListTimelineEvent.Count; i++)
+            for (int T = 0; T < ActiveAnimation.ListTimelineEvent.Count; T++)
             {
                 TimelineActiveItems++;
 
-                GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[i] as GroupTimeline;
+                GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[T] as GroupTimeline;
 
                 if (ActiveGroup != null)
+                {
                     UpdateTimelineVisibleItems(ActiveGroup);
+                }
             }
 
+
             if (TimelineActiveItems > TimelineVisibleItemCount)
+            {
                 vsbTimeline.Maximum = 1 + TimelineActiveItems - TimelineVisibleItemCount;
+            }
         }
 
         private void UpdateTimelineVisibleItems(GroupTimeline ActiveGroup)
         {
             if (!ActiveGroup.IsOpen)
+            {
                 return;
+            }
 
-            for (int i = 0; i < ActiveGroup.ListEvent.Count; i++)
+
+            for (int E = 0; E < ActiveGroup.ListEvent.Count; E++)
             {
                 TimelineActiveItems++;
 
-                GroupTimeline ChildGroup = ActiveGroup.ListEvent[i] as GroupTimeline;
+                GroupTimeline ChildGroup = ActiveGroup.ListEvent[E] as GroupTimeline;
 
                 if (ChildGroup != null)
+                {
                     UpdateTimelineVisibleItems(ChildGroup);
+                }
             }
         }
 
@@ -992,67 +1162,81 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             int CurrentIndex = 0;
             Timeline TempEvent;
 
-            for (int i = 0; i < ActiveAnimation.ListTimelineEvent.Count; i++)
+            for (int T = 0; T < ActiveAnimation.ListTimelineEvent.Count; T++)
             {
                 if (CurrentIndex == TargetIndex)
                 {
                     TimelineDragDropSelectedItemIndent = 0;
                     if (Remove)
                     {
-                        TempEvent = ActiveAnimation.ListTimelineEvent[i];
-                        ActiveAnimation.ListTimelineEvent[i] = null;
+                        TempEvent = ActiveAnimation.ListTimelineEvent[T];
+                        ActiveAnimation.ListTimelineEvent[T] = null;
                         return TempEvent;
                     }
                     else
-                        return ActiveAnimation.ListTimelineEvent[i];
+                    {
+                        return ActiveAnimation.ListTimelineEvent[T];
+                    }
                 }
 
+
                 CurrentIndex++;
-                GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[i] as GroupTimeline;
+                GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[T] as GroupTimeline;
 
                 if (ActiveGroup != null)
                 {
                     TempEvent = GetTimelineEventFromGroup(TargetIndex, ref CurrentIndex, ActiveGroup, Remove);
                     if (TempEvent != null)
+                    {
                         return TempEvent;
+                    }
                 }
             }
+
             return null;
         }
 
         private Timeline GetTimelineEventFromGroup(int TargetIndex, ref int CurrentIndex, GroupTimeline ActiveGroup, bool Remove, int Indent = 1)
         {
             if (!ActiveGroup.IsOpen)
+            {
                 return null;
+            }
+
 
             Timeline TempEvent;
 
-            for (int i = 0; i < ActiveGroup.ListEvent.Count; i++)
+            for (int E = 0; E < ActiveGroup.ListEvent.Count; E++)
             {
                 if (CurrentIndex == TargetIndex)
                 {
                     TimelineDragDropSelectedItemIndent = Indent;
                     if (Remove)
                     {
-                        TempEvent = ActiveGroup.ListEvent[i];
-                        ActiveGroup.ListEvent[i] = null;
+                        TempEvent = ActiveGroup.ListEvent[E];
+                        ActiveGroup.ListEvent[E] = null;
                         return TempEvent;
                     }
                     else
-                        return ActiveGroup.ListEvent[i];
+                    {
+                        return ActiveGroup.ListEvent[E];
+                    }
                 }
                 else
                 {
                     CurrentIndex++;
-                    GroupTimeline ChildGroup = ActiveGroup.ListEvent[i] as GroupTimeline;
+                    GroupTimeline ChildGroup = ActiveGroup.ListEvent[E] as GroupTimeline;
                     if (ChildGroup != null)
                     {
                         TempEvent = GetTimelineEventFromGroup(TargetIndex, ref CurrentIndex, ChildGroup, Remove, Indent + 1);
                         if (TempEvent != null)
+                        {
                             return TempEvent;
+                        }
                     }
                 }
             }
+
             return null;
         }
 
@@ -1060,11 +1244,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             int CurrentIndex = 0;
 
-            for (int i = 0; i < ActiveAnimation.ListTimelineEvent.Count; i++)
+            for (int T = 0; T < ActiveAnimation.ListTimelineEvent.Count; T++)
             {
-                if (ActiveAnimation.ListTimelineEvent[i] == null)
+                if (ActiveAnimation.ListTimelineEvent[T] == null)
                 {
-                    if (TargetIndex == i)
+                    if (TargetIndex == T)
                     {
                         break;
                     }
@@ -1075,7 +1259,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     }
                 }
 
-                GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[i] as GroupTimeline;
+
+                GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[T] as GroupTimeline;
 
                 if (CurrentIndex == TargetIndex)
                 {
@@ -1088,20 +1273,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     else
                     {
                         ActiveEvent.GroupIndex = -1;
-                        ActiveAnimation.ListTimelineEvent.Insert(i, ActiveEvent);
+                        ActiveAnimation.ListTimelineEvent.Insert(T, ActiveEvent);
                         return;
                     }
                 }
+
                 if (ActiveGroup != null)
                 {
                     if (InsertTimelineEvent(TargetIndex, ref CurrentIndex, ActiveGroup, ActiveEvent, InsertInGroup))
+                    {
                         return;
+                    }
                 }
                 else
                 {
                     CurrentIndex++;
                 }
             }
+
             if (CurrentIndex <= TargetIndex)
             {
                 ActiveEvent.GroupIndex = -1;
@@ -1119,19 +1308,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 return true;
             }
 
+
             CurrentIndex++;
             if (!ActiveGroup.IsOpen)
-                return false;
-
-            for (int i = 0; i < ActiveGroup.ListEvent.Count; i++)
             {
-                if (ActiveGroup.ListEvent[i] == null)
+                return false;
+            }
+
+
+            for (int E = 0; E < ActiveGroup.ListEvent.Count; E++)
+            {
+                if (ActiveGroup.ListEvent[E] == null)
                 {
                     CurrentIndex++;
                     continue;
                 }
 
-                GroupTimeline ChildGroup = ActiveGroup.ListEvent[i] as GroupTimeline;
+
+                GroupTimeline ChildGroup = ActiveGroup.ListEvent[E] as GroupTimeline;
                 if (ChildGroup != null)
                 {
                     if (InsertInGroup && CurrentIndex == TargetIndex)
@@ -1141,49 +1335,61 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         return true;
                     }
                     else if (InsertTimelineEvent(TargetIndex, ref CurrentIndex, ChildGroup, ActiveEvent, InsertInGroup))
+                    {
                         return true;
+                    }
                 }
                 else
                 {
                     if (CurrentIndex == TargetIndex)
                     {
-                        ActiveGroup.ListEvent.Insert(i, ActiveEvent);
+                        ActiveGroup.ListEvent.Insert(E, ActiveEvent);
                         return true;
                     }
+
                     CurrentIndex++;
                 }
             }
+
             return false;
         }
 
         private void FinishTimelineEventRemove()
         {
-            for (int i = 0; i < ActiveAnimation.ListTimelineEvent.Count; i++)
+            for (int T = 0; T < ActiveAnimation.ListTimelineEvent.Count; T++)
             {
-                if (ActiveAnimation.ListTimelineEvent[i] == null)
-                    ActiveAnimation.ListTimelineEvent.RemoveAt(i--);
+                if (ActiveAnimation.ListTimelineEvent[T] == null)
+                {
+                    ActiveAnimation.ListTimelineEvent.RemoveAt(T--);
+                }
                 else
                 {
-                    GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[i] as GroupTimeline;
+                    GroupTimeline ActiveGroup = ActiveAnimation.ListTimelineEvent[T] as GroupTimeline;
 
                     if (ActiveGroup != null)
+                    {
                         FinishTimelineEventRemove(ActiveGroup);
+                    }
                 }
             }
         }
 
         private void FinishTimelineEventRemove(GroupTimeline ActiveGroup)
         {
-            for (int i = 0; i < ActiveGroup.ListEvent.Count; i++)
+            for (int E = 0; E < ActiveGroup.ListEvent.Count; E++)
             {
-                if (ActiveGroup.ListEvent[i] == null)
-                    ActiveGroup.ListEvent.RemoveAt(i--);
+                if (ActiveGroup.ListEvent[E] == null)
+                {
+                    ActiveGroup.ListEvent.RemoveAt(E--);
+                }
                 else
                 {
-                    GroupTimeline ChildGroup = ActiveGroup.ListEvent[i] as GroupTimeline;
+                    GroupTimeline ChildGroup = ActiveGroup.ListEvent[E] as GroupTimeline;
 
                     if (ChildGroup != null)
+                    {
                         FinishTimelineEventRemove(ChildGroup);
+                    }
                 }
             }
         }

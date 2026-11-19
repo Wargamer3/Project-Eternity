@@ -1,4 +1,4 @@
-﻿using Roslyn;
+using Roslyn;
 using System;
 using System.IO;
 using System.Reflection;
@@ -8,9 +8,15 @@ namespace ProjectEternity.Core.Item
 {
     public abstract class AutomaticSkillTargetType
     {
-        public static readonly Dictionary<string, AutomaticSkillTargetType> DicDefaultTarget = new Dictionary<string, AutomaticSkillTargetType>();//When you just need a placeholder outside of a game.
+        public static readonly Dictionary<string, AutomaticSkillTargetType> DicDefaultTarget;//When you just need a placeholder outside of a game.
 
         public readonly string TargetType;
+
+        static AutomaticSkillTargetType()
+        {
+            DicDefaultTarget = new Dictionary<string, AutomaticSkillTargetType>();
+        }
+
 
         public AutomaticSkillTargetType(string TargetType)
         {
@@ -114,7 +120,7 @@ namespace ProjectEternity.Core.Item
 
         public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
-            return true;
+            return ActiveSkillEffect.CanActivate();
         }
 
         public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)

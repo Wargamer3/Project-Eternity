@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -16,18 +16,29 @@ namespace ProjectEternity.Core.Skill
         public List<BaseSkillRequirement> ListRequirement;//List of every requirement criterias needed to active the Skill.
         public readonly string Description;
         private bool _CanActivate;
-        public bool CanActivate { get { return _CanActivate; } }
+        public bool CanActivate
+        {
+            get
+            {
+                return _CanActivate;
+            }
+        }
         public bool IsUnlocked;
 
         public List<BaseEffect> ListEffect;//List of Effect to execute once activated.
 
         public ManualSkill()
+            : this(string.Empty)
         {
-
         }
 
-        public ManualSkill(string SkillPath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public ManualSkill(string Name)
+        {
+            this.Name = Name;
+        }
+
+        public ManualSkill(string SkillPath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             _CanActivate = false;
             IsUnlocked = false;
@@ -70,7 +81,12 @@ namespace ProjectEternity.Core.Skill
             Name = Clone.Name;
 
             Range = Clone.Range;
-            Target = Clone.Target;
+            if (Clone.Target != null)
+            {
+                Target = Clone.Target.Copy();
+            }
+            ActivationCost = Clone.ActivationCost;
+            LevelRequirement = Clone.LevelRequirement;
 
             Description = Clone.Description;
 
@@ -104,8 +120,8 @@ namespace ProjectEternity.Core.Skill
         /// <param name="DicEffect"></param>
         /// <param name="DicAutomaticSkillTarget"></param>
         /// <param name="DicManualSkillTarget"></param>
-        public void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             ManualSkillTarget NewTarget = DicManualSkillTarget[Target.TargetType].Copy();
             NewTarget.CopyMembers(Target);
@@ -142,13 +158,17 @@ namespace ProjectEternity.Core.Skill
                 }
             }
 
+
             //Make sure the PilotSkill can be used on this Character.
             for (int E = ListEffect.Count - 1; E >= 0; --E)
             {
                 if (Effects.CanAddEffect(ListEffect[E], Name) && ListEffect[E].CanActivate())
+                {
                     return true;
+                }
             }
-            
+
+
             return false;
         }
     }

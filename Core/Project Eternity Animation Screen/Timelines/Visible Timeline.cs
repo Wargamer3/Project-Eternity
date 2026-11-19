@@ -63,7 +63,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             CanDelete = true;
             NextEvent = null;
             NextEventKeyFrame = -1;
-            GroupIndex = -1;
         }
 
         public override void Save(BinaryWriter BW)
@@ -108,6 +107,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public abstract void BeginDraw(CustomSpriteBatch g);
 
         public abstract void Draw(CustomSpriteBatch g, bool IsInEditMode);
+        public virtual bool HasSceneRendering => false;
         public virtual void Draw3D(CustomSpriteBatch g, bool IsInEditMode, Matrix TransformationMatrix2D, Matrix WorldViewProjection)
         {
         }
@@ -147,30 +147,38 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void MoveTimeline(int Difference)
         {
-            if (NextEventKeyFrame >= 0)//If there is a next key frame, update it.
+            if (NextEventKeyFrame >= 0) //If there is a next key frame, update it.
+            {
                 NextEventKeyFrame += Difference;
+            }
+
 
             //Remove first to avoid duplicate error
-            Dictionary<int, VisibleAnimationObjectKeyFrame> ListRemovedKeyFrame = new Dictionary<int, VisibleAnimationObjectKeyFrame>();
+            Dictionary<int, VisibleAnimationObjectKeyFrame> DicListRemovedKeyFrame = new Dictionary<int, VisibleAnimationObjectKeyFrame>();
             foreach (int KeyFrame in Keys)
             {
                 VisibleAnimationObjectKeyFrame ActiveKeyFrame = DicAnimationKeyFrame[KeyFrame];
-                ListRemovedKeyFrame.Add(KeyFrame, ActiveKeyFrame);
+                DicListRemovedKeyFrame.Add(KeyFrame, ActiveKeyFrame);
 
                 Remove(KeyFrame);
             }
 
-            foreach (KeyValuePair<int, VisibleAnimationObjectKeyFrame> ActiveKeyFrame in ListRemovedKeyFrame)
+
+            foreach (KeyValuePair<int, VisibleAnimationObjectKeyFrame> ActiveKeyFrame in DicListRemovedKeyFrame)
             {
-                if (ActiveKeyFrame.Value.NextKeyFrame >= 0)//If there is a next key frame, update it.
+                if (ActiveKeyFrame.Value.NextKeyFrame >= 0) //If there is a next key frame, update it.
+                {
                     ActiveKeyFrame.Value.NextKeyFrame += Difference;
+                }
+
 
                 Add(ActiveKeyFrame.Key + Difference, ActiveKeyFrame.Value);
             }
 
+
             //Replace the old Tag.
             SpawnFrame += Difference;
-            DeathFrame += Difference;//Changing the deathframe will automatically destroy keyframes so only change it after the movement.
+            DeathFrame += Difference; //Changing the deathframe will automatically destroy keyframes so only change it after the movement.
         }
 
         public override void CreateKeyFrame(AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
@@ -264,9 +272,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             NextEventKeyFrame = Other.NextEventKeyFrame;
             if (NextEventKeyFrame >= 0 && Other.Count > 0)
+            {
                 NextEvent = DicAnimationKeyFrame[NextEventKeyFrame];
+            }
             else
+            {
                 NextEvent = null;
+            }
+
 
             _Position = Other._Position;
             PositionOld = Other.PositionOld;
@@ -309,8 +322,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             if (DicAnimationKeyFrame.ContainsKey(EventKeyFrameOld) && DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode.Count > 0)
             {
-                #region Bezier Curve
 
+        #region Bezier Curve
                 float t = ProgressionValue;
 
                 float x0 = PositionOld.X;
@@ -323,8 +336,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 double ResultY = Math.Pow(1 - t, n) * y0;
 
                 int nFac = 1;
-                for (int k = 1; k <= n; k++)
-                    nFac *= k;
+                for (int K = 1; K <= n; K++)
+                {
+                    nFac *= K;
+                }
+
 
                 for (int N = 0; N < DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode.Count; N++)
                 {
@@ -333,11 +349,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     int niFac = 1;
                     int iFac = 1;
 
-                    for (int k = 1; k <= n - i; k++)
-                        niFac *= k;
+                    for (int K = 1; K <= n - i; K++)
+                    {
+                        niFac *= K;
+                    }
 
-                    for (int k = 1; k <= i; k++)
-                        iFac *= k;
+
+                    for (int K = 1; K <= i; K++)
+                    {
+                        iFac *= K;
+                    }
+
 
                     int nChoosek = nFac / (niFac * iFac);
 
@@ -345,12 +367,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     ResultX += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode[N].X;
                     ResultY += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode[N].Y;
                 }
+
                 ResultX += Math.Pow(t, n) * x2;
                 ResultY += Math.Pow(t, n) * y2;
 
                 Position = new Vector2((float)ResultX, (float)ResultY);
 
-                #endregion
+        #endregion
             }
             else
             {
@@ -358,12 +381,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 Position = new Vector2(PositionOld.X + (int)Result.X, PositionOld.Y + (int)Result.Y);
             }
 
+
             ScaleFactor = ScaleFactorOld + NextEvent.ScaleValue * (KeyFrame - EventKeyFrameOld);
             Angle = AngleOld + NextEvent.AngleValue * (KeyFrame - EventKeyFrameOld);
             Alpha = AlphaOld + (int)(NextEvent.AlphaValue * (KeyFrame - EventKeyFrameOld));
 
             if (KeyFrame >= NextEventKeyFrame)
+            {
                 NextEvent = null;
+            }
         }
 
         public virtual void OnUpdatePosition(Vector2 Translation)
@@ -401,8 +427,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             float KeyFrameChange = KeyFrame - NextKeyFrame;
             //Calculate of how many pixel the AnimatedBitmap will move per step.
-            ActiveKeyFrame.MoveValue = new Vector2((Position.X - ActiveKeyFrame.Position.X) / KeyFrameChange,
-                                                   (Position.Y - ActiveKeyFrame.Position.Y) / KeyFrameChange);
+            ActiveKeyFrame.MoveValue = new Vector2((Position.X - ActiveKeyFrame.Position.X) / KeyFrameChange, (Position.Y - ActiveKeyFrame.Position.Y) / KeyFrameChange);
             ActiveKeyFrame.ScaleValue = (ScaleFactor - ActiveKeyFrame.ScaleFactor) / KeyFrameChange;
             ActiveKeyFrame.AngleValue = (Angle - ActiveKeyFrame.AngleInRad) / KeyFrameChange;
             ActiveKeyFrame.AlphaValue = (Alpha - ActiveKeyFrame.Alpha) / KeyFrameChange;
@@ -418,10 +443,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 KeyFrameVisibleWidth = Math.Min(4, KeyFrameStartPos + 2 - TimelineStartX);
 
                 if (KeyFrameVisibleWidth > 0)
+                {
                     g.FillRectangle(System.Drawing.Brushes.Black, new System.Drawing.Rectangle(KeyFrameStartPos, 28 + VisibleIndex * 21, KeyFrameVisibleWidth, 4));
+                }
+
 
                 if (Move.Value.NextKeyFrame != -1)
-                {//Draw an arrow linking the 2 Key Frames.
+                { //Draw an arrow linking the 2 Key Frames.
                     int ArrowLength = 3;
                     int ArrowStartPos = TimelineStartX + Move.Value.NextKeyFrame * 8 - ArrowLength - ScrollbarStartIndex;
                     ArrowLength = Math.Min(3, ArrowStartPos - TimelineStartX);
@@ -454,8 +482,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             int KeyFrameX = (int)ActiveKeyFrame.ListSpecialEffectNode[N].X - 2;
                             int KeyFrameY = (int)ActiveKeyFrame.ListSpecialEffectNode[N].Y - 2;
 
-                            if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 &&
-                                RealY >= KeyFrameY && RealY < KeyFrameY + 5)
+                            if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 && RealY >= KeyFrameY && RealY < KeyFrameY + 5)
                             {
                                 return true;
                             }
@@ -485,12 +512,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             int KeyFrameX = (int)ActiveKeyFrame.ListSpecialEffectNode[N].X - 2;
                             int KeyFrameY = (int)ActiveKeyFrame.ListSpecialEffectNode[N].Y - 2;
 
-                            if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 &&
-                                RealY >= KeyFrameY && RealY < KeyFrameY + 5)
+                            if (RealX >= KeyFrameX && RealX < KeyFrameX + 5 && RealY >= KeyFrameY && RealY < KeyFrameY + 5)
                             {
-                                ActiveKeyFrame.ListSpecialEffectNode[N] =
-                                    new Vector2(ActiveKeyFrame.ListSpecialEffectNode[N].X + MouseChangeX,
-                                        ActiveKeyFrame.ListSpecialEffectNode[N].Y + MouseChangeY);
+                                ActiveKeyFrame.ListSpecialEffectNode[N] = new Vector2(ActiveKeyFrame.ListSpecialEffectNode[N].X + MouseChangeX, ActiveKeyFrame.ListSpecialEffectNode[N].Y + MouseChangeY);
                                 break;
                             }
                         }
@@ -517,9 +541,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
                 if (DicAnimationKeyFrame[Index].NextKeyFrame >= 0)
                 {
-                    g.DrawLine(sprPixel, new Vector2(ActivePosition.X, ActivePosition.Y),
-                        new Vector2(DicAnimationKeyFrame[DicAnimationKeyFrame[Index].NextKeyFrame].Position.X,
-                                    DicAnimationKeyFrame[DicAnimationKeyFrame[Index].NextKeyFrame].Position.Y), Color.Black);
+                    g.DrawLine(sprPixel, new Vector2(ActivePosition.X, ActivePosition.Y), new Vector2(DicAnimationKeyFrame[DicAnimationKeyFrame[Index].NextKeyFrame].Position.X, DicAnimationKeyFrame[DicAnimationKeyFrame[Index].NextKeyFrame].Position.Y), Color.Black);
                 }
 
                 Index = DicAnimationKeyFrame[Index].NextKeyFrame;
@@ -534,17 +556,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 VisibleAnimationObjectKeyFrame ActiveKeyFrame = DicAnimationKeyFrame[Index];
 
-                g.Draw(sprPixel, new Rectangle((int)ActiveKeyFrame.Position.X - 2,
-                                               (int)ActiveKeyFrame.Position.Y - 2, 5, 5), null, DrawColor, 0, Vector2.Zero, SpriteEffects.None, 0.1f);
+                g.Draw(sprPixel, new Rectangle((int)ActiveKeyFrame.Position.X - 2, (int)ActiveKeyFrame.Position.Y - 2, 5, 5), null, DrawColor, 0, Vector2.Zero, SpriteEffects.None, 0.1f);
 
                 Vector2 ActivePosition = ActiveKeyFrame.Position;
 
                 if (ActiveKeyFrame.NextKeyFrame >= 0 && DicAnimationKeyFrame.ContainsKey(ActiveKeyFrame.NextKeyFrame))
                 {
                     VisibleAnimationObjectKeyFrame NextKeyFrame = DicAnimationKeyFrame[ActiveKeyFrame.NextKeyFrame];
-                    g.DrawLine(sprPixel, new Vector2(ActivePosition.X, ActivePosition.Y),
-                        new Vector2(NextKeyFrame.Position.X,
-                                    NextKeyFrame.Position.Y), Color.Black);
+                    g.DrawLine(sprPixel, new Vector2(ActivePosition.X, ActivePosition.Y), new Vector2(NextKeyFrame.Position.X, NextKeyFrame.Position.Y), Color.Black);
                 }
 
                 Index = DicAnimationKeyFrame[Index].NextKeyFrame;
@@ -572,23 +591,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         {
                             NextPos = ActiveKeyFrame.ListSpecialEffectNode[N];
 
-                            g.Draw(sprPixel, new Rectangle((int)ActiveKeyFrame.ListSpecialEffectNode[N].X,
-                                                           (int)ActiveKeyFrame.ListSpecialEffectNode[N].Y, 1, 1), Color.White);
-                            g.Draw(sprPixel, new Rectangle((int)ActiveKeyFrame.ListSpecialEffectNode[N].X - 2,
-                                                           (int)ActiveKeyFrame.ListSpecialEffectNode[N].Y - 2, 5, 5), Color.LightGreen);
+                            g.Draw(sprPixel, new Rectangle((int)ActiveKeyFrame.ListSpecialEffectNode[N].X, (int)ActiveKeyFrame.ListSpecialEffectNode[N].Y, 1, 1), Color.White);
+                            g.Draw(sprPixel, new Rectangle((int)ActiveKeyFrame.ListSpecialEffectNode[N].X - 2, (int)ActiveKeyFrame.ListSpecialEffectNode[N].Y - 2, 5, 5), Color.LightGreen);
 
-                            g.DrawLine(sprPixel, new Vector2(ActivePosition.X,
-                                                    ActivePosition.Y),
-                                        new Vector2(NextPos.X,
-                                                    NextPos.Y), Color.LightGreen);
+                            g.DrawLine(sprPixel, new Vector2(ActivePosition.X, ActivePosition.Y), new Vector2(NextPos.X, NextPos.Y), Color.LightGreen);
 
                             ActivePosition = NextPos;
                         }
 
-                        g.DrawLine(sprPixel, new Vector2(NextPos.X,
-                                                NextPos.Y),
-                                    new Vector2(NextKeyFrame.Position.X,
-                                                NextKeyFrame.Position.Y), Color.LightGreen);
+                        g.DrawLine(sprPixel, new Vector2(NextPos.X, NextPos.Y), new Vector2(NextKeyFrame.Position.X, NextKeyFrame.Position.Y), Color.LightGreen);
                     }
                 }
 
@@ -642,6 +653,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 return _DeathFrame;
             }
+
             set
             {
                 _DeathFrame = value;
@@ -653,10 +665,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     NextEvent = null;
                 }
 
+
                 foreach (int KeyFrame in DicAnimationKeyFrame.Keys.ToList())
                 {
-                    if (KeyFrame >= value)//If the keyframe is out of bound, remove it.
+                    if (KeyFrame >= value) //If the keyframe is out of bound, remove it.
+                    {
                         DicAnimationKeyFrame.Remove(KeyFrame);
+                    }
                 }
             }
         }

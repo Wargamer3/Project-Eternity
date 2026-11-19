@@ -6,6 +6,17 @@ namespace ProjectEternity.Core.ParticleSystem
 {
     public struct ParticleSettings
     {
+
+        public string TextureName;
+        public int MaxParticles;
+        public double DurationInSeconds;
+        public Vector2 Gravity;
+        public Vector2 MinScale;
+        public int NumberOfImages;
+        public float StartingAlpha;
+        public float EndAlpha;
+
+        public BlendState BlendState;
         public ParticleSettings(string TextureName, int MaxParticles, double DurationInSeconds, Vector2 Gravity, Vector2 Size, Vector2 MinScale, int NumberOfImages = 1)
         {
             this.TextureName = TextureName;
@@ -18,16 +29,5 @@ namespace ProjectEternity.Core.ParticleSystem
             EndAlpha = 0f;
             BlendState = BlendState.NonPremultiplied;
         }
-
-        public string TextureName;
-        public int MaxParticles;
-        public double DurationInSeconds;
-        public Vector2 Gravity;
-        public Vector2 MinScale;
-        public int NumberOfImages;
-        public float StartingAlpha;
-        public float EndAlpha;
-
-        public BlendState BlendState;
     }
 }

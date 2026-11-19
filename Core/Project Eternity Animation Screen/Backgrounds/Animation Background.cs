@@ -16,7 +16,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public Matrix CameraRotation;
         protected Vector3 CameraPosition;
         public bool IsEditor;
-        public Vector3 Position { get { return CameraPosition; } }
+        public Vector3 Position
+        {
+            get
+            {
+                return CameraPosition;
+            }
+        }
         public Vector3 MoveSpeed;
         public Vector3 DefaultCameraPosition;
         public Vector3 DefaultCameraRotation;

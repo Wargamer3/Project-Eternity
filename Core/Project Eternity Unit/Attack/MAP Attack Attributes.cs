@@ -23,8 +23,11 @@ namespace ProjectEternity.Core.Attacks
             {
                 ListChoice.Add(new List<bool>(Height * 2 + 1));
                 for (int Y = 0; Y < Height * 2 + 1; Y++)
+                {
                     ListChoice[X].Add(BR.ReadBoolean());
+                }
             }
+
 
             Property = (WeaponMAPProperties)BR.ReadByte();
             FriendlyFire = BR.ReadBoolean();
@@ -37,7 +40,7 @@ namespace ProjectEternity.Core.Attacks
             int StartY = (int)StartPosition.Y;
             int TargetX = (int)TargetPosition.X;
             int TargetY = (int)TargetPosition.Y;
-            
+
             if (Property == WeaponMAPProperties.Spread)
             {
                 for (int X = ListChoice.Count - 1; X >= 0; --X)
@@ -46,8 +49,11 @@ namespace ProjectEternity.Core.Attacks
                     {
                         //Not an active tile.
                         if (!ListChoice[X][Y])
+                        {
                             continue;
-                        
+                        }
+
+
                         //Start a the cursor position.
                         float PosX = StartX - Width + X;
                         float PosY = StartY - Height + Y;
@@ -61,25 +67,34 @@ namespace ProjectEternity.Core.Attacks
                 }
             }
 
-            #region Dirrection
-
+        #region Dirrection
             else if (Property == WeaponMAPProperties.Direction)
             {
                 if (GetTargetsDirectionalUp(StartPosition).Contains(TargetPosition))
+                {
                     return true;
+                }
+
 
                 if (GetTargetsDirectionalDown(StartPosition).Contains(TargetPosition))
+                {
                     return true;
+                }
+
 
                 if (GetTargetsDirectionalLeft(StartPosition).Contains(TargetPosition))
+                {
                     return true;
+                }
+
 
                 if (GetTargetsDirectionalRight(StartPosition).Contains(TargetPosition))
+                {
                     return true;
+                }
             }
 
-            #endregion
-
+        #endregion
             else if (Property == WeaponMAPProperties.Targeted)
             {
                 float PosX = StartPosition.X;
@@ -93,14 +108,15 @@ namespace ProjectEternity.Core.Attacks
                     y = 0;
                     //As long as not out of map or out of range.
                     while (PosY + y >= 0 && (x + y) <= MaxDistance)
-                    {//If at least at the minimum range.
+                    { //If at least at the minimum range.
                         if ((x + y) >= MinDistance)
-                        {//Add point of the position, up, down, left, right.
+                        { //Add point of the position, up, down, left, right.
                             Vector3 NewPoint = new Vector3(PosX - x, PosY - y, PosZ);
                             if (NewPoint == TargetPosition)
                             {
                                 return true;
                             }
+
 
                             NewPoint = new Vector3(PosX - x, PosY + y, PosZ);
                             if (NewPoint == TargetPosition)
@@ -108,11 +124,13 @@ namespace ProjectEternity.Core.Attacks
                                 return true;
                             }
 
+
                             NewPoint = new Vector3(PosX + x, PosY - y, PosZ);
                             if (NewPoint == TargetPosition)
                             {
                                 return true;
                             }
+
 
                             NewPoint = new Vector3(PosX + x, PosY + y, PosZ);
                             if (NewPoint == TargetPosition)
@@ -120,18 +138,21 @@ namespace ProjectEternity.Core.Attacks
                                 return true;
                             }
                         }
-                        y++;//Proceed vertically.
+
+                        y++; //Proceed vertically.
                     }
-                    x++;//Proceed horizontally.
+
+                    x++; //Proceed horizontally.
                 }
             }
+
 
             return false;
         }
 
         public List<Vector3> GetTargetsDirectionalUp(Vector3 Position)
         {
-            List<Vector3> AttackChoice = new List<Vector3>();
+            List<Vector3> ListAttackChoice = new List<Vector3>();
 
             float PosX = Position.X - Width;
             float PosY = Position.Y - 1;
@@ -142,17 +163,17 @@ namespace ProjectEternity.Core.Attacks
                 {
                     if (ListChoice[X][Y])
                     {
-                        AttackChoice.Add(new Vector3(PosX + X, PosY - Y, Position.Z));
+                        ListAttackChoice.Add(new Vector3(PosX + X, PosY - Y, Position.Z));
                     }
                 }
             }
 
-            return AttackChoice;
+            return ListAttackChoice;
         }
 
         public List<Vector3> GetTargetsDirectionalDown(Vector3 Position)
         {
-            List<Vector3> AttackChoice = new List<Vector3>();
+            List<Vector3> ListAttackChoice = new List<Vector3>();
 
             float PosX = Position.X - Width;
             float PosY = Position.Y + 1;
@@ -163,17 +184,17 @@ namespace ProjectEternity.Core.Attacks
                 {
                     if (ListChoice[X][Y])
                     {
-                        AttackChoice.Add(new Vector3(PosX + X, PosY + Y, Position.Z));
+                        ListAttackChoice.Add(new Vector3(PosX + X, PosY + Y, Position.Z));
                     }
                 }
             }
 
-            return AttackChoice;
+            return ListAttackChoice;
         }
 
         public List<Vector3> GetTargetsDirectionalLeft(Vector3 Position)
         {
-            List<Vector3> AttackChoice = new List<Vector3>();
+            List<Vector3> ListAttackChoice = new List<Vector3>();
 
             float PosX = Position.X - 1;
             float PosY = Position.Y - Width;
@@ -184,17 +205,17 @@ namespace ProjectEternity.Core.Attacks
                 {
                     if (ListChoice[X][Y])
                     {
-                        AttackChoice.Add(new Vector3(PosX - Y, PosY + X, Position.Z));
+                        ListAttackChoice.Add(new Vector3(PosX - Y, PosY + X, Position.Z));
                     }
                 }
             }
 
-            return AttackChoice;
+            return ListAttackChoice;
         }
 
         public List<Vector3> GetTargetsDirectionalRight(Vector3 Position)
         {
-            List<Vector3> AttackChoice = new List<Vector3>();
+            List<Vector3> ListAttackChoice = new List<Vector3>();
 
             float PosX = Position.X + 1;
             float PosY = Position.Y - Width;
@@ -205,12 +226,12 @@ namespace ProjectEternity.Core.Attacks
                 {
                     if (ListChoice[X][Y])
                     {
-                        AttackChoice.Add(new Vector3(PosX + Y, PosY + X, Position.Z));
+                        ListAttackChoice.Add(new Vector3(PosX + Y, PosY + X, Position.Z));
                     }
                 }
             }
 
-            return AttackChoice;
+            return ListAttackChoice;
         }
     }
 }

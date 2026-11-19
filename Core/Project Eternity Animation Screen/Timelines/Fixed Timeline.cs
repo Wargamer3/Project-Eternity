@@ -54,7 +54,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 KeyFrameVisibleWidth = Math.Min(4, KeyFrameStartPos + 2 - TimelineStartX);
 
                 if (KeyFrameVisibleWidth > 0)
+                {
                     g.FillRectangle(Brushes.Black, new Rectangle(KeyFrameStartPos, 28 + VisibleIndex * 21, KeyFrameVisibleWidth, 4));
+                }
             }
         }
 
@@ -63,7 +65,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             IsUsed = false;
 
             foreach (KeyValuePair<int, AnimationObjectKeyFrame> Move in DicAnimationKeyFrame)
+            {
                 Move.Value.IsUsed = false;
+            }
         }
 
         public override AnimationObjectKeyFrame Get(int Key)

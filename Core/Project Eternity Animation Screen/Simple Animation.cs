@@ -51,9 +51,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             this.Path = Path;
             IsAnimated = false;
             if (Path.Contains("strip"))
+            {
                 ActualSprite = new AnimatedSprite(Content, Path, Vector2.Zero);
+            }
             else
+            {
                 StaticSprite = Content.Load<Texture2D>(Path);
+            }
+
 
             Rectangle Size = PositionRectangle;
             Origin = new Vector2(Size.Width / 2, Size.Height / 2);
@@ -101,7 +106,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveAnimation = new AnimationLooped(Path);
                 ActiveAnimation.Content = Content;
                 foreach (KeyValuePair<string, Timeline> Timeline in AnimationClass.LoadAllTimelines())
+                {
                     ActiveAnimation.DicTimeline.Add(Timeline.Key, Timeline.Value);
+                }
+
                 ActiveAnimation.Load();
             }
             else if (Content != null)
@@ -114,6 +122,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 {
                     StaticSprite = Content.Load<Texture2D>(TexturePathPrefix + Path);
                 }
+
 
                 Rectangle Size = PositionRectangle;
                 Origin = new Vector2(Size.Width / 2, Size.Height / 2);
@@ -147,16 +156,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveAnimation = new AnimationLooped(Path);
                 ActiveAnimation.Content = Content;
                 foreach (KeyValuePair<string, Timeline> Timeline in AnimationClass.LoadAllTimelines())
+                {
                     ActiveAnimation.DicTimeline.Add(Timeline.Key, Timeline.Value);
+                }
+
                 ActiveAnimation.Load();
             }
             else
             {
                 if (Path.Contains("strip"))
+                {
                     ActualSprite = new AnimatedSprite(Content, "Animations/Sprites/" + Path, Vector2.Zero);
+                }
                 else
+                {
                     StaticSprite = Content.Load<Texture2D>(TexturePathPrefix + Path);
+                }
             }
+
 
             Rectangle Size = PositionRectangle;
             Origin = new Vector2(Size.Width / 2, Size.Height / 2);
@@ -231,11 +248,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             if (IsAnimated)
             {
-                ActiveAnimation.TransformationMatrix2D = Matrix.CreateTranslation(-ActiveAnimation.AnimationOrigin.Position.X, -ActiveAnimation.AnimationOrigin.Position.Y, 0)
-                                                        * Matrix.CreateRotationZ(Angle)
-                                                        * Matrix.CreateScale(Scale.X, Scale.Y, 1f)
-                                                        * Matrix.CreateTranslation(Position.X,
-                                                                                   Position.Y, 0);
+                ActiveAnimation.TransformationMatrix2D = Matrix.CreateTranslation(-ActiveAnimation.AnimationOrigin.Position.X, -ActiveAnimation.AnimationOrigin.Position.Y,
+                    0) * Matrix.CreateRotationZ(Angle) * Matrix.CreateScale(Scale.X, Scale.Y, 1f) * Matrix.CreateTranslation(Position.X, Position.Y, 0);
                 ActiveAnimation.BeginDraw(g);
             }
         }
@@ -249,11 +263,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             if (IsAnimated)
             {
-                ActiveAnimation.TransformationMatrix2D = Matrix.CreateTranslation(-ActiveAnimation.AnimationOrigin.Position.X, -ActiveAnimation.AnimationOrigin.Position.Y, 0)
-                                                        * Matrix.CreateRotationZ(Angle)
-                                                        * Matrix.CreateScale(Scale.X, Scale.Y, 1f)
-                                                        * Matrix.CreateTranslation(Position.X,
-                                                                                   Position.Y, 0);
+                ActiveAnimation.TransformationMatrix2D = Matrix.CreateTranslation(-ActiveAnimation.AnimationOrigin.Position.X, -ActiveAnimation.AnimationOrigin.Position.Y,
+                    0) * Matrix.CreateRotationZ(Angle) * Matrix.CreateScale(Scale.X, Scale.Y, 1f) * Matrix.CreateTranslation(Position.X, Position.Y, 0);
                 ActiveAnimation.Draw(g);
             }
             else if (StaticSprite != null)
@@ -269,7 +280,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public bool IsSameAnimation(SimpleAnimation OtherCharacter)
         {
             if (Name == OtherCharacter.Name && Path == OtherCharacter.Path && IsAnimated == OtherCharacter.IsAnimated)
+            {
                 return true;
+            }
+
 
             return false;
         }
@@ -290,7 +304,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     for (int A = ActiveAnimation.ListAnimationLayer.Count - 1; A >= 0; --A)
                     {
                         AnimationClass.AnimationLayer ActiveLayer = ActiveAnimation.ListAnimationLayer[A];
-                        foreach (var ActiveObject in ActiveLayer.ListVisibleObject)
+                        foreach (VisibleTimeline ActiveObject in ActiveLayer.ListVisibleObject)
                         {
                             int ObjectMinX;
                             int ObjectMinY;
@@ -299,16 +313,28 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                             ActiveObject.GetMinMax(out ObjectMinX, out ObjectMinY, out ObjectMaxX, out ObjectMaxY);
 
                             if (ObjectMinX < MinX)
+                            {
                                 MinX = ObjectMinX;
+                            }
+
                             if (ObjectMaxX > MaxX)
+                            {
                                 MaxX = ObjectMaxX;
+                            }
+
 
                             if (ObjectMinY < MinY)
+                            {
                                 MinY = ObjectMinY;
+                            }
+
                             if (ObjectMaxY > MaxY)
+                            {
                                 MaxY = ObjectMaxY;
+                            }
                         }
                     }
+
 
                     int PositionX = (int)Position.X - (int)ActiveAnimation.AnimationOrigin.Position.X;
                     int PositionY = (int)Position.Y - (int)ActiveAnimation.AnimationOrigin.Position.Y;
@@ -332,15 +358,21 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 return _Scale;
             }
+
             set
             {
                 _Scale = value;
                 AbsoluteScale = new Vector2(Math.Abs(_Scale.X), Math.Abs(_Scale.Y));
                 ScaleEffect = SpriteEffects.None;
                 if (_Scale.X < 0)
+                {
                     ScaleEffect = SpriteEffects.FlipHorizontally;
+                }
+
                 if (_Scale.Y < 0)
+                {
                     ScaleEffect |= SpriteEffects.FlipVertically;
+                }
             }
         }
     }
@@ -384,10 +416,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ListActiveSFX.Clear();
 
                 for (int L = 0; L < ListAnimationLayer.Count; L++)
+                {
                     ListAnimationLayer[L].ResetAnimationLayer();
+                }
+
 
                 for (int F = 0; F <= ActiveKeyFrame; F++)
+                {
                     UpdateKeyFrame(F);
+                }
             }
         }
 
@@ -395,14 +432,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             for (int L = 0; L < ListAnimationLayer.Count; L++)
             {
-                if (ListAnimationLayer[L].renderTarget == null ||
-                    ListAnimationLayer[L].renderTarget.Width != GameScreen.GraphicsDevice.PresentationParameters.BackBufferWidth ||
-                    ListAnimationLayer[L].renderTarget.Height != GameScreen.GraphicsDevice.PresentationParameters.BackBufferHeight)
+                if (ListAnimationLayer[L].renderTarget == null || ListAnimationLayer[L].renderTarget.Width != GameScreen.GraphicsDevice.PresentationParameters.BackBufferWidth
+                    || ListAnimationLayer[L].renderTarget.Height != GameScreen.GraphicsDevice.PresentationParameters.BackBufferHeight)
                 {
-                    ListAnimationLayer[L].renderTarget = new RenderTarget2D(
-                        GraphicsDevice,
-                        GraphicsDevice.PresentationParameters.BackBufferWidth,
-                        GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+                    ListAnimationLayer[L].renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
                 }
 
                 GameScreen.GraphicsDevice.SetRenderTarget(ListAnimationLayer[L].renderTarget);
@@ -455,11 +488,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             if (IsAnimated)
             {
-                ActiveAnimation.TransformationMatrix2D = Matrix.CreateTranslation(-ActiveAnimation.AnimationOrigin.Position.X, -ActiveAnimation.AnimationOrigin.Position.Y, 0)
-                                                        * Matrix.CreateRotationZ(Angle)
-                                                        * Matrix.CreateScale(Scale.X, Scale.Y, 1f)
-                                                        * Matrix.CreateTranslation(Position.X,
-                                                                                   Position.Y, 0);
+                ActiveAnimation.TransformationMatrix2D = Matrix.CreateTranslation(-ActiveAnimation.AnimationOrigin.Position.X, -ActiveAnimation.AnimationOrigin.Position.Y,
+                    0) * Matrix.CreateRotationZ(Angle) * Matrix.CreateScale(Scale.X, Scale.Y, 1f) * Matrix.CreateTranslation(Position.X, Position.Y, 0);
                 ActiveAnimation.Draw(g);
             }
             else if (StaticSprite != null)

@@ -42,13 +42,22 @@ namespace ProjectEternity.Core.Editor
         /// </summary>
         public ServiceContainer Services
         {
-            get { return services; }
+            get
+            {
+                return services;
+            }
         }
 
-        ServiceContainer services = new ServiceContainer();
+        ServiceContainer services;
 
 
         #endregion
+
+        protected NonGraphicsDeviceControl()
+        {
+            services = new ServiceContainer();
+        }
+
         /// <summary>
         /// Initializes the control.
         /// </summary>
@@ -57,9 +66,7 @@ namespace ProjectEternity.Core.Editor
             // Don't initialize the graphics device if we are running in the designer.
             if (!DesignMode)
             {
-                graphicsDeviceService = GraphicsDeviceService.AddRef(Handle,
-                                                                     ClientSize.Width,
-                                                                     ClientSize.Height);
+                graphicsDeviceService = GraphicsDeviceService.AddRef(Handle, ClientSize.Width, ClientSize.Height);
 
                 // Register the service, so components like ContentManager can find it.
                 services.AddService<IGraphicsDeviceService>(graphicsDeviceService);

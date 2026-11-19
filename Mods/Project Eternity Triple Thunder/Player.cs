@@ -114,17 +114,17 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
         public byte[] SaveToBytes()
         {
             MemoryStream Stream = new MemoryStream();
-            BinaryWriter Writer = new BinaryWriter(Stream, Encoding.UTF8, true);
-            WriteProfile(Writer);
-            Writer.Flush();
+            BinaryWriter BW = new BinaryWriter(Stream, Encoding.UTF8, true);
+            WriteProfile(BW);
+            BW.Flush();
             return Stream.ToArray();
         }
 
         public void Load(byte[] Bytes, ContentManager Content)
         {
-            BinaryReader Reader = new BinaryReader(new MemoryStream(Bytes), Encoding.UTF8);
-            ReadProfile(Reader, Content);
-            Reader.Close();
+            BinaryReader BR = new BinaryReader(new MemoryStream(Bytes), Encoding.UTF8);
+            ReadProfile(BR, Content);
+            BR.Close();
         }
 
         private void WriteProfile(BinaryWriter BW)

@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public Core.ParticleSystem.ParticleSystem2D ParticleSystem;
         Matrix Projection;
 
-        private readonly Random Random = new Random();
+        private readonly Random Random;
 
         private int InternalWidth;
         private int InternalHeight;
@@ -35,6 +35,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public ParticleEmitterTimeline()
             : base(TimelineType, "New Particle Emitter")
         {
+            Random = new Random();
             Origin = new Point(Width / 2, Height / 2);
             _ParticleBlendState = ParticleBlendStates.Additive;
         }
@@ -56,6 +57,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public ParticleEmitterTimeline(BinaryReader BR, ContentManager Content)
             : base(BR, TimelineType)
         {
+            Random = new Random();
             Matrix view = Matrix.Identity;
 
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, 800, 600, 0, 0, 1);
@@ -166,7 +168,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
 
             AnimatedBitmapSpawnerHelper NewSpawner = new AnimatedBitmapSpawnerHelper();
             if (NewSpawner.ShowDialog() == DialogResult.OK)
@@ -210,13 +212,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 NewParticleEmitorTimeline.SpawnFrame = KeyFrame;
                 NewParticleEmitorTimeline.DeathFrame = KeyFrame + 10;
                 NewParticleEmitorTimeline.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
-                NewParticleEmitorTimeline.Add(
-                    KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewParticleEmitorTimeline.Position.X, NewParticleEmitorTimeline.Position.Y),
-                                                    true, -1));
+                NewParticleEmitorTimeline.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewParticleEmitorTimeline.Position.X, NewParticleEmitorTimeline.Position.Y), true, -1));
 
-                ReturnValue.Add(NewParticleEmitorTimeline);
+                ListReturnValue.Add(NewParticleEmitorTimeline);
             }
-            return ReturnValue;
+            return ListReturnValue;
         }
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
@@ -234,13 +234,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             while (TimeElapsedSinceLastParticle >= TimeBetweenEachParticle)
             {
                 TimeElapsedSinceLastParticle -= TimeBetweenEachParticle;
-                Vector2 SpawnPosition = new Vector2(Position.X + SpawnOffset.X + (float)Random.NextDouble() * SpawnOffsetRandom.X,
-                    Position.Y + SpawnOffset.Y + (float)Random.NextDouble() * SpawnOffsetRandom.Y);
+                Vector2 SpawnPosition = new Vector2(Position.X + SpawnOffset.X + (float)Random.NextDouble() * SpawnOffsetRandom.X, Position.Y + SpawnOffset.Y + (float)Random.NextDouble() * SpawnOffsetRandom.Y);
 
                 Vector2 ParticleSpeed = new Vector2(SpawnSpeed.X + (float)Random.NextDouble() * SpawnSpeedRandom.X, SpawnSpeed.Y + (float)Random.NextDouble() * SpawnSpeedRandom.Y);
 
                 ParticleSystem.AddParticle(SpawnPosition, ParticleSpeed);
             }
+
 
             ParticleSystem.Update(TimeElapsedInSeconds);
             //An Event is being executed.
@@ -257,6 +257,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 DrawingDepth = DrawingDepthOld;
             }
 
+
             VisibleAnimationObjectKeyFrame ActiveKeyFrame;
             VisibleAnimationObjectKeyFrame ActiveAnimationSpriteKeyFrame;
 
@@ -265,7 +266,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
                 if (ActiveKeyFrame.IsUsed)
+                {
                     return;
+                }
+
 
                 int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
 
@@ -279,7 +283,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                         OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
                     }
                     else
+                    {
                         NextEvent = null;
+                    }
                 }
             }
         }
@@ -308,8 +314,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void BeginDraw(CustomSpriteBatch g)
         {
-            if (g.GraphicsDevice.PresentationParameters.BackBufferWidth != RenderWidth
-                  || g.GraphicsDevice.PresentationParameters.BackBufferHeight != RenderHeight)
+            if (g.GraphicsDevice.PresentationParameters.BackBufferWidth != RenderWidth || g.GraphicsDevice.PresentationParameters.BackBufferHeight != RenderHeight)
             {
                 RenderWidth = g.GraphicsDevice.PresentationParameters.BackBufferWidth;
                 RenderHeight = g.GraphicsDevice.PresentationParameters.BackBufferHeight;
@@ -339,19 +344,55 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public override int Width { get { return InternalWidth; } }
+        public override int Width
+        {
+            get
+            {
+                return InternalWidth;
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public override int Height { get { return InternalHeight; } }
+        public override int Height
+        {
+            get
+            {
+                return InternalHeight;
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public Vector2 SpawnOffset { get { return _SpawnOffset; } set { _SpawnOffset = value; UpdateSize(); } }
+        public Vector2 SpawnOffset
+        {
+            get
+            {
+                return _SpawnOffset;
+            }
+
+            set
+            {
+                _SpawnOffset = value;
+                UpdateSize();
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public Vector2 SpawnOffsetRandom { get { return _SpawnOffsetRandom; } set { _SpawnOffsetRandom = value; UpdateSize(); } }
+        public Vector2 SpawnOffsetRandom
+        {
+            get
+            {
+                return _SpawnOffsetRandom;
+            }
+
+            set
+            {
+                _SpawnOffsetRandom = value;
+                UpdateSize();
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
@@ -365,7 +406,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         DescriptionAttribute(".")]
         public double ParticlesPerSeconds
         {
-            get { return _ParticlesPerSeconds; }
+            get
+            {
+                return _ParticlesPerSeconds;
+            }
+
             set
             {
                 _ParticlesPerSeconds = value;
@@ -375,48 +420,145 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public float DurationInSeconds { get { return ParticleSystem.parameters["Duration"].GetValueSingle(); } set { ParticleSystem.parameters["Duration"].SetValue(value); ParticleSystem.settings.DurationInSeconds = value; } }
+        public float DurationInSeconds
+        {
+            get
+            {
+                return ParticleSystem.parameters["Duration"].GetValueSingle();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["Duration"].SetValue(value);
+                ParticleSystem.settings.DurationInSeconds = value;
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public float SpeedMultiplier { get { return ParticleSystem.parameters["SpeedMultiplier"].GetValueSingle(); } set { ParticleSystem.parameters["SpeedMultiplier"].SetValue(value); } }
+        public float SpeedMultiplier
+        {
+            get
+            {
+                return ParticleSystem.parameters["SpeedMultiplier"].GetValueSingle();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["SpeedMultiplier"].SetValue(value);
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public int NumberOfImages { get { return ParticleSystem.parameters["NumberOfImages"].GetValueInt32(); } set { ParticleSystem.parameters["NumberOfImages"].SetValue(value); } }
+        public int NumberOfImages
+        {
+            get
+            {
+                return ParticleSystem.parameters["NumberOfImages"].GetValueInt32();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["NumberOfImages"].SetValue(value);
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public Vector2 Gravity { get { return ParticleSystem.parameters["Gravity"].GetValueVector2(); } set { ParticleSystem.parameters["Gravity"].SetValue(value); } }
+        public Vector2 Gravity
+        {
+            get
+            {
+                return ParticleSystem.parameters["Gravity"].GetValueVector2();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["Gravity"].SetValue(value);
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public Vector2 Size { get { return ParticleSystem.parameters["Size"].GetValueVector2(); } set { ParticleSystem.parameters["Size"].SetValue(value); } }
+        public Vector2 Size
+        {
+            get
+            {
+                return ParticleSystem.parameters["Size"].GetValueVector2();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["Size"].SetValue(value);
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public Vector2 MinScale { get { return ParticleSystem.settings.MinScale; } set { ParticleSystem.settings.MinScale = value; } }
+        public Vector2 MinScale
+        {
+            get
+            {
+                return ParticleSystem.settings.MinScale;
+            }
+
+            set
+            {
+                ParticleSystem.settings.MinScale = value;
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public float StartingAlpha { get { return ParticleSystem.parameters["StartingAlpha"].GetValueSingle(); } set { ParticleSystem.parameters["StartingAlpha"].SetValue(value); } }
+        public float StartingAlpha
+        {
+            get
+            {
+                return ParticleSystem.parameters["StartingAlpha"].GetValueSingle();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["StartingAlpha"].SetValue(value);
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
-        public float EndAlpha { get { return ParticleSystem.parameters["EndAlpha"].GetValueSingle(); } set { ParticleSystem.parameters["EndAlpha"].SetValue(value); } }
+        public float EndAlpha
+        {
+            get
+            {
+                return ParticleSystem.parameters["EndAlpha"].GetValueSingle();
+            }
+
+            set
+            {
+                ParticleSystem.parameters["EndAlpha"].SetValue(value);
+            }
+        }
 
         [CategoryAttribute("Particle System Attributes"),
         DescriptionAttribute(".")]
         public ParticleBlendStates ParticleBlendState
         {
-            get { return _ParticleBlendState; }
+            get
+            {
+                return _ParticleBlendState;
+            }
+
             set
             {
                 _ParticleBlendState = value;
                 if (_ParticleBlendState == ParticleBlendStates.AlphaBlend)
+                {
                     ParticleSystem.settings.BlendState = BlendState.AlphaBlend;
+                }
                 else if (_ParticleBlendState == ParticleBlendStates.Additive)
+                {
                     ParticleSystem.settings.BlendState = BlendState.NonPremultiplied;
+                }
             }
         }
     }

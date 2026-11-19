@@ -24,37 +24,37 @@ namespace ProjectEternity.Core.Magic
         private int CloseButtonX = Constants.Width - 100;
         private int CloseButtonY = 50;
 
-        public MagicPreviewerPanel(ContentManager Content, MagicSpell ActiveMagicSpell, ActionPanelHolder ListActionMenuChoice, Projectile2DContext GlobalProjectileContext, SharedProjectileParams SharedParams)
-            : this(Content, ActiveMagicSpell, ListActionMenuChoice, GlobalProjectileContext, SharedParams,
-                  new Vector2(Constants.Width - 50, Constants.Height / 2),
-                  new Rectangle(50, Constants.Height / 2, 100, 100))
+        public MagicPreviewerPanel(ContentManager Content, MagicSpell ActiveMagicSpell, ActionPanelHolder ListActionMenuChoice, Projectile2DContext GlobalProjectileContext,
+            SharedProjectileParams SharedParams)
+            : this(Content, ActiveMagicSpell, ListActionMenuChoice, GlobalProjectileContext, SharedParams, new Vector2(Constants.Width - 50, Constants.Height / 2), new Rectangle(50, Constants.Height / 2, 100, 100))
         {
         }
 
-        public MagicPreviewerPanel(ContentManager Content, MagicSpell ActiveMagicSpell, ActionPanelHolder ListActionMenuChoice, Projectile2DContext GlobalProjectileContext, SharedProjectileParams SharedParams, Vector2 UserPosition, Rectangle EnemyBounds)
+        public MagicPreviewerPanel(ContentManager Content, MagicSpell ActiveMagicSpell, ActionPanelHolder ListActionMenuChoice, Projectile2DContext GlobalProjectileContext,
+            SharedProjectileParams SharedParams, Vector2 UserPosition, Rectangle EnemyBounds)
             : base("Previewer", ListActionMenuChoice, true)
         {
             sprPixel = Content.Load<Texture2D>("pixel");
 
             ListProjectile = new List<Projectile2D>();
 
-            Vector2[] SandboxPoints = new Vector2[4]
+            Vector2[] ArraySandboxPoints = new Vector2[4]
             {
                 new Vector2(0, 0),
                 new Vector2(0, Constants.Height),
                 new Vector2(Constants.Width, Constants.Height),
                 new Vector2(Constants.Width, 0),
             };
-            SandboxCollisionBox = new Polygon(SandboxPoints, Constants.Width, Constants.Height);
+            SandboxCollisionBox = new Polygon(ArraySandboxPoints, Constants.Width, Constants.Height);
 
-            Vector2[] EnemyPoints = new Vector2[4]
+            Vector2[] ArrayEnemyPoints = new Vector2[4]
             {
                 new Vector2(EnemyBounds.X, EnemyBounds.Y),
                 new Vector2(EnemyBounds.X, EnemyBounds.Bottom),
                 new Vector2(EnemyBounds.Right, EnemyBounds.Bottom),
                 new Vector2(EnemyBounds.Right, EnemyBounds.Y),
             };
-            EnemyCollisionBox = new Polygon(EnemyPoints, Constants.Width, Constants.Height);
+            EnemyCollisionBox = new Polygon(ArrayEnemyPoints, Constants.Width, Constants.Height);
 
             MagicUser ActiveUser = new MagicUser();
             ActiveUser.ManaReserves = 1000;

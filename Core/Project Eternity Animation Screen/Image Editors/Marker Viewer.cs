@@ -16,7 +16,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected override void Initialize()
         {
             // Hook the idle event to constantly redraw our animation.
-            Application.Idle += delegate { Invalidate(); };
+            Application.Idle += delegate
+            {
+                Invalidate();
+            };
 
             content = new ContentManager(Services, "Content");
 
@@ -36,7 +39,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             g.Begin();
 
             if (ActiveMarker != null && ActiveMarker.Sprite != null)
+            {
                 g.Draw(ActiveMarker.Sprite, Vector2.Zero, Color.White);
+            }
+
 
             g.End();
         }

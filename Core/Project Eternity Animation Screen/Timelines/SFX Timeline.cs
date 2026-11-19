@@ -19,7 +19,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             public SFXKeyFrame(AnimationObjectKeyFrame Copy)
             {
-                _SFX = new SFX();
+                if (Copy is SFXKeyFrame Other)
+                {
+                    _SFX = new SFX(Other.SFX.SFXPath, Other.Loop) { Volume = Other.Volume, Length = Other.Length };
+                }
+                else
+                {
+                    _SFX = new SFX();
+                }
             }
 
             public SFXKeyFrame(BinaryReader BR)
@@ -64,15 +71,48 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             [CategoryAttribute("Spawner Attributes"),
             DescriptionAttribute(".")]
-            public bool Loop { get { return _SFX.Loop; } set { _SFX.Loop = value; } }
+            public bool Loop
+            {
+                get
+                {
+                    return _SFX.Loop;
+                }
+
+                set
+                {
+                    _SFX.Loop = value;
+                }
+            }
 
             [CategoryAttribute("Spawner Attributes"),
             DescriptionAttribute(".")]
-            public float Volume { get { return _SFX.Volume; } set { _SFX.Volume = value; } }
+            public float Volume
+            {
+                get
+                {
+                    return _SFX.Volume;
+                }
+
+                set
+                {
+                    _SFX.Volume = value;
+                }
+            }
 
             [CategoryAttribute("Spawner Attributes"),
             DescriptionAttribute("Use -1 to play the full song.")]
-            public int Length { get { return _SFX.Length; } set { _SFX.Length = value; } }
+            public int Length
+            {
+                get
+                {
+                    return _SFX.Length;
+                }
+
+                set
+                {
+                    _SFX.Length = value;
+                }
+            }
 
             #endregion
         }
@@ -112,7 +152,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SFX ActiveSetSFX = ((SFXKeyFrame)DicAnimationKeyFrame[KeyFrame]).SFX;
             if (string.IsNullOrEmpty(ActiveSetSFX.SFXPath))
+            {
                 return;
+            }
+
 
             ActiveSetSFX.SFXSound = new FMODSound(GameScreen.FMODSystem, "Content/SFX/" + ActiveSetSFX.SFXPath);
             ActiveSetSFX.SFXSound.SetLoop(ActiveSetSFX.Loop);

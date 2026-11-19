@@ -3,7 +3,7 @@
 namespace ProjectEternity.Core.Item
 {
     public sealed class OnCreatedRequirement : BaseSkillRequirement
-    {        
+    {
         public OnCreatedRequirement()
             : base(OnCreatedRequirementName)
         {

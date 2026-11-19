@@ -22,7 +22,10 @@ namespace ProjectEternity.Core.Editor
             txtTextScriptHelper.Text = string.Join("\r\n", DicScripts.Keys);
 
             if (txtTextScript.Lines.Length == 0)
+            {
                 return;
+            }
+
 
             int CurrentLineIndex = txtTextScript.GetLineFromCharIndex(txtTextScript.SelectionStart);
             string CurrentLine = txtTextScript.Lines[CurrentLineIndex];
@@ -31,32 +34,36 @@ namespace ProjectEternity.Core.Editor
 
             int IndexOfScriptName = CurrentLine.IndexOf(",");
             if (IndexOfScriptName >= 0)
+            {
                 LineContent = CurrentLine.Substring(0, IndexOfScriptName);
+            }
+
 
             if (DicScripts.ContainsKey(LineContent))
             {
                 CutsceneScript ActiveScript = DicScripts[LineContent];
 
-                List<string> Output = new List<string>();
-                Output.Add(ActiveScript.Name);
+                List<string> ListOutput = new List<string>();
+                ListOutput.Add(ActiveScript.Name);
 
-                System.Reflection.PropertyInfo[] ScriptProperties = ActiveScript.GetType().GetProperties();
-                for (int i = 0; i < ScriptProperties.Length; ++i)
+                System.Reflection.PropertyInfo[] ArrayScriptProperties = ActiveScript.GetType().GetProperties();
+                for (int S = 0; S < ArrayScriptProperties.Length; ++S)
                 {
-                    if (ScriptProperties[i].CanWrite)
+                    if (ArrayScriptProperties[S].CanWrite)
                     {
-                        if (ScriptProperties[i].PropertyType.IsArray)
+                        if (ArrayScriptProperties[S].PropertyType.IsArray)
                         {
-                            object[] ArrayValue = (object[])ScriptProperties[i].GetValue(ActiveScript);
-                            Output.Add(ScriptProperties[i].Name + " (Val1,Val2,Val3,...)");
+                            object[] ArrayValue = (object[])ArrayScriptProperties[S].GetValue(ActiveScript);
+                            ListOutput.Add(ArrayScriptProperties[S].Name + " (Val1,Val2,Val3,...)");
                         }
                         else
                         {
-                            Output.Add(ScriptProperties[i].Name);
+                            ListOutput.Add(ArrayScriptProperties[S].Name);
                         }
                     }
                 }
-                txtTextScriptHelper.Text = string.Join(", ", Output);
+
+                txtTextScriptHelper.Text = string.Join(", ", ListOutput);
             }
         }
     }

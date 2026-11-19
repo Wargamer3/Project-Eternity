@@ -10,7 +10,13 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
     {
         public string CharacterName;
         private Character _LoadedCharacter;
-        public Character LoadedCharacter { get { return _LoadedCharacter; } }
+        public Character LoadedCharacter
+        {
+            get
+            {
+                return _LoadedCharacter;
+            }
+        }
         public readonly List<SpeakerPriority> ListSpeakerPriority;//Used to center camera if the character is talking
 
         public VisualNovelCharacter(string CharacterName)

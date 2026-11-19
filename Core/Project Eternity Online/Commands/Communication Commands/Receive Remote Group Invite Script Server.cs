@@ -12,7 +12,8 @@ namespace ProjectEternity.Core.Online
         private readonly string CommunicationServerIP;
         private readonly int CommunicationServerPort;
 
-        public ReceiveRemoteGroupInviteScriptServer(string GroupID, string GroupName, string ClientID, string ClientName, string ClientToInviteID, string CommunicationServerIP, int CommunicationServerPort)
+        public ReceiveRemoteGroupInviteScriptServer(string GroupID, string GroupName, string ClientID, string ClientName, string ClientToInviteID, string CommunicationServerIP,
+            int CommunicationServerPort)
             : base("Receive Remote Group Invite")
         {
             this.GroupID = GroupID;

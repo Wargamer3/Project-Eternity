@@ -12,9 +12,15 @@ namespace ProjectEternity.Core.Item.ParticleSystem
         private BasicEffect BeamEffect;
         private VertexBuffer BeamVertexBuffer;
         private IndexBuffer BeamIndexBuffer;
-        private List<Vector3> ListLinePoint = new List<Vector3>();
+        private List<Vector3> ListLinePoint;
 
         public Vector3 HighAngleSpeed;
+
+        public ArcBeamHelper()
+        {
+            ListLinePoint = new List<Vector3>();
+        }
+
 
         public void InitBillboard(GraphicsDevice g, ContentManager Content)
         {
@@ -64,7 +70,7 @@ namespace ProjectEternity.Core.Item.ParticleSystem
             // Derivation
             //   (1) x = v*t*cos O
             //   (2) y = v*t*sin O - .5*g*t^2
-            // 
+            //
             //   (3) t = x/(cos O*v)                                        [solve t from (1)]
             //   (4) y = v*x*sin O/(cos O * v) - .5*g*x^2/(cos^2 O*v^2)     [plug t into y=...]
             //   (5) y = x*tan O - g*x^2/(2*v^2*cos^2 O)                    [reduce; cos/sin = tan]
@@ -76,7 +82,6 @@ namespace ProjectEternity.Core.Item.ParticleSystem
             //   (9) p = (-x +- sqrt(x*x - 4gxv*(gxv - y)))/2*gxv           [quadratic formula]
             //   (10) p = (v^2 +- sqrt(v^4 - g(g*x^2 + 2*y*v^2)))/gx        [multiply top/bottom by -2*v*v/x; move 4*v^4/x^2 into root]
             //   (11) O = atan(p)
-
             Vector3 GravityVector = new Vector3(0, Gravity, 0);
             Vector3 GroundVector = new Vector3(1, 0, 1);
 
@@ -93,7 +98,10 @@ namespace ProjectEternity.Core.Item.ParticleSystem
 
             // No solution
             if (root < 0)
+            {
                 return 0;
+            }
+
 
             root = (float)Math.Sqrt(root);
 
@@ -104,7 +112,10 @@ namespace ProjectEternity.Core.Item.ParticleSystem
             Vector3 TravelDir = Vector3.Normalize(HorizontalDistance);
             LowAngleSpeed = TravelDir * (float)Math.Cos(LowAngle) * Speed + GravityVector * (float)Math.Sin(LowAngle) * Speed;
             if (numSolutions > 1)
+            {
                 HighAngleSpeed = TravelDir * (float)Math.Cos(HighAngle) * Speed + GravityVector * (float)Math.Sin(HighAngle) * Speed;
+            }
+
 
             return numSolutions;
         }
@@ -181,8 +192,7 @@ namespace ProjectEternity.Core.Item.ParticleSystem
                 {
                     ActivePass.Apply();
 
-                    g.DrawIndexedPrimitives(PrimitiveType.TriangleList,
-                        0, 0, BeamVertexBuffer.VertexCount, 0, 2);
+                    g.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, BeamVertexBuffer.VertexCount, 0, 2);
                 }
             }
         }

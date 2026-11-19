@@ -17,8 +17,8 @@ namespace ProjectEternity.Core.Parts
             Skill.ListSkillLevel.Add(new BaseSkillLevel());
         }
 
-        public UnitStandardPart(string SkillPath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public UnitStandardPart(string SkillPath, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             Skill = new BaseAutomaticSkill();
             Skill.Name = Path.GetFileNameWithoutExtension(SkillPath);
@@ -73,8 +73,8 @@ namespace ProjectEternity.Core.Parts
             }
         }
 
-        public override void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public override void ReloadSkills(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             Skill.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget);
         }
@@ -83,8 +83,15 @@ namespace ProjectEternity.Core.Parts
         DescriptionAttribute(".")]
         public int ActivationsCount
         {
-            get { return Skill.ListSkillLevel[0].ActivationsCount; }
-            set { Skill.ListSkillLevel[0].ActivationsCount = value; }
+            get
+            {
+                return Skill.ListSkillLevel[0].ActivationsCount;
+            }
+
+            set
+            {
+                Skill.ListSkillLevel[0].ActivationsCount = value;
+            }
         }
 
         public override string Name

@@ -2,6 +2,7 @@
 using System.IO;
 using System.Windows.Forms;
 using System.Collections.Generic;
+using System.Text.Json;
 using ProjectEternity.Core.Editor;
 using ProjectEternity.GameScreens.LifeSimScreen;
 
@@ -9,13 +10,15 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
     public partial class WeaponEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Trait, Action, Skill, Skin,  };
+        private enum ItemSelectionChoices { Trait, Capability, Skill, Skin,  };
 
         private ItemSelectionChoices ItemSelectionChoice;
+        private WeaponVisual Visual;
 
         public WeaponEditor()
         {
             InitializeComponent();
+            menuStrip1.Items.Add("Model", null, EditVisual);
         }
 
         public WeaponEditor(string FilePath, object[] Params)
@@ -48,10 +51,11 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
+            Visual?.Validate();
             this.Text = ItemName + " - Weapon Editor";
 
-            FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
-            BinaryWriter BW = new BinaryWriter(FS);
+            using FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
+            using BinaryWriter BW = new BinaryWriter(FS);
 
             BW.Write(txtName.Text);
             BW.Write(txtDescription.Text);
@@ -73,14 +77,31 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             BW.Write(txtRange.Text);
             BW.Write((byte)txtReload.Value);
 
-            BW.Write((byte)lsActions.Items.Count);
-            foreach (string ActiveAction in lsActions.Items)
+            BW.Write((byte)lsCapabilities.Items.Count);
+            foreach (string ActiveCapability in lsCapabilities.Items)
             {
-                BW.Write(ActiveAction);
+                BW.Write(ActiveCapability);
             }
+            BW.Write(JsonSerializer.Serialize(Visual));
+        }
 
-            FS.Close();
-            BW.Close();
+        private void EditVisual(object Sender, EventArgs Args)
+        {
+            WeaponVisual Edited = Visual == null ? new WeaponVisual() : WeaponVisual.FromJson(JsonSerializer.Serialize(Visual));
+            using (Form Dialog = new Form { Text = "Weapon model (FBX path relative to Assets/Models/Weapons)",
+                Width = 560, Height = 420, StartPosition = FormStartPosition.CenterParent })
+            {
+                PropertyGrid Grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = Edited };
+                Button Accept = new Button { Dock = DockStyle.Bottom, Text = "Apply", DialogResult = DialogResult.OK };
+                Dialog.Controls.Add(Grid);
+                Dialog.Controls.Add(Accept);
+                Dialog.AcceptButton = Accept;
+                if (Dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    Edited.Validate();
+                    Visual = string.IsNullOrWhiteSpace(Edited.ModelPath) ? null : Edited;
+                }
+            }
         }
 
         private void LoadWeapon(string WeaponPath)
@@ -89,6 +110,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             Name = WeaponPath.Substring(0, WeaponPath.Length - 4).Substring(25);
 
             Weapon LoadedWeapon = new Weapon(Name, null);
+            Visual = LoadedWeapon.Visual;
 
             this.Text = Name + " - Weapon Editor";
 
@@ -111,9 +133,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtRange.Text = LoadedWeapon.Range;
             txtReload.Value = LoadedWeapon.Reload;
 
-            for (int A = 0; A < LoadedWeapon.ArrayCharacterActionPath.Length; ++A)
+            for (int A = 0; A < LoadedWeapon.ArrayCapabilityPath.Length; ++A)
             {
-                lsActions.Items.Add(LoadedWeapon.ArrayCharacterActionPath[A]);
+                lsCapabilities.Items.Add(LoadedWeapon.ArrayCapabilityPath[A]);
             }
         }
 
@@ -155,15 +177,15 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             DeleteItemFromList(lsTraits);
         }
 
-        private void btnAddAction_Click(object sender, EventArgs e)
+        private void btnAddCapability_Click(object sender, EventArgs e)
         {
-            ItemSelectionChoice = ItemSelectionChoices.Action;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterActions));
+            ItemSelectionChoice = ItemSelectionChoices.Capability;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCapabilities));
         }
 
-        private void btnDeleteAction_Click(object sender, EventArgs e)
+        private void btnDeleteCapability_Click(object sender, EventArgs e)
         {
-            DeleteItemFromList(lsActions);
+            DeleteItemFromList(lsCapabilities);
         }
 
         protected void ListMenuItemsSelected(List<string> Items)
@@ -181,9 +203,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                         lsTraits.Items.Add(Name);
                         break;
 
-                    case ItemSelectionChoices.Action:
+                    case ItemSelectionChoices.Capability:
                         Name = Items[I].Substring(0, Items[0].Length - 4).Substring(35);
-                        lsActions.Items.Add(Name);
+                        lsCapabilities.Items.Add(Name);
                         break;
 
                     case ItemSelectionChoices.Skill:

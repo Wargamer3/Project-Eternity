@@ -6,31 +6,28 @@ namespace ProjectEternity.Core.Effects
 {
     public class UnitStatsConverter : TypeConverter
     {
-        public override bool GetStandardValuesSupported(
-                          ITypeDescriptorContext context)
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context)
         {
             return true;
         }
 
-        public override StandardValuesCollection
-                 GetStandardValues(ITypeDescriptorContext context)
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
         {
             return new StandardValuesCollection(new string[] { "Max HP", "Max EN", "Armor", "Mobility", "Max MV" });
         }
 
-        public override bool CanConvertTo(ITypeDescriptorContext context,
-                              Type destinationType)
+        public override bool CanConvertTo(ITypeDescriptorContext context, Type destinationType)
         {
             if (destinationType == typeof(UnitStats))
+            {
                 return true;
+            }
+
 
             return base.CanConvertTo(context, destinationType);
         }
 
-        public override object ConvertTo(ITypeDescriptorContext context,
-                           CultureInfo culture,
-                           object value,
-                           Type destinationType)
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
         {
             if (value.GetType() == typeof(string))
             {
@@ -43,17 +40,18 @@ namespace ProjectEternity.Core.Effects
             return null;
         }
 
-        public override bool CanConvertFrom(ITypeDescriptorContext context,
-                          Type sourceType)
+        public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
         {
             if (sourceType == typeof(string))
+            {
                 return true;
+            }
+
 
             return base.CanConvertFrom(context, sourceType);
         }
 
-        public override object ConvertFrom(ITypeDescriptorContext context,
-                          CultureInfo culture, object value)
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
         {
             string StatusType = (string)value;
 

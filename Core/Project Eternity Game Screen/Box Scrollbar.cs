@@ -53,8 +53,8 @@ namespace ProjectEternity.GameScreens.UI
                     }
                 }
             }
-            else if (MouseHelper.MouseStateCurrent.X >= Position.X && MouseHelper.MouseStateCurrent.Y >= Position.Y
-                && MouseHelper.MouseStateCurrent.X <= Position.X + Width && MouseHelper.MouseStateCurrent.Y <= Position.Y + Height)
+            else if (MouseHelper.MouseStateCurrent.X >= Position.X && MouseHelper.MouseStateCurrent.Y >= Position.Y && MouseHelper.MouseStateCurrent.X <= Position.X + Width
+                && MouseHelper.MouseStateCurrent.Y <= Position.Y + Height)
             {
                 {
                     if (MouseHelper.InputLeftButtonPressed() && IsInsideScrollbarBar(new Vector2(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y)))
@@ -82,20 +82,17 @@ namespace ProjectEternity.GameScreens.UI
 
         private bool IsInsideTopArrow(Vector2 PositionToCheck)
         {
-            return PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y
-                && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + SectionSize;
+            return PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + SectionSize;
         }
 
         private bool IsInsideBottomArrow(Vector2 PositionToCheck)
         {
-            return PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y + Height - SectionSize
-                && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + Height;
+            return PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y + Height - SectionSize && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + Height;
         }
 
         private bool IsInsideScrollbarBar(Vector2 PositionToCheck)
         {
-            if (PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y + SectionSize
-                && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + Height - SectionSize)
+            if (PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y + SectionSize && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + Height - SectionSize)
             {
                 if (PositionToCheck.Y > ScrollbarBarPositionY && PositionToCheck.Y <= ScrollbarBarPositionY + ScrollbarBarHeight)
                 {

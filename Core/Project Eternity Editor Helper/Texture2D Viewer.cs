@@ -21,7 +21,10 @@ namespace ProjectEternity.Core.Editor
         protected override void Initialize()
         {
             // Hook the idle event to constantly redraw our animation.
-            Application.Idle += delegate { Invalidate(); };
+            Application.Idle += delegate
+            {
+                Invalidate();
+            };
 
             Mouse.WindowHandle = this.Handle;
 

@@ -143,7 +143,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             Vector2 FinalScale = Scale;
 
             if (_UseParallaxScrolling)
+            {
                 AnchorPosition.X += ((AnchorPosition.X - CenterX) * (-_ExtraDepth));
+            }
+
 
             if (Scale.X < 0)
             {
@@ -151,6 +154,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 FinalScale.X = -FinalScale.X;
                 FinalAnchorPointSelf.X = sprBackground.Width - FinalAnchorPointSelf.X;
             }
+
 
             if (_ScaleToLeft)
             {
@@ -164,6 +168,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     IsVisible = false;
                 }
             }
+
             if (_ScaleToRight)
             {
                 if (AnchorPosition.X < CenterX)
@@ -176,6 +181,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     IsVisible = false;
                 }
             }
+
 
             if (IsVisible)
             {
