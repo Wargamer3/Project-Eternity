@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.1.303" />
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,7 +25,61 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Effects\Player Enchant Effect\Creature Card Use Limit.cs" />
+    <Compile Include="Effects\Creature Enchant Effect\Force Stop Once.cs" />
+    <Compile Include="Requirements\On Turn Start Requirement.cs" />
+    <Compile Include="Requirements\After Defense Requirement.cs" />
     <Compile Include="Automatic Skills\Self Target Type.cs" />
+    <Compile Include="Manual Skills\Player Creature Target.cs" />
+    <Compile Include="Requirements\Cards Available To Draw Requirement.cs" />
+    <Compile Include="Requirements\Symbols Owned Requirement.cs" />
+    <Compile Include="Requirements\Territory Occupancy Requirement.cs" />
+    <Compile Include="Requirements\Territory Owner Requirement.cs" />
+    <Compile Include="Requirements\No Summoning Conditions Requirement.cs" />
+    <Compile Include="Manual Skills\Card Spell Target.cs" />
+    <Compile Include="Manual Skills\Spell Target.cs" />
+    <Compile Include="Manual Skills\Creature Spell Target.cs" />
+    <Compile Include="Manual Skills\Sorcerer Street Target.cs" />
+    <Compile Include="Manual Skills\Spell Target Choice.cs" />
+    <Compile Include="Manual Skills\Spell Target Discards.cs" />
+    <Compile Include="Manual Skills\Creature Pair Target.cs" />
+    <Compile Include="Manual Skills\Territory Card Target.cs" />
+    <Compile Include="Manual Skills\TerritoryReplacement Target.cs" />
+    <Compile Include="Manual Skills\TerritoryInvasion Target.cs" />
+    <Compile Include="Manual Skills\Creature Movement Target.cs" />
+    <Compile Include="Requirements\Player Territory Count Requirement.cs" />
+    <Compile Include="Requirements\Defeat Rewards Requirement.cs" />
+    <Compile Include="Requirements\Item Defeat Rewards Requirement.cs" />
+    <Compile Include="Requirements\Early Battle Result Requirement.cs" />
+    <Compile Include="Requirements\Item Defeat Damage Requirement.cs" />
+    <Compile Include="Requirements\Late Defeat Requirement.cs" />
+    <Compile Include="Effects\Battle HP Loss.cs" />
+    <Compile Include="Effects\Self Damage Before Attack.cs" />
+    <Compile Include="Effects\Destroy Battle Creature.cs" />
+    <Compile Include="Effects\Change Battle Terrain Level.cs" />
+    <Compile Include="Effects\Replace Defeated Creature.cs" />
+    <Compile Include="Effects\Change Terrain Type.cs" />
+    <Compile Include="Effects\Set Spell User Gold.cs" />
+    <Compile Include="Effects\Take Territory Ownership.cs" />
+    <Compile Include="Effects\Return Lowest MHP Creature.cs" />
+    <Compile Include="Effects\Downgrade Highest Territory.cs" />
+    <Compile Include="Effects\Exchange Creatures.cs" />
+    <Compile Include="Effects\Move Creature.cs" />
+    <Compile Include="Effects\Invade From Hand.cs" />
+    <Compile Include="Effects\Open Effect Choice Menu.cs" />
+    <Compile Include="Effects\Reduce Symbol Prices.cs" />
+    <Compile Include="Effects\Player Enchant Effect\Set Card Costs.cs" />
+    <Compile Include="Effects\Exchange Territory Owners.cs" />
+    <Compile Include="Effects\Replace Creature From Hand.cs" />
+    <Compile Include="Effects\Change Land To Most Common Element.cs" />
+    <Compile Include="Effects\Teleport Player.cs" />
+    <Compile Include="Effects\Convert Symbols To Gold.cs" />
+    <Compile Include="Effects\Recycle To Book.cs" />
+    <Compile Include="Effects\Grant Checkpoints.cs" />
+    <Compile Include="Effects\Reset Destroyed Creature Count.cs" />
+    <Compile Include="Effects\Take Selected Card.cs" />
+    <Compile Include="Effects\Refill Book.cs" />
+    <Compile Include="Effects\Transform Book Cards.cs" />
     <Compile Include="Effects\Change Terrain Element.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Force Stop.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Free Travel.cs" />
@@ -37,11 +91,13 @@
     <Compile Include="Effects\Creature Enchant Effect\Invasion Protection.cs" />
     <Compile Include="Effects\Player Enchant Effect\Invasion Limit.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Land Level Downgrade Lock.cs" />
-    <Compile Include="Effects\Creature Enchant Effect\Paralysis.cs" />
+    <Compile Include="Effects\Creature Enchant Effect\Set Enchant Paralysis.cs" />
     <Compile Include="Effects\Player Enchant Effect\Set Item Cost.cs" />
     <Compile Include="Effects\Player Enchant Effect\Set Dice Min Max.cs" />
     <Compile Include="Effects\Player Enchant Effect\Set Castle Value.cs" />
     <Compile Include="Effects\Player Enchant Effect\Set Creature Cost.cs" />
+    <Compile Include="Effects\Player Enchant Effect\Free Cheaper Creature Summoning.cs" />
+    <Compile Include="Effects\Player Enchant Effect\Player Land Level Lock.cs" />
     <Compile Include="Effects\Player Enchant Effect\Set Dice Value.cs" />
     <Compile Include="Effects\Reset Stats.cs" />
     <Compile Include="Effects\Return To Gold.cs" />
@@ -63,6 +119,7 @@
     <Compile Include="Effects\Enchants\Enchant Float.cs" />
     <Compile Include="Effects\Enchants\Enchant Holy Asylum.cs" />
     <Compile Include="Effects\Enchants\Enchant Hold Curse.cs" />
+    <Compile Include="Effects\Enchants\Dice Enchant.cs" />
     <Compile Include="Effects\Enchants\Enchant Haste.cs" />
     <Compile Include="Effects\Enchants\Enchant Holy Word 6.cs" />
     <Compile Include="Effects\Enchants\Enchant Holy Word 8.cs" />
@@ -98,9 +155,7 @@
     <Compile Include="Manual Skills\Owned Creature Target Type.cs" />
     <Compile Include="Manual Skills\Self Creature Target Type.cs" />
     <Compile Include="Manual Skills\Enemy Creature Target Type.cs" />
-    <Compile Include="Manual Skills\Enemy Cepter Target Type.cs" />
     <Compile Include="Manual Skills\Player Target Type.cs" />
-    <Compile Include="Manual Skills\Player Movement Target Type.cs" />
     <Compile Include="Manual Skills\All Player Target Type.cs" />
     <Compile Include="Manual Skills\All Creatures Target Type.cs" />
     <Compile Include="Manual Skills\Creature Target Type.cs" />
@@ -140,11 +195,10 @@
     <Compile Include="Requirements\Cards Remaining Requirement.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Change Toll.cs" />
     <Compile Include="Effects\Enchants\Enchant Fog.cs" />
-    <Compile Include="Effects\Enchants\Enchant Paralysis.cs" />
+    <Compile Include="Effects\Enchants\Apply Paralysis Enchant.cs" />
     <Compile Include="Effects\Enchants\Enchant Confusion.cs" />
     <Compile Include="Effects\Enchants\Enchant Poison.cs" />
     <Compile Include="Effects\Enchants\Enchant Phantasm.cs" />
-    <Compile Include="Effects\Activate Spell.cs" />
     <Compile Include="Effects\Gain Gold.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Change Damage.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Support.cs" />
@@ -167,12 +221,15 @@
     <Compile Include="Effects\Creature Enchant Effect\Target Protection.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Regenerate.cs" />
     <Compile Include="Effects\Return To Hand.cs" />
+    <Compile Include="Effects\Return Equipped Item.cs" />
+    <Compile Include="Effects\Return Defeated Creature To Hand.cs" />
     <Compile Include="Effects\Enchants\Enchant Senility.cs" />
     <Compile Include="Effects\Enchants\Enchant Sleep.cs" />
     <Compile Include="Effects\Scroll Critical Hit.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Scroll Attack.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Recycle.cs" />
     <Compile Include="Effects\Replace Item.cs" />
+    <Compile Include="Effects\Creature Enchant Effect\Sorcerer Street Creature Effect.cs" />
     <Compile Include="Effects\Steal Item.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Neutralize Damage.cs" />
     <Compile Include="Effects\Creature Enchant Effect\Reflect Damage.cs" />
@@ -190,7 +247,6 @@
     <Compile Include="Effects\Play Battle Animation.cs" />
     <Compile Include="Effects\Change Stats.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Requirements\Ability Used Requirement.cs" />
     <Compile Include="Requirements\Activation Chance Requirement.cs" />
     <Compile Include="Requirements\Battle Start Requirement.cs" />
     <Compile Include="Requirements\Destroyed By Spell Requirement.cs" />
@@ -205,9 +261,10 @@
     <Compile Include="Requirements\Item Used Requirement.cs" />
     <Compile Include="Requirements\Damage Dealt Requirement.cs" />
     <Compile Include="Requirements\On Lap Bonus Requirement.cs" />
-    <Compile Include="Requirements\Global Ability Requirement.cs" />
+    <Compile Include="Requirements\Other Player Lap Bonus Requirement.cs" />
     <Compile Include="Requirements\On Summoned Requirement.cs" />
     <Compile Include="Requirements\On Walked Over Requirement.cs" />
+    <Compile Include="Requirements\Different Owners Requirement.cs" />
     <Compile Include="Requirements\Round Requirement.cs" />
     <Compile Include="Requirements\Item Not Equiped Requirement.cs" />
     <Compile Include="Requirements\Item Equiped Requirement.cs" />
@@ -224,14 +281,21 @@
     <Compile Include="Requirements\Uppon Defeat Requirement.cs" />
     <Compile Include="Requirements\After Enemy Survived Requirement.cs" />
     <Compile Include="Requirements\Upon Victory Requirement.cs" />
-    <Compile Include="Requirements\On Load Requirement.cs" />
-    <Compile Include="Requirements\Territory Requirement.cs" />
     <Compile Include="Requirements\Battle Phases\Creatures Phase Requirement.cs" />
+    <Compile Include="Requirements\Battle Phases\Creature Transformation Requirement.cs" />
+    <Compile Include="Requirements\Battle Phases\Item Transformation Requirement.cs" />
+    <Compile Include="Requirements\Battle Phases\Creature Combination Requirement.cs" />
+    <Compile Include="Requirements\Battle Phases\Attack Order Requirement.cs" />
     <Compile Include="Requirements\Before Attack Requirement.cs" />
     <Compile Include="Requirements\Before Defense Requirement.cs" />
     <Compile Include="Requirements\Battle Phases\Boosts Phase Requirement.cs" />
     <Compile Include="Requirements\Battle End Requirement.cs" />
+    <Compile Include="Requirements\After Battle Recovery Requirement.cs" />
+    <Compile Include="Requirements\After Battle Rewards Requirement.cs" />
     <Compile Include="Requirements\Battle Phases\Item Phase Requirement.cs" />
   </ItemGroup>
 
-</Project>
+<ItemGroup><Compile Include="Manual Skills\Self Creature Movement Target.cs" /></ItemGroup>
+<ItemGroup><Compile Include="Effects\Ability Only Scroll.cs" /></ItemGroup>
+<ItemGroup><Compile Include="Requirements\Scroll Attack Hits Requirement.cs" /></ItemGroup>
+<ItemGroup><Compile Include="Effects\Return Battle Opponent To Hand.cs" /></ItemGroup></Project>

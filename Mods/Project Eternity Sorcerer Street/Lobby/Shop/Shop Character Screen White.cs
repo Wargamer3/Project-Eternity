@@ -12,7 +12,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ShopCharacterWhiteScreen : GameScreen
     {
-        private enum MenuSelections { Nothing, Folders, Unit }
 
         private Scrollbar SquadListScrollbar;
 
@@ -75,6 +74,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer CurrentContainer;
         private SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer LastPrioritizedContainer;
         private List<SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer> ListLastContainer;
+        private enum MenuSelections { Nothing, Folders, Unit }
 
         public ShopCharacterWhiteScreen(ShopScreen Owner, SorcererStreetPlayerUnlockInventory UnlockInventory, SorcererStreetInventory Inventory)
         {
@@ -89,8 +89,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            UnitListRenderTarget = new RenderTarget2D(GraphicsDevice, 1200, 650, false,
-                GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24);
+            UnitListRenderTarget = new RenderTarget2D(GraphicsDevice, 1200, 650, false, GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24);
 
             fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
             fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Finlander Font");
@@ -422,7 +421,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Color TextColor = Color.FromNonPremultiplied(65, 70, 65, 255);
 
             DrawFilters(g);
-                        
+
             int DrawY = (int)(UnitListY * Ratio);
             g.Draw(UnitListRenderTarget, new Vector2(0, DrawY), null, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.None, 1f);
 
@@ -488,8 +487,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     if (Inventory.DicOwnedCharacter.ContainsKey(ActiveUnit.Path))
                     {
                         g.Draw(sprSelectAUnitToBuy, new Rectangle(DrawX + 20, DrawY, 100, 40), Color.White);
-                        g.DrawStringRightAligned(fntOxanimumLight, "Owned",
-                            new Vector2(DrawX + 108, DrawY + 11), TextColor);
+                        g.DrawStringRightAligned(fntOxanimumLight, "Owned", new Vector2(DrawX + 108, DrawY + 11), TextColor);
                     }
 
                     if (ActiveUnit.ListUnlockedSkin.Count > 0)
@@ -621,19 +619,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ++XPos;
             }
 
-            for (int YPos = StartIndex; YPos < TotalItem; YPos += FoldersOnLine)
+            for (int R = StartIndex; R < TotalItem; R += FoldersOnLine)
             {
-                while (XPos < FoldersOnLine && XPos + YPos < TotalItem)
+                while (XPos < FoldersOnLine && XPos + R < TotalItem)
                 {
                     int FinalX = (int)(FolderX + XPos * (FolderBoxWidth * Ratio + FolderOffsetX));
-                    int CurrentIndex = XPos + YPos;
+                    int CurrentIndex = XPos + R;
 
                     if (ListLastContainer.Count > 0)
                     {
                         CurrentIndex -= 1;
                     }
 
-                    if (MenuSelection == MenuSelections.Folders && XPos + YPos * FoldersOnLine == SelectionIndex)
+                    if (MenuSelection == MenuSelections.Folders && XPos + R * FoldersOnLine == SelectionIndex)
                     {
                         g.Draw(sprButtonFolderActive, new Vector2(FinalX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
                     }

@@ -2,6 +2,7 @@
 using System.IO;
 using System.Globalization;
 using System.ComponentModel;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -41,14 +42,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            int GoldToSteal = int.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture);
-            GoldToSteal = Math.Min(Params.GlobalContext.OpponentCreature.Owner.Gold, GoldToSteal);
+            Player User = LocalContext.SelfCreature.Owner;
+            Player Target = LocalContext.OpponentCreature.Owner;
 
-            Params.GlobalContext.OpponentCreature.Owner.Gold -= GoldToSteal;
-            Params.GlobalContext.SelfCreature.Owner.Gold += GoldToSteal;
+            if (LocalContext.Selection != null)
+            {
+                User = LocalContext.Selection.SpellUser;
+                Target = LocalContext.Selection.Target;
+            }
+
+            int GoldToSteal = GetGoldToSteal(Params.ActiveParser, Target.Gold);
+
+            Target.Gold -= GoldToSteal;
+            User.Gold += GoldToSteal;
+            if (Params.Map != null)
+            {
+                Params.Map.UpdateTotalMagic();
+            }
 
             return "Stole " + GoldToSteal;
         }
+
+        public override bool PreviewForAI()
+        {
+            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+
+            if (_Value.Contains("random.", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            if (ResourceEstimates.SpellContext.Target != ResourceEstimates.SpellContext.SpellUser)
+            {
+                int GoldToSteal = GetGoldToSteal(ResourceEstimates.CreateFormulaParser(), ResourceEstimates.TargetGold);
+                ResourceEstimates.ChangeGold(GoldToSteal, -GoldToSteal);
+            }
+            return true;
+        }
+
+        private int GetGoldToSteal(FormulaParser Parser, int VictimGold)
+        {
+            int GoldToSteal = decimal.ToInt32(decimal.Truncate(decimal.Parse(Parser.Evaluate(_Value), CultureInfo.InvariantCulture)));
+            return Math.Clamp(GoldToSteal, 0, Math.Max(0, VictimGold));
+        }
+
         protected override BaseEffect DoCopy()
         {
             SteaGoldEffect NewEffect = new SteaGoldEffect(Params);

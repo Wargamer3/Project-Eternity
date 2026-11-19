@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -41,12 +41,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-
                 if (AITimer >= 1)
                 {
                     SellTerritory();
                     RemoveFromPanelList(this);
                 }
+
                 return;
             }
 
@@ -54,19 +54,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (CursorIndex == 0)
                 {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                     SellTerritory();
                     RemoveFromPanelList(this);
                 }
                 else if (CursorIndex == 1)
                 {
+                    SorcererStreetAudio.PlayMenuCancel(Map);
                     RemoveFromPanelList(this);
                 }
             }
             else if (ActiveInputManager.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++CursorIndex;
                 if (CursorIndex > 1)
+                {
                     CursorIndex = 0;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -75,9 +80,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActiveInputManager.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --CursorIndex;
                 if (CursorIndex < 0)
+                {
                     CursorIndex = 1;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -89,7 +97,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void SellTerritory()
         {
             ActivePlayer.Gold += ActiveTerrain.CurrentValue;
-            ActionPanelBattleDefenderDefeatedPhase.KillCreature(Map, ActiveTerrain);
+            Map.RemoveSummonedCreature(ActiveTerrain);
+            ActiveTerrain.LandLevel = 1;
+            Map.RefreshLandBorders();
+            Map.UpdateTotalMagic();
         }
 
         protected override void OnCancelPanel()

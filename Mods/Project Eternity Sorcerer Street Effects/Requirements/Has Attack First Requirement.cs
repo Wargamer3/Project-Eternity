@@ -7,9 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetHasAttackFirstRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent, Territory }
 
         private Targets _Target;
+        public enum Targets { Self, Opponent, Territory }
 
         public SorcererStreetHasAttackFirstRequirement()
             : this(null)
@@ -59,12 +59,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetHasAttackFirstRequirement CopyRequirement = Copy as SorcererStreetHasAttackFirstRequirement;
+            SorcererStreetHasAttackFirstRequirement CopyRequirement = (SorcererStreetHasAttackFirstRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                _Target = CopyRequirement._Target;
-            }
+            _Target = CopyRequirement._Target;
         }
 
         #region Properties

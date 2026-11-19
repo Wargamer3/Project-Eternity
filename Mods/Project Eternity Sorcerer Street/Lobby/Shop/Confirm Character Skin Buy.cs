@@ -116,11 +116,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int DrawX = Constants.Width / 2 - MenuSizeX / 2;
             int DrawY = MenuSizeY / 2;
 
-            g.Draw(sprPixel, new Rectangle(DrawX, DrawY, MenuSizeX, MenuSizeY),
-                Color.FromNonPremultiplied(
-                    (int)(ShopScreen.BackgroundColor.R * 0.9),
-                    (int)(ShopScreen.BackgroundColor.G * 0.9),
-                    (int)(ShopScreen.BackgroundColor.B * 0.9), 240));
+            g.Draw(sprPixel, new Rectangle(DrawX, DrawY, MenuSizeX, MenuSizeY), Color.FromNonPremultiplied((int)(ShopScreen.BackgroundColor.R * 0.9), (int)(ShopScreen.BackgroundColor.G * 0.9), (int)(ShopScreen.BackgroundColor.B * 0.9), 240));
 
             DrawEmptyBox(g, new Vector2(DrawX, DrawY), MenuSizeX, MenuSizeY, 7, MenuSizeX / 21, AnimationProgression);
 

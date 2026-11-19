@@ -1,8 +1,8 @@
-﻿using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetOwnedCreatureTargetType : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetOwnedCreatureTargetType : SorcererStreetCreatureSpellTarget
     {
         public static string Name = "Sorcerer Street Owned Creature";
 
@@ -17,15 +17,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
+        public override bool CanActivateOnTarget(ManualSkill Spell)
         {
-            return true;
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            return (SpellContext.Terrain == null || SpellContext.Terrain.PlayerOwner == SpellContext.SpellUser) && base.CanActivateOnTarget(Spell);
         }
 
-        public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
-        {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSelectCreatureSpell(Params.Map, ActiveSkill, true, false));
-        }
 
         public override ManualSkillTarget Copy()
         {

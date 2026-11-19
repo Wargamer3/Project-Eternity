@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,6 +32,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, SpellBoardValue.EstimatePlayerBattleStatChangeInGold(Params.Map, SpellContext.Target, 0, 20));
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             ChangeStatsEffect IncreaseSTEffect = new ChangeStatsEffect(Params);
@@ -42,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IncreaseSTEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             IncreaseSTEffect.Lifetime[0].LifetimeTypeValue = 4;
 
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateBattleEnchant(Name, IncreaseSTEffect, IconHolder.Icons.sprPlayerBraveSong);
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetPlayerEnchantModifierRequirement(Params), IncreaseSTEffect, IconHolder.Icons.sprPlayerBraveSong);
             return "Brave Song";
         }
 

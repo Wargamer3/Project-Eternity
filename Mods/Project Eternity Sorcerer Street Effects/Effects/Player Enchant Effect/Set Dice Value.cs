@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -8,7 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Set Dice Value";
 
-        private int DiceValue;
+
+        private int _DiceValue;
 
         public SetDiceValueEffect()
             : base(Name, false)
@@ -28,10 +30,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            DiceValue = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(DiceValue);
         }
 
         public override bool CanActivate()
@@ -41,8 +45,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).DiceValue = DiceValue;
+            SetDiceValue(Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase));
             return "Set Dice Value";
+        }
+
+        public override bool PreviewForAI()
+        {
+            Player.PlayerAbilities Abilities = Params.AISpellPreview.GetDiceAbilitiesForEditing();
+            SetDiceValue(Abilities);
+            return true;
+        }
+
+        private void SetDiceValue(Player.PlayerAbilities Abilities)
+        {
+            Abilities.DiceValue = DiceValue;
         }
 
         protected override BaseEffect DoCopy()
@@ -57,5 +73,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SetDiceValueEffect SetDiceValueEffectCopy = (SetDiceValueEffect)Copy;
             DiceValue = SetDiceValueEffectCopy.DiceValue;
         }
+
+        #region Properties
+
+        [Category("Effects")]
+        [Description("The value to use for the player's die roll.")]
+        [DefaultValue(0)]
+        public int DiceValue
+        {
+            get
+            {
+                return _DiceValue;
+            }
+            set
+            {
+                _DiceValue = value;
+            }
+        }
+
+        #endregion
     }
 }

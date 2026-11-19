@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = SignOperators.PlusEqual;
             _Value = string.Empty;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _SignOperator = (SignOperators)BR.ReadByte();
@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             string EvaluationResult = Params.ActiveParser.Evaluate(_Value);
 
-            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).TollGainShareMultiplier = float.Parse(EvaluationResult) / 100f;
+            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).TollGainShareMultiplier = float.Parse(EvaluationResult) / 100f;
 
             return "Toll gain: " + EvaluationResult + "%";
         }

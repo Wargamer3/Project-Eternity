@@ -7,11 +7,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeCreatureMovementEffect : SorcererStreetEffect
     {// Able to move to any vacant land in the area.
-        public enum ElementalAffinity { Any, Neutral, Fire, Water, Earth, Air }
 
         public static string Name = "Sorcerer Street Change Creature Movement";
 
-        private ElementalAffinity _SymbolTypeType;
+        private DestinationElements _DestinationElement;
+        public enum DestinationElements { Any, Neutral, Fire, Water, Earth, Air }
 
         public ChangeCreatureMovementEffect()
             : base(Name, false)
@@ -22,15 +22,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
-            _SymbolTypeType = (ElementalAffinity)BR.ReadByte();
+            _DestinationElement = (DestinationElements)BR.ReadByte();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            BW.Write((byte)_SymbolTypeType);
+            BW.Write((byte)_DestinationElement);
         }
 
         public override bool CanActivate()
@@ -40,14 +40,53 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            return null;
+            CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
+            if (_DestinationElement == DestinationElements.Any)
+            {
+                Abilities.FreeTravel = true;
+            }
+            else
+            {
+                string TerrainType;
+                switch (_DestinationElement)
+                {
+                    case DestinationElements.Neutral:
+                        TerrainType = TerrainSorcererStreet.NeutralElement;
+                        break;
+
+                    case DestinationElements.Fire:
+                        TerrainType = TerrainSorcererStreet.FireElement;
+                        break;
+
+                    case DestinationElements.Water:
+                        TerrainType = TerrainSorcererStreet.WaterElement;
+                        break;
+
+                    case DestinationElements.Earth:
+                        TerrainType = TerrainSorcererStreet.EarthElement;
+                        break;
+
+                    case DestinationElements.Air:
+                        TerrainType = TerrainSorcererStreet.AirElement;
+                        break;
+
+                    default:
+                        return null;
+                }
+
+                if (!Abilities.ListFreeTravelTerrainType.Contains(TerrainType))
+                {
+                    Abilities.ListFreeTravelTerrainType.Add(TerrainType);
+                }
+            }
+            return "Can move to matching vacant land within the area";
         }
 
         protected override BaseEffect DoCopy()
         {
             ChangeCreatureMovementEffect NewEffect = new ChangeCreatureMovementEffect(Params);
 
-            NewEffect._SymbolTypeType = _SymbolTypeType;
+            NewEffect._DestinationElement = _DestinationElement;
 
             return NewEffect;
         }
@@ -56,23 +95,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ChangeCreatureMovementEffect NewEffect = (ChangeCreatureMovementEffect)Copy;
 
-            _SymbolTypeType = NewEffect._SymbolTypeType;
+            _DestinationElement = NewEffect._DestinationElement;
         }
 
         #region Properties
 
-        [CategoryAttribute(""),
-        DescriptionAttribute("How to destroy cards."),
-        DefaultValueAttribute(0)]
-        public ElementalAffinity SymbolTypeType
+        [Category("Movement")]
+        [Description("The element of additional vacant destinations in the same area. Any allows all elements.")]
+        [DefaultValue(DestinationElements.Any)]
+        public DestinationElements DestinationElement
         {
             get
             {
-                return _SymbolTypeType;
+                return _DestinationElement;
             }
             set
             {
-                _SymbolTypeType = value;
+                _DestinationElement = value;
             }
         }
 

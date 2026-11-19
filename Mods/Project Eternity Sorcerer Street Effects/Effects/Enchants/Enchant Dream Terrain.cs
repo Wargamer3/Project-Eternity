@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,11 +31,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long TollIncome = 0;
+            foreach (Player Player in Params.Map.ListPlayer)
+            {
+                if (Player.Inventory != null && Player != SpellContext.Target)
+                {
+                    TollIncome += SpellBoardValue.GetTollExposure(Params.Map, Player) / 2;
+                }
+            }
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, TollIncome));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             TollGainShareEffect NewStealEffect = new TollGainShareEffect(Params);
             NewStealEffect.SignOperator = Core.Operators.SignOperators.Equal;
             NewStealEffect.Value = "50";
+            NewStealEffect.Lifetime[0].LifetimeType = CastleTerrain.CastleReachedLifetimeType;
+            NewStealEffect.Lifetime[0].LifetimeTypeValue = 1;
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewStealEffect, IconHolder.Icons.sprPlayerMovement);
             return "Dream Terrain";
         }

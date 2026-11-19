@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -13,14 +13,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "TowerCommands";
 
-        private enum Commands { Territory, Map, Info, Options, Help, End }
-
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private byte TerrainTypeIndex;
         private int MovementRemaining;
 
         private double ItemAnimationTime;
+
+        private enum Commands { Territory, Map, Info, Options, Help, End }
 
         public ActionPanelTowerCommands(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -39,24 +39,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            switch (Map.TerrainHolder.ListTerrainType[TerrainTypeIndex])
+            string TerrainType = Map.TerrainHolder.ListTerrainType[TerrainTypeIndex];
+            if (TowerTerrain.TryGetCheckpoint(TerrainType, out SorcererStreetMap.Checkpoints Checkpoint))
             {
-                case TerrainSorcererStreet.EastTower:
-                    ActivePlayer.ListPassedCheckpoint.Add(SorcererStreetMap.Checkpoints.East);
-                    break;
-                case TerrainSorcererStreet.WestTower:
-                    ActivePlayer.ListPassedCheckpoint.Add(SorcererStreetMap.Checkpoints.West);
-                    break;
-                case TerrainSorcererStreet.SouthTower:
-                    ActivePlayer.ListPassedCheckpoint.Add(SorcererStreetMap.Checkpoints.South);
-                    break;
-                case TerrainSorcererStreet.NorthTower:
-                    ActivePlayer.ListPassedCheckpoint.Add(SorcererStreetMap.Checkpoints.North);
-                    break;
+                ActivePlayer.ListPassedCheckpoint.Add(Checkpoint);
             }
             ActivePlayer.Gold += Map.TowerMagicGain;
             Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic += Map.TowerMagicGain;
             Map.UpdatePlayersRank();
+            SorcererStreetAudio.PlayCheckpoint(Map, ActivePlayer);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -65,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
             }
-            else if (ItemAnimationTime < 5)
+            else if (ItemAnimationTime < 4)
             {
                 ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
             }
@@ -81,6 +72,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 RemoveFromPanelList(this);
 
                 if (MovementRemaining <= 0)
@@ -118,7 +110,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 DrawTowerSymbol(g);
             }
-            else if (ItemAnimationTime < 5)
+            else if (ItemAnimationTime < 4)
             {
                 int IconWidth = (int)(32 * 1.5);
                 int IconHeight = (int)(32 * 1.5);
@@ -134,12 +126,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     case TerrainSorcererStreet.EastTower:
                         g.Draw(Map.sprDirectionEastFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
                         break;
+
                     case TerrainSorcererStreet.WestTower:
                         g.Draw(Map.sprDirectionWestFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
                         break;
+
                     case TerrainSorcererStreet.SouthTower:
                         g.Draw(Map.sprDirectionSouthFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
                         break;
+
                     case TerrainSorcererStreet.NorthTower:
                         g.Draw(Map.sprDirectionNorthFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
                         break;
@@ -170,38 +165,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Color FinalColor = Color.FromNonPremultiplied(255, 255, 255, (int)(Math.Sin(ItemAnimationTime * MathHelper.Pi) * 255));
 
-            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor,
-                0f, new Vector2(Map.sprTowerPopupRing.Width, Map.sprTowerPopupRing.Height), SpriteEffects.None, 0f);
+            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupRing.Width, Map.sprTowerPopupRing.Height), SpriteEffects.None, 0f);
 
-            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor,
-                0f, new Vector2(0, Map.sprTowerPopupRing.Height), SpriteEffects.FlipHorizontally, 0f);
+            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor, 0f, new Vector2(0, Map.sprTowerPopupRing.Height), SpriteEffects.FlipHorizontally, 0f);
 
-            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor,
-                0f, new Vector2(Map.sprTowerPopupRing.Width, 0), SpriteEffects.FlipVertically, 0f);
+            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupRing.Width, 0), SpriteEffects.FlipVertically, 0f);
 
-            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor,
-                0f, new Vector2(0, 0), SpriteEffects.FlipHorizontally | SpriteEffects.FlipVertically, 0f);
+            g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor, 0f, new Vector2(0, 0), SpriteEffects.FlipHorizontally | SpriteEffects.FlipVertically, 0f);
 
-            g.Draw(Map.sprTowerPopupBackground, new Rectangle(PosX, PosY, Size, Size), null, FinalColor,
-                0f, new Vector2(Map.sprTowerPopupBackground.Width / 2, Map.sprTowerPopupBackground.Height / 2), SpriteEffects.None, 0f);
+            g.Draw(Map.sprTowerPopupBackground, new Rectangle(PosX, PosY, Size, Size), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupBackground.Width / 2, Map.sprTowerPopupBackground.Height / 2), SpriteEffects.None, 0f);
 
             switch (Map.TerrainHolder.ListTerrainType[TerrainTypeIndex])
             {
                 case TerrainSorcererStreet.EastTower:
-                    g.Draw(Map.sprTowerPopupEast, new Rectangle(PosX, PosY, Size, Size), null, FinalColor,
-                        0f, new Vector2(Map.sprTowerPopupEast.Width / 2, Map.sprTowerPopupEast.Height / 2), SpriteEffects.None, 0f);
+                    g.Draw(Map.sprTowerPopupEast, new Rectangle(PosX, PosY, Size, Size), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupEast.Width / 2, Map.sprTowerPopupEast.Height / 2), SpriteEffects.None, 0f);
                     break;
+
                 case TerrainSorcererStreet.WestTower:
-                    g.Draw(Map.sprTowerPopupWest, new Rectangle(PosX, PosY, Size, Size), null, FinalColor,
-                        0f, new Vector2(Map.sprTowerPopupWest.Width / 2, Map.sprTowerPopupWest.Height / 2), SpriteEffects.None, 0f);
+                    g.Draw(Map.sprTowerPopupWest, new Rectangle(PosX, PosY, Size, Size), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupWest.Width / 2, Map.sprTowerPopupWest.Height / 2), SpriteEffects.None, 0f);
                     break;
+
                 case TerrainSorcererStreet.SouthTower:
-                    g.Draw(Map.sprTowerPopupSouth, new Rectangle(PosX, PosY, Size, Size), null, FinalColor,
-                        0f, new Vector2(Map.sprTowerPopupSouth.Width / 2, Map.sprTowerPopupSouth.Height / 2), SpriteEffects.None, 0f);
+                    g.Draw(Map.sprTowerPopupSouth, new Rectangle(PosX, PosY, Size, Size), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupSouth.Width / 2, Map.sprTowerPopupSouth.Height / 2), SpriteEffects.None, 0f);
                     break;
+
                 case TerrainSorcererStreet.NorthTower:
-                    g.Draw(Map.sprTowerPopupNorth, new Rectangle(PosX, PosY, Size, Size), null, FinalColor,
-                        0f, new Vector2(Map.sprTowerPopupNorth.Width / 2, Map.sprTowerPopupNorth.Height / 2), SpriteEffects.None, 0f);
+                    g.Draw(Map.sprTowerPopupNorth, new Rectangle(PosX, PosY, Size, Size), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupNorth.Width / 2, Map.sprTowerPopupNorth.Height / 2), SpriteEffects.None, 0f);
                     break;
             }
 

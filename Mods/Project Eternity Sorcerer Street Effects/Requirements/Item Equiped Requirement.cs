@@ -7,9 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetItemEquipedRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetItemEquipedRequirement()
             : this(null)

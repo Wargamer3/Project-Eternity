@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core;
@@ -39,9 +40,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public class Player : OnlinePlayerBase
     {
+
+        public SorcererStreetInventory Inventory;
+        public SorcererStreetPlayerUnlockInventory UnlockInventory;
+
+        public SorcererStreetUnit GamePiece;
+        public int Gold;
+        public int CompletedLaps;
+
+        private readonly PlayerAbilities Abilities;//Base abilities that cannot be modified.
+        private PlayerAbilities EnchantAbilities;//Based on Abilities
+
+        private PlayerAbilities BattleAbilities;//Based on EnchantAbilities
+
+        public Enchant Enchant;
+        public EffectHolder Effects;
+
+        public List<SorcererStreetMap.Checkpoints> ListPassedCheckpoint;
+        public Dictionary<ElementalAffinity, int> DicOwnedSymbols;
+        private readonly Dictionary<Area, Dictionary<ElementalAffinity, int>> OwnedSymbolsByArea;
+
+        public readonly List<Card> ListCardInDeck;
+        public readonly List<Card> ListCardInHand;
+        public readonly List<Card> ListRemainingCardInDeck;
+
+        public readonly List<TerrainSorcererStreet> ListSummonedCreature;
         public class PlayerAbilities
         {
             public bool Backward;
+            public bool ChooseMovementDirection;
             public int DiceValue;
             public int DiceValueMin;
             public int DiceValueMax;
@@ -49,6 +76,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public float ItemCostMultiplier;
             public float SpellCostMultiplier;
             public float CreatureCostMultiplier;
+            public bool WaiveCreatureCostBelowHighestInPlay;
+            public bool LandLevelLock;
 
             public bool ItemLimit;//Cannont use Items
             public bool SpellLimit;//Cannont use Spells
@@ -90,6 +119,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public PlayerAbilities(PlayerAbilities Other)
             {
                 Backward = Other.Backward;
+                ChooseMovementDirection = Other.ChooseMovementDirection;
                 DiceValue = Other.DiceValue;
                 DiceValueMin = Other.DiceValueMin;
                 DiceValueMax = Other.DiceValueMax;
@@ -97,7 +127,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ItemCostMultiplier = Other.ItemCostMultiplier;
                 SpellCostMultiplier = Other.SpellCostMultiplier;
                 CreatureCostMultiplier = Other.CreatureCostMultiplier;
+                WaiveCreatureCostBelowHighestInPlay = Other.WaiveCreatureCostBelowHighestInPlay;
+                LandLevelLock = Other.LandLevelLock;
 
+                ItemLimit = Other.ItemLimit;
+                SpellLimit = Other.SpellLimit;
+                NeutralizeNextSpell = Other.NeutralizeNextSpell;
                 CreatureLimit = Other.CreatureLimit;
                 InvasionLimit = Other.InvasionLimit;
                 CreatureEnchantProtection = Other.CreatureEnchantProtection;
@@ -113,32 +148,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override string SaveFileFolder => "Sorcerer Street/";
 
-        public SorcererStreetInventory Inventory;
-        public SorcererStreetPlayerUnlockInventory UnlockInventory;
-
-        public SorcererStreetUnit GamePiece;
-        public int Gold;
-        public int CompletedLaps;
-
-        private readonly PlayerAbilities Abilities;//Base abilities that cannot be modified.
-        private PlayerAbilities EnchantAbilities;//Based on Abilities
-
-        private PlayerAbilities BattleAbilities;//Based on EnchantAbilities
-
-        public Enchant Enchant;
-        public EffectHolder Effects;
-
-        public List<SorcererStreetMap.Checkpoints> ListPassedCheckpoint;
-        public Dictionary<ElementalAffinity, int> DicOwnedSymbols;
-
-        public readonly List<Card> ListCardInDeck;
-        public readonly List<Card> ListCardInHand;
-        public readonly List<Card> ListRemainingCardInDeck;
-
-        public readonly List<TerrainSorcererStreet> ListSummonedCreature;
-
         public Player()
         {
+            OwnedSymbolsByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             Inventory = new SorcererStreetInventory();
             UnlockInventory = new SorcererStreetPlayerUnlockInventory();
             UnlocksEvaluator = new SorcererStreetUnlockConditionsEvaluator(this);
@@ -159,6 +171,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player(string ID, string Name, bool IsOnline)
             : base(ID, Name, IsOnline)
         {
+            OwnedSymbolsByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             Inventory = new SorcererStreetInventory();
             UnlockInventory = new SorcererStreetPlayerUnlockInventory();
             UnlocksEvaluator = new SorcererStreetUnlockConditionsEvaluator(this);
@@ -179,6 +192,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player(string ID, string Name, string OnlinePlayerType, bool IsOnline, int Team, bool IsPlayerControlled, Color Color, List<Card> ListCardInDeck)
             : base(ID, Name, OnlinePlayerType, IsOnline, Team, IsPlayerControlled, Color)
         {
+            OwnedSymbolsByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             this.ListCardInDeck = ListCardInDeck;
 
             Inventory = new SorcererStreetInventory();
@@ -208,6 +222,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player(string ID, string Name, PlayerTypes OnlinePlayerType, bool IsOnline, int Team, bool IsPlayerControlled, Color Color)
             : base(ID, Name, OnlinePlayerType, IsOnline, Team, IsPlayerControlled, Color)
         {
+            OwnedSymbolsByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             ListCardInDeck = new List<Card>();
             Inventory = new SorcererStreetInventory();
             UnlockInventory = new SorcererStreetPlayerUnlockInventory();
@@ -228,6 +243,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player(Player Clone, SorcererStreetBattleParams Params)
             : base(Clone)
         {
+            OwnedSymbolsByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             if (Clone == null)
             {
                 return;
@@ -249,7 +265,77 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Abilities = new PlayerAbilities();
             Init();
             FillDeck(Params);
-            Refill();
+            Refill(Params);
+        }
+
+        public int GetOwnedSymbols(Area ActiveArea, ElementalAffinity Element)
+        {
+            if (ActiveArea == null)
+            {
+                throw new ArgumentNullException(nameof(ActiveArea));
+            }
+
+            if (OwnedSymbolsByArea.TryGetValue(ActiveArea, out Dictionary<ElementalAffinity, int> Holdings) && Holdings.TryGetValue(Element, out int Count))
+            {
+                return Count;
+            }
+
+            return 0;
+        }
+
+        public void ChangeOwnedSymbols(Area ActiveArea, ElementalAffinity Element, int Change)
+        {
+            if (!SymbolMarket.Elements.Contains(Element))
+            {
+                throw new ArgumentOutOfRangeException(nameof(Element));
+            }
+
+            int Count = checked(GetOwnedSymbols(ActiveArea, Element) + Change);
+            int Total = checked(DicOwnedSymbols[Element] + Change);
+            if (Count < 0 || Total < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(Change));
+            }
+
+            if (!OwnedSymbolsByArea.TryGetValue(ActiveArea, out Dictionary<ElementalAffinity, int> Holdings))
+            {
+                Holdings = new Dictionary<ElementalAffinity, int>();
+                OwnedSymbolsByArea.Add(ActiveArea, Holdings);
+            }
+
+            Holdings[Element] = Count;
+            DicOwnedSymbols[Element] = Total;
+        }
+
+        internal Player CopyForBattle()
+        {
+            Player Copy = new Player
+            {
+                Name = Name,
+                TeamIndex = TeamIndex,
+                IsPlayerControlled = IsPlayerControlled,
+                Gold = Gold,
+                CompletedLaps = CompletedLaps,
+                DicOwnedSymbols = new Dictionary<ElementalAffinity, int>(DicOwnedSymbols)
+            };
+            Copy.GamePiece.SetPosition(GamePiece.Position);
+            if (EnchantAbilities != null)
+            {
+                Copy.EnchantAbilities = new PlayerAbilities(EnchantAbilities);
+            }
+            else
+            {
+                Copy.EnchantAbilities = new PlayerAbilities(Abilities);
+            }
+            if (BattleAbilities != null)
+            {
+                Copy.BattleAbilities = new PlayerAbilities(BattleAbilities);
+            }
+            else
+            {
+                Copy.BattleAbilities = new PlayerAbilities(Abilities);
+            }
+            return Copy;
         }
 
         private void Init()
@@ -276,7 +362,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UnlockInventory.LoadPlayerUnlocks(Name);
         }
 
-        public void LoadOnlineInventory(byte[] Packed, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public void LoadOnlineInventory(byte[] Packed, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             BinaryReader ProfileReader;
             BinaryReader UnlockReader;
@@ -406,20 +493,57 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void Refill()
+        public void Refill(SorcererStreetBattleParams Params)
         {
             ListRemainingCardInDeck.Clear();
-            ListRemainingCardInDeck.AddRange(ListCardInDeck);
+            foreach (Card Card in ListCardInDeck)
+            {
+                ListRemainingCardInDeck.Add(Card.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
+            }
 
             int RemainingCardToShuffleCount = ListRemainingCardInDeck.Count;
-
             while (RemainingCardToShuffleCount-- > 1)
             {
                 int ShuffleIndex = RandomHelper.Next(RemainingCardToShuffleCount + 1);
                 Card ActiveCard = ListRemainingCardInDeck[ShuffleIndex];
-
                 ListRemainingCardInDeck[ShuffleIndex] = ListRemainingCardInDeck[RemainingCardToShuffleCount];
                 ListRemainingCardInDeck[RemainingCardToShuffleCount] = ActiveCard;
+            }
+        }
+
+        public Card DrawCard(SorcererStreetBattleParams Params)
+        {
+            if (ListRemainingCardInDeck.Count == 0)
+            {
+                Refill(Params);
+            }
+
+            if (ListRemainingCardInDeck.Count == 0)
+            {
+                throw new InvalidOperationException("Cannot draw cards from an empty book.");
+            }
+
+            Card DrawnCard = ListRemainingCardInDeck[0];
+            ListRemainingCardInDeck.RemoveAt(0);
+            ListCardInHand.Add(DrawnCard);
+            return DrawnCard;
+        }
+
+        public void DrawCards(SorcererStreetBattleParams Params, int Count)
+        {
+            if (Count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(Count));
+            }
+
+            if (Count > ListRemainingCardInDeck.Count && ListCardInDeck.Count == 0)
+            {
+                throw new InvalidOperationException("Cannot draw cards from an empty book.");
+            }
+
+            for (int I = 0; I < Count; I++)
+            {
+                DrawCard(Params);
             }
         }
 
@@ -451,28 +575,101 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Abilities;
         }
 
-        public int GetFinalCardCost(Card SelectedCard)
+        public int GetFinalCardCost(Card SelectedCard, SorcererStreetMap Map = null, SorcererStreetBattleContext Battle = null)
         {
             int TotalCost = SelectedCard.MagicCost;
-
             switch (SelectedCard.CardType)
             {
                 case CreatureCardType:
+                    if (Map != null && GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).WaiveCreatureCostBelowHighestInPlay
+                        && Map.ListSummonedCreature.Any(Terrain => Terrain.DefendingCreature != null && Terrain.DefendingCreature.MagicCost > SelectedCard.MagicCost))
+                    {
+                        return 0;
+                    }
+
                     TotalCost = (int)(TotalCost * GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CreatureCostMultiplier);
                     break;
+
                 case SpellCard.SpellCardType:
                     TotalCost = (int)(TotalCost * GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).SpellCostMultiplier);
                     break;
+
                 case ItemCard.ItemCardType:
                     TotalCost = (int)(TotalCost * GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ItemCostMultiplier);
                     break;
             }
 
+            if (ReadBoardGlobals(Map, Battle).IncreaseRareCardCosts)
+            {
+                if (SelectedCard.Rarity == Card.CardRarities.Strange)
+                {
+                    TotalCost = checked(TotalCost * 3 / 2);
+                }
+                else if (SelectedCard.Rarity == Card.CardRarities.Rare || SelectedCard.Rarity == Card.CardRarities.Extra)
+                {
+                    TotalCost = checked(TotalCost * 2);
+                }
+            }
+
             return TotalCost;
         }
 
-        public bool CanUseCard(Card SelectedCard)
+        private static GlobalCreatureAbilities ReadBoardGlobals(SorcererStreetMap Map, SorcererStreetBattleContext Battle)
         {
+            if (Battle != null)
+            {
+                return Battle.GetGlobalAbilities();
+            }
+            if (Map != null)
+            {
+                return Map.GetGlobalCreatureAbilities();
+            }
+            return new GlobalCreatureAbilities();
+        }
+
+        public CreatureCard GetCreatureInHand(int HandIndex)
+        {
+            if (ListCardInHand[HandIndex] is CreatureCard Creature)
+            {
+                return Creature;
+            }
+            return null;
+        }
+
+        internal bool CanEquipBattleItem(CreatureCard Creature, Card Item, SorcererStreetMap Map)
+        {
+            return !Item.IsEquipmentRestricted(Creature) && CanUseCard(Item, Map);
+        }
+
+        internal bool CanEquipBattleItem(CreatureCard Creature, Card Item, SorcererStreetBattleContext Battle)
+        {
+            return CanEquipBattleItem(Creature, Item, Battle, out _);
+        }
+
+        internal bool CanEquipBattleItem(CreatureCard Creature, Card Item, SorcererStreetBattleContext Battle, out bool InsufficientGold)
+        {
+            InsufficientGold = false;
+            if (Item.IsEquipmentRestricted(Creature))
+            {
+                return false;
+            }
+            return CanUseCard(Item, null, Battle, out InsufficientGold);
+        }
+
+        public bool CanUseCard(Card SelectedCard, SorcererStreetMap Map = null, SorcererStreetBattleContext Battle = null)
+        {
+            return CanUseCard(SelectedCard, Map, Battle, out _, out _);
+        }
+
+        internal bool CanUseCard(Card SelectedCard, SorcererStreetMap Map, SorcererStreetBattleContext Battle, out bool InsufficientGold)
+        {
+            return CanUseCard(SelectedCard, Map, Battle, out _, out InsufficientGold);
+        }
+
+        internal bool CanUseCard(Card SelectedCard, SorcererStreetMap Map, SorcererStreetBattleContext Battle, out SpellCard HandSpell, out bool InsufficientGold)
+        {
+            HandSpell = null;
+            InsufficientGold = false;
             switch (SelectedCard.CardType)
             {
                 case CreatureCardType:
@@ -487,6 +684,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         return false;
                     }
+                    if (SelectedCard is SpellCard Spell)
+                    {
+                        HandSpell = Spell;
+                        if (ListCardInHand.Count - 1 < Spell.DiscardCost || Map != null && !Spell.CanActivateOnMap(Map, this))
+                        {
+                            return false;
+                        }
+                    }
                     break;
 
                 case ItemCard.ItemCardType:
@@ -497,7 +702,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
             }
 
-            return Gold >= GetFinalCardCost(SelectedCard);
+            InsufficientGold = IsCardSelectionBlockedByInsufficientGold(SelectedCard, Map, Battle);
+            return !InsufficientGold;
+        }
+
+        private bool IsCardSelectionBlockedByInsufficientGold(Card SelectedCard, SorcererStreetMap Map, SorcererStreetBattleContext Battle)
+        {
+            return Gold < GetFinalCardCost(SelectedCard, Map, Battle);
         }
 
         public override List<MissionInfo> GetUnlockedMissions()

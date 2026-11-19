@@ -22,8 +22,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
         private string RoomID;
         private GameScreen NewScreen;
 
-        public SendRoomIDScriptClient(BattleMapOnlineClient OnlineGameClient, CommunicationClient OnlineCommunicationClient, GameScreen ScreenOwner,
-            string RoomName, string RoomType, string RoomSubtype, byte MinNumberOfPlayer, byte MaxNumberOfPlayer)
+        public SendRoomIDScriptClient(BattleMapOnlineClient OnlineGameClient, CommunicationClient OnlineCommunicationClient, GameScreen ScreenOwner, string RoomName, string RoomType,
+            string RoomSubtype, byte MinNumberOfPlayer, byte MaxNumberOfPlayer)
             : base(ScriptName)
         {
             this.OnlineGameClient = OnlineGameClient;

@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
+using System.Globalization;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.Core.Operators;
 
@@ -11,32 +12,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string Name = "Sorcerer Street Change Toll";
 
         private SignOperators _SignOperator;
-        private string _Value;
+        private string _TollModifier;
 
         public ChangeTollEffect()
             : base(Name, false)
         {
             _SignOperator = SignOperators.PlusEqual;
-            _Value = string.Empty;
+            _TollModifier = string.Empty;
         }
 
         public ChangeTollEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
             _SignOperator = SignOperators.PlusEqual;
-            _Value = string.Empty;
+            _TollModifier = string.Empty;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _SignOperator = (SignOperators)BR.ReadByte();
-            _Value = BR.ReadString();
+            _TollModifier = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_SignOperator);
-            BW.Write(_Value);
+            BW.Write(_TollModifier);
         }
 
         public override bool CanActivate()
@@ -46,11 +47,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            string EvaluationResult = Params.ActiveParser.Evaluate(_Value);
+            decimal Value = decimal.Parse(Params.ActiveParser.Evaluate(_TollModifier), CultureInfo.InvariantCulture);
 
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).TollOverride = int.Parse(EvaluationResult);
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListTollModifier.Add(new ValueModifier(_SignOperator, Value));
 
-            return "ST+" + EvaluationResult;
+            return "Toll " + _SignOperator + " " + Value.ToString(CultureInfo.InvariantCulture);
         }
 
         protected override BaseEffect DoCopy()
@@ -58,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChangeTollEffect NewEffect = new ChangeTollEffect(Params);
 
             NewEffect._SignOperator = _SignOperator;
-            NewEffect._Value = _Value;
+            NewEffect._TollModifier = _TollModifier;
 
             return NewEffect;
         }
@@ -68,7 +69,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChangeTollEffect NewEffect = (ChangeTollEffect)Copy;
 
             _SignOperator = NewEffect._SignOperator;
-            _Value = NewEffect._Value;
+            _TollModifier = NewEffect._TollModifier;
         }
 
         #region Properties
@@ -91,15 +92,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         [CategoryAttribute("Effects"),
         DescriptionAttribute(""),
         DefaultValueAttribute("")]
-        public string Value
+        public string TollModifier
         {
             get
             {
-                return _Value;
+                return _TollModifier;
             }
             set
             {
-                _Value = value;
+                _TollModifier = value;
             }
         }
 

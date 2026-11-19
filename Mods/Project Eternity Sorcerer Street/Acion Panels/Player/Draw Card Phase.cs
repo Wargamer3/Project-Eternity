@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -13,43 +13,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "DrawCard";
 
-        private enum AnimationPhases { IntroAnimation, CardSummary, Outro }
-
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private Card DrawnCard;
+        private int RemainingDraws;
         private AnimationPhases AnimationPhase;
         private float RotationTimer;
         private const float AnimationTime = 2 * MathHelper.TwoPi - MathHelper.PiOver2;
+
+        private enum AnimationPhases { IntroAnimation, CardSummary, Outro }
 
         public ActionPanelDrawCardPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
         }
 
-        public ActionPanelDrawCardPhase(SorcererStreetMap Map, int ActivePlayerIndex)
+        public ActionPanelDrawCardPhase(SorcererStreetMap Map, int ActivePlayerIndex, int RemainingDraws = 0)
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
+            this.RemainingDraws = RemainingDraws;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
         public override void OnSelect()
         {
             AnimationPhase = AnimationPhases.IntroAnimation;
+            if (RemainingDraws == 0)
+            {
+                RemainingDraws = Map.GetGlobalCreatureAbilities().TurnDrawCount;
+            }
 
-            if (ActivePlayer.ListRemainingCardInDeck.Count == 0)
+            bool DeckNeedsRefill = ActivePlayer.ListRemainingCardInDeck.Count == 0;
+            if (DeckNeedsRefill)
             {
                 AddToPanelListAndSelect(new ActionPanelRefillDeckPhase(Map, ActivePlayerIndex));
             }
 
-            int RandomCardIndex = RandomHelper.Next(ActivePlayer.ListRemainingCardInDeck.Count);
-
-            DrawnCard = ActivePlayer.ListRemainingCardInDeck[RandomCardIndex];
-
-            ActivePlayer.ListCardInHand.Add(DrawnCard);
-
-            ActivePlayer.ListRemainingCardInDeck.RemoveAt(RandomCardIndex);
+            DrawnCard = ActivePlayer.DrawCard(Map.SorcererStreetParams);
+            SorcererStreetAudio.PlayDraw(Map, DeckNeedsRefill, DrawnCard != null);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -57,6 +59,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (AnimationPhase == AnimationPhases.IntroAnimation)
             {
                 RotationTimer += 0.1f;
+
+                if (InputHelper.InputConfirmPressed())
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                }
 
                 if (RotationTimer > AnimationTime || InputHelper.InputConfirmPressed())
                 {
@@ -80,6 +87,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     RotationTimer += 0.1f;
                 }
 
+                if (InputHelper.InputConfirmPressed())
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                }
+
                 if (InputHelper.InputConfirmPressed() || RotationTimer >= AnimationTime + 1)
                 {
                     RotationTimer = 0f;
@@ -94,6 +106,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else if (AnimationPhase == AnimationPhases.Outro)
             {
                 RotationTimer += 0.1f;
+
+                if (InputHelper.InputConfirmPressed())
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                }
 
                 if (RotationTimer > AnimationTime || InputHelper.InputConfirmPressed())
                 {
@@ -122,7 +139,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void FinishPhase()
         {
             RemoveFromPanelList(this);
-            AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
+            if (RemainingDraws > 1)
+            {
+                AddToPanelListAndSelect(new ActionPanelDrawCardPhase(Map, ActivePlayerIndex, RemainingDraws - 1));
+            }
+            else
+            {
+                AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
+            }
         }
 
         protected override void OnCancelPanel()
@@ -134,6 +158,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AnimationPhase = AnimationPhases.IntroAnimation;
 
             ActivePlayerIndex = BR.ReadInt32();
+            RemainingDraws = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
 
             string DrawnCardType = BR.ReadString();
@@ -172,6 +197,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
+            BW.AppendInt32(RemainingDraws);
 
             BW.AppendString(DrawnCard.CardType);
             BW.AppendString(DrawnCard.Path);
@@ -241,7 +267,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else
             {
                 DrawnCard.DrawCard(g);
-                DrawnCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0);
+                DrawnCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
 
                 int BoxWidth = 400;
                 int BoxHeight = 2 + Map.fntMenuText.LineSpacing + Map.fntMenuText.LineSpacing;

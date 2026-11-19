@@ -1,136 +1,219 @@
-﻿using Microsoft.Xna.Framework;
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
-using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public class ActionPanelCreatureMovement : ActionPanelSorcererStreet
+    public class ActionPanelCreatureMovement : ActionPanelViewMap
     {
         private int ActivePlayerIndex;
         private Player ActivePlayer;
-        private TerrainSorcererStreet ActiveTerrain;
-
-        private Vector3 CursorPosition;
-        private Camera3D Camera;
-        private TerrainSorcererStreet HoverTerrain;
+        private TerrainSorcererStreet SourceTerrain;
+        private CreatureCard SourceCreature;
+        private readonly TerrainSorcererStreet AIDestination;
+        private double AITimer;
+        private bool Confirmed;
 
         public ActionPanelCreatureMovement(SorcererStreetMap Map)
-            : base("Creature Movement", Map, false)
+            : base("Creature Movement", Map, true)
         {
         }
 
-        public ActionPanelCreatureMovement(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain)
-            : base("Creature Movement", Map, false)
+        public ActionPanelCreatureMovement(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain, TerrainSorcererStreet AIDestination = null)
+            : this(Map)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            this.ActiveTerrain = ActiveTerrain;
+            SourceTerrain = ActiveTerrain;
+            SourceCreature = ActiveTerrain.DefendingCreature;
+            this.AIDestination = AIDestination;
         }
 
         public override void OnSelect()
         {
+            if (GameScreen.GraphicsDevice != null)
+            {
+                base.OnSelect();
+            }
+        }
+
+        public bool Confirm(TerrainSorcererStreet Destination)
+        {
+            if (Confirmed || SourceTerrain.DefendingCreature != SourceCreature)
+            {
+                return false;
+            }
+
+            foreach (TerrainSorcererStreet LegalDestination in Map.GetTerritoryCreatureDestinations(ActivePlayer, SourceTerrain))
+            {
+                if (LegalDestination == Destination)
+                {
+                    bool Invading = Destination.DefendingCreature != null;
+                    Map.MoveTerritoryCreature(ActivePlayer, SourceTerrain, Destination);
+                    Confirmed = true;
+                    RemoveFromPanelList(this);
+                    Map.Camera3DOverride = null;
+                    if (!Invading)
+                    {
+                        Map.EndPlayerPhase();
+                    }
+                    return true;
+                }
+            }
+            return false;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            Vector3 Target = new Vector3(CursorPosition.X, CursorPosition.Z, CursorPosition.Y);
-            Camera.CameraPosition3D = Vector3.Transform(new Vector3(0, 0, 200), Matrix.CreateRotationY(MathHelper.ToRadians(40))) + Target;
-            Camera.CameraPosition3D = Vector3.Transform(Camera.CameraPosition3D, Matrix.CreateTranslation(0f, 150, 0f));
-            Camera.View = Matrix.CreateLookAt(Camera.CameraPosition3D, Target, Vector3.Up);
-
-            if (ActiveInputManager.InputUpHold() && CursorPosition.Y > 0)
+            if (!ActivePlayer.IsPlayerControlled)
             {
-                CursorPosition.Y -= (float)gameTime.ElapsedGameTime.TotalSeconds * 100f;
-                HoverTerrain = Map.GetTerrain(new Vector3(CursorPosition.X / Map.TileSize.X, CursorPosition.Y / Map.TileSize.Y, CursorPosition.Z));
-            }
-            if (ActiveInputManager.InputDownHold() && CursorPosition.Y + 1 < Map.MapSize.Y * Map.TileSize.Y)
-            {
-                CursorPosition.Y += (float)gameTime.ElapsedGameTime.TotalSeconds * 100f;
-                HoverTerrain = Map.GetTerrain(new Vector3(CursorPosition.X / Map.TileSize.X, CursorPosition.Y / Map.TileSize.Y, CursorPosition.Z));
-            }
-            if (ActiveInputManager.InputLeftHold() && CursorPosition.X > 0)
-            {
-                CursorPosition.X -= (float)gameTime.ElapsedGameTime.TotalSeconds * 100f;
-                HoverTerrain = Map.GetTerrain(new Vector3(CursorPosition.X / Map.TileSize.X, CursorPosition.Y / Map.TileSize.Y, CursorPosition.Z));
-            }
-            if (ActiveInputManager.InputRightHold() && CursorPosition.X + 1 < Map.MapSize.X * Map.TileSize.X)
-            {
-                CursorPosition.X += (float)gameTime.ElapsedGameTime.TotalSeconds * 100f;
-                HoverTerrain = Map.GetTerrain(new Vector3(CursorPosition.X / Map.TileSize.X, CursorPosition.Y / Map.TileSize.Y, CursorPosition.Z));
-            }
-            if (ActiveInputManager.InputConfirmPressed() && HoverTerrain.TerrainTypeIndex != 0
-                && (Map.ListPassedTerrain.Contains(HoverTerrain)))
-            {
-                if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).FreeTravel)
+                if (AIDestination == null || Camera == null)
                 {
+                    if (!Confirm(AIDestination))
+                    {
+                        RemoveFromPanelList(this);
+                    }
+                    return;
                 }
 
+                UpdateCamera();
+                SetTarget();
+                if (!MoveCursorToTerrain(gameTime, AIDestination))
+                {
+                    return;
+                }
+
+                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
+                if (AITimer > 0.6)
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    if (!Confirm(ActiveTerrain))
+                    {
+                        RemoveFromPanelList(this);
+                    }
+                }
+                return;
+            }
+
+            base.DoUpdate(gameTime);
+            if (ActiveInputManager.InputConfirmPressed())
+            {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
+                Confirm(ActiveTerrain);
             }
             else if (ActiveInputManager.InputCancelPressed())
             {
+                SorcererStreetAudio.PlayMenuCancel(Map);
                 RemoveFromPanelList(this);
                 Map.Camera3DOverride = null;
             }
         }
 
-        protected override void OnCancelPanel()
+        public static long GetSpellMoveValue(SorcererStreetMap Map, SpellActivationContext SpellContext, int SpellCost)
         {
+            int OwnerIndex = Map.ListPlayer.IndexOf(SpellContext.Terrain.PlayerOwner);
+            long MoveValue = Convert.ToInt64(Math.Truncate(GetMoveValue(Map, OwnerIndex, SpellContext.Terrain, SpellContext.SecondaryTerrain, SpellContext, SpellCost)));
+            if (SpellContext.Terrain.PlayerOwner.TeamIndex != SpellContext.SpellUser.TeamIndex)
+            {
+                return -MoveValue;
+            }
+            return MoveValue;
+        }
+
+        internal static double GetMoveValue(SorcererStreetMap Map, int OwnerIndex, TerrainSorcererStreet Source, TerrainSorcererStreet Destination, SpellActivationContext SpellContext = null,
+            int SpellCost = 0)
+        {
+            long LandGain = GetLandValueChange(Map, Source, Destination);
+            if (Destination.DefendingCreature == null)
+            {
+                return LandGain;
+            }
+
+            Player Owner = Source.PlayerOwner;
+            Player Defender = Destination.PlayerOwner;
+            CreatureCard Invader = Source.DefendingCreature;
+            BattleForecast Trial = new BattleForecast(Map, Destination, OwnerIndex, Invader, SpellContext, SpellCost);
+            List<Card> ListInvaderItem = Trial.GetItemChoices(Owner, Invader);
+            List<Card> ListDefenderItem = Trial.GetItemChoices(Defender, Destination.DefendingCreature);
+            long CaptureGain = LandGain - GetLandValueChange(Map, Destination, null);
+            long DefeatValue = GetLandValueChange(Map, Source, null) - Invader.MagicCost;
+            BattleForecast.ItemForecast Equipment = Trial.ChooseItem(ListInvaderItem, ListDefenderItem, true);
+            double TotalGain = Convert.ToDouble(Equipment.InvaderLeavesBoard) * DefeatValue + Convert.ToDouble(Equipment.Captures) * CaptureGain;
+            return TotalGain / BattleForecast.ItemSampleCount - Equipment.Cost;
+        }
+
+        private static long GetLandValueChange(SorcererStreetMap Map, TerrainSorcererStreet Source, TerrainSorcererStreet Destination)
+        {
+            int TeamIndex = Source.PlayerOwner.TeamIndex;
+            Area SourceArea = Map.GetTerrainArea(Source);
+            Area DestinationArea = null;
+            int DestinationChain = 1;
+            if (Destination != null)
+            {
+                DestinationArea = Map.GetTerrainArea(Destination);
+            }
+
+            long LandValueChange = -Convert.ToInt64(Source.CalculateValue(Map.GetTerrainChainLevel(Source)));
+            foreach (TerrainSorcererStreet Territory in Map.ListSummonedCreature)
+            {
+                if (Territory == Source || Territory.PlayerOwner.TeamIndex != TeamIndex)
+                {
+                    continue;
+                }
+
+                Area TerritoryArea = Map.GetTerrainArea(Territory);
+                int ChainChange = 0;
+                if (Territory.TerrainTypeIndex == Source.TerrainTypeIndex && (TerritoryArea == null || TerritoryArea == SourceArea))
+                {
+                    ChainChange--;
+                }
+                if (Destination != null && Territory.TerrainTypeIndex == Destination.TerrainTypeIndex)
+                {
+                    if (TerritoryArea == null || TerritoryArea == DestinationArea)
+                    {
+                        ChainChange++;
+                    }
+                    if (DestinationArea == null || DestinationArea == TerritoryArea)
+                    {
+                        DestinationChain++;
+                    }
+                }
+
+                if (ChainChange != 0)
+                {
+                    int OldChain = Map.GetTerrainChainLevel(Territory);
+                    LandValueChange += Territory.CalculateValue(OldChain + ChainChange) - Territory.CalculateValue(OldChain);
+                }
+            }
+
+            if (Destination != null)
+            {
+                LandValueChange += Destination.CalculateValue(DestinationChain);
+            }
+            return LandValueChange;
         }
 
         public override void DoRead(ByteReader BR)
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            SourceTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            SourceCreature = SourceTerrain.DefendingCreature;
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
+            BW.AppendFloat(SourceTerrain.WorldPosition.X);
+            BW.AppendFloat(SourceTerrain.WorldPosition.Y);
+            BW.AppendFloat(SourceTerrain.LayerIndex);
         }
 
         protected override ActionPanel Copy()
         {
             return new ActionPanelCreatureMovement(Map);
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            Vector3 Visible3DPosition = new Vector3(CursorPosition.X, CursorPosition.Z * Map.LayerHeight, CursorPosition.Y);
-            Vector3 Position = new Vector3(Visible3DPosition.X, Visible3DPosition.Y, Visible3DPosition.Z);
-
-            Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Position, Camera.Projection, Camera.View, Matrix.Identity);
-            MenuHelper.DrawFingerIcon(g, new Vector2(Position2D.X - 85, Position2D.Y - 25));
-
-            if (HoverTerrain.TerrainTypeIndex != 0)
-            {
-                ActionPanelPlayerDefault.DrawLandInformationTop(g, Map, HoverTerrain);
-                if (HoverTerrain.DefendingCreature != null)
-                {
-                    HoverTerrain.DefendingCreature.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0);
-
-                    int BoxWidth = (int)(Constants.Width / 2.8);
-                    int BoxHeight = (int)(Constants.Height / 8);
-                    float InfoBoxX = Constants.Width - Constants.Width / 12 - BoxWidth;
-                    float InfoBoxY = Constants.Height / 2 + Constants.Height / 5;
-
-                    GameScreen.DrawBox(g, new Vector2(InfoBoxX, InfoBoxY - 20), BoxWidth, 20, Color.White);
-                    g.DrawString(Map.fntMenuText, "Support", new Vector2(InfoBoxX + 10, InfoBoxY - 20), SorcererStreetMap.TextColor);
-                    GameScreen.DrawBox(g, new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight, Color.White);
-
-                    float CurrentX = InfoBoxX + 10;
-                    float CurrentY = InfoBoxY - 10;
-
-                    CurrentY += 20;
-
-                    g.DrawString(Map.fntMenuText, "Support / Land Effect", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                    CurrentY += 20;
-                    g.DrawString(Map.fntMenuText, "+" + 10, new Vector2(CurrentX + 10, CurrentY), SorcererStreetMap.TextColor);
-                    g.DrawString(Map.fntMenuText, "/", new Vector2(CurrentX + 60, CurrentY), SorcererStreetMap.TextColor);
-                    g.DrawString(Map.fntMenuText, "+" + 10, new Vector2(CurrentX + 85, CurrentY), SorcererStreetMap.TextColor);
-                }
-            }
         }
     }
 }

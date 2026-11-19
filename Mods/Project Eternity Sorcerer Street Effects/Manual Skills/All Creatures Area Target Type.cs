@@ -1,8 +1,9 @@
-﻿using ProjectEternity.Core.Skill;
+using System.Collections.Generic;
+using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetAllCreaturesAreaTargetType : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetAllCreaturesAreaTargetType : SorcererStreetCreatureSpellTarget
     {
         public static string Name = "Sorcerer Street All Creatures Area";
 
@@ -13,18 +14,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetAllCreaturesAreaTargetType(SorcererStreetBattleParams Context)
-            : base(Name, true, Context)
+            : base(Name, false, Context)
         {
         }
 
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
+        protected override List<TerrainSorcererStreet> GetSpellTerritories()
         {
-            return false;
+            return Params.Map.GetOccupiedTerritoriesInPlayerArea(Params.GlobalSpellContext.SpellUser);
         }
 
         public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
         {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelAllCreatureInAreaSpellConfirm(Params.Map, ActiveSkill, Params. GlobalPlayerContext.ActivePlayerIndex));
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelAllCreatureInAreaSpellConfirm(Params.Map, SpellContext, ActiveSkill, Params.Map.ListPlayer.IndexOf(SpellContext.SpellUser)));
         }
 
         public override ManualSkillTarget Copy()

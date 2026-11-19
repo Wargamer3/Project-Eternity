@@ -51,6 +51,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _ActivationChance = CopyRequirement._ActivationChance;
         }
 
+        #region Properties
+
         [CategoryAttribute("Effects"),
         DescriptionAttribute(""),
         DefaultValueAttribute("")]
@@ -65,5 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 _ActivationChance = value;
             }
         }
+
+        #endregion
     }
 }

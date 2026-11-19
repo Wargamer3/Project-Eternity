@@ -6,10 +6,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class Area
     {
         public string Name;
-        public List<TerrainSorcererStreet> ListTerrainInArea = new List<TerrainSorcererStreet>();
+        public List<TerrainSorcererStreet> ListTerrainInArea;
 
         public Area(string Name)
         {
+            ListTerrainInArea = new List<TerrainSorcererStreet>();
             this.Name = Name;
         }
 
@@ -19,9 +20,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (TerrainSorcererStreet ActiveTerrain in ListTerrainInArea)
             {
-                if (ActiveTerrain.GridPosition.X == GridX
-                    && ActiveTerrain.GridPosition.Y == GridY
-                     && ActiveTerrain.LayerIndex == LayerHeight)
+                if (ActiveTerrain.GridPosition.X == GridX && ActiveTerrain.GridPosition.Y == GridY && ActiveTerrain.LayerIndex == LayerHeight)
                 {
                     FoundTerrain = ActiveTerrain;
                     break;

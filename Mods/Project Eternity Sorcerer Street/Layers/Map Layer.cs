@@ -9,7 +9,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class MapLayer : BaseMapLayer
     {
         public List<SubMapLayer> ListSubLayer;
-        public float Depth { get { return _Depth; } set { _Depth = value; } }
         private float _Depth;
 
         public TerrainSorcererStreet[,] ArrayTerrain;//Array of every tile on the map.
@@ -17,6 +16,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool IsVisible;
         private int ToggleTimer;
         private SorcererStreetMap Map;
+        public float Depth
+        {
+            get
+            {
+                return _Depth;
+            }
+
+            set
+            {
+                _Depth = value;
+            }
+        }
 
         public MapLayer(SorcererStreetMap Map, int LayerIndex)
         {
@@ -111,22 +122,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.East);
                             break;
+
                         case TerrainSorcererStreet.WestTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.West);
                             break;
+
                         case TerrainSorcererStreet.SouthTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.South);
                             break;
+
                         case TerrainSorcererStreet.NorthTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.North);
                             break;
 
+                        case TerrainSorcererStreet.Temple:
+                            ArrayTerrain[X, Y] = new TempleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
                         case TerrainSorcererStreet.Shrine:
                             ArrayTerrain[X, Y] = new ShrineTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             break;
+
                         default:
                             ArrayTerrain[X, Y] = new TerrainSorcererStreet(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             break;

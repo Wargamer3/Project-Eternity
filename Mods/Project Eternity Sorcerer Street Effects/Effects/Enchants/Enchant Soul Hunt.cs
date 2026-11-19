@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//User gains (target creature's MHP x5G) magic if target creature is destroyed by a spell or territory ability
-    public sealed class EnchantSoulHuntEffect : SorcererStreetEffect
+    public sealed class EnchantSoulHuntEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Soul Hunt";
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,13 +31,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Territory.PlayerOwner);
+            ExpectedCreatureState.SpellUserGoldEstimate += Math.Min(ExpectedCreatureState.MaxHP * 5L, HighestAffordableEnemySpellValue);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, 0);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             GainGoldEffect NewGainGoldEffect = new GainGoldEffect(Params);
-            NewGainGoldEffect.Value = "opponent.MHP*5";
+            NewGainGoldEffect.Value = "selfcreature.mhp*5";
+            NewGainGoldEffect.Target = GainGoldEffect.Targets.SourcePlayer;
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetDestroyedOutsideBattleRequirement(), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetDestroyedOutsideBattleRequirement(), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
 
+            Player SpellUser;
+            if (LocalContext.Selection != null)
+            {
+                SpellUser = LocalContext.Selection.SpellUser;
+            }
+            else
+            {
+                SpellUser = Params.Map.ListPlayer[Params.Map.ActivePlayerIndex];
+            }
+            LocalContext.SelfCreature.Creature.Enchant.SourcePlayer = SpellUser;
             return "Soul Hunt";
         }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -29,6 +29,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            int EnchantedCreatures = 0;
+
+            foreach (TerrainSorcererStreet ActiveTerritory in SpellContext.Target.ListSummonedCreature)
+            {
+                if (ActiveTerritory.DefendingCreature.Enchant != null)
+                {
+                    EnchantedCreatures++;
+                }
+            }
+
+            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, SpellContext.Target);
+            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, HighestAffordableEnemySpellValue * EnchantedCreatures);
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+
             return true;
         }
 

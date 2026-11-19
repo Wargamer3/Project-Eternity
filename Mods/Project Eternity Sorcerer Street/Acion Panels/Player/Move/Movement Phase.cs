@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -19,6 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private int Movement;
         private bool Backward;
+        private float TravelDirection;
         private float RotationValue;
         private TerrainSorcererStreet NextTerrain;
         private ActionPanelChooseDirection DirectionPicker;
@@ -39,58 +39,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, (int)ActivePlayer.GamePiece.Position.Z, ActivePlayer.GamePiece.Direction == DirectionNone);
+            TravelDirection = ActivePlayer.GamePiece.Direction;
+            if (Backward && TravelDirection != DirectionNone)
+            {
+                TravelDirection = (TravelDirection + 180) % 360;
+                SorcererStreetAudio.PlayRouteChanged(Map);
+            }
+            PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, TravelDirection == DirectionNone);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
             RotationValue += (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-            if (DirectionPicker != null && DirectionPicker.ChosenTerrain != null)
-            {
-                if (Backward)
-                {
-                    Map.MovementAnimation.DicMovingMapUnitByNextPosition.Clear();
-                    Map.MovementAnimation.DicMovingMapUnitByPosition.Clear();
-                    PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, (int)ActivePlayer.GamePiece.Position.Z, true);
-                    DirectionPicker = null;
-                    return;
-                }
-                NextTerrain = DirectionPicker.ChosenTerrain;
-                MoveToNextTerrain();
-                DirectionPicker = null;
-            }
-
-            if (Map.MovementAnimation.Count == 0)
-            {
-                if (Movement <= 1)
-                {
-                    RemoveFromPanelList(this);
-                }
-
-                PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, (int)ActivePlayer.GamePiece.Position.Z, true);
-            }
+            ContinueMovement();
         }
 
         public override void UpdatePassive(GameTime gameTime)
         {
             RotationValue += (float)gameTime.ElapsedGameTime.TotalSeconds;
+            ContinueMovement();
+        }
 
+        private void ContinueMovement()
+        {
             if (DirectionPicker != null && DirectionPicker.ChosenTerrain != null)
             {
                 NextTerrain = DirectionPicker.ChosenTerrain;
-                MoveToNextTerrain();
                 DirectionPicker = null;
+                TravelDirection = ActivePlayer.GamePiece.Direction;
+                MoveToNextTerrain();
             }
-
-            if (Map.MovementAnimation.Count == 0)
+            else if (DirectionPicker == null && Map.MovementAnimation.Count == 0)
             {
-                if (Movement <= 1)
-                {
-                    RemoveFromPanelList(this);
-                }
-
-                PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, (int)ActivePlayer.GamePiece.Position.Z, true);
+                PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, true);
             }
         }
 
@@ -103,6 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             ActivePlayer.GamePiece.Direction = BR.ReadFloat();
+            TravelDirection = ActivePlayer.GamePiece.Direction;
             ActivePlayer.GamePiece.SetPosition(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
             NextTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
             Movement = BR.ReadInt32();
@@ -112,6 +95,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ByteReader BR = new ByteReader(ArrayUpdateData);
             ActivePlayer.GamePiece.Direction = BR.ReadFloat();
+            TravelDirection = ActivePlayer.GamePiece.Direction;
             ActivePlayer.GamePiece.SetPosition(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
             NextTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
             Movement = BR.ReadInt32();
@@ -180,28 +164,44 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void MoveToNextTerrain()
         {
+            ActivePlayer.GamePiece.Direction = TravelDirection;
+            if (Backward && TravelDirection != DirectionNone)
+            {
+                ActivePlayer.GamePiece.Direction = (TravelDirection + 180) % 360;
+            }
+
             Vector3 FinalPosition = NextTerrain.WorldPosition;
             FinalPosition = Map.GetFinalPosition(FinalPosition);
-
             Map.MovementAnimation.Add(ActivePlayer.GamePiece, ActivePlayer.GamePiece.Position, FinalPosition);
-
             ActivePlayer.GamePiece.SetPosition(FinalPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
-
             if (NextTerrain.PlayerOwner == ActivePlayer)
             {
                 Map.ListPassedTerrain.Add(NextTerrain);
                 Map.ListHighlightedTerrain.Add(NextTerrain);
             }
 
-            if (NextTerrain.DefendingCreature != null
-                && NextTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ForceStop)
+            if (EnchantHelper.ActivateCreatureWalkedOver(Map, NextTerrain, ActivePlayer))
             {
                 Movement = 0;
             }
 
-            --Movement;
-            NextTerrain.OnReached(Map, ActivePlayerIndex, Movement);
+            if (HasForcedStop(NextTerrain))
+            {
+                Movement = 0;
+                if (NextTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ForceStopOnce)
+                {
+                    NextTerrain.DefendingCreature.Enchant = null;
+                    NextTerrain.DefendingCreature.ClearAbilities();
+                }
+            }
 
+            --Movement;
+            if (Movement > 0 && GetNextTerrains(Map, ActivePlayer.GamePiece.Position, TravelDirection, false).Count == 0)
+            {
+                Movement = 0;
+            }
+
+            NextTerrain.OnReached(Map, ActivePlayerIndex, Movement);
             if (Movement <= 0 && ListActionMenuChoice.HasMainPanel)
             {
                 RemoveFromPanelList(this);
@@ -213,7 +213,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void PrepareToMoveToNextTerrain(Vector3 PlayerPosition, int LayerIndex, bool AllowDirectionChange)
+        private void PrepareToMoveToNextTerrain(Vector3 PlayerPosition, bool AllowDirectionChange)
         {
             if (Movement <= 0)
             {
@@ -222,50 +222,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            Dictionary<float, TerrainSorcererStreet> DicNextTerrain = GetNextTerrains(Map, PlayerPosition, ActivePlayer.GamePiece.Direction, Backward);
+            Dictionary<float, TerrainSorcererStreet> DicNextTerrain = GetNextTerrains(Map, PlayerPosition, TravelDirection, false);
 
-            if (DicNextTerrain.Count == 1)
+            if (DicNextTerrain.Count == 0)
             {
-                KeyValuePair<float, TerrainSorcererStreet> NextTerrainHolder = DicNextTerrain.First();
-                ActivePlayer.GamePiece.Direction = NextTerrainHolder.Key;
-                if (Backward)
-                {
-                    ActivePlayer.GamePiece.Direction = (ActivePlayer.GamePiece.Direction + 180) % 360;
-                }
-                NextTerrain = NextTerrainHolder.Value;
-                MoveToNextTerrain();
+                RemoveFromPanelList(this);
+                Map.GetTerrain(PlayerPosition).OnReached(Map, ActivePlayerIndex, 0);
+                return;
             }
-            else if (!AllowDirectionChange)
-            {
-                if (DicNextTerrain.ContainsKey(ActivePlayer.GamePiece.Direction))
-                {
-                    NextTerrain = DicNextTerrain[ActivePlayer.GamePiece.Direction];
-                    MoveToNextTerrain();
-                }
-                else
-                {
-                    KeyValuePair<float, TerrainSorcererStreet> NextTerrainHolder = DicNextTerrain.First();
-                    ActivePlayer.GamePiece.Direction = NextTerrainHolder.Key;
-                    NextTerrain = NextTerrainHolder.Value;
-                    MoveToNextTerrain();
-                }
-            }
-            else if (DicNextTerrain.Count > 1)
+
+            if (DicNextTerrain.Count > 1 && AllowDirectionChange)
             {
                 NextTerrain = null;
                 DirectionPicker = new ActionPanelChooseDirection(Map, ActivePlayerIndex, Movement, DicNextTerrain);
                 AddToPanelListAndSelect(DirectionPicker);
+                return;
             }
-            else
+
+            if (!DicNextTerrain.TryGetValue(TravelDirection, out NextTerrain))
             {
-                KeyValuePair<float, TerrainSorcererStreet> NextTerrainHolder = DicNextTerrain.First();
-                ActivePlayer.GamePiece.Direction = NextTerrainHolder.Key;
-                NextTerrain = NextTerrainHolder.Value;
-                MoveToNextTerrain();
+                foreach (KeyValuePair<float, TerrainSorcererStreet> Terrain in DicNextTerrain)
+                {
+                    TravelDirection = Terrain.Key;
+                    NextTerrain = Terrain.Value;
+                    break;
+                }
             }
+
+            MoveToNextTerrain();
         }
 
-        private static Dictionary<float, TerrainSorcererStreet> GetNextTerrains(SorcererStreetMap Map, Vector3 CurrentPosition, float PlayerDirection, bool Backward)
+        internal static bool HasForcedStop(TerrainSorcererStreet Terrain)
+        {
+            return Terrain.DefendingCreature != null && Terrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ForceStop;
+        }
+
+        public static Dictionary<float, TerrainSorcererStreet> GetNextTerrains(SorcererStreetMap Map, Vector3 CurrentPosition, float PlayerDirection, bool Backward)
         {
             if (Backward && PlayerDirection != DirectionNone)
             {
@@ -290,8 +282,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DicNextTerrain.Add(DirectionRight, Map.GetTerrain(new Vector3(CurrentPosition.X + Map.TileSize.X, CurrentPosition.Y, CurrentPosition.Z)));
             }
 
-            float[] TerrainDirections = DicNextTerrain.Keys.ToArray();
-            foreach (float ActiveDirection in TerrainDirections)
+            List<float> ListDirection = new List<float>(DicNextTerrain.Keys);
+            foreach (float ActiveDirection in ListDirection)
             {
                 if (PlayerDirection == DirectionLeft && ActiveDirection == DirectionRight)
                 {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,8 +33,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).AttackLast = true;
-            return "Attack Last";
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).AttackLast = true;
+            return "Attacks Last";
         }
 
         protected override BaseEffect DoCopy()

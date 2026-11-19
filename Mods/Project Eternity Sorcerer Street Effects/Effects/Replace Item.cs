@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,11 +33,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            if (Params.GlobalContext.SelfCreature.Item != null)
+            if (LocalContext.SelfCreature.Item == null || LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ItemProtection)
             {
-                Params.GlobalContext.OpponentCreature.Item = Params.GlobalContext.SelfCreature.Item;
-                Params.GlobalContext.SelfCreature.Item = null;
+                return "Cannot Replace Item";
             }
+
+            Card Item = LocalContext.SelfCreature.Item;
+            LocalContext.OpponentCreature.Item = Item;
+            LocalContext.SelfCreature.Item = null;
+            Params.GlobalContext.QueueItemInteraction(Item, LocalContext.SelfCreature, LocalContext.OpponentCreature);
 
             return "Replace Item";
         }

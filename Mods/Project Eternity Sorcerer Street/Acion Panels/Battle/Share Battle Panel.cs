@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -11,11 +11,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class ActionPanelBattle : ActionPanelSorcererStreet
     {
+
+        private const float ItemCardScale = 0.4f;
+        protected readonly BattleContent BattleAssets;
         public class BattleContent
         {
             public SpriteFont fntBigText;
             public SpriteFont fntMenuText;
-
             public Texture2D sprBarBackground;
             public Texture2D sprBlueBar;
             public Texture2D sprGreenBar;
@@ -23,16 +25,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public Texture2D sprYellowBar;
             public Texture2D sprHP;
             public Texture2D sprST;
-
             public Texture2D sprBattle;
             public Texture2D sprResult;
             public Texture2D sprVS;
 
             public BattleContent(ContentManager Content)
             {
+                // Headless battles use the same phases without presentation resources.
+                if (Content == null)
+                {
+                    return;
+                }
+
                 fntBigText = Content.Load<SpriteFont>("Fonts/Oxanium Bold Bigger");
                 fntMenuText = Content.Load<SpriteFont>("Fonts/Arial30");
-
                 sprBarBackground = Content.Load<Texture2D>("Sorcerer Street/Ressources/Battle/Bar Background");
                 sprBlueBar = Content.Load<Texture2D>("Sorcerer Street/Ressources/Battle/Blue Bar");
                 sprGreenBar = Content.Load<Texture2D>("Sorcerer Street/Ressources/Battle/Green Bar");
@@ -46,19 +52,92 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private const float ItemCardScale = 0.4f;
+        protected int InvaderHPBar
+        {
+            get
+            {
+                return Map.GlobalSorcererStreetBattleContext.InvaderHPBar;
+            }
 
-        protected static int InvaderHPBar;
-        protected static int DefenderHPBar;
-        protected static int InvaderSTBar;
-        protected static int DefenderSTBar;
+            set
+            {
+                Map.GlobalSorcererStreetBattleContext.InvaderHPBar = value;
+            }
+        }
 
-        private BattleContent BattleAssets;
+        protected int DefenderHPBar
+        {
+            get
+            {
+                return Map.GlobalSorcererStreetBattleContext.DefenderHPBar;
+            }
 
-        public ActionPanelBattle(SorcererStreetMap Map, string PanelName)
+            set
+            {
+                Map.GlobalSorcererStreetBattleContext.DefenderHPBar = value;
+            }
+        }
+
+        protected int InvaderSTBar
+        {
+            get
+            {
+                return Map.GlobalSorcererStreetBattleContext.InvaderSTBar;
+            }
+
+            set
+            {
+                Map.GlobalSorcererStreetBattleContext.InvaderSTBar = value;
+            }
+        }
+
+        protected int DefenderSTBar
+        {
+            get
+            {
+                return Map.GlobalSorcererStreetBattleContext.DefenderSTBar;
+            }
+
+            set
+            {
+                Map.GlobalSorcererStreetBattleContext.DefenderSTBar = value;
+            }
+        }
+
+        public ActionPanelBattle(SorcererStreetMap Map, string PanelName, BattleContent BattleAssets = null)
             : base(PanelName, Map, false)
         {
-            BattleAssets = new BattleContent(Map.Content);
+            if (BattleAssets == null)
+            {
+                this.BattleAssets = new BattleContent(Map.Content);
+            }
+            else
+            {
+                this.BattleAssets = BattleAssets;
+            }
+        }
+
+        public static void CreateBattleBackground(SorcererStreetMap Map, TerrainSorcererStreet Terrain)
+        {
+            if (Map.GlobalSorcererStreetBattleContext.Background != null)
+            {
+                return;
+            }
+
+            if (Map.Content == null || GameScreen.GraphicsDevice == null)
+            {
+                return;
+            }
+
+            Map.GlobalSorcererStreetBattleContext.Background = new Rendering.BattleScene(GameScreen.GraphicsDevice, Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
+        }
+
+        public static void DrawBattleBackground(CustomSpriteBatch g, SorcererStreetBattleContext Context)
+        {
+            // The map already rendered this scene before drawing the board. Binding the
+            // target again returns to the backbuffer, and a debug device clears that
+            // discarded buffer to purple. The battle-end fade would then reveal it.
+            Context.Background.Draw(g, Constants.Width, Constants.Height);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -66,104 +145,105 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             HasFinishedUpdatingBars(gameTime, Map.GlobalSorcererStreetBattleContext);
         }
 
-        public static bool HasFinishedUpdatingBars(GameTime gameTime, SorcererStreetBattleContext GlobalSorcererStreetBattleContext)
+        public static bool HasFinishedUpdatingBars(GameTime gameTime, SorcererStreetBattleContext Battle)
         {
-            if (InvaderHPBar > GlobalSorcererStreetBattleContext.InvaderCreature.FinalHP)
+            if (Battle.InvaderHPBar > Battle.InvaderCreature.FinalHP)
             {
-                --InvaderHPBar;
+                --Battle.InvaderHPBar;
                 return false;
             }
-            else if (InvaderSTBar > GlobalSorcererStreetBattleContext.InvaderCreature.FinalST)
+            else if (Battle.InvaderSTBar > Battle.InvaderCreature.FinalST)
             {
-                --InvaderSTBar;
+                --Battle.InvaderSTBar;
                 return false;
             }
-            else if (DefenderHPBar > GlobalSorcererStreetBattleContext.DefenderCreature.FinalHP)
+            else if (Battle.DefenderHPBar > Battle.DefenderCreature.FinalHP)
             {
-                --DefenderHPBar;
+                --Battle.DefenderHPBar;
                 return false;
             }
-            else if (DefenderSTBar > GlobalSorcererStreetBattleContext.DefenderCreature.FinalST)
+            else if (Battle.DefenderSTBar > Battle.DefenderCreature.FinalST)
             {
-                --DefenderSTBar;
+                --Battle.DefenderSTBar;
                 return false;
             }
 
-            if (InvaderHPBar < GlobalSorcererStreetBattleContext.InvaderCreature.FinalHP)
+            if (Battle.InvaderHPBar < Battle.InvaderCreature.FinalHP)
             {
-                ++InvaderHPBar;
+                ++Battle.InvaderHPBar;
                 return false;
             }
-            else if (InvaderSTBar < GlobalSorcererStreetBattleContext.InvaderCreature.FinalST)
+            else if (Battle.InvaderSTBar < Battle.InvaderCreature.FinalST)
             {
-                ++InvaderSTBar;
+                ++Battle.InvaderSTBar;
                 return false;
             }
-            else if (DefenderHPBar < GlobalSorcererStreetBattleContext.DefenderCreature.FinalHP)
+            else if (Battle.DefenderHPBar < Battle.DefenderCreature.FinalHP)
             {
-                ++DefenderHPBar;
+                ++Battle.DefenderHPBar;
                 return false;
             }
-            else if (DefenderSTBar < GlobalSorcererStreetBattleContext.DefenderCreature.FinalST)
+            else if (Battle.DefenderSTBar < Battle.DefenderCreature.FinalST)
             {
-                ++DefenderSTBar;
+                ++Battle.DefenderSTBar;
                 return false;
             }
 
             return true;
         }
 
-        public static void UpdateCards(GameTime gameTime, SorcererStreetBattleContext GlobalSorcererStreetBattleContext)
+        public static void UpdateCards(GameTime gameTime, SorcererStreetBattleContext Battle)
         {
-            if (GlobalSorcererStreetBattleContext.SelfCreature.Animation != null)
+            if (Battle.SelfCreature.Animation != null)
             {
-                GlobalSorcererStreetBattleContext.SelfCreature.Animation.Update(gameTime);
+                Battle.SelfCreature.Animation.Update(gameTime);
             }
-            if (GlobalSorcererStreetBattleContext.OpponentCreature.Animation != null)
+
+            if (Battle.OpponentCreature.Animation != null)
             {
-                GlobalSorcererStreetBattleContext.OpponentCreature.Animation.Update(gameTime);
+                Battle.OpponentCreature.Animation.Update(gameTime);
             }
         }
 
         public static void ReadPlayerInfo(ByteReader BR, SorcererStreetMap Map)
         {
             int InvaderPlayerIndex = BR.ReadInt32();
-
             string CardType = BR.ReadString();
             string CardPath = BR.ReadString();
             CreatureCard Creature = null;
-            foreach (Card ActiveCard in Map.GlobalSorcererStreetBattleContext.SelfCreature.Owner.ListCardInHand)
+            Player InvaderPlayer = Map.ListPlayer[InvaderPlayerIndex];
+            for (int C = 0; C < InvaderPlayer.ListCardInHand.Count; C++)
             {
-                if (ActiveCard.CardType == CardType && ActiveCard.Path == CardPath)
+                Card HandCard = InvaderPlayer.ListCardInHand[C];
+                if (HandCard.CardType == CardType && HandCard.Path == CardPath)
                 {
-                    Creature = (CreatureCard)ActiveCard;
+                    Creature = InvaderPlayer.GetCreatureInHand(C);
                     break;
                 }
             }
 
             TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
-
-            if (Map.GlobalSorcererStreetBattleContext.SelfCreature == null)
+            int InvaderHP = BR.ReadInt32(), InvaderST = BR.ReadInt32();
+            int DefenderHP = BR.ReadInt32(), DefenderST = BR.ReadInt32();
+            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature == null)
             {
-                SorcererStreetBattleContext.BattleCreatureInfo InvaderCreature = new SorcererStreetBattleContext.BattleCreatureInfo();
-                SorcererStreetBattleContext.BattleCreatureInfo DefenderCreature = new SorcererStreetBattleContext.BattleCreatureInfo();
-
+                BattleCreatureInfo InvaderCreature = new BattleCreatureInfo();
+                BattleCreatureInfo DefenderCreature = new BattleCreatureInfo();
                 InvaderCreature.Creature = Creature;
-                InvaderCreature.Owner = Map.ListPlayer[Map.GlobalSorcererStreetBattleContext.SelfCreature.PlayerIndex];
-                DefenderCreature.PlayerIndex = InvaderPlayerIndex;
+                InvaderCreature.Owner = Map.ListPlayer[InvaderPlayerIndex];
+                InvaderCreature.PlayerIndex = InvaderPlayerIndex;
                 DefenderCreature.Creature = ActiveTerrain.DefendingCreature;
                 DefenderCreature.Owner = ActiveTerrain.PlayerOwner;
                 DefenderCreature.PlayerIndex = Map.ListPlayer.IndexOf(ActiveTerrain.PlayerOwner);
-
                 InvaderCreature.OwnerTeam = Map.DicTeam[InvaderCreature.Owner.TeamIndex];
                 DefenderCreature.OwnerTeam = Map.DicTeam[ActiveTerrain.PlayerOwner.TeamIndex];
-
                 Map.GlobalSorcererStreetBattleContext.ActiveTerrain = ActiveTerrain;
-                Map.GlobalSorcererStreetBattleContext.ListBoostCreature = ActionPanelBattleBoostsModifierPhase.GetListBoostCreatures(Map);
-
-                Map.GlobalSorcererStreetBattleContext.ListBattlePanelHolder = Map.ListActionMenuChoice;
-
-                if (!Map.IsServer)
+                Map.GlobalSorcererStreetBattleContext.ListSummonedCreature = Map.ListSummonedCreature;
+                Map.GlobalSorcererStreetBattleContext.DicCreatureCountByElementType = Map.DicCreatureCountByElementType;
+                Map.GlobalSorcererStreetBattleContext.CurrentTurn = Map.GameTurn;
+                Map.GlobalSorcererStreetBattleContext.TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
+                Map.GlobalSorcererStreetBattleContext.ListBoostCreature = BattlePreparationSequence.GetBoostCreatures(Map.ListSummonedCreature);
+                if (!Map.IsServer && Map.Content != null && GameScreen.GraphicsDevice != null)
                 {
                     InvaderCreature.Animation = new SimpleAnimation("Invader", "Invader", InvaderCreature.Creature.sprCard);
                     InvaderCreature.Animation.Position = new Vector2(37, 48);
@@ -171,41 +251,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     DefenderCreature.Animation = new SimpleAnimation("Defender", "Defender", ActiveTerrain.DefendingCreature.sprCard);
                     DefenderCreature.Animation.Position = new Vector2(Constants.Width - 282, 48);
                     DefenderCreature.Animation.Scale = new Vector2(0.6f);
-
-                    Map.GlobalSorcererStreetBattleContext.Background = AnimationBackground.LoadAnimationBackground("Backgrounds 3D/Grass", Map.Content, GameScreen.GraphicsDevice);
                 }
 
-                InvaderCreature.Creature.CurrentHP = BR.ReadInt32();
-                InvaderCreature.Creature.CurrentST = BR.ReadInt32();
-
-                DefenderCreature.Creature.CurrentHP = BR.ReadInt32();
-                DefenderCreature.Creature.CurrentST = BR.ReadInt32();
-
+                CreateBattleBackground(Map, ActiveTerrain);
+                InvaderCreature.Creature.CurrentHP = InvaderHP;
+                InvaderCreature.Creature.CurrentST = InvaderST;
+                DefenderCreature.Creature.CurrentHP = DefenderHP;
+                DefenderCreature.Creature.CurrentST = DefenderST;
                 InvaderCreature.BonusHP = 0;
                 DefenderCreature.BonusHP = 0;
                 InvaderCreature.BonusST = 0;
                 DefenderCreature.BonusST = 0;
-
-                InvaderHPBar = InvaderCreature.FinalHP;
-                InvaderSTBar = InvaderCreature.FinalST;
-                DefenderHPBar = DefenderCreature.FinalHP;
-                DefenderSTBar = DefenderCreature.FinalST;
-
+                Map.GlobalSorcererStreetBattleContext.InvaderHPBar = InvaderCreature.FinalHP;
+                Map.GlobalSorcererStreetBattleContext.InvaderSTBar = InvaderCreature.FinalST;
+                Map.GlobalSorcererStreetBattleContext.DefenderHPBar = DefenderCreature.FinalHP;
+                Map.GlobalSorcererStreetBattleContext.DefenderSTBar = DefenderCreature.FinalST;
                 Map.GlobalSorcererStreetBattleContext.SetBeforeBattle(InvaderCreature, DefenderCreature);
             }
 
+            SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
+            Context.SetCreatures(Context.InvaderCreature, Context.DefenderCreature);
+            Context.InvaderCreature.Creature.CurrentHP = InvaderHP;
+            Context.InvaderCreature.Creature.CurrentST = InvaderST;
+            Context.DefenderCreature.Creature.CurrentHP = DefenderHP;
+            Context.DefenderCreature.Creature.CurrentST = DefenderST;
             string InvaderItemCardType = BR.ReadString();
+            if (!Context.BattleItemsCommitted)
+            {
+                Context.InvaderCreature.Item = null;
+            }
+
             if (!string.IsNullOrEmpty(InvaderItemCardType))
             {
                 string InvaderItemCardPath = BR.ReadString();
-
-                if (Map.GlobalSorcererStreetBattleContext.SelfCreature.Item == null)
+                if (Context.InvaderCreature.Item == null && !Context.BattleItemsCommitted)
                 {
                     foreach (Card ActiveCard in Map.GlobalSorcererStreetBattleContext.SelfCreature.Owner.ListCardInHand)
                     {
                         if (ActiveCard.CardType == InvaderItemCardType && ActiveCard.Path == InvaderItemCardPath)
                         {
-                            Map.GlobalSorcererStreetBattleContext.SelfCreature.Item = (CreatureCard)ActiveCard;
+                            Map.GlobalSorcererStreetBattleContext.SelfCreature.Item = ActiveCard;
                             break;
                         }
                     }
@@ -213,17 +298,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             string DefenderItemCardType = BR.ReadString();
+            if (!Context.BattleItemsCommitted)
+            {
+                Context.DefenderCreature.Item = null;
+            }
+
             if (!string.IsNullOrEmpty(DefenderItemCardType))
             {
                 string DefenderItemCardPath = BR.ReadString();
-
-                if (Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item == null)
+                if (Context.DefenderCreature.Item == null && !Context.BattleItemsCommitted)
                 {
                     foreach (Card ActiveCard in Map.GlobalSorcererStreetBattleContext.OpponentCreature.Owner.ListCardInHand)
                     {
                         if (ActiveCard.CardType == DefenderItemCardType && ActiveCard.Path == DefenderItemCardPath)
                         {
-                            Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item = (CreatureCard)ActiveCard;
+                            Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item = ActiveCard;
                             break;
                         }
                     }
@@ -233,37 +322,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void WritePlayerInfo(ByteWriter BW, SorcererStreetMap Map)
         {
-            BW.AppendInt32(Map.GlobalSorcererStreetBattleContext.SelfCreature.PlayerIndex);
-            BW.AppendString(Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.CardType);
-            BW.AppendString(Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.Path);
-
-            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.GridPosition.X);
-            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.GridPosition.Y);
+            BattleCreatureInfo Invader = Map.GlobalSorcererStreetBattleContext.InvaderCreature;
+            BattleCreatureInfo Defender = Map.GlobalSorcererStreetBattleContext.DefenderCreature;
+            BW.AppendInt32(Invader.PlayerIndex);
+            BW.AppendString(Invader.Creature.CardType);
+            BW.AppendString(Invader.Creature.Path);
+            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.WorldPosition.X);
+            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.WorldPosition.Y);
             BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.LayerIndex);
-
-            BW.AppendInt32(Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.CurrentHP);
-            BW.AppendInt32(Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.CurrentST);
-
-            BW.AppendInt32(Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.CurrentHP);
-            BW.AppendInt32(Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.CurrentST);
-
-            if (Map.GlobalSorcererStreetBattleContext.SelfCreature.Item == null)
+            BW.AppendInt32(Invader.Creature.CurrentHP);
+            BW.AppendInt32(Invader.Creature.CurrentST);
+            BW.AppendInt32(Defender.Creature.CurrentHP);
+            BW.AppendInt32(Defender.Creature.CurrentST);
+            if (Invader.Item == null)
             {
                 BW.AppendString(string.Empty);
             }
             else
             {
-                BW.AppendString(Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.CardType);
-                BW.AppendString(Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.Path);
+                BW.AppendString(Invader.Item.CardType);
+                BW.AppendString(Invader.Item.Path);
             }
-            if (Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item == null)
+
+            if (Defender.Item == null)
             {
                 BW.AppendString(string.Empty);
             }
             else
             {
-                BW.AppendString(Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.CardType);
-                BW.AppendString(Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.Path);
+                BW.AppendString(Defender.Item.CardType);
+                BW.AppendString(Defender.Item.Path);
             }
         }
 
@@ -271,141 +359,177 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             g.GraphicsDevice.Clear(Color.Black);
-
             if (Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation != null)
             {
                 Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation.BeginDraw(g);
             }
+
             if (Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation != null)
             {
                 Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation.BeginDraw(g);
             }
 
+            Map.GlobalSorcererStreetBattleContext.AbilityPlayback.BeginDrawAnimation(g);
             g.End();
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
-            Map.GlobalSorcererStreetBattleContext.Background.Draw(g, Constants.Width, Constants.Height);
-
-            if (Map.GlobalSorcererStreetBattleContext.SelfCreature != null && Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation != null)
+            DrawBattleBackground(g, Map.GlobalSorcererStreetBattleContext);
+            SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
+            if (Context.SelfCreature.Animation != null && Context.OpponentCreature.Animation != null)
             {
-                DrawInvaderBattle(g, BattleAssets, Map.GlobalSorcererStreetBattleContext);
-                DrawDefenderBattle(g, BattleAssets, Map.GlobalSorcererStreetBattleContext);
+                bool DefenderAnimated = Context.DefenderCreature.Animation != null && Context.DefenderCreature.Animation.IsAnimated;
+                bool InvaderAnimated = Context.InvaderCreature.Animation != null && Context.InvaderCreature.Animation.IsAnimated;
+                // The swing is a full-screen picture. Drawing it after the left card hides that card, so the only one left is the one on the right.
+                if (DefenderAnimated && !InvaderAnimated)
+                {
+                    DrawDefenderBattle(g, BattleAssets, Context);
+                    DrawInvaderBattle(g, BattleAssets, Context);
+                }
+                else
+                {
+                    DrawInvaderBattle(g, BattleAssets, Context);
+                    DrawDefenderBattle(g, BattleAssets, Context);
+                }
+            }
+
+            Context.AbilityPlayback.DrawAnimation(g);
+            RedrawCardCoveredByAbility(g, Context);
+            Context.AbilityPlayback.Draw(g, Map.fntMenuText);
+        }
+
+        private static void RedrawCardCoveredByAbility(CustomSpriteBatch g, SorcererStreetBattleContext Context)
+        {
+            BattleCreatureInfo EffectCreature = Context.AbilityPlayback.AnimationCreature;
+            if (EffectCreature == null)
+            {
+                return;
+            }
+
+            if (EffectCreature != Context.InvaderCreature)
+            {
+                DrawStandingBattleCard(g, Context.InvaderCreature);
+            }
+
+            if (EffectCreature != Context.DefenderCreature)
+            {
+                DrawStandingBattleCard(g, Context.DefenderCreature);
             }
         }
 
-        public static void DrawInvaderBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext GlobalSorcererStreetBattleContext)
+        private static void DrawStandingBattleCard(CustomSpriteBatch g, BattleCreatureInfo Creature)
+        {
+            if (Creature.HideBattleCard || Creature.Animation == null || Creature.Animation.IsAnimated)
+            {
+                return;
+            }
+
+            Creature.Animation.Draw(g);
+        }
+
+        public static void DrawInvaderBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
         {
             //Left Card
-            if (GlobalSorcererStreetBattleContext.InvaderCreature.Animation != null)
+            if (!Battle.InvaderCreature.HideBattleCard && Battle.InvaderCreature.Animation != null)
             {
-                GlobalSorcererStreetBattleContext.InvaderCreature.Animation.Draw(g);
+                Battle.InvaderCreature.Animation.Draw(g);
             }
+
             //Item Card
-            if (GlobalSorcererStreetBattleContext.InvaderCreature.Item != null)
+            if (Battle.InvaderCreature.Item != null)
             {
-                Card.DrawCardMiniature(g, GlobalSorcererStreetBattleContext.InvaderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 8, Constants.Height / 16, -ItemCardScale, ItemCardScale, false);
+                Card.DrawCardMiniature(g, Battle.InvaderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 8, Constants.Height / 16, -ItemCardScale, ItemCardScale, false);
             }
 
             float Ratio = Constants.Height / 720f;
-
             //ST Bar
-            float CurrentY = (int)(580 * Ratio);
-            int BarWeight = (int)(304 * Ratio);
-            int BarX = (int)(80 * Ratio);
-
+            float CurrentY = Convert.ToInt32(Math.Truncate((580 * Ratio)));
+            int BarWidth = Convert.ToInt32(Math.Truncate((304 * Ratio)));
+            int BarX = Convert.ToInt32(Math.Truncate((80 * Ratio)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, GlobalSorcererStreetBattleContext.InvaderCreature.FinalST.ToString(),
-                new Vector2((int)(BarX + 40 * Ratio), (int)(CurrentY + 10 * Ratio)), SorcererStreetMap.TextColor);
-
-            g.Draw(BattleAssets.sprST, new Vector2((int)(BarX + 130 * Ratio), (int)(CurrentY + 10 * Ratio)), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.Draw(BattleAssets.sprBlueBar, new Rectangle((int)(BarX + 190 * Ratio), (int)(CurrentY + 12 * Ratio), (int)Math.Min(BarWeight - 10, (BarWeight - 10) * InvaderSTBar / 100f), (int)(20 * Ratio)), null, Color.White);
-
+            g.DrawString(BattleAssets.fntBigText, Battle.InvaderCreature.FinalST.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.Draw(BattleAssets.sprST, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+            g.Draw(BattleAssets.sprBlueBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 190 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.InvaderSTBar / 100f))),
+                Convert.ToInt32(Math.Truncate((20 * Ratio)))), null, Color.White);
             //HP Bar
-            CurrentY += (int)(50 * Ratio);
+            CurrentY += Convert.ToInt32(Math.Truncate((50 * Ratio)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, GlobalSorcererStreetBattleContext.InvaderCreature.FinalHP.ToString(), new Vector2((int)(BarX + 40 * Ratio), (int)(CurrentY + 10 * Ratio)), SorcererStreetMap.TextColor);
-            g.Draw(BattleAssets.sprHP, new Vector2((int)(BarX + 130 * Ratio), (int)(CurrentY + 10 * Ratio)), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.Draw(BattleAssets.sprGreenBar, new Rectangle((int)(BarX + 190 * Ratio), (int)(CurrentY + 12 * Ratio), (int)Math.Min(BarWeight - 10, (BarWeight - 10) * InvaderHPBar / 100f), (int)(20 * Ratio)), Color.White);
+            g.DrawString(BattleAssets.fntBigText, Battle.InvaderCreature.FinalHP.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.Draw(BattleAssets.sprHP, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+            g.Draw(BattleAssets.sprGreenBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 190 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.InvaderHPBar / 100f))),
+                Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
         }
 
-        public static void DrawDefenderBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext GlobalSorcererStreetBattleContext)
+        public static void DrawDefenderBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
         {
             //Right Card
-            if (GlobalSorcererStreetBattleContext.DefenderCreature.Animation != null)
+            if (!Battle.DefenderCreature.HideBattleCard && Battle.DefenderCreature.Animation != null)
             {
-                GlobalSorcererStreetBattleContext.DefenderCreature.Animation.Draw(g);
-            }
-            //Item Card
-            if (GlobalSorcererStreetBattleContext.DefenderCreature.Item != null)
-            {
-                Card.DrawCardMiniature(g, GlobalSorcererStreetBattleContext.DefenderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width - Constants.Width / 8, Constants.Height / 16, - ItemCardScale, ItemCardScale, false);
+                Battle.DefenderCreature.Animation.Draw(g);
             }
 
+            //Item Card
+            if (Battle.DefenderCreature.Item != null)
+            {
+                Card.DrawCardMiniature(g, Battle.DefenderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width - Constants.Width / 8, Constants.Height / 16, -ItemCardScale, ItemCardScale, false);
+            }
 
             float Ratio = Constants.Height / 720f;
-
             //ST Bar
-            float CurrentY = (int)(580 * Ratio);
-            int BarWeight = (int)(304 * Ratio);
-            int BarX = (int)(Constants.Width - BattleAssets.sprBarBackground.Width * Ratio - 80 * Ratio);
-
-            int STBarWidth = (int)Math.Min(BarWeight - 10, (BarWeight - 10) * DefenderSTBar / 100f);
+            float CurrentY = Convert.ToInt32(Math.Truncate((580 * Ratio)));
+            int BarWidth = Convert.ToInt32(Math.Truncate((304 * Ratio)));
+            int BarX = Convert.ToInt32(Math.Truncate((Constants.Width - BattleAssets.sprBarBackground.Width * Ratio - 80 * Ratio)));
+            int STBarWidth = Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.DefenderSTBar / 100f)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, GlobalSorcererStreetBattleContext.DefenderCreature.FinalST.ToString(),
-                new Vector2((int)(BarX + 40 * Ratio), (int)(CurrentY + 10 * Ratio)), SorcererStreetMap.TextColor);
-
-            g.Draw(BattleAssets.sprST, new Vector2((int)(BarX + 130 * Ratio), (int)(CurrentY + 10 * Ratio)), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.Draw(BattleAssets.sprBlueBar, new Rectangle((int)(BarX + 184 * Ratio) + BarWeight - STBarWidth, (int)(CurrentY + 12 * Ratio), STBarWidth, (int)(20 * Ratio)), Color.White);
-
+            g.DrawString(BattleAssets.fntBigText, Battle.DefenderCreature.FinalST.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.Draw(BattleAssets.sprST, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+            g.Draw(BattleAssets.sprBlueBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 184 * Ratio))) + BarWidth - STBarWidth, Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), STBarWidth, Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
             //HP Bar
-            int HPBarWidth = (int)Math.Min(BarWeight - 10, (BarWeight - 10) * DefenderHPBar / 100f);
-            CurrentY += (int)(50 * Ratio);
+            int HPBarWidth = Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.DefenderHPBar / 100f)));
+            CurrentY += Convert.ToInt32(Math.Truncate((50 * Ratio)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, GlobalSorcererStreetBattleContext.DefenderCreature.FinalHP.ToString(), new Vector2((int)(BarX + 40 * Ratio), (int)(CurrentY + 10 * Ratio)), SorcererStreetMap.TextColor);
-            g.Draw(BattleAssets.sprHP, new Vector2((int)(BarX + 130 * Ratio), (int)(CurrentY + 10 * Ratio)), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.Draw(BattleAssets.sprGreenBar, new Rectangle((int)(BarX + 184 * Ratio) + BarWeight - HPBarWidth, (int)(CurrentY + 12 * Ratio), HPBarWidth, (int)(20 * Ratio)), Color.White);
+            g.DrawString(BattleAssets.fntBigText, Battle.DefenderCreature.FinalHP.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.Draw(BattleAssets.sprHP, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+            g.Draw(BattleAssets.sprGreenBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 184 * Ratio))) + BarWidth - HPBarWidth, Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), HPBarWidth, Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
         }
 
-        public static void DisplayVersusText(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext GlobalSorcererStreetBattleContext)
+        public static void DisplayVersusText(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle)
         {
             float Ratio = Constants.Height / 720f;
-            int Y = (int)(165 * Ratio);
+            int Y = Convert.ToInt32(Math.Truncate((165 * Ratio)));
             int BoxX = Constants.Width / 16;
             int BoxWidth = Constants.Width - Constants.Width / 8;
-            g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2((int)(BattleAssets.sprBattle.Width / 2f), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
+            g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
             Y += 23;
             MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5, 1);
-            Y = (int)(190 * Ratio);
-            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-            Y = (int)(225 * Ratio);
+            Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
+            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+            Y = Convert.ToInt32(Math.Truncate((225 * Ratio)));
             g.DrawLine(GameScreen.sprPixel, new Vector2(Constants.Width / 12, Y), new Vector2(Constants.Width - Constants.Width / 12, Y), Color.White);
             g.Draw(BattleAssets.sprVS, new Vector2(Constants.Width / 2, Y + 50 * Ratio), null, Color.White, 0f, new Vector2(BattleAssets.sprVS.Width / 2, BattleAssets.sprVS.Height / 2), 1f, SpriteEffects.None, 0f);
-
-            int IconX = BoxX + (int)(30 * Ratio);
-            Y = (int)(190 * Ratio);
-            foreach (var ActiveIcon in GlobalSorcererStreetBattleContext.InvaderCreature.Creature.GetIcons(CardSymbols.Symbols))
+            int IconX = BoxX + Convert.ToInt32(Math.Truncate((30 * Ratio)));
+            Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
+            foreach (Texture2D ActiveIcon in Battle.InvaderCreature.Creature.GetIcons(CardSymbols.Symbols))
             {
                 g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-
                 IconX += ActiveIcon.Width + 10;
             }
 
-            IconX = BoxX + BoxWidth - (int)(30 * Ratio);
-            foreach (var ActiveIcon in GlobalSorcererStreetBattleContext.DefenderCreature.Creature.GetIcons(CardSymbols.Symbols))
+            IconX = BoxX + BoxWidth - Convert.ToInt32(Math.Truncate((30 * Ratio)));
+            foreach (Texture2D ActiveIcon in Battle.DefenderCreature.Creature.GetIcons(CardSymbols.Symbols))
             {
                 IconX -= ActiveIcon.Width;
                 g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-
                 IconX -= 10;
             }
-            
-            Y = (int)(230 * Ratio);
-            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, GlobalSorcererStreetBattleContext.InvaderCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, GlobalSorcererStreetBattleContext.DefenderCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+
+            Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
+            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.InvaderCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.DefenderCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
         }
+
     }
 }

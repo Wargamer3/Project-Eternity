@@ -1,11 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//MHP+20 to target creature (up to a maximum of 100). / Adds Poison.
-    public sealed class EnchantMutationEffect : SorcererStreetEffect
+    public sealed class EnchantMutationEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Mutation";
 
@@ -18,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,16 +31,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.MaxHP = Math.Min(100, ExpectedCreatureState.MaxHP + 20);
+            ExpectedCreatureState.HP = Math.Min(ExpectedCreatureState.MaxHP, ExpectedCreatureState.HP + 20);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.MaxHP * 3 / 10, 0));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            EnchantPoisonEffect NewPoisonEffect = new EnchantPoisonEffect(Params);
-            ChangeStatsEffect NewChangeStatsEffect = new ChangeStatsEffect(Params);
-            NewChangeStatsEffect.Target = ChangeStatsEffect.Targets.Self;
-            NewChangeStatsEffect.Stat = ChangeStatsEffect.Stats.MaxHP;
-            NewChangeStatsEffect.SignOperator = Core.Operators.SignOperators.PlusEqual;
-            NewChangeStatsEffect.Value = "20";
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateBattleEnchant(Name, new List<BaseEffect>() { NewPoisonEffect, NewChangeStatsEffect }, IconHolder.Icons.sprCreatureMimicry);
-            return null;
+            CreatureCard Target = LocalContext.SelfCreature.Creature;
+            Target.MaxHP = Math.Min(100, Target.MaxHP + 20);
+            Target.CurrentHP = Math.Min(Target.MaxHP, Target.CurrentHP + 20);
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), new PoisonDamageEffect(Params), IconHolder.Icons.sprCreaturePoison);
+            return "Mutation";
         }
 
         protected override BaseEffect DoCopy()

@@ -96,7 +96,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Player ActivePlayer = Owner.ListPlayer[P];
                     if (ActivePlayer.Inventory == null)
+                    {
                         continue;
+                    }
 
                     if (!Owner.DicTeam.ContainsKey(ActivePlayer.TeamIndex))
                     {
@@ -109,20 +111,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     foreach (Vector3 ActiveSpawn in ListPossibleSpawnPoint)
                     {
                         ActivePlayer.GamePiece.SetPosition(Owner.GetFinalPosition(new Vector3(ActiveSpawn.X * Owner.TileSize.X, ActiveSpawn.Y * Owner.TileSize.Y, ActiveSpawn.Z)) + new Vector3(Owner.TileSize.X / 2, Owner.TileSize.Y / 2, 0));
-
                         ++SpawnSquadIndex;
-
                         if (!ActivePlayer.IsPlayerControlled)
                         {
-                            //ActivePlayer.GamePiece.AI = new SorcererStreetAIContainer(new SorcererStreetAIInfo(Owner, ActivePlayer));
-                            //ActivePlayer.GamePiece.AI.Load("Multiplayer/Easy");
+                        //ActivePlayer.GamePiece.AI = new SorcererStreetAIContainer(new SorcererStreetAIInfo(Owner, ActivePlayer));
+                        //ActivePlayer.GamePiece.AI.Load("Multiplayer/Easy");
                         }
 
                         for (int C = 0; C < 4 && ActivePlayer.ListRemainingCardInDeck.Count > 0; ++C)
                         {
                             int RandomCardIndex = RandomHelper.Next(ActivePlayer.ListRemainingCardInDeck.Count);
                             Card DrawnCard = ActivePlayer.ListRemainingCardInDeck[RandomCardIndex];
-
                             ActivePlayer.ListCardInHand.Add(DrawnCard);
                             ActivePlayer.ListRemainingCardInDeck.RemoveAt(RandomCardIndex);
                         }

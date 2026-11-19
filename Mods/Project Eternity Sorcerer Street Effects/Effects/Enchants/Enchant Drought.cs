@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,9 +32,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, -SpellBoardValue.GetLandUpgradeValue(SpellContext.Target));
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            LandLevelLockEffect NewLandLevelLock = new LandLevelLockEffect(Params);
+            PlayerLandLevelLockEffect NewLandLevelLock = new PlayerLandLevelLockEffect(Params);
             NewLandLevelLock.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             NewLandLevelLock.Lifetime[0].LifetimeTypeValue = 3;
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewLandLevelLock, IconHolder.Icons.sprCreatureDrought);

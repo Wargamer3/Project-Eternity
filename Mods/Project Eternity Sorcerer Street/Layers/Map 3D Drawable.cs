@@ -14,7 +14,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class Map3DDrawable : ILayerHolderDrawable
     {
-        protected Point MapSize { get { return Map.MapSize; } }
 
         const float CameraHeight = 700;
         const float CameraDistance = 500;
@@ -24,28 +23,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Effect MapEffect;
         private Effect ColorEffect;
         private BasicEffect PolygonEffect;
-        private Camera3D Camera => Map.Camera3D;
         private Texture2D sprCursor;
         private Tile3D Cursor;
         private List<Tile3D> ListEditorCursorFace;
 
-        private Tile3DHolder EmptyTileBorderHolder;
-        private Dictionary<int, Tile3DHolder> DicTileBorderPerPlayer;
+        private Dictionary<Texture2D, Tile3DHolder> DicTileBorder;
+        private List<Tile3DHolder> ListTileBorderHolder;
         private Dictionary<int, Tile3DHolder> DicTile3DByTileset;
         private Dictionary<int, Dictionary<int, Tile3DHolder>> DicTile3DByLayerByTileset;
-        private Dictionary<int, Tile3DHolder> DicHiddenTile3DByTileset = new Dictionary<int, Tile3DHolder>();
-        private List<DrawableTile> ListIgnoredTerrain = new List<DrawableTile>();
+        private Dictionary<int, Tile3DHolder> DicHiddenTile3DByTileset;
+        private List<DrawableTile> ListIgnoredTerrain;
 
         private Dictionary<Vector4, List<Tile3D>> DicDrawablePointPerColor;
         private List<Tile3D> ListDrawableArrowPerColor;
         private Dictionary<string, Vector3> DicDamageNumberByPosition;
         private List<Texture2D> ListTileset;
 
-        List<Player> ListAlreadyDrawnPlayer = new List<Player>();
-        List<Player> ListNearbyPlayer = new List<Player>();
+        List<Player> ListAlreadyDrawnPlayer;
+        List<Player> ListNearbyPlayer;
+        protected Point MapSize
+        {
+            get
+            {
+                return Map.MapSize;
+            }
+        }
+        private Camera3D Camera => Map.Camera3D;
 
         public Map3DDrawable(SorcererStreetMap Map, LayerHolderSorcererStreet LayerManager, GraphicsDevice g)
         {
+            DicHiddenTile3DByTileset = new Dictionary<int, Tile3DHolder>();
+            ListIgnoredTerrain = new List<DrawableTile>();
+            ListAlreadyDrawnPlayer = new List<Player>();
+            ListNearbyPlayer = new List<Player>();
             this.Map = Map;
             ListTileset = new List<Texture2D>() { Map.sprTileset };
             for (int T = 1; T < Map.ListTileSet.Count; ++T)
@@ -62,7 +72,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!Map.IsServer)
             {
-                MapEffect = Map.Content.Load<Effect>("Shaders/Default Shader 3D Flat");
+                MapEffect = Map.Content.Load<Effect>("Shaders/Default Shader 3D Flat Linear");
                 ColorEffect = Map.Content.Load<Effect>("Shaders/Color Only");
                 ColorEffect.Parameters["t0"].SetValue(GameScreen.sprPixel);
 
@@ -72,9 +82,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 float aspectRatio = g.Viewport.Width / (float)g.Viewport.Height;
 
-                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                        aspectRatio,
-                                                                        1, 10000);
+                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
                 PolygonEffect.Projection = Projection;
 
                 PolygonEffect.World = Matrix.Identity;
@@ -103,8 +111,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicTile3DByTileset = new Dictionary<int, Tile3DHolder>();
             DicHiddenTile3DByTileset = new Dictionary<int, Tile3DHolder>();
             DicTile3DByLayerByTileset = new Dictionary<int, Dictionary<int, Tile3DHolder>>();
-            EmptyTileBorderHolder = new Tile3DHolder(MapEffect, Map.sprTileBorderEmpty);
-            DicTileBorderPerPlayer = new Dictionary<int, Tile3DHolder>();
+            DicTileBorder = new Dictionary<Texture2D, Tile3DHolder>();
+            ListTileBorderHolder = new List<Tile3DHolder>();
 
             for (int L = 0; L < LayerManager.ListLayer.Count; L++)
             {
@@ -129,10 +137,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            EmptyTileBorderHolder.Finish(GameScreen.GraphicsDevice);
-            foreach (KeyValuePair<int, Tile3DHolder> ActiveTileSet in DicTileBorderPerPlayer)
+            foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
             {
-                ActiveTileSet.Value.Finish(GameScreen.GraphicsDevice);
+                BorderHolder.Finish(GameScreen.GraphicsDevice);
             }
         }
 
@@ -229,7 +236,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 Location = new Point(128 * 4, 128);
                                 break;
 
+                            case TerrainSorcererStreet.Temple:
                             case TerrainSorcererStreet.Shrine:
+                            case TerrainSorcererStreet.Fountain:
                                 Location = new Point(128 * 5, 128);
                                 break;
 
@@ -238,15 +247,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 break;
                         }
 
-                        ListNew3DTile = ActiveTerrain3D.CreateTile3D(0, Location,
-                                                X * Map.TileSize.X, Y * Map.TileSize.Y, Z, MinZ,
-                                                Map.TileSize, TextureSize, ListTileset, ZFront, ZBack, ZLeft, ZRight, 0);
+                        ListNew3DTile = ActiveTerrain3D.CreateTile3D(0, Location, X * Map.TileSize.X, Y * Map.TileSize.Y, Z, MinZ, Map.TileSize, TextureSize, ListTileset, ZFront, ZBack, ZLeft, ZRight, 0);
                     }
                     else
                     {
-                        ListNew3DTile = ActiveTerrain3D.CreateTile3D(ActiveTerrain.TilesetIndex, Location,
-                                                X * Map.TileSize.X, Y * Map.TileSize.Y, Z, MinZ,
-                                                Map.TileSize, TextureSize, ListTileset, ZFront, ZBack, ZLeft, ZRight, 0);
+                        ListNew3DTile = ActiveTerrain3D.CreateTile3D(ActiveTerrain.TilesetIndex, Location, X * Map.TileSize.X, Y * Map.TileSize.Y, Z, MinZ, Map.TileSize, TextureSize, ListTileset, ZFront, ZBack, ZLeft, ZRight, 0);
                     }
 
 
@@ -301,37 +306,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             DicTile3DByLayerByTileset[LayerIndex][ActiveTile.TilesetIndex].AddTile(ActiveTile);
                         }
 
-                        Tile3D BorderTile = ActiveTerrain3D.CreateTile3D(0, Point.Zero,
-                            X * Map.TileSize.X, Y * Map.TileSize.Y, Z, Map.CursorPosition.Z * Map.LayerHeight + 0.001f, new Point(Map.TileSize.X, Map.TileSize.Y), new Point(Map.sprTileBorderRed.Width, Map.sprTileBorderRed.Height), new List<Texture2D>() { Map.sprTileBorderRed }, Z, Z, Z, Z, 0)[0];
-
-                        int OwnerIndex = Map.ListPlayer.IndexOf(Owner.ArrayTerrain[X, Y].PlayerOwner);
-
-                        if (OwnerIndex >= 0)
-                        {
-                            if (!DicTileBorderPerPlayer.ContainsKey(OwnerIndex))
-                            {
-                                Color PlayerColor = Map.ListPlayer[OwnerIndex].Color;
-
-                                if (Map.ListPlayer[OwnerIndex].TeamIndex == 0)
-                                {
-                                    DicTileBorderPerPlayer.Add(OwnerIndex, new Tile3DHolder(MapEffect, Map.sprTileBorderRed));
-                                }
-                                else if (Map.ListPlayer[OwnerIndex].TeamIndex == 1)
-                                {
-                                    DicTileBorderPerPlayer.Add(OwnerIndex, new Tile3DHolder(MapEffect, Map.sprTileBorderBlue));
-                                }
-                                else
-                                {
-                                    DicTileBorderPerPlayer.Add(OwnerIndex, new Tile3DHolder(MapEffect, Map.sprTileBorderRed));
-                                }
-                            }
-
-                            DicTileBorderPerPlayer[OwnerIndex].AddTile(BorderTile);
-                        }
-                        else
-                        {
-                            EmptyTileBorderHolder.AddTile(BorderTile);
-                        }
+                        AddLandBorder(Owner.ArrayTerrain[X, Y], X, Y, Z + 0.05f);
                     }
                 }
             }
@@ -344,11 +319,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool ConsiderTerrain(Terrain3D.TerrainStyles TerrainInfo)
         {
-            return TerrainInfo != Terrain3D.TerrainStyles.Invisible
-                && TerrainInfo != Terrain3D.TerrainStyles.SlopeBackToFront
-                && TerrainInfo != Terrain3D.TerrainStyles.SlopeFrontToBack
-                && TerrainInfo != Terrain3D.TerrainStyles.SlopeLeftToRight
-                && TerrainInfo != Terrain3D.TerrainStyles.SlopeRightToLeft;
+            return TerrainInfo != Terrain3D.TerrainStyles.Invisible && TerrainInfo != Terrain3D.TerrainStyles.SlopeBackToFront && TerrainInfo != Terrain3D.TerrainStyles.SlopeFrontToBack
+                && TerrainInfo != Terrain3D.TerrainStyles.SlopeLeftToRight && TerrainInfo != Terrain3D.TerrainStyles.SlopeRightToLeft;
         }
 
         private void Create3DCursor()
@@ -380,6 +352,115 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 X, Y, ZBottom, ZBottom, Map.TileSize, Map.TileSize, new List<Texture2D>() { sprCursor }, ZBottom, ZBottom, ZBottom, ZBottom, 0)[0]);
         }
 
+        private void AddLandBorder(TerrainSorcererStreet Land, int X, int Y, float Height)
+        {
+            Texture2D BorderTexture = GetLandBorderTexture(Land);
+            Tile3DHolder BorderHolder;
+            if (!DicTileBorder.TryGetValue(BorderTexture, out BorderHolder))
+            {
+                BorderHolder = new Tile3DHolder(MapEffect, BorderTexture);
+                DicTileBorder.Add(BorderTexture, BorderHolder);
+                ListTileBorderHolder.Add(BorderHolder);
+            }
+
+            float OuterOffset = 0.3f;
+            float InnerOffet = 1.5f;
+
+            Vector3 TopLeftOuter = new Vector3(X * Map.TileSize.X + OuterOffset, Height, Y * Map.TileSize.Y + OuterOffset);
+            Vector3 TopRightOuter = new Vector3(X * Map.TileSize.X + Map.TileSize.X - OuterOffset, Height, Y * Map.TileSize.Y + OuterOffset);
+            Vector3 BottomLeftOuter = new Vector3(X * Map.TileSize.X + OuterOffset, Height, Y * Map.TileSize.Y + Map.TileSize.Y - OuterOffset);
+            Vector3 BottomRightOuter = new Vector3(X * Map.TileSize.X + Map.TileSize.X - OuterOffset, Height, Y * Map.TileSize.Y + Map.TileSize.Y - OuterOffset);
+
+            Vector3 TopLeftInner = new Vector3(TopLeftOuter.X + InnerOffet * 2, TopLeftOuter.Y, TopLeftOuter.Z + InnerOffet * 2);
+            Vector3 TopRightInner = new Vector3(TopRightOuter.X - InnerOffet * 2, TopRightOuter.Y, TopRightOuter.Z + InnerOffet * 2);
+            Vector3 BottomLeftInner = new Vector3(BottomLeftOuter.X + InnerOffet * 2, BottomLeftOuter.Y, BottomLeftOuter.Z - InnerOffet * 2);
+            Vector3 BottomRightInner = new Vector3(BottomRightOuter.X - InnerOffet * 2, BottomRightOuter.Y, BottomRightOuter.Z - InnerOffet * 2);
+
+            //Up
+            AddBorderQuad(BorderHolder, new Vector3[]
+            {
+                TopLeftOuter, TopRightOuter, TopLeftInner, TopRightInner},
+                new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }
+             );
+
+            //Left
+            AddBorderQuad(BorderHolder, new Vector3[]
+            {
+                BottomLeftOuter, TopLeftOuter, BottomLeftInner, TopLeftInner},
+                new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }
+             );
+
+            //Right
+            AddBorderQuad(BorderHolder, new Vector3[]
+            {
+                TopRightOuter, BottomRightOuter, TopRightInner, BottomRightInner},
+                new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }
+             );
+
+            //Down
+            AddBorderQuad(BorderHolder, new Vector3[]
+            {
+                BottomRightOuter, BottomLeftOuter, BottomRightInner, BottomLeftInner},
+                new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }
+             );
+        }
+
+        private static void AddBorderQuad(Tile3DHolder Holder, Vector3[] ArrayVertex, Vector2[] ArrayUV)
+        {
+            Vector3 Normal = new Vector3(0f, 1f, 0f);
+            VertexPositionNormalTexture[] ArrayFinalVertex = new VertexPositionNormalTexture[4];
+            ArrayFinalVertex[0] = new VertexPositionNormalTexture(ArrayVertex[0], Normal, ArrayUV[0]);
+            ArrayFinalVertex[1] = new VertexPositionNormalTexture(ArrayVertex[1], Normal, ArrayUV[1]);
+            ArrayFinalVertex[2] = new VertexPositionNormalTexture(ArrayVertex[2], Normal, ArrayUV[2]);
+            ArrayFinalVertex[3] = new VertexPositionNormalTexture(ArrayVertex[3], Normal, ArrayUV[3]);
+
+            short[] ArrayIndex = new short[6];
+            ArrayIndex[0] = 0;
+            ArrayIndex[1] = 1;
+            ArrayIndex[2] = 3;
+            ArrayIndex[3] = 0;
+            ArrayIndex[4] = 3;
+            ArrayIndex[5] = 2;
+            Holder.AddTile(new Tile3D(0, ArrayFinalVertex, ArrayIndex));
+        }
+
+        private Texture2D GetLandBorderTexture(TerrainSorcererStreet Land)
+        {
+            if (Land.PlayerOwner == null)
+            {
+                return Map.sprTileBorderDefault;
+            }
+
+            int Level = Land.LandLevel;
+            if (Level < 1)
+            {
+                Level = 1;
+            }
+            if (Level > 5)
+            {
+                Level = 5;
+            }
+
+            Texture2D[] ArrayBorder = Map.ArrayTileBorderRed;
+
+            Color OwnerColor = Land.PlayerOwner.Color;
+
+            if (OwnerColor == Color.Blue)
+            {
+                ArrayBorder = Map.ArrayTileBorderBlue;
+            }
+            else if (OwnerColor == Color.Lime)
+            {
+                ArrayBorder = Map.ArrayTileBorderGreen;
+            }
+            else if (OwnerColor == Color.Yellow)
+            {
+                ArrayBorder = Map.ArrayTileBorderYellow;
+            }
+
+            return ArrayBorder[Level - 1];
+        }
+
         public void SetCamera(Camera3D Camera)
         {
         }
@@ -393,14 +474,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 float Z = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTerrain[X, Y].WorldPosition.Z + 0.3f;
                 DrawableTile ActiveTerrain = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTile[X, Y];
                 Terrain3D ActiveTerrain3D = ActiveTerrain.Terrain3DInfo;
-                Cursor = ActiveTerrain3D.CreateTile3D(0, Point.Zero,
-                    X, Y, Z, Map.CursorPosition.Z + 0.3f, Map.TileSize, Map.TileSize, new List<Texture2D>() { sprCursor }, Z, Z, Z, Z, 0)[0];
+                Cursor = ActiveTerrain3D.CreateTile3D(0, Point.Zero, X, Y, Z, Map.CursorPosition.Z + 0.3f, Map.TileSize, Map.TileSize, new List<Texture2D>() { sprCursor }, Z, Z, Z, Z, 0)[0];
             }
 
             if (!Map.IsAPlatform && !Map.IsServer)
             {
                 Vector3 ActivePlayerPosition = Map.CursorPosition;
-
                 if (Map.ActivePlatform != null)
                 {
                     ActivePlayerPosition = ((SorcererStreetMap)Map.ActivePlatform.Map).ListPlayer[Map.ActivePlayerIndex].GamePiece.Position;
@@ -418,7 +497,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 SetTarget(new Vector3(ActivePlayerPosition.X, ActivePlayerPosition.Z, ActivePlayerPosition.Y));
-
                 Camera.Update(gameTime);
             }
 
@@ -432,11 +510,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (Player ActivePlayer in Map.ListPlayer)
             {
-                //If it's dead, don't draw it unless it's an event unit.
-                if (ActivePlayer.Inventory == null || ActivePlayer.GamePiece.Unit3DModel == null)
+                if (ActivePlayer.Inventory == null || ActivePlayer.GamePiece == null)
+                {
                     continue;
+                }
 
-                ActivePlayer.GamePiece.Unit3DModel.Update(gameTime);
+                ActivePlayer.GamePiece.EnsureGltf();
+                if (ActivePlayer.GamePiece.UnitGltfModel != null)
+                {
+                    ActivePlayer.GamePiece.UnitGltfModel.Update(gameTime);
+                }
+                else if (ActivePlayer.GamePiece.Unit3DModel != null)
+                {
+                    ActivePlayer.GamePiece.Unit3DModel.Update(gameTime);
+                }
+            }
+
+            foreach (TerrainSorcererStreet ActiveTerrain in Map.ListSummonedCreature)
+            {
+                bool ControlledBySpell = Map.ListActionMenuChoice.HasMainPanel && Map.ListActionMenuChoice.Last()is ActionPanelSpellPresentation SpellPanel
+                    && SpellPanel.ControlsAnimation(ActiveTerrain.DefendingCreature);
+                ActiveTerrain.DefendingCreature.GamePiece.UpdateArrival(gameTime);
+                ActiveTerrain.DefendingCreature.GamePiece.EnsureGltf();
+                if (!ControlledBySpell && ActiveTerrain.DefendingCreature.GamePiece.UnitGltfModel != null)
+                {
+                    ActiveTerrain.DefendingCreature.GamePiece.UnitGltfModel.Update(gameTime);
+                }
             }
         }
 
@@ -570,9 +669,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Map.ActivePlatform !=null)
             {
-                Visible3DPosition = new Vector3(Map.ActivePlatform.Map.CursorTerrain.WorldPosition.X * Map.ActivePlatform.Map.TileSize.X,
-                    Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Z * Map.LayerHeight,
-                    Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Y * Map.ActivePlatform.Map.TileSize.Y);
+                Visible3DPosition = new Vector3(Map.ActivePlatform.Map.CursorTerrain.WorldPosition.X * Map.ActivePlatform.Map.TileSize.X, Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Z * Map.LayerHeight, Map.ActivePlatform.Map.CursorTerrain.WorldPosition.Y * Map.ActivePlatform.Map.TileSize.Y);
             }
 
             Vector3 Position2D = GameScreen.GraphicsDevice.Viewport.Project(Visible3DPosition, PolygonEffect.Projection, PolygonEffect.View, Matrix.Identity);
@@ -743,8 +840,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Terrain UpperTerrain = ActiveLayer.ArrayTerrain[PosX, PosY];
                         DrawableTile UpperTile = ActiveLayer.ArrayTile[PosX, PosY];
 
-                        if (UpperTerrain.TerrainTypeIndex > 0 || UpperTile.Terrain3DInfo.TerrainStyle != Terrain3D.TerrainStyles.Invisible
-                            && !ListIgnoredTerrain.Contains(UpperTile))
+                        if (UpperTerrain.TerrainTypeIndex > 0 || UpperTile.Terrain3DInfo.TerrainStyle != Terrain3D.TerrainStyles.Invisible && !ListIgnoredTerrain.Contains(UpperTile))
                         {
                             ListIgnoredTerrain.Add(UpperTile);
                             FloodFill(new Vector3(UpperTerrain.GridPosition.X, UpperTerrain.GridPosition.Y, UpperTerrain.LayerIndex), UpperTerrain.TerrainTypeIndex);
@@ -829,7 +925,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private List<Player> FindPlayersOnGrid(Vector3 WorldPosition)
+        private static List<Player> FindPlayersOnGrid(SorcererStreetMap Map, Vector3 WorldPosition)
         {
             Vector3 GridPosition = Map.ConvertToGridPosition(WorldPosition);
             int GridX = (int)GridPosition.X;
@@ -851,6 +947,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return ListPlayerFound;
+        }
+
+        internal static Matrix GetCreatureWorld(SorcererStreetMap Map, CreatureCard Creature, float Scale = 0.2f)
+        {
+            Vector3 Position = Creature.GamePiece.Position;
+            if (FindPlayersOnGrid(Map, Position).Count > 0)
+            {
+                Position.X += Map.TileSize.X / 2;
+                Position.Y += Map.TileSize.Y / 2;
+                Scale *= 0.5f;
+            }
+            return Matrix.CreateScale(Scale) * Matrix.CreateTranslation(Position.X, Position.Z, Position.Y);
         }
 
         public void BeginDraw(CustomSpriteBatch g)
@@ -910,6 +1018,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DrawPERAttacks(g, View);
 
             DrawEnchants(g, View);
+            Map.DrawRelocationLandChanges(g.GraphicsDevice, View, PolygonEffect.Projection);
+
+            if (Map.ListActionMenuChoice.HasMainPanel && Map.ListActionMenuChoice.Last() is ActionPanelSpellPresentation SpellPresentation)
+            {
+                SpellPresentation.DrawEffect(View, PolygonEffect.Projection);
+            }
 
             foreach (KeyValuePair<int, Tile3DHolder> ActiveTileSet in DicHiddenTile3DByTileset)
             {
@@ -995,15 +1109,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DrawItems(g, View, Map.LayerManager.ListLayer[Map.ShowLayerIndex], false);
             }
 
-            EmptyTileBorderHolder.Effect3D.Parameters["WorldViewProj"].SetValue(WorldViewProjection);
-            EmptyTileBorderHolder.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
-            EmptyTileBorderHolder.Draw(g.GraphicsDevice);
-
-            foreach (Tile3DHolder ActivePlayerBorder in DicTileBorderPerPlayer.Values)
+            foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
             {
-                ActivePlayerBorder.Effect3D.Parameters["WorldViewProj"].SetValue(WorldViewProjection);
-                ActivePlayerBorder.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
-                ActivePlayerBorder.Draw(g.GraphicsDevice);
+                BorderHolder.Effect3D.Parameters["WorldViewProj"].SetValue(WorldViewProjection);
+                BorderHolder.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
+                BorderHolder.Draw(g.GraphicsDevice);
             }
 
             g.GraphicsDevice.DepthStencilState = DepthStencilState.None;
@@ -1060,10 +1170,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Owner.ListAttackPickup[P].Attack3D.SetViewMatrix(View);
                 float TerrainZ = Owner.ArrayTerrain[(int)Owner.ListAttackPickup[P].Position.X, (int)Owner.ListAttackPickup[P].Position.Y].WorldPosition.Z;
 
-                Owner.ListAttackPickup[P].Attack3D.SetPosition(
-                    (Owner.ListAttackPickup[P].Position.X + 0.5f) * Map.TileSize.X,
-                    TerrainZ * Map.LayerHeight,
-                    (Owner.ListAttackPickup[P].Position.Y + 0.5f) * Map.TileSize.Y);
+                Owner.ListAttackPickup[P].Attack3D.SetPosition((Owner.ListAttackPickup[P].Position.X + 0.5f) * Map.TileSize.X, TerrainZ * Map.LayerHeight, (Owner.ListAttackPickup[P].Position.Y + 0.5f) * Map.TileSize.Y);
             }
 
             for (int P = 0; P < Owner.ListAttackPickup.Count; ++P)
@@ -1076,10 +1183,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Owner.ListHoldableItem[I].Item3D.SetViewMatrix(View);
                 float TerrainZ = Owner.ArrayTerrain[(int)Owner.ListHoldableItem[I].Position.X, (int)Owner.ListHoldableItem[I].Position.Y].WorldPosition.Z;
 
-                Owner.ListHoldableItem[I].Item3D.SetPosition(
-                    (Owner.ListHoldableItem[I].Position.X + 0.5f) * Map.TileSize.X,
-                    TerrainZ * Map.LayerHeight,
-                    (Owner.ListHoldableItem[I].Position.Y + 0.5f) * Map.TileSize.Y);
+                Owner.ListHoldableItem[I].Item3D.SetPosition((Owner.ListHoldableItem[I].Position.X + 0.5f) * Map.TileSize.X, TerrainZ * Map.LayerHeight, (Owner.ListHoldableItem[I].Position.Y + 0.5f) * Map.TileSize.Y);
             }
 
             for (int I = 0; I < Owner.ListHoldableItem.Count; ++I)
@@ -1094,24 +1198,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float ScaleMin = 0.7f;
             float OffsetMax = 0.75f;
             ListAlreadyDrawnPlayer.Clear();
-
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 Player ActivePlayer = Map.ListPlayer[P];
                 //If it's dead, don't draw it unless it's an event unit.
                 if (ActivePlayer.GamePiece == null)
+                {
                     continue;
+                }
 
                 if (ListAlreadyDrawnPlayer.Contains(ActivePlayer))
+                {
                     continue;
+                }
 
                 ListAlreadyDrawnPlayer.Add(ActivePlayer);
                 FindNearbyPlayers(ActivePlayer);
-
                 DrawPlayer(g, View, ActivePlayer, Vector3.Zero, 1f);
-
                 Vector3 CurrentPosition = ActivePlayer.GamePiece.Position;
-
                 if (Map.MovementAnimation.Contains(ActivePlayer.GamePiece))
                 {
                     CurrentPosition = Map.MovementAnimation.GetPosition(ActivePlayer.GamePiece);
@@ -1125,18 +1229,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     float DistanceX = NearbyPlayer.GamePiece.X - CurrentPosition.X;
                     float DistanceY = NearbyPlayer.GamePiece.Y - CurrentPosition.Y;
                     float DistanceFromPlayer = (float)DistanceX * DistanceX + DistanceY * DistanceY;
-
                     float Ratio = DistanceFromPlayer / DistanceFromPlayerMax;
                     float ScaleRatio = (1 - ScaleMin) * Ratio;
-
                     Scale = ScaleMin + ScaleRatio;
-
                     float OffsetX = NearbyPlayerIndex % 2;
                     float OffsetY = NearbyPlayerIndex / 2;
                     Vector3 Offset = new Vector3(OffsetX * Map.TileSize.X * OffsetMax - (Map.TileSize.X / 2) * OffsetMax, OffsetY * Map.TileSize.Y * OffsetMax - (Map.TileSize.Y / 2) * OffsetMax, 0);
-
                     DrawPlayer(g, View, NearbyPlayer, Offset, Scale);
-
                     ++NearbyPlayerIndex;
                 }
             }
@@ -1147,110 +1246,56 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (Map.MovementAnimation.Contains(ActivePlayer.GamePiece))
             {
                 Vector3 CurrentPosition = Map.MovementAnimation.GetPosition(ActivePlayer.GamePiece);
-
                 if (ActivePlayer.GamePiece.ItemHeld != null)
                 {
                     ActivePlayer.GamePiece.ItemHeld.Item3D.SetViewMatrix(View);
-
-                    ActivePlayer.GamePiece.ItemHeld.Item3D.SetPosition(
-                        CurrentPosition.X * Map.TileSize.X,
-                        (CurrentPosition.Z + 1f) * Map.LayerHeight,
-                        (CurrentPosition.Y - 0.5f) * Map.TileSize.Y);
-
+                    ActivePlayer.GamePiece.ItemHeld.Item3D.SetPosition(CurrentPosition.X * Map.TileSize.X, (CurrentPosition.Z + 1f) * Map.LayerHeight, (CurrentPosition.Y - 0.5f) * Map.TileSize.Y);
                     ActivePlayer.GamePiece.ItemHeld.Item3D.Draw(GameScreen.GraphicsDevice);
                 }
 
-                if (ActivePlayer.GamePiece.Unit3DModel == null)
+                if (ActivePlayer.GamePiece.UnitGltfModel != null || ActivePlayer.GamePiece.Unit3DModel != null)
                 {
-                    ActivePlayer.GamePiece.Unit3DSprite.SetViewMatrix(View);
-
-                    ActivePlayer.GamePiece.Unit3DSprite.SetPosition(
-                        CurrentPosition.X,
-                        CurrentPosition.Z + 0.5f * Map.LayerHeight,
-                        CurrentPosition.Y);
-
-                    ActivePlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Greyscale"].SetValue(true);
-
-                    ActivePlayer.GamePiece.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
+                    DrawPlayerBody(g, View, ActivePlayer, CurrentPosition, 1f, true);
                 }
                 else
                 {
-                    ActivePlayer.GamePiece.Unit3DModel.ModelToDraw.PlayAnimation("Walking");
-                    Matrix RotationMatrix = Matrix.Identity;
-                    if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionRight)
-                    {
-                        RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(90));
-                    }
-                    else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionUp)
-                    {
-                        RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(180));
-                    }
-                    else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionLeft)
-                    {
-                        RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(270));
-                    }
-
-                    //ActivePlayer.GamePiece.Unit3DModel.SetLightDirection(new Vector3(0.8f, -0.9f, -0.8f));
-                    ActivePlayer.GamePiece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, Matrix.CreateScale(0.2f) * RotationMatrix
-                        * Matrix.CreateTranslation(CurrentPosition.X, CurrentPosition.Z, CurrentPosition.Y));
+                    ActivePlayer.GamePiece.Unit3DSprite.SetViewMatrix(View);
+                    ActivePlayer.GamePiece.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 0.5f * Map.LayerHeight, CurrentPosition.Y);
+                    ActivePlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Greyscale"].SetValue(true);
+                    ActivePlayer.GamePiece.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
                 }
             }
             else
             {
                 Color UnitColor;
                 if (Constants.UnitRepresentationState == Constants.UnitRepresentationStates.Colored)
+                {
                     UnitColor = ActivePlayer.Color;
+                }
                 else
+                {
                     UnitColor = Color.White;
+                }
 
                 Vector3 CurrentPosition = ActivePlayer.GamePiece.Position + Offset;
-
                 if (ActivePlayer.GamePiece.ItemHeld != null)
                 {
                     ActivePlayer.GamePiece.ItemHeld.Item3D.SetViewMatrix(View);
-
-                    ActivePlayer.GamePiece.ItemHeld.Item3D.SetPosition(
-                        CurrentPosition.X,
-                        CurrentPosition.Z + 1f * Map.LayerHeight,
-                        CurrentPosition.Y - 0.5f * Map.TileSize.Y);
-
+                    ActivePlayer.GamePiece.ItemHeld.Item3D.SetPosition(CurrentPosition.X, CurrentPosition.Z + 1f * Map.LayerHeight, CurrentPosition.Y - 0.5f * Map.TileSize.Y);
                     ActivePlayer.GamePiece.ItemHeld.Item3D.Draw(GameScreen.GraphicsDevice);
                 }
 
-                if (ActivePlayer.GamePiece.Unit3DModel == null)
+                if (ActivePlayer.GamePiece.UnitGltfModel != null || ActivePlayer.GamePiece.Unit3DModel != null)
                 {
-                    ActivePlayer.GamePiece.Unit3DSprite.SetViewMatrix(View);
-
-                    ActivePlayer.GamePiece.Unit3DSprite.SetPosition(
-                        CurrentPosition.X,
-                        CurrentPosition.Z + 0.5f * Map.LayerHeight,
-                        CurrentPosition.Y);
-
-                    ActivePlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Greyscale"].SetValue(false);
-                    ActivePlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Scale"].SetValue(Scale);
-
-                    ActivePlayer.GamePiece.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
+                    DrawPlayerBody(g, View, ActivePlayer, CurrentPosition, Scale, false);
                 }
                 else
                 {
-                    ActivePlayer.GamePiece.Unit3DModel.ModelToDraw.PlayAnimation("Idle");
-                    Matrix RotationMatrix = Matrix.Identity;
-                    if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionRight)
-                    {
-                        RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(90));
-                    }
-                    else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionUp)
-                    {
-                        RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(180));
-                    }
-                    else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionLeft)
-                    {
-                        RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(270));
-                    }
-
-                    //ActivePlayer.GamePiece.SetLightDirection(new Vector3(0.8f, -0.9f, -0.8f));
-                    ActivePlayer.GamePiece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, Matrix.CreateScale(0.2f * Scale) * RotationMatrix
-                        * Matrix.CreateTranslation(CurrentPosition.X, CurrentPosition.Z, CurrentPosition.Y));
+                    ActivePlayer.GamePiece.Unit3DSprite.SetViewMatrix(View);
+                    ActivePlayer.GamePiece.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 0.5f * Map.LayerHeight, CurrentPosition.Y);
+                    ActivePlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Greyscale"].SetValue(false);
+                    ActivePlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Scale"].SetValue(Scale);
+                    ActivePlayer.GamePiece.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
                 }
             }
         }
@@ -1258,16 +1303,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void FindNearbyPlayers(Player ActivePlayer)
         {
             ListNearbyPlayer.Clear();
-
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 Player OtherPlayer = Map.ListPlayer[P];
                 //If it's dead, don't draw it unless it's an event unit.
                 if (OtherPlayer.GamePiece == null || OtherPlayer == ActivePlayer)
+                {
                     continue;
+                }
 
-                if (Math.Abs(ActivePlayer.GamePiece.Position.X - OtherPlayer.GamePiece.X) < Map.TileSize.X
-                    && Math.Abs(ActivePlayer.GamePiece.Position.Y - OtherPlayer.GamePiece.Y) < Map.TileSize.Y
+                if (Math.Abs(ActivePlayer.GamePiece.Position.X - OtherPlayer.GamePiece.X) < Map.TileSize.X && Math.Abs(ActivePlayer.GamePiece.Position.Y - OtherPlayer.GamePiece.Y) < Map.TileSize.Y
                     && Math.Abs(ActivePlayer.GamePiece.Position.Z - OtherPlayer.GamePiece.Z) < Map.LayerHeight)
                 {
                     ListNearbyPlayer.Add(OtherPlayer);
@@ -1275,29 +1320,54 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private void DrawPlayerBody(CustomSpriteBatch g, Matrix View, Player ActivePlayer, Vector3 Position, float Scale, bool Walking)
+        {
+            Matrix RotationMatrix = Matrix.Identity;
+            if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionRight)
+            {
+                RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(90));
+            }
+            else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionUp)
+            {
+                RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(180));
+            }
+            else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionLeft)
+            {
+                RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(270));
+            }
+
+            Matrix Place = Matrix.CreateScale(0.2f * Scale) * RotationMatrix * Matrix.CreateTranslation(Position.X, Position.Z, Position.Y);
+            ActivePlayer.GamePiece.EnsureGltf();
+            if (ActivePlayer.GamePiece.UnitGltfModel != null)
+            {
+                ActivePlayer.GamePiece.UnitGltfModel.PlayAnimation(Walking ? 1 : 0);
+                SorcererStreetGltf.Draw(ActivePlayer.GamePiece.UnitGltfModel, View, PolygonEffect.Projection, SorcererStreetGltf.Board(Place));
+            }
+            else
+            {
+                ActivePlayer.GamePiece.Unit3DModel.ModelToDraw.PlayAnimation(Walking ? "Walking" : "Idle");
+                ActivePlayer.GamePiece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, Place);
+            }
+        }
+
         private void DrawCreatures(CustomSpriteBatch g, Matrix View)
         {
             foreach (TerrainSorcererStreet DefendingTerrain in Map.ListSummonedCreature)
             {
-                Vector3 CurrentPosition = DefendingTerrain.DefendingCreature.GamePiece.Position;
-                float Scale = 0.2f;
-
-                List<Player> ListPlayerOnTerrain = FindPlayersOnGrid(DefendingTerrain.DefendingCreature.GamePiece.Position);
-                if (ListPlayerOnTerrain.Count > 0)
+                Vector3 SpellScale = Map.ListActionMenuChoice.HasMainPanel && Map.ListActionMenuChoice.Last()is ActionPanelSpellPresentation SpellPanel ? SpellPanel.GetCreatureScale(
+                    DefendingTerrain.DefendingCreature) : Vector3.One;
+                SorcererStreetUnit Piece = DefendingTerrain.DefendingCreature.GamePiece;
+                Matrix World = Matrix.CreateScale(Piece.ArrivalScale * SpellScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature);
+                Piece.EnsureGltf();
+                if (DefendingTerrain.DefendingCreature.GamePiece.UnitGltfModel != null)
                 {
-                    CurrentPosition.X += Map.TileSize.X / 2;
-                    CurrentPosition.Y += Map.TileSize.Y / 2;
-                    Scale = 0.1f;
+                    SorcererStreetGltf.Draw(DefendingTerrain.DefendingCreature.GamePiece.UnitGltfModel, View, PolygonEffect.Projection, SorcererStreetGltf.Board(World));
                 }
-
-                Matrix RotationMatrix = Matrix.Identity;
-
-                //DefendingTerrain.DefendingCreature.GamePiece.Unit3DModel.SetLightDirection(new Vector3(-0.1f, 0.5f, 0.9f));
-                DefendingTerrain.DefendingCreature.GamePiece.Unit3DModel.DisableLights();
-
-                DefendingTerrain.DefendingCreature.GamePiece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, Matrix.CreateScale(Scale) * RotationMatrix
-                    * Matrix.CreateTranslation(CurrentPosition.X, CurrentPosition.Z, CurrentPosition.Y));
-
+                else
+                {
+                    DefendingTerrain.DefendingCreature.GamePiece.Unit3DModel.DisableLights();
+                    DefendingTerrain.DefendingCreature.GamePiece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, World);
+                }
             }
 
             g.End();
@@ -1309,9 +1379,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Vector3 CurrentPosition = DefendingTerrain.DefendingCreature.GamePiece.Position;
                 TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(CurrentPosition);
                 CurrentPosition = ActiveTerrain.WorldPosition;
-
                 Vector3 Visible3DPosition = new Vector3(CurrentPosition.X + 0.7f * Map.TileSize.X, DefendingTerrain.DefendingCreature.GamePiece.Z + 1, CurrentPosition.Y + 0.7f * Map.TileSize.Y);
-
                 Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Visible3DPosition, PolygonEffect.Projection, View, Matrix.Identity);
                 g.DrawString(Map.fntNonDemoDamage, ActiveTerrain.CurrentToll.ToString(), new Vector2(Position2D.X, Position2D.Y), Color.White);
             }
@@ -1357,25 +1425,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Player ActivePlayer = Map.ListPlayer[P];
                 //If it's dead, don't draw it unless it's an event unit.
                 if (ActivePlayer.GamePiece == null)
+                {
                     continue;
+                }
 
                 Vector3 CurrentPosition = ActivePlayer.GamePiece.Position;
-
                 if (Map.MovementAnimation.Contains(ActivePlayer.GamePiece))
                 {
                     CurrentPosition = Map.MovementAnimation.GetPosition(ActivePlayer.GamePiece);
-
                 }
 
                 if (ActivePlayer.Enchant != null && ActivePlayer.Enchant.sprIcon != null)
                 {
                     ActivePlayer.Enchant.Unit3DSprite.SetViewMatrix(View);
-
-                    ActivePlayer.Enchant.Unit3DSprite.SetPosition(
-                        CurrentPosition.X,
-                        CurrentPosition.Z + 1.5f * Map.LayerHeight,
-                        CurrentPosition.Y);
-
+                    ActivePlayer.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 1.5f * Map.LayerHeight, CurrentPosition.Y);
                     ActivePlayer.Enchant.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
                 }
             }
@@ -1383,26 +1446,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (TerrainSorcererStreet DefendingTerrain in Map.ListSummonedCreature)
             {
                 Vector3 CurrentPosition = DefendingTerrain.DefendingCreature.GamePiece.Position;
-
                 if (DefendingTerrain.DefendingCreature.Enchant != null && DefendingTerrain.DefendingCreature.Enchant.sprIcon != null)
                 {
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetViewMatrix(View);
-
-
-                    List<Player> ListPlayerOnTerrain = FindPlayersOnGrid(DefendingTerrain.DefendingCreature.GamePiece.Position);
+                    List<Player> ListPlayerOnTerrain = FindPlayersOnGrid(Map, DefendingTerrain.DefendingCreature.GamePiece.Position);
                     if (ListPlayerOnTerrain.Count > 0)
                     {
-                        DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(
-                            CurrentPosition.X + Map.TileSize.X / 2,
-                            CurrentPosition.Z + 1f * Map.LayerHeight,
-                            CurrentPosition.Y + Map.TileSize.Y / 2);
+                        DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X + Map.TileSize.X / 2, CurrentPosition.Z + 1f * Map.LayerHeight, CurrentPosition.Y + Map.TileSize.Y / 2);
                     }
                     else
                     {
-                        DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(
-                            CurrentPosition.X,
-                            CurrentPosition.Z + 1.5f * Map.LayerHeight,
-                            CurrentPosition.Y);
+                        DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 1.5f * Map.LayerHeight, CurrentPosition.Y);
                     }
 
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.Draw(GameScreen.GraphicsDevice);

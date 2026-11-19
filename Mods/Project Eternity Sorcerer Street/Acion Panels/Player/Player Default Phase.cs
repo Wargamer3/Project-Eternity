@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
@@ -28,16 +28,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void OnSelect()
         {
             //Reset the cursor.
-            if (GameScreen.FMODSystem != null && GameScreen.FMODSystem.sndActiveBGMName != Map.sndBattleThemePath && !string.IsNullOrEmpty(Map.sndBattleThemePath))
-            {
-                Map.sndBattleTheme.Stop();
-                Map.sndBattleTheme.SetLoop(true);
-                Map.sndBattleTheme.PlayAsBGM();
-                GameScreen.FMODSystem.sndActiveBGMName = Map.sndBattleThemePath;
-            }
+            SorcererStreetAudio.PlayBoardMusic(Map);
 
             Map.Camera3DOverride = null;
             Map.GameRule.OnTurnEnd(Map.ActivePlayerIndex);
+            if (!Map.Alive)
+            {
+                return;
+            }
 
             do
             {
@@ -61,32 +59,64 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UpdatePERAttacks(Map, Map.ActivePlayerIndex);
                 UpdateSquadMovement(Map, Map.ActivePlayerIndex);
 
-                foreach (Player ActivePlayer in Map.ListPlayer)
-                {
-                    if (ActivePlayer.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
-                    {
-                        continue;
-                    }
-
-                    EnchantHelper.UpdateLifetime(ActivePlayer, SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex);
-                    EnchantHelper.UpdateCreaturesLifetime(Map.ListSummonedCreature, SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex);
-
-                    ActivePlayer.ClearAbilities();
-                    EnchantHelper.ActivateOnPlayer(Map.GlobalSorcererStreetBattleContext, ActivePlayer, null, null);
-                    EnchantHelper.ActivateOnCreatures(Map, Map.GlobalSorcererStreetBattleContext, Map.ListSummonedCreature);
-                }
+                UpdateTurnEnchants(Map);
             }
             while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0);
 
             Map.ListPassedTerrain.Clear();
             Map.ListHighlightedTerrain.Clear();
             DeleteBattleInformation();
+            SorcererStreetAudio.PlayTurnStart(Map);
+        }
+
+        public static void UpdateTurnEnchants(SorcererStreetMap Map)
+        {
+            SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
+            SorcererStreetBattleContext PreviousContext = new SorcererStreetBattleContext(Context);
+            int PreviousPlayerIndex = Map.GlobalPlayerContext.ActivePlayerIndex;
+            Player PreviousPlayer = Map.GlobalPlayerContext.ActivePlayer;
+            try
+            {
+                string TurnLifetime = SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex;
+                EnchantHelper.UpdateCreaturesLifetime(Map.ListSummonedCreature, TurnLifetime);
+                foreach (Player Player in Map.ListPlayer)
+                {
+                    if (Player.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
+                    {
+                        continue;
+                    }
+
+                    EnchantHelper.UpdateLifetime(Player, TurnLifetime);
+                    Player.ClearAbilities();
+                    EnchantHelper.ReapplyPlayerEnchant(Map, Player);
+                }
+
+                EnchantHelper.ActivateOnCreatures(Map, Context, Map.ListSummonedCreature);
+                Player TurnPlayer = Map.ListPlayer[Map.ActivePlayerIndex];
+                if (TurnPlayer.Enchant == null)
+                {
+                    return;
+                }
+
+                Context.InitializeForMapEffects(Map, null, Map.ActivePlayerIndex, null, null, Map.ActivePlayerIndex);
+                Map.GlobalPlayerContext.SetPlayer(Map.ActivePlayerIndex, TurnPlayer);
+                foreach (BaseSkillActivation Activation in TurnPlayer.Enchant.Skill.GetAvailableActivation("Sorcerer Street On Turn Start"))
+                {
+                    Activation.Activate(TurnPlayer.Enchant.Skill.Name);
+                }
+            }
+            finally
+            {
+                Context.RestoreActivation(PreviousContext);
+                Map.GlobalPlayerContext.SetPlayer(PreviousPlayerIndex, PreviousPlayer);
+            }
         }
 
         public static void OnNewTurn(SorcererStreetMap Map)
         {
             Map.ActivePlayerIndex = 0;
             Map.GameTurn++;
+            Map.SpeakNewRound = true;
 
             Map.UpdateMapEvent(SorcererStreetMap.EventTypeTurn, 0);
 
@@ -194,6 +224,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 ConfirmStartOfTurn();
             }
         }
@@ -233,33 +264,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             int BoxHeight = 200;
-
             int BoxPostion = 100;
             for (int P = 0; P < Map.ListPlayer.Count; ++P)
             {
                 if (Map.ListPlayer[P].Inventory == null)
+                {
                     continue;
+                }
 
                 DrawPlayerInformation(g, Map, Map.ListPlayer[P], 160, BoxPostion);
                 BoxPostion += BoxHeight;
             }
 
             int BoxWidth = 400;
-
             //Draw Player Name's turn
             System.Collections.Generic.List<string> ListLine = TextHelper.FitToWidth(Map.fntMenuText, Map.ListPlayer[Map.ActivePlayerIndex].Name + "'s turn", BoxWidth);
-
             BoxHeight = 62 + Map.fntMenuText.LineSpacing + Map.fntMenuText.LineSpacing * ListLine.Count;
             float X = (Constants.Width - BoxWidth) / 2;
             float Y = 830 - BoxHeight / 2;
             MenuHelper.DrawBorderlessBox(g, new Vector2(X, Y), BoxWidth, BoxHeight);
             MenuHelper.DrawConfirmIcon(g, new Vector2(X + BoxWidth - 70, Y + BoxHeight - 80));
-
             X += 70;
             Y += 26;
             //Draw Round + round number
             g.DrawString(Map.fntMenuText, "Round " + Map.GameTurn, new Vector2(X, Y), SorcererStreetMap.TextColor);
-
             Y += Map.fntMenuText.LineSpacing;
             TextHelper.DrawTextMultiline(g, Map.fntMenuText, ListLine, TextHelper.TextAligns.Left, X + BoxWidth / 2, Y, BoxWidth, SorcererStreetMap.TextColor);
         }
@@ -345,12 +373,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         case SorcererStreetMap.Checkpoints.North:
                             g.Draw(Map.sprDirectionNorthFilled, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
+
                         case SorcererStreetMap.Checkpoints.South:
                             g.Draw(Map.sprDirectionSouthFilled, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
+
                         case SorcererStreetMap.Checkpoints.East:
                             g.Draw(Map.sprDirectionEastFilled, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
+
                         case SorcererStreetMap.Checkpoints.West:
                             g.Draw(Map.sprDirectionWestFilled, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
@@ -363,12 +394,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         case SorcererStreetMap.Checkpoints.North:
                             g.Draw(Map.sprDirectionNorth, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
+
                         case SorcererStreetMap.Checkpoints.South:
                             g.Draw(Map.sprDirectionSouth, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
+
                         case SorcererStreetMap.Checkpoints.East:
                             g.Draw(Map.sprDirectionEast, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
+
                         case SorcererStreetMap.Checkpoints.West:
                             g.Draw(Map.sprDirectionWest, new Rectangle((int)X + 60 + C * IconHeight, (int)Y, IconHeight, IconHeight), Color.White);
                             break;
@@ -415,12 +449,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case TerrainSorcererStreet.FireElement:
                     g.Draw(Map.Symbols.sprElementFire, new Rectangle((int)CurrentX, (int)CurrentY - 2, IconWidth, IconHeight), Color.White);
                     break;
+
                 case TerrainSorcererStreet.WaterElement:
                     g.Draw(Map.Symbols.sprElementWater, new Rectangle((int)CurrentX, (int)CurrentY - 2, IconWidth, IconHeight), Color.White);
                     break;
+
                 case TerrainSorcererStreet.EarthElement:
                     g.Draw(Map.Symbols.sprElementEarth, new Rectangle((int)CurrentX, (int)CurrentY - 2, IconWidth, IconHeight), Color.White);
                     break;
+
                 case TerrainSorcererStreet.AirElement:
                     g.Draw(Map.Symbols.sprElementAir, new Rectangle((int)CurrentX, (int)CurrentY - 2, IconWidth, IconHeight), Color.White);
                     break;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -47,21 +47,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AnimationTime -= Math.PI;
             }
 
-            if (InputHelper.InputLeftPressed() && --ActionMenuCursor < 0)
+            if (InputHelper.InputLeftPressed())
             {
-                ActionMenuCursor = 5;
+                ActionMenuCursor--;
+                if (ActionMenuCursor < 0)
+                {
+                    ActionMenuCursor = 5;
+                }
+                SorcererStreetAudio.PlayMenuCursor(Map);
             }
-            else if (InputHelper.InputRightPressed() && ++ActionMenuCursor > 5)
+            else if (InputHelper.InputRightPressed())
             {
-                ActionMenuCursor = 0;
+                ActionMenuCursor++;
+                if (ActionMenuCursor > 5)
+                {
+                    ActionMenuCursor = 0;
+                }
+                SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
             }
             else if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 AddToPanelListAndSelect(ListNextChoice[ActionMenuCursor]);
             }
         }

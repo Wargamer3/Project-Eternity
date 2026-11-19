@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -17,15 +18,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private double AITimer;
 
         private int CursorIndex;
+        private bool WaitingForSacrifices;
+        private readonly List<Card> ListSacrifice;
 
         public ActionPanelConfirmCreatureSummonBattle(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
+            ListSacrifice = new List<Card>();
         }
 
         public ActionPanelConfirmCreatureSummonBattle(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard)
             : base(PanelName, Map, false)
         {
+            ListSacrifice = new List<Card>();
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.SelectedCard = SelectedCard;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
@@ -38,6 +43,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForSacrifices)
+            {
+                WaitingForSacrifices = false;
+                AITimer = 0;
+                // Cancelling sacrifice selection clears the choices without spending them.
+                if (ListSacrifice.Count > 0)
+                {
+                    FinishPhase();
+                }
+                return;
+            }
+
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
@@ -53,33 +70,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (CursorIndex == 0)
                 {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                     FinishPhase();
                 }
                 else if (CursorIndex == 1)
                 {
+                    SorcererStreetAudio.PlayMenuCancel(Map);
                     RemoveFromPanelList(this);
                 }
             }
             else if (InputHelper.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++CursorIndex;
                 if (CursorIndex > 1)
+                {
                     CursorIndex = 0;
+                }
             }
             else if (InputHelper.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --CursorIndex;
                 if (CursorIndex < 0)
+                {
                     CursorIndex = 1;
+                }
             }
         }
 
         public void FinishPhase()
         {
-            ActivePlayer.ListCardInHand.Remove(SelectedCard);
-            ActivePlayer.Gold -= ActivePlayer.GetFinalCardCost(SelectedCard);
+            int SacrificeCost = Map.GetSummonDiscardCount(SelectedCard);
+            if (ListSacrifice.Count < SacrificeCost)
+            {
+                WaitingForSacrifices = true;
+                AddToPanelListAndSelect(new ActionPanelSummonSacrifices(Map, ActivePlayer, SelectedCard, SacrificeCost, ListSacrifice));
+                return;
+            }
 
-            RemoveAllActionPanels();
+            Map.PayCreatureSummon(ActivePlayer, SelectedCard, Map.GetTerrain(ActivePlayer.GamePiece.Position), ListSacrifice);
+            Map.ListActionMenuChoice.RemoveAllActionPanels();
             AddToPanelListAndSelect(new ActionPanelBattleStartPhase(Map, ActivePlayerIndex, SelectedCard));
         }
 
@@ -104,7 +135,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature = SelectedCard;
             ActivePlayer.ListCardInHand.Remove(SelectedCard);
-            ActivePlayer.Gold -= ActivePlayer.GetFinalCardCost(SelectedCard);
+            ActivePlayer.Gold -= ActivePlayer.GetFinalCardCost(SelectedCard, Map);
         }
 
         public override void DoWrite(ByteWriter BW)
@@ -131,7 +162,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float Ratio = Constants.Height / 720f;
             SelectedCard.DrawCard(g);
-            SelectedCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0);
+            SelectedCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
             int BoxWidth = (int)(400 * Ratio);
             int BoxHeight = (int)(134 * Ratio);
             int BoxX = (Constants.Width - BoxWidth) / 2;

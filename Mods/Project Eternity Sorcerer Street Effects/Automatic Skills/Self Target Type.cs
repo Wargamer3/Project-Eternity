@@ -4,7 +4,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetSelfTargetType : SorcererStreetAutomaticTargetType
     {
-        public static string Name = "Sorcerer Street Self";
+        public static string Name = SelfTargetType;
 
         public SorcererStreetSelfTargetType()
             : this(null)

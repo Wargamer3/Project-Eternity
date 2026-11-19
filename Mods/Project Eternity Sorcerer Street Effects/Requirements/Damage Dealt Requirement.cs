@@ -1,5 +1,4 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
 using System.ComponentModel;
 using System.Globalization;
 using ProjectEternity.Core;
@@ -9,99 +8,94 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetDamageDealtRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
-        private Targets _Target;
+        private DamageDealers _DamageDealer;
         private Operators.LogicOperators _LogicOperator;
-        private string _DamageDelt;
+        private string _DamageThresholdFormula;
+        public enum DamageDealers { Self, Opponent }
 
         public SorcererStreetDamageDealtRequirement()
             : this(null)
         {
-            _Target = Targets.Self;
-            _LogicOperator = Operators.LogicOperators.LowerOrEqual;
-            _DamageDelt = string.Empty;
         }
 
         public SorcererStreetDamageDealtRequirement(SorcererStreetBattleParams Params)
             : base("Sorcerer Street Damage Dealt", Params)
         {
-            _Target = Targets.Self;
+            _DamageDealer = DamageDealers.Self;
             _LogicOperator = Operators.LogicOperators.LowerOrEqual;
-            _DamageDelt = string.Empty;
+            _DamageThresholdFormula = string.Empty;
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
-            BW.Write((byte)_Target);
+            BW.Write((byte)_DamageDealer);
             BW.Write((byte)_LogicOperator);
-            BW.Write(_DamageDelt);
+            BW.Write(_DamageThresholdFormula);
         }
 
         protected override void Load(BinaryReader BR)
         {
-            _Target = (Targets)BR.ReadByte();
+            _DamageDealer = (DamageDealers)BR.ReadByte();
             _LogicOperator = (Operators.LogicOperators)BR.ReadByte();
-            _DamageDelt = BR.ReadString();
+            _DamageThresholdFormula = BR.ReadString();
         }
 
         public override bool CanActivatePassive()
         {
-            int DamageDelt = 0;
-            switch (_Target)
+            SorcererStreetBattleContext BattleContext = Params.GlobalContext;
+            BattleCreatureInfo DamageRecipient = BattleContext.OpponentCreature;
+            if (_DamageDealer == DamageDealers.Opponent)
             {
-                case Targets.Self:
-                    DamageDelt = Params.GlobalContext.OpponentCreature.DamageReceived;
-                    break;
-                case Targets.Opponent:
-                    DamageDelt = Params.GlobalContext.SelfCreature.DamageReceived;
-                    break;
+                DamageRecipient = BattleContext.SelfCreature;
             }
 
-            int DamageDeltFinal = int.Parse(Params.ActiveParser.Evaluate(_DamageDelt), CultureInfo.InvariantCulture);
-            return Operators.CompareValue(LogicOperator, DamageDelt, DamageDeltFinal);
+            long DamageDealt = DamageRecipient.DamageReceived;
+            if (BattleContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                DamageDealt = DamageRecipient.AttackDamageReceived;
+            }
+
+            long DamageThreshold = int.Parse(Params.ActiveParser.Evaluate(_DamageThresholdFormula), CultureInfo.InvariantCulture);
+            int DamageComparedToThreshold = DamageDealt.CompareTo(DamageThreshold);
+            return Operators.CompareValue(_LogicOperator, DamageComparedToThreshold, 0);
         }
 
         public override BaseSkillRequirement Copy()
         {
             SorcererStreetDamageDealtRequirement NewRequirement = new SorcererStreetDamageDealtRequirement(Params);
-
-            NewRequirement._Target = _Target;
-            NewRequirement._LogicOperator = _LogicOperator;
-            NewRequirement._DamageDelt = _DamageDelt;
-
+            NewRequirement.CopyMembers(this);
             return NewRequirement;
         }
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetDamageDealtRequirement NewRequirement = (SorcererStreetDamageDealtRequirement)Copy;
-
-            _Target = NewRequirement._Target;
-            _LogicOperator = NewRequirement._LogicOperator;
-            _DamageDelt = NewRequirement._DamageDelt;
+            SorcererStreetDamageDealtRequirement CopyRequirement = (SorcererStreetDamageDealtRequirement)Copy;
+            _DamageDealer = CopyRequirement._DamageDealer;
+            _LogicOperator = CopyRequirement._LogicOperator;
+            _DamageThresholdFormula = CopyRequirement._DamageThresholdFormula;
         }
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public Targets Target
+        [Category("Requirement"),
+        Description("The side that dealt the damage."),
+        DefaultValue(DamageDealers.Self)]
+        public DamageDealers DamageDealer
         {
             get
             {
-                return _Target;
+                return _DamageDealer;
             }
             set
             {
-                _Target = value;
+                _DamageDealer = value;
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Requirement"),
+        Description("How the damage dealt is compared with the threshold."),
+        DefaultValue(Operators.LogicOperators.LowerOrEqual)]
         public Operators.LogicOperators LogicOperator
         {
             get
@@ -114,18 +108,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public string MaxHP
+        [Category("Requirement"),
+        Description("The formula for the damage threshold."),
+        DefaultValue("")]
+        public string DamageThresholdFormula
         {
             get
             {
-                return _DamageDelt;
+                return _DamageThresholdFormula;
             }
             set
             {
-                _DamageDelt = value;
+                _DamageThresholdFormula = value;
             }
         }
 

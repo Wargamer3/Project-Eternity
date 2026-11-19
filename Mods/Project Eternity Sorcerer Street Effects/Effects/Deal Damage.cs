@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Globalization;
 using System.ComponentModel;
@@ -6,7 +6,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class DealDamageEffect : SorcererStreetEffect
+    public sealed class DealDamageEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Deal Damage";
 
@@ -39,15 +39,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            if (!int.TryParse(_DamageToDeal, NumberStyles.Integer, CultureInfo.InvariantCulture, out int Damage) || Damage < 0)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.HP = Math.Max(0, ExpectedCreatureState.HP - GetSpellDamage(Damage, Params.AISpellPreview.SpellDamageReduction));
+            return true;
+        }
+
+        private static int GetSpellDamage(int Damage, int SpellDamageReduction)
+        {
+            return Math.Max(0, Damage - SpellDamageReduction);
+        }
+
         protected override string DoExecuteEffect()
         {
             string EvaluationResult = Params.ActiveParser.Evaluate(_DamageToDeal);
 
-            Params.GlobalContext.OpponentCreature.ReceiveDamage(int.Parse(EvaluationResult, CultureInfo.InvariantCulture));
+            int Damage = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
+            if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                Damage = GetSpellDamage(Damage, Params.Map.GetGlobalCreatureAbilities().SpellDamageReduction);
+            }
+
+            BattleCreatureInfo Opponent = LocalContext.OpponentCreature;
+            int PreviousHP = Opponent.FinalHP;
+            Opponent.ReceiveDamage(Damage);
+            int HPLost = PreviousHP - Opponent.FinalHP;
 
             ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
 
-            return "Damage dealt" + _DamageToDeal;
+            return "Lost " + HPLost + " HP";
         }
 
         protected override BaseEffect DoCopy()
@@ -68,9 +94,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The formula for damage dealt to the opponent.")]
+        [DefaultValue("")]
         public string DamageToDeal
         {
             get

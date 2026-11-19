@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
+        // Retained for loading older ability-flag chains. New battle chains author their return effect explicitly.
         public override bool CanActivate()
         {
             return true;
@@ -33,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).Recycle = true;
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).Recycle = true;
             return "Recycle";
         }
 

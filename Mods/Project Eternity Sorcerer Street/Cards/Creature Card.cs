@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -15,9 +15,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class CreatureCard : Card
     {
         public const string CreatureCardType = "Creature";
-        public const string TerritoryRequirementName = "Sorcerer Street Territory";
-
-        public enum ElementalAffinity { Neutral, Fire, Water, Earth, Air }
 
         public readonly int OriginalMaxHP;
         public readonly int OriginalST;
@@ -48,63 +45,187 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CardAbilities Abilities;
         private CardAbilities EnchantAbilities;//Based on Abilities
         private CardAbilities BattleAbilities;//Based on EnchantAbilities
+        public readonly GlobalCreatureAbilities GlobalAbilities;
 
-        public Enchant Enchant;
+        private Enchant _Enchant;
+        public readonly int TerritoryAbilityCost;
         public ManualSkill TerritoryAbility;
+        public SpellPresentation TerritoryPresentation;
+        public bool SacrificeAfterSpell;
+
+        public enum ElementalAffinity { Neutral, Fire, Water, Earth, Air }
 
         public CreatureCard(string Path)
             : base(Path, CreatureCardType)
         {
+            GlobalAbilities = new GlobalCreatureAbilities();
             Name = string.Empty;
             Description = string.Empty;
             AttackAnimationPath = "Sorcerer Street/New Item";
             GamePiece = new SorcererStreetUnit();
+            Abilities = new CardAbilities();
+            ArrayLandLimit = Array.Empty<ElementalAffinity>();
+            ArrayItemLimit = Array.Empty<ItemCard.ItemTypes>();
+            DicTerrainRequiement = new Dictionary<ElementalAffinity, int>();
         }
 
-        public CreatureCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public CreatureCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : this(Path)
         {
-            FileStream FS = new FileStream("Content/Sorcerer Street/Creature Cards/" + Path + ".pec", FileMode.Open, FileAccess.Read);
-            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
-
-            Abilities = new CardAbilities();
-            EnchantAbilities = new CardAbilities();
-            BattleAbilities = new CardAbilities();
-
-            Name = BR.ReadString();
-            Description = BR.ReadString();
-
-            MagicCost = BR.ReadInt32();
-            DiscardCardRequired = BR.ReadByte();
-            Rarity = (CardRarities)BR.ReadByte();
-
-            AttackAnimationPath = BR.ReadString();
-
-            OriginalMaxHP = CurrentHP = MaxHP = BR.ReadInt32();
-            OriginalST = CurrentST = BR.ReadInt32();
-            Subtype = BR.ReadString();
-            SkillChainName = BR.ReadString();
-
-            byte ListSpellCount = BR.ReadByte();
-            ListSpell = new List<ManualSkill>(ListSpellCount);
-            ListSpellName = new List<string>(ListSpellCount);
-            ListSpellActivationAnimationPath = new List<string>(ListSpellCount);
-            for (int S = 0; S < ListSpellCount; ++S)
+            using (BinaryReader BR = new BinaryReader(File.OpenRead("Content/Sorcerer Street/Creature Cards/" + Path + ".pec"), Encoding.UTF8))
             {
-                string SpellName = BR.ReadString();
-                string SpellActivationAnimationPath = BR.ReadString();
+                Name = BR.ReadString();
+                Description = BR.ReadString();
+                MagicCost = BR.ReadInt32();
+                DiscardCardRequired = BR.ReadByte();
+                Rarity = (CardRarities)BR.ReadByte();
+                AttackAnimationPath = BR.ReadString();
+                OriginalMaxHP = BR.ReadInt32();
+                OriginalST = BR.ReadInt32();
+                Subtype = BR.ReadString();
+                SkillChainName = BR.ReadString();
+                TerritoryAbilityCost = BR.ReadInt32();
 
-                if (!string.IsNullOrEmpty(SpellName))
+                LoadSpells(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                LoadAffinitiesAndRestrictions(BR);
+
+                if (BR.BaseStream.Position < BR.BaseStream.Length)
                 {
-                    ListSpell.Add(new ManualSkill("Content/Sorcerer Street/Spells/" + SpellName + ".pes", DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget));
-                    ListSpellName.Add(SpellName);
-                    ListSpellActivationAnimationPath.Add(SpellActivationAnimationPath);
+                    string TerritoryAnimationPath = null;
+                    if (TerritoryAbility != null)
+                    {
+                        TerritoryAnimationPath = ListSpellActivationAnimationPath[0];
+                    }
+                    TerritoryPresentation = SpellPresentation.ReadCardData(BR, TerritoryAnimationPath);
                 }
-
-                TerritoryAbility = ListSpell[0];
             }
 
+            MaxHP = OriginalMaxHP;
+            CurrentHP = OriginalMaxHP;
+            CurrentST = OriginalST;
+
+            if (!string.IsNullOrWhiteSpace(SkillChainName) && DicRequirement != null)
+            {
+                LoadSkillChain(DicRequirement, DicEffect, DicAutomaticSkillTarget);
+            }
+
+            if (Content != null)
+            {
+                LoadCardAssets(Content);
+            }
+            ActivateOnCreatedSkills();
+        }
+
+        public CreatureCard(int MaxHP, int MaxST)
+            : this(string.Empty)
+        {
+            OriginalMaxHP = MaxHP;
+            OriginalST = MaxST;
+            this.MaxHP = MaxHP;
+            CurrentHP = MaxHP;
+            CurrentST = MaxST;
+        }
+
+        public CreatureCard(CreatureCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget = null)
+            : base(Clone.Path, CreatureCardType)
+        {
+            GlobalAbilities = new GlobalCreatureAbilities();
+            Name = Clone.Name;
+            Description = Clone.Description;
+
+            OriginalMaxHP = Clone.OriginalMaxHP;
+            OriginalST = Clone.OriginalST;
+            MaxHP = OriginalMaxHP;
+            CurrentHP = OriginalMaxHP;
+            CurrentST = OriginalST;
+            DiscardCardRequired = Clone.DiscardCardRequired;
+            Subtype = Clone.Subtype;
+            TerritoryAbilityCost = Clone.TerritoryAbilityCost;
+
+            AttackAnimationPath = Clone.AttackAnimationPath;
+            if (Clone.TerritoryPresentation != null)
+            {
+                TerritoryPresentation = Clone.TerritoryPresentation.Copy();
+            }
+
+            SkillChainName = Clone.SkillChainName;
+            for (int S = 0; S < Clone.ListSpell.Count; ++S)
+            {
+                ManualSkill OriginalSpell = Clone.ListSpell[S];
+                ManualSkill SpellCopy = new ManualSkill(OriginalSpell);
+                if (DicManualSkillTarget != null)
+                {
+                    SpellCopy.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                }
+                ListSpell.Add(SpellCopy);
+                ListSpellName.Add(Clone.ListSpellName[S]);
+                ListSpellActivationAnimationPath.Add(Clone.ListSpellActivationAnimationPath[S]);
+                if (Clone.TerritoryAbility == OriginalSpell)
+                {
+                    TerritoryAbility = SpellCopy;
+                }
+            }
+
+            Abilities = new CardAbilities(Clone.Abilities);
+            ArrayLandLimit = (ElementalAffinity[])Clone.ArrayLandLimit.Clone();
+            ArrayItemLimit = (ItemCard.ItemTypes[])Clone.ArrayItemLimit.Clone();
+            DicTerrainRequiement = new Dictionary<ElementalAffinity, int>(Clone.DicTerrainRequiement);
+
+            if (!string.IsNullOrWhiteSpace(SkillChainName) && DicRequirement != null)
+            {
+                foreach (BaseAutomaticSkill OriginalSkill in Clone.ListActiveSkill)
+                {
+                    BaseAutomaticSkill SkillCopy = new BaseAutomaticSkill(OriginalSkill);
+                    SkillCopy.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget);
+                    ListActiveSkill.Add(SkillCopy);
+                }
+            }
+
+            GamePiece = new SorcererStreetUnit();
+            sprCard = Clone.sprCard;
+            GamePiece.GltfPath = Clone.GamePiece.GltfPath;
+            if (string.IsNullOrEmpty(GamePiece.GltfPath) && Clone.GamePiece.Unit3DModel != null)
+            {
+                GamePiece.Unit3DModel = new AnimatedModelTransparent(Clone.GamePiece.Unit3DModel);
+            }
+
+            if (TextParser != null)
+            {
+                DescriptionText = TextParser.Copy();
+            }
+
+            ActivateOnCreatedSkills();
+        }
+
+        private void LoadSpells(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            int SpellCount = BR.ReadByte();
+            for (int S = 0; S < SpellCount; ++S)
+            {
+                string SpellName = BR.ReadString();
+                string SpellAnimationPath = BR.ReadString();
+                if (string.IsNullOrEmpty(SpellName))
+                {
+                    continue;
+                }
+
+                ListSpell.Add(new ManualSkill("Content/Sorcerer Street/Spells/" + SpellName + ".pes", DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget));
+                ListSpellName.Add(SpellName);
+                ListSpellActivationAnimationPath.Add(SpellAnimationPath);
+            }
+
+            if (ListSpell.Count > 0)
+            {
+                TerritoryAbility = ListSpell[0];
+                TerritoryAbility.ActivationCost = TerritoryAbilityCost;
+            }
+        }
+
+        private void LoadAffinitiesAndRestrictions(BinaryReader BR)
+        {
             int ArrayAffinityLength = BR.ReadInt32();
             Abilities.ArrayElementAffinity = new ElementalAffinity[ArrayAffinityLength];
             for (int A = 0; A < ArrayAffinityLength; ++A)
@@ -126,143 +247,173 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ArrayItemLimit[I] = (ItemCard.ItemTypes)BR.ReadByte();
             }
 
-            int DicTerrainRequiementCount = BR.ReadInt32();
-            DicTerrainRequiement = new Dictionary<ElementalAffinity, int>(DicTerrainRequiementCount);
-            for (int I = 0; I < DicTerrainRequiementCount; ++I)
+            int TerrainRequirementCount = BR.ReadInt32();
+            DicTerrainRequiement.EnsureCapacity(TerrainRequirementCount);
+            for (int R = 0; R < TerrainRequirementCount; ++R)
             {
                 DicTerrainRequiement.Add((ElementalAffinity)BR.ReadByte(), BR.ReadInt32());
             }
-
-            if (!string.IsNullOrWhiteSpace(SkillChainName) && DicRequirement != null)
-            {
-                FileStream FSSkillChain = new FileStream("Content/Sorcerer Street/Skill Chains/" + SkillChainName + ".pesc", FileMode.Open, FileAccess.Read);
-                BinaryReader BRSkillChain = new BinaryReader(FSSkillChain, Encoding.UTF8);
-                BRSkillChain.BaseStream.Seek(0, SeekOrigin.Begin);
-
-                int tvSkillsNodesCount = BRSkillChain.ReadInt32();
-                ListActiveSkill = new List<BaseAutomaticSkill>(tvSkillsNodesCount);
-                for (int N = 0; N < tvSkillsNodesCount; ++N)
-                {
-                    BaseAutomaticSkill ActiveSkill = new BaseAutomaticSkill(BRSkillChain, DicRequirement, DicEffect, DicAutomaticSkillTarget);
-
-                    InitSkillChainTarget(ActiveSkill, DicAutomaticSkillTarget);
-
-                    ListActiveSkill.Add(ActiveSkill);
-                }
-
-                BRSkillChain.Close();
-                FSSkillChain.Close();
-            }
-            else
-            {
-                ListActiveSkill = new List<BaseAutomaticSkill>();
-            }
-
-            BR.Close();
-            FS.Close();
-
-            if (Content != null)
-            {
-                sprCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
-
-                GamePiece.Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Creatures/" + Path + "/" + Name);
-                GamePiece.Unit3DModel.DisableLights();
-            }
         }
 
-        public CreatureCard(int MaxHP, int MaxST)
-            : this("")
+        private void LoadSkillChain(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
-            this.OriginalMaxHP = this.MaxHP = MaxHP;
-            this.OriginalST = MaxST;
-
-            CurrentHP = MaxHP;
-            CurrentST = MaxST;
-
-            DicTerrainRequiement = new Dictionary<ElementalAffinity, int>();
-            ArrayLandLimit = new ElementalAffinity[0];
-            ArrayItemLimit = new ItemCard.ItemTypes[0];
-            Abilities = new CardAbilities();
-            EnchantAbilities = new CardAbilities();
-            BattleAbilities = new CardAbilities();
-        }
-
-        public CreatureCard(CreatureCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
-            : base(Clone.Path, CreatureCardType)
-        {
-            Name = Clone.Name;
-            Description = Clone.Description;
-
-            CurrentHP = OriginalMaxHP =  MaxHP = Clone.OriginalMaxHP;
-            CurrentST = OriginalST = Clone.OriginalST;
-            DiscardCardRequired = Clone.DiscardCardRequired;
-
-            AttackAnimationPath = Clone.AttackAnimationPath;
-
-            SkillChainName = Clone.SkillChainName;
-
-            Abilities = Clone.Abilities;
-            EnchantAbilities = Clone.EnchantAbilities;
-            BattleAbilities = Clone.BattleAbilities;
-
-            ArrayLandLimit = new ElementalAffinity[Clone.ArrayLandLimit.Length];
-            for (int L = 0; L < Clone.ArrayLandLimit.Length; ++L)
+            using (BinaryReader BR = new BinaryReader(File.OpenRead("Content/Sorcerer Street/Skill Chains/" + SkillChainName + ".pesc"), Encoding.UTF8))
             {
-                ArrayLandLimit[L] = Clone.ArrayLandLimit[L];
-            }
-
-            ArrayItemLimit = new ItemCard.ItemTypes[Clone.ArrayItemLimit.Length];
-            for (int I = 0; I < Clone.ArrayItemLimit.Length; ++I)
-            {
-                ArrayItemLimit[I] = Clone.ArrayItemLimit[I];
-            }
-
-            DicTerrainRequiement = new Dictionary<ElementalAffinity, int>(Clone.DicTerrainRequiement.Count);
-            foreach (KeyValuePair<ElementalAffinity, int> ActiveRequirement in Clone.DicTerrainRequiement)
-            {
-                DicTerrainRequiement.Add(ActiveRequirement.Key, ActiveRequirement.Value);
-            }
-
-            if (!string.IsNullOrWhiteSpace(SkillChainName) && DicRequirement != null)
-            {
-                ListActiveSkill = new List<BaseAutomaticSkill>(Clone.ListActiveSkill.Count);
-
-                for (int N = 0; N < Clone.ListActiveSkill.Count; ++N)
+                int SkillCount = BR.ReadInt32();
+                ListActiveSkill.Capacity = SkillCount;
+                for (int S = 0; S < SkillCount; ++S)
                 {
-                    BaseAutomaticSkill CloneSkill = new BaseAutomaticSkill(Clone.ListActiveSkill[N]);
-                    CloneSkill.ReloadSkills(DicRequirement, DicEffect, DicAutomaticSkillTarget);
-
-                    ListActiveSkill.Add(CloneSkill);
+                    BaseAutomaticSkill Skill = new BaseAutomaticSkill(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget);
+                    InitSkillChainTarget(Skill, DicAutomaticSkillTarget);
+                    ListActiveSkill.Add(Skill);
                 }
             }
-            else
-            {
-                ListActiveSkill = new List<BaseAutomaticSkill>();
-            }
-
-            GamePiece = new SorcererStreetUnit();
-            sprCard = Clone.sprCard;
-            if (Clone.GamePiece.Unit3DModel != null)
-            {
-                GamePiece.Unit3DModel = new AnimatedModelTransparent(Clone.GamePiece.Unit3DModel);
-            }
-
-            if (TextParser != null)
-            {
-                DescriptionText = TextParser.Copy();
-            }
-
         }
 
-        public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        private void LoadCardAssets(ContentManager Content)
         {
-            return new CreatureCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget);
+            sprCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
+
+            string ModelPath = "Sorcerer Street/Models/Creatures/" + Path + "/" + Name;
+            string GlbPath = System.IO.Path.Combine("Content", ModelPath + ".glb");
+            if (File.Exists(GlbPath))
+            {
+                GamePiece.GltfPath = GlbPath;
+                return;
+            }
+
+            GamePiece.Unit3DModel = AnimatedModelTransparent.Load(Content, ModelPath);
+            GamePiece.Unit3DModel.DisableLights();
+        }
+
+        private void ActivateOnCreatedSkills()
+        {
+            string OnCreated = BaseSkillRequirement.OnCreatedRequirementName;
+            SorcererStreetBattleContext CreationContext = null;
+            foreach (BaseAutomaticSkill Skill in ListActiveSkill)
+            {
+                if (Skill.CurrentSkillLevel.ActivationsCount == 0)
+                {
+                    continue;
+                }
+
+                foreach (BaseSkillActivation Activation in Skill.CurrentSkillLevel.ListActivation)
+                {
+                    bool IsOnCreatedActivation = false;
+                    foreach (BaseSkillRequirement Requirement in Activation.ListRequirement)
+                    {
+                        if (Requirement.SkillRequirementName == OnCreated)
+                        {
+                            IsOnCreatedActivation = true;
+                            break;
+                        }
+                    }
+                    if (!IsOnCreatedActivation || !Activation.CanActivate(OnCreated, Skill.Name))
+                    {
+                        continue;
+                    }
+
+                    if (CreationContext == null)
+                    {
+                        CreationContext = new SorcererStreetBattleContext();
+                        CreationContext.SelfCreature.Creature = this;
+                    }
+
+                    foreach (BaseEffect Effect in Activation.ListEffect)
+                    {
+                        if (Effect is SorcererStreetEffect)
+                        {
+                            SorcererStreetEffect CardEffect = (SorcererStreetEffect)Effect.Copy();
+                            ExecuteCreatedEffect(CardEffect, CreationContext);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void ExecuteCreatedEffect(SorcererStreetEffect Effect, SorcererStreetBattleContext CreationContext)
+        {
+            if (Effect.Params == null)
+            {
+                Effect.Params = new SorcererStreetBattleParams();
+            }
+
+            SorcererStreetBattleContext Context = Effect.Params.GlobalContext;
+            SorcererStreetBattleContext PreviousContext = new SorcererStreetBattleContext(Context);
+            try
+            {
+                Context.RestoreActivation(CreationContext);
+                Effect.ExecuteEffect();
+            }
+            finally
+            {
+                Context.RestoreActivation(PreviousContext);
+            }
+        }
+
+        public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            return new CreatureCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+        }
+
+        internal CreatureCard CopyForHand(SorcererStreetBattleParams Params)
+        {
+            return (CreatureCard)Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+        }
+
+        internal CreatureCard CopyForBattle()
+        {
+            CreatureCard Copy = new CreatureCard(this, null, null, null);
+            Copy.MagicCost = MagicCost;
+            Copy.Rarity = Rarity;
+            Copy.CurrentHP = CurrentHP;
+            Copy.MaxHP = MaxHP;
+            Copy.CurrentST = CurrentST;
+            Copy.GamePiece.SetPosition(GamePiece.Position);
+            Copy.GlobalAbilities.Add(GlobalAbilities);
+            if (EnchantAbilities != null)
+            {
+                Copy.EnchantAbilities = new CardAbilities(EnchantAbilities);
+            }
+            return Copy;
+        }
+
+        internal void CopyBattleEnchant(Enchant BattleEnchant)
+        {
+            _Enchant = BattleEnchant;
+            if (EnchantAbilities != null && EnchantAbilities.SelfDamageBeforeAttackSource != null)
+            {
+                EnchantAbilities.SelfDamageBeforeAttackSource = BattleEnchant;
+            }
         }
 
         public void InitBattleBonuses()
         {
-            BattleAbilities = new CardAbilities(EnchantAbilities);
+            BattleAbilities = new CardAbilities(GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant));
+        }
+
+        public bool IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases Phase)
+        {
+            return GetCurrentAbilities(Phase).EnchantParalysis;
+        }
+
+        public void ApplyEnchantParalysis()
+        {
+            SetEnchantParalysis(true);
+        }
+
+        private void SetEnchantParalysis(bool EnchantParalysis)
+        {
+            if (EnchantParalysis || EnchantAbilities != null)
+            {
+                GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).EnchantParalysis = EnchantParalysis;
+            }
+            if (BattleAbilities != null)
+            {
+                BattleAbilities.EnchantParalysis = EnchantParalysis;
+            }
         }
 
         public CardAbilities GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases EffectActivationPhase)
@@ -275,11 +426,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 return EnchantAbilities;
             }
-            else if (EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
+
+            if (EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
                 if (BattleAbilities == null)
                 {
-                    BattleAbilities = new CardAbilities(EnchantAbilities);
+                    InitBattleBonuses();
                 }
                 return BattleAbilities;
             }
@@ -291,38 +443,54 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             List<Texture2D> ListIcon = new List<Texture2D>();
 
-            foreach (ElementalAffinity ActiveAffinity in Abilities.ArrayElementAffinity)
+            foreach (ElementalAffinity Affinity in Abilities.ArrayElementAffinity)
             {
-                switch (ActiveAffinity)
+                Texture2D Icon = GetElementIcon(Symbols, Affinity);
+                if (Icon != null)
                 {
-                    case ElementalAffinity.Neutral:
-                        ListIcon.Add(Symbols.sprElementNeutral);
-                        break;
-
-                    case ElementalAffinity.Fire:
-                        ListIcon.Add(Symbols.sprElementFire);
-                        break;
-
-                    case ElementalAffinity.Water:
-                        ListIcon.Add(Symbols.sprElementWater);
-                        break;
-
-                    case ElementalAffinity.Earth:
-                        ListIcon.Add(Symbols.sprElementEarth);
-                        break;
-
-                    case ElementalAffinity.Air:
-                        ListIcon.Add(Symbols.sprElementAir);
-                        break;
+                    ListIcon.Add(Icon);
                 }
             }
 
             return ListIcon;
         }
 
+        private static Texture2D GetElementIcon(CardSymbols Symbols, ElementalAffinity Affinity)
+        {
+            switch (Affinity)
+            {
+                case ElementalAffinity.Neutral:
+                    return Symbols.sprElementNeutral;
+
+                case ElementalAffinity.Fire:
+                    return Symbols.sprElementFire;
+
+                case ElementalAffinity.Water:
+                    return Symbols.sprElementWater;
+
+                case ElementalAffinity.Earth:
+                    return Symbols.sprElementEarth;
+
+                case ElementalAffinity.Air:
+                    return Symbols.sprElementAir;
+
+                default:
+                    return null;
+            }
+        }
+
         public override ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             return new ActionPanelConfirmCreatureSummon(Map, ActivePlayerIndex, this);
+        }
+
+        public void ClearEnchant()
+        {
+            if (Enchant != null)
+            {
+                Enchant = null;
+                EnchantAbilities = null;
+            }
         }
 
         public void ClearAbilities()
@@ -331,56 +499,62 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleAbilities = null;
         }
 
-        public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY)
+        public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
-            int BoxWidth = 620;
-            int BoxHeight = 540;
             float InfoBoxX = Constants.Width - BoxWidth - 50 + OffsetX;
             float InfoBoxY = 108 + OffsetY;
             int IconWidth = 17;
             int IconHeight = 32;
 
-            base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY);
+            base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY, Map);
 
             float CurrentX = InfoBoxX + 10;
             float CurrentY = InfoBoxY + 50;
 
             for (int A = 0; A < Abilities.ArrayElementAffinity.Length; A++)
             {
-                ElementalAffinity ActiveAffinity = Abilities.ArrayElementAffinity[A];
-                switch (ActiveAffinity)
+                Texture2D Icon = GetElementIcon(Symbols, Abilities.ArrayElementAffinity[A]);
+                if (Icon != null)
                 {
-                    case ElementalAffinity.Neutral:
-                        g.Draw(Symbols.sprElementNeutral, new Vector2((int)InfoBoxX + BoxWidth - 60 - 60 * A, (int)CurrentY), Color.White);
-                        break;
-                    case ElementalAffinity.Fire:
-                        g.Draw(Symbols.sprElementFire, new Vector2((int)InfoBoxX + BoxWidth - 60 - 60 * A, (int)CurrentY), Color.White);
-                        break;
-                    case ElementalAffinity.Air:
-                        g.Draw(Symbols.sprElementAir, new Vector2((int)InfoBoxX + BoxWidth - 60 - 60 * A, (int)CurrentY), Color.White);
-                        break;
-                    case ElementalAffinity.Earth:
-                        g.Draw(Symbols.sprElementEarth, new Vector2((int)InfoBoxX + BoxWidth - 60 - 60 * A, (int)CurrentY), Color.White);
-                        break;
-                    case ElementalAffinity.Water:
-                        g.Draw(Symbols.sprElementWater, new Vector2((int)InfoBoxX + BoxWidth - 60 - 60 * A, (int)CurrentY), Color.White);
-                        break;
+                    float IconX = MathF.Truncate(InfoBoxX) + BoxWidth - 60 - 60 * A;
+                    g.Draw(Icon, new Vector2(IconX, MathF.Truncate(CurrentY)), Color.White);
                 }
             }
 
             CurrentX = InfoBoxX + 50;
             CurrentY += 48;
+            int StatIconY = Convert.ToInt32(MathF.Truncate(CurrentY));
 
-            g.Draw(Symbols.sprMenuST, new Rectangle((int)CurrentX, (int)CurrentY, IconWidth, IconHeight), Color.White);
+            g.Draw(Symbols.sprMenuST, new Rectangle(Convert.ToInt32(MathF.Truncate(CurrentX)), StatIconY, IconWidth, IconHeight), Color.White);
             g.DrawStringVerticallyAligned(fntCardInfo, CurrentST.ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
 
             CurrentX += 100;
-            g.Draw(Symbols.sprMenuHP, new Rectangle((int)CurrentX, (int)CurrentY, IconWidth, IconHeight), Color.White);
+            g.Draw(Symbols.sprMenuHP, new Rectangle(Convert.ToInt32(MathF.Truncate(CurrentX)), StatIconY, IconWidth, IconHeight), Color.White);
             g.DrawStringVerticallyAligned(fntCardInfo, CurrentHP.ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
 
             CurrentX += 100;
-            g.Draw(Symbols.sprMenuMHP, new Rectangle((int)CurrentX, (int)CurrentY, IconWidth, IconHeight), Color.White);
+            g.Draw(Symbols.sprMenuMHP, new Rectangle(Convert.ToInt32(MathF.Truncate(CurrentX)), StatIconY, IconWidth, IconHeight), Color.White);
             g.DrawStringVerticallyAligned(fntCardInfo, MaxHP.ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
         }
+
+        #region Properties
+
+        public Enchant Enchant
+        {
+            get
+            {
+                return _Enchant;
+            }
+            set
+            {
+                if (_Enchant != value)
+                {
+                    SetEnchantParalysis(false);
+                }
+                _Enchant = value;
+            }
+        }
+
+        #endregion
     }
 }

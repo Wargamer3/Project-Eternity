@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
@@ -82,18 +82,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             if (MAPAttributes.ListChoice[X][Y])
                             {
-                                ListAttackTerrain.Add(Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTerrain[(int)Map.CursorPosition.X + X - MAPAttributes.Width,
-                                                       (int)Map.CursorPosition.Y + Y - MAPAttributes.Height]);
+                                ListAttackTerrain.Add(Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTerrain[(int)Map.CursorPosition.X + X - MAPAttributes.Width, (int)Map.CursorPosition.Y + Y - MAPAttributes.Height]);
                             }
                         }
                     }
 
                     Map.SelectMAPEnemies(ActivePlayerIndex, ActiveSquadIndex, MAPAttributes, ListMVHoverPoints, ListAttackTerrain);
-                    Map.sndConfirm.Play();
-                }
-                else
-                {
-                    Map.sndDeny.Play();
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                 }
             }
 
@@ -136,8 +131,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.CursorPositionVisible = Map.CursorPosition;
                 UpdateExplosionPositions();
 
-                if (TemptativeTargetSquad.WorldPosition.X < Map.Camera2DPosition.X || TemptativeTargetSquad.WorldPosition.Y < Map.Camera2DPosition.Y ||
-                    TemptativeTargetSquad.WorldPosition.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || TemptativeTargetSquad.WorldPosition.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
+                if (TemptativeTargetSquad.WorldPosition.X < Map.Camera2DPosition.X || TemptativeTargetSquad.WorldPosition.Y < Map.Camera2DPosition.Y
+                    || TemptativeTargetSquad.WorldPosition.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || TemptativeTargetSquad.WorldPosition.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
                 {
                     Map.PushScreen(new CenterOnSquadCutscene(Map.CenterCamera, Map, TemptativeTargetSquad.WorldPosition));
                 }
@@ -181,8 +176,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.CursorPositionVisible = Map.CursorPosition;
                 UpdateExplosionPositions();
 
-                if (TemptativeTargetSquad.WorldPosition.X < Map.Camera2DPosition.X || TemptativeTargetSquad.WorldPosition.Y < Map.Camera2DPosition.Y ||
-                    TemptativeTargetSquad.WorldPosition.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || TemptativeTargetSquad.WorldPosition.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
+                if (TemptativeTargetSquad.WorldPosition.X < Map.Camera2DPosition.X || TemptativeTargetSquad.WorldPosition.Y < Map.Camera2DPosition.Y
+                    || TemptativeTargetSquad.WorldPosition.X >= Map.Camera2DPosition.X + Map.ScreenSize.X || TemptativeTargetSquad.WorldPosition.Y >= Map.Camera2DPosition.Y + Map.ScreenSize.Y)
                 {
                     Map.PushScreen(new CenterOnSquadCutscene(Map.CenterCamera, Map, TemptativeTargetSquad.WorldPosition));
                 }
@@ -209,8 +204,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     for (float OffsetY = -ExplosionOption.ExplosionRadius; OffsetY < ExplosionOption.ExplosionRadius; ++OffsetY)
                     {
-                        if (Math.Abs(OffsetX) + Math.Abs(OffsetY) < ExplosionOption.ExplosionRadius
-                            && X + OffsetX < Map.MapSize.X && Y + OffsetY < Map.MapSize.Y && X + OffsetX > 0 && Y + OffsetY > 0)
+                        if (Math.Abs(OffsetX) + Math.Abs(OffsetY) < ExplosionOption.ExplosionRadius && X + OffsetX < Map.MapSize.X && Y + OffsetY < Map.MapSize.Y && X + OffsetX > 0 && Y + OffsetY > 0)
                         {
                             ListExplosionTerrain.Add(Map.GetTerrain(new Vector3(X + OffsetX, Y + OffsetY, Z)));
                         }

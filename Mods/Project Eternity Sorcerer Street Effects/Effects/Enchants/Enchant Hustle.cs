@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//In battle, ST & HP+30 to target creature.
-    public sealed class EnchantHustleEffect : SorcererStreetEffect
+    public sealed class EnchantHustleEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Hustle";
 
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -29,6 +29,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, 30, 30));
             return true;
         }
 
@@ -46,7 +53,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IncreaseHPEffect.SignOperator = Core.Operators.SignOperators.PlusEqual;
             IncreaseHPEffect.Value = "30";
 
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateBattleEnchant(Name, new List<BaseEffect>() { IncreaseSTEffect, IncreaseHPEffect }, IconHolder.Icons.sprCreatureHustle);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params),
+                new List<BaseEffect>() { IncreaseSTEffect, IncreaseHPEffect }, IconHolder.Icons.sprCreatureHustle);
             return "Hustle";
         }
 

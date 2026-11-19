@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -7,14 +7,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetHasSupportRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetHasSupportRequirement()
             : this(null)
         {
-            _Target = Targets.Opponent;
         }
 
         public SorcererStreetHasSupportRequirement(SorcererStreetBattleParams Params)
@@ -35,26 +34,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.GlobalContext.SelfCreature.BonusST > 0;
+            BattleCreatureInfo TargetCreature = Params.GlobalContext.SelfCreature;
+            if (_Target == Targets.Opponent)
+            {
+                TargetCreature = Params.GlobalContext.OpponentCreature;
+            }
+
+            return TargetCreature.Item is CreatureCard;
         }
 
         public override BaseSkillRequirement Copy()
         {
             SorcererStreetHasSupportRequirement NewRequirement = new SorcererStreetHasSupportRequirement(Params);
 
-            NewRequirement._Target =_Target;
+            NewRequirement._Target = _Target;
 
             return NewRequirement;
         }
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetHasSupportRequirement CopyRequirement = Copy as SorcererStreetHasSupportRequirement;
+            SorcererStreetHasSupportRequirement CopyRequirement = (SorcererStreetHasSupportRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                _Target = CopyRequirement._Target;
-            }
+            _Target = CopyRequirement._Target;
         }
 
         #region Properties

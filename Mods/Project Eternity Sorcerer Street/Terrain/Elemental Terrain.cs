@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (MovementRemaining <= 0)
             {
+                SorcererStreetAudio.PlayLandStop(Map, Map.ListPlayer[ActivePlayerIndex], this, MovementRemaining, false);
                 if (DefendingCreature == null)
                 {
                     Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex));

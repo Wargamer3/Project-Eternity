@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -8,7 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Set Creature Cost";
 
-        private float CreatuteCostMultiplier;
+
+        private float _CreatuteCostMultiplier = 1;
 
         public SetCreatureCostEffect()
             : base(Name, false)
@@ -28,10 +30,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            CreatuteCostMultiplier = BR.ReadSingle();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(CreatuteCostMultiplier);
         }
 
         public override bool CanActivate()
@@ -41,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).CreatureCostMultiplier = CreatuteCostMultiplier;
+            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).CreatureCostMultiplier = CreatuteCostMultiplier;
             return null;
         }
 
@@ -57,6 +61,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SetCreatureCostEffect SetDiceValueEffectCopy = (SetCreatureCostEffect)Copy;
             CreatuteCostMultiplier = SetDiceValueEffectCopy.CreatuteCostMultiplier;
         }
+
+        #region Properties
+
+        [Category("Effects")]
+        [Description("The multiplier applied to creature card costs.")]
+        [DefaultValue(1f)]
+        public float CreatuteCostMultiplier
+        {
+            get
+            {
+                return _CreatuteCostMultiplier;
+            }
+            set
+            {
+                _CreatuteCostMultiplier = value;
+            }
+        }
+
+        #endregion
     }
 
 }

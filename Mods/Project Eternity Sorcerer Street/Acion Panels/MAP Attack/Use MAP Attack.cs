@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -57,14 +57,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case WeaponMAPProperties.Direction:
                     Map.SelectMAPEnemies(ActivePlayerIndex, ActiveSquadIndex, MAPAttributes, ListMVHoverPoints, ListAttackChoice);
-                    Map.sndConfirm.Play();
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                     break;
 
                 case WeaponMAPProperties.Targeted:
                     if (ActiveInputManager.InputConfirmPressed())
                     {
                         Map.SelectMAPEnemies(ActivePlayerIndex, ActiveSquadIndex, MAPAttributes, ListMVHoverPoints, ListAttackChoice);
-                        Map.sndConfirm.Play();
+                        SorcererStreetAudio.PlayMenuConfirm(Map);
                     }
                     else
                     {

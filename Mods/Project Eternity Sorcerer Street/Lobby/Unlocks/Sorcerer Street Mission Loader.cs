@@ -7,15 +7,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class MissionLoader
         {
-            public static readonly Dictionary<string, UnlockableMission> Database = new Dictionary<string, UnlockableMission>();
+            public static readonly Dictionary<string, UnlockableMission> Database;
 
-            private static readonly List<string> ListPrioritizedMission = new List<string>();
-            private static readonly List<string> ListMissionToLoad = new List<string>();
+            private static readonly List<string> ListPrioritizedMission;
+            private static readonly List<string> ListMissionToLoad;
 
             public static bool HasPending
             {
-                get { return ListPrioritizedMission.Count > 0 || ListMissionToLoad.Count > 0; }
+                get
+                {
+                    return ListPrioritizedMission.Count > 0 || ListMissionToLoad.Count > 0;
+                }
             }
+
+            static MissionLoader()
+            {
+                Database = new Dictionary<string, UnlockableMission>();
+                ListPrioritizedMission = new List<string>();
+                ListMissionToLoad = new List<string>();
+            }
+
 
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
@@ -61,9 +72,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 lock (LockObject)
                 {
-                    for (int MissionIndex = 0; MissionIndex < ListPrioritizedMission.Count; ++MissionIndex)
+                    for (int M = 0; M < ListPrioritizedMission.Count; ++M)
                     {
-                        string Path = ListPrioritizedMission[MissionIndex];
+                        string Path = ListPrioritizedMission[M];
                         UnlockableMission FoundMission;
                         if (Database.TryGetValue(Path, out FoundMission) && !string.IsNullOrEmpty(FoundMission.MissionToBuy.MapPath))
                         {

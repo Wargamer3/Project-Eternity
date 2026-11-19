@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -13,9 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelBattleItemSelectionPhase : ActionPanelCardSelectionPhase
     {
         private const string PanelName = "BattleItemSelection";
-
         private const float ItemCardScale = 0.4f;
-
         private bool ItemSelected;
         private double ItemAnimationTime;
         private BattleContent BattleAssets;
@@ -41,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                if (ActivePlayerIndex == Map.ActivePlayerIndex)
+                if (ActivePlayerIndex == Map.GlobalSorcererStreetBattleContext.InvaderCreature.PlayerIndex)
                 {
                     if (ItemAnimationTime < 0.5f)
                     {
@@ -59,14 +58,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
                     }
-                    else if (ItemAnimationTime < 1)//Reveal both cards
+                    else if (ItemAnimationTime < 1) //Reveal both cards
                     {
                         ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
                     }
                     else
                     {
                         RemoveFromPanelList(this);
-                        AddToPanelListAndSelect(new ActionPanelBattleLandModifierPhase(Map, BattleAssets));
+                        AddToPanelListAndSelect(new ActionPanelBattlePreparationPhase(Map, BattleAssets));
                     }
                 }
             }
@@ -80,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                if (ActivePlayerIndex == Map.ActivePlayerIndex)
+                if (ActivePlayerIndex == Map.GlobalSorcererStreetBattleContext.InvaderCreature.PlayerIndex)
                 {
                     if (ItemAnimationTime < 0.5f)
                     {
@@ -93,7 +92,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
                     }
-                    else if (ItemAnimationTime < 1)//Reveal both cards
+                    else if (ItemAnimationTime < 1) //Reveal both cards
                     {
                         ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
                     }
@@ -101,18 +100,76 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public override void OnCardSelected(Card CardSelected)
+        private BattleCreatureInfo GetItemUser()
         {
-            ItemSelected = true;
-            if (ActivePlayerIndex == Map.ActivePlayerIndex)
+            SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
+            if (ActivePlayerIndex == Battle.InvaderCreature.PlayerIndex)
             {
-                Map.GlobalSorcererStreetBattleContext.SelfCreature.Item = CardSelected;
-            }
-            else
-            {
-                Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item = CardSelected;
+                return Battle.InvaderCreature;
             }
 
+            return Battle.DefenderCreature;
+        }
+
+        protected override bool CanSelectCard(Card HandCard, out bool InsufficientGold)
+        {
+            return Map.GlobalSorcererStreetBattleContext.CanEquipBattleItem(GetItemUser(), HandCard, out InsufficientGold);
+        }
+
+        protected override void ChooseCardForAI()
+        {
+            SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
+            Card Item = ChooseItemForAI(Battle, GetItemUser());
+            PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.Count;
+            if (Item != null)
+            {
+                PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.IndexOf(Item);
+            }
+        }
+
+        private Card ChooseItemForAI(SorcererStreetBattleContext Battle, BattleCreatureInfo ItemUser)
+        {
+            List<Card> ListItem = GetItemChoices(ItemUser.Owner, ItemUser.Creature, Battle);
+            if (ListItem.Count == 1)
+            {
+                return null;
+            }
+
+            BattleForecast Forecast = new BattleForecast(Battle, Map.SorcererStreetParams);
+            bool ChoosingForInvader = ItemUser == Battle.InvaderCreature;
+            if (ChoosingForInvader)
+            {
+                BattleCreatureInfo Defender = Battle.DefenderCreature;
+                List<Card> ListDefenderItem = GetItemChoices(Defender.Owner, Defender.Creature, Battle);
+                return Forecast.ChooseItem(ListItem, ListDefenderItem, true).Item;
+            }
+
+            BattleCreatureInfo Invader = Battle.InvaderCreature;
+            List<Card> ListInvaderItem = GetItemChoices(Invader.Owner, Invader.Creature, Battle);
+            return Forecast.ChooseItem(ListInvaderItem, ListItem, false).Item;
+        }
+
+        internal static List<Card> GetItemChoices(Player Owner, CreatureCard Creature, SorcererStreetBattleContext Battle)
+        {
+            List<Card> ListItem = new List<Card>
+            {
+                null
+            };
+            foreach (Card HandCard in Owner.ListCardInHand)
+            {
+                if (HandCard.CardType == ItemCard.ItemCardType && Owner.CanEquipBattleItem(Creature, HandCard, Battle))
+                {
+                    ListItem.Add(HandCard);
+                }
+            }
+
+            return ListItem;
+        }
+
+        public override void OnCardSelected(Card CardSelected)
+        {
+            Map.GlobalSorcererStreetBattleContext.ConfirmBattleItem(GetItemUser(), CardSelected);
+            ItemSelected = true;
             if (Map.OnlineClient != null)
             {
                 Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
@@ -121,8 +178,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnEndCardSelected()
         {
+            Map.GlobalSorcererStreetBattleContext.ConfirmBattleItem(GetItemUser(), null);
             ItemSelected = true;
-
             if (Map.OnlineClient != null)
             {
                 Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
@@ -138,7 +195,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void ExecuteUpdate(byte[] ArrayUpdateData)
         {
             base.ExecuteUpdate(ArrayUpdateData);
-            ItemSelected = ArrayUpdateData[2] == 1 ? true : false;
+            ItemSelected = ArrayUpdateData[2] == 1;
         }
 
         public override void DoWrite(ByteWriter BW)
@@ -149,7 +206,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override byte[] DoWriteUpdate()
         {
-            return new byte[] { (byte)AnimationPhase, (byte)ActionMenuCursor, (byte)(ItemSelected ? 1 : 0) };
+            return new byte[]
+            {
+                Convert.ToByte(AnimationPhase),
+                Convert.ToByte(ActionMenuCursor),
+                Convert.ToByte(ItemSelected)
+            };
         }
 
         protected override ActionPanel Copy()
@@ -159,103 +221,94 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
+            SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
-            Map.GlobalSorcererStreetBattleContext.Background.Draw(g, Constants.Width, Constants.Height);
-
-            Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation.Draw(g);
-            Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation.Draw(g);
-
+            ActionPanelBattle.DrawBattleBackground(g, Battle);
+            Battle.SelfCreature.Animation.Draw(g);
+            Battle.OpponentCreature.Animation.Draw(g);
             if (!ItemSelected)
             {
                 float Ratio = Constants.Height / 720f;
                 base.Draw(g);
-
-                if (ActivePlayerIndex != Map.ActivePlayerIndex)
+                if (ActivePlayerIndex != Battle.InvaderCreature.PlayerIndex)
                 {
                     Card.DrawCardMiniature(g, null, MenuHelper.sprCardBack, Color.White, Constants.Width / 8, Constants.Height / 16, ItemCardScale, ItemCardScale, true);
                 }
 
-                MenuHelper.DrawBorderlessBox(g, new Vector2(Constants.Width / 2 - (int)(200 * Ratio), Constants.Height / 12), (int)(400 * Ratio), (int)(40 * Ratio));
-                g.DrawStringMiddleAligned(Map.fntMenuText, Map.ListPlayer[ActivePlayerIndex].Name + "'s item selection", new Vector2(Constants.Width - Constants.Width / 2, Constants.Height / 12 + (int)(5 * Ratio)), SorcererStreetMap.TextColor);
-
-                int Y = (int)(165 * Ratio);
+                MenuHelper.DrawBorderlessBox(g, new Vector2(Constants.Width / 2 - Convert.ToInt32(Math.Truncate((200 * Ratio))), Constants.Height / 12), Convert.ToInt32(Math.Truncate((400 * Ratio))), Convert.ToInt32(Math.Truncate((40 * Ratio))));
+                g.DrawStringMiddleAligned(Map.fntMenuText, Map.ListPlayer[ActivePlayerIndex].Name + "'s item selection", new Vector2(Constants.Width - Constants.Width / 2, Constants.Height / 12 + Convert.ToInt32(Math.Truncate((5 * Ratio)))), SorcererStreetMap.TextColor);
+                int Y = Convert.ToInt32(Math.Truncate((165 * Ratio)));
                 int BoxX = Constants.Width / 16;
                 int BoxWidth = Constants.Width - Constants.Width / 8;
-                g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2((int)(BattleAssets.sprBattle.Width / 2f), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
+                g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
                 Y += 23;
-                MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, (int)(185 * Ratio), 1);
-                Y = (int)(190 * Ratio);
-
-                int IconX = BoxX + (int)(30 * Ratio);
-                Y = (int)(190 * Ratio);
-                foreach (var ActiveIcon in Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.GetIcons(CardSymbols.Symbols))
+                MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Convert.ToInt32(Math.Truncate((185 * Ratio))), 1);
+                Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
+                int IconX = BoxX + Convert.ToInt32(Math.Truncate((30 * Ratio)));
+                Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
+                foreach (Texture2D ActiveIcon in Battle.InvaderCreature.Creature.GetIcons(CardSymbols.Symbols))
                 {
                     g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-
                     IconX += ActiveIcon.Width + 10;
                 }
 
-                IconX = BoxX + BoxWidth - (int)(30 * Ratio);
-                foreach (var ActiveIcon in Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.GetIcons(CardSymbols.Symbols))
+                IconX = BoxX + BoxWidth - Convert.ToInt32(Math.Truncate((30 * Ratio)));
+                foreach (Texture2D ActiveIcon in Battle.DefenderCreature.Creature.GetIcons(CardSymbols.Symbols))
                 {
                     IconX -= ActiveIcon.Width;
                     g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-
                     IconX -= 10;
                 }
-                g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-                g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+
+                g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+                g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Invasion / Defense", new Vector2(Constants.Width - Constants.Width / 2, Y), SorcererStreetMap.TextColor);
-                Y = (int)(225 * Ratio);
+                Y = Convert.ToInt32(Math.Truncate((225 * Ratio)));
                 g.DrawLine(GameScreen.sprPixel, new Vector2(Constants.Width / 12, Y), new Vector2(Constants.Width - Constants.Width / 12, Y), Color.White);
-
                 //Invader
-                Y = (int)(230 * Ratio);
-                g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+                Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
+                g.DrawStringMiddleAligned(Map.fntMenuText, Battle.SelfCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
                 int X = Constants.Width / 4;
-                Y += (int)(30 * Ratio);
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - (int)(85 * Ratio), Y + (int)(3 * Ratio), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.CurrentST.ToString(), new Vector2(X - (int)(25 * Ratio), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + (int)(25 * Ratio), Y + (int)(3 * Ratio), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.CurrentHP.ToString(), new Vector2(X + (int)(85 * Ratio), Y), SorcererStreetMap.TextColor);
+                Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
+                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Ability Values", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
-
-                Y += (int)(30 * Ratio);
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Map.GlobalSorcererStreetBattleContext.SelfCreature.BonusST, new Vector2(X - (int)(25 * Ratio), Y), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Map.GlobalSorcererStreetBattleContext.SelfCreature.LandHP, new Vector2(X + (int)(85 * Ratio), Y), SorcererStreetMap.TextColor);
+                Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.SelfCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.SelfCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Support / Land", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
-                Y += (int)(40 * Ratio);
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - (int)(85 * Ratio), Y + (int)(3 * Ratio), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.SelfCreature.FinalST.ToString(), new Vector2(X - (int)(25 * Ratio), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + (int)(25 * Ratio), Y + (int)(3 * Ratio), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.SelfCreature.FinalHP.ToString(), new Vector2(X + (int)(85 * Ratio), Y), SorcererStreetMap.TextColor);
+                Y += Convert.ToInt32(Math.Truncate((40 * Ratio)));
+                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Total", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
-                Y = (int)(325 * Ratio);
+                Y = Convert.ToInt32(Math.Truncate((325 * Ratio)));
                 g.DrawLine(GameScreen.sprPixel, new Vector2(Constants.Width / 12, Y), new Vector2(Constants.Width - Constants.Width / 12, Y), Color.White);
-
                 //Defender
                 X = Constants.Width - Constants.Width / 4;
-                Y = (int)(230 * Ratio);
-                g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-                Y += (int)(30 * Ratio);
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - (int)(85 * Ratio), Y, 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.CurrentST.ToString(), new Vector2(X - (int)(25 * Ratio), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + (int)(25 * Ratio), Y, 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.CurrentHP.ToString(), new Vector2(X + (int)(85 * Ratio), Y), SorcererStreetMap.TextColor);
-
-                Y += (int)(30 * Ratio);
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Map.GlobalSorcererStreetBattleContext.OpponentCreature.BonusST, new Vector2(X - (int)(25 * Ratio), Y), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Map.GlobalSorcererStreetBattleContext.OpponentCreature.LandHP, new Vector2(X + (int)(85 * Ratio), Y), SorcererStreetMap.TextColor);
-                Y += (int)(40 * Ratio);
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - (int)(85 * Ratio), Y + (int)(3 * Ratio), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.OpponentCreature.FinalST.ToString(), new Vector2(X - (int)(25 * Ratio), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + (int)(25 * Ratio), Y + (int)(3 * Ratio), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.OpponentCreature.FinalHP.ToString(), new Vector2(X + (int)(85 * Ratio), Y), SorcererStreetMap.TextColor);
+                Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
+                g.DrawStringMiddleAligned(Map.fntMenuText, Battle.OpponentCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+                Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
+                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y, 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y, 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.OpponentCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.OpponentCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                Y += Convert.ToInt32(Math.Truncate((40 * Ratio)));
+                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
             }
             else
             {
                 DrawOutro(g);
-                if (ActivePlayerIndex == Map.ActivePlayerIndex)
+                if (ActivePlayerIndex == Battle.InvaderCreature.PlayerIndex)
                 {
                     IntroduceInvaderItem(g);
                 }
@@ -268,7 +321,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                     else
                     {
-                        if (Map.GlobalSorcererStreetBattleContext.SelfCreature.Item == null)
+                        if (Battle.SelfCreature.Item == null)
                         {
                             DiscardInvaderItem(g);
                         }
@@ -277,7 +330,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             RevealInvaderItem(g);
                         }
 
-                        if (Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item == null)
+                        if (Battle.OpponentCreature.Item == null)
                         {
                             DiscardDefenderItem(g);
                         }
@@ -292,159 +345,135 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void IntroduceInvaderItem(CustomSpriteBatch g)
         {
-            float RealRotationTimer = (float)ItemAnimationTime * 2;
+            float AnimationProgress = Convert.ToSingle(ItemAnimationTime) * 2;
             float FinalX = Constants.Width / 8;
             float StartX = -50;
             float FinalY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
             float StartY = Constants.Height / 2;
             float TransitionX = Constants.Width / 4;
             float TransitionY = Constants.Height / 4;
-
-            float t = RealRotationTimer;
-
-            int n = 2;
-            double ResultX = Math.Pow(1 - t, n) * StartX;
-            double ResultY = Math.Pow(1 - t, n) * StartY;
-
-            //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-            ResultX += n * (1 - t) * t * TransitionX;
-            ResultY += n * (1 - t) * t * TransitionY;
-            ResultX += Math.Pow(t, n) * FinalX;
-            ResultY += Math.Pow(t, n) * FinalY;
-
+            const int CurveDegree = 2;
+            double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
+            double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
+            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
+            CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
+            CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
+            CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
+            CardY += Math.Pow(AnimationProgress, CurveDegree) * FinalY;
             float StartScale = ItemCardScale * 1.5f;
             float FinalScale = ItemCardScale;
             float ScaleDifference = FinalScale - StartScale;
-            float ScaleX = StartScale + ScaleDifference * RealRotationTimer;
-            float ScaleY = StartScale + ScaleDifference * RealRotationTimer;
-
-            if (RealRotationTimer < 0.5f)
+            float ScaleX = StartScale + ScaleDifference * AnimationProgress;
+            float ScaleY = StartScale + ScaleDifference * AnimationProgress;
+            if (AnimationProgress < 0.5f)
             {
-                ScaleX -= (0.5f - RealRotationTimer) / 4;
+                ScaleX -= (0.5f - AnimationProgress) / 4;
             }
 
-            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, true);
+            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
         }
 
         private void IntroduceDefenderItem(CustomSpriteBatch g)
         {
-            float RealRotationTimer = (float)ItemAnimationTime * 2;
+            float AnimationProgress = Convert.ToSingle(ItemAnimationTime) * 2;
             float FinalX = Constants.Width - Constants.Width / 8;
             float StartX = Constants.Width + 50;
             float FinalY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
             float StartY = Constants.Height / 2;
             float TransitionX = Constants.Width - Constants.Width / 4;
             float TransitionY = Constants.Height / 4;
-
-            float t = RealRotationTimer;
-
-            int n = 2;
-            double ResultX = Math.Pow(1 - t, n) * StartX;
-            double ResultY = Math.Pow(1 - t, n) * StartY;
-
-            //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-            ResultX += n * (1 - t) * t * TransitionX;
-            ResultY += n * (1 - t) * t * TransitionY;
-            ResultX += Math.Pow(t, n) * FinalX;
-            ResultY += Math.Pow(t, n) * FinalY;
-
+            const int CurveDegree = 2;
+            double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
+            double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
+            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
+            CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
+            CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
+            CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
+            CardY += Math.Pow(AnimationProgress, CurveDegree) * FinalY;
             float StartScale = ItemCardScale * 1.5f;
             float FinalScale = ItemCardScale;
             float ScaleDifference = FinalScale - StartScale;
-            float ScaleX = StartScale + ScaleDifference * RealRotationTimer;
-            float ScaleY = StartScale + ScaleDifference * RealRotationTimer;
-
-            if (RealRotationTimer < 0.5f)
+            float ScaleX = StartScale + ScaleDifference * AnimationProgress;
+            float ScaleY = StartScale + ScaleDifference * AnimationProgress;
+            if (AnimationProgress < 0.5f)
             {
-                ScaleX -= (0.5f - RealRotationTimer) / 4;
+                ScaleX -= (0.5f - AnimationProgress) / 4;
             }
 
-            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, true);
+            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
         }
 
         private void RevealInvaderItem(CustomSpriteBatch g)
         {
-            float RealRotationTimer = (float)(ItemAnimationTime - 0.5f) * 2;
+            float AnimationProgress = Convert.ToSingle((ItemAnimationTime - 0.5f)) * 2;
             float FinalX = Constants.Width / 8;
             float StartX = Constants.Width / 8;
             float FinalY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
             float StartY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
             float TransitionX = Constants.Width / 3;
-            float TransitionY = -Constants.Height /24;
+            float TransitionY = -Constants.Height / 24;
             float StartScaleY = ItemCardScale;
             float TransitionScaleY = ItemCardScale * 1.5f;
             float FinalScaleY = ItemCardScale;
-
-            float t = RealRotationTimer;
-
-            int n = 2;
-            double ResultX = Math.Pow(1 - t, n) * StartX;
-            double ResultY = Math.Pow(1 - t, n) * StartY;
-            double ResultScaleY = Math.Pow(1 - t, n) * StartScaleY;
-
-            //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-            ResultX += n * (1 - t) * t * TransitionX;
-            ResultY += n * (1 - t) * t * TransitionY;
-            ResultScaleY += n * (1 - t) * t * TransitionScaleY;
-            ResultX += Math.Pow(t, n) * FinalX;
-            ResultY += Math.Pow(t, n) * FinalY;
-            ResultScaleY += Math.Pow(t, n) * FinalScaleY;
-
+            const int CurveDegree = 2;
+            double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
+            double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
+            double CardScaleY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartScaleY;
+            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
+            CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
+            CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
+            CardScaleY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionScaleY;
+            CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
+            CardY += Math.Pow(AnimationProgress, CurveDegree) * FinalY;
+            CardScaleY += Math.Pow(AnimationProgress, CurveDegree) * FinalScaleY;
             float StartScale = ItemCardScale;
             float FinalScale = -ItemCardScale;
             float ScaleDifference = FinalScale - StartScale;
-            float ScaleX = StartScale + ScaleDifference * RealRotationTimer;
-            float ScaleY = (float)ResultScaleY;
-
+            float ScaleX = StartScale + ScaleDifference * AnimationProgress;
+            float ScaleY = Convert.ToSingle(CardScaleY);
             if (ScaleX > 0)
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, true);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
             }
             else
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, false);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, false);
             }
         }
 
         private void DiscardInvaderItem(CustomSpriteBatch g)
         {
-            float RealRotationTimer = (float)(ItemAnimationTime - 0.5f) * 2;
+            float AnimationProgress = Convert.ToSingle((ItemAnimationTime - 0.5f)) * 2;
             float StartX = Constants.Width / 8;
             float FinalX = -10;
             float StartY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
             float FinalY = Constants.Height / 2;
             float TransitionX = Constants.Width / 4;
             float TransitionY = Constants.Height / 4;
-
-            float t = RealRotationTimer;
-
-            int n = 2;
-            double ResultX = Math.Pow(1 - t, n) * StartX;
-            double ResultY = Math.Pow(1 - t, n) * StartY;
-
-            //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-            ResultX += n * (1 - t) * t * TransitionX;
-            ResultY += n * (1 - t) * t * TransitionY;
-            ResultX += Math.Pow(t, n) * FinalX;
-            ResultY += Math.Pow(t, n) * FinalY;
-
+            const int CurveDegree = 2;
+            double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
+            double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
+            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
+            CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
+            CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
+            CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
+            CardY += Math.Pow(AnimationProgress, CurveDegree) * FinalY;
             float StartScale = ItemCardScale;
             float FinalScale = ItemCardScale * 2f;
             float ScaleDifference = FinalScale - StartScale;
-            float ScaleX = StartScale + ScaleDifference * RealRotationTimer;
-            float ScaleY = StartScale + ScaleDifference * RealRotationTimer;
-
-            if (RealRotationTimer > 0.5f)
+            float ScaleX = StartScale + ScaleDifference * AnimationProgress;
+            float ScaleY = StartScale + ScaleDifference * AnimationProgress;
+            if (AnimationProgress > 0.5f)
             {
-                ScaleX -= ((RealRotationTimer - 0.5f)) * 0.5f;
+                ScaleX -= ((AnimationProgress - 0.5f)) * 0.5f;
             }
 
-            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, true);
+            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
         }
 
         private void RevealDefenderItem(CustomSpriteBatch g)
         {
-            float RealRotationTimer = (float)(ItemAnimationTime - 0.5f) * 2;
+            float AnimationProgress = Convert.ToSingle((ItemAnimationTime - 0.5f)) * 2;
             float FinalX = Constants.Width - Constants.Width / 8;
             float StartX = Constants.Width - Constants.Width / 8;
             float FinalY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
@@ -454,72 +483,60 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float StartScaleY = ItemCardScale;
             float TransitionScaleY = ItemCardScale * 1.5f;
             float FinalScaleY = ItemCardScale;
-
-            float t = RealRotationTimer;
-
-            int n = 2;
-            double ResultX = Math.Pow(1 - t, n) * StartX;
-            double ResultY = Math.Pow(1 - t, n) * StartY;
-            double ResultScaleY = Math.Pow(1 - t, n) * StartScaleY;
-
-            //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-            ResultX += n * (1 - t) * t * TransitionX;
-            ResultY += n * (1 - t) * t * TransitionY;
-            ResultScaleY += n * (1 - t) * t * TransitionScaleY;
-            ResultX += Math.Pow(t, n) * FinalX;
-            ResultY += Math.Pow(t, n) * FinalY;
-            ResultScaleY += Math.Pow(t, n) * FinalScaleY;
-
+            const int CurveDegree = 2;
+            double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
+            double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
+            double CardScaleY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartScaleY;
+            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
+            CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
+            CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
+            CardScaleY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionScaleY;
+            CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
+            CardY += Math.Pow(AnimationProgress, CurveDegree) * FinalY;
+            CardScaleY += Math.Pow(AnimationProgress, CurveDegree) * FinalScaleY;
             float StartScale = ItemCardScale;
             float FinalScale = -ItemCardScale;
             float ScaleDifference = FinalScale - StartScale;
-            float ScaleX = StartScale + ScaleDifference * RealRotationTimer;
-            float ScaleY = (float)ResultScaleY;
-
+            float ScaleX = StartScale + ScaleDifference * AnimationProgress;
+            float ScaleY = Convert.ToSingle(CardScaleY);
             if (ScaleX > 0)
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, true);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
             }
             else
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, false);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, false);
             }
         }
 
         private void DiscardDefenderItem(CustomSpriteBatch g)
         {
-            float RealRotationTimer = (float)(ItemAnimationTime - 0.5f) * 2;
+            float AnimationProgress = Convert.ToSingle((ItemAnimationTime - 0.5f)) * 2;
             float StartX = Constants.Width - Constants.Width / 8;
             float FinalX = Constants.Width + 290;
             float StartY = Constants.Height / 16 + (MenuHelper.sprCardBack.Height / 2) * ItemCardScale;
             float FinalY = Constants.Height / 2;
             float TransitionX = Constants.Width - Constants.Width / 4;
             float TransitionY = Constants.Height / 4;
-
-            float t = RealRotationTimer;
-
-            int n = 2;
-            double ResultX = Math.Pow(1 - t, n) * StartX;
-            double ResultY = Math.Pow(1 - t, n) * StartY;
-
-            //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-            ResultX += n * (1 - t) * t * TransitionX;
-            ResultY += n * (1 - t) * t * TransitionY;
-            ResultX += Math.Pow(t, n) * FinalX;
-            ResultY += Math.Pow(t, n) * FinalY;
-
+            const int CurveDegree = 2;
+            double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
+            double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
+            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
+            CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
+            CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
+            CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
+            CardY += Math.Pow(AnimationProgress, CurveDegree) * FinalY;
             float StartScale = ItemCardScale;
             float FinalScale = ItemCardScale * 2f;
             float ScaleDifference = FinalScale - StartScale;
-            float ScaleX = StartScale + ScaleDifference * RealRotationTimer;
-            float ScaleY = StartScale + ScaleDifference * RealRotationTimer;
-
-            if (RealRotationTimer > 0.5f)
+            float ScaleX = StartScale + ScaleDifference * AnimationProgress;
+            float ScaleY = StartScale + ScaleDifference * AnimationProgress;
+            if (AnimationProgress > 0.5f)
             {
-                ScaleX -= ((RealRotationTimer - 0.5f)) * 0.5f;
+                ScaleX -= ((AnimationProgress - 0.5f)) * 0.5f;
             }
 
-            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, (float)ResultX, (float)ResultY, ScaleX, ScaleY, true);
+            Card.DrawCardMiniatureCentered(g, null, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
         }
     }
 }

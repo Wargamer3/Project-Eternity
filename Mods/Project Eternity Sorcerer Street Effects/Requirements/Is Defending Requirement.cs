@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.GlobalContext.SelfCreature == Params.GlobalContext.OpponentCreature;
+            return Params.GlobalContext.DefenderCreature != null && Params.GlobalContext.SelfCreature == Params.GlobalContext.DefenderCreature;
         }
 
         public override BaseSkillRequirement Copy()

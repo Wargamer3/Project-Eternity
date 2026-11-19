@@ -9,12 +9,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string UnitType = "Book";
 
         private CardBook _BookToBuy;
+        public List<UnlockableBookSkin> ListUnlockedSkin;
+        public List<UnlockableBookSkin> ListLockedSkin;
+        public List<UnlockableBookAlt> ListUnlockedAlt;
+        public List<UnlockableBookAlt> ListLockedAlt;
+        public bool ShowSkin;
         public CardBook BookToBuy
         {
             get
             {
                 UnlockableBook ShopBook;
-                if (SorcererStreetPlayerUnlockInventory.BookLoader.Database.TryGetValue(Path, out ShopBook) && !object.ReferenceEquals(ShopBook, this))
+                if (SorcererStreetPlayerUnlockInventory.BookLoader.Database.TryGetValue(Path, out ShopBook) && ShopBook != this)
                 {
                     return ShopBook.BookToBuy;
                 }
@@ -24,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 UnlockableBook ShopBook;
-                if (SorcererStreetPlayerUnlockInventory.BookLoader.Database.TryGetValue(Path, out ShopBook) && !object.ReferenceEquals(ShopBook, this))
+                if (SorcererStreetPlayerUnlockInventory.BookLoader.Database.TryGetValue(Path, out ShopBook) && ShopBook != this)
                 {
                     ShopBook.BookToBuy = value;
                 }
@@ -34,15 +39,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
         }
-        public List<UnlockableBookSkin> ListUnlockedSkin = new List<UnlockableBookSkin>();
-        public List<UnlockableBookSkin> ListLockedSkin = new List<UnlockableBookSkin>();
-        public List<UnlockableBookAlt> ListUnlockedAlt = new List<UnlockableBookAlt>();
-        public List<UnlockableBookAlt> ListLockedAlt = new List<UnlockableBookAlt>();
-        public bool ShowSkin;
 
         public UnlockableBook(string Path)
             : base(UnitType)
         {
+            ListUnlockedSkin = new List<UnlockableBookSkin>();
+            ListLockedSkin = new List<UnlockableBookSkin>();
+            ListUnlockedAlt = new List<UnlockableBookAlt>();
+            ListLockedAlt = new List<UnlockableBookAlt>();
             this.Path = Path;
             IsInShop = false;
         }
@@ -50,6 +54,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public UnlockableBook(string Path, Dictionary<string, string> ActiveHeaderValues)
             : base(UnitType)
         {
+            ListUnlockedSkin = new List<UnlockableBookSkin>();
+            ListLockedSkin = new List<UnlockableBookSkin>();
+            ListUnlockedAlt = new List<UnlockableBookAlt>();
+            ListLockedAlt = new List<UnlockableBookAlt>();
             this.Path = Path;
             Load(ActiveHeaderValues);
         }
@@ -57,6 +65,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public UnlockableBook(string Path, byte UnlockQuantity, bool IsInShop)
             : base(Path, UnlockQuantity, IsInShop)
         {
+            ListUnlockedSkin = new List<UnlockableBookSkin>();
+            ListLockedSkin = new List<UnlockableBookSkin>();
+            ListUnlockedAlt = new List<UnlockableBookAlt>();
+            ListLockedAlt = new List<UnlockableBookAlt>();
         }
 
         public override List<string> Unlock(Player ConditionsOwner)

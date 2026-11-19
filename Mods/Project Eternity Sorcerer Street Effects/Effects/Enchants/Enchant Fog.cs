@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//	Decreases target territory's toll value by 1/2.
-    public sealed class EnchantFogEffect : SorcererStreetEffect
+    public sealed class EnchantFogEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Fog";
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,13 +31,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, -ExpectedCreatureState.GetTollValue(Params.Map) / 2);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
+            if (Target.CurrentHP <= 0)
+            {
+                return "Cannot Fog";
+            }
+
             ChangeTollEffect NewChangeTollEffect = new ChangeTollEffect(Params);
             NewChangeTollEffect.SignOperator = Core.Operators.SignOperators.DividedEqual;
-            NewChangeTollEffect.Value = "2";
+            NewChangeTollEffect.TollModifier = "2";
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewChangeTollEffect, IconHolder.Icons.sprCreatureFog);
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetEnchantPhaseRequirement(Params), NewChangeTollEffect, IconHolder.Icons.sprCreatureFog);
             return "Fog";
         }
 

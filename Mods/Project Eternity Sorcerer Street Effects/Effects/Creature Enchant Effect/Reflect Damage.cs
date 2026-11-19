@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.Core.Operators;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.ActionPanelBattleAttackPhase;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.BattleAttackRules;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -30,7 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = NumberTypes.Relative;
             _Value = "100";
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             int ReflectTypeLength = BR.ReadByte();
@@ -61,9 +61,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ListReflectType.AddRange(_ArrayReflectType);
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ReflectSignOperator = _SignOperator;
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ReflectValue = _Value;
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListReflectType.AddRange(_ArrayReflectType);
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ReflectSignOperator = _SignOperator;
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ReflectValue = Params.ActiveParser.Evaluate(_Value);
 
             return "Reflect " + _Value + "% Damage";
         }
@@ -72,7 +72,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ReflectDamageEffect NewEffect = new ReflectDamageEffect(Params);
 
-            NewEffect._ArrayReflectType = _ArrayReflectType;
+            NewEffect._ArrayReflectType = (AttackTypes[])_ArrayReflectType.Clone();
             NewEffect._SignOperator = _SignOperator;
             NewEffect._Value = _Value;
 
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ReflectDamageEffect NewEffect = (ReflectDamageEffect)Copy;
 
-            _ArrayReflectType = NewEffect._ArrayReflectType;
+            _ArrayReflectType = (AttackTypes[])NewEffect._ArrayReflectType.Clone();
             _SignOperator = NewEffect._SignOperator;
             _Value = NewEffect._Value;
         }

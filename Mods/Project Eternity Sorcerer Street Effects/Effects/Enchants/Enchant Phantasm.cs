@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature's HP and MHP cannot be altered by spells or territory abilities.
-    public sealed class EnchantPhantasmEffect : SorcererStreetEffect
+    public sealed class EnchantPhantasmEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Phantasm";
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,9 +31,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Territory.PlayerOwner));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new HPProtectionEffect(Params), IconHolder.Icons.sprCreaturePhantasm);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new HPProtectionEffect(Params), IconHolder.Icons.sprCreaturePhantasm);
             return "Phantasm";
         }
 

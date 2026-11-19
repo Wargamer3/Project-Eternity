@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,14 +31,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+
+            int CardInHandCount = SpellContext.Target.ListCardInHand.Count;
+            if (SpellContext.Target == SpellContext.SpellUser)
+            {
+                CardInHandCount -= SpellContext.HandSpell.DiscardCost + 1;
+            }
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, 10L * CardInHandCount));
+
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            GainGoldEffect NewGainGoldEffect = new GainGoldEffect(Params);
-            NewGainGoldEffect.Lifetime[0].LifetimeType = CastleTerrain.CastleReachedLifetimeType;
-            NewGainGoldEffect.Lifetime[0].LifetimeTypeValue = 1;
-            NewGainGoldEffect.Value = "selfplayer.cardsinhand*10";
+            GainGoldEffect Income = new GainGoldEffect(Params);
 
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetOnLapBonusRequirement(), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
+            Income.Lifetime[0].LifetimeType = CastleTerrain.CastleReachedLifetimeType;
+            Income.Lifetime[0].LifetimeTypeValue = 1;
+            Income.Value = "selfplayer.cardsinhand*10";
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetOnTurnStartRequirement(Params), Income, IconHolder.Icons.sprPlayerFairyLight);
+
             return "Fairy Light";
         }
 

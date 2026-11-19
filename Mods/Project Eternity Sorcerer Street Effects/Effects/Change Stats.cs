@@ -7,17 +7,19 @@ using static ProjectEternity.Core.Operators;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ChangeStatsEffect : SorcererStreetEffect
+    public sealed class ChangeStatsEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Change Stats";
-
-        public enum Targets { Self, Opponent }
-        public enum Stats { FinalST, BaseST, FinalHP, BaseHP, MaxHP, }//Final = battle only, Base = Modify the card stats
 
         private Targets _Target;
         private Stats _Stat;
         private SignOperators _SignOperator;
         private string _Value;
+
+        public enum Targets { Self, Opponent }
+        // Final changes battle stats. Base changes the creature's own stats.
+        // Final stats change only for this battle. Base stats change on the creature card.
+        public enum Stats { FinalST, BaseST, FinalHP, BaseHP, MaxHP, MaxHPWithoutHealing }
 
         public ChangeStatsEffect()
             : base(Name, false)
@@ -36,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = SignOperators.PlusEqual;
             _Value = string.Empty;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
@@ -58,222 +60,169 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            int StatChangeOperand = GetSpellStatChangeOperand(ExpectedCreatureState.MaxHP, out bool UseStatChangeOperand);
+            if (!UseStatChangeOperand)
+            {
+                return false;
+            }
+
+            switch (_Stat)
+            {
+                case Stats.BaseST:
+                    ExpectedCreatureState.ST = Math.Clamp(ApplyOperator(ExpectedCreatureState.ST, StatChangeOperand), 0, 100);
+                    return true;
+
+                case Stats.BaseHP:
+                    ExpectedCreatureState.HP = Math.Clamp(ApplyOperator(ExpectedCreatureState.HP, StatChangeOperand), 0, ExpectedCreatureState.MaxHP);
+                    return true;
+
+                case Stats.MaxHP:
+                case Stats.MaxHPWithoutHealing:
+                    int PreviousMaxHP = ExpectedCreatureState.MaxHP;
+                    ExpectedCreatureState.MaxHP = Math.Clamp(ApplyOperator(ExpectedCreatureState.MaxHP, StatChangeOperand), 0, 100);
+                    if (_Stat == Stats.MaxHP)
+                    {
+                        ExpectedCreatureState.HP += ExpectedCreatureState.MaxHP - PreviousMaxHP;
+                    }
+                    ExpectedCreatureState.HP = Math.Clamp(ExpectedCreatureState.HP, 0, ExpectedCreatureState.MaxHP);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        private int GetSpellStatChangeOperand(int MaxHP, out bool UseReturnedResult)
+        {
+            if (string.Equals(_Value, "selfcreature.mhp", StringComparison.OrdinalIgnoreCase))
+            {
+                UseReturnedResult = true;
+                return MaxHP;
+            }
+
+            UseReturnedResult = int.TryParse(_Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int StatChangeOperand) && (StatChangeOperand != 0
+                || (_SignOperator != SignOperators.DividedEqual && _SignOperator != SignOperators.ModuloEqual));
+
+            return StatChangeOperand;
+        }
+
         protected override string DoExecuteEffect()
         {
-            string EvaluationResult = Params.ActiveParser.Evaluate(_Value);
-
-            SorcererStreetBattleContext.BattleCreatureInfo RealTarget = Params.GlobalContext.SelfCreature;
+            BattleCreatureInfo TargetCreature = LocalContext.SelfCreature;
             if (_Target == Targets.Opponent)
             {
-                RealTarget = Params.GlobalContext.OpponentCreature;
+                TargetCreature = LocalContext.OpponentCreature;
             }
 
-            if (_Stat == Stats.FinalST)
+            int StatChangeOperand = int.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture);
+            CreatureCard Creature = TargetCreature.Creature;
+            string StatChangeMessage;
+
+            switch (_Stat)
             {
-                switch (_SignOperator)
-                {
-                    case SignOperators.Equal:
-                        RealTarget.BonusST = int.Parse(EvaluationResult, CultureInfo.InvariantCulture) - RealTarget.Creature.CurrentST;
-                        return "ST=" + EvaluationResult;
+                case Stats.FinalST:
+                    int PreviousFinalST = TargetCreature.FinalST;
+                    TargetCreature.BonusST = ApplyOperator(PreviousFinalST, StatChangeOperand) - Creature.CurrentST;
+                    return GetSTOrHPMessage("ST", PreviousFinalST, TargetCreature.FinalST);
 
-                    case SignOperators.PlusEqual:
-                        RealTarget.BonusST += int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
+                case Stats.BaseST:
+                    int PreviousBaseST = Creature.CurrentST;
+                    Creature.CurrentST = Math.Clamp(ApplyOperator(PreviousBaseST, StatChangeOperand), 0, 100);
+                    return GetSTOrHPMessage("ST", PreviousBaseST, Creature.CurrentST);
 
-                    case SignOperators.DividedEqual:
-                        RealTarget.BonusST -= RealTarget.Creature.CurrentST - RealTarget.Creature.CurrentST / (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
+                case Stats.FinalHP:
+                    int PreviousFinalHP = TargetCreature.FinalHP;
+                    TargetCreature.BonusHP = ApplyOperator(PreviousFinalHP, StatChangeOperand) - Creature.CurrentHP - TargetCreature.LandHP;
+                    ClearHPOnDefeat(TargetCreature);
+                    StatChangeMessage = GetSTOrHPMessage("HP", PreviousFinalHP, TargetCreature.FinalHP);
+                    break;
 
-                    case SignOperators.MinusEqual:
-                        RealTarget.BonusST -= int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
+                case Stats.BaseHP:
+                    int PreviousBaseHP = Creature.CurrentHP;
+                    Creature.CurrentHP = Math.Max(0, Math.Min(Creature.MaxHP, ApplyOperator(PreviousBaseHP, StatChangeOperand)));
+                    ClearHPOnDefeat(TargetCreature);
+                    StatChangeMessage = GetSTOrHPMessage("HP", PreviousBaseHP, Creature.CurrentHP);
+                    break;
 
-                    case SignOperators.MultiplicatedEqual:
-                        RealTarget.BonusST += RealTarget.Creature.CurrentST * (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
+                case Stats.MaxHP:
+                case Stats.MaxHPWithoutHealing:
+                    int PreviousMaxHP = Creature.MaxHP;
+                    int PreviousCurrentHP = Creature.CurrentHP;
+                    Creature.MaxHP = Math.Clamp(ApplyOperator(PreviousMaxHP, StatChangeOperand), 0, 100);
+                    if (_Stat == Stats.MaxHP)
+                    {
+                        Creature.CurrentHP += Creature.MaxHP - PreviousMaxHP;
+                    }
+                    Creature.CurrentHP = Math.Max(0, Math.Min(Creature.MaxHP, Creature.CurrentHP));
+                    ClearHPOnDefeat(TargetCreature);
+                    StatChangeMessage = GetSignedStatChangeMessage("MHP", Creature.MaxHP - PreviousMaxHP);
+                    if (Creature.CurrentHP != PreviousCurrentHP)
+                    {
+                        StatChangeMessage += " " + GetSignedStatChangeMessage("HP", Creature.CurrentHP - PreviousCurrentHP);
+                    }
+                    break;
 
-                    case SignOperators.ModuloEqual:
-                        RealTarget.BonusST += RealTarget.Creature.CurrentST % int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-                }
-
-                return "ST+" + EvaluationResult;
-            }
-            else if (_Stat == Stats.BaseST)
-            {
-                switch (_SignOperator)
-                {
-                    case SignOperators.Equal:
-                        RealTarget.Creature.CurrentST = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        return "ST=" + EvaluationResult;
-
-                    case SignOperators.PlusEqual:
-                        RealTarget.Creature.CurrentST += int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-
-                    case SignOperators.DividedEqual:
-                        RealTarget.Creature.CurrentST -= RealTarget.Creature.CurrentST - RealTarget.Creature.CurrentST / (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
-
-                    case SignOperators.MinusEqual:
-                        RealTarget.Creature.CurrentST -= int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        RealTarget.Creature.CurrentST = Math.Max(0, RealTarget.Creature.CurrentST);
-                        break;
-
-                    case SignOperators.MultiplicatedEqual:
-                        RealTarget.Creature.CurrentST += RealTarget.Creature.CurrentST * (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
-
-                    case SignOperators.ModuloEqual:
-                        RealTarget.Creature.CurrentST += RealTarget.Creature.CurrentST % int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-                }
-
-                return "ST+" + EvaluationResult;
-            }
-            else if (_Stat == Stats.FinalHP)
-            {
-                switch (_SignOperator)
-                {
-                    case SignOperators.Equal:
-                        RealTarget.BonusHP = int.Parse(EvaluationResult, CultureInfo.InvariantCulture) - RealTarget.Creature.CurrentHP;
-                        return "HP=" + EvaluationResult;
-
-                    case SignOperators.PlusEqual:
-                        RealTarget.BonusHP += int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-
-                    case SignOperators.DividedEqual:
-                        RealTarget.BonusHP -= RealTarget.Creature.CurrentHP - RealTarget.Creature.CurrentHP / (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
-
-                    case SignOperators.MinusEqual:
-                        RealTarget.BonusHP -= int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        if (RealTarget.FinalHP < 0)
-                        {
-                            RealTarget.LandHP = 0;
-                            RealTarget.BonusHP = 0;
-                            RealTarget.Creature.CurrentHP = 0;
-                        }
-                        ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
-                        return "HP-" + EvaluationResult;
-
-                    case SignOperators.MultiplicatedEqual:
-                        RealTarget.BonusHP += RealTarget.Creature.CurrentHP * (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
-
-                    case SignOperators.ModuloEqual:
-                        RealTarget.BonusHP += RealTarget.Creature.CurrentHP % int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-                }
-
-                return "HP+" + EvaluationResult;
-            }
-            else if (_Stat == Stats.BaseHP)
-            {
-                switch (_SignOperator)
-                {
-                    case SignOperators.Equal:
-                        RealTarget.Creature.CurrentHP = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        return "HP=" + EvaluationResult;
-
-                    case SignOperators.PlusEqual:
-                        RealTarget.Creature.CurrentHP += int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-
-                    case SignOperators.DividedEqual:
-                        RealTarget.Creature.CurrentHP -= RealTarget.Creature.CurrentHP - RealTarget.Creature.CurrentHP / (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        if (RealTarget.FinalHP < 0 || RealTarget.Creature.CurrentHP < 0 || RealTarget.Creature.MaxHP < 0)
-                        {
-                            RealTarget.LandHP = 0;
-                            RealTarget.BonusHP = 0;
-                            RealTarget.Creature.CurrentHP = 0;
-                        }
-                        break;
-
-                    case SignOperators.MinusEqual:
-                        RealTarget.Creature.CurrentHP -= int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        if (RealTarget.FinalHP < 0 || RealTarget.Creature.CurrentHP < 0 || RealTarget.Creature.MaxHP < 0)
-                        {
-                            RealTarget.LandHP = 0;
-                            RealTarget.BonusHP = 0;
-                            RealTarget.Creature.CurrentHP = 0;
-                        }
-                        ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
-                        return "HP-" + EvaluationResult;
-
-                    case SignOperators.MultiplicatedEqual:
-                        RealTarget.Creature.CurrentHP += RealTarget.Creature.CurrentHP * (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        break;
-
-                    case SignOperators.ModuloEqual:
-                        RealTarget.Creature.CurrentHP += RealTarget.Creature.CurrentHP % int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-                }
-
-                RealTarget.Creature.CurrentHP = Math.Min(100, RealTarget.Creature.CurrentHP);
-                ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
-
-                return "HP+" + EvaluationResult;
-            }
-            else if (_Stat == Stats.MaxHP)
-            {
-                int OldMaxHP = RealTarget.Creature.MaxHP;
-
-                switch (_SignOperator)
-                {
-                    case SignOperators.Equal:
-                        RealTarget.Creature.MaxHP = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        RealTarget.Creature.CurrentHP = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        return "Max HP=" + EvaluationResult;
-
-                    case SignOperators.PlusEqual:
-                        RealTarget.Creature.MaxHP += int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        RealTarget.Creature.CurrentHP += int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        break;
-
-                    case SignOperators.DividedEqual:
-                        RealTarget.Creature.MaxHP -= RealTarget.Creature.MaxHP - RealTarget.Creature.MaxHP / (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        RealTarget.Creature.CurrentHP += RealTarget.Creature.MaxHP - OldMaxHP;
-                        return "Max HP-" + EvaluationResult;
-
-                    case SignOperators.MinusEqual:
-                        RealTarget.Creature.MaxHP -= int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        RealTarget.Creature.CurrentHP += RealTarget.Creature.MaxHP - OldMaxHP;
-                        return "Max HP-" + EvaluationResult;
-
-                    case SignOperators.MultiplicatedEqual:
-                        RealTarget.Creature.MaxHP += RealTarget.Creature.MaxHP * (int.Parse(EvaluationResult, CultureInfo.InvariantCulture)) - 1;
-                        RealTarget.Creature.CurrentHP += RealTarget.Creature.MaxHP - OldMaxHP;
-                        break;
-
-                    case SignOperators.ModuloEqual:
-                        RealTarget.Creature.MaxHP += RealTarget.Creature.MaxHP % int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
-                        RealTarget.Creature.CurrentHP += RealTarget.Creature.MaxHP - OldMaxHP;
-                        break;
-                }
-
-                RealTarget.Creature.MaxHP = Math.Min(100, RealTarget.Creature.MaxHP);
-                RealTarget.Creature.CurrentHP = Math.Min(100, RealTarget.Creature.CurrentHP);
-
-                if (RealTarget.Creature.MaxHP < RealTarget.Creature.CurrentHP)
-                {
-                    RealTarget.Creature.CurrentHP = RealTarget.Creature.MaxHP;
-                }
-                if (RealTarget.FinalHP < 0)
-                {
-                    RealTarget.LandHP = 0;
-                    RealTarget.BonusHP = 0;
-                    RealTarget.Creature.CurrentHP = 0;
-                }
-                ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
-
-                return "Max HP+" + EvaluationResult;
+                default:
+                    return null;
             }
 
             ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            return StatChangeMessage;
+        }
 
-            return "ST+" + EvaluationResult;
+        private static void ClearHPOnDefeat(BattleCreatureInfo TargetCreature)
+        {
+            if (TargetCreature.Creature.CurrentHP <= 0 || TargetCreature.FinalHP <= 0)
+            {
+                TargetCreature.Creature.CurrentHP = 0;
+                TargetCreature.BonusHP = 0;
+                TargetCreature.LandHP = 0;
+            }
+        }
+
+        private string GetSTOrHPMessage(string Stat, int PreviousStat, int CurrentStat)
+        {
+            if (_SignOperator == SignOperators.Equal)
+            {
+                return Stat + "=" + CurrentStat.ToString(CultureInfo.InvariantCulture);
+            }
+
+            return GetSignedStatChangeMessage(Stat, CurrentStat - PreviousStat);
+        }
+
+        private static string GetSignedStatChangeMessage(string Stat, int StatChange)
+        {
+            return Stat + StatChange.ToString("+0;-0", CultureInfo.InvariantCulture);
+        }
+
+        private int ApplyOperator(int CurrentValue, int Value)
+        {
+            switch (_SignOperator)
+            {
+                case SignOperators.Equal:
+                    return Value;
+
+                case SignOperators.PlusEqual:
+                    return CurrentValue + Value;
+
+                case SignOperators.MinusEqual:
+                    return CurrentValue - Value;
+
+                case SignOperators.MultiplicatedEqual:
+                    return CurrentValue * Value;
+
+                case SignOperators.DividedEqual:
+                    return CurrentValue / Value;
+
+                case SignOperators.ModuloEqual:
+                    return CurrentValue % Value;
+
+                default:
+                    return CurrentValue;
+            }
         }
 
         protected override BaseEffect DoCopy()
@@ -300,9 +249,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The creature whose stat changes.")]
+        [DefaultValue(Targets.Self)]
         public Targets Target
         {
             get
@@ -315,9 +264,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The battle or creature stat to change.")]
+        [DefaultValue(Stats.FinalST)]
         public Stats Stat
         {
             get
@@ -330,9 +279,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The arithmetic operation to apply to the stat.")]
+        [DefaultValue(SignOperators.PlusEqual)]
         public SignOperators SignOperator
         {
             get
@@ -345,9 +294,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The formula that supplies the number used by the arithmetic operation.")]
+        [DefaultValue("")]
         public string Value
         {
             get

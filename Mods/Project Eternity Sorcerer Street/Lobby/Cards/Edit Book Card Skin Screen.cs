@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ProjectEternity.Core.Rendering;
+using System;
 using System.IO;
 using System.Windows.Forms;
 using Microsoft.Xna.Framework;
@@ -33,6 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Player ActivePlayer;
         private CardInfo ActiveCard;
         private AnimatedModelTransparent Map3DModel;
+        private ProjectEternity.Core.Rendering.Animated3DModel MapGltf;
 
         protected TextButton CancelButton;
         protected TextButton OKButton;
@@ -78,7 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ArrayMenuButton = new IUIElement[]
             {
-                RoomNameInput, 
+                RoomNameInput,
                 CancelButton, OKButton,
             };
         }
@@ -89,13 +91,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveCard.Card is CreatureCard)
             {
-                Map3DModel = new AnimatedModelTransparent(((CreatureCard)ActiveCard.Card).GamePiece.Unit3DModel);
+                ShowCreature((CreatureCard)ActiveCard.Card);
             }
+        }
+
+        private void ShowCreature(CreatureCard Card)
+        {
+            Card.GamePiece.EnsureGltf();
+            MapGltf = Card.GamePiece.UnitGltfModel;
+            Map3DModel = Card.GamePiece.Unit3DModel == null ? null : new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
+            if (MapGltf != null)
+            {
+                MapGltf.Update(gameTime);
+            }
 
             if (IsChangingName)
             {
@@ -168,7 +181,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActiveCard.CardSkin = ActiveCard.Card;
                 }
 
-                Map3DModel = new AnimatedModelTransparent(((CreatureCard)ActiveCard.CardSkin).GamePiece.Unit3DModel);
+                ShowCreature((CreatureCard)ActiveCard.CardSkin);
             }
             else if (InputHelper.InputLeftReleased() && (ActiveCard.ListOwnedCardSkin.Count > 0 || ActiveCard.ListOwnedCardAlt.Count > 0))
             {
@@ -188,7 +201,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActiveCard.CardSkin = ActiveCard.ListOwnedCardAlt[ActiveCard.SelectedSkinIndex - ActiveCard.ListOwnedCardSkin.Count].CardSkin;
                 }
 
-                Map3DModel = new AnimatedModelTransparent(((CreatureCard)ActiveCard.CardSkin).GamePiece.Unit3DModel);
+                ShowCreature((CreatureCard)ActiveCard.CardSkin);
             }
         }
 
@@ -227,13 +240,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            var SpriteFileDialog = new OpenFileDialog()
+            OpenFileDialog SpriteFileDialog = new OpenFileDialog()
             {
                 FileName = "Select a sprite to import",
                 Filter = "Sprite files (*.png)|*.png",
                 Title = "Open sprite file"
             };
-
             if (SpriteFileDialog.ShowDialog() == DialogResult.OK)
             {
                 string filePath = SpriteFileDialog.FileName;
@@ -242,12 +254,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ContentBuilder Builder = new ContentBuilder();
                 Builder.Add(filePath, fileName, "TextureImporter", "TextureProcessor");
                 string buildError = Builder.Build();
-
                 string NewSpriteFileName = ActiveCard.Card.Name + ActiveCard.SelectedSkinIndex;
                 string NewSpriteRootFolder = "Content/Sorcerer Street/Creature Cards";
                 string NewSpriteFileFolder = Path.GetDirectoryName(ActiveCard.Card.Path.Substring(0, ActiveCard.Card.Path.Length - ActiveCard.Card.Name.Length));
                 Builder.CopyBuildOutput(fileName, NewSpriteFileName, NewSpriteRootFolder + "\\" + NewSpriteFileFolder);
-
                 ActiveCard.CardSkin.sprCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + NewSpriteFileFolder + " \\" + NewSpriteFileName);
             }
         }
@@ -259,48 +269,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            var ModelFileDialog = new OpenFileDialog()
+            OpenFileDialog ModelFileDialog = new OpenFileDialog()
             {
                 FileName = "Select a model to import",
                 Filter = "Sprite files (*.fbx)|*.fbx",
                 Title = "Open model file"
             };
-
             if (ModelFileDialog.ShowDialog() == DialogResult.OK)
             {
                 string NewSkinRootFolder = "Content/Sorcerer Street/Models/Creatures";
-                string NewSkinFileFolder = Path.GetDirectoryName(ActiveCard.Card.Path.Substring(0, ActiveCard.Card.Path.Length - ActiveCard.Card.Name.Length)) + "\\" + ActiveCard.Card.Name + ActiveCard.SelectedSkinIndex;
+                string NewSkinFileFolder = Path.GetDirectoryName(ActiveCard.Card.Path.Substring(0,
+                    ActiveCard.Card.Path.Length - ActiveCard.Card.Name.Length)) + "\\" + ActiveCard.Card.Name + ActiveCard.SelectedSkinIndex;
                 string FinalFolder = NewSkinRootFolder + "\\" + NewSkinFileFolder;
-
                 string ModelFilePath = ModelFileDialog.FileName;
                 string ModelFileName = ModelFileDialog.SafeFileName;
                 ModelFileName = ModelFileName.Substring(0, ModelFileName.Length - 4);
                 ContentBuilder Builder = new ContentBuilder();
                 Builder.Add(ModelFilePath, ModelFileName, "FbxImporter", "AnimationProcessor");
-
-                var SpriteFileDialog = new OpenFileDialog()
+                OpenFileDialog SpriteFileDialog = new OpenFileDialog()
                 {
                     FileName = "Select a sprite to import",
                     Filter = "Sprite files (*.png)|*.png",
                     Title = "Open sprite file"
                 };
-
                 if (SpriteFileDialog.ShowDialog() == DialogResult.OK)
                 {
                     for (int F = 0; F < SpriteFileDialog.FileNames.Length; F++)
                     {
-                        var SpriteFilePath = SpriteFileDialog.FileNames[F];
-                        var SpriteFileName = SpriteFileDialog.SafeFileNames[F];
+                        string SpriteFilePath = SpriteFileDialog.FileNames[F];
+                        string SpriteFileName = SpriteFileDialog.SafeFileNames[F];
                         SpriteFileName = SpriteFileName.Substring(0, SpriteFileName.Length - 4);
                         Builder.Add(SpriteFilePath, SpriteFileName, "TextureImporter", "TextureProcessor");
                     }
-                    string buildError = Builder.Build();
 
+                    string buildError = Builder.Build();
                     Builder.CopyBuildOutput(FinalFolder);
                 }
 
+                ((CreatureCard)ActiveCard.CardSkin).GamePiece.UnitGltfModel = null;
+                ((CreatureCard)ActiveCard.CardSkin).GamePiece.GltfPath = null;
                 ((CreatureCard)ActiveCard.CardSkin).GamePiece.Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Creatures/" + NewSkinFileFolder + "/" + ModelFileName);
-                Map3DModel = new AnimatedModelTransparent(((CreatureCard)ActiveCard.CardSkin).GamePiece.Unit3DModel);
+                ShowCreature((CreatureCard)ActiveCard.CardSkin);
                 Map3DModel.DisableLights();
             }
         }
@@ -372,11 +381,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular,
-                  " [Left-Right] Change Skins"
-                + " [E] Create New Skin"
-                + " [Q] Toggle Info"
-                + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumRegular, " [Left-Right] Change Skins" + " [E] Create New Skin" + " [Q] Toggle Info" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
 
             DrawX = Constants.Width / 2;
             DrawY = (int)(1708 * Ratio);
@@ -393,8 +398,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-            var World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(-45)) * Matrix.CreateRotationX(MathHelper.ToRadians(45))
-                * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
+            Matrix World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(-45)) * Matrix.CreateRotationX(MathHelper.ToRadians(
+                45)) * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
             float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 600, -700);
             // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
@@ -407,7 +412,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameScreen.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             GameScreen.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.White, 1f, 0);
 
-            Map3DModel.Draw3D(GraphicsDevice, Matrix.Identity, Projection, World);
+            if (MapGltf != null)
+            {
+                GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+                SorcererStreetGltf.Draw(MapGltf, SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+            }
+            else if (Map3DModel != null)
+            {
+                Map3DModel.Draw3D(GraphicsDevice, Matrix.Identity, Projection, World);
+            }
         }
     }
 }

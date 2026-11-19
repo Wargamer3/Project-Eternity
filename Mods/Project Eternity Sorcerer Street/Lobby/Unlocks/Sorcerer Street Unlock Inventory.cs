@@ -11,12 +11,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public partial class SorcererStreetPlayerUnlockInventory
     {
+
+        public Dictionary<string, CardBookSkinInfo> DicOwnedBookSkin;//Skins for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
+        public Dictionary<string, CardBookSkinInfo> DicOwnedBookAlt;//Alts for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
+        public Dictionary<string, UnlockableCardSkin> DicOwnedCardSkin;//Skins for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
+        public Dictionary<string, UnlockableCardSkin> DicOwnedCardAlt;//Alts for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
+        public Dictionary<string, UnlockableCharacterSkin> DicOwnedCharacterSkin;//Skins for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
+        public Dictionary<string, UnlockableCharacterSkin> DicOwnedCharacterAlt;//Alts for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
+
+        public static CardBook GlobalBook;
+        public static bool IsContentFileRead;
+        public static bool AreAssetsAllLoaded;
+        public static Task LoadTask;
+        private static readonly object LockObject;
+
+        public const string UnlockFolder = "User data/Player Unlocks/Sorcerer Street/";
+
+        public BookUnlockContainer RootBookContainer;
+        public CardUnlockContainer RootCardContainer;
+        public CharacterUnlockContainer RootCharacterContainer;
+
+        public List<UnlockableMission> ListUnlockedMission;
+        public List<UnlockableMission> ListLockedMission;
+
+        public bool HasFinishedReadingPlayerShopItems;
         public class BookUnlockContainer
         {
             public Dictionary<string, BookUnlockContainer> DicFolder;
             public List<BookUnlockContainer> ListFolder;//Share the same folders as the dictionnary
             public List<UnlockableBook> ListUnlockedBook;
             public List<UnlockableBook> ListLockedBook;
+
+            public string Name;
             public UnlockableBook IconUnit
             {
                 get
@@ -29,8 +55,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return ListLockedBook[0];
                 }
             }
-
-            public string Name;
 
             public BookUnlockContainer(IEnumerable<UnlockableBook> ListLockedBook)
             {
@@ -91,6 +115,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public List<CardUnlockContainer> ListFolder;//Share the same folders as the dictionnary
             public List<UnlockableCard> ListUnlockedCard;
             public List<UnlockableCard> ListLockedCard;
+
+            public string Name;
             public UnlockableCard IconUnit
             {
                 get
@@ -103,8 +129,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return ListLockedCard[0];
                 }
             }
-
-            public string Name;
 
             public CardUnlockContainer(IEnumerable<UnlockableCard> ListLockedCard)
             {
@@ -165,6 +189,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public List<CharacterUnlockContainer> ListFolder;//Share the same folders as the dictionnary
             public List<UnlockablePlayerCharacter> ListUnlockedCharacter;
             public List<UnlockablePlayerCharacter> ListLockedCharacter;
+
+            public string Name;
             public UnlockablePlayerCharacter IconUnit
             {
                 get
@@ -177,8 +203,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return ListLockedCharacter[0];
                 }
             }
-
-            public string Name;
 
             public CharacterUnlockContainer(IEnumerable<UnlockablePlayerCharacter> ListLockedCharacter)
             {
@@ -233,30 +257,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public Dictionary<string, CardBookSkinInfo> DicOwnedBookSkin;//Skins for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
-        public Dictionary<string, CardBookSkinInfo> DicOwnedBookAlt;//Alts for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
-        public Dictionary<string, UnlockableCardSkin> DicOwnedCardSkin;//Skins for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
-        public Dictionary<string, UnlockableCardSkin> DicOwnedCardAlt;//Alts for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
-        public Dictionary<string, UnlockableCharacterSkin> DicOwnedCharacterSkin;//Skins for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
-        public Dictionary<string, UnlockableCharacterSkin> DicOwnedCharacterAlt;//Alts for Unit the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
-
-        public static CardBook GlobalBook;
-        public static bool IsContentFileRead;
-        public static bool AreAssetsAllLoaded;
-        public static Task LoadTask;
-        private static readonly object LockObject = new object();
-
-        public const string UnlockFolder = "User data/Player Unlocks/Sorcerer Street/";
-
-        public BookUnlockContainer RootBookContainer;
-        public CardUnlockContainer RootCardContainer;
-        public CharacterUnlockContainer RootCharacterContainer;
-
-        public List<UnlockableMission> ListUnlockedMission;
-        public List<UnlockableMission> ListLockedMission;
-
-        public bool HasFinishedReadingPlayerShopItems;
-
         public SorcererStreetPlayerUnlockInventory()
         {
             RootBookContainer = new BookUnlockContainer("ALL");
@@ -274,6 +274,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicOwnedCharacterAlt = new Dictionary<string, UnlockableCharacterSkin>();
         }
 
+        static SorcererStreetPlayerUnlockInventory()
+        {
+            LockObject = new object ();
+        }
+
+
         public static void EnsureUnlockFileReadingStarted()
         {
             lock (LockObject)
@@ -283,7 +289,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return;
                 }
 
-                LoadTask = Task.Run(() => { ReadUnlockFileTask(); });
+                LoadTask = Task.Run(() =>
+                {
+                    ReadUnlockFileTask();
+                });
             }
         }
 

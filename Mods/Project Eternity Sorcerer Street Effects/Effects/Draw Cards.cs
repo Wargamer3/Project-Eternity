@@ -2,17 +2,25 @@
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
-using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DrawCardsEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Draw Cards";
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private byte _NumberOfCards;
+
+        private DrawModes _Mode;
+        private EmptyBookPolicies _EmptyBook;
+        private int _HandLimit;
+        private string _LeftAnimation = string.Empty;
+        private string _RightAnimation = string.Empty;
+        private bool _ShowDrawnCard;
+        public enum Targets { Self, Opponent }
+        public enum DrawModes { Count, FillHand }
+        public enum EmptyBookPolicies { Refill, Stop }
 
         public DrawCardsEffect()
             : base(Name, false)
@@ -23,17 +31,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
             _NumberOfCards = BR.ReadByte();
+            Mode = (DrawModes)BR.ReadByte();
+            EmptyBook = (EmptyBookPolicies)BR.ReadByte();
+            HandLimit = BR.ReadInt32();
+            LeftAnimation = BR.ReadString();
+            RightAnimation = BR.ReadString();
+            ShowDrawnCard = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
             BW.Write(_NumberOfCards);
+            BW.Write((byte)Mode);
+            BW.Write((byte)EmptyBook);
+            BW.Write(HandLimit);
+            BW.Write(LeftAnimation);
+            BW.Write(RightAnimation);
+            BW.Write(ShowDrawnCard);
         }
 
         public override bool CanActivate()
@@ -41,52 +61,200 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+
         protected override string DoExecuteEffect()
         {
-            SorcererStreetBattleContext.BattleCreatureInfo RealTarget = Params.GlobalContext.SelfCreature;
+            BattleCreatureInfo DrawingCreature = LocalContext.SelfCreature;
             if (_Target == Targets.Opponent)
             {
-                RealTarget = Params.GlobalContext.OpponentCreature;
+                DrawingCreature = LocalContext.OpponentCreature;
             }
 
-            if (RealTarget.Owner.ListCardInDeck.Count == 0)//Check empty deck for battle tester
+            Player Owner = DrawingCreature.Owner;
+            int Count = GetDrawCount(Owner, Owner.ListCardInHand.Count);
+            if (Count == 0)
             {
-                while (RealTarget.Owner.ListCardInHand.Count < _NumberOfCards)
+                return null;
+            }
+
+            Card FirstDrawn = null;
+            for (int Index = 0; Index < Count; Index++)
+            {
+                Card Drawn = Owner.DrawCard(Params);
+                if (FirstDrawn == null)
                 {
-                    Params.GlobalContext.OpponentCreature.Owner.ListCardInHand.Add(new CreatureCard("Dummy"));
+                    FirstDrawn = Drawn;
                 }
             }
-            else
+
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                while (RealTarget.Owner.ListCardInHand.Count < _NumberOfCards)
+                string Animation = LeftAnimation;
+                if (DrawingCreature == LocalContext.DefenderCreature)
                 {
-                    if (RealTarget.Owner.ListRemainingCardInDeck.Count == 0)
+                    Animation = RightAnimation;
+                }
+                if (Animation.Length > 0)
+                {
+                    Card DisplayedCard = null;
+                    if (ShowDrawnCard)
                     {
-                        Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelRefillDeckPhase(Params.Map, Params.Map.ListPlayer.IndexOf(RealTarget.Owner)));
+                        DisplayedCard = FirstDrawn;
                     }
-
-                    int RandomCardIndex = RandomHelper.Next(RealTarget.Owner.ListRemainingCardInDeck.Count);
-
-                    Card DrawnCard = RealTarget.Owner.ListRemainingCardInDeck[RandomCardIndex];
-
-                    RealTarget.Owner.ListCardInHand.Add(DrawnCard);
-
-                    RealTarget.Owner.ListRemainingCardInDeck.RemoveAt(RandomCardIndex);
+                    Params.GlobalContext.QueueBattleAnimation(DrawingCreature, Animation, DisplayedCard);
                 }
             }
 
             return "Draw Cards";
         }
 
+        public override bool PreviewForAI()
+        {
+            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+
+            Player TargetPlayer = ResourceEstimates.SpellContext.Target;
+            int DrawCount = GetDrawCount(TargetPlayer, ResourceEstimates.TargetHandSize);
+            ResourceEstimates.EstimateCardDraw(DrawCount, out bool DrawEstimated);
+            return DrawEstimated;
+        }
+
+        private int GetDrawCount(Player Owner, int HandSize)
+        {
+            int DrawCount = _NumberOfCards;
+            if (Mode == DrawModes.FillHand)
+            {
+                DrawCount = Math.Max(0, _NumberOfCards - HandSize);
+            }
+            if (HandLimit > 0)
+            {
+                DrawCount = Math.Min(DrawCount, Math.Max(0, HandLimit - HandSize));
+            }
+            // The battle tester can have an empty book, so there are no cards to reshuffle.
+            if (EmptyBook == EmptyBookPolicies.Stop || Owner.ListCardInDeck.Count == 0)
+            {
+                DrawCount = Math.Min(DrawCount, Owner.ListRemainingCardInDeck.Count);
+            }
+            return DrawCount;
+        }
+
         protected override BaseEffect DoCopy()
         {
             DrawCardsEffect NewEffect = new DrawCardsEffect(Params);
-
+            NewEffect._NumberOfCards = _NumberOfCards;
+            NewEffect._Target = _Target;
+            NewEffect.Mode = Mode;
+            NewEffect.EmptyBook = EmptyBook;
+            NewEffect.HandLimit = HandLimit;
+            NewEffect.LeftAnimation = LeftAnimation;
+            NewEffect.RightAnimation = RightAnimation;
+            NewEffect.ShowDrawnCard = ShowDrawnCard;
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            DrawCardsEffect Source = (DrawCardsEffect)Copy;
+            _NumberOfCards = Source._NumberOfCards;
+            _Target = Source._Target;
+            Mode = Source.Mode;
+            EmptyBook = Source.EmptyBook;
+            HandLimit = Source.HandLimit;
+            LeftAnimation = Source.LeftAnimation;
+            RightAnimation = Source.RightAnimation;
+            ShowDrawnCard = Source.ShowDrawnCard;
+        }
+
+
+
+        #region Properties
+
+        [Category("Effects")]
+        [Description("Draw a fixed number of cards or draw up to the hand limit.")]
+        [DefaultValue(DrawModes.Count)]
+        public DrawModes Mode
+        {
+            get
+            {
+                return _Mode;
+            }
+            set
+            {
+                _Mode = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("Refill the book or stop drawing when it runs out of cards.")]
+        [DefaultValue(EmptyBookPolicies.Refill)]
+        public EmptyBookPolicies EmptyBook
+        {
+            get
+            {
+                return _EmptyBook;
+            }
+            set
+            {
+                _EmptyBook = value;
+            }
+        }
+
+        [Category("Effects"), Description("Maximum hand size for this action; zero allows overflow.")]
+        [DefaultValue(0)]
+        public int HandLimit
+        {
+            get
+            {
+                return _HandLimit;
+            }
+            set
+            {
+                _HandLimit = value;
+            }
+        }
+
+        [Category("Presentation")]
+        [Description("The animation played for the combatant on the left.")]
+        [DefaultValue("")]
+        public string LeftAnimation
+        {
+            get
+            {
+                return _LeftAnimation;
+            }
+            set
+            {
+                _LeftAnimation = value;
+            }
+        }
+
+        [Category("Presentation")]
+        [Description("The animation played for the combatant on the right.")]
+        [DefaultValue("")]
+        public string RightAnimation
+        {
+            get
+            {
+                return _RightAnimation;
+            }
+            set
+            {
+                _RightAnimation = value;
+            }
+        }
+
+        [Category("Presentation")]
+        [Description("Show the cards as they are drawn.")]
+        [DefaultValue(false)]
+        public bool ShowDrawnCard
+        {
+            get
+            {
+                return _ShowDrawnCard;
+            }
+            set
+            {
+                _ShowDrawnCard = value;
+            }
         }
 
         [CategoryAttribute(""),
@@ -118,5 +286,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 _Target = value;
             }
         }
+
+        #endregion
     }
 }

@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public BattleMapPlayerShopUnlockInventory UnlockInventory;
 
-        public static List<GameScreen> ListPendingUnlocks = new List<GameScreen>();
+        public static List<GameScreen> ListPendingUnlocks;
         private static DateTime LastUpdate = DateTime.UtcNow;
 
         int BoxWidth;
@@ -39,6 +39,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Text.ListProcessor.Add(new DefaultTextProcessor(Text));
             Text.SetDefaultProcessor(new DefaultTextProcessor(Text));
         }
+
+        static PendingUnlockScreen()
+        {
+            ListPendingUnlocks = new List<GameScreen>();
+        }
+
 
         public static void CheckForUnlocks(GameScreen Owner)
         {

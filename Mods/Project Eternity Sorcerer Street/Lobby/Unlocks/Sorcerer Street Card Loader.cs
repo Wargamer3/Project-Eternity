@@ -7,15 +7,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class CardLoader
         {
-            public static readonly Dictionary<string, UnlockableCard> Database = new Dictionary<string, UnlockableCard>();
+            public static readonly Dictionary<string, UnlockableCard> Database;
 
-            private static readonly List<string> ListPrioritizedCard = new List<string>();
-            private static readonly List<string> ListCardToLoad = new List<string>();
+            private static readonly List<string> ListPrioritizedCard;
+            private static readonly List<string> ListCardToLoad;
 
             public static bool HasPending
             {
-                get { return ListPrioritizedCard.Count > 0 || ListCardToLoad.Count > 0; }
+                get
+                {
+                    return ListPrioritizedCard.Count > 0 || ListCardToLoad.Count > 0;
+                }
             }
+
+            static CardLoader()
+            {
+                Database = new Dictionary<string, UnlockableCard>();
+                ListPrioritizedCard = new List<string>();
+                ListCardToLoad = new List<string>();
+            }
+
 
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
@@ -61,9 +72,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 lock (LockObject)
                 {
-                    for (int CardIndex = 0; CardIndex < ListPrioritizedCard.Count; ++CardIndex)
+                    for (int C = 0; C < ListPrioritizedCard.Count; ++C)
                     {
-                        string Path = ListPrioritizedCard[CardIndex];
+                        string Path = ListPrioritizedCard[C];
                         UnlockableCard FoundCard;
                         if (Database.TryGetValue(Path, out FoundCard) && FoundCard.CardToBuy != null)
                         {
@@ -82,9 +93,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public static void Prioritize(List<UnlockableCard> ListCard)
             {
-                for (int CardIndex = 0; CardIndex < ListCard.Count; ++CardIndex)
+                for (int C = 0; C < ListCard.Count; ++C)
                 {
-                    Prioritize(ListCard[CardIndex].Path);
+                    Prioritize(ListCard[C].Path);
                 }
             }
 

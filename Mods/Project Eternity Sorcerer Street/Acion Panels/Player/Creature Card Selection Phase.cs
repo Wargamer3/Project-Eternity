@@ -1,8 +1,8 @@
-﻿using Microsoft.Xna.Framework;
+using System;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.ControlHelper;
-using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -26,22 +26,89 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void DoUpdate(GameTime gameTime)
         {
             base.DoUpdate(gameTime);
+            if (!ActivePlayer.IsPlayerControlled)
+            {
+                return;
+            }
 
             if (InputHelper.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex));
             }
             else if (InputHelper.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands));
             }
         }
 
-        protected override void FinaliseCardSelection(List<Card> ListCardToUseInHand)
+        protected override void ChooseCardForAI()
         {
-            base.FinaliseCardSelection(ListCardToUseInHand);
+            TerrainSorcererStreet Territory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            PlayerAICardToUseIndex = GetBestSummonForAI(Map, ActivePlayer, Territory, out _);
+        }
+
+        internal static int GetBestSummonForAI(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, out long BestClaimValue)
+        {
+            int BestHandIndex = Owner.ListCardInHand.Count;
+            BestClaimValue = 0;
+            if (Territory.PlayerOwner != null)
+            {
+                return BestHandIndex;
+            }
+
+            int GoldReserve = Owner.Inventory.Character.Character.PlayerCharacterAIParameter.GetGoldReserve();
+            int BestSummonPrice = 0;
+            for (int C = 0; C < Owner.ListCardInHand.Count; C++)
+            {
+                CreatureCard Creature = Owner.GetCreatureInHand(C);
+                if (Creature == null)
+                {
+                    continue;
+                }
+
+                long ClaimValue = GetSummonValue(Map, Owner, Territory, Creature, GoldReserve, out int SummonPrice);
+                if (ClaimValue > BestClaimValue || (ClaimValue > 0 && ClaimValue == BestClaimValue && SummonPrice < BestSummonPrice))
+                {
+                    BestClaimValue = ClaimValue;
+                    BestSummonPrice = SummonPrice;
+                    BestHandIndex = C;
+                }
+            }
+            return BestHandIndex;
+        }
+
+        internal static long GetSummonValue(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, CreatureCard Creature, int GoldReserve, out int SummonPrice)
+        {
+            SummonPrice = 0;
+            if (!Map.CanSummonCreature(Owner, Creature, Territory))
+            {
+                return 0;
+            }
+
+            SummonPrice = Owner.GetFinalCardCost(Creature, Map);
+            if (Owner.Gold - SummonPrice < GoldReserve)
+            {
+                return 0;
+            }
+
+            int LandValue = Territory.CalculateValue(1);
+            string TerrainType = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
+            CardAbilities Abilities = Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+            int LandHP = BattlePreparationSequence.GetLandBonus(Abilities, TerrainType, Territory.LandLevel);
+            int Defense = Math.Clamp(2 * (Creature.CurrentHP + LandHP) + Creature.CurrentST, 0, 200);
+            // A stronger defender keeps more of the land's value.
+            long ClaimValue = Convert.ToInt64(LandValue) * (100 + Defense) / 300 - SummonPrice;
+            int SacrificeCount = Map.GetSummonDiscardCount(Creature);
+
+            foreach (Card CardToSacrifice in ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Owner, Creature, SacrificeCount))
+            {
+                ClaimValue -= CardToSacrifice.MagicCost;
+            }
+            return ClaimValue;
         }
 
         public override void OnEndCardSelected()

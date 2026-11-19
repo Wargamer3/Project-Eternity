@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
-using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature neutralizes all non-scroll attack damage in battle. User loses (amount of neutralized damage x3G) magic.
-    public sealed class EnchantSimulacrumEffect : SorcererStreetEffect
+    public sealed class EnchantSimulacrumEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Simulacrum";
 
@@ -18,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,17 +31,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            long Protection = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, ExpectedCreatureState.HP, 0);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, Protection - ExpectedCreatureState.HP * 3L / 2);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            NeutralizeDamageEffect NewNeutralizeDamageEffect = new NeutralizeDamageEffect(Params);
-            NewNeutralizeDamageEffect.ArrayNeutralizeType = new ActionPanelBattleAttackPhase.AttackTypes[] { ActionPanelBattleAttackPhase.AttackTypes.NonScrolls };
-            NewNeutralizeDamageEffect.SignOperator = Core.Operators.NumberTypes.Relative;
-            NewNeutralizeDamageEffect.Value = "100";
+            NeutralizeDamageEffect Protection = new NeutralizeDamageEffect(Params);
+            Protection.ArrayNeutralizeType = new[] { BattleAttackRules.AttackTypes.NonScrolls };
+            Protection.SignOperator = Core.Operators.NumberTypes.Relative;
+            Protection.Value = "100";
+            GainGoldEffect Payment = new GainGoldEffect(Params);
+            Payment.Value = "-opponent.damageneutralized*3";
 
-            GainGoldEffect NewLoseMoneyEffect = new GainGoldEffect();
-            NewLoseMoneyEffect.Value = "-opponent.damagereceived*3";
-
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateBattleEnchant(Name, new List<BaseEffect>() { NewNeutralizeDamageEffect, NewLoseMoneyEffect }, IconHolder.Icons.sprCreatureSimulacrum);
+            Enchant NewEnchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params), Protection, IconHolder.Icons.sprCreatureSimulacrum);
+            Enchant AfterDefense = EnchantHelper.CreateEnchant(Name, new SorcererStreetAfterDefenseRequirement(Params), Payment);
+            NewEnchant.Skill.CurrentSkillLevel.ListActivation.AddRange(AfterDefense.Skill.CurrentSkillLevel.ListActivation);
+            LocalContext.SelfCreature.Creature.Enchant = NewEnchant;
             return "Simulacrum";
         }
 

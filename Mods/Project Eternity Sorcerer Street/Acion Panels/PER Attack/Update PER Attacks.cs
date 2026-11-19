@@ -11,6 +11,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelUpdatePERAttacks : ActionPanelSorcererStreet
     {
+
+        private const string PanelName = "UpdatePERAttacks";
+
+        private const double AnimationLengthInSeconds = 2;
+        private double TimeElapsed;
+        private float MaxInclineDeviationAllowed = 0.1f;
+
+        private List<PERAttackMovement> ListPERAttackToUpdate;
         private class PERAttackMovement
         {
             public readonly PERAttack Owner;
@@ -32,14 +40,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListCrossedTerrain = Owner.GetCrossedTerrain(EndPosition);
             }
         }
-
-        private const string PanelName = "UpdatePERAttacks";
-
-        private const double AnimationLengthInSeconds = 2;
-        private double TimeElapsed;
-        private float MaxInclineDeviationAllowed = 0.1f;
-
-        private List<PERAttackMovement> ListPERAttackToUpdate;
 
         public ActionPanelUpdatePERAttacks(SorcererStreetMap Map)
             : base(PanelName, Map)
@@ -141,7 +141,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         NextPosition = ActiveAttack.StartPosition + (ActiveAttack.Movement - new Vector3(0, 0, (float)Progress * 16f)) * (float)Progress;
                     }
 
-                    if (NextPosition.X < 0 || NextPosition.X >= Map.MapSize.X || NextPosition.Y < 0 || NextPosition.Y >= Map.MapSize.Y || NextPosition.Z < 0 || NextPosition.Z >= Map.LayerManager.ListLayer.Count)
+                    if (NextPosition.X < 0 || NextPosition.X >= Map.MapSize.X || NextPosition.Y < 0 || NextPosition.Y >= Map.MapSize.Y || NextPosition.Z < 0
+                        || NextPosition.Z >= Map.LayerManager.ListLayer.Count)
                     {
                         ListPERAttackToUpdate.RemoveAt(P);
                         ActiveAttack.Owner.IsOnGround = true;
@@ -163,7 +164,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Incline = NextTerrainRealPosition.Z - ActiveAttack.LastRealPosition.Z;
                     }
 
-                    if (ActiveAttack.Owner.IsOnGround && NextTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex && ActiveAttack.LastRealPosition.Z + MaxInclineDeviationAllowed < Map.LayerManager.ListLayer.Count)
+                    if (ActiveAttack.Owner.IsOnGround && NextTerrain.TerrainTypeIndex == UnitStats.TerrainWallIndex
+                        && ActiveAttack.LastRealPosition.Z + MaxInclineDeviationAllowed < Map.LayerManager.ListLayer.Count)
                     {
                         Terrain UpperNextTerrain = Map.GetTerrain(new Vector3(NextPosition.X, NextPosition.Y, NextPosition.Z + MaxInclineDeviationAllowed));
                         if (UpperNextTerrain != NextTerrain)
@@ -216,7 +218,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             ActiveAttack.Owner.DestroySelf();
                         }
                     }
-                    else 
+                    else
                     {
                         ActiveAttack.Owner.SetPosition(NextPosition);
                     }

@@ -1,4 +1,3 @@
-﻿using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -9,7 +8,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Move Manual";
 
-        int _MaxDistance;
+        int _MaxDistance = 1;
 
         public MoveManualEffect()
             : base(Name, false)
@@ -23,7 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
-            _MaxDistance = BR.ReadByte();
+            _MaxDistance = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -38,6 +37,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
+            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
+            TerrainSorcererStreet SourceTerritory = SpellTargets.Terrain;
+            TerrainSorcererStreet DestinationTerritory = SpellTargets.SecondaryTerrain;
+            SorcererStreetMap Map = Params.Map;
+
+            if (SourceTerritory.DefendingCreature == null || SourceTerritory.PlayerOwner == null || (DestinationTerritory.PlayerOwner != null
+                && DestinationTerritory.PlayerOwner.TeamIndex == SourceTerritory.PlayerOwner.TeamIndex))
+            {
+                return null;
+            }
+
+            foreach (TerrainSorcererStreet ActiveTerritory in Map.GetTerritoriesWithinCreatureMovementRange(SourceTerritory, 1, _MaxDistance))
+            {
+                if (ActiveTerritory == DestinationTerritory)
+                {
+                    MoveCreatureEffect.MoveCreature(Map, SourceTerritory, DestinationTerritory);
+                    return "Move selected creature";
+                }
+            }
+
             return null;
         }
 
@@ -60,8 +79,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #region Properties
 
         [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        DescriptionAttribute("Maximum number of connected spaces the selected creature can move."),
+        DefaultValueAttribute(1)]
         public int MaxDistance
         {
             get

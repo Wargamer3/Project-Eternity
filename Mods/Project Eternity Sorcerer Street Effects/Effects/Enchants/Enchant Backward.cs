@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -31,7 +31,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             protected override string DoExecuteEffect()
             {
-                Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).Backward = true;
+                Player ActivePlayer = Params.GlobalPlayerContext.ActivePlayer;
+                ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).Backward = true;
                 return "Backward";
             }
 
@@ -56,7 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -67,6 +68,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            Player.PlayerAbilities Abilities = Params.AISpellPreview.GetDiceAbilitiesForEditing();
+            Abilities.Backward = true;
             return true;
         }
 

@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
-{//Target Player's territories with Enchantments cannot be targeted by Enchantment spells or Enchantment territory 
+{//Target Player's territories with Enchantments cannot be targeted by Enchantment spells or Enchantment territory
     public sealed class EnchantProtectionPlayerEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Protection Player";
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).CreatureEnchantProtection = true;
+            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).CreatureEnchantProtection = true;
             return null;
         }
 

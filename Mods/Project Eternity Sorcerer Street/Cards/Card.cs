@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -10,26 +10,32 @@ using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Graphics;
 using static ProjectEternity.Core.Operators;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.ActionPanelBattleAttackPhase;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.BattleAttackRules;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class CardAbilities
     {
+
         public bool AttackFirst;
         public bool AttackLast;
         public bool AttackTwice;
         public bool CriticalHit;
         public float DamageMultiplier;
         public int DamageModifier;
+        public int SelfDamageBeforeAttackPercent;
+        public Enchant SelfDamageBeforeAttackSource;
 
         public bool IsDefensive;//Can't move
-        public bool FreeTravel;//Target creature can travel to any vacant land within the area when moving.
+        public bool FreeTravel;
+        public bool TargetEnchantProtection;
+        public List<string> ListFreeTravelTerrainType;//Target creature can travel to any vacant land within the area when moving.
 
         public bool SupportCreature;//Can use other creatures as items
         public bool ItemCreature;//Can be used as an item
         public bool Immediate;//Allow all territory command after taking a land (either vacant or after a battle)
         public bool ForceStop;//Forces any Player that steps onto target territory to stop.
+        public bool ForceStopOnce;
         public bool Regenerate;//Regain max HP after battle
 
         public bool ItemProtection;//Immune to Destroy Item and Steal Item effects.
@@ -41,8 +47,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool LapRegenerationLimit;//Disable Lap Regeneration
 
         public int TollOverride;
+        public List<ValueModifier> ListTollModifier;
 
-        public bool Paralysis;//Creature is unable to use items and abilities. Note: Creature does still receive Boost and Global Ability effects from other creatures.
+        public bool EnchantParalysis;
         public bool EffectLimit;//No effects or abilities can be used during battle
         public bool LandEffectLimit;//Target creature cannot receive land effect.
         public bool LandEffectNoLimit;//Target creature always receive land effect.
@@ -50,8 +57,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool LandLevelDowngradeLock;//Territory level cannot be lowered.
 
         public ElementalAffinity[] ArrayElementAffinity;
-        public ElementalAffinity[] ArrayPenetrateAffinity;//HP from Land Bonus is negated, attack with creature ST
+        // Null disables penetration. An empty array enables it against every element.
+        public ElementalAffinity[] ArrayPenetrateAffinity;
 
+        public bool AttackDamageDisabled;
         public bool ScrollAttack;//HP from Land Bonus is negated, attack with scroll, can't be reflected or negated
         public bool ScrollCriticalHit;
         public byte ScrollValue;
@@ -66,6 +75,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public CardAbilities()
         {
+            ListFreeTravelTerrainType = new List<string>();
+            ListTollModifier = new List<ValueModifier>();
             AttackFirst = false;
             AttackLast = false;
             AttackTwice = false;
@@ -92,7 +103,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             TollOverride = -1;
 
-            Paralysis = false;
+            EnchantParalysis = false;
             EffectLimit = false;
             LandEffectLimit = false;
             LandEffectNoLimit = false;
@@ -100,8 +111,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             LandLevelDowngradeLock = false;
 
             ArrayElementAffinity = new ElementalAffinity[0];
-            ArrayPenetrateAffinity = new ElementalAffinity[0];
 
+            AttackDamageDisabled = false;
             ScrollAttack = false;
             ScrollCriticalHit = false;
             ScrollValue = 0;
@@ -123,14 +134,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CriticalHit = Other.CriticalHit;
             DamageMultiplier = Other.DamageMultiplier;
             DamageModifier = Other.DamageModifier;
+            SelfDamageBeforeAttackPercent = Other.SelfDamageBeforeAttackPercent;
+            SelfDamageBeforeAttackSource = Other.SelfDamageBeforeAttackSource;
 
             IsDefensive = Other.IsDefensive;
             FreeTravel = Other.FreeTravel;
+            TargetEnchantProtection = Other.TargetEnchantProtection;
+            ListFreeTravelTerrainType = new List<string>(Other.ListFreeTravelTerrainType);
 
             SupportCreature = Other.SupportCreature;
             ItemCreature = Other.ItemCreature;
             Immediate = Other.Immediate;
             ForceStop = Other.ForceStop;
+            ForceStopOnce = Other.ForceStopOnce;
             Regenerate = Other.Regenerate;
 
             ItemProtection = Other.ItemProtection;
@@ -142,17 +158,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             LapRegenerationLimit = Other.LapRegenerationLimit;
 
             TollOverride = Other.TollOverride;
+            ListTollModifier = new List<ValueModifier>(Other.ListTollModifier);
 
-            Paralysis = Other.Paralysis;
+            EnchantParalysis = Other.EnchantParalysis;
             EffectLimit = Other.EffectLimit;
             LandEffectLimit = Other.LandEffectLimit;
             LandEffectNoLimit = Other.LandEffectNoLimit;
             LandLevelLock = Other.LandLevelLock;
             LandLevelDowngradeLock = Other.LandLevelDowngradeLock;
 
-            ArrayPenetrateAffinity = Other.ArrayPenetrateAffinity;
-            ArrayElementAffinity = Other.ArrayElementAffinity;
+            if (Other.ArrayPenetrateAffinity != null)
+            {
+                ArrayPenetrateAffinity = (ElementalAffinity[])Other.ArrayPenetrateAffinity.Clone();
+            }
+            ArrayElementAffinity = (ElementalAffinity[])Other.ArrayElementAffinity.Clone();
 
+            AttackDamageDisabled = Other.AttackDamageDisabled;
             ScrollAttack = Other.ScrollAttack;
             ScrollCriticalHit = Other.ScrollCriticalHit;
             ScrollValue = Other.ScrollValue;
@@ -361,9 +382,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public abstract class Card
     {
-        private static readonly Dictionary<string, Dictionary<string, Card>> DicCardsByType = new Dictionary<string, Dictionary<string, Card>>();
-
-        public enum CardRarities { Normal, Strange, Rare, Extra }
+        private static readonly Dictionary<string, Dictionary<string, Card>> DicCardsByType;
 
         public Texture2D sprCard;
 
@@ -390,6 +409,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public const int BoxWidth = 620;
 
+        public enum CardRarities { Normal, Strange, Rare, Extra }
+
         public Card()
             : this("None", "None")
         {
@@ -402,7 +423,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TeamTags = new TagSystem();
             Effects = new EffectHolder();
             ListActiveSkill = new List<BaseAutomaticSkill>();
+            ListSpell = new List<ManualSkill>();
+            ListSpellName = new List<string>();
+            ListSpellActivationAnimationPath = new List<string>();
         }
+
+        static Card()
+        {
+            DicCardsByType = new Dictionary<string, Dictionary<string, Card>>();
+        }
+
 
         public static void Init()
         {
@@ -416,16 +446,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return LoadCard(Path, null, null, null, null, null);
         }
 
-        public static Card LoadCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public static Card LoadCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             string[] UnitInfo = Path.Split(new[] { "/", "\\" }, StringSplitOptions.None);
 
             return FromType(UnitInfo[0], Path.Remove(0, UnitInfo[0].Length + 1), Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
         }
 
-        public static Card FromType(string CardType, string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public static Card FromType(string CardType, string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects,
+            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             Card LoadedCard = null;
 
@@ -534,7 +564,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IconParser.PreloadImage("creature", Symbols.sprCreature);
         }
 
-        public Card Copy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public Card Copy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget,
+            Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             Card NewCopy = DoCopy(DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
 
@@ -550,7 +581,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return NewCopy;
         }
 
-        public abstract Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget);
+        public abstract Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget);
 
         public Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> GetAvailableActivation(string RequirementName)
         {
@@ -572,13 +604,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float Ratio = Constants.Height / 720f;
             //Draw Card on left
-            g.Draw(sprCard, new Vector2(450, 70), new Rectangle(0, 0, sprCard.Width, sprCard.Height), Color.White,
-                0f, new Vector2(sprCard.Width / 2, 0), Ratio, SpriteEffects.None, 0f);
+            g.Draw(sprCard, new Vector2(450, 70), new Rectangle(0, 0, sprCard.Width, sprCard.Height), Color.White, 0f, new Vector2(sprCard.Width / 2, 0), Ratio, SpriteEffects.None, 0f);
         }
 
         public abstract List<Texture2D> GetIcons(CardSymbols Symbols);
 
-        public virtual void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY)
+        public virtual void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
             int BoxHeight = 610;
             float InfoBoxX = Constants.Width - BoxWidth - 50 + OffsetX;
@@ -618,9 +649,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CurrentY += Constants.Height / 24;
 
             CurrentY += 40;
-            
+
             g.Draw(Symbols.sprMenuG, new Rectangle((int)CurrentX, (int)CurrentY, IconWidth, IconHeight), Color.White);
-            g.DrawStringVerticallyAligned(fntCardInfo, ActivePlayer.GetFinalCardCost(this).ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
+            g.DrawStringVerticallyAligned(fntCardInfo, ActivePlayer.GetFinalCardCost(this, Map).ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
 
             CurrentY += Constants.Height / 24;
 
@@ -632,45 +663,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DescriptionText.Draw(g, new Vector2(CurrentX, CurrentY));
         }
 
-        public static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor,
-            float X, float Y, float ScaleX, float ScaleY, bool IsFaceDown)
+        public static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor, float X, float Y, float ScaleX, float ScaleY, bool IsFaceDown)
         {
             int FinalCardWidth = (int)(Constants.Width / 4.70588255);
             int FinalCardHeight = (int)(Constants.Height / 2.11764717);
 
             if (IsFaceDown)
             {
-                g.Draw(sprCardBack, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardBack.Width, sprCardBack.Height),
-                    CardFrontColor, 0, new Vector2(sprCardBack.Width / 2, 0), SpriteEffects.None, 0f);
+                g.Draw(sprCardBack, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardBack.Width, sprCardBack.Height), CardFrontColor, 0, new Vector2(sprCardBack.Width / 2, 0), SpriteEffects.None, 0f);
             }
             else
             {
-                g.Draw(sprCardFront, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * -ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardFront.Width, sprCardFront.Height),
-                    CardFrontColor, 0, new Vector2(sprCardFront.Width / 2, 0), SpriteEffects.None, 0f);
+                g.Draw(sprCardFront, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * -ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardFront.Width, sprCardFront.Height), CardFrontColor, 0, new Vector2(sprCardFront.Width / 2, 0), SpriteEffects.None, 0f);
             }
         }
 
-        public static void DrawCardMiniatureCentered(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor,
-            float X, float Y, float ScaleX, float ScaleY, bool IsFaceDown)
+        public static void DrawCardMiniatureCentered(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor, float X, float Y, float ScaleX, float ScaleY,
+            bool IsFaceDown)
         {
             int FinalCardWidth = (int)(Constants.Width / 4.70588255);
             int FinalCardHeight = (int)(Constants.Height / 2.11764717);
 
             if (IsFaceDown)
             {
-                g.Draw(sprCardBack, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardBack.Width, sprCardBack.Height),
-                    CardFrontColor, 0, new Vector2(sprCardBack.Width / 2, sprCardBack.Height / 2), SpriteEffects.None, 0f);
+                g.Draw(sprCardBack, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardBack.Width, sprCardBack.Height), CardFrontColor, 0, new Vector2(sprCardBack.Width / 2, sprCardBack.Height / 2), SpriteEffects.None, 0f);
             }
             else
             {
-                g.Draw(sprCardFront, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * -ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardFront.Width, sprCardFront.Height),
-                    CardFrontColor, 0, new Vector2(sprCardFront.Width / 2, sprCardFront.Height / 2), SpriteEffects.None, 0f);
+                g.Draw(sprCardFront, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * -ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardFront.Width, sprCardFront.Height), CardFrontColor, 0, new Vector2(sprCardFront.Width / 2, sprCardFront.Height / 2), SpriteEffects.None,
+                    0f);
             }
         }
 
         public virtual ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             return null;
+        }
+
+        public virtual bool IsEquipmentRestricted(CreatureCard Creature)
+        {
+            return false;
         }
 
         public virtual ActionPanelSorcererStreet ActivateInBattle(SorcererStreetMap Map, int ActivePlayerIndex)

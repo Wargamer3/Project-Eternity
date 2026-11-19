@@ -110,8 +110,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicOwnedBot = new Dictionary<string, Bot>();
         }
 
-        public void Load(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public void Load(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             RootBookContainer = new BookInventoryContainer("ALL");
             RootCharacterContainer = new CharacterInventoryContainer("ALL");

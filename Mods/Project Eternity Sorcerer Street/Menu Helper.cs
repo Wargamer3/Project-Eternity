@@ -281,8 +281,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 //StartX = DicePosition.X - NumberWidth / 2 + (ListDigit.Count - D - 1) * (NumberWidth / ListDigit.Count);
                 int ActiveDigit = ListDigit[D];
                 Texture2D sprActiveDigit = DrawDiceNumber(ActiveDigit);
-                g.Draw(sprActiveDigit, new Vector2(StartX - sprActiveDigit.Width * (1 - Scale) / 2, DicePosition.Y), null, Color.FromNonPremultiplied(255, 255, 255, 127), 0,
-                    new Vector2(0, sprActiveDigit.Height / 2), 1f, SpriteEffects.None, 0.2f);
+                g.Draw(sprActiveDigit, new Vector2(StartX - sprActiveDigit.Width * (1 - Scale) / 2, DicePosition.Y), null, Color.FromNonPremultiplied(255, 255, 255, 127), 0, new Vector2(0, sprActiveDigit.Height / 2), 1f, SpriteEffects.None, 0.2f);
 
                 StartX += sprActiveDigit.Width * Scale;
             }

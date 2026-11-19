@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,9 +31,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            int HighestCreatureCost = 0;
+            foreach (TerrainSorcererStreet Territory in Params.Map.ListSummonedCreature)
+            {
+                HighestCreatureCost = Math.Max(HighestCreatureCost, Territory.DefendingCreature.MagicCost);
+            }
+            int Saving = 0;
+            foreach (Card Card in SpellContext.Target.ListCardInHand)
+            {
+                if (Card.CardType == CreatureCard.CreatureCardType && Card.MagicCost < HighestCreatureCost)
+                {
+                    Saving = Math.Max(Saving, Card.MagicCost);
+                }
+            }
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Saving));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            SetCreatureCostEffect NewSetCreatureCostEffect = new SetCreatureCostEffect(Params, 0f);
+            FreeCheaperCreatureSummoningEffect NewSetCreatureCostEffect = new FreeCheaperCreatureSummoningEffect(Params);
             NewSetCreatureCostEffect.Lifetime[0].LifetimeType = CastleTerrain.CastleReachedLifetimeType;
             NewSetCreatureCostEffect.Lifetime[0].LifetimeTypeValue = 1;
 

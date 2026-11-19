@@ -10,26 +10,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     class IntroPopup : GameScreen
     {
-        public class LobbyVisualNovel : VisualNovelScreen.VisualNovel
-        {
-            public Texture2D sprFrameDescription;
-
-            public LobbyVisualNovel(string VisualNovelPath)
-                : base(VisualNovelPath)
-            {
-            }
-
-            protected override void DrawTextBox(CustomSpriteBatch g, int X, int Y)
-            {
-                float Ratio = Constants.Height / 2160f;
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-            }
-        }
 
         private TextButton ConfirmButton;
         private TextButton CancelButton;
@@ -54,6 +34,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SorcererStreetGameOptionsScreen OptionScreen;
         private SorcererStreetGameOptionsGametypeScreen GameModeSelectionScreen;
         private BattleMapScreen.GameOptionsSelectMapScreen GameMapSelectionScreen;
+        public class LobbyVisualNovel : VisualNovelScreen.VisualNovel
+        {
+            public Texture2D sprFrameDescription;
+
+            public LobbyVisualNovel(string VisualNovelPath)
+                : base(VisualNovelPath)
+            {
+            }
+
+            protected override void DrawTextBox(CustomSpriteBatch g, int X, int Y)
+            {
+                float Ratio = Constants.Height / 2160f;
+                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+            }
+        }
 
         public IntroPopup(SorcererStreetLobby Owner)
         {

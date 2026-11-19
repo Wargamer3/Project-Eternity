@@ -9,7 +9,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string OnDistanceTravelled = "Distance Travelled Attack PER";
 
         private AttackPERParams _Params;
-        protected AttackPERParams Params { get { return _Params; } }
+        protected AttackPERParams Params
+        {
+            get
+            {
+                return _Params;
+            }
+        }
 
         public AttackPERRequirement(string EffectTypeName, AttackPERParams Params)
             : base(EffectTypeName)

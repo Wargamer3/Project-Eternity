@@ -68,8 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
             int CubeTargetHeight = 900;
-            CardsRenderTarget = new RenderTarget2D(GameScreen.GraphicsDevice, (int)(CubeTargetHeight * 1.777777f), CubeTargetHeight, false,
-                GameScreen.GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24, 16, RenderTargetUsage.DiscardContents);
+            CardsRenderTarget = new RenderTarget2D(GameScreen.GraphicsDevice, (int)(CubeTargetHeight * 1.777777f), CubeTargetHeight, false, GameScreen.GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24, 16, RenderTargetUsage.DiscardContents);
         }
 
         private void OnScrollbarChange(float ScrollbarValue)

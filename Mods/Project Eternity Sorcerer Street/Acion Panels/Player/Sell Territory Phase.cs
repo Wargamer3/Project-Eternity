@@ -1,4 +1,5 @@
 ﻿using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 
@@ -10,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
+        private TerrainSorcererStreet AIPick;
+        private double AITimer;
 
         public ActionPanelSellTerritory(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -32,11 +35,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (!ActivePlayer.IsPlayerControlled && ActivePlayer.Gold < 0 && ActivePlayer.ListSummonedCreature.Count > 0)
+            {
+                if (AIPick == null)
+                {
+                    AIPick = ActivePlayer.ListSummonedCreature[RandomHelper.Next(ActivePlayer.ListSummonedCreature.Count)];
+                }
+
+                if (Camera == null)
+                {
+                    ActiveTerrain = AIPick;
+                }
+                else
+                {
+                    UpdateCamera();
+                    SetTarget();
+                    if (!MoveCursorToTerrain(gameTime, AIPick))
+                    {
+                        return;
+                    }
+                }
+
+                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
+                if (AITimer >= 0.5)
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    AddToPanelListAndSelect(new ActionPanelSellTerritoryConfirm(Map, ActivePlayerIndex, ActiveTerrain));
+                }
+
+                return;
+            }
+
             base.DoUpdate(gameTime);
 
-            if (ActiveInputManager.InputConfirmPressed() && ActiveTerrain != null
-                && ActivePlayer.ListSummonedCreature.Contains(ActiveTerrain))
+            if (ActiveInputManager.InputConfirmPressed() && ActiveTerrain != null && ActivePlayer.ListSummonedCreature.Contains(ActiveTerrain))
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 AddToPanelListAndSelect(new ActionPanelSellTerritoryConfirm(Map, ActivePlayerIndex, ActiveTerrain));
             }
             else if (ActivePlayer.Gold >= 0)

@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                DicCreatureCountByElementType[TerrainTypeIndex] = (byte)(ChainValue - 1);
+                DicCreatureCountByElementType[TerrainTypeIndex] = (byte)Math.Max(0, ChainValue - 1);
             }
         }
     }

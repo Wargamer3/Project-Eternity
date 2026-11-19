@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -15,15 +16,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected Player ActivePlayer;
         protected TerrainSorcererStreet ActiveTerrain;
         protected bool HasTerritoryAbility;
+        private readonly bool AllowExchange = true;
+        private bool HasCreatureExchange;
+        private int AIMenuIndex = -1;
+        private TerrainSorcererStreet AIDestination;
+        private int AIUpgradeLevel;
+        private string AIElement = "";
+        private CreatureCard AIReplacement;
+        private TerrainSorcererStreet AIAbilityTarget;
+        private bool AICommandSent;
+        private double AITimer;
 
         public ActionPanelTerritoryActions(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
         }
 
-        public ActionPanelTerritoryActions(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain)
+        protected ActionPanelTerritoryActions(string Name, SorcererStreetMap Map)
+            : base(Name, Map, false)
+        {
+        }
+
+        public ActionPanelTerritoryActions(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain, bool AllowExchange = true)
             : this(PanelName, Map, ActivePlayerIndex, ActiveTerrain)
         {
+            this.AllowExchange = AllowExchange;
         }
 
         public ActionPanelTerritoryActions(string PanelName, SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain)
@@ -34,72 +51,170 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActiveTerrain = ActiveTerrain;
         }
 
+        public void SetAITerritoryLevelUp(int UpgradeLevel)
+        {
+            SetAITerritoryAction(0, null, UpgradeLevel, "", null, null);
+        }
+
+        public void SetAITerrainChange(string Element)
+        {
+            SetAITerritoryAction(1, null, 0, Element, null, null);
+        }
+
+        public void SetAICreatureMovement(TerrainSorcererStreet Destination)
+        {
+            SetAITerritoryAction(2, Destination, 0, "", null, null);
+        }
+
+        public void SetAITerritoryAbility(TerrainSorcererStreet Target)
+        {
+            SetAITerritoryAction(4, null, 0, "", null, Target);
+        }
+
+        public void SetAITerritoryAction(int MenuIndex, TerrainSorcererStreet Destination, int UpgradeLevel, string Element, CreatureCard Replacement, TerrainSorcererStreet AbilityTarget)
+        {
+            AIMenuIndex = MenuIndex;
+            AIDestination = Destination;
+            AIUpgradeLevel = UpgradeLevel;
+            AIElement = Element;
+            AIReplacement = Replacement;
+            AIAbilityTarget = AbilityTarget;
+        }
+
         public override void OnSelect()
         {
-            if (ActiveTerrain.DefendingCreature != null && ActiveTerrain.DefendingCreature.TerritoryAbility != null)
-            {
-                HasTerritoryAbility = true;
-            }
+            HasTerritoryAbility = Map.GetTerritoryAbilityCost(ActivePlayer, ActiveTerrain).HasValue;
+            HasCreatureExchange = AllowExchange && ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain).Count > 0;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (AIMenuIndex >= 0 && !ActivePlayer.IsPlayerControlled)
+            {
+                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
+                if (AITimer < 0.6)
+                {
+                    return;
+                }
+
+                AITimer = 0;
+                if (ActionMenuCursor < AIMenuIndex)
+                {
+                    ++ActionMenuCursor;
+                    SorcererStreetAudio.PlayMenuCursor(Map);
+                    return;
+                }
+                if (ActionMenuCursor > AIMenuIndex)
+                {
+                    --ActionMenuCursor;
+                    SorcererStreetAudio.PlayMenuCursor(Map);
+                    return;
+                }
+
+                ChooseMenuEntry();
+                AIMenuIndex = -1;
+                AICommandSent = true;
+                return;
+            }
+
+            if (AICommandSent && !ActivePlayer.IsPlayerControlled)
+            {
+                RemoveFromPanelList(this);
+                return;
+            }
+
             if (InputHelper.InputUpPressed())
             {
                 if (--ActionMenuCursor < 0)
                 {
-                    ActionMenuCursor = 4;
+                    ActionMenuCursor = HasTerritoryAbility ? 5 : 4;
                 }
+                SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputDownPressed())
             {
-                if (++ActionMenuCursor > 4)
+                if (++ActionMenuCursor > (HasTerritoryAbility ? 5 : 4))
                 {
                     ActionMenuCursor = 0;
                 }
+                SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputConfirmPressed())
             {
-                switch (ActionMenuCursor)
-                {
-                    case 0:
-                        if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock)
-                        {
-                        }
-                        else
-                        {
-                            AddToPanelListAndSelect(new ActionPanelTerrainLevelUpCommands(Map, ActivePlayerIndex, ActiveTerrain));
-                        }
-                        break;
-                    case 1:
-                        if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
-                        {
-                        }
-                        else
-                        {
-                            AddToPanelListAndSelect(new ActionPanelTerrainChange(Map, ActivePlayerIndex, ActiveTerrain));
-                        }
-                        break;
-                    case 2:
-                        AddToPanelListAndSelect(new ActionPanelCreatureMovement(Map, ActivePlayerIndex, ActiveTerrain));
-                        break;
-                    case 3:
-                        AddToPanelListAndSelect(new ActionPanelCreatureExchange(Map));
-                        break;
-                    case 4:
-                        if (!HasTerritoryAbility)
-                        {
-                            RemoveFromPanelList(this);
-                        }
-                        break;
-                    case 5:
-                        RemoveFromPanelList(this);
-                        break;
-                }
+                ChooseMenuEntry();
             }
             else if (InputHelper.InputCancelPressed())
             {
+                SorcererStreetAudio.PlayMenuCancel(Map);
                 RemoveFromPanelList(this);
+            }
+        }
+
+        private void ChooseMenuEntry()
+        {
+            switch (ActionMenuCursor)
+            {
+                case 0:
+                    if (ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, ActiveTerrain))
+                    {
+                        SorcererStreetAudio.PlayMenuConfirm(Map);
+                        AddToPanelListAndSelect(new ActionPanelTerrainLevelUpCommands(Map, ActivePlayerIndex, ActiveTerrain, AIUpgradeLevel));
+                    }
+                    break;
+
+                case 1:
+                    if (ActionPanelTerrainChange.CanChangeTerrain(Map, ActivePlayer, ActiveTerrain))
+                    {
+                        SorcererStreetAudio.PlayMenuConfirm(Map);
+                        AddToPanelListAndSelect(new ActionPanelTerrainChange(Map, ActivePlayerIndex, ActiveTerrain, AIElement));
+                    }
+                    else if (ActionPanelTerrainChange.ChangeBlockedByMagic(Map, ActivePlayer, ActiveTerrain))
+                    {
+                        SorcererStreetAudio.PlayInsufficientMagic(Map);
+                    }
+                    break;
+
+                case 2:
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    AddToPanelListAndSelect(new ActionPanelCreatureMovement(Map, ActivePlayerIndex, ActiveTerrain, AIDestination));
+                    break;
+
+                case 3:
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    OpenCreatureExchange();
+                    break;
+
+                case 4:
+                    if (HasTerritoryAbility)
+                    {
+                        SorcererStreetAudio.PlayMenuConfirm(Map);
+                        AddToPanelListAndSelect(new ActionPanelUseTerritoryAbility(Map, ActivePlayerIndex, ActiveTerrain, AIAbilityTarget));
+                    }
+                    else
+                    {
+                        SorcererStreetAudio.PlayMenuCancel(Map);
+                        RemoveFromPanelList(this);
+                    }
+                    break;
+
+                case 5:
+                    SorcererStreetAudio.PlayMenuCancel(Map);
+                    RemoveFromPanelList(this);
+                    break;
+            }
+        }
+
+        internal void OpenCreatureExchange()
+        {
+            if (!AllowExchange)
+            {
+                return;
+            }
+
+            List<CreatureCard> ListReplacement = ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain);
+            if (ListReplacement.Count > 0)
+            {
+                AddToPanelListAndSelect(new ActionPanelCreatureExchange(Map, ActivePlayerIndex, ActiveTerrain, ListReplacement, AIReplacement));
             }
         }
 
@@ -107,11 +222,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            ActiveTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
+            BW.AppendFloat(ActiveTerrain.WorldPosition.X);
+            BW.AppendFloat(ActiveTerrain.WorldPosition.Y);
+            BW.AppendFloat(ActiveTerrain.LayerIndex);
         }
 
         protected override ActionPanel Copy()
@@ -140,7 +259,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "What would you like to do?", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             CurrentX += 50;
             CurrentY += LineHeight;
-            if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock)
+            if (!ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, ActiveTerrain))
             {
                 g.DrawString(Map.fntMenuText, "Land Level Up", new Vector2(CurrentX, CurrentY), Color.Gray);
                 g.Draw(IconHolder.Icons.sprMenuLimitLand, new Rectangle(CurrentX + (int)(180 * Ratio), CurrentY, IconWidth, IconHeight), Color.White);
@@ -150,7 +269,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawString(Map.fntMenuText, "Land Level Up", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             }
             CurrentY += LineHeight;
-            g.DrawString(Map.fntMenuText, "Terrain Change", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
+            Color TerrainChangeColor = Color.Gray;
+            if (ActionPanelTerrainChange.CanChangeTerrain(Map, ActivePlayer, ActiveTerrain))
+            {
+                TerrainChangeColor = SorcererStreetMap.TextColor;
+            }
+            g.DrawString(Map.fntMenuText, "Terrain Change", new Vector2(CurrentX, CurrentY), TerrainChangeColor);
             CurrentY += LineHeight;
             g.DrawString(Map.fntMenuText, "Creature Movement", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
@@ -158,12 +282,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawString(Map.fntMenuText, "X", new Vector2(CurrentX + 150, CurrentY), SorcererStreetMap.TextColor);
             }
             CurrentY += LineHeight;
-            g.DrawString(Map.fntMenuText, "Creature Exchange", new Vector2(CurrentX + 10, CurrentY), SorcererStreetMap.TextColor);
+            Color ExchangeColor = Color.Gray;
+            if (HasCreatureExchange)
+            {
+                ExchangeColor = SorcererStreetMap.TextColor;
+            }
+            g.DrawString(Map.fntMenuText, "Creature Exchange", new Vector2(CurrentX + 10, CurrentY), ExchangeColor);
 
             if (HasTerritoryAbility)
             {
                 CurrentY += LineHeight;
-                g.DrawString(Map.fntMenuText, "Creature Ability", new Vector2(CurrentX + 10, CurrentY), SorcererStreetMap.TextColor);
+                g.DrawString(Map.fntMenuText, "Creature Ability (" + Map.GetTerritoryAbilityCost(ActivePlayer, ActiveTerrain) + "G)", new Vector2(CurrentX + 10, CurrentY), Map.CanUseTerritoryAbility(ActivePlayer, ActiveTerrain) ? SorcererStreetMap.TextColor : Color.Gray);
             }
 
             CurrentY += LineHeight;

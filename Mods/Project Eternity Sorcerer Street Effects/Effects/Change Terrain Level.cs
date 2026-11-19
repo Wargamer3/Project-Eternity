@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ChangeTerrainLevelEffect : SorcererStreetEffect
+    public sealed class ChangeTerrainLevelEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Change Terrain Level";
 
@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _LevelIncrease = BR.ReadInt32();
@@ -37,12 +37,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            CardAbilities CreatureAbilities = ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            Player.PlayerAbilities TerrainOwnerAbilities = ExpectedCreatureState.Territory.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+
+            if (!TerrainOwnerAbilities.LandLevelLock && !CreatureAbilities.LandLevelLock && (_LevelIncrease >= 0 || !CreatureAbilities.LandLevelDowngradeLock))
+            {
+                ExpectedCreatureState.LandLevel = GetNewLandLevel(ExpectedCreatureState.LandLevel);
+            }
+
+            return true;
+        }
+
+        private int GetNewLandLevel(int LandLevel)
+        {
+            return Convert.ToInt32(Math.Clamp(LandLevel + Convert.ToInt64(_LevelIncrease), 1, 5));
+        }
+
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.ActiveTerrain.LandLevel += _LevelIncrease;
-            Params.GlobalContext.ActiveTerrain.LandLevel = Math.Max(0, Math.Min(5, Params.GlobalContext.ActiveTerrain.LandLevel));
-            Params.Map.UpdateTotalMagic();
-            return "Terrain Level increase by " + string.Join(",", _LevelIncrease);
+            TerrainSorcererStreet ActiveTerrain = LocalContext.ActiveTerrain;
+            if (ActiveTerrain.PlayerOwner != null && ActiveTerrain.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock)
+            {
+                return "Territory level is protected.";
+            }
+            if (ActiveTerrain.DefendingCreature != null)
+            {
+                CardAbilities DefenderAbilities = ActiveTerrain.DefendingCreature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
+                if (DefenderAbilities.LandLevelLock || (_LevelIncrease < 0 && DefenderAbilities.LandLevelDowngradeLock))
+                {
+                    return "Territory level is protected.";
+                }
+            }
+
+            ActiveTerrain.LandLevel = GetNewLandLevel(ActiveTerrain.LandLevel);
+            if (Params.Map != null)
+            {
+                Params.Map.UpdateTotalMagic();
+            }
+            return "Territory level is " + ActiveTerrain.LandLevel;
         }
 
         protected override BaseEffect DoCopy()

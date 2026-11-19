@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -17,15 +18,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CreatureCard SelectedCard;
 
         private int CursorIndex;
+        private bool WaitingForSacrifices;
+        private readonly List<Card> ListSacrifice;
 
         public ActionPanelConfirmCreatureSummon(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
+            ListSacrifice = new List<Card>();
         }
 
         public ActionPanelConfirmCreatureSummon(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard)
             : base(PanelName, Map, false)
         {
+            ListSacrifice = new List<Card>();
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.SelectedCard = SelectedCard;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
@@ -38,6 +43,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForSacrifices)
+            {
+                WaitingForSacrifices = false;
+                AITimer = 0;
+                // Cancelling sacrifice selection clears the choices without spending them.
+                if (ListSacrifice.Count > 0)
+                {
+                    UseCard();
+                }
+                return;
+            }
+
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
@@ -53,18 +70,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (CursorIndex == 0)
                 {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                     UseCard();
                 }
                 else if (CursorIndex == 1)
                 {
+                    SorcererStreetAudio.PlayMenuCancel(Map);
                     RemoveFromPanelList(this);
                 }
             }
             else if (ActiveInputManager.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++CursorIndex;
                 if (CursorIndex > 1)
+                {
                     CursorIndex = 0;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -73,9 +95,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActiveInputManager.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --CursorIndex;
                 if (CursorIndex < 0)
+                {
                     CursorIndex = 1;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -86,7 +111,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UseCard()
         {
-            AddToPanelListAndSelect(new ActionPanelCreatureSummon(Map, ActivePlayerIndex, SelectedCard));
+            int SacrificeCost = Map.GetSummonDiscardCount(SelectedCard);
+            if (ListSacrifice.Count < SacrificeCost)
+            {
+                WaitingForSacrifices = true;
+                AddToPanelListAndSelect(new ActionPanelSummonSacrifices(Map, ActivePlayer, SelectedCard, SacrificeCost, ListSacrifice));
+                return;
+            }
+
+            AddToPanelListAndSelect(new ActionPanelCreatureSummon(Map, ActivePlayerIndex, SelectedCard, ListSacrifice));
         }
 
         protected override void OnCancelPanel()
@@ -143,7 +176,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float Ratio = Constants.Height / 720f;
             SelectedCard.DrawCard(g);
-            SelectedCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0);
+            SelectedCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
             int BoxWidth = (int)(400 * Ratio);
             int BoxHeight = (int)(134 * Ratio);
             int BoxX = (Constants.Width - BoxWidth) / 2;

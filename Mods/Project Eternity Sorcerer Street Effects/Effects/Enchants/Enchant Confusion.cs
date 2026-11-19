@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
-{// Creature inflicts damage upon itself at the end of battle. You take 30% of the damage you do to your opponent.
+{
+    // The enchanted creature takes 30% of the damage it deals to its opponent with a normal attack.
     public sealed class EnchantConfusionEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Confusion";
@@ -17,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,10 +34,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            DealDamageSelfEffect NewDamageEffect = new DealDamageSelfEffect(Params);
-            NewDamageEffect.DamageToDeal = "opponent.damagereceived*0.30";
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
+            SelfDamageBeforeAttackEffect Penalty = new SelfDamageBeforeAttackEffect(Params)
+            {
+                Percent = 30,
+                UntilEnchantRemoved = true
+            };
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(), NewDamageEffect, IconHolder.Icons.sprCreatureBulimia);
+            Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, Penalty, IconHolder.Icons.sprCreatureBulimia);
+
+            SelfDamageBeforeAttackEffect.SetSelfDamageBeforeAttackModifier(Target, LocalContext.EffectActivationPhase, Penalty.Percent, Target.Enchant);
+
+            if (LocalContext.InvaderCreature != null)
+            {
+                SelfDamageBeforeAttackEffect.SetSelfDamageBeforeAttackModifier(Target, SorcererStreetBattleContext.EffectActivationPhases.Battle, Penalty.Percent, Target.Enchant);
+            }
+
             return "Confusion";
         }
 

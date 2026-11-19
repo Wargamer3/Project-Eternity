@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,11 +33,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, true);
             ChangeTollEffect NewChangeTollEffect = new ChangeTollEffect(Params);
             NewChangeTollEffect.SignOperator = Core.Operators.SignOperators.Equal;
-            NewChangeTollEffect.Value = "0";
+            NewChangeTollEffect.TollModifier = "0";
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewChangeTollEffect, IconHolder.Icons.sprCreatureSleep);
+            Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewChangeTollEffect, IconHolder.Icons.sprCreatureSleep);
+            if (Target != LocalContext.SelfCreature.Creature)
+            {
+                Params.GlobalContext.QueueCreatureStatus(Target, "Sorcerer Street/Sleep Ability 3D");
+            }
+
             return "Sleep";
         }
 

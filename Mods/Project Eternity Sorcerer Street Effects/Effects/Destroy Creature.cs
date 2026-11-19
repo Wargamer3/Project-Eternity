@@ -5,12 +5,12 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class DestroyCreatureEffect : SorcererStreetEffect
+    public sealed class DestroyCreatureEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Destroy Creature";
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
+        public enum Targets { Self, Opponent, Source }
 
         public DestroyCreatureEffect()
             : base(Name, false)
@@ -37,20 +37,43 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            if (_Target == Targets.Source)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.HP = 0;
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            if (_Target == Targets.Self)
+            if (_Target == Targets.Source)
             {
-                Params.GlobalContext.SelfCreature.Creature.CurrentHP = 0;
-                Params.GlobalContext.SelfCreature.BonusHP = 0;
-                Params.GlobalContext.SelfCreature.LandHP = 0;
+                SpellActivationContext SpellTargets = LocalContext.RequireSelection();
+                CreatureCard CastingCreature = SpellTargets.CastingCard as CreatureCard;
+                TerrainSorcererStreet CastingTerritory = Params.Map.ListSummonedCreature.Find(Territory => Territory.DefendingCreature == CastingCreature);
+
+                CastingCreature.SacrificeAfterSpell = true;
+                return "Sacrifice Source Creature";
+            }
+            else if (_Target == Targets.Self)
+            {
+                LocalContext.SelfCreature.Creature.CurrentHP = 0;
+                LocalContext.SelfCreature.BonusHP = 0;
+                LocalContext.SelfCreature.LandHP = 0;
             }
             else
             {
-                Params.GlobalContext.OpponentCreature.Creature.CurrentHP = 0;
-                Params.GlobalContext.OpponentCreature.BonusHP = 0;
-                Params.GlobalContext.OpponentCreature.LandHP = 0;
+                LocalContext.OpponentCreature.Creature.CurrentHP = 0;
+                LocalContext.OpponentCreature.BonusHP = 0;
+                LocalContext.OpponentCreature.LandHP = 0;
             }
+
+            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
             return "Destroy Creature " + string.Join(",", _Target);
         }
 

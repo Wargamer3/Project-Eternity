@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -21,8 +21,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public PenetrateEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
+            ArrayAffinity = new ElementalAffinity[0];
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             int ArrayAffinityLength = BR.ReadByte();
@@ -49,7 +50,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ArrayPenetrateAffinity = ArrayAffinity;
+            CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
+            Abilities.ArrayPenetrateAffinity = ArrayAffinity;
 
             return "Penetrate " + string.Join(", ", ArrayAffinity);
         }
@@ -73,7 +75,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #region Properties
 
         [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
+        DescriptionAttribute("Opponent creature elements affected. An empty list enables unrestricted penetration."),
         DefaultValueAttribute("")]
         public ElementalAffinity[] Lands
         {

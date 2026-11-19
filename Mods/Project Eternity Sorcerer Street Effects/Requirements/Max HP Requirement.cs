@@ -9,11 +9,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetMaxHPRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private string _MaxHP;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetMaxHPRequirement()
             : this(null)
@@ -53,6 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case Targets.Self:
                     CreatureMaxHP = Params.GlobalContext.SelfCreature.Creature.MaxHP;
                     break;
+
                 case Targets.Opponent:
                     CreatureMaxHP = Params.GlobalContext.OpponentCreature.Creature.MaxHP;
                     break;
@@ -75,14 +76,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetMaxHPRequirement NewRequirement = Copy as SorcererStreetMaxHPRequirement;
+            SorcererStreetMaxHPRequirement NewRequirement = (SorcererStreetMaxHPRequirement)Copy;
 
-            if (NewRequirement != null)
-            {
-                _Target = NewRequirement._Target;
-                _LogicOperator = NewRequirement._LogicOperator;
-                _MaxHP = NewRequirement._MaxHP;
-            }
+            _Target = NewRequirement._Target;
+            _LogicOperator = NewRequirement._LogicOperator;
+            _MaxHP = NewRequirement._MaxHP;
         }
 
         #region Properties

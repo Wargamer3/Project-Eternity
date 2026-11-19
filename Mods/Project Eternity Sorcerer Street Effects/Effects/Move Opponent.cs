@@ -1,4 +1,3 @@
-﻿using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -28,12 +27,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
-            return true;
+            SorcererStreetBattleContext Context = Params.GlobalContext;
+            BattleCreatureInfo Attacker = Context.SelfCreature;
+            BattleCreatureInfo Opponent = Context.OpponentCreature;
+
+            return Context.CanUseBattleEffects && !Attacker.DisplacedFromBattle && !Opponent.DisplacedFromBattle;
         }
 
         protected override string DoExecuteEffect()
         {
-            return null;
+            BattleCreatureInfo Opponent = LocalContext.OpponentCreature;
+            Opponent.DisplacedFromBattle = true;
+            Opponent.ExitDestination = SorcererStreetBattleContext.BattleExitDestinations.VacantLand;
+            Opponent.DamageReceived = 0;
+            SorcererStreetBattleContext Context = Params.GlobalContext;
+
+            string Animation = "Sorcerer Street/Blaster Displacement Left Ability";
+            if (Opponent == Context.DefenderCreature)
+            {
+                Animation = "Sorcerer Street/Blaster Displacement Right Ability";
+            }
+
+            Context.QueueBattleAnimation(Opponent, Animation);
+            return "Move opponent out of battle";
         }
 
         protected override BaseEffect DoCopy()

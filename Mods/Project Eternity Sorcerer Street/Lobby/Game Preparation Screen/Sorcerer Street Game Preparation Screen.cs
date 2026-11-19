@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static Texture2D sprIconBot;
 
         private Matrix Projection;
-        
+
         private ActionPanelHolder ListActionMenuChoice;
 
         public const int BoxWidth = 185;
@@ -68,9 +68,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.Update(gameTime);
             foreach (Player ActivePlayer in Room.ListRoomPlayer)
             {
-                if (ActivePlayer != null && ActivePlayer.OnlinePlayerType != null && ActivePlayer.Inventory.Character.Character.Unit3DModel != null)
+                if (ActivePlayer != null && ActivePlayer.OnlinePlayerType != null && ActivePlayer.Inventory != null && ActivePlayer.Inventory.Character != null)
                 {
-                    ActivePlayer.Inventory.Character.Character.Unit3DModel.Update(gameTime);
+                    ActivePlayer.Inventory.Character.Character.EnsureGltf();
+                    if (ActivePlayer.Inventory.Character.Character.GLTFModel != null)
+                    {
+                        ActivePlayer.Inventory.Character.Character.GLTFModel.PlayAnimation(1);
+                        ActivePlayer.Inventory.Character.Character.GLTFModel.Update(gameTime);
+                    }
+                    else if (ActivePlayer.Inventory.Character.Character.Unit3DModel != null)
+                    {
+                        ActivePlayer.Inventory.Character.Character.Unit3DModel.Update(gameTime);
+                    }
                 }
             }
 
@@ -225,7 +234,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float Ratio = Constants.Height / 2160f;
 
-            if (ActivePlayer.Inventory.Character.Character.Unit3DModel != null)
+            ActivePlayer.Inventory.Character.Character.EnsureGltf();
+            if (ActivePlayer.Inventory.Character.Character.GLTFModel != null)
+            {
+                g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
+                g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+                // Character select mirrors Z so the face is toward the camera. Without it this portrait shows the back.
+                SorcererStreetGltf.Draw(ActivePlayer.Inventory.Character.Character.GLTFModel, SorcererStreetGltf.Portrait(0.6f, X, Y), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.CreateScale(1f, 1f, -1f));
+            }
+            else if (ActivePlayer.Inventory.Character.Character.Unit3DModel != null)
             {
                 Matrix View = Matrix.Identity;
                 Matrix World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateScale(0.6f) * Matrix.CreateTranslation(X, Y, 0);
@@ -235,8 +252,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActivePlayer.Inventory.Character.Character.SpriteMap != null)
             {
-                int SpriteWidthMax = (int)(300 * Ratio);
-                int SpriteHeightMax = (int)(500 * Ratio);
+                int SpriteWidthMax = (int)(220 * Ratio);
+                int SpriteHeightMax = (int)(300 * Ratio);
 
                 g.DrawUnstretched(ActivePlayer.Inventory.Character.Character.SpriteMap, X, Y, SpriteWidthMax, SpriteHeightMax, new Vector2(ActivePlayer.Inventory.Character.Character.SpriteMap.Width / 2, ActivePlayer.Inventory.Character.Character.SpriteMap.Height));
             }
@@ -294,7 +311,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ArrayGametypeCategory[0] = new GametypeCategory("PVE", new GameModeInfo[] { GametypeCampaign });
             ArrayGametypeCategory[1] = new GametypeCategory("PVP", new GameModeInfo[]
             {
-                GametypeDeathmatch, 
+                GametypeDeathmatch,
             });
         }
     }

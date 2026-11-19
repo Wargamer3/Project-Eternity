@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,9 +32,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, SpellBoardValue.GetTerritoryCommandValue(Params.Map, SpellContext.Target));
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            TerritoryCommandEffect NewTerritoryCommandEffect = new TerritoryCommandEffect();
+            TerritoryCommandEffect NewTerritoryCommandEffect = new TerritoryCommandEffect(Params);
             NewTerritoryCommandEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             NewTerritoryCommandEffect.Lifetime[0].LifetimeTypeValue = 1;
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetOnCreateRequirement(), NewTerritoryCommandEffect, IconHolder.Icons.sprPlayerTerritory);

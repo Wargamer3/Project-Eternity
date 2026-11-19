@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 Map.CursorPosition = ActiveSquad.WorldPosition;
                 Map.CursorPositionVisible = ActiveSquad.WorldPosition;
-                Map.sndConfirm.Play();
+                SorcererStreetAudio.PlayMenuConfirm(Map);
             }
             else
             {
@@ -103,7 +103,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static List<PERAttack> CreateAttack(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveSquad, PERAttackAttributes PERAttributes, Vector3 AttackPosition, Vector3 AttackForwardVector, List<BaseAutomaticSkill> ListFollowingSkill)
+        public static List<PERAttack> CreateAttack(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveSquad, PERAttackAttributes PERAttributes, Vector3 AttackPosition,
+            Vector3 AttackForwardVector, List<BaseAutomaticSkill> ListFollowingSkill)
         {
             List<PERAttack> ListNewList = new List<PERAttack>();
 

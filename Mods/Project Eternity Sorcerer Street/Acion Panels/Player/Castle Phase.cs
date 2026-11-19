@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -13,8 +13,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string CastleReached = "Castle Reached";
         private const string PanelName = "CastlePhase";
 
-        private enum Commands { Territory, Map, Info, Options, Help, End }
-
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private int MovementRemaining;
@@ -27,8 +25,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int Fluctuation;
         private int Total;
 
+        private enum Commands { Territory, Map, Info, Options, Help, End }
+
         public ActionPanelCastlePhase(SorcererStreetMap Map)
-                : base(PanelName, Map, false)
+            : base(PanelName, Map, false)
         {
         }
 
@@ -41,42 +41,48 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
-        public override void OnSelect()
+        internal static int GetLapBonus(SorcererStreetMap Map, Player Player, int Lap, out int BasicBonus, out int TerritoryBonus, out int SymbolBonus)
         {
-            ++ActivePlayer.CompletedLaps;
-
-            BasicBonus = Map.MagicGainPerLap + Map.MagicGainPerLap / 10 * ActivePlayer.CompletedLaps;
-
+            BasicBonus = Map.MagicGainPerLap + Map.MagicGainPerLap / 10 * Lap;
             int NumberOfLandPossessed = 0;
-            foreach (byte NumberOfLand in Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType.Values)
+            foreach (byte NumberOfLand in Map.DicTeam[Player.TeamIndex].DicCreatureCountByElementType.Values)
             {
                 NumberOfLandPossessed += NumberOfLand;
             }
+
             TerritoryBonus = NumberOfLandPossessed * 20;
-            SymbolBonus = 0;
+            SymbolBonus = Map.SymbolEconomy.GetLapBonus(Player);
+            float Multiplier = Player.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CastleValueMultiplier;
+
+            return Convert.ToInt32(Math.Truncate((BasicBonus + TerritoryBonus + SymbolBonus) * Multiplier));
+        }
+
+        public override void OnSelect()
+        {
+            ++ActivePlayer.CompletedLaps;
+            Map.UpdateTotalMagic();
+            Total = GetLapBonus(Map, ActivePlayer, ActivePlayer.CompletedLaps, out BasicBonus, out TerritoryBonus, out SymbolBonus);
             Fluctuation = 0;
-            Total = BasicBonus + TerritoryBonus + SymbolBonus + Fluctuation;
-
-            Total = (int)(Total * ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CastleValueMultiplier);
-
             ActivePlayer.Gold += Total;
+            EnchantHelper.ActivateLapBonusEnchants(Map, ActivePlayer, Total);
             ActivePlayer.ListPassedCheckpoint.Clear();
             Map.UpdateTotalMagic();
 
             foreach (TerrainSorcererStreet CreatureToHeal in Map.ListSummonedCreature)
             {
-                if (!CreatureToHeal.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LapRegenerationLimit && CreatureToHeal.PlayerOwner == ActivePlayer)
+                if (!CreatureToHeal.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LapRegenerationLimit
+                    && CreatureToHeal.PlayerOwner == ActivePlayer)
                 {
                     CreatureToHeal.DefendingCreature.CurrentHP = Math.Min(CreatureToHeal.DefendingCreature.MaxHP, (int)(CreatureToHeal.DefendingCreature.CurrentHP + CreatureToHeal.DefendingCreature.MaxHP * 0.10f));
                 }
             }
 
-            if (Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic > Map.MagicGoal)
+            bool GoalReached = Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic > Map.MagicGoal;
+            SorcererStreetAudio.PlayCastlePass(Map, true, GoalReached);
+            if (GoalReached)
             {
                 Map.RemoveScreen(Map);
             }
-            /*Symbol Bonus = Value of symbols owned / 10G
-            (One is only awarded the symbol bonus if they own the most symbols of a particular color in an area)*/
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -102,6 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 RemoveFromPanelList(this);
 
                 if (MovementRemaining <= 0)

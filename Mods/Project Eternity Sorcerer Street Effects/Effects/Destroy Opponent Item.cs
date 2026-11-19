@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -8,9 +8,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class DestroyOpponentItemEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Destroy Opponent Item";
-        public enum CardDestroyTypes { Weapon, Scroll, Tool, Armor, Creature }
 
-        private CardDestroyTypes _CardDestroyType;
+        private CardDestroyTypes _CardDestroyType = CardDestroyTypes.Weapon;
+
+        [Flags]
+        public enum CardDestroyTypes { Weapon = 1, Scroll = 2, Tool = 4, Armor = 8, Creature = 16, All = Weapon | Scroll | Tool | Armor | Creature }
 
         public DestroyOpponentItemEffect()
             : base(Name, false)
@@ -21,7 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _CardDestroyType = (CardDestroyTypes)BR.ReadByte();
@@ -34,36 +36,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
-            if (Params.GlobalContext.OpponentCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ItemProtection)
-            {
-                return false;
-            }
-
-            ItemCard OppnentCard = Params.GlobalContext.OpponentCreature.Item as ItemCard;
-
-            if (OppnentCard != null)
-            {
-                if ((CardDestroyType == CardDestroyTypes.Armor && OppnentCard.ItemType == ItemCard.ItemTypes.Armor)
-                    || (CardDestroyType == CardDestroyTypes.Scroll && OppnentCard.ItemType == ItemCard.ItemTypes.Scrolls)
-                    || (CardDestroyType == CardDestroyTypes.Tool && OppnentCard.ItemType == ItemCard.ItemTypes.Tools)
-                    || (CardDestroyType == CardDestroyTypes.Weapon && OppnentCard.ItemType == ItemCard.ItemTypes.Weapon))
-                {
-                    return true;
-                }
-            }
-            else if (CardDestroyType == CardDestroyTypes.Creature && Params.GlobalContext.OpponentCreature.Item is CreatureCard)
-            {
-                return true;
-            }
-
-            return false;
+            return Params.GlobalContext.OpponentCreature.Item != null;
         }
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.OpponentCreature.Item = null;
+            Card OpponentItem = LocalContext.OpponentCreature.Item;
+            if (LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ItemProtection || !CanDestroyOpponentItem(OpponentItem))
+            {
+                return "Cannot destroy opponent's item.";
+            }
+
+            LocalContext.OpponentCreature.Item = null;
+            Params.GlobalContext.QueueItemInteraction(OpponentItem, LocalContext.OpponentCreature);
 
             return "Destroys opponent's item.";
+        }
+
+        private bool CanDestroyOpponentItem(Card OpponentItem)
+        {
+            if (OpponentItem is CreatureCard)
+            {
+                return (_CardDestroyType & CardDestroyTypes.Creature) != 0;
+            }
+            else if (OpponentItem is ItemCard { ItemType: ItemCard.ItemTypes.Weapon })
+            {
+                return (_CardDestroyType & CardDestroyTypes.Weapon) != 0;
+            }
+            else if (OpponentItem is ItemCard { ItemType: ItemCard.ItemTypes.Scrolls })
+            {
+                return (_CardDestroyType & CardDestroyTypes.Scroll) != 0;
+            }
+            else if (OpponentItem is ItemCard { ItemType: ItemCard.ItemTypes.Tools })
+            {
+                return (_CardDestroyType & CardDestroyTypes.Tool) != 0;
+            }
+            else if (OpponentItem is ItemCard { ItemType: ItemCard.ItemTypes.Armor })
+            {
+                return (_CardDestroyType & CardDestroyTypes.Armor) != 0;
+            }
+            else
+            {
+                return false;
+            }
         }
 
         protected override BaseEffect DoCopy()
@@ -84,9 +99,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [CategoryAttribute(""),
-        DescriptionAttribute("How to destroy cards."),
-        DefaultValueAttribute(0)]
+        [Category("Effects")]
+        [Description("The equipped card types this effect can destroy. Combine types to make one destruction attempt cover several kinds of item.")]
+        [DefaultValue(CardDestroyTypes.Weapon)]
         public CardDestroyTypes CardDestroyType
         {
             get

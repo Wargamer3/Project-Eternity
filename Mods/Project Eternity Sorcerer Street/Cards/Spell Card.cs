@@ -13,6 +13,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class SpellCard : Card
     {
+
+        public const string SpellCardType = "Spell";
+
+        public SpellTypes SpellType;
+
+        public bool Doublecast;
+        public int DiscardCost;
+        public SpellPresentation Presentation;
         public enum SpellTypes
         {
             SingleFlash,//Offsensive attack for a single target
@@ -23,31 +31,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Secret//??
         }
 
-        public const string SpellCardType = "Spell";
-
-        public SpellTypes SpellType;
-
-        public bool Doublecast;
-        public int DiscardCost;
-
-        public SpellCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public SpellCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : base(Path, SpellCardType)
         {
-            FileStream FS = new FileStream("Content/Sorcerer Street/Spell Cards/" + Path + ".pec", FileMode.Open, FileAccess.Read);
-            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
-
+            using FileStream FS = new FileStream("Content/Sorcerer Street/Spell Cards/" + Path + ".pec", FileMode.Open, FileAccess.Read);
+            using BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             Name = BR.ReadString();
             Description = BR.ReadString();
             FlavorText = BR.ReadString();
             Tags = BR.ReadString();
             Doublecast = BR.ReadBoolean();
-
             MagicCost = BR.ReadInt32();
             DiscardCost = BR.ReadByte();
             Rarity = (CardRarities)BR.ReadByte();
             SpellType = (SpellTypes)BR.ReadByte();
-
             byte ListSpellCount = BR.ReadByte();
             ListSpell = new List<ManualSkill>(ListSpellCount);
             ListSpellName = new List<string>(ListSpellCount);
@@ -56,7 +54,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 string SpellName = BR.ReadString();
                 string SpellActivationAnimationPath = BR.ReadString();
-
                 if (!string.IsNullOrEmpty(SpellName))
                 {
                     ListSpell.Add(new ManualSkill("Content/Sorcerer Street/Spells/" + SpellName + ".pes", DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget));
@@ -66,24 +63,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             ListActiveSkill = new List<BaseAutomaticSkill>();
+            if (FS.Position < FS.Length)
+            {
+                Presentation = SpellPresentation.ReadCardData(BR, ListSpell.Count == 0 ? null : ListSpellActivationAnimationPath[0]);
+                if (FS.Position != FS.Length)
+                {
+                    throw new InvalidDataException("Unexpected spell card presentation data: " + Path);
+                }
+            }
 
             BR.Close();
             FS.Close();
-
             if (Content != null)
             {
                 sprCard = Content.Load<Texture2D>("Sorcerer Street/Spell Cards/" + Path);
             }
         }
 
-        public SpellCard(SpellCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public SpellCard(SpellCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : base(Clone.Path, SpellCardType)
         {
             Name = Clone.Name;
             Description = Clone.Description;
             FlavorText = Clone.FlavorText;
             SpellType = Clone.SpellType;
+            Doublecast = Clone.Doublecast;
+            DiscardCost = Clone.DiscardCost;
+            Presentation = Clone.Presentation?.Copy();
 
             SkillChainName = Clone.SkillChainName;
             ListSpell = new List<ManualSkill>(Clone.ListSpell.Count);
@@ -103,12 +110,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprCard = Clone.sprCard;
         }
 
-        public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public static void WritePresentation(BinaryWriter BW, SpellPresentation Presentation)
+        {
+            SpellPresentation.WriteCardData(BW, Presentation);
+        }
+
+        public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             return new SpellCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
         }
 
-        public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY)
+        public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
             int BoxWidth = (int)(Constants.Width / 2.8);
             int BoxHeight = (int)(Constants.Height / 2);
@@ -118,7 +131,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float CurrentX = InfoBoxX + 10;
             float CurrentY = InfoBoxY + Constants.Height / 24;
 
-            base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY);
+            base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY, Map);
 
             switch (SpellType)
             {
@@ -140,11 +153,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public bool TargetsAllPlayers()
+        {
+            return ListSpell[0].Target.TargetType == "Sorcerer Street All Player";
+        }
+
+        public bool CanActivateOnMap(SorcererStreetMap Map, Player SpellUser)
+        {
+            ManualSkill Spell = ListSpell[0];
+            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
+            SpellActivationContext SpellTargets = new SpellActivationContext(new SpellActivationContext(SpellUser, this), null, null, SpellActivationContext.CardLocations.Hand);
+            return Params.CanActivateSpellOnTarget(Spell, Spell.Target, SpellTargets);
+        }
+
         public override ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            Map.GlobalPlayerContext.SetActiveCard(ActivePlayer.ListCardInHand.IndexOf(this), this);
-            ListSpell[0].ActiveSkillFromMenu();
+            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
+            SpellActivationContext PreviousSpell = Params.GlobalSpellContext;
+            Params.GlobalSpellContext = new SpellActivationContext(ActivePlayer, this);
+            try
+            {
+                ListSpell[0].ActiveSkillFromMenu();
+            }
+            finally
+            {
+                Params.GlobalSpellContext = PreviousSpell;
+            }
             return null;
         }
 

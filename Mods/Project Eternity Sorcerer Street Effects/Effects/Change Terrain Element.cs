@@ -6,9 +6,11 @@ using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ChangeTerrainElementEffect : SorcererStreetEffect
+    public sealed class ChangeTerrainElementEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Change Terrain Element";
+
+        private static readonly string[] ArrayTerrainElement;
 
         private ElementalAffinity _Element;
 
@@ -23,7 +25,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _Element = ElementalAffinity.Neutral;
         }
-        
+
+        static ChangeTerrainElementEffect()
+        {
+            ArrayTerrainElement = new string[]
+            {
+                TerrainSorcererStreet.NeutralElement, TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement,
+                TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement
+            };
+        }
+
+
         protected override void Load(BinaryReader BR)
         {
             _Element = (ElementalAffinity)BR.ReadByte();
@@ -39,29 +51,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.LandElement = ArrayTerrainElement[Convert.ToInt32(_Element)];
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            switch (_Element)
-            {
-                case ElementalAffinity.Air:
-                    Params.GlobalContext.ActiveTerrain.TerrainTypeIndex = (byte)Params.Map.TerrainHolder.ListTerrainType.IndexOf(TerrainSorcererStreet.AirElement);
-                    break;
-                case ElementalAffinity.Earth:
-                    Params.GlobalContext.ActiveTerrain.TerrainTypeIndex = (byte)Params.Map.TerrainHolder.ListTerrainType.IndexOf(TerrainSorcererStreet.EarthElement);
-                    break;
-                case ElementalAffinity.Fire:
-                    Params.GlobalContext.ActiveTerrain.TerrainTypeIndex = (byte)Params.Map.TerrainHolder.ListTerrainType.IndexOf(TerrainSorcererStreet.FireElement);
-                    break;
-                case ElementalAffinity.Water:
-                    Params.GlobalContext.ActiveTerrain.TerrainTypeIndex = (byte)Params.Map.TerrainHolder.ListTerrainType.IndexOf(TerrainSorcererStreet.WaterElement);
-                    break;
-                case ElementalAffinity.Neutral:
-                    Params.GlobalContext.ActiveTerrain.TerrainTypeIndex = (byte)Params.Map.TerrainHolder.ListTerrainType.IndexOf(TerrainSorcererStreet.NeutralElement);
-                    break;
-            }
-
-            Params.Map.Reset();
-            Params.Map.UpdateTotalMagic();
+            Params.Map.ChangeTerrainElement(LocalContext.ActiveTerrain, ArrayTerrainElement[Convert.ToInt32(_Element)]);
             return "Terrain element changed to " + Element;
         }
 

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -8,12 +7,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetElementAntiRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent, Land }
-        public enum ElementChoices { Neutral, Fire, Water, Earth, Air }
 
         private Targets _Target;
 
         public ElementChoices[] ArrayElement;
+        public enum Targets { Self, Opponent, Land }
+        public enum ElementChoices { Neutral, Fire, Water, Earth, Air }
 
         public SorcererStreetElementAntiRequirement()
             : this(null)
@@ -56,11 +55,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 foreach (ElementChoices ActiveElement in ArrayElement)
                 {
-                    if ((ActiveElement == ElementChoices.Air && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] != TerrainSorcererStreet.AirElement)
-                        || (ActiveElement == ElementChoices.Fire && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] != TerrainSorcererStreet.FireElement)
-                        || (ActiveElement == ElementChoices.Earth && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] != TerrainSorcererStreet.EarthElement)
-                        || (ActiveElement == ElementChoices.Water && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] != TerrainSorcererStreet.WaterElement)
-                        || (ActiveElement == ElementChoices.Neutral && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] != TerrainSorcererStreet.NeutralElement))
+                    if ((
+                        ActiveElement == ElementChoices.Air && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] !=
+                        TerrainSorcererStreet.AirElement) || (
+                        ActiveElement == ElementChoices.Fire && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] !=
+                        TerrainSorcererStreet.FireElement) || (
+                        ActiveElement == ElementChoices.Earth && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] !=
+                        TerrainSorcererStreet.EarthElement) || (
+                        ActiveElement == ElementChoices.Water && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] !=
+                        TerrainSorcererStreet.WaterElement) || (
+                        ActiveElement == ElementChoices.Neutral && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] !=
+                        TerrainSorcererStreet.NeutralElement))
                     {
                         return true;
                     }
@@ -81,11 +86,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 CardAbilities Abilities = TargetCreature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase);
 
-                if ((ActiveElement == ElementChoices.Air && !Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Air))
-                    || (ActiveElement == ElementChoices.Fire && !Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Fire))
-                    || (ActiveElement == ElementChoices.Earth && !Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Earth))
-                    || (ActiveElement == ElementChoices.Water && !Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Water))
-                    || (ActiveElement == ElementChoices.Neutral && !Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Neutral)))
+                if ((ActiveElement == ElementChoices.Air && Array.IndexOf(Abilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Air) < 0) || (ActiveElement == ElementChoices.Fire
+                    && Array.IndexOf(Abilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Fire) < 0) || (ActiveElement == ElementChoices.Earth
+                    && Array.IndexOf(Abilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Earth) < 0) || (ActiveElement == ElementChoices.Water
+                    && Array.IndexOf(Abilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Water) < 0) || (ActiveElement == ElementChoices.Neutral
+                    && Array.IndexOf(Abilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Neutral) < 0))
                 {
                     return true;
                 }
@@ -106,13 +111,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetElementAntiRequirement CopyRequirement = Copy as SorcererStreetElementAntiRequirement;
+            SorcererStreetElementAntiRequirement CopyRequirement = (SorcererStreetElementAntiRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                ArrayElement = CopyRequirement.ArrayElement;
-                _Target = CopyRequirement._Target;
-            }
+            ArrayElement = CopyRequirement.ArrayElement;
+            _Target = CopyRequirement._Target;
         }
 
         #region Properties

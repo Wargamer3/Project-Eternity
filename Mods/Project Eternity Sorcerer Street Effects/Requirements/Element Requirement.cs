@@ -1,19 +1,19 @@
-﻿using System;
-using System.Linq;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetElementRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent, Land }
-        public enum ElementChoices { DifferentFromOpponent, Neutral, Fire, Water, Earth, Air, DifferentFromTerritory }
 
         private Targets _Target;
 
-        public ElementChoices[] ArrayElement;
+        public ElementChoices[] ArrayRequiredElement;
+        public enum Targets { Self, Opponent, Land }
+        public enum ElementChoices { DifferentFromOpponent, Neutral, Fire, Water, Earth, Air, DifferentFromTerritory }
 
         public SorcererStreetElementRequirement()
             : this(null)
@@ -24,16 +24,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base("Sorcerer Street Element", Params)
         {
             _Target = Targets.Self;
-            ArrayElement = new ElementChoices[0];
+            ArrayRequiredElement = new ElementChoices[0];
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
-            BW.Write((byte)ArrayElement.Length);
-            for (int A = 0; A < ArrayElement.Length; ++A)
+            BW.Write((byte)ArrayRequiredElement.Length);
+            for (int A = 0; A < ArrayRequiredElement.Length; ++A)
             {
-                BW.Write((byte)ArrayElement[A]);
+                BW.Write((byte)ArrayRequiredElement[A]);
             }
         }
 
@@ -41,100 +41,167 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _Target = (Targets)BR.ReadByte();
             int ArrayAffinityLength = BR.ReadByte();
-            ArrayElement = new ElementChoices[ArrayAffinityLength];
+            ArrayRequiredElement = new ElementChoices[ArrayAffinityLength];
             for (int A = 0; A < ArrayAffinityLength; ++A)
             {
-                ArrayElement[A] = (ElementChoices)BR.ReadByte();
+                ArrayRequiredElement[A] = (ElementChoices)BR.ReadByte();
             }
         }
 
         public override bool CanActivatePassive()
         {
-            CreatureCard TargetCreature;
-
+            SorcererStreetBattleContext BattleContext = Params.GlobalContext;
+            TerrainSorcererStreet Territory = BattleContext.ActiveTerrain;
             if (_Target == Targets.Land)
             {
-                foreach (ElementChoices ActiveElement in ArrayElement)
-                {
-                    if ((ActiveElement == ElementChoices.Air && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.AirElement)
-                        || (ActiveElement == ElementChoices.Fire && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.FireElement)
-                        || (ActiveElement == ElementChoices.Earth && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.EarthElement)
-                        || (ActiveElement == ElementChoices.Water && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.WaterElement)
-                        || (ActiveElement == ElementChoices.Neutral && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.NeutralElement))
-                    {
-                        return true;
-                    }
-                }
-
-                TargetCreature = Params.GlobalContext.ActiveTerrain.DefendingCreature;
-            }
-            else if (_Target == Targets.Self)
-            {
-                TargetCreature = Params.GlobalContext.SelfCreature.Creature;
-            }
-            else
-            {
-                TargetCreature = Params.GlobalContext.OpponentCreature.Creature;
+                return Territory != null && IsRequiredTerritoryElement(BattleContext.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex]);
             }
 
-            foreach (ElementChoices ActiveElement in ArrayElement)
+            BattleCreatureInfo TargetCreature = BattleContext.SelfCreature;
+            BattleCreatureInfo OpposingCreature = BattleContext.OpponentCreature;
+            if (_Target == Targets.Opponent)
             {
-                CardAbilities Abilities = TargetCreature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase);
-                if ((ActiveElement == ElementChoices.Air && Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Air))
-                    || (ActiveElement == ElementChoices.Fire && Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Fire))
-                    || (ActiveElement == ElementChoices.Earth && Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Earth))
-                    || (ActiveElement == ElementChoices.Water && Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Water))
-                    || (ActiveElement == ElementChoices.Neutral && Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Neutral)))
+                TargetCreature = BattleContext.OpponentCreature;
+                OpposingCreature = BattleContext.SelfCreature;
+            }
+
+            if (TargetCreature.Creature == null)
+            {
+                return false;
+            }
+
+            ElementalAffinity[] ArrayTargetAffinity = TargetCreature.Creature.GetCurrentAbilities(BattleContext.EffectActivationPhase).ArrayElementAffinity;
+            foreach (ElementChoices RequiredElement in ArrayRequiredElement)
+            {
+                switch (RequiredElement)
                 {
-                    return true;
-                }
+                    case ElementChoices.DifferentFromOpponent:
+                        CreatureCard ComparisonCreature = GetComparisonCreature(BattleContext, OpposingCreature);
+                        if (ComparisonCreature != null)
+                        {
+                            ElementalAffinity[] ArrayComparisonAffinity = ComparisonCreature.GetCurrentAbilities(BattleContext.EffectActivationPhase).ArrayElementAffinity;
 
-                if (ActiveElement == ElementChoices.DifferentFromOpponent)
-                {
-                    CreatureCard OtherCreature;
+                            foreach (ElementalAffinity TargetAffinity in ArrayTargetAffinity)
+                            {
+                                if (Array.IndexOf(ArrayComparisonAffinity, TargetAffinity) < 0)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                        break;
 
-                    if (_Target == Targets.Self)
-                    {
-                        OtherCreature = Params.GlobalContext.OpponentCreature.Creature;
-                    }
-                    else
-                    {
-                        OtherCreature = Params.GlobalContext.SelfCreature.Creature;
-                    }
+                    case ElementChoices.DifferentFromTerritory:
+                        return Territory != null && !HasTerritoryAffinity(ArrayTargetAffinity, BattleContext.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex]);
 
-                    foreach (CreatureCard.ElementalAffinity ActiveAffinity in Abilities.ArrayElementAffinity)
-                    {
-                        if (!OtherCreature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ArrayElementAffinity.Contains(ActiveAffinity))
+                    case ElementChoices.Neutral:
+                    case ElementChoices.Fire:
+                    case ElementChoices.Water:
+                    case ElementChoices.Earth:
+                    case ElementChoices.Air:
+                        if (Array.IndexOf(ArrayTargetAffinity, GetRequiredAffinity(RequiredElement)) >= 0)
                         {
                             return true;
                         }
-                    }
-                }
-                else if (ActiveElement == ElementChoices.DifferentFromTerritory)
-                {
-                    bool ElementMatch = false;
-
-                    if ((Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Air) && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.AirElement)
-                        || (Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Fire) && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.FireElement)
-                        || (Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Earth) && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.EarthElement)
-                        || (Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Water) && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.WaterElement)
-                        || (Abilities.ArrayElementAffinity.Contains(CreatureCard.ElementalAffinity.Neutral) && Params.GlobalContext.TerrainHolder.ListTerrainType[Params.GlobalContext.ActiveTerrain.TerrainTypeIndex] == TerrainSorcererStreet.NeutralElement))
-                    {
-                        ElementMatch = true;
-                    }
-
-                    return !ElementMatch;
+                        break;
                 }
             }
 
             return false;
         }
 
+        private bool IsRequiredTerritoryElement(string TerrainType)
+        {
+            foreach (ElementChoices RequiredElement in ArrayRequiredElement)
+            {
+                if (RequiredElement >= ElementChoices.Neutral && RequiredElement <= ElementChoices.Air && GetTerrainType(GetRequiredAffinity(RequiredElement)) == TerrainType)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static CreatureCard GetComparisonCreature(SorcererStreetBattleContext BattleContext, BattleCreatureInfo OpposingCreature)
+        {
+            SpellActivationContext SpellTargets = BattleContext.Selection;
+            if (SpellTargets != null && BattleContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                if (SpellTargets.TerritoryAbility != null)
+                {
+                    return SpellTargets.TerritoryAbility.Source;
+                }
+
+                return null;
+            }
+
+            return OpposingCreature.Creature;
+        }
+
+        private static bool HasTerritoryAffinity(ElementalAffinity[] ArrayCreatureAffinity, string TerrainType)
+        {
+            foreach (ElementalAffinity CreatureAffinity in ArrayCreatureAffinity)
+            {
+                if (GetTerrainType(CreatureAffinity) == TerrainType)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static ElementalAffinity GetRequiredAffinity(ElementChoices RequiredElement)
+        {
+            switch (RequiredElement)
+            {
+                case ElementChoices.Fire:
+                    return ElementalAffinity.Fire;
+
+                case ElementChoices.Water:
+                    return ElementalAffinity.Water;
+
+                case ElementChoices.Earth:
+                    return ElementalAffinity.Earth;
+
+                case ElementChoices.Air:
+                    return ElementalAffinity.Air;
+
+                default:
+                    return ElementalAffinity.Neutral;
+            }
+        }
+
+        private static string GetTerrainType(ElementalAffinity Affinity)
+        {
+            switch (Affinity)
+            {
+                case ElementalAffinity.Neutral:
+                    return TerrainSorcererStreet.NeutralElement;
+
+                case ElementalAffinity.Fire:
+                    return TerrainSorcererStreet.FireElement;
+
+                case ElementalAffinity.Water:
+                    return TerrainSorcererStreet.WaterElement;
+
+                case ElementalAffinity.Earth:
+                    return TerrainSorcererStreet.EarthElement;
+
+                case ElementalAffinity.Air:
+                    return TerrainSorcererStreet.AirElement;
+
+                default:
+                    return string.Empty;
+            }
+        }
+
         public override BaseSkillRequirement Copy()
         {
             SorcererStreetElementRequirement NewRequirement = new SorcererStreetElementRequirement(Params);
 
-            NewRequirement.ArrayElement = ArrayElement;
+            NewRequirement.ArrayRequiredElement = ArrayRequiredElement;
             NewRequirement._Target = _Target;
 
             return NewRequirement;
@@ -142,13 +209,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetElementRequirement CopyRequirement = Copy as SorcererStreetElementRequirement;
+            SorcererStreetElementRequirement CopyRequirement = (SorcererStreetElementRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                ArrayElement = CopyRequirement.ArrayElement;
-                _Target = CopyRequirement._Target;
-            }
+            ArrayRequiredElement = CopyRequirement.ArrayRequiredElement;
+            _Target = CopyRequirement._Target;
         }
 
         #region Properties
@@ -175,11 +239,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             get
             {
-                return ArrayElement;
+                return ArrayRequiredElement;
             }
             set
             {
-                ArrayElement = value;
+                ArrayRequiredElement = value;
             }
         }
 

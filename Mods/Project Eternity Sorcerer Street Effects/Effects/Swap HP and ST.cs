@@ -1,16 +1,16 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SwapHPAndSTEffect : SorcererStreetEffect
+    public sealed class SwapHPAndSTEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Swap HP and ST";
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
+        public enum Targets { Self, Opponent }
 
 
         public SwapHPAndSTEffect()
@@ -40,16 +40,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            int OriginalST = ExpectedCreatureState.ST;
+            ExpectedCreatureState.ST = ExpectedCreatureState.HP;
+            ExpectedCreatureState.HP = OriginalST;
+            ExpectedCreatureState.MaxHP = OriginalST;
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             CreatureCard FinalTarget;
             if (_Target == Targets.Self)
             {
-                FinalTarget = Params.GlobalContext.SelfCreature.Creature;
+                FinalTarget = LocalContext.SelfCreature.Creature;
             }
             else
             {
-                FinalTarget = Params.GlobalContext.OpponentCreature.Creature;
+                FinalTarget = LocalContext.OpponentCreature.Creature;
             }
 
             int OriginalST = FinalTarget.CurrentST;

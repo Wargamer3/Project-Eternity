@@ -8,12 +8,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string CharacterType = "Character";
 
         private PlayerCharacter _CharacterToBuy;
+        public List<UnlockableCharacterSkin> ListUnlockedSkin;
+        public List<UnlockableCharacterSkin> ListLockedSkin;
+        public List<UnlockableCharacterAlt> ListUnlockedAlt;
+        public List<UnlockableCharacterAlt> ListLockedAlt;
+        public bool ShowSkin;
         public PlayerCharacter CharacterToBuy
         {
             get
             {
                 UnlockablePlayerCharacter ShopCharacter;
-                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.TryGetValue(Path, out ShopCharacter) && !object.ReferenceEquals(ShopCharacter, this))
+                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.TryGetValue(Path, out ShopCharacter) && ShopCharacter != this)
                 {
                     return ShopCharacter.CharacterToBuy;
                 }
@@ -23,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 UnlockablePlayerCharacter ShopCharacter;
-                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.TryGetValue(Path, out ShopCharacter) && !object.ReferenceEquals(ShopCharacter, this))
+                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.TryGetValue(Path, out ShopCharacter) && ShopCharacter != this)
                 {
                     ShopCharacter.CharacterToBuy = value;
                 }
@@ -33,15 +38,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
         }
-        public List<UnlockableCharacterSkin> ListUnlockedSkin = new List<UnlockableCharacterSkin>();
-        public List<UnlockableCharacterSkin> ListLockedSkin = new List<UnlockableCharacterSkin>();
-        public List<UnlockableCharacterAlt> ListUnlockedAlt = new List<UnlockableCharacterAlt>();
-        public List<UnlockableCharacterAlt> ListLockedAlt = new List<UnlockableCharacterAlt>();
-        public bool ShowSkin;
 
         public UnlockablePlayerCharacter(string Path)
             : base(CharacterType)
         {
+            ListUnlockedSkin = new List<UnlockableCharacterSkin>();
+            ListLockedSkin = new List<UnlockableCharacterSkin>();
+            ListUnlockedAlt = new List<UnlockableCharacterAlt>();
+            ListLockedAlt = new List<UnlockableCharacterAlt>();
             this.Path = Path;
             UnlockQuantity = 0;
         }
@@ -49,6 +53,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public UnlockablePlayerCharacter(string Path, Dictionary<string, string> ActiveHeaderValues)
             : base(CharacterType)
         {
+            ListUnlockedSkin = new List<UnlockableCharacterSkin>();
+            ListLockedSkin = new List<UnlockableCharacterSkin>();
+            ListUnlockedAlt = new List<UnlockableCharacterAlt>();
+            ListLockedAlt = new List<UnlockableCharacterAlt>();
             this.Path = Path;
             Load(ActiveHeaderValues);
         }
@@ -56,6 +64,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public UnlockablePlayerCharacter(string Path, byte UnlockQuantity, bool IsInShop)
             : base(Path, UnlockQuantity, IsInShop)
         {
+            ListUnlockedSkin = new List<UnlockableCharacterSkin>();
+            ListLockedSkin = new List<UnlockableCharacterSkin>();
+            ListUnlockedAlt = new List<UnlockableCharacterAlt>();
+            ListLockedAlt = new List<UnlockableCharacterAlt>();
         }
 
         public override List<string> Unlock(Player ConditionsOwner)

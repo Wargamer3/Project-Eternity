@@ -1,11 +1,10 @@
-﻿using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetAllCreaturesTargetType : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetAllCreaturesTargetType : SorcererStreetCreatureSpellTarget
     {
         public static string Name = "Sorcerer Street All Creatures";
 
@@ -17,7 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetAllCreaturesTargetType(SorcererStreetBattleParams Context)
-            : base(Name, true, Context)
+            : base(Name, false, Context)
         {
         }
 
@@ -31,14 +30,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _CreatureType = (ActionPanelAllCreatureSpellConfirm.CreatureTypes)BR.ReadByte();
         }
 
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
+        public override bool CanActivateOnTarget(ManualSkill Spell)
         {
-            return false;
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            TerrainSorcererStreet Territory = SpellContext.Terrain;
+            if (Territory == null)
+            {
+                return base.CanActivateOnTarget(Spell);
+            }
+
+            return Territory.DefendingCreature != null && (_CreatureType != ActionPanelAllCreatureSpellConfirm.CreatureTypes.Own || Territory.PlayerOwner == SpellContext.SpellUser)
+                && (_CreatureType != ActionPanelAllCreatureSpellConfirm.CreatureTypes.Defensive || Territory.DefendingCreature.GetCurrentAbilities(
+                SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive) && base.CanActivateOnTarget(Spell);
         }
 
         public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
         {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelAllCreatureSpellConfirm(Params.Map, ActiveSkill, Params.GlobalPlayerContext.ActivePlayerIndex, _CreatureType));
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelAllCreatureSpellConfirm(Params.Map, SpellContext, ActiveSkill, Params.Map.ListPlayer.IndexOf(SpellContext.SpellUser), _CreatureType));
         }
 
         public override ManualSkillTarget Copy()

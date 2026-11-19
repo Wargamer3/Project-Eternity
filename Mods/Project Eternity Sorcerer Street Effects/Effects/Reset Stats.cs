@@ -1,16 +1,16 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ResetStatsEffect : SorcererStreetEffect
+    public sealed class ResetStatsEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Reset Stats";
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
+        public enum Targets { Self, Opponent }
 
         public ResetStatsEffect()
             : base(Name, false)
@@ -39,22 +39,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.ST = ExpectedCreatureState.Creature.OriginalST;
+            ExpectedCreatureState.MaxHP = ExpectedCreatureState.Creature.OriginalMaxHP;
+            ExpectedCreatureState.HP = ExpectedCreatureState.MaxHP;
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             CreatureCard FinalTarget;
             if (_Target == Targets.Self)
             {
-                FinalTarget = Params.GlobalContext.SelfCreature.Creature;
+                FinalTarget = LocalContext.SelfCreature.Creature;
             }
             else
             {
-                FinalTarget = Params.GlobalContext.OpponentCreature.Creature;
+                FinalTarget = LocalContext.OpponentCreature.Creature;
             }
 
             FinalTarget.CurrentST = FinalTarget.OriginalST;
             FinalTarget.CurrentHP = FinalTarget.MaxHP = FinalTarget.OriginalMaxHP;
 
-            return "Swapped HP and ST";
+            return "Original stats restored";
         }
 
         protected override BaseEffect DoCopy()
@@ -75,9 +84,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The creature whose original ST and maximum HP are restored and whose HP is refilled.")]
+        [DefaultValue(Targets.Self)]
         public Targets Target
         {
             get

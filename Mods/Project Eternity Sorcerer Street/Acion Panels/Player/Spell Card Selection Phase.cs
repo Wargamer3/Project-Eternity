@@ -1,9 +1,7 @@
-﻿using System;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Item;
 using ProjectEternity.Core.ControlHelper;
-using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -12,6 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const string PanelName = "SpellCard";
 
         private double ArrowAnimationTime;
+        private SpellActivationContext AISelectedSpellContext;
 
         public ActionPanelSpellCardSelectionPhase(SorcererStreetMap Map)
             : base(PanelName, Map, SpellCard.SpellCardType)
@@ -38,27 +37,50 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 //Move menu downward and then open the dice menu
                 PrepareToRollDice();
             }
             else if (InputHelper.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 SwitchToMainMenu();
             }
         }
 
-        protected override void FinaliseCardSelection(List<Card> ListCardToUseInHand)
+        protected override void ChooseCardForAI()
         {
-            for (int C = ListCardToUseInHand.Count - 1; C >= 0; C--)
+            AISelectedSpellContext = null;
+            PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.Count;
+            long BestScore = 0;
+            AISpellForecast Forecast = new AISpellForecast(Map, ActivePlayer, PlayerAIParameter.GetGoldReserve());
+            for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
-                SpellCard ActiveCard = (SpellCard)ListCardToUseInHand[C];
-
-                if (!ActiveCard.ListSpell[0].CanActivateEffectsOnTarget(ActivePlayer.Effects))
+                Card ActiveCard = ActivePlayer.ListCardInHand[C];
+                if (ActiveCard.CardType != SpellCard.SpellCardType || IsRejectedCard(ActiveCard))
                 {
-                    ListCardToUseInHand.RemoveAt(C);
+                    continue;
+                }
+
+                long SpellScore = Forecast.GetSpellValue(ActiveCard, out SpellActivationContext SpellContext);
+                if (SpellContext != null && SpellScore > BestScore)
+                {
+                    BestScore = SpellScore;
+                    PlayerAICardToUseIndex = C;
+                    AISelectedSpellContext = SpellContext;
                 }
             }
-            base.FinaliseCardSelection(ListCardToUseInHand);
+        }
+
+        public override void OnCardSelected(Card CardSelected)
+        {
+            Map.PendingAISpellContext = null;
+            if (!ActivePlayer.IsPlayerControlled && AISelectedSpellContext != null && AISelectedSpellContext.HandSpell == CardSelected)
+            {
+                Map.PendingAISpellContext = AISelectedSpellContext;
+            }
+
+            base.OnCardSelected(CardSelected);
         }
 
         protected override void HandleCardSelectionAI(GameTime gameTime)

@@ -18,7 +18,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly int PlayerIndex;
         public int SquadIndex;
         private SorcererStreetUnit SquadToKill;
-        private string DestructionDamage;
         private bool IsDead = false;
 
         public ActionPanelFallToDeath(SorcererStreetMap Map)
@@ -54,13 +53,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (!IsDead)
                 {
-                    Map.ListPlayer[PlayerIndex].ListSummonedCreature.RemoveAt(SquadIndex);
-                    SquadToKill.KillUnit();
+                    TerrainSorcererStreet Territory = Map.ListPlayer[PlayerIndex].ListSummonedCreature[SquadIndex];
+                    ActionPanelBattleDefenderDefeatedPhase.KillCreature(Map, Territory);
+                    Map.UpdateTotalMagic();
                     IsDead = true;
                 }
 
                 TimeElapsed += gameTime.ElapsedGameTime.TotalSeconds;
-                Map.LayerManager.AddDamageNumber(DestructionDamage, SquadToKill.Position);
             }
             else
             {

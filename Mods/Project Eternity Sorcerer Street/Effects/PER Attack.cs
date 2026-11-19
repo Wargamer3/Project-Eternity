@@ -48,10 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Map3DComponent = new Attack3D(GameScreen.GraphicsDevice, Map.Content.Load<Effect>("Shaders/Billboard 3D"), PERAttributes.ProjectileAnimation.StaticSprite, 1);
                 }
 
-                Map3DComponent.SetPosition(
-                    Position.X * Map.TileSize.X + 16 + 0.5f,
-                    Position.Z * Map.LayerHeight,
-                    Position.Y * Map.TileSize.Y + 16 + 0.5f);
+                Map3DComponent.SetPosition(Position.X * Map.TileSize.X + 16 + 0.5f, Position.Z * Map.LayerHeight, Position.Y * Map.TileSize.Y + 16 + 0.5f);
             }
 
             Unit3DModel = PERAttributes.Projectile3DModel;
@@ -63,10 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Map3DComponent != null)
             {
-                Map3DComponent.SetPosition(
-                    Position.X * Map.TileSize.X + 0.5f,
-                    Position.Z * Map.LayerHeight,
-                    Position.Y * Map.TileSize.Y + 0.5f);
+                Map3DComponent.SetPosition(Position.X * Map.TileSize.X + 0.5f, Position.Z * Map.LayerHeight, Position.Y * Map.TileSize.Y + 0.5f);
             }
         }
 
@@ -156,9 +150,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 #region Corners
 
-                if (CurrentX != NextX && (CurrentY != NextY || CurrentZ != NextZ)
-                    || CurrentY != NextY && (CurrentX != NextX || CurrentZ != NextZ)
-                    || CurrentZ != NextZ && (CurrentX != NextX || CurrentY != NextY))
+                if (CurrentX != NextX && (CurrentY != NextY || CurrentZ != NextZ) || CurrentY != NextY && (CurrentX != NextX || CurrentZ != NextZ) || CurrentZ != NextZ && (CurrentX != NextX
+                    || CurrentY != NextY))
                 {
                     int CornerNextX = NextX;
                     int CornerNextY = NextY;
@@ -277,9 +270,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 #region Corners
 
-                if (CurrentX != NextX && (CurrentY != NextY || CurrentZ != NextZ)
-                    || CurrentY != NextY && (CurrentX != NextX || CurrentZ != NextZ)
-                    || CurrentZ != NextZ && (CurrentX != NextX || CurrentY != NextY))
+                if (CurrentX != NextX && (CurrentY != NextY || CurrentZ != NextZ) || CurrentY != NextY && (CurrentX != NextX || CurrentZ != NextZ) || CurrentZ != NextZ && (CurrentX != NextX
+                    || CurrentY != NextY))
                 {
                     int CornerNextX = NextX;
                     int CornerNextY = NextY;

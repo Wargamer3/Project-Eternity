@@ -7,15 +7,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class BookLoader
         {
-            public static readonly Dictionary<string, UnlockableBook> Database = new Dictionary<string, UnlockableBook>();
+            public static readonly Dictionary<string, UnlockableBook> Database;
 
-            private static readonly List<string> ListPrioritizedBook = new List<string>();
-            private static readonly List<string> ListBookToLoad = new List<string>();
+            private static readonly List<string> ListPrioritizedBook;
+            private static readonly List<string> ListBookToLoad;
 
             public static bool HasPending
             {
-                get { return ListPrioritizedBook.Count > 0 || ListBookToLoad.Count > 0; }
+                get
+                {
+                    return ListPrioritizedBook.Count > 0 || ListBookToLoad.Count > 0;
+                }
             }
+
+            static BookLoader()
+            {
+                Database = new Dictionary<string, UnlockableBook>();
+                ListPrioritizedBook = new List<string>();
+                ListBookToLoad = new List<string>();
+            }
+
 
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
@@ -61,9 +72,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 lock (LockObject)
                 {
-                    for (int BookIndex = 0; BookIndex < ListPrioritizedBook.Count; ++BookIndex)
+                    for (int B = 0; B < ListPrioritizedBook.Count; ++B)
                     {
-                        string Path = ListPrioritizedBook[BookIndex];
+                        string Path = ListPrioritizedBook[B];
                         UnlockableBook FoundBook;
                         if (Database.TryGetValue(Path, out FoundBook) && FoundBook.BookToBuy != null)
                         {
@@ -82,9 +93,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public static void Prioritize(List<UnlockableBook> ListBook)
             {
-                for (int BookIndex = 0; BookIndex < ListBook.Count; ++BookIndex)
+                for (int B = 0; B < ListBook.Count; ++B)
                 {
-                    Prioritize(ListBook[BookIndex].Path);
+                    Prioritize(ListBook[B].Path);
                 }
             }
 

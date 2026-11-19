@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -8,7 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Set Castle Value";
 
-        private float CastleValueMultiplier;
+
+        private float _CastleValueMultiplier = 1;
 
         public SetCastleValueEffect()
             : base(Name, false)
@@ -28,10 +30,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            CastleValueMultiplier = BR.ReadSingle();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(CastleValueMultiplier);
         }
 
         public override bool CanActivate()
@@ -41,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).CastleValueMultiplier = CastleValueMultiplier;
+            Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).CastleValueMultiplier = CastleValueMultiplier;
             return "Set Castle Value";
         }
 
@@ -57,6 +61,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SetCastleValueEffect SetDiceValueEffectCopy = (SetCastleValueEffect)Copy;
             CastleValueMultiplier = SetDiceValueEffectCopy.CastleValueMultiplier;
         }
+
+        #region Properties
+
+        [Category("Effects")]
+        [Description("The multiplier applied to the player's castle value.")]
+        [DefaultValue(1f)]
+        public float CastleValueMultiplier
+        {
+            get
+            {
+                return _CastleValueMultiplier;
+            }
+            set
+            {
+                _CastleValueMultiplier = value;
+            }
+        }
+
+        #endregion
     }
 
 }

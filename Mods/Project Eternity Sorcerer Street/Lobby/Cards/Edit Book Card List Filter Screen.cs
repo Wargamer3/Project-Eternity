@@ -15,7 +15,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class EditBookCardListFilterScreen : GameScreen
     {
-        public enum Filters { All, Creatures, Neutral, Fire, Water, Earth, Air, Dual, Item, Spell, EnchantPlayer, EnchantCreature, }
 
         #region Ressources
 
@@ -59,6 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Dictionary<string, BaseEffect> DicEffect;
         public Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget;
         public Dictionary<string, ManualSkillTarget> DicManualSkillTarget;
+        public enum Filters { All, Creatures, Neutral, Fire, Water, Earth, Air, Dual, Item, Spell, EnchantPlayer, EnchantCreature, }
 
         public EditBookCardListFilterScreen(Player ActivePlayer, CardBook ActiveBook, Filters Filter)
         {
@@ -82,12 +82,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicManualSkillTarget = PlayerManager.DicManualSkillTarget;
         }
 
-        public EditBookCardListFilterScreen(CardBook GlobalBook, Filters Filter, Card LastCard, bool DrawBackground,
-                                            Dictionary<string, Unit> DicUnitType,
-                                            Dictionary<string, BaseSkillRequirement> DicRequirement,
-                                            Dictionary<string, BaseEffect> DicEffect,
-                                            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget,
-                                            Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public EditBookCardListFilterScreen(CardBook GlobalBook, Filters Filter, Card LastCard, bool DrawBackground, Dictionary<string, Unit> DicUnitType, Dictionary<string,
+            BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string,
+            ManualSkillTarget> DicManualSkillTarget)
         {
             RequireFocus = true;
             RequireDrawFocus = true;
@@ -187,7 +184,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CreatureCard ActiveCreatureCard = ActiveCard.Card as CreatureCard;
                         if (ActiveCreatureCard != null)
                         {
-                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1 && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Neutral)
+                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1
+                                && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Neutral)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -206,7 +204,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CreatureCard ActiveCreatureCard = ActiveCard.Card as CreatureCard;
                         if (ActiveCreatureCard != null)
                         {
-                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1 && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Fire)
+                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1
+                                && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Fire)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -225,7 +224,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CreatureCard ActiveCreatureCard = ActiveCard.Card as CreatureCard;
                         if (ActiveCreatureCard != null)
                         {
-                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1 && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Water)
+                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1
+                                && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Water)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -244,7 +244,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CreatureCard ActiveCreatureCard = ActiveCard.Card as CreatureCard;
                         if (ActiveCreatureCard != null)
                         {
-                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1 && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Earth)
+                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1
+                                && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Earth)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -263,7 +264,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CreatureCard ActiveCreatureCard = ActiveCard.Card as CreatureCard;
                         if (ActiveCreatureCard != null)
                         {
-                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1 && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Air)
+                            if (ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Length == 1
+                                && ActiveCreatureCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity[0] == CreatureCard.ElementalAffinity.Air)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -335,7 +337,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         SpellCard ActiveSpellCard = ActiveCard.Card as SpellCard;
                         if (ActiveSpellCard != null)
                         {
-                            if (ActiveSpellCard.ListSpell[0].Target.TargetType == ManualSkillActivationSorcererStreet.AllPlayerTargetType)
+                            if (ActiveSpellCard.TargetsAllPlayers())
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -354,7 +356,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         SpellCard ActiveSpellCard = ActiveCard.Card as SpellCard;
                         if (ActiveSpellCard != null)
                         {
-                            //if (ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.NoTarget || ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.Creature || ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.Area)
+                            //if (ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.NoTarget
+                            //    || ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.Creature
+                            //    || ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.Area)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {

@@ -9,11 +9,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetSTRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private string _ST;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetSTRequirement()
             : this(null)
@@ -53,6 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case Targets.Self:
                     CreatureST = Params.GlobalContext.SelfCreature.Creature.CurrentST;
                     break;
+
                 case Targets.Opponent:
                     CreatureST = Params.GlobalContext.OpponentCreature.Creature.CurrentST;
                     break;

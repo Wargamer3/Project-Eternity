@@ -1,4 +1,4 @@
-﻿namespace ProjectEternity.GameScreens.SorcererStreetScreen
+namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     //idea: global land transfer spell arandomly changed the colors of all unoccupied lands.
     public class ShrineTerrain : TerrainSorcererStreet
@@ -13,6 +13,7 @@
         {
             if (MovementRemaining <= 0)
             {
+                SorcererStreetAudio.PlayLandStop(Map, Map.ListPlayer[ActivePlayerIndex], this, MovementRemaining, false);
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
             }
         }

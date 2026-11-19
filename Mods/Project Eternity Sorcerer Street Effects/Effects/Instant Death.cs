@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Instant Death";
 
-        private int _ActivationChance;
+        private int _ActivationChance = 100;
 
         public InstantDeathEffect()
             : base(Name, false)
@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _ActivationChance = BR.ReadByte();
@@ -38,12 +38,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
-            return RandomHelper.Next(100) < _ActivationChance;
+            return true;
         }
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.OpponentCreature.InstantKill();
+            if (RandomHelper.Next(100) >= _ActivationChance)
+            {
+                return null;
+            }
+
+            LocalContext.OpponentCreature.InstantKill();
             return "Instant Death";
         }
 
@@ -58,6 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            _ActivationChance = ((InstantDeathEffect)Copy)._ActivationChance;
         }
 
         #region Properties

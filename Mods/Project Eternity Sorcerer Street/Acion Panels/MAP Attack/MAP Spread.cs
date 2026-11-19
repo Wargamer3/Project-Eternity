@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
@@ -46,8 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (MAPAttributes.ListChoice[X][Y])
                     {
-                        Vector3 NewPosition = new Vector3(Map.CursorPosition.X +X - MAPAttributes.Width,
-                                               Map.CursorPosition.Y + Y - MAPAttributes.Height, Map.CursorPosition.Z);
+                        Vector3 NewPosition = new Vector3(Map.CursorPosition.X +X - MAPAttributes.Width, Map.CursorPosition.Y + Y - MAPAttributes.Height, Map.CursorPosition.Z);
                         ListAttackChoice.Add(NewPosition);
                         ListAttackTerrain.Add(Map.GetTerrain(NewPosition));
                     }
@@ -62,11 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (ListAttackChoice.Contains(Map.CursorPosition))
                 {
                     Map.SelectMAPEnemies(ActivePlayerIndex, ActiveSquadIndex, MAPAttributes, ListMVHoverPoints, ListAttackTerrain);
-                    Map.sndConfirm.Play();
-                }
-                else
-                {
-                    Map.sndDeny.Play();
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                 }
             }
             else

@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
-using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
-{//Protection: Target Player gains 200G magic for every creature they destroy in battle for 4 rounds.
+{
+    // For 4 rounds, the target player gains 200G each time they destroy a creature in battle.
     public sealed class EnchantHuntersSongEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Hunter's Song";
@@ -18,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,14 +33,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long Bounty = 0;
+
+            foreach (TerrainSorcererStreet ActiveTerritory in SpellContext.Target.ListSummonedCreature)
+            {
+                AIExpectedCreatureState Defender = new AIExpectedCreatureState(ActiveTerritory);
+                Bounty += Math.Min(Defender.EstimateBattleStatChangeInGold(Params.Map, 20, 0), ActiveTerritory.DefendingCreature.MaxHP * 5L);
+            }
+
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Bounty));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            GainGoldEffect NewGainGoldEffect = new GainGoldEffect(Params);
-            NewGainGoldEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            NewGainGoldEffect.Lifetime[0].LifetimeTypeValue = 4;
-            NewGainGoldEffect.Target = GainGoldEffect.Targets.Self;
-            NewGainGoldEffect.Value = "200";
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
+            GainGoldEffect Reward = new GainGoldEffect(Params)
+            {
+                Value = "200"
+            };
+
+            Reward.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
+            Reward.Lifetime[0].LifetimeTypeValue = 4;
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetUponVictoryRequirement(Params), Reward);
+
             return "Hunter's Song";
         }
 

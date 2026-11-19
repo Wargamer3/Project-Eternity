@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -8,16 +8,16 @@ using ProjectEternity.GameScreens.BattleMapScreen.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public class ActionPanelNoTargetSpellConfirm : ActionPanelSorcererStreet
+    public class ActionPanelNoTargetSpellConfirm : ActionPanelSpellConfirmation
     {
-        public enum CreatureTypes { All, Defensive }
 
         private ManualSkill ActiveSpell;
         private Player ActivePlayer;
         private double AITimer;
+        public enum CreatureTypes { All, Defensive }
 
-        public ActionPanelNoTargetSpellConfirm(SorcererStreetMap Map, ManualSkill ActiveSpell)
-            : base("No Target Spell Confirm", Map, true)
+        public ActionPanelNoTargetSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill ActiveSpell)
+            : base("No Target Spell Confirm", Map, true, SpellContext)
         {
             this.ActiveSpell = ActiveSpell;
             ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
@@ -32,11 +32,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-
                 if (AITimer >= 1)
                 {
-                    UseCard();
+                    ChooseDiscards();
                 }
+
                 return;
             }
 
@@ -44,18 +44,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (ActionMenuCursor == 0)
                 {
-                    UseCard();
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    ChooseDiscards();
                 }
                 else if (ActionMenuCursor == 1)
                 {
-                    RemoveAllSubActionPanels();
+                    SorcererStreetAudio.PlayMenuCancel(Map);
+                    if (TerritoryAbility != null)
+                    {
+                        CancelPanel();
+                    }
+                    else
+                    {
+                        RemoveAllSubActionPanels();
+                    }
                 }
             }
             else if (ActiveInputManager.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++ActionMenuCursor;
                 if (ActionMenuCursor > 1)
+                {
                     ActionMenuCursor = 0;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -64,9 +76,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActiveInputManager.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --ActionMenuCursor;
                 if (ActionMenuCursor < 0)
+                {
                     ActionMenuCursor = 1;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -75,19 +90,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void UseCard()
+        protected override void CastSpell(System.Collections.Generic.IReadOnlyList<Card> ListDiscardedCard)
         {
-            Map.GlobalSorcererStreetBattleContext.Reset();
-
-            for (int E = ActiveSpell.ListEffect.Count - 1; E >= 0; --E)
+            MapSpellCast SpellCast = new SingleTargetSpellCast(Map, SpellUser, HandSpell, TerritoryAbility, ActiveSpell, ListDiscardedCard);
+            SpellPresentation Presentation = null;
+            if (HandSpell != null)
             {
-                BaseEffect ActiveEffect = ActiveSpell.ListEffect[E].Copy();
-
-                ActiveEffect.ExecuteEffect();
+                Presentation = HandSpell.Presentation;
+            }
+            Presentation = SpellCast.PreparePresentation(ActiveSpell, Presentation);
+            if (!Map.IsOnlineClient && !Map.IsServer && Presentation != null)
+            {
+                AddToPanelListAndSelect(new ActionPanelSpellPresentation(Map, Map.GlobalPlayerContext.ActivePlayer, Presentation.ResolveAssets(), SpellCast));
+                return;
             }
 
-            Map.GlobalPlayerContext.ActivePlayer.ListCardInHand.Remove(Map.GlobalPlayerContext.ActiveCard);
-            RemoveAllSubActionPanels();
+            if (!SpellCast.PayCostsAndApplyEffects())
+            {
+                SpellCast.ShowCastFailure();
+                return;
+            }
+
+            SpellCast.ContinueTurnAfterSpell();
         }
 
         public override void DoRead(ByteReader BR)
@@ -100,7 +124,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelNoTargetSpellConfirm(Map, ActiveSpell);
+            return new ActionPanelNoTargetSpellConfirm(Map, SpellContext, ActiveSpell);
         }
 
         public override void Draw(CustomSpriteBatch g)

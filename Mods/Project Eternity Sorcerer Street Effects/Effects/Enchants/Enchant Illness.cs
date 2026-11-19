@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//In battle, ST & HP-20 to target creature.
-    public sealed class EnchantIllnessEffect : SorcererStreetEffect
+    public sealed class EnchantIllnessEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Illness";
 
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,13 +32,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            int HPLoss = Math.Min(20, ExpectedCreatureState.HP);
+            int STLoss = Math.Min(20, ExpectedCreatureState.ST);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -HPLoss, -STLoss));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             ChangeStatsEffect DecreaseSTEffect = new ChangeStatsEffect(Params);
             DecreaseSTEffect.Target = ChangeStatsEffect.Targets.Self;
             DecreaseSTEffect.Stat = ChangeStatsEffect.Stats.FinalST;
             DecreaseSTEffect.SignOperator = Core.Operators.SignOperators.MinusEqual;
-            DecreaseSTEffect.Value = "320";
+            DecreaseSTEffect.Value = "20";
 
             ChangeStatsEffect DecreaseHPEffect = new ChangeStatsEffect(Params);
             DecreaseHPEffect.Target = ChangeStatsEffect.Targets.Self;
@@ -46,7 +55,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DecreaseHPEffect.SignOperator = Core.Operators.SignOperators.MinusEqual;
             DecreaseHPEffect.Value = "20";
 
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateBattleEnchant(Name, new List<BaseEffect>() { DecreaseSTEffect, DecreaseHPEffect }, IconHolder.Icons.sprCreatureHustle);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params),
+                new List<BaseEffect>() { DecreaseSTEffect, DecreaseHPEffect }, IconHolder.Icons.sprCreatureHustle);
             return "Illness";
         }
 

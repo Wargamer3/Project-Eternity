@@ -9,12 +9,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetHPLeftRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private Operators.NumberTypes _NumberType;
         private string _HPLeft;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetHPLeftRequirement()
             : this(null)
@@ -60,6 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CreatureHP = Params.GlobalContext.SelfCreature.FinalHP;
                     CreatureMaxHP = Params.GlobalContext.SelfCreature.Creature.MaxHP;
                     break;
+
                 case Targets.Opponent:
                     CreatureHP = Params.GlobalContext.OpponentCreature.FinalHP;
                     CreatureMaxHP = Params.GlobalContext.OpponentCreature.Creature.MaxHP;
@@ -93,15 +94,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetHPLeftRequirement CopyRequirement = Copy as SorcererStreetHPLeftRequirement;
+            SorcererStreetHPLeftRequirement CopyRequirement = (SorcererStreetHPLeftRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                _Target = CopyRequirement._Target;
-                _LogicOperator = CopyRequirement._LogicOperator;
-                _NumberType = CopyRequirement._NumberType;
-                _HPLeft = CopyRequirement._HPLeft;
-            }
+            _Target = CopyRequirement._Target;
+            _LogicOperator = CopyRequirement._LogicOperator;
+            _NumberType = CopyRequirement._NumberType;
+            _HPLeft = CopyRequirement._HPLeft;
         }
 
         #region Properties

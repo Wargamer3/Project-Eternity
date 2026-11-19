@@ -34,8 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.AttackWithExplosion(ActivePlayerIndex, ActiveDelayedAttack.Owner, ActiveDelayedAttack.ExplosionOption, ActiveDelayedAttack.ListAttackPosition[0].WorldPosition);
             }
 
-            Map.AttackDirectly(ActivePlayerIndex, new System.Collections.Generic.List<Vector3>(),
-                Map.GetEnemies(ActiveDelayedAttack.MAPAttributes.FriendlyFire, ActiveDelayedAttack.ListAttackPosition));
+            Map.AttackDirectly(ActivePlayerIndex, new System.Collections.Generic.List<Vector3>(), Map.GetEnemies(ActiveDelayedAttack.MAPAttributes.FriendlyFire, ActiveDelayedAttack.ListAttackPosition));
 
             RemoveFromPanelList(this);
         }

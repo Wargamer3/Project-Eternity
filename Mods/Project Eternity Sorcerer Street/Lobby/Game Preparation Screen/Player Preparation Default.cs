@@ -50,8 +50,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 int X = 15 + P * BoxWidth;
 
-                if (MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
-                    && MouseHelper.MouseStateCurrent.Y >= DrawY + 215 && MouseHelper.MouseStateCurrent.Y < DrawY + 240)
+                if (MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20 && MouseHelper.MouseStateCurrent.Y >= DrawY + 215
+                    && MouseHelper.MouseStateCurrent.Y < DrawY + 240)
                 {
                     SelectedPlayerIndex = P;
 
@@ -60,8 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationChangePlayerTypePopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex));
                     }
                 }
-                else if (Room.ListRoomPlayer[P] != null
-                    && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
+                else if (Room.ListRoomPlayer[P] != null && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
                     && MouseHelper.MouseStateCurrent.Y >= DrawY + 240 && MouseHelper.MouseStateCurrent.Y < DrawY + 265)
                 {
                     SelectedPlayerIndex = P;
@@ -71,8 +70,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationChangePlayerTeamPopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex));
                     }
                 }
-                else if (Room.ListRoomPlayer[P] != null
-                    && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
+                else if (Room.ListRoomPlayer[P] != null && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
                     && MouseHelper.MouseStateCurrent.Y >= DrawY + 265 && MouseHelper.MouseStateCurrent.Y < DrawY + 290)
                 {
                     SelectedPlayerIndex = P;

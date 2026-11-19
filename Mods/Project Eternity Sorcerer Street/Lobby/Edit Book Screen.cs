@@ -21,14 +21,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Texture2D sprExtraFrame;
         private Texture2D sprFrameTop;
 
-        #endregion
-
-        private enum MenuChoices { EditBook, ChangeBookCover, EditProfile, Copy, NameChange, ResetBook, Return}
-
         private readonly Player ActivePlayer;
         private readonly CardBook ActiveBook;
 
         private int CursorIndex;
+
+        #endregion
+
+        private enum MenuChoices { EditBook, ChangeBookCover, EditProfile, Copy, NameChange, ResetBook, Return}
 
         public EditBookScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook ActiveBook)
         {
@@ -76,17 +76,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     case MenuChoices.EditBook:
                         PushScreen(new EditBookCardListScreen(Symbols, Icons, ActivePlayer, ActiveBook));
                         break;
+
                     case MenuChoices.ChangeBookCover:
+                        PushScreen(new ChooseBookCoverScreen(ActiveBook));
                         break;
+
                     case MenuChoices.EditProfile:
                         break;
+
                     case MenuChoices.Copy:
                         break;
+
                     case MenuChoices.NameChange:
                         PushScreen(new EditBookNameScreen(ActivePlayer, ActiveBook));
                         break;
+
                     case MenuChoices.ResetBook:
                         break;
+
                     case MenuChoices.Return:
                         RemoveScreen(this);
                         break;

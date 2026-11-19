@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetBattleEndRequirement(SorcererStreetBattleParams Params)
-            : base(ActionPanelBattleDefenderDefeatedPhase.BattleEndRequirementName, Params)
+            : base(BattleAttackRules.BattleEndRequirement, Params)
         {
         }
 

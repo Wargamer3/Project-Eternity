@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Globalization;
 using System.ComponentModel;
@@ -43,11 +43,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             string EvaluationResult = Params.ActiveParser.Evaluate(_DamageToDeal);
 
-            Params.GlobalContext.SelfCreature.ReceiveDamage(int.Parse(EvaluationResult, CultureInfo.InvariantCulture));
+            int Damage = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
+            if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                Damage = Math.Max(0, Damage - Params.Map.GetGlobalCreatureAbilities().SpellDamageReduction);
+            }
+
+            BattleCreatureInfo SelfCreature = LocalContext.SelfCreature;
+            int PreviousHP = SelfCreature.FinalHP;
+            SelfCreature.ReceiveDamage(Damage);
+            int HPLost = PreviousHP - SelfCreature.FinalHP;
 
             ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
 
-            return "Damage dealt" + _DamageToDeal;
+            return "Lost " + HPLost + " HP";
         }
 
         protected override BaseEffect DoCopy()
@@ -68,9 +77,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The formula for damage dealt to the creature using this effect.")]
+        [DefaultValue("")]
         public string DamageToDeal
         {
             get

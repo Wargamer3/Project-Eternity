@@ -42,7 +42,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             int RoundLeftFinal = int.Parse(Params.ActiveParser.Evaluate(_RoundLeft), CultureInfo.InvariantCulture);
 
-            return Operators.CompareValue(_LogicOperator, Params.GlobalContext.CurrentTurn, RoundLeftFinal);
+            int CurrentRound = int.Parse(Params.ActiveParser.Evaluate("map.turn"), CultureInfo.InvariantCulture);
+            return Operators.CompareValue(_LogicOperator, CurrentRound, RoundLeftFinal);
         }
 
         public override BaseSkillRequirement Copy()

@@ -7,15 +7,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class CharacterLoader
         {
-            public static readonly Dictionary<string, UnlockablePlayerCharacter> Database = new Dictionary<string, UnlockablePlayerCharacter>();
+            public static readonly Dictionary<string, UnlockablePlayerCharacter> Database;
 
-            private static readonly List<string> ListPrioritizedCharacter = new List<string>();
-            private static readonly List<string> ListCharacterToLoad = new List<string>();
+            private static readonly List<string> ListPrioritizedCharacter;
+            private static readonly List<string> ListCharacterToLoad;
 
             public static bool HasPending
             {
-                get { return ListPrioritizedCharacter.Count > 0 || ListCharacterToLoad.Count > 0; }
+                get
+                {
+                    return ListPrioritizedCharacter.Count > 0 || ListCharacterToLoad.Count > 0;
+                }
             }
+
+            static CharacterLoader()
+            {
+                Database = new Dictionary<string, UnlockablePlayerCharacter>();
+                ListPrioritizedCharacter = new List<string>();
+                ListCharacterToLoad = new List<string>();
+            }
+
 
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
@@ -61,9 +72,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 lock (LockObject)
                 {
-                    for (int CharacterIndex = 0; CharacterIndex < ListPrioritizedCharacter.Count; ++CharacterIndex)
+                    for (int C = 0; C < ListPrioritizedCharacter.Count; ++C)
                     {
-                        string Path = ListPrioritizedCharacter[CharacterIndex];
+                        string Path = ListPrioritizedCharacter[C];
                         UnlockablePlayerCharacter FoundCharacter;
                         if (Database.TryGetValue(Path, out FoundCharacter) && FoundCharacter.CharacterToBuy != null)
                         {
@@ -82,9 +93,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public static void Prioritize(List<UnlockablePlayerCharacter> ListCharacter)
             {
-                for (int CharacterIndex = 0; CharacterIndex < ListCharacter.Count; ++CharacterIndex)
+                for (int C = 0; C < ListCharacter.Count; ++C)
                 {
-                    Prioritize(ListCharacter[CharacterIndex].Path);
+                    Prioritize(ListCharacter[C].Path);
                 }
             }
 

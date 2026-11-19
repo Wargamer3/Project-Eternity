@@ -9,11 +9,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ChangeDamageEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Change Damage";
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private NumberTypes _SignOperator;
         private string _Value;
+        public enum Targets { Self, Opponent }
 
         public ChangeDamageEffect()
             : base(Name, false)
@@ -30,7 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = NumberTypes.Relative;
             _Value = "100";
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
@@ -57,21 +57,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard FinalTarget;
             if (_Target == Targets.Self)
             {
-                FinalTarget = Params.GlobalContext.SelfCreature.Creature;
+                FinalTarget = LocalContext.SelfCreature.Creature;
             }
             else
             {
-                FinalTarget = Params.GlobalContext.OpponentCreature.Creature;
+                FinalTarget = LocalContext.OpponentCreature.Creature;
             }
 
             if (_SignOperator == NumberTypes.Relative)
             {
-                FinalTarget.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).DamageMultiplier = float.Parse(EvaluationResult) / 100f;
+                FinalTarget.GetCurrentAbilities(LocalContext.EffectActivationPhase).DamageMultiplier = float.Parse(EvaluationResult) / 100f;
                 return "Damage changed by " + EvaluationResult + "%";
             }
             else
             {
-                FinalTarget.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).DamageModifier = int.Parse(EvaluationResult);
+                FinalTarget.GetCurrentAbilities(LocalContext.EffectActivationPhase).DamageModifier = int.Parse(EvaluationResult);
                 return "Damage is " + EvaluationResult;
             }
         }
@@ -96,6 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _Value = NewEffect._Value;
         }
 
+        #region Properties
 
         [CategoryAttribute("Effects"),
         DescriptionAttribute(""),
@@ -141,5 +142,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 _Value = value;
             }
         }
+
+        #endregion
     }
 }

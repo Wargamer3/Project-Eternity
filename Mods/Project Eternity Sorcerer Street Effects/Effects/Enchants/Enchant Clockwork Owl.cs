@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -34,14 +34,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            //Play Activation Animation
-
-            //Enchant Player
-            SetPlayerDirectionEffect NewHolyWord0Effect = new SetPlayerDirectionEffect(Params, SetPlayerDirectionEffect.PlayerDirections.None);
-            NewHolyWord0Effect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            NewHolyWord0Effect.Lifetime[0].LifetimeTypeValue = 1;
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewHolyWord0Effect, IconHolder.Icons.sprPlayerMovement);
-            return "Holy Word 0";
+            ChoseMovementDirectionEffect Direction = new ChoseMovementDirectionEffect(Params);
+            Direction.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
+            Direction.Lifetime[0].LifetimeTypeValue = 1;
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, Direction, IconHolder.Icons.sprPlayerMovement);
+            return "Choose Movement Direction";
         }
 
         protected override BaseEffect DoCopy()

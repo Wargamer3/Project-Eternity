@@ -10,8 +10,13 @@
     <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Mods\</OutputPath>
   </PropertyGroup>
 
+<Target Name="CopyBoardAnimationShader" AfterTargets="Build">
+    <Copy SourceFiles="$(BoardShaderBytecode)" DestinationFolder="$(TargetDir)..\Content\Sorcerer Street\Shaders" SkipUnchangedFiles="true" />
+  </Target>
+
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.1.303" />
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +28,7 @@
     <ProjectReference Include="..\..\Core\Project Eternity Cutscene\Project Eternity Cutscene.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Online\Project Eternity Online.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Visual Novel\Project Eternity Visual Novel.csproj" />
@@ -35,29 +41,22 @@
   <ItemGroup>
     <Compile Include="Acion Panels\Action Menu.cs" />
     <Compile Include="Acion Panels\Action Panel Holder Sorcerer Street.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 9 Land Chain Update.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 9 Defender Win.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 9 Defender Defeated.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 7 Attack.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 8 Battle Result.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 6 Boosts Modifier.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 3 Creature Modifier.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 4 Enchant Modifier.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 5 Item Modifier.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 6 Land Chain Update.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 5 Defender Win.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 5 Defender Defeated.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 3 Attack.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 4 Battle Result.cs" />
     <Compile Include="Acion Panels\Battle\Phase 1 Item Selection.cs" />
-    <Compile Include="Acion Panels\Battle\Phase 2 Land Modifier.cs" />
     <Compile Include="Acion Panels\Battle\Share Battle Panel.cs" />
-    <Compile Include="Acion Panels\Battle\Start Phase Panel.cs" />
-    <Compile Include="Acion Panels\Battle\Attack Animation Phase.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 0 Battle Start.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 3 Attack Animation.cs" />
     <Compile Include="Acion Panels\Dialog Phase.cs" />
     <Compile Include="Acion Panels\MAP Attack\MAP Direction.cs" />
     <Compile Include="Acion Panels\MAP Attack\MAP Helper.cs" />
     <Compile Include="Acion Panels\MAP Attack\MAP Spread.cs" />
     <Compile Include="Acion Panels\MAP Attack\MAP Targeted.cs" />
     <Compile Include="Acion Panels\MAP Attack\Use MAP Attack.cs" />
-    <Compile Include="Acion Panels\Options\AI Choose Territory.cs" />
     <Compile Include="Acion Panels\Options\Suspend.cs" />
-    <Compile Include="Acion Panels\Options\AI Territory Actions.cs" />
     <Compile Include="Acion Panels\Player\Bankrupt Popup.cs" />
     <Compile Include="Acion Panels\Player\Bankrupt Phase.cs" />
     <Compile Include="Acion Panels\Player\All Territory Available Popup.cs" />
@@ -68,8 +67,34 @@
     <Compile Include="Acion Panels\Player\Spell\All Players Spell Confirm.cs" />
     <Compile Include="Acion Panels\Player\Spell\All Creatures In Area Spell Confirm.cs" />
     <Compile Include="Acion Panels\Player\Spell\Creature Spell Confirm.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Presentation Phase.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Creature Return Presentation.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Landing.cs" />
+    <Compile Include="Cards\ValueModifier.cs" />
+    <Compile Include="Spell Presentation.cs" />
+    <Compile Include="Map Spell Cast.cs" />
+    <Compile Include="Effects\Single Target Spell Cast.cs" />
+    <Compile Include="Effects\Spell Activation Context.cs" />
+    <Compile Include="Effects\Spell Board Value.cs" />
+
+    <Compile Include="Effects\AI Spell Forecast.cs" />
+    <Compile Include="Effects\AI Spell Resources Estimates.cs" />
+    <Compile Include="Effects\AI Expected Creature State.cs" />
+    <Compile Include="Effects\AI Spell Preview.cs" />
+    <Compile Include="Effects\Effect Catalog.cs" />
+    <Compile Include="Battle Result Sequence.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Choice.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Choice Message.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Confirmation.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Cast Follow Up.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Spell Discards.cs" />
+    <Compile Include="Acion Panels\Player\Summon Sacrifices.cs" />
+    <Compile Include="Creature Sounds.cs" />
+    <Compile Include="Narrator.cs" />
+    <Compile Include="Sorcerer Street Audio.cs" />
+    <Compile Include="Book Covers.cs" />
+    <Compile Include="Lobby\Choose Book Cover Screen.cs" />
     <Compile Include="Acion Panels\Player\Spell\Select Creature Spell.cs" />
-    <Compile Include="Acion Panels\Player\Spell\Select Player Spell.cs" />
     <Compile Include="Acion Panels\Player\Spell\Player Spell Confirm .cs" />
     <Compile Include="Acion Panels\PER Attack\Attack PER Panel.cs" />
     <Compile Include="Acion Panels\PER Attack\PER Attack Pahtfinding.cs" />
@@ -80,6 +105,7 @@
     <Compile Include="Acion Panels\Player\Init Delayed MAP Attack.cs" />
     <Compile Include="Acion Panels\Player\Land Info.cs" />
     <Compile Include="Acion Panels\Player\Move\Choose Direction.cs" />
+    <Compile Include="Acion Panels\Player\Move\AI Movement Forecast.cs" />
     <Compile Include="Acion Panels\Player\Creature Summon.cs" />
     <Compile Include="Acion Panels\Player\Confirm Creature Summon Battle.cs" />
     <Compile Include="Acion Panels\Player\Command Selection Phase.cs" />
@@ -96,7 +122,6 @@
     <Compile Include="Acion Panels\Player\Roll Dice Phase.cs" />
     <Compile Include="Acion Panels\Player\Spell Card Selection Phase.cs" />
     <Compile Include="Acion Panels\Player\Move\Movement Phase.cs" />
-    <Compile Include="Acion Panels\Spells\Select Single Target.cs" />
     <Compile Include="Acion Panels\Options\Territory Actions.cs" />
     <Compile Include="Acion Panels\Options\Choose Territory.cs" />
     <Compile Include="Acion Panels\Territory\Creature Exchange.cs" />
@@ -108,13 +133,29 @@
     <Compile Include="Acion Panels\Options\Info.cs" />
     <Compile Include="Acion Panels\Options\Options.cs" />
     <Compile Include="Acion Panels\Territory\Level Up Commands.cs" />
+    <Compile Include="Acion Panels\Player\Symbol Shop.cs" />
     <Compile Include="Acion Panels\Options\View Map.cs" />
     <Compile Include="Acion Panels\Options\End Player Phase.cs" />
     <Compile Include="Animation Screen.cs" />
+    <Compile Include="Battle Draw Message.cs" />
+    <Compile Include="Battle\Battle Creature Info.cs" />
+    <Compile Include="Battle\Battle Forecast.cs" />
+    <Compile Include="Battle\Battle Item Payment.cs" />
+    <Compile Include="Effects\Skill Activation Context.cs" />
+    <Compile Include="Rendering\Battle Ability Animation.cs" />
+    <Compile Include="Rendering\Battle Ability Playback.cs" />
+    <Compile Include="Battle\Battle Ability Sequence.cs" />
+    <Compile Include="Battle\Battle Preparation Sequence.cs" />
+    <Compile Include="Acion Panels\Battle\Phase 2 Battle Preparation.cs" />
+    <Compile Include="Battle\Player Enchant Modifier Requirement.cs" />
+    <Compile Include="Battle\Creature Battle Modifier Requirement.cs" />
+    <Compile Include="Battle\Player Transformation Requirement.cs" />
+    <Compile Include="Battle\Battle Attack Sequence.cs" />
+    <Compile Include="Battle\Battle Attack Rules.cs" />
     <Compile Include="Animation Damage Timeline.cs" />
     <Compile Include="Area.cs" />
-    <Compile Include="Battle Map Methods.cs" />
-    <Compile Include="Battle.cs" />
+    <Compile Include="Symbol Economy.cs" />
+    <Compile Include="Spell Invasion.cs" />
     <Compile Include="Icon Holder.cs" />
     <Compile Include="Delayed Attack.cs" />
     <Compile Include="Effects\Attack PER Context.cs" />
@@ -175,6 +216,7 @@
     <Compile Include="Cards\Item Card.cs" />
     <Compile Include="Cards\Spell Card.cs" />
     <Compile Include="Formula Parser.cs" />
+    <Compile Include="Battle Tester Formula Parser.cs" />
     <Compile Include="Lobby\Sorcerer Street Room Informations.cs" />
     <Compile Include="Lobby\Card Book.cs" />
     <Compile Include="Lobby\Cards\Edit Book Card List Filter Screen.cs" />
@@ -196,6 +238,9 @@
     <Compile Include="Online\Player Joined Script Client.cs" />
     <Compile Include="Online\Send Room ID Script Client.cs" />
     <Compile Include="Sorcerer Street Params.cs" />
+    <Compile Include="Sorcerer Street Battle Context.cs" />
+    <Compile Include="Sorcerer Street Player Context.cs" />
+    <Compile Include="Battle Suppression State.cs" />
     <Compile Include="Effects\Sorcerer Street Effect.cs" />
     <Compile Include="Effects\Sorcerer Street Battle Requirement.cs" />
     <Compile Include="Effects\Sorceret Street Automatic Skill Target.cs" />
@@ -204,6 +249,7 @@
     <Compile Include="Environment\Environment Manager.cs" />
     <Compile Include="Terrain\Terrain Holder.cs" />
     <Compile Include="Terrain\Shrine Terrain.cs" />
+    <Compile Include="Terrain\Temple Terrain.cs" />
     <Compile Include="Terrain\Castle Terrain.cs" />
     <Compile Include="Terrain\Tower Terrain.cs" />
     <Compile Include="Layers\Layer Holder.cs" />
@@ -215,6 +261,14 @@
     <Compile Include="Sorcerer Map.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Sorcerer Street Unit.cs" />
+    <Compile Include="Rendering\Sorcerer Street Gltf.cs" />
+
+    <Compile Include="Rendering\Saga Scene Lighting.cs" />
+
+    <Compile Include="Rendering\BattleScene.cs" />
+    <Compile Include="Rendering\GoblinAttackPreview.cs" />
+    <Compile Include="Lobby\Goblin Attack Preview Screen.cs" />
+
     <Compile Include="Cutscene Script Holder.cs" />
     <Compile Include="Terrain\Elemental Terrain.cs" />
     <Compile Include="Terrain\Terrain Sorcerer Street.cs" />
@@ -222,4 +276,5 @@
     <Compile Include="Layers\Sub Map Layer.cs" />
   </ItemGroup>
 
-</Project>
+<ItemGroup><Compile Include="Global Creature Abilities.cs" /></ItemGroup>
+  </Project>

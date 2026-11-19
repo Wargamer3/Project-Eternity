@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.Core.Operators;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.ActionPanelBattleAttackPhase;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.BattleAttackRules;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -30,7 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = NumberTypes.Relative;
             _Value = "100";
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             int ArrayAffinityLength = BR.ReadByte();
@@ -61,9 +61,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ListNeutralizeType.AddRange(ArrayNeutralizeType);
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).NeutralizeSignOperator = _SignOperator;
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).NeutralizeValue = Params.ActiveParser.Evaluate(_Value);
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListNeutralizeType.AddRange(ArrayNeutralizeType);
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeSignOperator = _SignOperator;
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeValue = Params.ActiveParser.Evaluate(_Value);
 
             return "Neutralize " + _Value + "% Damage";
         }
@@ -72,7 +72,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             NeutralizeDamageEffect NewEffect = new NeutralizeDamageEffect(Params);
 
-            NewEffect.ArrayNeutralizeType = ArrayNeutralizeType;
+            NewEffect.ArrayNeutralizeType = (AttackTypes[])ArrayNeutralizeType.Clone();
             NewEffect._SignOperator = _SignOperator;
             NewEffect._Value = _Value;
 
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             NeutralizeDamageEffect NewEffect = (NeutralizeDamageEffect)Copy;
 
-            ArrayNeutralizeType = NewEffect.ArrayNeutralizeType;
+            ArrayNeutralizeType = (AttackTypes[])NewEffect.ArrayNeutralizeType.Clone();
             _SignOperator = NewEffect._SignOperator;
             _Value = NewEffect._Value;
         }

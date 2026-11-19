@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            ActivePlayer.Refill();
+            ActivePlayer.Refill(Map.SorcererStreetParams);
         }
 
         public override void DoUpdate(GameTime gameTime)

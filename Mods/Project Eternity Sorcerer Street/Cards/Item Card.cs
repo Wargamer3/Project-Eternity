@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -16,14 +16,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public const string ItemCardType = "Item";
 
-        public enum ItemTypes { Weapon, Armor, Tools, Scrolls }
-
         public ItemTypes ItemType;
 
         public string ItemActivationAnimationPath;
 
-        public ItemCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public enum ItemTypes { Weapon, Armor, Tools, Scrolls }
+
+        public ItemCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             :base(Path, ItemCardType)
         {
             FileStream FS = new FileStream("Content/Sorcerer Street/Item Cards/" + Path + ".pec", FileMode.Open, FileAccess.Read);
@@ -89,13 +89,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public ItemCard(ItemCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement,
-            Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        public ItemCard(ItemCard Clone, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget)
             : base(Clone.Path, ItemCardType)
         {
             Name = Clone.Name;
             Description = Clone.Description;
             ItemType = Clone.ItemType;
+            ItemActivationAnimationPath = Clone.ItemActivationAnimationPath;
 
             SkillChainName = Clone.SkillChainName;
 
@@ -116,15 +117,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListActiveSkill = new List<BaseAutomaticSkill>();
             }
 
+            ListSpell = new List<ManualSkill>();
+            ListSpellName = new List<string>(Clone.ListSpellName);
+            ListSpellActivationAnimationPath = new List<string>(Clone.ListSpellActivationAnimationPath);
+            foreach (ManualSkill Spell in Clone.ListSpell)
+            {
+                ListSpell.Add(new ManualSkill(Spell));
+            }
+
             sprCard = Clone.sprCard;
         }
 
-        public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public override bool IsEquipmentRestricted(CreatureCard Creature)
         {
-            return new ItemCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget);
+            return Array.IndexOf(Creature.ArrayItemLimit, ItemType) >= 0;
         }
 
-        public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY)
+        public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            ItemCard Copy = new ItemCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget);
+            if (DicManualSkillTarget != null)
+            {
+                foreach (ManualSkill Spell in Copy.ListSpell)
+                {
+                    Spell.ReloadSkills(DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+                }
+            }
+
+            return Copy;
+        }
+
+        public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
             int BoxWidth = 620;
             int BoxHeight = 540;
@@ -136,7 +160,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float CurrentX = InfoBoxX + 10;
             float CurrentY = InfoBoxY + Constants.Height / 24;
 
-            base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY);
+            base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY, Map);
 
             switch (ItemType)
             {

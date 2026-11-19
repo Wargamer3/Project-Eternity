@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetCreaturePhaseRequirement(SorcererStreetBattleParams Params)
-            : base(ActionPanelBattleCreatureModifierPhase.RequirementName, Params)
+            : base(BattleAttackRules.CreatureModifierRequirement, Params)
         {
         }
 
@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
         }
-        
+
         public override bool CanActivatePassive()
         {
             return false;

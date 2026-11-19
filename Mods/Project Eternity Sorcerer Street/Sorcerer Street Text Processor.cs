@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         SorcererStreetMap Map;
 
         public PlayerNamePart(DynamicText Owner, FontsHolder Fonts, SorcererStreetMap Map, string OriginalText)
-             : base(Owner, Fonts, OriginalText, "Player:")
+            : base(Owner, Fonts, OriginalText, "Player:")
         {
             this.Map = Map;
         }

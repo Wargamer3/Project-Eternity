@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,14 +32,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long LapBonuses = 0;
+            foreach (Player ActivePlayer in Params.Map.ListPlayer)
+            {
+                if (ActivePlayer != SpellContext.Target && ActivePlayer.Inventory != null)
+                {
+                    int RemainingCheckpoints = Math.Max(0, Params.Map.ListCheckpoint.Count - ActivePlayer.ListPassedCheckpoint.Count);
+                    LapBonuses += SpellBoardValue.GetNextLapBonus(Params.Map, ActivePlayer) / (2 * (RemainingCheckpoints + 1));
+                }
+            }
+
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, LapBonuses));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             GainGoldEffect NewGainGoldEffect = new GainGoldEffect(Params);
             NewGainGoldEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             NewGainGoldEffect.Lifetime[0].LifetimeTypeValue = 2;
-            NewGainGoldEffect.Value = "CastleBonusValue";
+            NewGainGoldEffect.Value = "lapbonus";
 
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetOtherPlayerLapBonusRequirement(Params), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
             return "Trespass";
         }
 

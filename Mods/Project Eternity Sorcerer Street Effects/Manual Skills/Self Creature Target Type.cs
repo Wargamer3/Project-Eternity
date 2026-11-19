@@ -1,8 +1,8 @@
-﻿using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetSelfCreatureTargetType : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetSelfCreatureTargetType : SorcererStreetCreatureSpellTarget
     {
         public static string Name = "Sorcerer Street Self Creature";
 
@@ -17,13 +17,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
+        public override bool CanActivateOnTarget(ManualSkill Spell)
         {
-            return true;
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            TerritoryAbilityCast TerritoryAbility = SpellContext.TerritoryAbility;
+            if (SpellContext.Terrain == null)
+            {
+                return Params.CanActivateSpellOnTarget(Spell, this, new SpellActivationContext(SpellContext, TerritoryAbility.Terrain));
+            }
+
+            return SpellContext.Terrain == TerritoryAbility.Terrain && SpellContext.Terrain.PlayerOwner == SpellContext.SpellUser && base.CanActivateOnTarget(Spell);
         }
 
         public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
         {
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCreatureSpellConfirm(Params.Map, SpellContext, ActiveSkill, SpellContext.TerritoryAbility.Terrain));
         }
 
         public override ManualSkillTarget Copy()

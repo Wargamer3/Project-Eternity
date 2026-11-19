@@ -1,35 +1,48 @@
-﻿using System;
-using System.IO;
-using System.ComponentModel;
+using System.Collections.Generic;
 using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetTerritoryTargetType : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetTerritoryTargetType : SorcererStreetCreatureSpellTarget
     {
         public static string Name = "Sorcerer Street Territory";
-
-        private byte _TerritoryLevel;
 
         public SorcererStreetTerritoryTargetType()
             : this(null)
         {
-
         }
 
-        public SorcererStreetTerritoryTargetType(SorcererStreetBattleParams Context)
-            : base(Name, true, Context)
+        public SorcererStreetTerritoryTargetType(SorcererStreetBattleParams Params)
+            : base(Name, true, Params)
         {
         }
 
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
+        protected override List<TerrainSorcererStreet> GetSpellTerritories()
         {
-            return true;
+            List<TerrainSorcererStreet> ListTerritory = new List<TerrainSorcererStreet>();
+            foreach (MapLayer ActiveLayer in Params.Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet ActiveTerritory in ActiveLayer.ArrayTerrain)
+                {
+                    if (ActiveTerritory != null)
+                    {
+                        ListTerritory.Add(ActiveTerritory);
+                    }
+                }
+            }
+            return ListTerritory;
         }
 
-        public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
+        public override bool CanActivateOnTarget(ManualSkill Spell)
         {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSelectCreatureSpell(Params.Map, ActiveSkill, true, true));
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            if (SpellContext.Terrain == null)
+            {
+                return base.CanActivateOnTarget(Spell);
+            }
+            TerrainSorcererStreet TargetTerritory = SpellContext.Terrain;
+            string TerrainType = Params.Map.TerrainHolder.ListTerrainType[TargetTerritory.TerrainTypeIndex];
+            return SorcererStreetMap.IsCreatureLand(TerrainType) && Params.Map.AllowsTerrainSpell(Spell, TargetTerritory, SpellContext.SpellType, IsSingleTarget) && CanActivateSpellEffects(Spell);
         }
 
         public override ManualSkillTarget Copy()
@@ -40,24 +53,5 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void CopyMembers(ManualSkillTarget Copy)
         {
         }
-
-        #region Properties
-
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public byte CreatureType
-        {
-            get
-            {
-                return _TerritoryLevel;
-            }
-            set
-            {
-                _TerritoryLevel = value;
-            }
-        }
-
-        #endregion
     }
 }

@@ -79,19 +79,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     case 0:
                         PushScreen(new ChooseBookScreen(Symbols, Icons, ActivePlayer));
                         break;
+
                     case 1:
                         break;
+
                     case 2:
                         PushScreen(new CharacterSelectionScreen(Symbols, ActivePlayer, true));
                         break;
+
                     case 3:
                         break;
+
                     case 4:
-                        PushScreen(new BattleTesterScreen(Symbols, ActivePlayer));
+                        PushScreen(new BattleTesterScreen(Symbols, ActivePlayer, true));
                         break;
+
                     case 5:
                         ActivePlayer.SaveLocally();
                         break;
+
                     case 6:
                         RemoveScreen(this);
                         break;
@@ -224,7 +230,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawStringRightAligned(ActiveFont, $"{ActiveBook.LastModification:dd/MM/yyyy HH:mm}", new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
             DrawX = OffsetX + (int)(82 * Ratio);
             DrawY += (int)(40 * Ratio);
-            g.DrawString(ActiveFont, "Win / Matches", new Vector2(DrawX + 15, DrawY), ColorText);
+            g.DrawString(ActiveFont, "Wins / Games", new Vector2(DrawX + 15, DrawY), ColorText);
             DrawX = OffsetX + (int)(402 * Ratio);
             g.DrawStringRightAligned(ActiveFont, "0/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
             g.DrawStringRightAligned(ActiveFont, "0", new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);

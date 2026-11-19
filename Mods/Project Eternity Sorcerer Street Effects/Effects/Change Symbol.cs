@@ -1,5 +1,7 @@
 ﻿using System;
 using System.IO;
+using System.Globalization;
+using ProjectEternity.Core;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.Core.Operators;
@@ -9,16 +11,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeSymbolsEffect : SorcererStreetEffect
     {
-        public enum Targets { Self, Opponent }
-        public enum SymbolTypeTypes { Terrain, Random, TargetMostNumerous, Neutral, Fire, Water, Earth, Air }
 
         public static string Name = "Sorcerer Street Change Symbols";
 
         private Targets _Target;
-        private SymbolTypeTypes _SymbolTypeType;
+        private SymbolSelections _SymbolSelection;
         private SignOperators _SignOperator;
         private NumberTypes _NumberType;
         private string _Value;
+        public enum Targets { Self, Opponent }
+        public enum SymbolSelections { Terrain, Random, TargetMostNumerous, Neutral, Fire, Water, Earth, Air }
 
         public ChangeSymbolsEffect()
             : base(Name, false)
@@ -33,11 +35,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = SignOperators.PlusEqual;
             _Value = string.Empty;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
-            _SymbolTypeType = (SymbolTypeTypes)BR.ReadByte();
+            _SymbolSelection = (SymbolSelections)BR.ReadByte();
             _SignOperator = (SignOperators)BR.ReadByte();
             _NumberType = (NumberTypes)BR.ReadByte();
             _Value = BR.ReadString();
@@ -46,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
-            BW.Write((byte)_SymbolTypeType);
+            BW.Write((byte)_SymbolSelection);
             BW.Write((byte)_SignOperator);
             BW.Write((byte)_NumberType);
             BW.Write(_Value);
@@ -59,94 +61,110 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            string EvaluationResult = Params.ActiveParser.Evaluate(_Value);
-
-            Player Owner;
-
-            if (_Target == Targets.Self)
+            SorcererStreetMap Map = Params.Map;
+            if (Map == null)
             {
-                Owner = Params.GlobalContext.SelfCreature.Owner;
-            }
-            else
-            {
-                Owner = Params.GlobalContext.OpponentCreature.Owner;
+                return null;
             }
 
-            ElementalAffinity ElementToChange = ElementalAffinity.Neutral;
-
-            if (_SymbolTypeType == SymbolTypeTypes.TargetMostNumerous)
+            Player SymbolOwner = LocalContext.SelfCreature.Owner;
+            if (_Target == Targets.Opponent)
             {
-                int MostNumerousSymbolValue = 0;
-                foreach (System.Collections.Generic.KeyValuePair<ElementalAffinity, int> ActiveSymbol in Owner.DicOwnedSymbols)
+                SymbolOwner = LocalContext.OpponentCreature.Owner;
+            }
+
+            TerrainSorcererStreet TargetTerritory = LocalContext.ActiveTerrain;
+            if (TargetTerritory == null)
+            {
+                TargetTerritory = Map.GetTerrain(SymbolOwner.GamePiece.Position);
+            }
+
+            Area MarketArea = Map.GetTerrainArea(TargetTerritory);
+            ElementalAffinity Element = ElementalAffinity.Neutral;
+            if (_SymbolSelection == SymbolSelections.TargetMostNumerous)
+            {
+                int LargestHolding = 0;
+                foreach (Area SymbolArea in Map.ListArea)
                 {
-                    if (ActiveSymbol.Value > MostNumerousSymbolValue)
+                    foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
                     {
-                        ElementToChange = ActiveSymbol.Key;
-                        MostNumerousSymbolValue = ActiveSymbol.Value;
+                        int SymbolCount = SymbolOwner.GetOwnedSymbols(SymbolArea, SymbolElement);
+                        if (SymbolCount > LargestHolding)
+                        {
+                            LargestHolding = SymbolCount;
+                            MarketArea = SymbolArea;
+                            Element = SymbolElement;
+                        }
                     }
                 }
+                if (LargestHolding == 0)
+                {
+                    return "No symbols to change";
+                }
             }
-
-            int FinalValue;
-            if (_NumberType == NumberTypes.Absolute)
+            else if (_SymbolSelection == SymbolSelections.Terrain)
             {
-                FinalValue = int.Parse(EvaluationResult);
+                Element = Map.SymbolEconomy.GetSymbolElement(TargetTerritory);
+                if (Element == ElementalAffinity.Neutral)
+                {
+                    return "The battle territory has no elemental symbols";
+                }
+            }
+            else if (_SymbolSelection == SymbolSelections.Random)
+            {
+                Element = SymbolMarket.Elements[RandomHelper.Next(SymbolMarket.Elements.Count)];
             }
             else
             {
-                FinalValue = Owner.DicOwnedSymbols[ElementToChange] * int.Parse(EvaluationResult);
+                Element = (ElementalAffinity)((int)_SymbolSelection - (int)SymbolSelections.Neutral);
+            }
+            if (MarketArea == null || !SymbolMarket.IsMarketElement(Element))
+            {
+                return null;
             }
 
+            int Previous = SymbolOwner.GetOwnedSymbols(MarketArea, Element);
+            decimal Value = decimal.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture);
+            if (_NumberType != NumberTypes.Absolute)
+            {
+                Value = Value * Previous / 100m;
+            }
+
+            int Next;
             switch (_SignOperator)
             {
                 case SignOperators.Equal:
-                    Owner.DicOwnedSymbols[ElementToChange] = FinalValue;
-
-                    if (_Target == Targets.Opponent)
-                    {
-                        return "Opponent Own " + FinalValue + " " + ElementToChange + " symbols";
-                    }
-                    else
-                    {
-                        return "Own " + FinalValue + " " + ElementToChange + " symbols";
-                    }
+                    Next = (int)Value;
+                    break;
 
                 case SignOperators.PlusEqual:
-                    Owner.DicOwnedSymbols[ElementToChange] += FinalValue;
-                    if (_Target == Targets.Opponent)
-                    {
-                        return "Opponent gained " + FinalValue + " " + ElementToChange + " symbols";
-                    }
-                    else
-                    {
-                        return "Gained " + FinalValue + " " + ElementToChange + " symbols";
-                    }
+                    Next = Previous + (int)Value;
+                    break;
 
                 case SignOperators.MinusEqual:
-                    Owner.DicOwnedSymbols[ElementToChange] -= FinalValue;
-                    if (_Target == Targets.Opponent)
-                    {
-                        return "Opponent lost " + FinalValue + " " + ElementToChange + " symbols";
-                    }
-                    else
-                    {
-                        return "Lost " + FinalValue + " " + ElementToChange + " symbols";
-                    }
+                    Next = Previous - (int)Value;
+                    break;
 
                 case SignOperators.MultiplicatedEqual:
-                    Owner.DicOwnedSymbols[ElementToChange] *= FinalValue;
+                    Next = (int)(Previous * Value);
                     break;
 
                 case SignOperators.DividedEqual:
-                    Owner.DicOwnedSymbols[ElementToChange] /= FinalValue;
+                    Next = (int)(Previous / Value);
                     break;
 
                 case SignOperators.ModuloEqual:
-                    Owner.DicOwnedSymbols[ElementToChange] %= FinalValue;
+                    Next = (int)(Previous % Value);
                     break;
+
+                default:
+                    return null;
             }
 
-            return "Own " + Owner.DicOwnedSymbols[ElementToChange] + " " + ElementToChange + " symbols";
+            SymbolOwner.ChangeOwnedSymbols(MarketArea, Element, Math.Max(0, Next) - Previous);
+            Map.UpdateTotalMagic();
+
+            return "Own " + Math.Max(0, Next) + " " + Element + " symbols";
         }
 
         protected override BaseEffect DoCopy()
@@ -154,7 +172,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChangeSymbolsEffect NewEffect = new ChangeSymbolsEffect(Params);
 
             NewEffect._Target = _Target;
-            NewEffect._SymbolTypeType = _SymbolTypeType;
+            NewEffect._SymbolSelection = _SymbolSelection;
             NewEffect._SignOperator = _SignOperator;
             NewEffect._NumberType = _NumberType;
             NewEffect._Value = _Value;
@@ -167,7 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChangeSymbolsEffect NewEffect = (ChangeSymbolsEffect)Copy;
 
             _Target = NewEffect._Target;
-            _SymbolTypeType = NewEffect._SymbolTypeType;
+            _SymbolSelection = NewEffect._SymbolSelection;
             _SignOperator = NewEffect._SignOperator;
             _NumberType = NewEffect._NumberType;
             _Value = NewEffect._Value;
@@ -175,9 +193,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [CategoryAttribute(""),
-        DescriptionAttribute("The Target."),
-        DefaultValueAttribute(0)]
+        [Category("Effects")]
+        [Description("The player whose symbols change.")]
+        [DefaultValue(Targets.Self)]
         public Targets Target
         {
             get
@@ -190,24 +208,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute(""),
-        DescriptionAttribute("How to destroy cards."),
-        DefaultValueAttribute(0)]
-        public SymbolTypeTypes SymbolTypeType
+        [Category("Effects")]
+        [Description("The element or rule used to choose which symbols change.")]
+        [DefaultValue(SymbolSelections.Terrain)]
+        public SymbolSelections SymbolSelection
         {
             get
             {
-                return _SymbolTypeType;
+                return _SymbolSelection;
             }
             set
             {
-                _SymbolTypeType = value;
+                _SymbolSelection = value;
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The arithmetic operation to apply to the symbol count.")]
+        [DefaultValue(SignOperators.PlusEqual)]
         public SignOperators SignOperator
         {
             get
@@ -220,10 +238,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public NumberTypes Element
+        [Category("Effects")]
+        [Description("Whether the formula gives a fixed number of symbols or a percentage of the current count.")]
+        [DefaultValue(NumberTypes.Absolute)]
+        public NumberTypes NumberType
         {
             get
             {
@@ -235,9 +253,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The formula that supplies the symbol count or percentage used by the arithmetic operation.")]
+        [DefaultValue("")]
         public string Value
         {
             get

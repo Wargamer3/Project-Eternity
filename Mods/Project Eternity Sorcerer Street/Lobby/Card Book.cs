@@ -42,12 +42,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public string BookName;
         public string BookModel;
+        // Optional borrowed atlas textures for this owner's book effect. Default artwork is embedded in PEFX.
+        public readonly Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D> EffectTextures;
         public DateTime LastModification;
         public string Tags;
         public string Category;//null for any category, otherwise limit card selection to only the card from that category
 
         public int Wins;
-        public int Matches;
+        public int GamesPlayed;
 
         public List<CardInfo> ListCard;
         public Dictionary<string, Dictionary<string, CardInfo>> DicCardsByType;
@@ -98,6 +100,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public CardBook(string BookName)
         {
+            EffectTextures = new Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D>();
             this.BookName = BookName;
             BookModel = string.Empty;
             Tags = string.Empty;
@@ -105,14 +108,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicCardsByType = new Dictionary<string, Dictionary<string, CardInfo>>();
         }
 
-        public CardBook(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public CardBook(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
+            EffectTextures = new Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D>();
             Tags = string.Empty;
             DicCardsByType = new Dictionary<string, Dictionary<string, CardInfo>>();
 
             Wins = BR.ReadInt32();
-            Matches = BR.ReadInt32();
+            GamesPlayed = BR.ReadInt32();
 
             int ListCardCount = BR.ReadInt32();
             ListCard = new List<CardInfo>(ListCardCount);
@@ -125,33 +129,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public CardBook(BinaryReader BR, CardBook GlobalBook, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public CardBook(BinaryReader BR, CardBook GlobalBook, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
+            EffectTextures = new Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D>();
             Tags = string.Empty;
             DicCardsByType = new Dictionary<string, Dictionary<string, CardInfo>>();
-
             BookName = BR.ReadString();
             BookModel = BR.ReadString();
             LastModification = DateTime.FromFileTimeUtc(BR.ReadInt64());
-
             Wins = BR.ReadInt32();
-            Matches = BR.ReadInt32();
-
+            GamesPlayed = BR.ReadInt32();
             int ListCardCount = BR.ReadInt32();
             ListCard = new List<CardInfo>(ListCardCount);
             for (int C = 0; C < ListCardCount; ++C)
             {
                 string CardType = BR.ReadString();
                 string CardPath = BR.ReadString();
-                var GlobalCard = GlobalBook.DicCardsByType[CardType][CardPath];
+                CardInfo GlobalCard = GlobalBook.DicCardsByType[CardType][CardPath];
                 Card CopyCard = GlobalCard.Card.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
                 AddCard(new CardInfo(CopyCard, GlobalCard.QuantityOwned));
             }
         }
 
-        public static CardBook GetCardBook(string BookPath, CardBook GlobalBook, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public static CardBook GetCardBook(string BookPath, CardBook GlobalBook, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             FileStream FS = new FileStream("Content/Sorcerer Street/Books/" + BookPath + ".peb", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
@@ -178,8 +180,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             foreach (string ActiveFile in Directory.EnumerateFiles(ActiveGameFolder, "*.pec", SearchOption.AllDirectories))
                             {
-                                Card LoadedCard = Card.LoadCard(ActiveFile.Remove(ActiveFile.Length - 4, 4).Remove(0, 24).Replace('\\', '/'), GameScreen.ContentFallback,
-                                    SorcererStreetBattleParams.DicParams[string.Empty].DicRequirement, SorcererStreetBattleParams.DicParams[string.Empty].DicEffect, SorcererStreetBattleParams.DicParams[string.Empty].DicAutomaticSkillTarget, SorcererStreetBattleParams.DicParams[string.Empty].DicManualSkillTarget);
+                                Card LoadedCard = Card.LoadCard(ActiveFile.Remove(ActiveFile.Length - 4, 4).Remove(0, 24).Replace('\\', '/'), GameScreen.ContentFallback, SorcererStreetBattleParams.DicParams[string.Empty].DicRequirement, SorcererStreetBattleParams.DicParams[string.Empty].DicEffect,
+                                    SorcererStreetBattleParams.DicParams[string.Empty].DicAutomaticSkillTarget, SorcererStreetBattleParams.DicParams[string.Empty].DicManualSkillTarget);
 
                                 AllCardsBook.AddCard(new CardInfo(LoadedCard, 1));
                             }
@@ -194,7 +196,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void SaveGlobalBook(BinaryWriter BW)
         {
             BW.Write(Wins);
-            BW.Write(Matches);
+            BW.Write(GamesPlayed);
 
             BW.Write(ListCard.Count);
             for (int C = 0; C < ListCard.Count; ++C)
@@ -209,7 +211,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(BookModel);
             BW.Write(LastModification.Ticks);
             BW.Write(Wins);
-            BW.Write(Matches);
+            BW.Write(GamesPlayed);
 
             BW.Write(ListCard.Count);
             for (int C = 0; C < ListCard.Count; ++C)
@@ -223,12 +225,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             TotalCards += CardToAdd.QuantityOwned;
             ListCard.Add(CardToAdd);
-
             if (!DicCardsByType.ContainsKey(CardToAdd.Card.CardType))
+            {
                 DicCardsByType.Add(CardToAdd.Card.CardType, new Dictionary<string, CardInfo>());
+            }
 
             DicCardsByType[CardToAdd.Card.CardType].Add(CardToAdd.Card.Path, CardToAdd);
-
             CreatureCard CreatureCardToAdd = CardToAdd.Card as CreatureCard;
             ItemCard ItemCardToAdd = CardToAdd.Card as ItemCard;
             SpellCard SpellCardToAdd = CardToAdd.Card as SpellCard;

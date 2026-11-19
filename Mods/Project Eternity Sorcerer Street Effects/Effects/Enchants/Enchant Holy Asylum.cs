@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature's HP and MHP cannot be altered by spells or territory abilities. / Territory level cannot be lowered.
-    public sealed class EnchantHolyAsylumEffect : SorcererStreetEffect
+    public sealed class EnchantHolyAsylumEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Holy Asylum";
 
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,12 +32,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Territory.PlayerOwner);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, HighestAffordableEnemySpellValue * 2);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            HPProtectionEffect NewChangeTollEffect = new HPProtectionEffect();
-            LandLevelDowngradeLockEffect NewLandProtection = new LandLevelDowngradeLockEffect();
+            HPProtectionEffect NewChangeTollEffect = new HPProtectionEffect(Params);
+            LandLevelDowngradeLockEffect NewLandProtection = new LandLevelDowngradeLockEffect(Params);
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewChangeTollEffect , NewLandProtection }, IconHolder.Icons.sprCreatureHolyAsylum);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewChangeTollEffect , NewLandProtection }, IconHolder.Icons.sprCreatureHolyAsylum);
             return "Holy Asylum";
         }
 

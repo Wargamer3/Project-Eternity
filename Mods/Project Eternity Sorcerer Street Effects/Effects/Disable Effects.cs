@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,7 +33,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.CanUseEffectsOrAbilities = false;
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.None)
+            {
+                LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).EffectLimit = true;
+            }
+            else
+            {
+                Params.GlobalContext.CanUseEffectsOrAbilities = false;
+            }
+
             return "No effects or abilities can be used during battle";
         }
 

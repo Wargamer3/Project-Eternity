@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -20,7 +20,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _STIncrease = BR.ReadInt32();
@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.BonusST += _STIncrease;
+            LocalContext.SelfCreature.BonusST += _STIncrease;
 
             return null;
         }
@@ -47,13 +47,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             IncreaseInvaderSTEffect NewEffect = new IncreaseInvaderSTEffect(Params);
 
-            _STIncrease = NewEffect._STIncrease;
+            NewEffect._STIncrease = _STIncrease;
 
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            _STIncrease = ((IncreaseInvaderSTEffect)Copy)._STIncrease;
         }
 
         #region Properties

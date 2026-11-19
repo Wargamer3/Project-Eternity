@@ -10,16 +10,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class Map2DDrawable : ILayerHolderDrawable
     {
-        protected Point MapSize { get { return Map.MapSize; } }
-
-        protected Point TileSize { get { return Map.TileSize; } }
-
-        protected Vector3 CameraPosition { get { return Map.Camera2DPosition; } }
 
         private readonly SorcererStreetMap Map;
 
         private Dictionary<Color, List<MovementAlgorithmTile>> DicDrawablePointPerColor;
         private Dictionary<string, Vector3> DicDamageNumberByPosition;
+        protected Point MapSize
+        {
+            get
+            {
+                return Map.MapSize;
+            }
+        }
+
+        protected Point TileSize
+        {
+            get
+            {
+                return Map.TileSize;
+            }
+        }
+
+        protected Vector3 CameraPosition
+        {
+            get
+            {
+                return Map.Camera2DPosition;
+            }
+        }
 
         public Map2DDrawable(SorcererStreetMap Map, LayerHolderSorcererStreet LayerManager)
         {
@@ -109,16 +127,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             //If it's dead, don't draw it.
             if (!ActiveSquad.IsActive)
+            {
                 return;
+            }
 
             float PosZ = ActiveSquad.Z;
-
             if (Map.MovementAnimation.Contains(ActiveSquad))
             {
                 Vector3 CurrentPosition = Map.MovementAnimation.GetPosition(ActiveSquad);
                 float PosX = (CurrentPosition.X - CameraPosition.X) * TileSize.X;
                 float PosY = (CurrentPosition.Y - CameraPosition.Y) * TileSize.Y;
-
                 if (ActiveSquad.CurrentTerrainIndex == UnitStats.TerrainAirIndex)
                 {
                     g.Draw(Map.sprUnitHover, new Vector2(PosX, PosY), Color.White);
@@ -136,49 +154,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Color UnitColor;
                 if (Constants.UnitRepresentationState == Constants.UnitRepresentationStates.Colored)
+                {
                     UnitColor = PlayerColor;
+                }
                 else
+                {
                     UnitColor = Color.White;
+                }
 
                 float PosX = (ActiveSquad.X - CameraPosition.X) * TileSize.X;
                 float PosY = (ActiveSquad.Y - CameraPosition.Y) * TileSize.Y;
-
                 if (ActiveSquad.CurrentTerrainIndex == UnitStats.TerrainAirIndex)
                 {
                     g.Draw(Map.sprUnitHover, new Vector2(PosX, PosY), Color.White);
                     PosY -= 7;
                 }
+
                 if (Constants.UnitRepresentationState == Constants.UnitRepresentationStates.NonColoredWithBorder)
                 {
                     Vector2 TextureRealSize = new Vector2(ActiveSquad.Width, ActiveSquad.Height);
                     Vector2 TextureOuputSize = new Vector2(TextureRealSize.X + 2, TextureRealSize.Y + 2);
-
                     Vector2 PixelSize = new Vector2(1 / TextureOuputSize.X, 1 / TextureOuputSize.Y);
                     Vector2 TextureScale = TextureOuputSize / TextureRealSize;
-
                     Map.fxOutline.Parameters["TextureScale"].SetValue(TextureScale);
                     Map.fxOutline.Parameters["OffsetScale"].SetValue(PixelSize * TextureScale);
-
                     g.End();
                     g.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, Map.fxOutline);
-
                     ActiveSquad.Draw2DOnMap(g, new Vector3(PosX - 1, PosY - 1, PosZ), (int)TextureOuputSize.X, (int)TextureOuputSize.Y, PlayerColor);
                     g.End();
                     g.Begin();
                 }
+
                 //Unit can't move, grayed.
                 if (IsGreyed)
                 {
                     g.End();
                     g.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, Map.fxGrayscale);
-
                     ActiveSquad.Draw2DOnMap(g, new Vector3(PosX, PosY, PosZ), Color.White);
-
                     g.End();
                     g.Begin();
-
                     if (Constants.UnitRepresentationState == Constants.UnitRepresentationStates.Colored)
+                    {
                         ActiveSquad.Draw2DOnMap(g, new Vector3(PosX, PosY, PosZ), Color.FromNonPremultiplied(UnitColor.R, UnitColor.G, UnitColor.B, 140));
+                    }
                 }
                 else
                 {
@@ -251,18 +269,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                g.Draw(GameScreen.sprPixel,
-                    new Rectangle((int)Map.ListPlayer[P].GamePiece.X * Map.TileSize.X, (int)Map.ListPlayer[P].GamePiece.Y * Map.TileSize.Y,
-                    Map.TileSize.X / 2, Map.TileSize.Y / 2), Color.FromNonPremultiplied(127, 127, 127, 127));
+                g.Draw(GameScreen.sprPixel, new Rectangle((int)Map.ListPlayer[P].GamePiece.X * Map.TileSize.X, (int)Map.ListPlayer[P].GamePiece.Y * Map.TileSize.Y, Map.TileSize.X / 2, Map.TileSize.Y / 2), Color.FromNonPremultiplied(127, 127, 127, 127));
 
                 g.DrawString(Map.fntMenuText, "P", new Vector2(Map.ListPlayer[P].GamePiece.X * Map.TileSize.X + 2, Map.ListPlayer[P].GamePiece.Y * Map.TileSize.Y), Color.Red);
             }
 
             foreach (TerrainSorcererStreet DefendingTerrain in Map.ListSummonedCreature)
             {
-                g.Draw(GameScreen.sprPixel,
-                    new Rectangle((int)DefendingTerrain.DefendingCreature.GamePiece.X, (int)DefendingTerrain.DefendingCreature.GamePiece.Y,
-                    Map.TileSize.X / 2, Map.TileSize.Y / 2), Color.FromNonPremultiplied(127, 127, 127, 127));
+                g.Draw(GameScreen.sprPixel, new Rectangle((int)DefendingTerrain.DefendingCreature.GamePiece.X, (int)DefendingTerrain.DefendingCreature.GamePiece.Y, Map.TileSize.X / 2, Map.TileSize.Y / 2), Color.FromNonPremultiplied(127, 127, 127, 127));
 
                 g.DrawString(Map.fntMenuText, "C", new Vector2(DefendingTerrain.DefendingCreature.GamePiece.X + 2 + 16, DefendingTerrain.DefendingCreature.GamePiece.Y), Color.Red);
             }
@@ -322,6 +336,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         IndexOfLayer = 3;
                     }
+
                     float XOffset = (IndexOfLayer % 3) * Map.TileSize.X / 3;
                     float YOffset = (IndexOfLayer / 3) * Map.TileSize.Y / 3;
                     for (int Y = 0; Y < Map.MapSize.Y; Y++)
@@ -334,25 +349,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 case 0:
                                     TextColor = Color.DeepSkyBlue;
                                     break;
+
                                 case 1:
                                     TextColor = Color.White;
                                     break;
+
                                 case 2:
                                     TextColor = Color.Navy;
                                     break;
+
                                 case 3:
                                     TextColor = Color.DarkGray;
                                     break;
+
                                 case 4:
                                     TextColor = Color.Red;
                                     break;
+
                                 case 5:
                                     TextColor = Color.Yellow;
                                     break;
                             }
-                            TextHelper.DrawText(g, Owner.ArrayTerrain[X, Y].TerrainTypeIndex.ToString(),
-                                new Vector2((X - Map.Camera2DPosition.X) * Map.TileSize.X + XOffset,
-                                (Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + YOffset), TextColor);
+
+                            TextHelper.DrawText(g, Owner.ArrayTerrain[X, Y].TerrainTypeIndex.ToString(), new Vector2((X - Map.Camera2DPosition.X) * Map.TileSize.X + XOffset, (Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + YOffset), TextColor);
                         }
                     }
                 }
@@ -364,6 +383,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         IndexOfLayer = 0;
                     }
+
                     float XOffset = (IndexOfLayer % 3) * Map.TileSize.X / 3;
                     float YOffset = (IndexOfLayer / 3) * Map.TileSize.Y / 3;
                     for (int Y = 0; Y < Map.MapSize.Y; Y++)
@@ -392,9 +412,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 TextColor = Color.SkyBlue;
                             }
 
-                            TextHelper.DrawText(g, Owner.ArrayTerrain[X, Y].Height.ToString(),
-                                new Vector2((X - Map.Camera2DPosition.X) * Map.TileSize.X + XOffset,
-                                (Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + YOffset), TextColor);
+                            TextHelper.DrawText(g, Owner.ArrayTerrain[X, Y].Height.ToString(), new Vector2((X - Map.Camera2DPosition.X) * Map.TileSize.X + XOffset, (Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + YOffset), TextColor);
                         }
                     }
                 }
@@ -412,58 +430,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Color BrushAlly = Color.FromNonPremultiplied(191, 255, 0, 180);
                     Color BrushMapSwitchEventPoint = Color.FromNonPremultiplied(191, 255, 0, 180);
                     Color BrushTeleportPoint = Color.FromNonPremultiplied(70, 13, 13, 180);
-
-                    for (int i = 0; i < Owner.ListCampaignSpawns.Count; i++)
+                    for (int S = 0; S < Owner.ListCampaignSpawns.Count; S++)
                     {
-                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListCampaignSpawns[i].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X,
-                                                      (int)(Owner.ListCampaignSpawns[i].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y,
-                                                       Map.TileSize.X, Map.TileSize.Y),
-                                                      null,
-                                        BrushPlayer, 0f, Vector2.Zero, SpriteEffects.None, 0.1f);
-
-                        g.DrawString(Map.fntArial9, Owner.ListCampaignSpawns[i].Tag,
-                            new Vector2((Owner.ListCampaignSpawns[i].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10,
-                                        (Owner.ListCampaignSpawns[i].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10),
-                            Color.Black, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.2f);
+                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListCampaignSpawns[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X, (int)(Owner.ListCampaignSpawns[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y, Map.TileSize.X, Map.TileSize.Y), null, BrushPlayer, 0f,
+                            Vector2.Zero, SpriteEffects.None, 0.1f);
+                        g.DrawString(Map.fntArial9, Owner.ListCampaignSpawns[S].Tag, new Vector2((Owner.ListCampaignSpawns[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10, (Owner.ListCampaignSpawns[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10), Color.Black, 0f,
+                            Vector2.Zero, 1f, SpriteEffects.None, 0.2f);
                     }
 
-                    for (int i = 0; i < Owner.ListMultiplayerSpawns.Count; i++)
+                    for (int S = 0; S < Owner.ListMultiplayerSpawns.Count; S++)
                     {
-                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListMultiplayerSpawns[i].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X,
-                                                      (int)(Owner.ListMultiplayerSpawns[i].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y,
-                                                       Map.TileSize.X, Map.TileSize.Y), null,
-                                        BrushPlayer, 0f, Vector2.Zero, SpriteEffects.None, 0.001f);
-
-                        g.DrawString(Map.fntArial9, Owner.ListMultiplayerSpawns[i].Tag,
-                            new Vector2((Owner.ListMultiplayerSpawns[i].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10,
-                                        (Owner.ListMultiplayerSpawns[i].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10),
-                            Color.Black, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
+                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListMultiplayerSpawns[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X, (int)(Owner.ListMultiplayerSpawns[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y, Map.TileSize.X, Map.TileSize.Y), null,
+                            BrushPlayer, 0f, Vector2.Zero, SpriteEffects.None, 0.001f);
+                        g.DrawString(Map.fntArial9, Owner.ListMultiplayerSpawns[S].Tag, new Vector2((Owner.ListMultiplayerSpawns[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10, (Owner.ListMultiplayerSpawns[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10), Color.Black,
+                            0f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
                     }
 
                     for (int S = 0; S < Owner.ListMapSwitchPoint.Count; S++)
                     {
-                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListMapSwitchPoint[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X,
-                                                       (int)(Owner.ListMapSwitchPoint[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y,
-                                                       Map.TileSize.X, Map.TileSize.Y), null,
-                                        BrushMapSwitchEventPoint, 0f, Vector2.Zero, SpriteEffects.None, 0.001f);
-
-                        g.DrawString(Map.fntArial9, Owner.ListMapSwitchPoint[S].Tag,
-                            new Vector2((Owner.ListMapSwitchPoint[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10,
-                                        (Owner.ListMapSwitchPoint[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10),
-                            Color.Black, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
+                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListMapSwitchPoint[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X, (int)(Owner.ListMapSwitchPoint[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y, Map.TileSize.X, Map.TileSize.Y), null,
+                            BrushMapSwitchEventPoint, 0f, Vector2.Zero, SpriteEffects.None, 0.001f);
+                        g.DrawString(Map.fntArial9, Owner.ListMapSwitchPoint[S].Tag, new Vector2((Owner.ListMapSwitchPoint[S].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10, (Owner.ListMapSwitchPoint[S].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10), Color.Black, 0f,
+                            Vector2.Zero, 1f, SpriteEffects.None, 0f);
                     }
 
                     for (int T = 0; T < Owner.ListTeleportPoint.Count; T++)
                     {
-                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListTeleportPoint[T].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X,
-                                                       (int)(Owner.ListTeleportPoint[T].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y,
-                                                       Map.TileSize.X, Map.TileSize.Y), null,
-                                        BrushTeleportPoint, 0f, Vector2.Zero, SpriteEffects.None, 0.001f);
-
-                        g.DrawString(Map.fntArial9, Owner.ListTeleportPoint[T].Tag,
-                            new Vector2((Owner.ListTeleportPoint[T].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10,
-                                        (Owner.ListTeleportPoint[T].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10),
-                            Color.Black, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0f);
+                        g.Draw(GameScreen.sprPixel, new Rectangle((int)(Owner.ListTeleportPoint[T].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X, (int)(Owner.ListTeleportPoint[T].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y, Map.TileSize.X, Map.TileSize.Y), null, BrushTeleportPoint,
+                            0f, Vector2.Zero, SpriteEffects.None, 0.001f);
+                        g.DrawString(Map.fntArial9, Owner.ListTeleportPoint[T].Tag, new Vector2((Owner.ListTeleportPoint[T].Position.X - Map.Camera2DPosition.X) * Map.TileSize.X + 10, (Owner.ListTeleportPoint[T].Position.Y - Map.Camera2DPosition.Y) * Map.TileSize.Y + 10), Color.Black, 0f,
+                            Vector2.Zero, 1f, SpriteEffects.None, 0f);
                     }
                 }
 
@@ -471,12 +467,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     //Draw the vertical lines for the grid.
                     for (int X = 0; X < Map.MapSize.X; X++)
-                        g.Draw(GameScreen.sprPixel, new Rectangle(X * Map.TileSize.X - (int)(Map.Camera2DPosition.X % Map.TileSize.X), 0,
-                                                       1, Map.MapSize.Y * Map.TileSize.Y), Color.Black);
+                    {
+                        g.Draw(GameScreen.sprPixel, new Rectangle(X * Map.TileSize.X - (int)(Map.Camera2DPosition.X % Map.TileSize.X), 0, 1, Map.MapSize.Y * Map.TileSize.Y), Color.Black);
+                    }
+
                     //Draw the horizontal lines for the grid.
                     for (int Y = 0; Y < Map.MapSize.Y; Y++)
-                        g.Draw(GameScreen.sprPixel, new Rectangle(0, Y * Map.TileSize.Y - (int)(Map.Camera2DPosition.Y % Map.TileSize.Y),
-                                                   Map.MapSize.X * Map.TileSize.X, 1), Color.Black);
+                    {
+                        g.Draw(GameScreen.sprPixel, new Rectangle(0, Y * Map.TileSize.Y - (int)(Map.Camera2DPosition.Y % Map.TileSize.Y), Map.MapSize.X * Map.TileSize.X, 1), Color.Black);
+                    }
                 }
             }
         }

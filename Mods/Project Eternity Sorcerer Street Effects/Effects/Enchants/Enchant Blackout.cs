@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.IO;
+using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -30,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             protected override string DoExecuteEffect()
             {
-                Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).TollLimit = true;
+                Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).TollLimit = true;
                 return "Blackout";
             }
 
@@ -45,6 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
             }
         }
+
         public EnchantBlackoutEffect()
             : base(Name, false)
         {
@@ -54,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -68,9 +70,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, -2 * SpellBoardValue.GetReceivableToll(Params.Map, SpellContext.Target));
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+            return true;
+        }
+
+
         protected override string DoExecuteEffect()
         {
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new BlackoutEffect(Params), IconHolder.Icons.sprPlayerToll);
+            BlackoutEffect TollLimit = new BlackoutEffect(Params);
+            TollLimit.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
+            TollLimit.Lifetime[0].LifetimeTypeValue = 2;
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, TollLimit, IconHolder.Icons.sprPlayerToll);
             return "Blackout";
         }
 

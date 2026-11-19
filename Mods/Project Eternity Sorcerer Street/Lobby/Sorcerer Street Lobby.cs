@@ -63,11 +63,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override CreateRoomScreen CreateARoom()
         {
-            var NewScreen = new SorcererStreetCreateRoomScreen(OnlineGameClient, OnlineCommunicationClient);
-
+            SorcererStreetCreateRoomScreen NewScreen = new SorcererStreetCreateRoomScreen(OnlineGameClient, OnlineCommunicationClient);
             PushScreen(NewScreen);
             sndButtonClick.Play();
-
             return NewScreen;
         }
 

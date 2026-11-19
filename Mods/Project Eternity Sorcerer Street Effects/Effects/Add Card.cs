@@ -11,6 +11,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class AddCardEffect : SorcererStreetEffect
     {
+
+        public static string Name = "Sorcerer Street Add Card";
+
+        private string _CardName;
         public class CardSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -20,24 +24,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
-                if (svc != null)
+                if (provider.GetService(typeof(IWindowsFormsEditorService)) == null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCards);
-                    if (Items != null)
-                    {
-                        value = Items[0].Substring(0, Items[0].Length - 4).Substring(24);
-                    }
+                    return value;
                 }
-                return value;
+
+                List<string> ListSelectedCardPath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCards);
+                if (ListSelectedCardPath == null || ListSelectedCardPath.Count == 0)
+                {
+                    return value;
+                }
+
+                string CardPath = Path.GetRelativePath("Content/Sorcerer Street", ListSelectedCardPath[0]);
+                return Path.ChangeExtension(CardPath, null).Replace('\\', '/');
             }
         }
-
-        public static string Name = "Sorcerer Street Add Card";
-
-        private string _CardName;
-        private Card CardToAdd;
 
         public AddCardEffect()
             : base(Name, false)
@@ -54,10 +55,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _CardName = BR.ReadString();
-            if (Params != null && !string.IsNullOrEmpty(_CardName))
-            {
-                CardToAdd = Card.LoadCard(_CardName, GameScreen.ContentFallback, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-            }
         }
 
         protected override void Save(BinaryWriter BW)
@@ -68,13 +65,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
-            return true;
+            return !string.IsNullOrWhiteSpace(_CardName);
+        }
+
+        public override bool PreviewForAI()
+        {
+            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            long EstimatedAddedCardValue = 0;
+            if (ResourceEstimates.TargetHandSize < 6)
+            {
+                EstimatedAddedCardValue = 25;
+            }
+
+            ResourceEstimates.AddCardValueToSpellScore(EstimatedAddedCardValue, out bool CardValueAdded);
+
+            return CardValueAdded;
         }
 
         protected override string DoExecuteEffect()
         {
-            return "Draw " + _CardName;
+            Card CardToAdd = Card.LoadCard(_CardName, Params.Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+
+            LocalContext.SelfCreature.Owner.ListCardInHand.Add(CardToAdd);
+            return "Add " + _CardName;
         }
+
         protected override BaseEffect DoCopy()
         {
             AddCardEffect NewEffect = new AddCardEffect(Params);
@@ -95,7 +110,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         [Editor(typeof(CardSelector), typeof(UITypeEditor)),
         CategoryAttribute(""),
-        DescriptionAttribute("The creature card path."),
+        DescriptionAttribute("Card path including its card folder."),
         DefaultValueAttribute(0)]
         public string CardName
         {

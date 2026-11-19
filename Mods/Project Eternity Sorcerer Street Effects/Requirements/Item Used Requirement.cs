@@ -1,10 +1,9 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using System.Drawing.Design;
 using System.Collections.Generic;
 using System.Windows.Forms.Design;
-using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Editor;
 
@@ -12,6 +11,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetUsedRequirement : SorcererStreetRequirement
     {
+
+        private string _CardName;
+        private Targets _Target;
         public class CardSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -21,24 +23,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
-                if (svc != null)
+                if (provider.GetService(typeof(IWindowsFormsEditorService)) == null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCards);
-                    if (Items != null)
-                    {
-                        value = Items[0].Substring(0, Items[0].Length - 4).Substring(24);
-                    }
+                    return value;
                 }
-                return value;
+
+                List<string> ListSelectedCardPath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCards);
+                if (ListSelectedCardPath == null || ListSelectedCardPath.Count == 0)
+                {
+                    return value;
+                }
+
+                string CardPath = Path.GetRelativePath("Content/Sorcerer Street", ListSelectedCardPath[0]);
+                return Path.ChangeExtension(CardPath, null).Replace('\\', '/');
             }
         }
 
         public enum Targets { Self, Opponent }
-
-        private string _CardName;
-        private Targets _Target;
 
         public SorcererStreetUsedRequirement()
             : this(null)
@@ -65,7 +66,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivatePassive()
         {
-            return false;
+            BattleCreatureInfo TargetCreature = Params.GlobalContext.SelfCreature;
+            if (_Target == Targets.Opponent)
+            {
+                TargetCreature = Params.GlobalContext.OpponentCreature;
+            }
+
+            if (TargetCreature.Item == null)
+            {
+                return false;
+            }
+
+            Card Item = TargetCreature.Item;
+            string Folder = "Spell Cards/";
+            if (Item is CreatureCard)
+            {
+                Folder = "Creature Cards/";
+            }
+            else if (Item is ItemCard)
+            {
+                Folder = "Item Cards/";
+            }
+            return string.Equals(_CardName, Folder + Item.Path, StringComparison.OrdinalIgnoreCase);
         }
 
         public override BaseSkillRequirement Copy()
@@ -90,7 +112,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         [Editor(typeof(CardSelector), typeof(UITypeEditor)),
         CategoryAttribute(""),
-        DescriptionAttribute("The creature card path."),
+        DescriptionAttribute("The equipped item or support creature card path, including its card folder."),
         DefaultValueAttribute(0)]
         public string CardName
         {

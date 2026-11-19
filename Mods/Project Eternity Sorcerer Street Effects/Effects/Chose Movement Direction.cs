@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,7 +33,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            return null;
+            LocalContext.SelfCreature.Owner.GetCurrentAbilities(LocalContext.EffectActivationPhase).ChooseMovementDirection = true;
+            return "Choose Movement Direction";
         }
 
         protected override BaseEffect DoCopy()

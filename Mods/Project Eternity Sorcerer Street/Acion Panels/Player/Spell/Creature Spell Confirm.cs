@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+using System;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -8,21 +9,35 @@ using ProjectEternity.GameScreens.BattleMapScreen.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public class ActionPanelCreatureSpellConfirm : ActionPanelSorcererStreet
+    public class ActionPanelCreatureSpellConfirm : ActionPanelSpellConfirmation
     {
         private ManualSkill EnchantToAdd;
         private int ActivePlayerIndex;
-        private int ActiveCreatureIndex;
         private Player ActivePlayer;
+        private TerrainSorcererStreet TargetTerrain;
+        private double AITimer;
 
-        public ActionPanelCreatureSpellConfirm(SorcererStreetMap Map, ManualSkill EnchantToAdd, int ActivePlayerIndex, int ActiveCreatureIndex)
-            : base("Confirm Creature Spell", Map, true)
+        public ActionPanelCreatureSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, int ActivePlayerIndex, int ActiveCreatureIndex)
+            : base("Confirm Creature Spell", Map, true, SpellContext)
         {
             this.EnchantToAdd = EnchantToAdd;
             this.ActivePlayerIndex = ActivePlayerIndex;
-            this.ActiveCreatureIndex = ActiveCreatureIndex;
 
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            TargetTerrain = ActivePlayer.ListSummonedCreature[ActiveCreatureIndex];
+        }
+
+        public ActionPanelCreatureSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill Spell, TerrainSorcererStreet Target)
+            : base("Confirm Creature Spell", Map, true, SpellContext)
+        {
+            EnchantToAdd = Spell;
+            TargetTerrain = Target;
+            ActivePlayer = Target.PlayerOwner;
+            if (ActivePlayer == null)
+            {
+                ActivePlayer = Map.GlobalPlayerContext.ActivePlayer;
+            }
+            ActivePlayerIndex = Map.ListPlayer.IndexOf(ActivePlayer);
         }
 
         public override void OnSelect()
@@ -31,24 +46,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (!Map.GlobalPlayerContext.ActivePlayer.IsPlayerControlled)
+            {
+                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
+                if (AITimer >= 0.5)
+                {
+                    ChooseDiscards();
+                }
+
+                return;
+            }
+
             if (ActiveInputManager.InputConfirmPressed())
             {
                 if (ActionMenuCursor == 0)
                 {
-                    EnchantHelper.ActivateEnchantOnCreature(Map, Map.GlobalSorcererStreetBattleContext, EnchantToAdd, ActivePlayerIndex, ActivePlayer.ListSummonedCreature[ActiveCreatureIndex].DefendingCreature);
-                    Map.GlobalPlayerContext.ActivePlayer.ListCardInHand.Remove(Map.GlobalPlayerContext.ActiveCard);
-                    RemoveAllSubActionPanels();
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    ChooseDiscards();
                 }
                 else if (ActionMenuCursor == 1)
                 {
-                    RemoveAllSubActionPanels();
+                    SorcererStreetAudio.PlayMenuCancel(Map);
+                    if (TerritoryAbility != null)
+                    {
+                        CancelPanel();
+                    }
+                    else
+                    {
+                        RemoveAllSubActionPanels();
+                    }
                 }
             }
             else if (ActiveInputManager.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++ActionMenuCursor;
                 if (ActionMenuCursor > 1)
+                {
                     ActionMenuCursor = 0;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -57,15 +93,56 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActiveInputManager.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --ActionMenuCursor;
                 if (ActionMenuCursor < 0)
+                {
                     ActionMenuCursor = 1;
+                }
 
                 if (Map.OnlineClient != null)
                 {
                     Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
                 }
             }
+        }
+
+        protected override void CastSpell(System.Collections.Generic.IReadOnlyList<Card> ListDiscardedCard)
+        {
+            if (!Map.SorcererStreetParams.CanActivateSpellOnTarget(EnchantToAdd, EnchantToAdd.Target, new SpellActivationContext(SpellContext, TargetTerrain)))
+            {
+                ActionPanelSpellChoiceMessage.ShowCastFailure(Map, SpellUser, CastingCard, TerritoryAbility, "The selected territory is no longer available.");
+                return;
+            }
+
+            SpellPresentation Presentation = null;
+            if (HandSpell != null)
+            {
+                Presentation = HandSpell.Presentation;
+            }
+            if (Presentation == null && TerritoryAbility != null)
+            {
+                Presentation = TerritoryAbility.Source.TerritoryPresentation;
+            }
+
+            string TerrainType = SpellContext.TerrainType;
+
+            SpellActivationContext SpellTargets = new SpellActivationContext(SpellContext, ActivePlayer, null, SpellActivationContext.CardLocations.Hand, TargetTerrain, null, TerrainType);
+            MapSpellCast SpellCast = new SingleTargetSpellCast(Map, SpellUser, HandSpell, TerritoryAbility, EnchantToAdd, TargetTerrain, ActivePlayerIndex, SpellTargets, ListDiscardedCard);
+            Presentation = SpellCast.PreparePresentation(EnchantToAdd, Presentation);
+            if (!Map.IsOnlineClient && !Map.IsServer && Presentation != null)
+            {
+                AddToPanelListAndSelect(new ActionPanelSpellPresentation(Map, TargetTerrain, Presentation.ResolveAssets(), SpellCast));
+                return;
+            }
+
+            if (!SpellCast.PayCostsAndApplyEffects())
+            {
+                SpellCast.ShowCastFailure();
+                return;
+            }
+
+            SpellCast.ContinueTurnAfterSpell();
         }
 
         public override void DoRead(ByteReader BR)
@@ -78,7 +155,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelCreatureSpellConfirm(Map, EnchantToAdd, ActivePlayerIndex, ActiveCreatureIndex);
+            return new ActionPanelCreatureSpellConfirm(Map, SpellContext, EnchantToAdd, TargetTerrain);
         }
 
         public override void Draw(CustomSpriteBatch g)

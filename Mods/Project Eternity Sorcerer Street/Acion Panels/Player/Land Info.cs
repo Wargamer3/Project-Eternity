@@ -12,15 +12,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "LandInfo";
 
-        private enum Commands { Territory, Map, Info, Options, Help, End }
-
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private TerrainSorcererStreet ActiveTerrain;
         private double AITimer;
 
+        private enum Commands { Territory, Map, Info, Options, Help, End }
+
         public ActionPanelLandInfoPhase(SorcererStreetMap Map)
-                : base(PanelName, Map, false)
+            : base(PanelName, Map, false)
         {
         }
 
@@ -44,11 +44,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
             }
 
+            if (InputHelper.InputDownPressed())
+            {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
+            }
+
             if (InputHelper.InputDownPressed() || AITimer >= 1)
             {
                 RemoveFromPanelList(this);
                 switch (Map.TerrainHolder.ListTerrainType[ActiveTerrain.TerrainTypeIndex])
                 {
+                    case TerrainSorcererStreet.Temple:
                     case TerrainSorcererStreet.Castle:
                     case TerrainSorcererStreet.NorthTower:
                     case TerrainSorcererStreet.SouthTower:

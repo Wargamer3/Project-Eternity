@@ -55,8 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int I = 0; I < 2; ++I)
             {
                 int Y = DrawY + 265 + I * 25;
-                if (MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
-                    && MouseHelper.MouseStateCurrent.Y >= Y && MouseHelper.MouseStateCurrent.Y <= Y + 25)
+                if (MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20 && MouseHelper.MouseStateCurrent.Y >= Y && MouseHelper.MouseStateCurrent.Y <= Y + 25)
                 {
                     SelectedMenuIndex = I;
 

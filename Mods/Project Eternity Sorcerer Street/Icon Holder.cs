@@ -68,7 +68,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprCancel;
         public Texture2D sprOption;
 
-        public static IconHolder Icons;
+        public static IconHolder Icons { get; private set; }         static IconHolder()
+        {
+            Icons = new IconHolder();
+        }
+
 
         public static void Load(ContentManager Content)
         {

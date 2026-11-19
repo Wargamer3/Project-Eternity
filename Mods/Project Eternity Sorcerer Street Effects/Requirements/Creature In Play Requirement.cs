@@ -1,132 +1,173 @@
-﻿using System;
-using System.IO;
+using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing.Design;
-using System.Collections.Generic;
+using System.IO;
 using System.Windows.Forms.Design;
 using ProjectEternity.Core;
-using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Editor;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetCreaturesInPlayrRequirement : SorcererStreetRequirement
+    public sealed class SorcererStreetCreaturesInPlayRequirement : SorcererStreetRequirement
     {
+
+        private string[] _ArrayCreaturePath;
+        private Operators.LogicOperators _LogicOperator;
+        private byte _RequiredCreatureCount;
         public class CreatureSelector : UITypeEditor
         {
-            public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
+            public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext Context)
             {
                 return UITypeEditorEditStyle.Modal;
             }
 
-            public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
+            public override object EditValue(ITypeDescriptorContext Context, IServiceProvider Provider, object Value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
-                if (svc != null)
+                if (Provider.GetService(typeof(IWindowsFormsEditorService)) == null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures, "Select Creatures", true);
-                    if (Items != null)
-                    {
-                        string[] ArrayCreatureName = new string[Items.Count];
-
-                        for (int C = 0; C < Items.Count; C++)
-                        {
-                            ArrayCreatureName[C] = Items[C].Substring(0, Items[C].Length - 4).Substring(39);
-                        }
-
-                        value = ArrayCreatureName;
-                    }
+                    return Value;
                 }
-                return value;
+
+                List<string> ListSelectedCreaturePath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures, "Select Creatures", true);
+                if (ListSelectedCreaturePath == null)
+                {
+                    return Value;
+                }
+
+                string[] ArrayCreaturePath = new string[ListSelectedCreaturePath.Count];
+                for (int C = 0; C < ListSelectedCreaturePath.Count; C++)
+                {
+                    string CreaturePath = Path.GetRelativePath("Content/Sorcerer Street/Creature Cards", ListSelectedCreaturePath[C]);
+                    ArrayCreaturePath[C] = Path.ChangeExtension(CreaturePath, null).Replace('\\', '/');
+                }
+                return ArrayCreaturePath;
             }
         }
 
-
-        private string[] _ArrayCreatureName;
-        private Operators.LogicOperators _LogicOperator;
-        private byte _Value;
-
-        public SorcererStreetCreaturesInPlayrRequirement()
+        public SorcererStreetCreaturesInPlayRequirement()
             : this(null)
         {
         }
 
-        public SorcererStreetCreaturesInPlayrRequirement(SorcererStreetBattleParams Params)
+        public SorcererStreetCreaturesInPlayRequirement(SorcererStreetBattleParams Params)
             : base("Sorcerer Street Creatures In Play", Params)
         {
-            _ArrayCreatureName = new string[0];
+            _ArrayCreaturePath = Array.Empty<string>();
             _LogicOperator = Operators.LogicOperators.GreaterOrEqual;
-            _Value = 1;
+            _RequiredCreatureCount = 1;
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
-            BW.Write((byte)_ArrayCreatureName.Length);
-            for (int C = 0; C < _ArrayCreatureName.Length; ++C)
+            BW.Write((byte)_ArrayCreaturePath.Length);
+            foreach (string CreaturePath in _ArrayCreaturePath)
             {
-                BW.Write(_ArrayCreatureName[C]);
+                BW.Write(CreaturePath);
             }
 
             BW.Write((byte)_LogicOperator);
-            BW.Write(_Value);
+            BW.Write(_RequiredCreatureCount);
         }
 
         protected override void Load(BinaryReader BR)
         {
-            byte ArrayCreatureNameCount = BR.ReadByte();
-            _ArrayCreatureName = new string[ArrayCreatureNameCount];
-            for (int C = 0; C < ArrayCreatureNameCount; ++C)
+            _ArrayCreaturePath = new string[BR.ReadByte()];
+            for (int Index = 0; Index < _ArrayCreaturePath.Length; Index++)
             {
-                _ArrayCreatureName[C] = BR.ReadString();
+                _ArrayCreaturePath[Index] = BR.ReadString();
             }
 
             _LogicOperator = (Operators.LogicOperators)BR.ReadByte();
-            _Value = BR.ReadByte();
+            _RequiredCreatureCount = BR.ReadByte();
         }
-        
+
         public override bool CanActivatePassive()
         {
-            return false;
+            List<TerrainSorcererStreet> ListSummonedCreature = Params.GlobalContext.ListSummonedCreature;
+            if (Params.Map != null)
+            {
+                ListSummonedCreature = Params.Map.ListSummonedCreature;
+            }
+
+            int MatchingCreatureCount = 0;
+            foreach (TerrainSorcererStreet Territory in ListSummonedCreature)
+            {
+                string DefendingCreaturePath = Territory.DefendingCreature.Path;
+                foreach (string RequiredCreaturePath in _ArrayCreaturePath)
+                {
+                    if (!string.IsNullOrEmpty(RequiredCreaturePath) && string.Equals(DefendingCreaturePath, RequiredCreaturePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        MatchingCreatureCount++;
+                        break;
+                    }
+                }
+            }
+
+            return Operators.CompareValue(_LogicOperator, MatchingCreatureCount, _RequiredCreatureCount);
         }
 
         public override BaseSkillRequirement Copy()
         {
-            SorcererStreetCreaturesInPlayrRequirement NewRequirement = new SorcererStreetCreaturesInPlayrRequirement(Params);
-
-            NewRequirement._ArrayCreatureName = new string[_ArrayCreatureName.Length];
-            _ArrayCreatureName.CopyTo(NewRequirement._ArrayCreatureName, 0);
-            NewRequirement._LogicOperator = _LogicOperator;
-            NewRequirement._Value = _Value;
-
+            SorcererStreetCreaturesInPlayRequirement NewRequirement = new SorcererStreetCreaturesInPlayRequirement(Params);
+            NewRequirement.CopyMembers(this);
             return NewRequirement;
         }
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetCreaturesInPlayrRequirement CopyRequirement = (SorcererStreetCreaturesInPlayrRequirement)Copy;
-
-            _ArrayCreatureName = new string[CopyRequirement._ArrayCreatureName.Length];
-            CopyRequirement._ArrayCreatureName.CopyTo(_ArrayCreatureName, 0);
+            SorcererStreetCreaturesInPlayRequirement CopyRequirement = (SorcererStreetCreaturesInPlayRequirement)Copy;
+            _ArrayCreaturePath = new string[CopyRequirement._ArrayCreaturePath.Length];
+            CopyRequirement._ArrayCreaturePath.CopyTo(_ArrayCreaturePath, 0);
             _LogicOperator = CopyRequirement._LogicOperator;
-            _Value = CopyRequirement._Value;
+            _RequiredCreatureCount = CopyRequirement._RequiredCreatureCount;
         }
 
         #region Properties
 
         [Editor(typeof(CreatureSelector), typeof(UITypeEditor)),
-        CategoryAttribute(""),
-        DescriptionAttribute("The creature card path."),
-        DefaultValueAttribute(0)]
-        public string[] CreatureNames
+        Category("Requirement"),
+        Description("Creature card paths to count.")]
+        public string[] ArrayCreaturePath
         {
             get
             {
-                return _ArrayCreatureName;
+                return _ArrayCreaturePath;
             }
             set
             {
-                _ArrayCreatureName = value;
+                _ArrayCreaturePath = value;
+            }
+        }
+
+        [Category("Requirement"),
+        Description("How the number of matching creatures is compared."),
+        DefaultValue(Operators.LogicOperators.GreaterOrEqual)]
+        public Operators.LogicOperators LogicOperator
+        {
+            get
+            {
+                return _LogicOperator;
+            }
+            set
+            {
+                _LogicOperator = value;
+            }
+        }
+
+        [Category("Requirement"),
+        Description("The required number of matching creatures stationed on the map."),
+        DefaultValue(typeof(byte), "1")]
+        public byte RequiredCreatureCount
+        {
+            get
+            {
+                return _RequiredCreatureCount;
+            }
+            set
+            {
+                _RequiredCreatureCount = value;
             }
         }
 

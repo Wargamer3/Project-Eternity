@@ -10,9 +10,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class SorcererStreetDamageTimeline : DamageTimeline
     {
-        protected override bool IsFlipped { get { return Owner != null && Owner.HorizontalMirror; } }
 
         private AnimationScreen Owner;
+        protected override bool IsFlipped
+        {
+            get
+            {
+                return Owner != null && Owner.HorizontalMirror;
+            }
+        }
 
         public SorcererStreetDamageTimeline()
             : this(null, "New Damage", null)
@@ -60,9 +66,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewDamageTimeline.SpawnFrame = KeyFrame;
             NewDamageTimeline.DeathFrame = KeyFrame + 10;
             NewDamageTimeline.IsUsed = true;//Disable the spawner as we spawn the Marker manually.
-            NewDamageTimeline.Add(KeyFrame,
-                                    new DamageKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y),
-                                                                        true, -1));
+            NewDamageTimeline.Add(KeyFrame, new DamageKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y), true, -1));
 
             ReturnValue.Add(NewDamageTimeline);
 
@@ -80,7 +84,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override int GetDamageFromText(string Text)
         {
             if (char.IsDigit(Text[0]))
+            {
                 return Convert.ToInt32(Text);
+            }
 
             if (Owner != null)
             {

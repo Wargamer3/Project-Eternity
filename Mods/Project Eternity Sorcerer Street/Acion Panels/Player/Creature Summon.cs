@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
@@ -12,22 +13,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private CreatureCard SelectedCard;
+        private List<Card> ListCardToSacrifice;
 
         public ActionPanelCreatureSummon(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
+            ListCardToSacrifice = new List<Card>();
         }
 
-        public ActionPanelCreatureSummon(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard)
+        public ActionPanelCreatureSummon(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard, List<Card> ListCardToSacrifice)
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.SelectedCard = SelectedCard;
+            this.ListCardToSacrifice = ListCardToSacrifice;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
         public override void OnSelect()
         {
+            SorcererStreetAudio.PlaySummon(Map, SelectedCard);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -37,7 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (SelectedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Immediate)
             {
                 RemoveFromPanelList(this);
-                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands));
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false, Map.GetTerrain(ActivePlayer.GamePiece.Position)));
             }
             else
             {
@@ -49,10 +54,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
 
-            ActivePlayer.ListCardInHand.Remove(SelectedCard);
+            Map.PayCreatureSummon(ActivePlayer, SelectedCard, ActiveTerrain, ListCardToSacrifice);
             ActiveTerrain.DefendingCreature = SelectedCard;
             ActiveTerrain.PlayerOwner = ActivePlayer;
-            ActivePlayer.Gold -= ActivePlayer.GetFinalCardCost(SelectedCard);
+
 
             Map.DicTeam[ActivePlayer.TeamIndex].IncreaseChainLevels(ActiveTerrain.TerrainTypeIndex);
 
@@ -60,6 +65,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.ListSummonedCreature.Add(ActiveTerrain);
 
             Map.OnCreatureSummon(SelectedCard, ActiveTerrain);
+            Map.RefreshLandBorders();
 
             Map.UpdateTotalMagic();
             Map.LayerManager.TogglePreview(true);

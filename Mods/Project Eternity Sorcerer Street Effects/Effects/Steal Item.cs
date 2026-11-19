@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -28,21 +28,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
-            return true;
+            return Params.GlobalContext.OpponentCreature.Item != null;
         }
 
         protected override string DoExecuteEffect()
         {
-            if (Params.GlobalContext.OpponentCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ItemProtection)
+            if (LocalContext.OpponentCreature.Item == null || LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ItemProtection)
             {
                 return "Cannot Steal Item";
             }
 
-            if (Params.GlobalContext.OpponentCreature.Item != null)
-            {
-                Params.GlobalContext.SelfCreature.Item = Params.GlobalContext.OpponentCreature.Item;
-                Params.GlobalContext.OpponentCreature.Item = null;
-            }
+            Card Item = LocalContext.OpponentCreature.Item;
+            LocalContext.SelfCreature.Item = Item;
+            LocalContext.OpponentCreature.Item = null;
+            Params.GlobalContext.QueueItemInteraction(Item, LocalContext.OpponentCreature, LocalContext.SelfCreature);
 
             return "Steal Item";
         }

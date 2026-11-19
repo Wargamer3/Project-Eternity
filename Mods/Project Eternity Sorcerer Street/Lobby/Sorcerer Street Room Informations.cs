@@ -89,7 +89,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Forts = string.Empty;
         }
 
-        public SorcererStreetRoomInformations(string RoomID, string RoomName, string RoomType, string RoomSubtype, string CurrentDifficulty, string MapName, List<string> ListLocalPlayerID, ContentManager Content, byte[] RoomData)
+        public SorcererStreetRoomInformations(string RoomID, string RoomName, string RoomType, string RoomSubtype, string CurrentDifficulty, string MapName, List<string> ListLocalPlayerID,
+            ContentManager Content, byte[] RoomData)
             : base(RoomID, RoomName, RoomType, RoomSubtype, CurrentDifficulty, MapName, ListLocalPlayerID)
         {
             using (MemoryStream MS = new MemoryStream(RoomData))
@@ -102,8 +103,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     int NumberOfPlayers = BR.ReadInt32();
                     for (int P = 0; P < NumberOfPlayers; ++P)
                     {
-                        Player NewPlayer = new Player(BR.ReadString(), BR.ReadString(), BR.ReadString(), true, BR.ReadInt32(), BR.ReadBoolean(),
-                            Color.FromNonPremultiplied(BR.ReadByte(), BR.ReadByte(), BR.ReadByte(), 255), new List<Card>());
+                        Player NewPlayer = new Player(BR.ReadString(), BR.ReadString(), BR.ReadString(), true, BR.ReadInt32(), BR.ReadBoolean(), Color.FromNonPremultiplied(BR.ReadByte(), BR.ReadByte(), BR.ReadByte(), 255), new List<Card>());
 
                         NewPlayer.Inventory.Character = new PlayerCharacterInfo(new PlayerCharacter(BR.ReadString(), GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget));
 
@@ -114,7 +114,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         int ListCardCount = BR.ReadInt32();
                         for (int C = 0; C < ListCardCount; ++C)
                         {
-                            Card LoadedCard = Card.LoadCard(BR.ReadString(), GameScreen.ContentFallback, SorcererStreetBattleParams.DicParams[""].DicRequirement, SorcererStreetBattleParams.DicParams[""].DicEffect, SorcererStreetBattleParams.DicParams[""].DicAutomaticSkillTarget, SorcererStreetBattleParams.DicParams[""].DicManualSkillTarget);
+                            Card LoadedCard = Card.LoadCard(BR.ReadString(), GameScreen.ContentFallback, SorcererStreetBattleParams.DicParams[""].DicRequirement, SorcererStreetBattleParams.DicParams[""].DicEffect, SorcererStreetBattleParams.DicParams[""].DicAutomaticSkillTarget,
+                                SorcererStreetBattleParams.DicParams[""].DicManualSkillTarget);
                             NewActiveBook.AddCard(new CardInfo(LoadedCard, BR.ReadByte()));
                         }
                         int ListRoleCount = BR.ReadInt32();
@@ -130,8 +131,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public SorcererStreetRoomInformations(string RoomID, string RoomName, string RoomType, string RoomSubtype, string Password, string OwnerServerIP, int OwnerServerPort,
-            byte MinNumberOfPlayer, byte MaxNumberOfPlayer)
+        public SorcererStreetRoomInformations(string RoomID, string RoomName, string RoomType, string RoomSubtype, string Password, string OwnerServerIP, int OwnerServerPort, byte MinNumberOfPlayer,
+            byte MaxNumberOfPlayer)
             : base(RoomID, RoomName, RoomType, RoomSubtype, false, Password, OwnerServerIP, OwnerServerPort, 1, MinNumberOfPlayer, MaxNumberOfPlayer, false)
         {
             MaxKill = 20;

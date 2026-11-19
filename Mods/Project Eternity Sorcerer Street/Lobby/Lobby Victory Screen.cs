@@ -11,6 +11,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class LobbyVictoryScreen : GameScreen
     {
+
+        private SpriteFont fntArial12;
+        private SpriteFont fntArial26;
+
+        private double TimeToLiveInSeconds;
+
+        private readonly SorcererStreetMap Owner;
+        private readonly List<PlayerGains> ListPlayerGains;
         public class PlayerGains
         {
             public int EXP;
@@ -27,14 +35,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private SpriteFont fntArial12;
-        private SpriteFont fntArial26;
-
-        private double TimeToLiveInSeconds;
-
-        private readonly SorcererStreetMap Owner;
-        private readonly List<PlayerGains> ListPlayerGains;
-
         public LobbyVictoryScreen(SorcererStreetMap Owner, List<PlayerGains> ListPlayerGains)
         {
             this.Owner = Owner;
@@ -47,11 +47,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
             fntArial26 = Content.Load<SpriteFont>("Fonts/Arial26");
+            SorcererStreetAudio.PlayMatchEnd(Owner);
         }
 
         public override void Update(GameTime gameTime)
         {
+            SorcererStreetAudio.UpdateDetached();
             TimeToLiveInSeconds -= gameTime.ElapsedGameTime.TotalSeconds;
+
+            if (TimeToLiveInSeconds > 0)
+            {
+                return;
+            }
+            if (SorcererStreetAudio.CeremonyPlaying() && TimeToLiveInSeconds > -45)
+            {
+                return;
+            }
 
             if (TimeToLiveInSeconds <= 0)
             {
@@ -76,38 +87,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float DrawX = StartX;
             float DrawY = StartY;
             int LineHeight = 25;
-
             g.DrawStringCentered(fntArial26, "VICTORY", new Vector2(Constants.Width / 2, VictoryY), Color.White);
-
             DrawBox(g, new Vector2(DrawX, DrawY), ScreenWidth, ScreenHeight, Color.White);
             DrawX += 100;
             DrawBox(g, new Vector2(DrawX, DrawY), 100, 30, Color.Black);
             DrawBox(g, new Vector2(DrawX, DrawY + 30), 100, ScreenHeight - 30, Color.Blue);
             g.DrawStringCentered(fntArial12, "Level", new Vector2(DrawX + 50, DrawY + 15), Color.White);
-
             DrawX += 100;
             DrawBox(g, new Vector2(DrawX, DrawY), 200, 30, Color.Black);
             DrawBox(g, new Vector2(DrawX, DrawY + 30), 200, ScreenHeight - 30, Color.White);
             g.DrawStringCentered(fntArial12, "Name", new Vector2(DrawX + 100, DrawY + 15), Color.White);
-
             DrawX += 200;
             DrawBox(g, new Vector2(DrawX, DrawY), 100, 30, Color.Black);
             DrawBox(g, new Vector2(DrawX, DrawY + 30), 100, ScreenHeight - 30, Color.Blue);
             g.DrawStringCentered(fntArial12, "Points", new Vector2(DrawX + 50, DrawY + 15), Color.White);
-
             DrawX += 100;
             DrawBox(g, new Vector2(DrawX, DrawY), 100, 30, Color.Black);
             DrawBox(g, new Vector2(DrawX, DrawY + 30), 100, ScreenHeight - 30, Color.White);
             g.DrawStringCentered(fntArial12, "EXP", new Vector2(DrawX + 50, DrawY + 15), Color.White);
-
             DrawX += 100;
             DrawBox(g, new Vector2(DrawX, DrawY), (int)StartX + ScreenWidth - (int)DrawX, 30, Color.Black);
             DrawBox(g, new Vector2(DrawX, DrawY + 30), (int)StartX + ScreenWidth - (int)DrawX, ScreenHeight - 30, Color.Blue);
             g.DrawStringCentered(fntArial12, "Money", new Vector2(DrawX + 50, DrawY + 15), Color.White);
-
             DrawX = (Constants.Width - ScreenWidth) / 2;
             DrawY += 30;
-
             for (int P = 0; P < Owner.ListAllPlayer.Count; P++)
             {
                 Player ActivePlayer = Owner.ListAllPlayer[P];
@@ -121,8 +124,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawStringCentered(fntArial12, ActivePlayer.Name, new Vector2(DrawX + 300, DrawY + 15), Color.White);
                 g.DrawStringCentered(fntArial12, ListPlayerGains[P].EXP.ToString(), new Vector2(DrawX + 550, DrawY + 15), Color.White);
                 g.DrawStringCentered(fntArial12, ListPlayerGains[P].Money.ToString(), new Vector2(DrawX + 650, DrawY + 15), Color.White);
-
-                foreach (var ActiveLocalPlayer in PlayerManager.ListLocalPlayer)
+                foreach (OnlinePlayerBase ActiveLocalPlayer in PlayerManager.ListLocalPlayer)
                 {
                     if (ActiveLocalPlayer.Records == ActivePlayer.Records)
                     {

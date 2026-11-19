@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Globalization;
 using System.ComponentModel;
@@ -10,12 +10,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetCardsRemainingRequirement : SorcererStreetRequirement
     {
-        public enum Targets { SelfHand, SelfDeck, OpponentHand, OpponentDeck }
 
         private Targets _Target;
         private LogicOperators _LogicOperator;
         private NumberTypes _SignOperator;
         private string _Value;
+        public enum Targets { SelfHand, SelfDeck, OpponentHand, OpponentDeck, SelfRemainingDeck, OpponentRemainingDeck }
 
         public SorcererStreetCardsRemainingRequirement()
             : this(null)
@@ -70,6 +70,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CurrentCards = Params.GlobalContext.OpponentCreature.Owner.ListCardInDeck.Count;
             }
 
+            if (_Target == Targets.SelfRemainingDeck)
+            {
+                CurrentCards = Params.GlobalContext.SelfCreature.Owner.ListRemainingCardInDeck.Count;
+            }
+            else if (_Target == Targets.OpponentRemainingDeck)
+            {
+                CurrentCards = Params.GlobalContext.OpponentCreature.Owner.ListRemainingCardInDeck.Count;
+            }
+
             if (_SignOperator == NumberTypes.Absolute)
             {
                 return Operators.CompareValue(_LogicOperator, CurrentCards, int.Parse(EvaluationResult, CultureInfo.InvariantCulture));
@@ -102,6 +111,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _SignOperator = CopyRequirement._SignOperator;
             _Value = CopyRequirement._Value;
         }
+
+
+
+
+
+        #region Properties
 
         [CategoryAttribute("Effects"),
         DescriptionAttribute(""),
@@ -162,5 +177,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 _Value = value;
             }
         }
+
+        #endregion
     }
 }

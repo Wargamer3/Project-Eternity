@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -8,7 +8,7 @@ using ProjectEternity.GameScreens.BattleMapScreen.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public class ActionPanelPlayerSpellConfirm : ActionPanelSorcererStreet
+    public class ActionPanelPlayerSpellConfirm : ActionPanelSpellConfirmation
     {
         private ManualSkill EnchantToAdd;
         private int ActivePlayerIndex;
@@ -16,8 +16,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private double AITimer;
 
-        public ActionPanelPlayerSpellConfirm(SorcererStreetMap Map, ManualSkill EnchantToAdd, int ActivePlayerIndex)
-            : base("Confirm Player Spell", Map, true)
+        public ActionPanelPlayerSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, int ActivePlayerIndex)
+            : base("Confirm Player Spell", Map, true, SpellContext)
         {
             this.EnchantToAdd = EnchantToAdd;
             this.ActivePlayerIndex = ActivePlayerIndex;
@@ -33,34 +33,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-
                 if (AITimer >= 1)
                 {
-                    EnchantHelper.ActivateOnPlayer(Map, Map.GlobalSorcererStreetBattleContext, EnchantToAdd, ActivePlayerIndex, null);
-                    Map.GlobalPlayerContext.ActivePlayer.ListCardInHand.Remove(Map.GlobalPlayerContext.ActiveCard);
-                    RemoveAllSubActionPanels();
+                    ChooseDiscards();
                 }
 
                 return;
             }
+
             if (ActiveInputManager.InputConfirmPressed())
             {
                 if (ActionMenuCursor == 0)
                 {
-                    EnchantHelper.ActivateOnPlayer(Map, Map.GlobalSorcererStreetBattleContext, EnchantToAdd, ActivePlayerIndex, null);
-                    Map.GlobalPlayerContext.ActivePlayer.ListCardInHand.Remove(Map.GlobalPlayerContext.ActiveCard);
-                    RemoveAllSubActionPanels();
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    ChooseDiscards();
                 }
                 else if (ActionMenuCursor == 1)
                 {
+                    SorcererStreetAudio.PlayMenuCancel(Map);
                     RemoveAllSubActionPanels();
                 }
             }
             else if (ActiveInputManager.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++ActionMenuCursor;
                 if (ActionMenuCursor > 1)
+                {
                     ActionMenuCursor = 0;
+                }
 
                 if (Map.OnlineClient != null)
                 {
@@ -69,15 +70,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActiveInputManager.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --ActionMenuCursor;
                 if (ActionMenuCursor < 0)
+                {
                     ActionMenuCursor = 1;
+                }
 
                 if (Map.OnlineClient != null)
                 {
                     Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
                 }
             }
+        }
+
+        protected override void CastSpell(System.Collections.Generic.IReadOnlyList<Card> ListDiscardedCard)
+        {
+            MapSpellCast SpellCast = new SingleTargetSpellCast(Map, SpellUser, HandSpell, TerritoryAbility, EnchantToAdd, ActivePlayerIndex, ListDiscardedCard);
+            SpellPresentation Presentation = null;
+            if (HandSpell != null)
+            {
+                Presentation = HandSpell.Presentation;
+            }
+            Presentation = SpellCast.PreparePresentation(EnchantToAdd, Presentation);
+            if (!Map.IsOnlineClient && !Map.IsServer && Presentation != null)
+            {
+                AddToPanelListAndSelect(new ActionPanelSpellPresentation(Map, Map.ListPlayer[ActivePlayerIndex], Presentation.ResolveAssets(), SpellCast));
+                return;
+            }
+
+            if (!SpellCast.PayCostsAndApplyEffects())
+            {
+                SpellCast.ShowCastFailure();
+                return;
+            }
+
+            SpellCast.ContinueTurnAfterSpell();
         }
 
         public override void DoRead(ByteReader BR)

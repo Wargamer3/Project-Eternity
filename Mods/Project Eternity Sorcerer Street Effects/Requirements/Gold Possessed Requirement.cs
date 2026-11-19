@@ -10,12 +10,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetGoldPossessedRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private LogicOperators _LogicOperator;
         private NumberTypes _SignOperator;
         private string _Value;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetGoldPossessedRequirement()
             : this(null)
@@ -95,6 +95,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _Value = CopyRequirement._Value;
         }
 
+        #region Properties
+
         [CategoryAttribute("Effects"),
         DescriptionAttribute(""),
         DefaultValueAttribute("")]
@@ -154,5 +156,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 _Value = value;
             }
         }
+
+        #endregion
     }
 }

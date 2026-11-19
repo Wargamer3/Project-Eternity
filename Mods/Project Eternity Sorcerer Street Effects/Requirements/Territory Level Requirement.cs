@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core;
@@ -8,11 +8,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetTerriotryLevelRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
-        private int _TerritoryLevel;
+        private string _TerritoryLevel;
+        public enum Targets { Self, Opponent, Secondary }
 
         public SorcererStreetTerriotryLevelRequirement()
             : this(null)
@@ -24,28 +24,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _Target = Targets.Self;
             _LogicOperator = Operators.LogicOperators.GreaterOrEqual;
-            _TerritoryLevel = 0;
+            _TerritoryLevel = "0";
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
             BW.Write((byte)_LogicOperator);
-            BW.Write((byte)_TerritoryLevel);
+            BW.Write(_TerritoryLevel);
         }
 
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
             _LogicOperator = (Operators.LogicOperators)BR.ReadByte();
-            _TerritoryLevel = BR.ReadByte();
+            _TerritoryLevel = BR.ReadString();
         }
 
         public override bool CanActivatePassive()
         {
             int TerritoryLevel = Params.GlobalContext.ActiveTerrain.LandLevel;
+            if (_Target == Targets.Secondary)
+            {
+                TerritoryLevel = Params.GlobalSpellContext.SecondaryTerrain.LandLevel;
+            }
 
-            return Operators.CompareValue(LogicOperator, TerritoryLevel, _TerritoryLevel);
+            int RequiredTerritoryLevel = int.Parse(Params.ActiveParser.Evaluate(_TerritoryLevel), System.Globalization.CultureInfo.InvariantCulture);
+            return Operators.CompareValue(LogicOperator, TerritoryLevel, RequiredTerritoryLevel);
         }
 
         public override BaseSkillRequirement Copy()
@@ -61,21 +66,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetTerriotryLevelRequirement CopyRequirement = Copy as SorcererStreetTerriotryLevelRequirement;
+            SorcererStreetTerriotryLevelRequirement CopyRequirement = (SorcererStreetTerriotryLevelRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                _Target = CopyRequirement._Target;
-                _LogicOperator = CopyRequirement._LogicOperator;
-                _TerritoryLevel = CopyRequirement._TerritoryLevel;
-            }
+            _Target = CopyRequirement._Target;
+            _LogicOperator = CopyRequirement._LogicOperator;
+            _TerritoryLevel = CopyRequirement._TerritoryLevel;
         }
 
         #region Properties
 
         [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        DescriptionAttribute("Read the active territory level, or the second selected territory level."),
+        DefaultValueAttribute(Targets.Self)]
         public Targets Target
         {
             get
@@ -89,8 +91,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        DescriptionAttribute("How the territory level is compared with the configured expression."),
+        DefaultValueAttribute(Operators.LogicOperators.GreaterOrEqual)]
         public Operators.LogicOperators LogicOperator
         {
             get
@@ -104,9 +106,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public int TerritoryLevel
+        DescriptionAttribute("The required territory level or a formula such as targetplayer.highestterritorylevel."),
+        DefaultValueAttribute("0")]
+        public string TerritoryLevel
         {
             get
             {

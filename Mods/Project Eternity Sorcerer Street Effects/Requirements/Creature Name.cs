@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using System.Drawing.Design;
@@ -11,6 +11,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetCreaturesNameRequirement : SorcererStreetRequirement
     {
+
+        private string _RequiredCreaturePath;
+        private Targets _Target;
         public class CreatureSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -20,14 +23,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
-                if (svc != null)
+                if (provider.GetService(typeof(IWindowsFormsEditorService)) != null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures);
-                    if (Items != null)
+                    List<string> ListSelectedCreaturePath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures, "Select a creature", false, "Self");
+                    if (ListSelectedCreaturePath != null && ListSelectedCreaturePath.Count > 0)
                     {
-                        value = Items[0].Substring(0, Items[0].Length - 4).Substring(39);
+                        if (ListSelectedCreaturePath[0] == "Self")
+                        {
+                            value = "Self";
+                        }
+                        else
+                        {
+                            value = Path.ChangeExtension(Path.GetRelativePath("Content/Sorcerer Street/Creature Cards", ListSelectedCreaturePath[0]), null).Replace('\\', '/');
+                        }
                     }
                 }
                 return value;
@@ -35,9 +43,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public enum Targets { Self, Opponent }
-
-        private string _CreatureName;
-        private Targets _Target;
 
         public SorcererStreetCreaturesNameRequirement()
             : this(null)
@@ -47,31 +52,55 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetCreaturesNameRequirement(SorcererStreetBattleParams Params)
             : base("Sorcerer Street Creature Name", Params)
         {
-            _CreatureName = string.Empty;
+            _RequiredCreaturePath = string.Empty;
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
-            BW.Write(_CreatureName);
+            BW.Write(_RequiredCreaturePath);
             BW.Write((byte)_Target);
         }
 
         protected override void Load(BinaryReader BR)
         {
-            _CreatureName = BR.ReadString();
+            _RequiredCreaturePath = BR.ReadString();
             _Target = (Targets)BR.ReadByte();
         }
-        
+
         public override bool CanActivatePassive()
         {
-            return false;
+            BattleCreatureInfo TargetCombatant = Params.GlobalContext.SelfCreature;
+            if (_Target == Targets.Opponent)
+            {
+                TargetCombatant = Params.GlobalContext.OpponentCreature;
+            }
+
+            if (TargetCombatant.Creature == null)
+            {
+                return false;
+            }
+
+            CreatureCard TargetCreature = TargetCombatant.Creature;
+            if (_RequiredCreaturePath == "Self")
+            {
+                SpellActivationContext SpellTargets = Params.GlobalContext.Selection;
+                if (SpellTargets != null)
+                {
+                    return TargetCreature == SpellTargets.CastingCard;
+                }
+
+                SorcererStreetMap Map = Params.Map;
+                return Map != null && Map.PendingTerritoryAbility != null && TargetCreature == Map.PendingTerritoryAbility.Source;
+            }
+
+            return string.Equals(TargetCreature.Path, _RequiredCreaturePath, StringComparison.OrdinalIgnoreCase);
         }
 
         public override BaseSkillRequirement Copy()
         {
             SorcererStreetCreaturesNameRequirement NewRequirement = new SorcererStreetCreaturesNameRequirement(Params);
 
-            NewRequirement._CreatureName = _CreatureName;
+            NewRequirement._RequiredCreaturePath = _RequiredCreaturePath;
             NewRequirement._Target = _Target;
 
             return NewRequirement;
@@ -79,30 +108,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetCreaturesNameRequirement CopyRequirement = Copy as SorcererStreetCreaturesNameRequirement;
+            SorcererStreetCreaturesNameRequirement CopyRequirement = (SorcererStreetCreaturesNameRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                _CreatureName = CopyRequirement._CreatureName;
-                _Target = CopyRequirement._Target;
-            }
+            _RequiredCreaturePath = CopyRequirement._RequiredCreaturePath;
+            _Target = CopyRequirement._Target;
         }
 
         #region Properties
 
         [Editor(typeof(CreatureSelector), typeof(UITypeEditor)),
         CategoryAttribute(""),
-        DescriptionAttribute("The creature card path."),
-        DefaultValueAttribute(0)]
-        public string CreatureName
+        DescriptionAttribute("The required creature card path. Self checks the creature that cast the spell."),
+        DefaultValueAttribute("")]
+        public string RequiredCreaturePath
         {
             get
             {
-                return _CreatureName;
+                return _RequiredCreaturePath;
             }
             set
             {
-                _CreatureName = value;
+                _RequiredCreaturePath = value;
+            }
+        }
+
+        [Category("Requirement"),
+        Description("The creature whose card path is checked.")]
+        public Targets Target
+        {
+            get
+            {
+                return _Target;
+            }
+            set
+            {
+                _Target = value;
             }
         }
 

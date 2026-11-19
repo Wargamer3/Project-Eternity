@@ -1,18 +1,23 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+using System.Globalization;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class GainGoldEffect : SorcererStreetEffect
     {
-        public enum Targets { Self, Opponent }
 
         public static string Name = "Sorcerer Street Gain Gold";
 
         private Targets _Target;
         private string _Value;
+
+
+        private string _BattleAnimation = string.Empty;
+        public enum Targets { Self, Opponent, SourcePlayer, SelectedPlayer }
 
         public GainGoldEffect()
             : base(Name, false)
@@ -25,17 +30,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _Value = string.Empty;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
             _Value = BR.ReadString();
+            BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
             BW.Write(_Value);
+            BW.Write(BattleAnimation);
         }
 
         public override bool CanActivate()
@@ -45,18 +52,79 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            string EvaluationResult = Params.ActiveParser.Evaluate(_Value);
-            int FinalResult = int.Parse(EvaluationResult);
-            Params.GlobalContext.SelfCreature.Owner.Gold += FinalResult;
-            Params.Map.UpdateTotalMagic();
-            if (FinalResult < 0)
+            BattleCreatureInfo TargetCreature = LocalContext.SelfCreature;
+            Player GoldRecipient;
+
+            switch (_Target)
             {
-                return "Lost " + (-FinalResult) + " Gold";
+                case Targets.SourcePlayer:
+                    GoldRecipient = LocalContext.EnchantmentSourcePlayer;
+                    if (GoldRecipient == null)
+                    {
+                        GoldRecipient = LocalContext.RequireSelection().SpellUser;
+                    }
+                    break;
+
+                case Targets.SelectedPlayer:
+                    GoldRecipient = LocalContext.RequireSelection().Target;
+                    break;
+
+                case Targets.Opponent:
+                    TargetCreature = LocalContext.OpponentCreature;
+                    GoldRecipient = TargetCreature.Owner;
+                    break;
+
+                default:
+                    GoldRecipient = TargetCreature.Owner;
+                    break;
+            }
+
+            int GoldChange = GetGoldChange(Params.ActiveParser, GoldRecipient.Gold);
+            GoldRecipient.Gold = checked(GoldRecipient.Gold + GoldChange);
+            if (Params.Map != null)
+            {
+                Params.Map.UpdateTotalMagic();
+            }
+            if (BattleAnimation.Length > 0 && LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                Params.GlobalContext.QueueBattleAnimation(TargetCreature, BattleAnimation);
+            }
+            if (GoldChange < 0)
+            {
+                return "Lost " + -(long)GoldChange + " Gold";
+            }
+            return "Gained " + GoldChange + " Gold";
+        }
+
+        public override bool PreviewForAI()
+        {
+            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+
+            if (_Value.Contains("random.", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            FormulaParser Parser = ResourceEstimates.CreateFormulaParser();
+            if (_Target == Targets.SourcePlayer || ResourceEstimates.SpellContext.Target == ResourceEstimates.SpellContext.SpellUser)
+            {
+                ResourceEstimates.ChangeGold(GetGoldChange(Parser, ResourceEstimates.SpellUserGold), 0);
             }
             else
             {
-                return "Gained " + EvaluationResult + " Gold";
+                ResourceEstimates.ChangeGold(0, GetGoldChange(Parser, ResourceEstimates.TargetGold));
             }
+            return true;
+        }
+
+        private int GetGoldChange(FormulaParser Parser, int CurrentGold)
+        {
+            int GoldChange = decimal.ToInt32(decimal.Truncate(decimal.Parse(Parser.Evaluate(_Value), CultureInfo.InvariantCulture)));
+            if (_Target == Targets.SelectedPlayer && GoldChange < 0)
+            {
+                GoldChange = Math.Max(-Math.Max(0, CurrentGold), GoldChange);
+            }
+            return GoldChange;
         }
 
         protected override BaseEffect DoCopy()
@@ -65,6 +133,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             NewEffect._Target = _Target;
             NewEffect._Value = _Value;
+            NewEffect.BattleAnimation = BattleAnimation;
 
             return NewEffect;
         }
@@ -75,6 +144,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             _Target = NewEffect._Target;
             _Value = NewEffect._Value;
+            BattleAnimation = NewEffect.BattleAnimation;
         }
 
         #region Properties
@@ -95,7 +165,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [CategoryAttribute(""),
-        DescriptionAttribute("Number of symbols to gain."),
+        DescriptionAttribute("Amount of gold to gain or lose."),
         DefaultValueAttribute(0)]
         public string Value
         {
@@ -106,6 +176,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Value = value;
+            }
+        }
+
+        [Category("Presentation")]
+        [Description("The animation played when the effect awards gold in battle.")]
+        [DefaultValue("")]
+        public string BattleAnimation
+        {
+            get
+            {
+                return _BattleAnimation;
+            }
+            set
+            {
+                _BattleAnimation = value;
             }
         }
 

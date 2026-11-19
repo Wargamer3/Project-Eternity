@@ -26,6 +26,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
+            if (GameScreen.GraphicsDevice == null)
+            {
+                return;
+            }
+
             Camera = new DefaultCamera(GameScreen.GraphicsDevice);
             Map.Camera3DOverride = Camera;
 
@@ -79,8 +84,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                     float TopLeft2 = Vector2.Dot(Axis2, new Vector2(Tile3DPositionIn2DTopLeft.X, Tile3DPositionIn2DTopLeft.Y));
                                     float BottomLeft = Vector2.Dot(Axis2, new Vector2(Tile3DPositionIn2DBottomLeft.X, Tile3DPositionIn2DBottomLeft.Y));
 
-                                    if (MouseValue1 >= TopLeft1 && MouseValue1 <= TopRight
-                                        && MouseValue2 >= TopLeft2 && MouseValue2 <= BottomLeft)
+                                    if (MouseValue1 >= TopLeft1 && MouseValue1 <= TopRight && MouseValue2 >= TopLeft2 && MouseValue2 <= BottomLeft)
                                     {
                                         ActiveTerrain = ActiveLayer.ArrayTerrain[X, Y];
                                         return;
@@ -93,6 +97,82 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SetTarget();
+        }
+
+        protected bool MoveCursorToTerrain(GameTime gameTime, TerrainSorcererStreet Terrain)
+        {
+            bool Arrived = true;
+            Vector3 TilePosition = new Vector3(Terrain.WorldPosition.X, Terrain.WorldPosition.Z, Terrain.WorldPosition.Y);
+            Vector3 Tile3DPositionIn2DCenter = GameScreen.GraphicsDevice.Viewport.Project(TilePosition + new Vector3(Map.TileSize.X / 2f, 0, Map.TileSize.Y / 2f), Camera.Projection, Camera.View, Matrix.Identity);
+            Vector3 Tile3DPositionIn2DTopLeft = GameScreen.GraphicsDevice.Viewport.Project(TilePosition, Camera.Projection, Camera.View, Matrix.Identity);
+            Vector3 Tile3DPositionIn2DBottomRight = GameScreen.GraphicsDevice.Viewport.Project(TilePosition + new Vector3(Map.TileSize.X, 0, Map.TileSize.Y), Camera.Projection, Camera.View, Matrix.Identity);
+
+            float MinDistanceLeft = Tile3DPositionIn2DCenter.X - Tile3DPositionIn2DTopLeft.X;
+            float MinDistanceRight = Tile3DPositionIn2DBottomRight.X - Tile3DPositionIn2DCenter.X;
+            float MinDistanceUp = Tile3DPositionIn2DCenter.Y - Tile3DPositionIn2DTopLeft.Y;
+            float MinDistanceDown = Tile3DPositionIn2DBottomRight.Y - Tile3DPositionIn2DCenter.Y;
+            float CursorStep = (float)(0.3f * gameTime.ElapsedGameTime.TotalMilliseconds);
+            float LeftEdge = Tile3DPositionIn2DCenter.X - MinDistanceLeft * 0.4f;
+            float RightEdge = Tile3DPositionIn2DCenter.X + MinDistanceRight * 0.4f;
+            float TopEdge = Tile3DPositionIn2DCenter.Y - MinDistanceUp * 0.4f;
+            float BottomEdge = Tile3DPositionIn2DCenter.Y + MinDistanceDown * 0.4f;
+            if (CursorPosition.X < LeftEdge)
+            {
+                CursorPosition.X += CursorStep;
+                if (CursorPosition.X > Tile3DPositionIn2DCenter.X)
+                {
+                    CursorPosition.X = Tile3DPositionIn2DCenter.X;
+                }
+                if (CursorPosition.X < LeftEdge)
+                {
+                    Arrived = false;
+                }
+            }
+            else if (CursorPosition.X > RightEdge)
+            {
+                CursorPosition.X -= CursorStep;
+                if (CursorPosition.X < Tile3DPositionIn2DCenter.X)
+                {
+                    CursorPosition.X = Tile3DPositionIn2DCenter.X;
+                }
+                if (CursorPosition.X > RightEdge)
+                {
+                    Arrived = false;
+                }
+            }
+            if (CursorPosition.Y < TopEdge)
+            {
+                CursorPosition.Y += CursorStep;
+                if (CursorPosition.Y > Tile3DPositionIn2DCenter.Y)
+                {
+                    CursorPosition.Y = Tile3DPositionIn2DCenter.Y;
+                }
+                if (CursorPosition.Y < TopEdge)
+                {
+                    Arrived = false;
+                }
+            }
+            else if (CursorPosition.Y > BottomEdge)
+            {
+                CursorPosition.Y -= CursorStep;
+                if (CursorPosition.Y < Tile3DPositionIn2DCenter.Y)
+                {
+                    CursorPosition.Y = Tile3DPositionIn2DCenter.Y;
+                }
+                if (CursorPosition.Y > BottomEdge)
+                {
+                    Arrived = false;
+                }
+            }
+
+            if (!Arrived)
+            {
+                ActiveTerrain = null;
+                return false;
+            }
+
+            ActiveTerrain = Terrain;
+            return true;
         }
 
         public void UpdateCamera()

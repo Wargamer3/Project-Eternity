@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -33,15 +33,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long AvoidedToll = 2 * SpellBoardValue.GetTollExposure(Params.Map, SpellContext.Target);
+            long CreatureHandCost = SpellBoardValue.GetHandCost(SpellContext.Target, SpellContext.CastingCard, CreatureCard.CreatureCardType);
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, AvoidedToll - CreatureHandCost));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             TollImmunityEffect NewTollImmunityEffect = new TollImmunityEffect(Params);
             NewTollImmunityEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            NewTollImmunityEffect.Lifetime[0].LifetimeTypeValue = 4;
+            NewTollImmunityEffect.Lifetime[0].LifetimeTypeValue = 2;
 
             InvasionLimitEffect NewInvasionLimitEffect = new InvasionLimitEffect(Params);
             NewInvasionLimitEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            NewInvasionLimitEffect.Lifetime[0].LifetimeTypeValue = 4;
+            NewInvasionLimitEffect.Lifetime[0].LifetimeTypeValue = 2;
 
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewTollImmunityEffect, NewInvasionLimitEffect }, IconHolder.Icons.sprPlayerInnocence);
             return "Innocence";

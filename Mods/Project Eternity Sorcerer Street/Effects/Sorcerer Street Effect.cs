@@ -1,4 +1,3 @@
-﻿using System;
 using System.IO;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -7,34 +6,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class SorcererStreetEffect : BaseEffect
     {
-        protected SorcererStreetBattleParams Params;
-
-        // When an effect is copied to be activated, the global context is copied into the local context.
-        // This context is local and can't be changed.
-        public readonly SorcererStreetBattleContext LocalContext;
+        protected internal SorcererStreetBattleParams Params;
+        protected SorcererStreetBattleContext LocalContext { get; private set; }
 
         protected SorcererStreetEffect(string EffectTypeName, bool IsPassive)
-            : base(EffectTypeName, IsPassive)
+            : this(EffectTypeName, IsPassive, null)
         {
-            Params = null;
         }
 
-        /// <summary>
-        /// Used for reflection
-        /// </summary>
-        /// <param name="EffectTypeName"></param>
-        /// <param name="EffectContext"></param>
         protected SorcererStreetEffect(string EffectTypeName, bool IsPassive, SorcererStreetBattleParams Params)
             : base(EffectTypeName, IsPassive)
         {
-            if (Params != null)
+            this.Params = Params;
+        }
+
+        public virtual void PreloadContent()
+        {
+        }
+
+        public override void ExecuteEffect()
+        {
+            if (!IsPassive && HasExecuted)
             {
-                this.Params = Params;
-                LocalContext = new SorcererStreetBattleContext(Params.GlobalContext);
-                if (Params.RememberEffects)
-                {
-                    Params.GlobalContext.ListActivatedEffect.Add(this);
-                }
+                return;
+            }
+
+            LocalContext = new SorcererStreetBattleContext(Params.GlobalContext);
+
+            base.ExecuteEffect();
+
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && Params.RememberEffects && !string.IsNullOrEmpty(ActivationInfo))
+            {
+                Params.GlobalContext.ListActivatedEffect.Add(this);
             }
         }
 
@@ -53,7 +56,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void ReactivateEffect()
         {
-            throw new NotImplementedException();
+            LocalContext = new SorcererStreetBattleContext(Params.GlobalContext);
+            ActivationInfo = DoExecuteEffect();
         }
     }
 }

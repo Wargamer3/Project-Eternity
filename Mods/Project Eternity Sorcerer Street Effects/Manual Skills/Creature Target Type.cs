@@ -2,7 +2,7 @@
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetCreatureTargetType : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetCreatureTargetType : SorcererStreetCreatureSpellTarget
     {
         public static string Name = "Sorcerer Street Creature";
 
@@ -15,16 +15,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetCreatureTargetType(SorcererStreetBattleParams Context)
             : base(Name, true, Context)
         {
-        }
-
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
-        {
-            return true;
-        }
-
-        public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
-        {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSelectCreatureSpell(Params.Map, ActiveSkill, true, true));
         }
 
         public override ManualSkillTarget Copy()

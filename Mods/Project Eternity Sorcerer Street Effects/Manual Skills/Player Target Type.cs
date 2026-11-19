@@ -1,37 +1,45 @@
-﻿using ProjectEternity.Core.Skill;
+using System.Collections.Generic;
+using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetPlayerTargetType : ManualSkillActivationSorcererStreet
+    public class SorcererStreetPlayerTargetType : SorcererStreetSpellTarget
     {
+        public static string Name = "Sorcerer Street Player";
+
         public SorcererStreetPlayerTargetType()
             : this(null)
         {
-
         }
 
         public SorcererStreetPlayerTargetType(SorcererStreetBattleParams Params)
-            : base(PlayerTargetType, true, Params)
+            : this(Name, Params)
         {
         }
 
-        public override bool CanActivateOnTarget(ManualSkill ActiveSkill)
+        protected SorcererStreetPlayerTargetType(string Name, SorcererStreetBattleParams Params)
+            : base(Name, Params)
         {
-            return false;
+            PlayerTarget = PlayerTargets.Any;
         }
 
-        public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
+        public override List<SpellActivationContext> GetSpellTargets(ManualSkill Spell, out bool RandomPlayer)
         {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSelectPlayerSpell(Params.Map, ActiveSkill, false));
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            RandomPlayer = PlayerTarget == PlayerTargets.RandomEnemy;
+            List<SpellActivationContext> ListSpellTargets = new List<SpellActivationContext>();
+            foreach (Player TargetPlayer in GetEligiblePlayers(Spell, SpellContext))
+            {
+                ListSpellTargets.Add(new SpellActivationContext(SpellContext, TargetPlayer));
+            }
+            return ListSpellTargets;
         }
 
         public override ManualSkillTarget Copy()
         {
-            return new SorcererStreetPlayerTargetType(Params);
-        }
-
-        public override void CopyMembers(ManualSkillTarget Copy)
-        {
+            SorcererStreetPlayerTargetType NewTarget = new SorcererStreetPlayerTargetType(Params);
+            NewTarget.CopyMembers(this);
+            return NewTarget;
         }
     }
 }

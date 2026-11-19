@@ -11,12 +11,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SorcererStreetMap Map;
         private readonly SorcererStreetUnit ActiveSquad;
 
-        HashSet<MovementAlgorithmTile> ListAllAttackTerrain = new HashSet<MovementAlgorithmTile>();
-        HashSet<MovementAlgorithmTile> ListRefusedAttackTerrain = new HashSet<MovementAlgorithmTile>();
-        public List<MovementAlgorithmTile> ListUsableAttackTerrain = new List<MovementAlgorithmTile>();
+        HashSet<MovementAlgorithmTile> ListAllAttackTerrain;
+        HashSet<MovementAlgorithmTile> ListRefusedAttackTerrain;
+        public List<MovementAlgorithmTile> ListUsableAttackTerrain;
 
         public PERAttackPahtfinding(SorcererStreetMap Map, SorcererStreetUnit ActiveSquad)
         {
+            ListAllAttackTerrain = new HashSet<MovementAlgorithmTile>();
+            ListRefusedAttackTerrain = new HashSet<MovementAlgorithmTile>();
+            ListUsableAttackTerrain = new List<MovementAlgorithmTile>();
             this.Map = Map;
             this.ActiveSquad = ActiveSquad;
         }
@@ -125,9 +128,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 #region Corners
 
-                if (CurrentX != NextX && (CurrentY != NextY || CurrentZ != NextZ)
-                    || CurrentY != NextY && (CurrentX != NextX || CurrentZ != NextZ)
-                    || CurrentZ != NextZ && (CurrentX != NextX || CurrentY != NextY))
+                if (CurrentX != NextX && (CurrentY != NextY || CurrentZ != NextZ) || CurrentY != NextY && (CurrentX != NextX || CurrentZ != NextZ) || CurrentZ != NextZ && (CurrentX != NextX
+                    || CurrentY != NextY))
                 {
                     int CornerNextX = NextX;
                     int CornerNextY = NextY;

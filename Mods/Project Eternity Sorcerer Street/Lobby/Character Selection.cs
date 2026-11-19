@@ -77,18 +77,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             sndButtonOver = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Over.wav");
             sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");
-
             float Ratio = Constants.Height / 2160f;
             CharacterMenuX = (int)(70 * Ratio);
             BoxPerLine = (Constants.Width - Constants.Width / 3 - CharacterMenuX) / BoxWidth;
-
             int DrawX = (int)(Constants.Width - 502 * Ratio);
             int DrawY = (int)(100 * Ratio);
             ReturnToLobbyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Big}{Centered}{Color:65,70,65,255}Return To Lobby}}", "Deathmatch/Lobby Menu/Interactive/Button Back To Lobby", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, SelectBackToLobbyButton);
-
             InventoryScrollbar = new EmptyBoxScrollbar(new Vector2(Constants.Width - 23, BattleMapInventoryScreen.MiddleSectionY + 3), BattleMapInventoryScreen.MiddleSectionHeight - 5, 10, OnInventoryScrollbarChange);
             InventoryScrollbar.ChangeMaxValue(CurrentContainer.ListCharacter.Count * BoxHeight - BattleMapInventoryScreen.MiddleSectionHeight);
-
             string[] ArrayPlayerName = new string[PlayerManager.ListLocalPlayer.Count];
             for (int P = 0; P < PlayerManager.ListLocalPlayer.Count; P++)
             {
@@ -97,14 +93,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (CanChangePlayer)
             {
-                PlayerControlDropDown = new DropDownButton(Content, "{{Text:{Font:Oxanium Light Bigger}{Centered}{Color:243, 243, 243, 255}" + ActivePlayer.Name + "}}",
-                    ArrayPlayerName,
-                    "Deathmatch/Lobby Menu/Interactive/Button Grey",
-                    new Vector2((int)(2400 * Ratio), (int)(120 * Ratio)), 4, 1, Ratio, OnButtonOver, (SelectedIndex, SelectedItem) => { OnPlayerControlChange(SelectedIndex, SelectedItem); });
-
+                PlayerControlDropDown = new DropDownButton(Content, "{{Text:{Font:Oxanium Light Bigger}{Centered}{Color:243, 243, 243, 255}" + ActivePlayer.Name + "}}", ArrayPlayerName, "Deathmatch/Lobby Menu/Interactive/Button Grey", new Vector2((int)(2400 * Ratio), (int)(120 * Ratio)), 4, 1, Ratio, OnButtonOver, (SelectedIndex, SelectedItem) =>
+                {
+                    OnPlayerControlChange(SelectedIndex, SelectedItem);
+                });
                 ArrayUIElement = new IUIElement[]
                 {
-                    PlayerControlDropDown, ReturnToLobbyButton,
+                    PlayerControlDropDown,
+                    ReturnToLobbyButton,
                 };
             }
             else
@@ -118,9 +114,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
             fntOxanimumBold = Content.Load<SpriteFont>("Fonts/Oxanium Bold");
             fntOxanimumBoldTitle = Content.Load<SpriteFont>("Fonts/Oxanium Bold Title");
-
             sprSelectAUnitToBuy = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Frame Outline");
-
             CubeBackground.Load(Content);
         }
 
@@ -135,12 +129,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UpdateCharacterSkinSelection();
 
             PlayerCharacterInfo CharacterToDraw = ActivePlayer.Inventory.Character;
+            CharacterToDraw.Character.EnsureGltf();
             if (CharacterToDraw.Character.FbxModel != null)
             {
                 CharacterToDraw.Character.FbxModel.Update(gameTime);
             }
             else if (CharacterToDraw.Character.GLTFModel != null)
             {
+                CharacterToDraw.Character.GLTFModel.PlayAnimation(0);
                 CharacterToDraw.Character.GLTFModel.Update(gameTime);
             }
 
@@ -254,10 +250,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ItemCount += 1;
             }
 
-            if (MouseIndex >= 0 && MouseIndex < ItemCount
-                && MouseXFinal >= SpriteOffset && MouseXFinal < SpriteOffset + BoxWidth
-                && MouseX >= CharacterMenuX && MouseX < CharacterMenuX + BoxPerLine * BoxWidth
-                && MouseYFinal >= 4 && MouseYFinal < 4 + BoxHeight)
+            if (MouseIndex >= 0 && MouseIndex < ItemCount && MouseXFinal >= SpriteOffset && MouseXFinal < SpriteOffset + BoxWidth && MouseX >= CharacterMenuX
+                && MouseX < CharacterMenuX + BoxPerLine * BoxWidth && MouseYFinal >= 4 && MouseYFinal < 4 + BoxHeight)
             {
                 if (MouseIndex >= CurrentContainer.ListFolder.Count)
                 {
@@ -293,9 +287,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int MouseXFinal = (MouseX - X) % SkinBoxWidth;
             int MouseYFinal = (MouseY - DrawY) % LineHeight;
 
-            if (MouseIndex >= 0 && MouseIndex < SkinCount
-                && MouseXFinal >= SpriteOffset && MouseXFinal < SpriteOffset + SkinBoxWidth
-                && MouseX >= X && MouseX < X + BoxPerLine * SkinBoxWidth
+            if (MouseIndex >= 0 && MouseIndex < SkinCount && MouseXFinal >= SpriteOffset && MouseXFinal < SpriteOffset + SkinBoxWidth && MouseX >= X && MouseX < X + BoxPerLine * SkinBoxWidth
                 && MouseYFinal >= 4 && MouseYFinal < 4 + SkinBoxHeight)
             {
                 return MouseIndex;
@@ -353,18 +345,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 int FinalX = X + XPos * BoxWidth;
                 DrawBox(g, new Vector2(FinalX + 8, DrawY + 12), BoxWidth - 16, BoxHeight - 24, Color.FromNonPremultiplied(255, 255, 255, 0));
                 g.Draw(GameScreen.sprPixel, new Rectangle(FinalX + 8, DrawY + 12, BoxWidth - 16, BoxHeight - 24), Lobby.BackgroundColor);
-                g.DrawStringCenteredBackground(fntMenuText, "Last Folder",
-                    new Vector2(FinalX + BoxWidth / 2, DrawY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
+                g.DrawStringCenteredBackground(fntMenuText, "Last Folder", new Vector2(FinalX + BoxWidth / 2, DrawY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
 
                 ++XPos;
             }
 
-            for (int YPos = StartIndex; YPos < TotalItem; YPos += BoxPerLine)
+            for (int R = StartIndex; R < TotalItem; R += BoxPerLine)
             {
-                while (XPos < BoxPerLine && XPos + YPos < TotalItem)
+                while (XPos < BoxPerLine && XPos + R < TotalItem)
                 {
                     int FinalX = X + XPos * BoxWidth;
-                    int CurrentIndex = XPos + YPos;
+                    int CurrentIndex = XPos + R;
 
                     DrawEmptyBox(g, new Vector2(FinalX, DrawY), BoxWidth, BoxHeight);
 
@@ -377,8 +368,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         DrawBox(g, new Vector2(FinalX + 8, DrawY + 12), BoxWidth - 16, BoxHeight - 24, Color.FromNonPremultiplied(255, 255, 255, 0));
                         g.Draw(GameScreen.sprPixel, new Rectangle(FinalX + 8, DrawY + 12, BoxWidth - 16, BoxHeight - 24), Lobby.BackgroundColor);
-                        g.DrawStringCenteredBackground(fntMenuText, CurrentContainer.ListFolder[CurrentIndex].Name,
-                            new Vector2(FinalX + BoxWidth / 2, DrawY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
+                        g.DrawStringCenteredBackground(fntMenuText, CurrentContainer.ListFolder[CurrentIndex].Name, new Vector2(FinalX + BoxWidth / 2, DrawY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
                     }
                     else
                     {
@@ -424,9 +414,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     g.Draw(sprPixel, new Rectangle(FinalX, FinalY, BoxWidth, BoxHeight), Color.FromNonPremultiplied(255, 255, 255, 127));
                     DrawBox(g, new Vector2(FinalX - 10, FinalY + BoxHeight), BoxWidth + 30, 25, Color.Black);
-                    g.DrawStringMiddleAligned(fntMenuText,
-                        SelectedCharacter.Character.Name,
-                        new Vector2(FinalX + 5 + BoxWidth / 2, FinalY + BoxHeight), Color.White);
+                    g.DrawStringMiddleAligned(fntMenuText, SelectedCharacter.Character.Name, new Vector2(FinalX + 5 + BoxWidth / 2, FinalY + BoxHeight), Color.White);
                 }
                 else
                 {
@@ -454,7 +442,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int S = 0; S < SkinCount; ++S)
             {
                 DrawEmptyBox(g, new Vector2(X - SkinBoxWidth / 2 - 2, SkinSectionY), SkinBoxWidth, SkinBoxHeight);
-                g.Draw(CharacterToDraw.ListOwnedUnitSkin[S].CharacterSkin.SpriteShop, new Rectangle(X, SkinSectionY + 37, SkinSpriteWidth, SkinSpriteHeight), null, Color.White, 0, new Vector2(CharacterToDraw.ListOwnedUnitSkin[S].CharacterSkin.SpriteShop.Width / 2, CharacterToDraw.ListOwnedUnitSkin[S].CharacterSkin.SpriteShop.Height / 2), SpriteEffects.None, 0);
+                g.Draw(CharacterToDraw.ListOwnedUnitSkin[S].CharacterSkin.SpriteShop, new Rectangle(X, SkinSectionY + 37, SkinSpriteWidth, SkinSpriteHeight), null, Color.White, 0, new Vector2(CharacterToDraw.ListOwnedUnitSkin[S].CharacterSkin.SpriteShop.Width / 2,
+                    CharacterToDraw.ListOwnedUnitSkin[S].CharacterSkin.SpriteShop.Height / 2), SpriteEffects.None, 0);
 
                 X += SkinBoxWidth;
             }
@@ -492,6 +481,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
+            CharacterToDraw.Character.EnsureGltf();
             if (CharacterToDraw.Character.FbxModel != null)
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
@@ -513,8 +503,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ModelProjection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * ModelProjection;
                 }
 
-                Matrix ModelView = Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(8.5f) * Matrix.CreateTranslation(1500, 750, 0);
-                CharacterToDraw.Character.GLTFModel.Draw(ModelView, ModelProjection, Matrix.Identity);
+                Matrix ModelView = Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(8.5f) * Matrix.CreateTranslation(1500,
+                    750, 0);
+                // Preserve the old renderer's Z reflection and the winding expected by the local renderer.
+                SorcererStreetGltf.Draw(CharacterToDraw.Character.GLTFModel, ModelView, ModelProjection, Matrix.CreateScale(1f, 1f, -1f));
             }
             else if (CharacterToDraw.Character.Unit3DModel != null)
             {

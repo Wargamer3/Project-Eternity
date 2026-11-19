@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -9,10 +9,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ChangeElementEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Change Element";
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private ElementalAffinity _Element;
+        public enum Targets { Self, Opponent }
 
         public ChangeElementEffect()
             : base(Name, false)
@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _Target = Targets.Self;
             _Element = ElementalAffinity.Neutral;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
@@ -47,7 +47,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).ArrayElementAffinity = new ElementalAffinity[1] { _Element };
+            CreatureCard TargetCreature = LocalContext.SelfCreature.Creature;
+
+            if (_Target == Targets.Opponent)
+            {
+                TargetCreature = LocalContext.OpponentCreature.Creature;
+            }
+
+            TargetCreature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ArrayElementAffinity = new ElementalAffinity[] { _Element };
 
             return "Change Element " + _Element;
         }

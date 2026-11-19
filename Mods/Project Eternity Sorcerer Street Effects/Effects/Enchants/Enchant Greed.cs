@@ -1,11 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Raises target territory's toll value to 1.5x. / In Battle: HP-10
-    public sealed class EnchantGreedEffect : SorcererStreetEffect
+    public sealed class EnchantGreedEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Greed";
 
@@ -18,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,42 +31,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.GetTollValue(Params.Map) / 2 + ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -10, 0));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            List<BaseEffect> ListEffect = new List<BaseEffect>();
+            ChangeTollEffect Toll = new ChangeTollEffect(Params);
+            Toll.SignOperator = Core.Operators.SignOperators.MultiplicatedEqual;
+            Toll.TollModifier = "1.5";
+            ChangeStatsEffect Health = new ChangeStatsEffect(Params);
+            Health.Stat = ChangeStatsEffect.Stats.FinalHP;
+            Health.SignOperator = Core.Operators.SignOperators.MinusEqual;
+            Health.Value = "10";
 
-            ChangeTollEffect NewChangeTollEffect = new ChangeTollEffect(Params);
-            NewChangeTollEffect.SignOperator = Core.Operators.SignOperators.MultiplicatedEqual;
-            NewChangeTollEffect.Value = "1.5";
-
-            DealDamageEffect NewDealDamageEffect = new DealDamageEffect(Params);
-            NewDealDamageEffect.DamageToDeal = "10";
-
-            ListEffect.Add(NewChangeTollEffect);
-            ListEffect.Add(NewDealDamageEffect);
-            BaseAutomaticSkill NewEnchant = new BaseAutomaticSkill();
-
-            NewEnchant.CurrentLevel = 1;
-            NewEnchant.Name = Name;
-
-            BaseSkillLevel DefaultSkillLevel = new BaseSkillLevel();
-            NewEnchant.ListSkillLevel.Add(DefaultSkillLevel);
-            BaseSkillActivation Activation1 = new BaseSkillActivation();
-            DefaultSkillLevel.ListActivation.Add(Activation1);
-            BaseSkillActivation Activation2 = new BaseSkillActivation();
-            DefaultSkillLevel.ListActivation.Add(Activation2);
-
-            Activation1.ListRequirement.Add(new SorcererStreetOnCreateRequirement());
-            Activation1.ListEffect.Add(NewChangeTollEffect);
-            Activation1.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-            Activation1.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
-
-            Activation2.ListRequirement.Add(new SorcererStreetEnchantPhaseRequirement());
-            Activation2.ListEffect.Add(NewDealDamageEffect);
-            Activation2.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-            Activation2.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
-
-            Params.GlobalContext.SelfCreature.Creature.Enchant = new Enchant(NewEnchant, IconHolder.Icons.sprCreatureGreed);
+            Enchant NewEnchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetEnchantPhaseRequirement(Params), Toll, IconHolder.Icons.sprCreatureGreed);
+            Enchant BattlePenalty = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params), Health);
+            NewEnchant.Skill.CurrentSkillLevel.ListActivation.AddRange(BattlePenalty.Skill.CurrentSkillLevel.ListActivation);
+            LocalContext.SelfCreature.Creature.Enchant = NewEnchant;
             return "Greed";
         }
 

@@ -20,7 +20,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int ListMoveTypeCount = BR.ReadInt32();
             ListTerrainType = new List<string>(ListMoveTypeCount);
-            for (int i = 0; i < ListMoveTypeCount; ++i)
+            for (int M = 0; M < ListMoveTypeCount; ++M)
             {
                 ListTerrainType.Add(BR.ReadString());
             }

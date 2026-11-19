@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.IO;
 using ProjectEternity.Core.Item;
@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _LowerValue = 4;
             _UpperValue = 6;
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
             _LowerValue = BR.ReadByte();
@@ -45,7 +45,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteEffect()
         {
-            return null;
+            LocalContext.SelfCreature.Creature.GlobalAbilities.RestrictNormalDieToFourThroughSix = true;
+            return Name;
         }
 
         protected override BaseEffect DoCopy()

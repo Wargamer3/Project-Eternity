@@ -4,6 +4,8 @@ using System.Text;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
+using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
+using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.Graphics;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -213,6 +215,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayerAlliances = BR.ReadByte();
         }
 
+        internal int GetGoldReserve()
+        {
+            return Math.Clamp(RemainingMagic - 1, 0, 8) * 25;
+        }
+
         public bool IsWillingToPurchase(int CurrentMagic, int AskingPrice)
         {
             if (CurrentMagic < AskingPrice)
@@ -261,8 +268,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public string SpriteShopPath;
         public Texture2D SpriteShop;
         public string Model3DPath;
+        public string GltfPath;
         public AnimatedModelTransparent Unit3DModel;
-        public GltfModel GLTFModel;
+        public Animated3DModel GLTFModel;
         public FbxModel FbxModel;
 
         public string Tags;//Used to categorize Characters
@@ -287,6 +295,207 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public QuoteSet[] ArrayBaseQuoteSet;
         public List<string> ListQuoteSetMapName;
         public List<string> ListQuoteSetVersusName;
+
+        #endregion
+
+        public PlayerCharacter(PlayerCharacter Clone)
+        {
+            this.SpriteMapPath = Clone.SpriteMapPath;
+            this.SpriteMap = Clone.SpriteMap;
+            this.SpriteShopPath = Clone.SpriteShopPath;
+            this.SpriteShop = Clone.SpriteShop;
+            this.Model3DPath = Clone.Model3DPath;
+            this.GltfPath = Clone.GltfPath;
+            this.Unit3DModel = Clone.Unit3DModel;
+            this.GLTFModel = Clone.GLTFModel;
+            this.FbxModel = Clone.FbxModel;
+
+            this.Tags = Clone.Tags;
+
+            this.Name = Clone.Name;
+            this.CharacterPath = Clone.CharacterPath;
+            this.Description = Clone.Description;
+            this.Price = Clone.Price;
+
+            this.ListWhitelist = new List<string>(Clone.ListWhitelist);
+            this.ListBlacklist = new List<string>(Clone.ListBlacklist);
+            this.ListAIBook = new List<string>(Clone.ListAIBook);
+
+            this.ArraySpell = (ManualSkill[])Clone.ArraySpell.Clone();
+            this.ArraySkill = (BaseAutomaticSkill[])Clone.ArraySkill.Clone();
+            this.ArrayRelationshipBonus = (BaseAutomaticSkill[])Clone.ArrayRelationshipBonus.Clone();
+
+            this.ArrayBaseQuoteSet = (QuoteSet[])Clone.ArrayBaseQuoteSet.Clone();
+
+            this.ListQuoteSetVersusName = new List<string>(Clone.ListQuoteSetVersusName);
+        }
+
+        public PlayerCharacter(string CharacterPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        {
+            this.CharacterPath = CharacterPath;
+            FileStream FS = new FileStream("Content/Sorcerer Street/Characters/" + CharacterPath + ".pec", FileMode.Open, FileAccess.Read);
+            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            BR.BaseStream.Seek(0, SeekOrigin.Begin);
+            //Init variables.
+            Name = BR.ReadString();
+            Description = BR.ReadString();
+            Price = BR.ReadInt32();
+            SpriteShopPath = BR.ReadString();
+            SpriteMapPath = BR.ReadString();
+            Model3DPath = BR.ReadString();
+            Tags = BR.ReadString();
+            byte ArraySpellCount = BR.ReadByte();
+            ArraySpell = new ManualSkill[ArraySpellCount];
+            for (int S = 0; S < ArraySpellCount; ++S)
+            {
+                ArraySpell[S] = new ManualSkill("Content/Characters/Spirits/" + BR.ReadString() + ".pecs", DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                ArraySpell[S].ActivationCost = BR.ReadInt32();
+            }
+
+            byte ArraySkillCount = BR.ReadByte();
+            ArraySkill = new BaseAutomaticSkill[ArraySkillCount];
+            for (int S = 0; S < ArraySkillCount; ++S)
+            {
+                string RelativePath = BR.ReadString();
+                ArraySkill[S] = new BaseAutomaticSkill("Content/Characters/Skills/" + RelativePath + ".pecs", RelativePath, DicRequirement, DicEffect, DicAutomaticSkillTarget);
+            }
+
+            byte ListWhitelistCount = BR.ReadByte();
+            ListWhitelist = new List<string>(ListWhitelistCount);
+            for (int S = 0; S < ListWhitelistCount; ++S)
+            {
+                ListWhitelist.Add(BR.ReadString());
+            }
+
+            byte ListBlacklistCount = BR.ReadByte();
+            ListBlacklist = new List<string>(ListBlacklistCount);
+            for (int S = 0; S < ListBlacklistCount; ++S)
+            {
+                ListBlacklist.Add(BR.ReadString());
+            }
+
+            byte ListAIBookCount = BR.ReadByte();
+            ListAIBook = new List<string>(ListAIBookCount);
+            for (int S = 0; S < ListAIBookCount; ++S)
+            {
+                ListAIBook.Add(BR.ReadString());
+            }
+
+            byte RelationshipBonusCount = BR.ReadByte();
+            ArrayRelationshipBonus = new BaseAutomaticSkill[RelationshipBonusCount];
+            for (int S = 0; S < RelationshipBonusCount; ++S)
+            {
+                string RelationshipBonusName = BR.ReadString();
+                int RelationshipLevel = BR.ReadInt32();
+                ArrayRelationshipBonus[S] = new BaseAutomaticSkill("Content/Characters/Relationships/" + RelationshipBonusName + ".pecr", RelationshipBonusName, DicRequirement, DicEffect, DicAutomaticSkillTarget);
+                ArrayRelationshipBonus[S].CurrentLevel = RelationshipLevel;
+                for (int L = 0; L < ArrayRelationshipBonus[S].ListSkillLevel.Count; ++L)
+                {
+                    BaseSkillRequirement NewSkillRequirement = BaseSkillRequirement.LoadCopy(BR, DicRequirement);
+                    ArrayRelationshipBonus[S].ListSkillLevel[L].ListActivation[0].ListRequirement.Add(NewSkillRequirement);
+                }
+            }
+
+            PlayerCharacterAIParameter = new PlayerCharacterAIParameters(BR);
+        #region Quotes
+            int ListQuoteSetMapNameCount = BR.ReadInt32();
+            ListQuoteSetMapName = new List<string>(ListQuoteSetMapNameCount);
+            for (int Q = 0; Q < ListQuoteSetMapNameCount; Q++)
+            {
+                ListQuoteSetMapName.Add(BR.ReadString());
+            }
+
+            int ListQuoteSetVersusNameCount = BR.ReadInt32();
+            ListQuoteSetVersusName = new List<string>(ListQuoteSetVersusNameCount);
+            for (int Q = 0; Q < ListQuoteSetVersusNameCount; Q++)
+            {
+                ListQuoteSetVersusName.Add(BR.ReadString());
+            }
+
+            byte ArrayBaseQuoteSetCount = BR.ReadByte();
+            ArrayBaseQuoteSet = new QuoteSet[ArrayBaseQuoteSetCount];
+            //Base quotes
+            for (int I = 0; I < ArrayBaseQuoteSetCount; I++)
+            {
+                ArrayBaseQuoteSet[I] = new QuoteSet(BR);
+            }
+
+        #endregion
+            FS.Close();
+            BR.Close();
+            if (Content != null)
+            {
+                string FinalSpriteMapPath = "/Map Sprites/" + CharacterPath;
+                if (!string.IsNullOrEmpty(SpriteMapPath))
+                {
+                    FinalSpriteMapPath = "/Map Sprites/" + SpriteMapPath;
+                }
+
+                string FinalSpriteUnitPath = "/Shop Sprites/Characters/" + CharacterPath;
+                if (!string.IsNullOrEmpty(SpriteShopPath))
+                {
+                    FinalSpriteUnitPath = "/Shop Sprites/Characters/" + SpriteShopPath;
+                }
+
+                string UnitDirectory = Path.GetDirectoryName("Content/Sorcerer Street/");
+                string XNADirectory = UnitDirectory.Substring(8);
+                if (File.Exists(UnitDirectory + FinalSpriteMapPath + ".xnb"))
+                {
+                    SpriteMap = Content.Load<Texture2D>(XNADirectory + FinalSpriteMapPath);
+                }
+                else
+                {
+                    SpriteMap = Content.Load<Texture2D>("Deathmatch/Units/Default");
+                }
+
+                if (File.Exists(UnitDirectory + FinalSpriteUnitPath + ".xnb"))
+                {
+                    SpriteShop = Content.Load<Texture2D>(XNADirectory + FinalSpriteUnitPath);
+                }
+                else
+                {
+                    SpriteShop = Content.Load<Texture2D>("Deathmatch/Units/Default");
+                }
+
+                if (!string.IsNullOrEmpty(Model3DPath))
+                {
+                    string[] ArrayModelFolder = Model3DPath.Split(new string[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+                    string ModelFolder = Model3DPath.Substring(0, Model3DPath.Length - ArrayModelFolder[ArrayModelFolder.Length - 1].Length);
+                    string FolderName = new DirectoryInfo(Path.GetDirectoryName("Sorcerer Street/Models/Characters/" + Model3DPath)).Name;
+                    string ModelDirectory = Path.Combine("Content/Sorcerer Street/Models/Characters/", ModelFolder);
+                    string GlbPath = Path.Combine(ModelDirectory, FolderName) + ".glb";
+                    if (File.Exists(GlbPath))
+                    {
+                        GltfPath = GlbPath;
+                    }
+                    else
+                    {
+                        Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Characters/" + Model3DPath);
+                        Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Walking", "Walking", Content);
+                        Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Idle", "Idle", Content);
+                        Unit3DModel.DisableLights();
+                        string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
+                        if (RuntimeFbx != null)
+                        {
+                            FbxModel = new FbxModel(GameScreen.GraphicsDevice, RuntimeFbx);
+                        }
+                    }
+                }
+            }
+        }
+
+        public void EnsureGltf()
+        {
+            if (GLTFModel != null || string.IsNullOrEmpty(GltfPath) || GameScreen.GraphicsDevice == null)
+            {
+                return;
+            }
+
+            GLTFModel = new Animated3DModel(GameScreen.GraphicsDevice, GltfPath, Lighting: SagaSceneLighting.Default) { Lighting = SagaSceneLighting.CharacterSelection };
+            GLTFModel.IsLooping = true;
+            GLTFModel.PlayAnimation(0);
+        }
 
         public QuoteSet Introduction => ArrayBaseQuoteSet[0];
         public QuoteSet AllianceIntroduction => ArrayBaseQuoteSet[1];
@@ -318,187 +527,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public QuoteSet WonMatch => ArrayBaseQuoteSet[27];
         public QuoteSet WonAllianceMatch => ArrayBaseQuoteSet[28];
 
-        #endregion
-
-        public PlayerCharacter(PlayerCharacter Clone)
-        {
-            this.SpriteMapPath = Clone.SpriteMapPath;
-            this.SpriteMap = Clone.SpriteMap;
-            this.SpriteShopPath = Clone.SpriteShopPath;
-            this.SpriteShop = Clone.SpriteShop;
-            this.Model3DPath = Clone.Model3DPath;
-            this.Unit3DModel = Clone.Unit3DModel;
-
-            this.Tags = Clone.Tags;
-
-            this.Name = Clone.Name;
-            this.CharacterPath = Clone.CharacterPath;
-            this.Description = Clone.Description;
-            this.Price = Clone.Price;
-
-            this.ListWhitelist = new List<string>(Clone.ListWhitelist);
-            this.ListBlacklist = new List<string>(Clone.ListBlacklist);
-            this.ListAIBook = new List<string>(Clone.ListAIBook);
-
-            this.ArraySpell = (ManualSkill[])Clone.ArraySpell.Clone();
-            this.ArraySkill = (BaseAutomaticSkill[])Clone.ArraySkill.Clone();
-            this.ArrayRelationshipBonus = (BaseAutomaticSkill[])Clone.ArrayRelationshipBonus.Clone();
-
-            this.ArrayBaseQuoteSet = (QuoteSet[])Clone.ArrayBaseQuoteSet.Clone();
-
-            this.ListQuoteSetVersusName = new List<string>(Clone.ListQuoteSetVersusName);
-        }
-
-        public PlayerCharacter(string CharacterPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
-        {
-            this.CharacterPath = CharacterPath;
-
-            FileStream FS = new FileStream("Content/Sorcerer Street/Characters/" + CharacterPath + ".pec", FileMode.Open, FileAccess.Read);
-            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
-            BR.BaseStream.Seek(0, SeekOrigin.Begin);
-
-            //Init variables.
-            Name = BR.ReadString();
-            Description = BR.ReadString();
-            Price = BR.ReadInt32();
-
-            SpriteShopPath = BR.ReadString();
-            SpriteMapPath = BR.ReadString();
-            Model3DPath = BR.ReadString();
-            Tags = BR.ReadString();
-
-            byte ArraySpellCount = BR.ReadByte();
-            ArraySpell = new ManualSkill[ArraySpellCount];
-
-            for (int S = 0; S < ArraySpellCount; ++S)
-            {
-                ArraySpell[S] = new ManualSkill("Content/Characters/Spirits/" + BR.ReadString() + ".pecs", DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-                ArraySpell[S].ActivationCost = BR.ReadInt32();
-            }
-
-            byte ArraySkillCount = BR.ReadByte();
-            ArraySkill = new BaseAutomaticSkill[ArraySkillCount];
-
-            for (int S = 0; S < ArraySkillCount; ++S)
-            {
-                string RelativePath = BR.ReadString();
-                ArraySkill[S] = new BaseAutomaticSkill("Content/Characters/Skills/" + RelativePath + ".pecs", RelativePath, DicRequirement, DicEffect, DicAutomaticSkillTarget);
-            }
-
-            byte ListWhitelistCount = BR.ReadByte();
-            ListWhitelist = new List<string>(ListWhitelistCount);
-            for (int S = 0; S < ListWhitelistCount; ++S)
-            {
-                ListWhitelist.Add(BR.ReadString());
-            }
-
-            byte ListBlacklistCount = BR.ReadByte();
-            ListBlacklist = new List<string>(ListBlacklistCount);
-            for (int S = 0; S < ListBlacklistCount; ++S)
-            {
-                ListBlacklist.Add(BR.ReadString());
-            }
-
-            byte ListAIBookCount = BR.ReadByte();
-            ListAIBook = new List<string>(ListAIBookCount);
-            for (int S = 0; S < ListAIBookCount; ++S)
-            {
-                ListAIBook.Add(BR.ReadString());
-            }
-
-            byte RelationshipBonusCount = BR.ReadByte();
-            ArrayRelationshipBonus = new BaseAutomaticSkill[RelationshipBonusCount];
-
-            for (int S = 0; S < RelationshipBonusCount; ++S)
-            {
-                string RelationshipBonusName = BR.ReadString();
-                int RelationshipLevel = BR.ReadInt32();
-                ArrayRelationshipBonus[S] = new BaseAutomaticSkill("Content/Characters/Relationships/" + RelationshipBonusName + ".pecr", RelationshipBonusName, DicRequirement, DicEffect, DicAutomaticSkillTarget);
-
-                ArrayRelationshipBonus[S].CurrentLevel = RelationshipLevel;
-
-                for (int L = 0; L < ArrayRelationshipBonus[S].ListSkillLevel.Count; ++L)
-                {
-                    BaseSkillRequirement NewSkillRequirement = BaseSkillRequirement.LoadCopy(BR, DicRequirement);
-                    ArrayRelationshipBonus[S].ListSkillLevel[L].ListActivation[0].ListRequirement.Add(NewSkillRequirement);
-                }
-            }
-
-            PlayerCharacterAIParameter = new PlayerCharacterAIParameters(BR);
-
-            #region Quotes
-
-            int ListQuoteSetMapNameCount = BR.ReadInt32();
-            ListQuoteSetMapName = new List<string>(ListQuoteSetMapNameCount);
-            for (int Q = 0; Q < ListQuoteSetMapNameCount; Q++)
-                ListQuoteSetMapName.Add(BR.ReadString());
-
-            int ListQuoteSetVersusNameCount = BR.ReadInt32();
-            ListQuoteSetVersusName = new List<string>(ListQuoteSetVersusNameCount);
-            for (int Q = 0; Q < ListQuoteSetVersusNameCount; Q++)
-                ListQuoteSetVersusName.Add(BR.ReadString());
-
-            byte ArrayBaseQuoteSetCount = BR.ReadByte();
-            ArrayBaseQuoteSet = new QuoteSet[ArrayBaseQuoteSetCount];
-            //Base quotes
-            for (int I = 0; I < ArrayBaseQuoteSetCount; I++)
-            {
-                ArrayBaseQuoteSet[I] = new QuoteSet(BR);
-            }
-
-            #endregion
-
-            FS.Close();
-            BR.Close();
-
-            if (Content != null)
-            {
-                string FinalSpriteMapPath = "/Map Sprites/" + CharacterPath;
-                if (!string.IsNullOrEmpty(SpriteMapPath))
-                    FinalSpriteMapPath = "/Map Sprites/" + SpriteMapPath;
-
-                string FinalSpriteUnitPath = "/Shop Sprites/Characters/" + CharacterPath;
-                if (!string.IsNullOrEmpty(SpriteShopPath))
-                    FinalSpriteUnitPath = "/Shop Sprites/Characters/" + SpriteShopPath;
-
-                string UnitDirectory = Path.GetDirectoryName("Content/Sorcerer Street/");
-                string XNADirectory = UnitDirectory.Substring(8);
-
-                if (File.Exists(UnitDirectory + FinalSpriteMapPath + ".xnb"))
-                    SpriteMap = Content.Load<Texture2D>(XNADirectory + FinalSpriteMapPath);
-                else
-                    SpriteMap = Content.Load<Texture2D>("Deathmatch/Units/Default");
-
-                if (File.Exists(UnitDirectory + FinalSpriteUnitPath + ".xnb"))
-                    SpriteShop = Content.Load<Texture2D>(XNADirectory + FinalSpriteUnitPath);
-                else
-                    SpriteShop = Content.Load<Texture2D>("Deathmatch/Units/Default");
-
-                if (!string.IsNullOrEmpty(Model3DPath))
-                {
-                    string[] ArrayModelFolder = Model3DPath.Split(new string[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                    string ModelFolder = Model3DPath.Substring(0, Model3DPath.Length - ArrayModelFolder[ArrayModelFolder.Length - 1].Length);
-                    Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Characters/" + Model3DPath);
-
-                    Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Walking", "Walking", Content);
-                    Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Idle", "Idle", Content);
-                    Unit3DModel.DisableLights();
-
-                    string FolderName = new DirectoryInfo(Path.GetDirectoryName("Sorcerer Street/Models/Characters/" + Model3DPath)).Name;
-                    string ModelDirectory = Path.Combine("Content/Sorcerer Street/Models/Characters/", ModelFolder);
-                    string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
-                    if (RuntimeFbx != null)
-                    {
-                        FbxModel = new FbxModel(GameScreen.GraphicsDevice, RuntimeFbx);
-                    }
-                    else if (File.Exists(Path.Combine(ModelDirectory, FolderName) + ".glb"))
-                    {
-                        GLTFModel = new GltfModel(GameScreen.GraphicsDevice, Path.Combine(ModelDirectory, FolderName) + ".glb");
-                    }
-                }
-            }
-        }
-
         private static string FindRuntimeFbx(string ModelDirectory)
         {
             if (!Directory.Exists(ModelDirectory))
@@ -511,8 +539,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (string FilePath in Directory.GetFiles(ModelDirectory, "*.fbx"))
             {
                 string FileName = Path.GetFileName(FilePath);
-                if (FileName.Equals("Default.fbx", StringComparison.OrdinalIgnoreCase)
-                    || FileName.Equals("Idle.fbx", StringComparison.OrdinalIgnoreCase)
+                if (FileName.Equals("Default.fbx", StringComparison.OrdinalIgnoreCase) || FileName.Equals("Idle.fbx", StringComparison.OrdinalIgnoreCase)
                     || FileName.Equals("Walking.fbx", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;

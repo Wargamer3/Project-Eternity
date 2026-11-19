@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature reflects all non-scroll attack damage during battle.
-    public sealed class EnchantReflectionEffect : SorcererStreetEffect
+    public sealed class EnchantReflectionEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Reflection";
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,14 +31,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, ExpectedCreatureState.HP, ExpectedCreatureState.HP));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             ReflectDamageEffect NewReflectDamageEffect = new ReflectDamageEffect(Params);
-            NewReflectDamageEffect.ReflectionTypes = new ActionPanelBattleAttackPhase.AttackTypes[] {ActionPanelBattleAttackPhase.AttackTypes.NonScrolls };
+            NewReflectDamageEffect.ReflectionTypes = new BattleAttackRules.AttackTypes[] {BattleAttackRules.AttackTypes.NonScrolls };
             NewReflectDamageEffect.SignOperator = Core.Operators.NumberTypes.Relative;
             NewReflectDamageEffect.Value = "100";
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateBattleEnchant(Name, NewReflectDamageEffect, IconHolder.Icons.sprCreatureReflect);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params), NewReflectDamageEffect, IconHolder.Icons.sprCreatureReflect);
             return "Reflection";
         }
 

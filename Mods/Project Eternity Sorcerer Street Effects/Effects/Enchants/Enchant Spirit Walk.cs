@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature can travel to any vacant land within the area when moving.
-    public sealed class EnchantSpiritWalkEffect : SorcererStreetEffect
+    public sealed class EnchantSpiritWalkEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Spirit Walk";
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,10 +31,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            long Value = 0;
+            foreach (TerrainSorcererStreet ActiveDestination in Params.Map.GetTerritoriesWithinCreatureMovementRange(ExpectedCreatureState.Territory, 2, 4))
+            {
+                if (ActiveDestination.DefendingCreature == null)
+                {
+                    Value = Math.Max(Value, ActiveDestination.BaseValue - ExpectedCreatureState.Territory.BaseValue);
+                }
+            }
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, Value);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetEnchantPhaseRequirement(), new FreeTravelEffect(), IconHolder.Icons.sprCreatureSpiritWalk);
-            return null;
+            CreatureCard Target = LocalContext.SelfCreature.Creature;
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetEnchantPhaseRequirement(Params), new FreeTravelEffect(Params), IconHolder.Icons.sprCreatureSpiritWalk);
+
+            return "Spirit Walk";
         }
 
         protected override BaseEffect DoCopy()

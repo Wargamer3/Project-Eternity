@@ -13,9 +13,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "DialogPhase";
 
-        public enum QuoteEventTypes { TerritoryCommand, BattleEnd, TerritoryClaim }
-        public enum QuoteTypes { Introduction, Banter, TerritoryClaim, Chain, TerritoryLevelUp, SuccessfulInvasion, FailedInvasion, Defense, MoneyGain, MoneyLoss, ObjectiveAchieved, Won }
-
         private List<QuoteSetVersus> QuoteSet;
         private Texture2D sprPortrait;
 
@@ -23,6 +20,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private Player ActivePlayer;
         private double AITimer;
+
+        public enum QuoteEventTypes { TerritoryCommand, BattleEnd, TerritoryClaim }
+        public enum QuoteTypes { Introduction, Banter, TerritoryClaim, Chain, TerritoryLevelUp, SuccessfulInvasion, FailedInvasion, Defense, MoneyGain, MoneyLoss, ObjectiveAchieved, Won }
 
         public ActionPanelDialogPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -255,6 +255,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveInputManager.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 RemoveFromPanelList(this);
             }
         }
@@ -281,7 +282,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Scale = 1.4f;
             int TextboxWidth = 700;
             g.Draw(Map.sprPortraitStart, new Vector2(0, (int)(Constants.Height - Map.sprPortraitStart.Height * Scale)), null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 1f);
-            g.Draw(Map.sprPortraitMiddle, new Rectangle((int)(Map.sprPortraitStart.Width * Scale - Scale), (int)(Constants.Height - Map.sprPortraitMiddle.Height * Scale), (int)(TextboxWidth * Scale), (int)(Map.sprPortraitMiddle.Height * Scale)), null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 1f);
+            g.Draw(Map.sprPortraitMiddle, new Rectangle((int)(Map.sprPortraitStart.Width * Scale - Scale), (int)(Constants.Height - Map.sprPortraitMiddle.Height * Scale), (int)(TextboxWidth * Scale), (int)(Map.sprPortraitMiddle.Height * Scale)), null, Color.White, 0f, Vector2.Zero,
+                SpriteEffects.None, 1f);
             g.Draw(Map.sprPortraitEnd, new Vector2((Map.sprPortraitStart.Width + TextboxWidth) * Scale - 3 * Scale, (int)(Constants.Height - Map.sprPortraitEnd.Height * Scale)), null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 1f);
             g.DrawString(Map.fntFinlanderFont, "Zeneth", new Vector2(370 * Scale, Constants.Height - 230 * Scale), Color.White);
             Text.Draw(g, new Vector2(350 * Scale, Constants.Height - 170 * Scale));
@@ -299,10 +301,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-            AnimatedModelTransparent ActiveModel = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.Unit3DModel;
-            if (ActiveModel != null)
+            Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.EnsureGltf();
+            ProjectEternity.Core.Rendering.Animated3DModel ActiveGltf = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.UnitGltfModel;
+            if (ActiveGltf != null)
             {
-                ActiveModel.Draw3D(g.GraphicsDevice, Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(7f) * Matrix.CreateTranslation(150, 2000, 0), Projection, Matrix.Identity);
+                SorcererStreetGltf.Draw(ActiveGltf, SorcererStreetGltf.Portrait(7f, 150, 2000), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.Identity);
+            }
+            else
+            {
+                AnimatedModelTransparent ActiveModel = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.Unit3DModel;
+                if (ActiveModel != null)
+                {
+                    ActiveModel.Draw3D(g.GraphicsDevice, Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(7f) * Matrix.CreateTranslation(150, 2000, 0), Projection, Matrix.Identity);
+                }
             }
             g.End();
             g.Begin();

@@ -7,7 +7,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string OnShoot = "On Shoot Squad PER";
 
         private SquadPERParams _Params;
-        protected SquadPERParams Params { get { return _Params; } }
+        protected SquadPERParams Params
+        {
+            get
+            {
+                return _Params;
+            }
+        }
 
         public SquadPERRequirement(string EffectTypeName, SquadPERParams Params)
             : base(EffectTypeName)

@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature receives land effect from lands of any element.
-    public sealed class EnchantMimicryEffect : SorcererStreetEffect
+    public sealed class EnchantMimicryEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Mimicry";
 
@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -31,9 +31,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            string Element = Params.Map.TerrainHolder.ListTerrainType[ExpectedCreatureState.Territory.TerrainTypeIndex];
+            int ExistingLandHP = BattlePreparationSequence.GetLandBonus(ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None), Element, ExpectedCreatureState.LandLevel);
+
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, ExpectedCreatureState.LandLevel * 10 - ExistingLandHP, 0));
+
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateBattleEnchant(Name, new DisableLandBonusRestrictionsEffect(Params), IconHolder.Icons.sprCreatureMimicry);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new DisableLandBonusRestrictionsEffect(Params), IconHolder.Icons.sprCreatureMimicry);
             return null;
         }
 

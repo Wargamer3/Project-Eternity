@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
@@ -9,9 +9,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Set Player Direction";
 
-        public enum PlayerDirections { None, Left, Right, Up, Down}
-
         private PlayerDirections _PlayerDirection;
+
+        public enum PlayerDirections { None, Left, Right, Up, Down}
 
         public SetPlayerDirectionEffect()
             : base(Name, false)

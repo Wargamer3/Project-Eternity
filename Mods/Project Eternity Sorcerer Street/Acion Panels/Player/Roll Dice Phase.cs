@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -46,23 +46,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            VisibleDiceValue = 0;
-            MinimumDiceValue = Map.LowestDieRoll;
-            MaximumDiceValue = Map.HighestDieRoll;
-            int EnchantMin = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).DiceValueMin;
-            int EnchantMax = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).DiceValueMax;
+            Player.PlayerAbilities Abilities = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            GetDiceRange(Map, Abilities, out MinimumDiceValue, out MaximumDiceValue);
+            ForcedDiceValue = Abilities.DiceValue;
+            // Confirmation can arrive before the first animation tick.
+            VisibleDiceValue = NextDiceValue();
+        }
 
-            if (EnchantMin >= 0)
+        internal static void GetDiceRange(SorcererStreetMap Map, Player.PlayerAbilities Abilities, out int MinimumRoll, out int MaximumRoll)
+        {
+            if (Abilities.DiceValue >= 0)
             {
-                MinimumDiceValue = EnchantMin;
+                MinimumRoll = Abilities.DiceValue;
+                MaximumRoll = Abilities.DiceValue;
+                return;
             }
 
-            if (EnchantMax >= 0)
+            MinimumRoll = Map.LowestDieRoll;
+            MaximumRoll = Map.HighestDieRoll;
+            if (Map.GetGlobalCreatureAbilities().RestrictNormalDieToFourThroughSix)
             {
-                MaximumDiceValue = EnchantMax;
+                MinimumRoll = 4;
+                MaximumRoll = 6;
             }
+            if (Abilities.DiceValueMin >= 0)
+            {
+                MinimumRoll = Abilities.DiceValueMin;
+            }
+            if (Abilities.DiceValueMax >= 0)
+            {
+                MaximumRoll = Abilities.DiceValueMax;
+            }
+        }
 
-            ForcedDiceValue = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).DiceValue;
+        private int NextDiceValue()
+        {
+            return ForcedDiceValue >= 0 ? ForcedDiceValue : Random.Next(MinimumDiceValue, MaximumDiceValue + 1);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -79,7 +98,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (AnimationTimer >= 0.05)
                 {
-                    VisibleDiceValue = Random.Next(MinimumDiceValue, MaximumDiceValue);
+                    VisibleDiceValue = NextDiceValue();
                     AnimationTimer = 0;
                 }
             }
@@ -135,10 +154,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 RollDice();
             }
             else if (InputHelper.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
             }
@@ -152,14 +173,51 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                VisibleDiceValue = Random.Next(0, MaximumDiceValue) + 1;
+                VisibleDiceValue = NextDiceValue();
             }
         }
 
         public void RollDice()
         {
             RemoveFromPanelList(this);
-            AddToPanelListAndSelect(new ActionPanelMovementPhase(Map, ActivePlayerIndex, VisibleDiceValue, ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Backward));
+            Player.PlayerAbilities Abilities = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            if (Abilities.ChooseMovementDirection)
+            {
+                Abilities.ChooseMovementDirection = false;
+                AddToPanelListAndSelect(new MovementDirectionChoice(Map, ActivePlayer, ActivePlayerIndex, VisibleDiceValue));
+            }
+            else
+            {
+                AddToPanelListAndSelect(new ActionPanelMovementPhase(Map, ActivePlayerIndex, VisibleDiceValue, Abilities.Backward));
+            }
+        }
+
+        private sealed class MovementDirectionChoice : ActionPanelSpellChoice
+        {
+            private readonly int PlayerIndex;
+            private readonly int DiceValue;
+
+            public MovementDirectionChoice(SorcererStreetMap Map, Player Player, int PlayerIndex, int DiceValue)
+                : base(Map, Player, "Choose movement direction", 2)
+            {
+                this.PlayerIndex = PlayerIndex;
+                this.DiceValue = DiceValue;
+            }
+
+            protected override string GetChoiceLabel(int ChoiceIndex)
+            {
+                if (ChoiceIndex == 0)
+                {
+                    return "Forward";
+                }
+
+                return "Backward";
+            }
+
+            protected override void Choose(int ChoiceIndex)
+            {
+                AddToPanelListAndSelect(new ActionPanelMovementPhase(Map, PlayerIndex, DiceValue, ChoiceIndex == 1));
+            }
         }
 
         protected override void OnCancelPanel()

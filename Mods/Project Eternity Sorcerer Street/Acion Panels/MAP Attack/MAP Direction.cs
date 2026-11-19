@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
@@ -49,18 +49,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 AimUp();
             }
             else if (InputHelper.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 AimDown();
             }
             else if (InputHelper.InputLeftPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 AimLeft();
             }
             else if (InputHelper.InputRightPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 AimRight();
             }
 
@@ -69,7 +73,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else if (InputHelper.InputConfirmPressed() || MouseHelper.InputLeftButtonReleased())
             {
                 Map.SelectMAPEnemies(ActivePlayerIndex, ActiveSquadIndex, MAPAttributes, ListMVHoverPoints, ListAttackTerrain);
-                Map.sndConfirm.Play();
+                SorcererStreetAudio.PlayMenuConfirm(Map);
 
             }
 

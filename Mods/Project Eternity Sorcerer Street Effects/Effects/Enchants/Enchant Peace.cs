@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target territory cannot be invaded. / Target territory's toll value becomes 0.
-    public sealed class EnchantPeaceEffect : SorcererStreetEffect
+    public sealed class EnchantPeaceEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Peace";
 
@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -32,13 +32,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            long BattleGoldEstimate = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, ExpectedCreatureState.HP, 0);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, BattleGoldEstimate - ExpectedCreatureState.GetTollValue(Params.Map));
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             ChangeTollEffect NewChangeTollEffect = new ChangeTollEffect(Params);
             NewChangeTollEffect.SignOperator = Core.Operators.SignOperators.Equal;
-            NewChangeTollEffect.Value = "0";
+            NewChangeTollEffect.TollModifier = "0";
 
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewChangeTollEffect, new InvasionProtectionEffect() }, IconHolder.Icons.sprCreaturePeace);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewChangeTollEffect, new InvasionProtectionEffect(Params) }, IconHolder.Icons.sprCreaturePeace);
             return "Peace";
         }
 

@@ -1,13 +1,12 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
-using ProjectEternity.Core.Effects;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class EnchantRemoveEnchantEffect : SorcererStreetEffect
     {
-        public static string Name = "Sorcerer Street Remove Enchant";
+        public static string Name = EnchantHelper.RemoveEnchantEffectName;
 
         public EnchantRemoveEnchantEffect()
             : base(Name, false)
@@ -32,12 +31,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            AISpellPreview Preview = Params.AISpellPreview;
+            if (Preview.ExpectedCreatureState != null)
+            {
+                Preview.ExpectedCreatureState.SetEnchantmentGoldEstimate(string.Empty, 0);
+                return true;
+            }
+
+            if (Preview.SpellContext.Terrain != null)
+            {
+                return false;
+            }
+
+            long EnchantmentGoldValue = SpellBoardValue.GetPlayerEnchantValue(Params.Map, Preview.SpellContext);
+            Preview.ResourceEstimates.AddBoardGoldEstimate(-EnchantmentGoldValue);
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
-            //Play Activation Animation
+            if (LocalContext.SelfCreature.Creature != null)
+            {
+                LocalContext.SelfCreature.Creature.Enchant = null;
+                LocalContext.SelfCreature.Creature.ClearAbilities();
+            }
+            else
+            {
+                LocalContext.SelfCreature.Owner.Enchant = null;
+                LocalContext.SelfCreature.Owner.ClearAbilities();
+            }
 
-            //Enchant Player
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = null;
             return "Remove Enchant";
         }
 

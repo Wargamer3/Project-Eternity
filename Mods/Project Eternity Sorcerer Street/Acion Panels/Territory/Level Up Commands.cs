@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -12,41 +12,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "Terrain Commands";
 
-        private enum CreatureCommands { LevelLand, CreatureMovement, TerrainChange }
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private TerrainSorcererStreet ActiveTerrain;
         private double AITimer;
-        private int PlayerAIChoiceIndex;
-        int SelectedUpgradeLevel => ActiveTerrain.LandLevel + ActionMenuCursor;
+        private readonly int AIUpgradeLevel;
+        private int SelectedUpgradeLevel => ActiveTerrain.LandLevel + ActionMenuCursor + 1;
 
         public ActionPanelTerrainLevelUpCommands(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
         }
 
-        public ActionPanelTerrainLevelUpCommands(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain)
+        public ActionPanelTerrainLevelUpCommands(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain, int AIUpgradeLevel = 0)
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             this.ActiveTerrain = ActiveTerrain;
+            this.AIUpgradeLevel = AIUpgradeLevel;
+        }
+
+        internal static bool CanUpgrade(Player Owner, TerrainSorcererStreet Territory)
+        {
+            return Territory.PlayerOwner == Owner && Territory.DefendingCreature != null && Territory.TerrainTypeIndex != 0 && Territory.LandLevel < 5
+                && !Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock
+                && !Owner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock;
         }
 
         public override void OnSelect()
         {
-            PlayerAIChoiceIndex = 0;
-
-            for (int i = ActiveTerrain.LandLevel + 1; i <= 5; i++)
-            {
-                int NextUpgradePrice = ActionPanelTerrainLevelUpCommands.GetFinalUpgradePrice(ActiveTerrain, i);
-
-                if (ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter.IsWillingToPurchase(ActivePlayer.Gold, NextUpgradePrice))
-                {
-                    PlayerAIChoiceIndex = i - ActiveTerrain.LandLevel;
-                }
-            }
+            ActionMenuCursor = 0;
+            AITimer = 0;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -57,21 +55,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (AITimer > 0.6f)
                 {
                     AITimer = 0;
-                    if (ActionMenuCursor < PlayerAIChoiceIndex)
+                    if (!CanUpgrade(ActivePlayer, ActiveTerrain) || AIUpgradeLevel <= ActiveTerrain.LandLevel)
+                    {
+                        RemoveFromPanelList(this);
+                    }
+                    else if (SelectedUpgradeLevel < AIUpgradeLevel)
                     {
                         ++ActionMenuCursor;
+                        SorcererStreetAudio.PlayMenuCursor(Map);
                     }
-                    else if (ActionMenuCursor > PlayerAIChoiceIndex)
+                    else if (SelectedUpgradeLevel > AIUpgradeLevel)
                     {
                         --ActionMenuCursor;
+                        SorcererStreetAudio.PlayMenuCursor(Map);
+                    }
+                    else if (BuyUpgrade(SelectedUpgradeLevel))
+                    {
+                        SorcererStreetAudio.PlayMenuConfirm(Map);
                     }
                     else
                     {
-                        int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, SelectedUpgradeLevel);
-                        if (UpgradePrice <= ActivePlayer.Gold)
-                        {
-                            BuyUpgrade(UpgradePrice);
-                        }
+                        RemoveFromPanelList(this);
                     }
                 }
                 return;
@@ -81,43 +85,63 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (--ActionMenuCursor < 0)
                 {
-                    ActionMenuCursor = 5;
+                    ActionMenuCursor = 5 - ActiveTerrain.LandLevel;
                 }
+                SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputDownPressed())
             {
-                if (++ActionMenuCursor > 5)
+                if (++ActionMenuCursor > 5 - ActiveTerrain.LandLevel)
                 {
                     ActionMenuCursor = 0;
                 }
+                SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputConfirmPressed())
             {
                 if (ActionMenuCursor < 5 - ActiveTerrain.LandLevel)
                 {
-                    int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, ActiveTerrain.LandLevel + ActionMenuCursor);
-                    if (UpgradePrice <= ActivePlayer.Gold)
+                    if (BuyUpgrade(SelectedUpgradeLevel))
                     {
-                        BuyUpgrade(UpgradePrice);
+                        SorcererStreetAudio.PlayMenuConfirm(Map);
+                    }
+                    else if (GetFinalUpgradePrice(ActiveTerrain, SelectedUpgradeLevel) > ActivePlayer.Gold)
+                    {
+                        SorcererStreetAudio.PlayInsufficientMagic(Map);
                     }
                 }
                 else
                 {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                     RemoveFromPanelList(this);
                 }
             }
             else if (InputHelper.InputCancelPressed())
             {
+                SorcererStreetAudio.PlayMenuCancel(Map);
                 RemoveFromPanelList(this);
             }
         }
 
-        private void BuyUpgrade(int UpgradePrice)
+        private bool BuyUpgrade(int UpgradeLevel)
         {
+            if (!CanUpgrade(ActivePlayer, ActiveTerrain) || UpgradeLevel <= ActiveTerrain.LandLevel || UpgradeLevel > 5)
+            {
+                return false;
+            }
+
+            int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, UpgradeLevel);
+            if (UpgradePrice > ActivePlayer.Gold)
+            {
+                return false;
+            }
+
             ActivePlayer.Gold -= UpgradePrice;
-            ActiveTerrain.LandLevel += ActionMenuCursor + 1;
+            ActiveTerrain.LandLevel = UpgradeLevel;
+            Map.RefreshLandBorders();
             Map.UpdateTotalMagic();
             Map.EndPlayerPhase();
+            return true;
         }
 
         protected override void OnCancelPanel()
@@ -144,14 +168,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new ActionPanelTerrainLevelUpCommands(Map);
         }
 
-        public static int GetUpgradePrice(TerrainSorcererStreet ActiveTerrain, int Level)
+        public static int GetFinalUpgradePrice(TerrainSorcererStreet Territory, int UpgradeLevel)
         {
-            return (int)(ActiveTerrain.BaseValue * Math.Pow(2, Level) - ActiveTerrain.BaseValue);
-        }
-
-        public static int GetFinalUpgradePrice(TerrainSorcererStreet ActiveTerrain, int Level)
-        {
-            return GetUpgradePrice(ActiveTerrain, Level) - GetUpgradePrice(ActiveTerrain, Math.Max(0, ActiveTerrain.LandLevel - 1));
+            return (int)(Territory.BaseValue * (Math.Pow(2, UpgradeLevel - 1) - Math.Pow(2, Territory.LandLevel - 1)));
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -173,68 +192,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "Raise to how much?", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
 
             CurrentY += Map.fntMenuText.LineSpacing;
-            Color TextColor = SorcererStreetMap.TextColor;
-
-            if (ActiveTerrain.LandLevel < 2)
+            for (int L = ActiveTerrain.LandLevel + 1; L <= 5; L++)
             {
-                int UpgradePrice = GetUpgradePrice(ActiveTerrain, 1);
-                if (ActivePlayer.Gold < UpgradePrice)
-                {
-                    TextColor = Color.Gray;
-                    g.Draw(IconHolder.Icons.sprMenuLimitG, new Rectangle((int)(CurrentX + 390 * Ratio), (int)CurrentY, (int)(32 * Ratio), (int)(32 * Ratio)), Color.White);
-                }
-                g.DrawString(Map.fntMenuText, "Level 2", new Vector2((int)(CurrentX + 10 * Ratio), CurrentY), TextColor);
-                g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(CurrentX + 280 * Ratio), (int)CurrentY, (int)(14 * Ratio), (int)(23 * Ratio)), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, UpgradePrice.ToString(), new Vector2((int)(CurrentX + 380 * Ratio), CurrentY), TextColor);
-
-                CurrentY += Map.fntMenuText.LineSpacing;
-            }
-
-            if (ActiveTerrain.LandLevel < 3)
-            {
-                int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, 2);
+                int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, L);
+                Color TextColor = SorcererStreetMap.TextColor;
                 if (ActivePlayer.Gold < UpgradePrice)
                 {
                     TextColor = Color.Gray;
                     g.Draw(IconHolder.Icons.sprMenuLimitG, new Rectangle((int)(CurrentX + 390 * Ratio), (int)CurrentY, (int)(32 * Ratio), (int)(32 * Ratio)), Color.White);
                 }
 
-                g.DrawString(Map.fntMenuText, "Level 3", new Vector2((int)(CurrentX + 10 * Ratio), CurrentY), TextColor);
+                g.DrawString(Map.fntMenuText, "Level " + L, new Vector2((int)(CurrentX + 10 * Ratio), CurrentY), TextColor);
                 g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(CurrentX + 280 * Ratio), (int)CurrentY, (int)(14 * Ratio), (int)(23 * Ratio)), Color.White);
                 g.DrawStringRightAligned(Map.fntMenuText, UpgradePrice.ToString(), new Vector2((int)(CurrentX + 380 * Ratio), CurrentY), TextColor);
-
-                CurrentY += Map.fntMenuText.LineSpacing;
-            }
-
-            if (ActiveTerrain.LandLevel < 4)
-            {
-                int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, 3);
-                if (ActivePlayer.Gold < UpgradePrice)
-                {
-                    TextColor = Color.Gray;
-                    g.Draw(IconHolder.Icons.sprMenuLimitG, new Rectangle((int)(CurrentX + 390 * Ratio), (int)CurrentY, (int)(32 * Ratio), (int)(32 * Ratio)), Color.White);
-                }
-
-                g.DrawString(Map.fntMenuText, "Level 4", new Vector2((int)(CurrentX + 10 * Ratio), CurrentY), TextColor);
-                g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(CurrentX + 280 * Ratio), (int)CurrentY, (int)(14 * Ratio), (int)(23 * Ratio)), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, UpgradePrice.ToString(), new Vector2((int)(CurrentX + 380 * Ratio), CurrentY), TextColor);
-
-                CurrentY += Map.fntMenuText.LineSpacing;
-            }
-
-            if (ActiveTerrain.LandLevel < 5)
-            {
-                int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, 4);
-                if (ActivePlayer.Gold < UpgradePrice)
-                {
-                    TextColor = Color.Gray;
-                    g.Draw(IconHolder.Icons.sprMenuLimitG, new Rectangle((int)(CurrentX + 390 * Ratio), (int)CurrentY, (int)(32 * Ratio), (int)(32 * Ratio)), Color.White);
-                }
-
-                g.DrawString(Map.fntMenuText, "Level 5", new Vector2((int)(CurrentX + 10 * Ratio), CurrentY), TextColor);
-                g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(CurrentX + 280 * Ratio), (int)CurrentY, (int)(14 * Ratio), (int)(23 * Ratio)), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, UpgradePrice.ToString(), new Vector2((int)(CurrentX + 380 * Ratio), CurrentY), TextColor);
-
                 CurrentY += Map.fntMenuText.LineSpacing;
             }
 

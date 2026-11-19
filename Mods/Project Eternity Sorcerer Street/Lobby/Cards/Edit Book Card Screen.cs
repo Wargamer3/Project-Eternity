@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ProjectEternity.Core.Rendering;
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -26,6 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CardInfo ActiveCard;
         private CardInfo GlobalBookActiveCard;
         private AnimatedModelTransparent Map3DModel;
+        private ProjectEternity.Core.Rendering.Animated3DModel MapGltf;
 
         byte OriginalCardQuantityOwned;
         int OriginalTotalCardQuantityOwned;
@@ -60,13 +62,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveCard.Card is CreatureCard)
             {
-                Map3DModel = new AnimatedModelTransparent(((CreatureCard)ActiveCard.Card).GamePiece.Unit3DModel);
+                ShowCreature((CreatureCard)ActiveCard.Card);
             }
+        }
+
+        private void ShowCreature(CreatureCard Card)
+        {
+            Card.GamePiece.EnsureGltf();
+            MapGltf = Card.GamePiece.UnitGltfModel;
+            Map3DModel = Card.GamePiece.Unit3DModel == null ? null : new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
+            if (MapGltf != null)
+            {
+                MapGltf.Update(gameTime);
+            }
 
             if (InputHelper.InputLeftPressed() && ActiveCard.QuantityOwned  < GlobalBookActiveCard.QuantityOwned)
             {
@@ -176,13 +189,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession"
-                + " [Arrows] Adjust Card Count"
-                + " [Q] Toggle Info"
-                + " [A-D] Change Skin"
-                + " [E] Edit Skins"
-                + " [X] Confirm Card Count"
-                + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession" + " [Arrows] Adjust Card Count" + " [Q] Toggle Info" + " [A-D] Change Skin" + " [E] Edit Skins" + " [X] Confirm Card Count" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
 
             DrawX = Constants.Width / 2;
             DrawY = (int)(1708 * Ratio);
@@ -199,8 +206,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-            var World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(-45)) * Matrix.CreateRotationX(MathHelper.ToRadians(45))
-                * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
+            Matrix World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(-45)) * Matrix.CreateRotationX(MathHelper.ToRadians(
+                45)) * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
             float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 600, -700);
             // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
@@ -213,7 +220,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameScreen.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             GameScreen.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.White, 1f, 0);
 
-            Map3DModel.Draw3D(GraphicsDevice, Matrix.Identity, Projection, World);
+            if (MapGltf != null)
+            {
+                GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+                SorcererStreetGltf.Draw(MapGltf, SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+            }
+            else if (Map3DModel != null)
+            {
+                Map3DModel.Draw3D(GraphicsDevice, Matrix.Identity, Projection, World);
+            }
         }
     }
 }

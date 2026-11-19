@@ -9,11 +9,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetDamageTakenRequirement : SorcererStreetRequirement
     {
-        public enum Targets { Self, Opponent }
 
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private int _DamageTaken;
+        public enum Targets { Self, Opponent }
 
         public SorcererStreetDamageTakenRequirement()
             : this(null)
@@ -55,6 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CreatureHP = Params.GlobalContext.SelfCreature.FinalHP;
                     CreatureMaxHP = Params.GlobalContext.SelfCreature.Creature.MaxHP;
                     break;
+
                 case Targets.Opponent:
                     CreatureHP = Params.GlobalContext.OpponentCreature.FinalHP;
                     CreatureMaxHP = Params.GlobalContext.OpponentCreature.Creature.MaxHP;
@@ -78,14 +79,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(BaseSkillRequirement Copy)
         {
-            SorcererStreetDamageTakenRequirement CopyRequirement = Copy as SorcererStreetDamageTakenRequirement;
+            SorcererStreetDamageTakenRequirement CopyRequirement = (SorcererStreetDamageTakenRequirement)Copy;
 
-            if (CopyRequirement != null)
-            {
-                _Target = CopyRequirement._Target;
-                _LogicOperator = CopyRequirement._LogicOperator;
-                _DamageTaken = CopyRequirement._DamageTaken;
-            }
+            _Target = CopyRequirement._Target;
+            _LogicOperator = CopyRequirement._LogicOperator;
+            _DamageTaken = CopyRequirement._DamageTaken;
         }
 
         #region Properties

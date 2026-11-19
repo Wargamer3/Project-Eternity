@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int Total;
 
         public ActionPanelBankruptPhase(SorcererStreetMap Map)
-                : base(PanelName, Map, false)
+            : base(PanelName, Map, false)
         {
         }
 
@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.ListPassedCheckpoint.Clear();
             Map.UpdateTotalMagic();
 
-            Castle = FindCastle();
+            Castle = CastleTerrain.FindCastle(Map);
 
             Vector3 FinalPosition = Castle.WorldPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0);
             FinalPosition = Map.GetFinalPosition(FinalPosition);
@@ -79,27 +79,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 Map.EndPlayerPhase();
             }
-        }
-
-        private TerrainSorcererStreet FindCastle()
-        {
-            for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
-            {
-                for (int X = 0; X < Map.MapSize.X; ++X)
-                {
-                    for (int Y = 0; Y < Map.MapSize.Y; ++Y)
-                    {
-                        if (Map.TerrainHolder.ListTerrainType[Map.LayerManager.ListLayer[L].ArrayTerrain[X, Y].TerrainTypeIndex] == TerrainSorcererStreet.Castle)
-                        {
-                            return Map.LayerManager.ListLayer[L].ArrayTerrain[X, Y];
-                        }
-                    }
-                }
-            }
-
-            return null;
         }
 
         protected override void OnCancelPanel()

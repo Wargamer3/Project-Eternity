@@ -45,6 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveInputManager.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 RemoveFromPanelList(this);
             }
         }

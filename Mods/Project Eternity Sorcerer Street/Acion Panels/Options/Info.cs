@@ -34,6 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (InputHelper.InputConfirmPressed())
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 if (CursorIndex == 4)
                 {
                     RemoveFromPanelList(this);
@@ -41,6 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (InputHelper.InputUpPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 --CursorIndex;
                 if (CursorIndex < 0)
                 {
@@ -49,6 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (InputHelper.InputDownPressed())
             {
+                SorcererStreetAudio.PlayMenuCursor(Map);
                 ++CursorIndex;
                 if (CursorIndex > 4)
                 {
@@ -136,7 +139,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameInformationBoxX += 176;
             g.DrawStringRightAligned(Map.fntMenuText, Map.MagicGoal.ToString(), new Vector2(GameInformationBoxX, GameInformationBoxY + 16), SorcererStreetMap.TextColor);
             GameInformationBoxX = 1358;
-            g.DrawString(Map.fntMenuText, "Unlimited Rounds", new Vector2(GameInformationBoxX, GameInformationBoxY + 16), SorcererStreetMap.TextColor);
+            string RoundsLabel = "Unlimited Rounds";
+            if (Map.RoundLimit > 0)
+            {
+                int Remaining = Map.RoundLimit - Map.GameTurn + 1;
+                if (Remaining < 0)
+                {
+                    Remaining = 0;
+                }
+                RoundsLabel = Remaining + " Rounds Remaining";
+            }
+            g.DrawString(Map.fntMenuText, RoundsLabel, new Vector2(GameInformationBoxX, GameInformationBoxY + 16), SorcererStreetMap.TextColor);
         }
 
         private void DrawHandInfo(CustomSpriteBatch g, int X, int Y, int Width)
@@ -163,7 +176,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 g.Draw(Map.Symbols.sprMenuG, new Rectangle(X + 534, Y + 6, IconWidth, IconHeight), Color.White);
 
-                g.DrawStringRightAligned(Map.fntMenuText, ActivePlayer.GetFinalCardCost(ActiveCard).ToString(), new Vector2(X + 654, Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, ActivePlayer.GetFinalCardCost(ActiveCard, Map).ToString(), new Vector2(X + 654, Y), SorcererStreetMap.TextColor);
                 Y += LineHeight;
             }
         }
@@ -206,12 +219,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             case SorcererStreetMap.Checkpoints.North:
                                 g.Draw(Map.sprDirectionNorthFilled, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
+
                             case SorcererStreetMap.Checkpoints.South:
                                 g.Draw(Map.sprDirectionSouthFilled, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
+
                             case SorcererStreetMap.Checkpoints.East:
                                 g.Draw(Map.sprDirectionEastFilled, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
+
                             case SorcererStreetMap.Checkpoints.West:
                                 g.Draw(Map.sprDirectionWestFilled, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
@@ -224,12 +240,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             case SorcererStreetMap.Checkpoints.North:
                                 g.Draw(Map.sprDirectionNorth, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
+
                             case SorcererStreetMap.Checkpoints.South:
                                 g.Draw(Map.sprDirectionSouth, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
+
                             case SorcererStreetMap.Checkpoints.East:
                                 g.Draw(Map.sprDirectionEast, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;
+
                             case SorcererStreetMap.Checkpoints.West:
                                 g.Draw(Map.sprDirectionWest, new Rectangle((int)X + 412 + C * 34, (int)Y, IconHeight, IconHeight), Color.White);
                                 break;

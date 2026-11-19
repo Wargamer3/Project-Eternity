@@ -1,17 +1,18 @@
-﻿using System;
+using System;
 using System.IO;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//No effects or abilities can be used during battle on the target territory. / Doublecast
-    public sealed class EnchantFistfightEffect : SorcererStreetEffect
+    public sealed class EnchantFistfightEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Fistfight";
 
         private sealed class FistfightEffect : SorcererStreetEffect
         {
             public FistfightEffect(SorcererStreetBattleParams Params)
-                : base("Sorcerer Street Holy Word 0", false, Params)
+                : base("Sorcerer Street Battle Suppression", false, Params)
             {
             }
 
@@ -30,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             protected override string DoExecuteEffect()
             {
-                Params.GlobalContext.SelfCreature.Creature.GetCurrentAbilities(Params.GlobalContext.EffectActivationPhase).EffectLimit = true;
+                LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).EffectLimit = true;
                 return "Fistfight";
             }
 
@@ -55,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Name, false, Params)
         {
         }
-        
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -69,9 +70,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        protected override bool PreviewCreatureForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+
+            long FistfightGoldEstimate = 0;
+            if (ExpectedCreatureState.Creature.ListActiveSkill.Count != 0)
+            {
+                // Value the loss of abilities like a loss of 10 HP and 10 ST.
+                FistfightGoldEstimate = -ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, 10, 10);
+            }
+
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, FistfightGoldEstimate);
+            return true;
+        }
+
+
         protected override string DoExecuteEffect()
         {
-            Params.GlobalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateBattleEnchant(Name, new FistfightEffect(Params), IconHolder.Icons.sprCreatureFistfight);
+            Texture2D Icon = IconHolder.Icons.sprCreatureFistfight;
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new FistfightEffect(Params), Icon);
             return "Fistfight";
         }
 

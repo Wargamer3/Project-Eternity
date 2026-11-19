@@ -1,17 +1,24 @@
-﻿using System;
+using System;
 using System.IO;
 using System.ComponentModel;
 using System.Drawing.Design;
 using System.Collections.Generic;
+using System.Windows.Forms.Design;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
-using System.Windows.Forms.Design;
 using ProjectEternity.Core.Editor;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SummonCreatureEffect : SorcererStreetEffect
     {
+
+        public static string Name = "Sorcerer Street Summon Creature";
+
+        public EmplacementTypes _EmplacementType;
+        public SummonTypes _SummonType;
+        public string _CreatureName;
+        private CreatureCard CreatureTemplate;
         public class CreatureSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -21,8 +28,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
+                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)provider.GetService(typeof(IWindowsFormsEditorService));
+
                 if (svc != null)
                 {
                     List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures);
@@ -35,21 +42,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static string Name = "Sorcerer Street Summon Creature";
-
         public enum EmplacementTypes { OldMovementPosition, PlayerPosition, RandomVacant, ChoseVacant }
         public enum SummonTypes { Clone, Specific }//Clone stats of user
-
-        public EmplacementTypes _EmplacementType;
-        public SummonTypes _SummonType;
-        public string _CreatureName;
-        private CreatureCard TransformationCreature;
 
         public SummonCreatureEffect()
             : base(Name, false)
         {
             _CreatureName = string.Empty;
             _SummonType = SummonTypes.Specific;
+            _EmplacementType = EmplacementTypes.PlayerPosition;
         }
 
         public SummonCreatureEffect(SorcererStreetBattleParams Params)
@@ -57,6 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _CreatureName = string.Empty;
             _SummonType = SummonTypes.Specific;
+            _EmplacementType = EmplacementTypes.PlayerPosition;
         }
 
         protected override void Load(BinaryReader BR)
@@ -67,10 +69,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (_SummonType != SummonTypes.Clone)
             {
                 _CreatureName = BR.ReadString();
-                if (Params != null && _CreatureName != "Random")
-                {
-                    TransformationCreature = new CreatureCard(_CreatureName, GameScreen.ContentFallback, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-                }
             }
         }
 
@@ -86,21 +84,154 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            if (_EmplacementType == EmplacementTypes.RandomVacant)
+            {
+                return GetVacantTerritories().Count > 0;
+            }
+            if (_EmplacementType == EmplacementTypes.PlayerPosition)
+            {
+                TerrainSorcererStreet PlayerTerritory = Params.Map.GetTerrain(Params.GlobalSpellContext.Target.GamePiece.Position);
+                return GetVacantTerritories().Contains(PlayerTerritory);
+            }
+            return true;
+        }
+
+        private List<TerrainSorcererStreet> GetVacantTerritories()
+        {
+            List<TerrainSorcererStreet> ListVacantTerritory = new List<TerrainSorcererStreet>();
+            foreach (MapLayer ActiveLayer in Params.Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet ActiveTerritory in ActiveLayer.ArrayTerrain)
+                {
+                    if (ActiveTerritory != null && ActiveTerritory.DefendingCreature == null && ActiveTerritory.PlayerOwner == null
+                        && ActiveTerritory.TerrainTypeIndex < Params.Map.TerrainHolder.ListTerrainType.Count && SorcererStreetMap.IsCreatureLand(
+                        Params.Map.TerrainHolder.ListTerrainType[ActiveTerritory.TerrainTypeIndex]))
+                    {
+                        ListVacantTerritory.Add(ActiveTerritory);
+                    }
+                }
+            }
+            return ListVacantTerritory;
+        }
+
+        public override void PreloadContent()
+        {
+            if (_SummonType == SummonTypes.Specific && _CreatureName != "Random" && CreatureTemplate == null)
+            {
+                CreatureTemplate = new CreatureCard(_CreatureName, Params.Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+            }
+        }
+
+        public override bool PreviewForAI()
+        {
+            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            long EstimatedGoldValue = 0;
+            if (_SummonType != SummonTypes.Specific || _CreatureName == "Random")
+            {
+                return false;
+            }
+
+            List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories();
+            if (_EmplacementType == EmplacementTypes.PlayerPosition)
+            {
+                TerrainSorcererStreet Destination = Params.Map.GetTerrain(SpellContext.Target.GamePiece.Position);
+                if (ListVacantTerritory.Contains(Destination))
+                {
+                    EstimatedGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Destination.CalculateValue(1));
+                }
+                Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+                return true;
+            }
+            if (_EmplacementType != EmplacementTypes.RandomVacant)
+            {
+                return false;
+            }
+
+            long Total = 0;
+            foreach (TerrainSorcererStreet VacantTerritory in ListVacantTerritory)
+            {
+                Total += VacantTerritory.CalculateValue(1);
+            }
+            if (ListVacantTerritory.Count != 0)
+            {
+                EstimatedGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Total / ListVacantTerritory.Count);
+            }
+            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
             return true;
         }
 
         protected override string DoExecuteEffect()
         {
+            SpellActivationContext SpellTargets = LocalContext.Selection;
+            Player Owner;
+            if (SpellTargets != null)
+            {
+                Owner = SpellTargets.Target;
+            }
+            else
+            {
+                Owner = LocalContext.SelfCreature.Owner;
+            }
+
+            TerrainSorcererStreet TargetTerritory;
+            if (_EmplacementType == EmplacementTypes.ChoseVacant)
+            {
+                TargetTerritory = LocalContext.RequireSelection().Terrain;
+            }
+            else if (_EmplacementType == EmplacementTypes.RandomVacant)
+            {
+                List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories();
+                if (ListVacantTerritory.Count == 0)
+                {
+                    return null;
+                }
+                TargetTerritory = ListVacantTerritory[RandomHelper.Next(ListVacantTerritory.Count)];
+            }
+            else
+            {
+                TargetTerritory = LocalContext.PreviousTerrain;
+                if (_EmplacementType == EmplacementTypes.PlayerPosition)
+                {
+                    TargetTerritory = Params.Map.GetTerrain(Owner.GamePiece.Position);
+                }
+                if (!GetVacantTerritories().Contains(TargetTerritory))
+                {
+                    return null;
+                }
+            }
+            string CreatureName = _CreatureName;
             if (_CreatureName == "Random")
             {
                 string CreatureFolder = "Content/Sorcerer Street/Creature Cards/";
                 string[] ArrayCreatureFile = Directory.GetFiles(CreatureFolder, "*.pec", SearchOption.AllDirectories);
                 string SelectedCreature = ArrayCreatureFile[RandomHelper.Next(ArrayCreatureFile.Length)];
                 SelectedCreature = SelectedCreature.Remove(SelectedCreature.Length - 4, 4).Remove(0, CreatureFolder.Length);
-                TransformationCreature = new CreatureCard(SelectedCreature, GameScreen.ContentFallback, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                CreatureName = SelectedCreature;
             }
-
-            return "Summon " + TransformationCreature.Name;
+            CreatureCard Creature;
+            if (_SummonType == SummonTypes.Clone)
+            {
+                CreatureCard Original = LocalContext.SelfCreature.Creature;
+                Creature = (CreatureCard)Original.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                Creature.CurrentHP = Original.CurrentHP;
+                Creature.MaxHP = Original.MaxHP;
+                Creature.CurrentST = Original.CurrentST;
+            }
+            else
+            {
+                if (_CreatureName != "Random")
+                {
+                    PreloadContent();
+                    Creature = (CreatureCard)CreatureTemplate.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                }
+                else
+                {
+                    Creature = new CreatureCard(CreatureName, Params.Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                }
+                Creature.ClearAbilities();
+            }
+            Params.Map.PlaceSpellCreature(TargetTerritory, Owner, Creature, true);
+            return "Summon " + Creature.Name;
         }
 
         protected override BaseEffect DoCopy()
@@ -110,9 +241,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEffect._CreatureName = _CreatureName;
             NewEffect._EmplacementType = _EmplacementType;
             NewEffect._SummonType = _SummonType;
-
-            NewEffect.TransformationCreature = TransformationCreature;
-
+            NewEffect.CreatureTemplate = CreatureTemplate;
             return NewEffect;
         }
 
@@ -123,8 +252,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _CreatureName = NewEffect._CreatureName;
             _EmplacementType = NewEffect._EmplacementType;
             _SummonType = NewEffect._SummonType;
-
-            TransformationCreature = NewEffect.TransformationCreature;
+            CreatureTemplate = NewEffect.CreatureTemplate;
         }
 
         #region Properties
@@ -142,12 +270,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _CreatureName = value;
+                CreatureTemplate = null;
             }
         }
 
         [CategoryAttribute(""),
-        DescriptionAttribute("The Target."),
-        DefaultValueAttribute(0)]
+        DescriptionAttribute("Summon at the player, a random vacant territory, the confirmed destination, or the territory just vacated by movement."),
+        DefaultValueAttribute(EmplacementTypes.PlayerPosition)]
         public EmplacementTypes EmplacementType
         {
             get
@@ -172,6 +301,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _SummonType = value;
+                CreatureTemplate = null;
             }
         }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -16,16 +16,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "ChooseDirection";
 
-        public TerrainSorcererStreet ChosenTerrain { get { return ActivePlayer.GamePiece.Direction == DirectionNone ? null : DicNextTerrain[ActivePlayer.GamePiece.Direction]; } }
-
         private int ActivePlayerIndex;
         private Player ActivePlayer;
-        private PlayerCharacterAIParameters PlayerAIParameter;
         private int Movement;
         private readonly Dictionary<float, TerrainSorcererStreet> DicNextTerrain;
         private readonly List<List<MovementAlgorithmTile>> ListPath;
 
         private double AITimer;
+        public TerrainSorcererStreet ChosenTerrain
+        {
+            get
+            {
+                return ActivePlayer.GamePiece.Direction == DirectionNone ? null : DicNextTerrain[ActivePlayer.GamePiece.Direction];
+            }
+        }
 
         public ActionPanelChooseDirection(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -41,7 +45,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Movement = Movement;
             this.DicNextTerrain = DicNextTerrain;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            PlayerAIParameter = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
             ListPath = new List<List<MovementAlgorithmTile>>();
 
             foreach (TerrainSorcererStreet ActiveTerrain in DicNextTerrain.Values)
@@ -57,21 +60,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsPlayerControlled)
             {
-                int DirectionChoice = RandomHelper.Next(DicNextTerrain.Count);
-                foreach (float NextTerrain in DicNextTerrain.Keys)
-                {
-                    if (DirectionChoice-- == 0)
-                    {
-                        ActivePlayer.GamePiece.Direction = NextTerrain;
+                return;
+            }
 
-                        if (Map.OnlineClient != null)
-                        {
-                            Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
-                        }
-                    }
-                }
+            AIMovementForecast Forecast = new AIMovementForecast(Map, ActivePlayerIndex);
+            ActivePlayer.GamePiece.Direction = Forecast.GetBestDirection(DicNextTerrain, Movement, out _);
+            SorcererStreetAudio.PlayMenuCursor(Map);
+            if (Map.OnlineClient != null)
+            {
+                Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
             }
         }
 
@@ -90,9 +89,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-
-                if (AITimer >= 1)
+                if (AITimer >= 0.6)
                 {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
                     FinalizeChoice();
                 }
                 return;
@@ -101,6 +100,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActiveInputManager.InputUpPressed() && DicNextTerrain.ContainsKey(DirectionUp))
             {
                 ActivePlayer.GamePiece.Direction = DirectionUp;
+                SorcererStreetAudio.PlayMenuCursor(Map);
 
                 if (Map.OnlineClient != null)
                 {
@@ -110,6 +110,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else if (ActiveInputManager.InputDownPressed() && DicNextTerrain.ContainsKey(DirectionDown))
             {
                 ActivePlayer.GamePiece.Direction = DirectionDown;
+                SorcererStreetAudio.PlayMenuCursor(Map);
 
                 if (Map.OnlineClient != null)
                 {
@@ -119,6 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else if (ActiveInputManager.InputLeftPressed() && DicNextTerrain.ContainsKey(DirectionLeft))
             {
                 ActivePlayer.GamePiece.Direction = DirectionLeft;
+                SorcererStreetAudio.PlayMenuCursor(Map);
 
                 if (Map.OnlineClient != null)
                 {
@@ -128,6 +130,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else if (ActiveInputManager.InputRightPressed() && DicNextTerrain.ContainsKey(DirectionRight))
             {
                 ActivePlayer.GamePiece.Direction = DirectionRight;
+                SorcererStreetAudio.PlayMenuCursor(Map);
 
                 if (Map.OnlineClient != null)
                 {
@@ -136,6 +139,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (ActiveInputManager.InputConfirmPressed() && ActivePlayer.GamePiece.Direction != DirectionNone)
             {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
                 FinalizeChoice();
             }
         }
