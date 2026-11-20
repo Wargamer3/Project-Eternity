@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class DiceResultPart : DynamicTextPart
     {
         public DiceResultPart(DynamicText Owner, FontsHolder Fonts, string OriginalText)
-             : base(Owner, OriginalText, "DiceResult:")
+            : base(Owner, OriginalText, "DiceResult:")
         {
         }
 

@@ -129,7 +129,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UpdateCharacterSkinSelection();
 
             PlayerCharacterInfo CharacterToDraw = ActivePlayer.Inventory.Character;
-            CharacterToDraw.Character.EnsureGltf();
+            CharacterToDraw.Character.EnsureGltf(Content);
             if (CharacterToDraw.Character.FbxModel != null)
             {
                 CharacterToDraw.Character.FbxModel.Update(gameTime);
@@ -481,7 +481,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-            CharacterToDraw.Character.EnsureGltf();
+            CharacterToDraw.Character.EnsureGltf(Content);
             if (CharacterToDraw.Character.FbxModel != null)
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;

@@ -13,6 +13,8 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 {
     public partial class ProjectEternitySorcererStreetEditor : ProjectEternityMapEditor
     {
+
+        private static SorcererStreetBattleParams Params;
         class SorcererStreetMapHelper : IMapHelper
         {
             private SorcererStreetMap ActiveMap;
@@ -309,8 +311,6 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
                 return new SorcererStreetTilesetPreset(TilesetName, TilesetWidth, TilesetHeight, TileSizeX, TileSizeY, TilesetIndex);
             }
         }
-
-        private static SorcererStreetBattleParams Params;
 
         public ProjectEternitySorcererStreetEditor()
             : base()

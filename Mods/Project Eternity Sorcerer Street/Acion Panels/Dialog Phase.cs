@@ -301,7 +301,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-            Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.EnsureGltf();
+            Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.EnsureGltf(Map.Content);
             ProjectEternity.Core.Rendering.Animated3DModel ActiveGltf = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.UnitGltfModel;
             if (ActiveGltf != null)
             {

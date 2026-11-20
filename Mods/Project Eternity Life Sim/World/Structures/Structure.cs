@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// A house, castle, or loose prop: pieces that belong together, owned by the world instead of a chunk.
+    /// Pieces are stored relative to the structure origin, independently of any chunk.
+    /// </summary>
+    public sealed class Structure
+    {
+        public readonly int Id;
+        public readonly StructureWorld World;
+        public readonly BuildingZone Lot;
+        public readonly double OriginX;
+        public readonly double OriginY;
+        // Wild structure storage partition only; lot structures are saved separately.
+        public readonly int? StorageChunkX;
+        public readonly int? StorageChunkZ;
+        public readonly List<FurnitureItem> Furniture;
+        internal readonly List<LifeSimStep> PrivateFurnitureUsers;
+        public readonly List<BuildingItem> Buildings;
+
+        internal BoundingBox Box;
+        internal bool Dirty;
+        internal bool Gone;
+        internal bool Indexed;
+        internal int Slot;
+        internal int Stamp;
+        internal int CellMinX;
+        internal int CellMinY;
+        internal int CellMaxX;
+        internal int CellMaxY;
+        internal int SavedRevision = -1;
+        public bool PiecesLoaded { get; internal set; } = true;
+
+        public int Revision { get; internal set; }
+
+        public int Count
+        {
+            get
+            {
+                return Furniture.Count + Buildings.Count;
+            }
+        }
+
+        public bool Alive
+        {
+            get
+            {
+                return !Gone;
+            }
+        }
+
+        /// <summary>
+        /// World space, sim axes: X and Y on the ground, Z up.
+        /// </summary>
+        public BoundingBox Bounds
+        {
+            get
+            {
+                World.Settle();
+                return Box;
+            }
+        }
+
+        public Vector2 Origin
+        {
+            get
+            {
+                return new Vector2((float)OriginX, (float)OriginY);
+            }
+        }
+
+        internal Structure(StructureWorld World, int Id, BuildingZone Lot, double OriginX, double OriginY, int? StorageChunkX, int? StorageChunkZ)
+        {
+            Furniture = new List<FurnitureItem>();
+            PrivateFurnitureUsers = new List<LifeSimStep>();
+            Buildings = new List<BuildingItem>();
+            this.World = World;
+            this.Id = Id;
+            this.Lot = Lot;
+            this.OriginX = OriginX;
+            this.OriginY = OriginY;
+            this.StorageChunkX = StorageChunkX;
+            this.StorageChunkZ = StorageChunkZ;
+        }
+
+        internal void Stale()
+        {
+            Revision++;
+            if (Dirty || Gone)
+            {
+                return;
+            }
+
+            Dirty = true;
+            World.Queue(this);
+        }
+
+        internal void Take(PlacedPiece Piece)
+        {
+            Revision++;
+            Piece.Structure = this;
+            if (Piece is BuildingItem Building)
+            {
+                Buildings.Add(Building);
+            }
+            else if (Piece is FurnitureItem Item)
+            {
+                Furniture.Add(Item);
+            }
+        }
+
+        internal void Release(PlacedPiece Piece)
+        {
+            Revision++;
+            Piece.Structure = null;
+            if (Piece is BuildingItem Building)
+            {
+                Buildings.Remove(Building);
+            }
+            else if (Piece is FurnitureItem Item)
+            {
+                Furniture.Remove(Item);
+            }
+        }
+
+        internal void Measure()
+        {
+            if (!PiecesLoaded)
+            {
+                return;
+            }
+
+            Vector2 Shift = Origin;
+            Vector3 Min = new Vector3(float.MaxValue);
+            Vector3 Max = new Vector3(float.MinValue);
+            for (int B = 0; B < Buildings.Count; B++)
+            {
+                StructureWorld.Grow(Buildings[B].Reach(), Shift, 0f, ref Min, ref Max);
+            }
+
+            for (int F = 0; F < Furniture.Count; F++)
+            {
+                StructureWorld.Grow(Furniture[F].Reach(), Shift, 0f, ref Min, ref Max);
+            }
+
+            if (Min.X > Max.X)
+            {
+                Box = new BoundingBox(new Vector3(Shift, 0f), new Vector3(Shift, 0f));
+            }
+            else
+            {
+                Box = new BoundingBox(Min, Max);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Pieces seen from another chunk: add Shift to their position to express it in the asking chunk's frame.
+    /// </summary>
+}

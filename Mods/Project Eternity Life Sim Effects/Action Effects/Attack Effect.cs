@@ -77,7 +77,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void DoUpdate(GameTime gameTime)
         {
             LifeSimMap Grid = Owner.Cursor.ActiveMap;
-            PlayerCharacter FoundCharacter = Grid == null ? null : Grid.MoveCursorAndGetCharacterUnderMouse();
+            PlayerCharacter FoundCharacter;
+            if (Grid == null)
+            {
+                FoundCharacter = null;
+            }
+            else
+            {
+                FoundCharacter = Grid.MoveCursorAndGetCharacterUnderMouse();
+            }
 
             if (FoundCharacter != null)
             {
@@ -92,9 +100,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Params.Owner.TurnBased)
                 {
-                    OverworldEncounter Encounter = Params.RootMapContainer == null
-                        ? null
-                        : Params.RootMapContainer.Encounters.Current;
+                    OverworldEncounter Encounter;
+                    if (Params.RootMapContainer == null)
+                    {
+                        Encounter = null;
+                    }
+                    else
+                    {
+                        Encounter = Params.RootMapContainer.Encounters.Current;
+                    }
                     if (Encounter == null)
                     {
                         Params.Owner.Logs.AddLog("Cannot Strike outside the active encounter.");

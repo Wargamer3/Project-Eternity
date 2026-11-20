@@ -22,8 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string AdvancedLinkedDomainRelativePath;
         public Domain AdvancedLinkedDomain;
 
-        public Domain(string DomainPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public Domain(string DomainPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             FileStream FS = new FileStream("Content/Life Sim/Domains/" + DomainPath + ".ped", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);

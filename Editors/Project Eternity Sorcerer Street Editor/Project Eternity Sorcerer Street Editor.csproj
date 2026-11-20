@@ -51,6 +51,9 @@
     <Compile Include="Project Eternity Sorcerer Street Tileset Editor.Designer.cs" DependentUpon="Project Eternity Sorcerer Street Tileset Editor.cs" />
     <Compile Include="Spell Editor.cs" />
     <Compile Include="Spell Editor.Designer.cs" DependentUpon="Spell Editor.cs" />
+    <Compile Include="Projec Eternity Visual Effect Editor.cs" />
+    <Compile Include="Projec Eternity Visual Effect Editor.Designer.cs" DependentUpon="Projec Eternity Visual Effect Editor.cs" />
+    <Compile Include="Effect Preview.cs" />
     <Compile Include="Skill Chain Editor.cs" />
     <Compile Include="Skill Chain Editor.Designer.cs" DependentUpon="Skill Chain Editor.cs" />
     <Compile Include="Spell Card Editor.cs" />

@@ -21,12 +21,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<PlayerCharacter.CharacterStats> ListStatChoosen;
     }
 
-    public class PlayerCharacter : Object3D
+    public partial class PlayerCharacter : Object3D
     {
         public enum CharacterStats { STR, DEX, CON, INT, WIS, CHA, Free }
         public enum CharacterSexes { Male, Female }
 
-        private Dictionary<string, List<AIAction>> DicActionByGoal;
+        public enum SurfaceType { Normal, Ice, Mud }
+
+        private Dictionary<string, List<AIBehavior>> DicBehaviorsByGoal;
         private Dictionary<string, object> DicObjectiveByName;
 
         public Dictionary<string, int> DicGoalByPriority;
@@ -34,16 +36,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public string PrimaryGoal;//Fallback in case actions get interrupted
         public ActionPanelHolderLifeSim ListActionMenuChoice;
-        public List<AutomatedAction> ListAutomatedAction;
+        public List<AutomatedAction> ListCurrentAIObjectiveStep;
 
         public bool CanChangeAIPrimaryGoal;
         public bool AIControlled;
-        public bool AIPrimaryGoalReached => !AIControlled && ListAutomatedAction.Count == 0;
+        public bool HiddenFromBattle;
         private double AITimer;
 
-        public List<Weapon> ListWeapon { get; internal set; }
+        public List<AIObjective> ListAIObjective;
+        public List<Personality> ListPersonality;
+        public List<AIBehavior> ListGrantedAutonomousBehaviors;
+        public CharacterBelief Belief;
+        public bool CopyLinksFromWorld;
+        public float PerceptionRadius;
+        public bool PassageAttemptFailed;
+        public bool TurnBased;
+        public int ActionPointsRemaining;
+        public bool HasAffordableWindow;
+        public double AffordableSeconds;
 
-        private Dictionary<string, AIAction> DicActionByKey;
+        public const double IdleRetrySeconds = 60;
+        public const int ShortTermUrgencyMargin = 10;
+        public const int HighPrecisionUrgencyMargin = 20;
+        public const int CriticalHunger = 80;
+        public const int CriticalSleep = 80;
+        public const int CriticalHygiene = 80;
+        public const int CriticalSocial = 80;
+        public const int CriticalComfort = 80;
+        public const int CriticalFun = 80;
+        public const int CriticalBladder = 80;
+
+        private Dictionary<string, AIBehavior> DicActionByKey;
 
         #region Stats
 
@@ -59,9 +82,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public UnitMap3D Unit3DSprite;
         public string Model3DPath;
         public AnimatedModel Unit3DModel;
+        public LifeSimModel BodyModel;
+        public BodySprings BodySprings;
+        public float BodyScale = 1f;
 
-        public CharacterAction[] ArrayCharacterAction;
-        public string[] ArrayCharacterActionPath;
+        public CharacterCapability[] ArrayCapability;
+        public string[] ArrayCapabilityPath;
+        public string AIProfilePath;
+        public CharacterAIProfile AIProfile;
         public BaseAutomaticSkill[] ArrayPassiveSkill;
         public BaseAutomaticSkill[] ArrayRelationshipBonus;
         public SkillLevels[] ArrayPilotSkillLevels;
@@ -74,12 +102,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterClass Class;
         public CharacterDeity Deity;
         public CharacterHeritage Heritage;
+        public Armor WornArmor;
         public int Age;
         public CharacterSexes CharacterSex;
         public List<Language> ListLanguage;
 
         public string ID;
         public bool IsInCombat;
+        public bool InPractice;
         public string CurrentGoal;
         public string NextGoal;//Wait until Current Goal ends
         public int Level;
@@ -90,7 +120,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Mana;
         public int Money;
         public int Hunger;
+        public int Hygiene;
         public int Sleep;
+        public int Social;
+        public int Comfort;
+        public int Bladder;
+        public int Fun;
+        double HungerRemainder;
+        double HygieneRemainder;
+        double SleepRemainder;
+        double SocialRemainder;
+        double ComfortRemainder;
+        double FunRemainder;
+        double BladderRemainder;
         public int Intelligence;//used for AI
 
         public int AC;
@@ -110,7 +152,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public Dictionary<string, QuoteSet> DicAttackQuoteSet;
 
-        public QuoteSet[] ArrayBaseQuoteSet = new QuoteSet[6];
+        public QuoteSet[] ArrayBaseQuoteSet;
 
         public List<string> ListQuoteSetVersusName;
 
@@ -124,24 +166,104 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Vector3 ExternalSpeed = Vector3.Zero;//Wind, etc
 
         public float BaseMoveSpeed = 30f;
-
-        public enum SurfaceType { Normal, Ice, Mud }
+        public float MovePace = 1f;
+        public bool IgnoreTownSolids;
+        public bool DungeonPose;
+        public float SwimPace = 1f;
+        public float WetLine;
+        public float WetAmount;
+        public bool WasInWater;
+        public readonly SwimMotion Swimming;
+        public readonly SeatMotion Seating;
+        public readonly BedMotion BedRest;
+        public readonly PickupMotion Pickup;
+        public readonly SneakMotion Sneak;
+        public readonly GroundLocomotion Locomotion;
+        public readonly GroundTurnMotion Turning;
+        public readonly WallBraceMotion WallBrace;
+        public readonly JumpMotion Jumping;
+        public readonly WeaponLocomotion OneHandedMovement;
+        public readonly ArmedTraversal TraversalEquipment;
+        public readonly WeaponLocomotion ShieldMovement;
+        public readonly WeaponLocomotion TwoHandedMovement;
+        public ItemHandover Handover;
+        public float WallRunPace = 1f;
+        public TraversalCapabilities Body;
+        public ParkourMotion Parkour;
+        public Pose CurrentPose;
+        public NoisePrint Noise;
         public SurfaceType CurrentSurface = SurfaceType.Normal;
 
         public Camera3D Camera;
 
         public Color Color;
+        public bool AIPrimaryGoalReached => ListAIObjective.Count == 0 && ListCurrentAIObjectiveStep.Count == 0;
+
+        public int HungerBehaviorThreshold => NeedThreshold(CriticalHunger, ActivePersonality => ActivePersonality.HungerThresholdAdjustment);
+        public int HygieneBehaviorThreshold => NeedThreshold(CriticalHygiene, ActivePersonality => ActivePersonality.HygieneThresholdAdjustment);
+        public int SleepBehaviorThreshold => NeedThreshold(CriticalSleep, ActivePersonality => ActivePersonality.SleepThresholdAdjustment);
+        public int SocialBehaviorThreshold => NeedThreshold(CriticalSocial, ActivePersonality => ActivePersonality.SocialThresholdAdjustment);
+        public int ComfortBehaviorThreshold => NeedThreshold(CriticalComfort, ActivePersonality => ActivePersonality.ComfortThresholdAdjustment);
+        public int FunBehaviorThreshold => NeedThreshold(CriticalFun, ActivePersonality => ActivePersonality.FunThresholdAdjustment);
+        public int BladderBehaviorThreshold => NeedThreshold(CriticalBladder, ActivePersonality => ActivePersonality.BladderThresholdAdjustment);
+
+        public List<Weapon> ListWeapon { get; internal set; }
+
+        public int Happiness => Motives.Happiness(this);
+        public bool HandingItem
+        {
+            get
+            {
+                return Handover != null && Handover.Active;
+            }
+        }
 
         public PlayerCharacter(NavMapGameManager MapManager, MapInfo CurrentMapInfo, Vector3 WorldPosition)
         {
+            DicRelationshipByCharacter = new Dictionary<PlayerCharacter, CharacterRelationship>();
+            ListNearStructure = new List<Structure>();
+            ListNearPieces = new List<PieceGroup>();
+            ArrayBaseQuoteSet = new QuoteSet[6];
+            Swimming = new SwimMotion();
+            Seating = new SeatMotion();
+            BedRest = new BedMotion();
+            Pickup = new PickupMotion();
+            Sneak = new SneakMotion();
+            Locomotion = new GroundLocomotion();
+            Turning = new GroundTurnMotion();
+            WallBrace = new WallBraceMotion();
+            Jumping = new JumpMotion();
+            OneHandedMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "One Handed ", CarryArms.Right);
+            TraversalEquipment = new ArmedTraversal();
+            ShieldMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "Shield ", CarryArms.Left);
+            TwoHandedMovement = new WeaponLocomotion(Weapon.HandTypes.TwoHands, "Two Handed ", CarryArms.Both);
+            Conditions = new List<ActiveCondition>();
+            Defenses = new List<TypedDefense>();
+            Slots = new int[11];
+            CombatSpellLoadout = new List<SpellCard>();
+            Feats = new List<Trait>();
+            Persistent = new List<DamagePacket>();
+            BreakPackets = new List<DamagePacket>();
+            Life = new LifeSheet();
+            RoadStructures = new List<Structure>();
+            RoadGroups = new List<PieceGroup>();
             SharedMapContex = new LifeSimCharacterParams(this, MapManager, CurrentMapInfo);
             SetPosition(WorldPosition);
 
-            DicActionByGoal = new Dictionary<string, List<AIAction>>();
+            DicBehaviorsByGoal = new Dictionary<string, List<AIBehavior>>();
             DicObjectiveByName = new Dictionary<string, object>();
             DicExtraStatByName = new Dictionary<string, int>();
-            ListAutomatedAction = new List<AutomatedAction>();
+            ListCurrentAIObjectiveStep = new List<AutomatedAction>();
+            ListAIObjective = new List<AIObjective>();
+            ListPersonality = new List<Personality>();
+            ListGrantedAutonomousBehaviors = new List<AIBehavior>();
+            Belief = new CharacterBelief();
+            PerceptionRadius = 64;
+            Body = new TraversalCapabilities();
+            Body.CanSwim = true;
+            CurrentPose = Pose.Stand;
             ListActionMenuChoice = new ActionPanelHolderLifeSim(MapManager);
+            DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
 
             ArrayRelationshipBonus = new BaseAutomaticSkill[0];
 
@@ -153,43 +275,84 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Background = new CharacterBackground();
             Class = new CharacterClass();
             Deity = new CharacterDeity();
+            AIProfilePath = string.Empty;
+            AIProfile = null;
         }
 
         public PlayerCharacter(string CharacterPath, ContentManager Content, NavMapGameManager MapManager = null, MapInfo CurrentMapInfo = null)
         {
+            DicRelationshipByCharacter = new Dictionary<PlayerCharacter, CharacterRelationship>();
+            ListNearStructure = new List<Structure>();
+            ListNearPieces = new List<PieceGroup>();
+            ArrayBaseQuoteSet = new QuoteSet[6];
+            Swimming = new SwimMotion();
+            Seating = new SeatMotion();
+            BedRest = new BedMotion();
+            Pickup = new PickupMotion();
+            Sneak = new SneakMotion();
+            Locomotion = new GroundLocomotion();
+            Turning = new GroundTurnMotion();
+            WallBrace = new WallBraceMotion();
+            Jumping = new JumpMotion();
+            OneHandedMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "One Handed ", CarryArms.Right);
+            TraversalEquipment = new ArmedTraversal();
+            ShieldMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "Shield ", CarryArms.Left);
+            TwoHandedMovement = new WeaponLocomotion(Weapon.HandTypes.TwoHands, "Two Handed ", CarryArms.Both);
+            Conditions = new List<ActiveCondition>();
+            Defenses = new List<TypedDefense>();
+            Slots = new int[11];
+            CombatSpellLoadout = new List<SpellCard>();
+            Feats = new List<Trait>();
+            Persistent = new List<DamagePacket>();
+            BreakPackets = new List<DamagePacket>();
+            Life = new LifeSheet();
+            RoadStructures = new List<Structure>();
+            RoadGroups = new List<PieceGroup>();
             RelativePath = CharacterPath;
             SharedMapContex = new LifeSimCharacterParams(this, MapManager, CurrentMapInfo);
-
-            DicActionByGoal = new Dictionary<string, List<AIAction>>();
+        
+            DicBehaviorsByGoal = new Dictionary<string, List<AIBehavior>>();
             DicObjectiveByName = new Dictionary<string, object>();
             DicExtraStatByName = new Dictionary<string, int>();
-            ListAutomatedAction = new List<AutomatedAction>();
+            ListCurrentAIObjectiveStep = new List<AutomatedAction>();
+            ListAIObjective = new List<AIObjective>();
+            ListPersonality = new List<Personality>();
+            ListGrantedAutonomousBehaviors = new List<AIBehavior>();
+            Belief = new CharacterBelief();
+            PerceptionRadius = 64;
+            Body = new TraversalCapabilities();
+            Body.CanSwim = true;
+            CurrentPose = Pose.Stand;
             ListActionMenuChoice = new ActionPanelHolderLifeSim(MapManager);
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
-
+        
             ArrayRelationshipBonus = new BaseAutomaticSkill[0];
-
+        
             RootInventoryContainer = new InventoryContainer("Root");
             RootKnowledgeContainer = new KnowledgeContainer("Root");
             Logs = new ActionLogHolder();
-
-            FileStream FS = new FileStream("Content/Life Sim/Characters/" + CharacterPath + ".pec", FileMode.Open, FileAccess.Read);
+        
+            string CharacterFilePath = Path.Combine("Content", "Life Sim", "Characters", CharacterPath + ".pec");
+            CombatFactionId = CombatRelations.LoadCharacterFactionId(CharacterFilePath);
+            CombatSpellLoadout = SpellLoadout.Load(CharacterFilePath);
+            StartingCombatLoadout = CharacterCombatLoadout.Load(CharacterFilePath);
+            FileStream FS = new FileStream(CharacterFilePath, FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
-
+        
             Name = BR.ReadString();
             Description = BR.ReadString();
             ID = string.Empty;
-
+        
             SpritPortraitPath = BR.ReadString();
             SpriteMapPath = BR.ReadString();
             Model3DPath = BR.ReadString();
             Tags = BR.ReadString();
-
+        
             string AncestryPath = BR.ReadString();
             string BackgroundPath = BR.ReadString();
             string ClassPath = BR.ReadString();
             string DeityPath = BR.ReadString();
-
+        
             if (string.IsNullOrEmpty(AncestryPath))
             {
                 Ancestry = new CharacterAncestry();
@@ -198,7 +361,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Ancestry = new CharacterAncestry(AncestryPath, Content);
             }
-            if (string.IsNullOrEmpty(AncestryPath))
+        
+            if (string.IsNullOrEmpty(BackgroundPath))
             {
                 Background = new CharacterBackground();
             }
@@ -206,7 +370,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Background = new CharacterBackground(BackgroundPath);
             }
-            if (string.IsNullOrEmpty(AncestryPath))
+        
+            if (string.IsNullOrEmpty(ClassPath))
             {
                 Class = new CharacterClass();
             }
@@ -214,7 +379,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Class = new CharacterClass(ClassPath, Content);
             }
-            if (string.IsNullOrEmpty(AncestryPath))
+        
+            if (string.IsNullOrEmpty(DeityPath))
             {
                 Deity = new CharacterDeity();
             }
@@ -222,44 +388,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Deity = new CharacterDeity(DeityPath, Content);
             }
-
+        
+        
             Age = BR.ReadByte();
             CharacterSex = (CharacterSexes)BR.ReadByte();
-
+        
             byte ListLanguageCount = BR.ReadByte();
             ListLanguage = new List<Language>(ListLanguageCount);
             for (int L = 0; L < ListLanguageCount; ++L)
             {
                 ListLanguage.Add(new Language(BR.ReadString()));
             }
-
-            byte CharacterActionCount = BR.ReadByte();
-            ArrayCharacterAction = new CharacterAction[CharacterActionCount];
-            ArrayCharacterActionPath = new string[CharacterActionCount];
-
-            for (int S = 0; S < CharacterActionCount; ++S)
+        
+        
+            byte CapabilityCount = BR.ReadByte();
+            ArrayCapability = new CharacterCapability[CapabilityCount];
+            ArrayCapabilityPath = new string[CapabilityCount];
+        
+            for (int S = 0; S < CapabilityCount; ++S)
             {
-                string CharacterActionName = BR.ReadString();
-                ArrayCharacterActionPath[S] = CharacterActionName;
-                ArrayCharacterAction[S] = new CharacterAction(CharacterActionName, Content);
+                string CapabilityName = BR.ReadString();
+                ArrayCapabilityPath[S] = CapabilityName;
+                ArrayCapability[S] = new CharacterCapability(CapabilityName, Content);
             }
-            
+        
+        
+            AIProfilePath = BR.ReadString();
+            if (string.IsNullOrEmpty(AIProfilePath))
+            {
+                AIProfile = null;
+            }
+            else
+            {
+                AIProfile = new CharacterAIProfile(AIProfilePath);
+            }
+            if (AIProfile != null)
+            {
+                AIProfile.LoadBehaviorSets();
+            }
+        
             byte SkillListCount = BR.ReadByte();
             ArrayPassiveSkill = new BaseAutomaticSkill[SkillListCount];
             ArrayPilotSkillLevels = new SkillLevels[SkillListCount];
-
+        
             for (int S = 0; S < SkillListCount; ++S)
             {
                 string RelativePath = BR.ReadString();
             }
-
+        
+        
             Int32 RelationshipBonusCount = BR.ReadInt32();
             ArrayRelationshipBonus = new BaseAutomaticSkill[RelationshipBonusCount];
-
+        
             for (int S = 0; S < RelationshipBonusCount; ++S)
             {
                 string RelationshipBonusName = BR.ReadString();
             }
+        
             /*
             int ListQuoteSetVersusNameCount = BR.ReadInt32();
             int ListMapQuoteCount = BR.ReadInt32();
@@ -267,51 +452,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             */
             FS.Close();
             BR.Close();
-
+        
             if (Content != null)
             {
                 string FinalSpriteMapPath = "\\Map Sprites\\" + CharacterPath;
                 if (!string.IsNullOrEmpty(SpriteMapPath))
+                {
                     FinalSpriteMapPath = "\\Map Sprites\\" + SpriteMapPath;
-
+                }
+        
+        
                 string FinalSpriteUnitPath = "\\Unit Sprites\\" + CharacterPath;
                 if (!string.IsNullOrEmpty(SpritPortraitPath))
+                {
                     FinalSpriteUnitPath = "\\Unit Sprites\\" + SpritPortraitPath;
-
+                }
+        
+        
                 string UnitDirectory = Path.GetDirectoryName("Content/Life Sim/Characters/");
                 string XNADirectory = UnitDirectory.Substring(8);
-
+        
                 if (File.Exists(UnitDirectory + FinalSpriteMapPath + ".xnb"))
-                    SpriteMap = Content.Load<Texture2D>(XNADirectory + FinalSpriteMapPath);
-                else
-                    SpriteMap = Content.Load<Texture2D>("Life Sim/Characters/Default");
-
-                if (File.Exists(UnitDirectory + FinalSpriteUnitPath + ".xnb"))
-                    SpriteUnit = Content.Load<Texture2D>(XNADirectory + FinalSpriteUnitPath);
-                else
-                    SpriteUnit = Content.Load<Texture2D>("Life Sim/Characters/Default");
-
-                Model3DPath = "Bomberman/Default";
-                if (!string.IsNullOrEmpty(Model3DPath))
                 {
-                    string[] ArrayModelFolder = Model3DPath.Split(new string[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                    string ModelFolder = Model3DPath.Replace(ArrayModelFolder[ArrayModelFolder.Length - 1], "");
-                    Unit3DModel = new AnimatedModel("Life Sim/Characters/Models/" + Model3DPath);
-                    Unit3DModel.LoadContent(Content);
-
-                    Unit3DModel.AddAnimation("Life Sim/Characters/Models/" + ModelFolder + "Walking", "Walking", Content);
-                    Unit3DModel.AddAnimation("Life Sim/Characters/Models/" + ModelFolder + "Idle", "Idle", Content);
+                    SpriteMap = Content.Load<Texture2D>(XNADirectory + FinalSpriteMapPath);
+                }
+                else
+                {
+                    SpriteMap = Content.Load<Texture2D>("Life Sim/Characters/Default");
+                }
+        
+        
+                if (File.Exists(UnitDirectory + FinalSpriteUnitPath + ".xnb"))
+                {
+                    SpriteUnit = Content.Load<Texture2D>(XNADirectory + FinalSpriteUnitPath);
+                }
+                else
+                {
+                    SpriteUnit = Content.Load<Texture2D>("Life Sim/Characters/Default");
+                }
+        
+        
+                if (GameScreen.GraphicsDevice != null)
+                {
+                    WearSelectedBodyModel(GameScreen.GraphicsDevice);
                     RotationMatrix = Matrix.CreateFromAxisAngle(Vector3.UnitY, 0);
                 }
             }
-
+        
+        
             BR.Close();
             FS.Close();
         }
 
+        int NeedThreshold(int BaseThreshold, Func<Personality, int> Adjustment)
+        {
+            long Threshold = BaseThreshold;
+            foreach (Personality ActivePersonality in ListPersonality)
+            {
+                Threshold += Adjustment(ActivePersonality);
+            }
+
+            return (int)Math.Clamp(Threshold, 0L, 100L);
+        }
+
         public void Init()
         {
-            RotationMatrix = Matrix.CreateWorld(Vector3.Zero, Vector3.UnitY, Vector3.UnitZ);
+            RotationMatrix = Matrix.CreateFromAxisAngle(Vector3.UnitY, 0f);
 
             Ancestry.Init(SharedMapContex);
             Background.Init(SharedMapContex);
@@ -320,42 +526,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             RootInventoryContainer.Init(SharedMapContex);
 
-            foreach (CharacterAction ActiveAction in ArrayCharacterAction)
+            if (ArrayCapability == null)
             {
-                ActiveAction.Init(SharedMapContex);
+                ArrayCapability = new CharacterCapability[0];
             }
 
+            foreach (CharacterCapability ActiveCapability in ArrayCapability)
+            {
+                ActiveCapability.Init(SharedMapContex);
+            }
+
+            if (Level < 1 && StartingCombatLoadout != null && StartingCombatLoadout.Level > 0)
+            {
+                Level = StartingCombatLoadout.Level;
+            }
+
+            PrintedArmor = false;
             UpdateStats();
+            if (StartingCombatLoadout != null && !StartingCombatLoadoutApplied)
+            {
+                StartingCombatLoadout.Apply(this);
+                StartingCombatLoadoutApplied = true;
+            }
+            if (CurrentHP == 0 && MaxHP > 0)
+            {
+                CurrentHP = MaxHP;
+            }
 
             InitAI();
         }
 
-        private void InitAI()
-        {
-            foreach (CharacterAction ActiveCharacterAction in ArrayCharacterAction)
-            {
-                foreach (AICharacterAction ActiveCharacterAIAction in ActiveCharacterAction.ListAIAction)
-                {
-                    foreach (LifeSimAIAction ActiveAIAction in ActiveCharacterAIAction.ListAIAction)
-                    {
-                        if (!DicActionByGoal.ContainsKey(ActiveAIAction.AIGoal))
-                        {
-                            DicActionByGoal.Add(ActiveAIAction.AIGoal, new List<AIAction>());
-                        }
-
-                        ActiveAIAction.Init(SharedMapContex);
-
-                        DicActionByGoal[ActiveAIAction.AIGoal].Add(ActiveAIAction);
-                    }
-                }
-            }
-        }
-
         public void UpdateStats()
         {
+            if (DicProficiencyLevelByName == null)
+            {
+                DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
+            }
+
             DicProficiencyLevelByName.Clear();
-            MaxHP = Ancestry.BaseHP + Class.BaseHP + CON;
-            AC = 10 + DEX;
             STR = 0;
             DEX = 0;
             CON = 0;
@@ -462,6 +670,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            int AncestryHP;
+            if (Ancestry == null)
+            {
+                AncestryHP = 0;
+            }
+            else
+            {
+                AncestryHP = Ancestry.BaseHP;
+            }
+            int ClassHP;
+            if (Class == null)
+            {
+                ClassHP = 0;
+            }
+            else
+            {
+                ClassHP = Class.BaseHP;
+            }
+            MaxHP = PracticeMath.LevelHitPoints(AncestryHP, ClassHP, CON, Level);
+
             foreach (KeyValuePair<string, ProficiencyLink> ActiveProficiency in Ancestry.DicProficiencyLevelByName)
             {
                 DicProficiencyLevelByName.Add(ActiveProficiency.Key, ActiveProficiency.Value);
@@ -476,6 +704,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DicProficiencyLevelByName.Add(ActiveProficiency.Key, ActiveProficiency.Value);
             }
+
+            foreach (ProficiencyLink ActiveProficiency in DicProficiencyLevelByName.Values)
+            {
+                ActiveProficiency.ComputeStatBonuses(this);
+            }
+            if (StartingCombatLoadout != null)
+            {
+                StartingCombatLoadout.RefreshCasting(this);
+            }
+            WriteCombatScores();
         }
 
         public int GetInitiative(string ProficiencyType)
@@ -493,494 +731,148 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Update(GameTime gameTime)
         {
-            if (ListAutomatedAction.Count > 0)
+            if (DungeonMind != null)
             {
-                if (!ListAutomatedAction[0].Update(gameTime))
+                return;
+            }
+        
+            SleepingSeconds = 0d;
+            if (gameTime != null)
+            {
+                BedRest.Advance(this, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                Pickup.Advance(this, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                if (HandingItem)
                 {
-                    ListAutomatedAction.RemoveAt(0);
-
-                    if (ListAutomatedAction.Count > 0)
-                    {
-                        ListAutomatedAction[0].OnStarted();
-                    }
+                    Handover.Advance(this, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 }
             }
-            else if (AIPrimaryGoalReached)
+        
+            if (gameTime != null)
             {
-                FindNextPrimaryGoal(gameTime, SharedMapContex.RootMapContainer);
+                AdvanceMealRecovery(RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
             }
-            else if (ListActionMenuChoice.HasMainPanel)
+        
+            UpdateLife(gameTime);
+            if (gameTime != null)
             {
-                ListActionMenuChoice.Last().Update(gameTime);
-            }
-        }
-
-        public void RemoveControl()
-        {
-            SharedMapContex.User = null;
-        }
-
-        public void TakeControl(PlayerOverseer NewUser)
-        {
-            SharedMapContex.User = NewUser;
-        }
-
-        public void AddAction(AIAction NewAction)
-        {
-            List<AIAction> ListAction;
-            if (!DicActionByGoal.TryGetValue(NewAction.AIGoal, out ListAction))
-            {
-                ListAction = new List<AIAction>();
-                DicActionByGoal.Add(NewAction.AIGoal, ListAction);
-            }
-
-            ListAction.Add(NewAction);
-        }
-
-        public void AddMapKnowledge(MapInfo mapInfo)
-        {
-            SharedMapContex.RootMapContainer.AddMapContainer(mapInfo);
-        }
-
-        public List<AutomatedAction> GetActionForGoal(string Goal)
-        {
-            List<AutomatedAction> ListAction = new List<AutomatedAction>();
-            foreach (AIAction ActiveAIAction in DicActionByGoal[Goal])
-            {
-                ActiveAIAction.UpdatePrecondition(null, SharedMapContex.RootMapContainer);
-                if (ActiveAIAction.AIWeight > 0)
-                {
-                    ListAction.AddRange(ActiveAIAction.GetAIExecutionPlan(SharedMapContex.RootMapContainer));
-                }
-            }
-
-            return ListAction;
-        }
-
-        public void SetObjective(string ObjectiveName, object ObjectiveValue)
-        {
-            if (!DicObjectiveByName.ContainsKey(ObjectiveName))
-            {
-                DicObjectiveByName.Add(ObjectiveName, ObjectiveValue);
-            }
-            else
-            {
-                DicObjectiveByName[ObjectiveName] = ObjectiveValue;
+                double Seconds = gameTime.ElapsedGameTime.TotalSeconds;
+                AdvanceHealthRecovery(RecoveryHours(System.Math.Max(0d, Seconds - SleepingSeconds)), false);
             }
         }
 
-        public void ClearObjective(string ObjectiveName)
+        void UpdateLife(GameTime gameTime)
         {
-            DicObjectiveByName.Remove(ObjectiveName);
-        }
-
-        public object GetObjective(string ObjectiveName)
-        {
-            object ReturnValue;
-
-            if (DicObjectiveByName.TryGetValue(ObjectiveName, out ReturnValue))
+            if (gameTime != null)
             {
-                return ReturnValue;
+                DungeonCombat.Tick(this, gameTime.ElapsedGameTime.TotalSeconds);
             }
-            else
-            {
-                return null;
-            }
-        }
 
-        private void FindNextPrimaryGoal(GameTime gameTime, NavMapGameManager Map)
-        {
-            if (AITimer > 0)
+            if (CurrentHP <= 0 && (MaxHP > 0 || Dying || KnockedOut))
             {
-                AITimer -= gameTime.ElapsedGameTime.TotalSeconds;
+                ReleaseFurnitureReservations();
+                EnterIncapacitated();
                 return;
             }
 
-            List<AIAction> ListAvailableAction = new List<AIAction>();
-            int MaxWeight = 1;
-
-            foreach (KeyValuePair<string, List<AIAction>> ActiveGoal in DicActionByGoal)
+            if (Life.Away.Busy)
             {
-                foreach (AIAction ActiveGoalAction in ActiveGoal.Value)
-                {
-                    ActiveGoalAction.UpdatePrecondition(string.Empty, null);
+                ReleaseFurnitureReservations();
+                return;
+            }
 
-                    if (ActiveGoalAction.AIWeight >= MaxWeight)
-                    {
-                        ListAvailableAction.Add(ActiveGoalAction);
-                        MaxWeight = ActiveGoalAction.AIWeight;
-                    }
+            if (ListActionMenuChoice.HasMainPanel)
+            {
+                ListActionMenuChoice.Last().Update(gameTime);
+                return;
+            }
+
+            UpdatePerception(gameTime);
+
+            if (HandingItem)
+            {
+                AdvanceNeeds(gameTime);
+                return;
+            }
+
+            if (IsInCombat && TurnBased)
+            {
+                return;
+            }
+
+            WatchCommittedPlan(gameTime);
+            DoorYield.Consider(this);
+            AdvanceNeeds(gameTime);
+
+            AIObjective Top = TopObjective();
+            if (!AIControlled && (Top == null || !Top.IsPlayerOrder))
+            {
+                return;
+            }
+            if (!RespectFurniturePrivacy(Top, gameTime))
+            {
+                return;
+            }
+
+            if (Top != null && Top.ListRemainingStep.Count > 0)
+            {
+                if (Pickup.Active && !Pickup.Owns(Top.ListRemainingStep[0]))
+                {
+                    return;
                 }
-            }
-
-            for (int G = ListAvailableAction.Count - 1; G >= 0; G--)
-            {
-                if (ListAvailableAction[G].AIWeight < MaxWeight)
+                if (BedRest.Active && BedRest.Waking && !BedRest.Owns(Top.ListRemainingStep[0]))
                 {
-                    ListAvailableAction.RemoveAt(G);
+                    return;
                 }
-            }
-
-            int GoalIndex = 0;
-
-            if (ListAvailableAction.Count > 0)
-            {
-                GoalIndex = RandomHelper.Next(ListAvailableAction.Count);
-
-                CurrentGoal = ListAvailableAction[GoalIndex].AIGoal;
-                ListAutomatedAction.AddRange(ListAvailableAction[GoalIndex].GetAIExecutionPlan(Map));
-
-                ListAutomatedAction[0].OnStarted();
-            }
-
-            AITimer = 60;
-        }
-
-        public void GoToLocation(string LocationName, NavMapGameManager Map)
-        {
-            KnowledgeInfo LocationKnowledge = RootKnowledgeContainer.DicKnowledgeByName[LocationName];
-            Vector3 LocationPosition = (Vector3)LocationKnowledge.KnowledgeDetail;
-
-            List<AIAction> ListMovementAction = Map.FindPath(this, Position, LocationPosition);
-        }
-
-        public void AddItem(ItemInfo ItemToAdd)
-        {
-            InventoryContainer CurrentUnitContainer = RootInventoryContainer;
-
-            CurrentUnitContainer.AddItem(ItemToAdd);
-
-            foreach (string ActiveTag in ItemToAdd.OwnedItem.ArrayTags)
-            {
-                CurrentUnitContainer = RootInventoryContainer;
-
-                CurrentUnitContainer.AddItem(ItemToAdd);
-
-                string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveFolder in SubFolders)
+                if (!PrepareFurniturePlan(Top, gameTime))
                 {
-                    InventoryContainer NewContainer;
-                    if (!CurrentUnitContainer.DicFolderByName.TryGetValue(ActiveFolder, out NewContainer))
-                    {
-                        NewContainer = new InventoryContainer(ActiveFolder);
-                        CurrentUnitContainer.DicFolderByName.Add(ActiveFolder, NewContainer);
-                        CurrentUnitContainer.ListFolder.Add(NewContainer);
-                    }
-
-                    CurrentUnitContainer = NewContainer;
-
-                    CurrentUnitContainer.AddItem(ItemToAdd);
+                    return;
                 }
+
+                AdvanceObjectiveSteps(Top, gameTime);
             }
-        }
-
-        public void AddKnowledge(KnowledgeInfo KnowledgeToAdd)
-        {
-            KnowledgeContainer CurrentUnitContainer = RootKnowledgeContainer;
-
-            CurrentUnitContainer.AddKnowledge(KnowledgeToAdd);
-
-            foreach (string ActiveTag in KnowledgeToAdd.ArrayTags)
+            else if (Top != null)
             {
-                CurrentUnitContainer = RootKnowledgeContainer;
-
-                CurrentUnitContainer.AddKnowledge(KnowledgeToAdd);
-
-                string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveFolder in SubFolders)
+                if (Top.IsStandingOrder && ListAIObjective.Count == 1)
                 {
-                    KnowledgeContainer NewContainer;
-                    if (!CurrentUnitContainer.DicFolderByName.TryGetValue(ActiveFolder, out NewContainer))
-                    {
-                        NewContainer = new KnowledgeContainer(ActiveFolder);
-                        CurrentUnitContainer.DicFolderByName.Add(ActiveFolder, NewContainer);
-                        CurrentUnitContainer.ListFolder.Add(NewContainer);
-                    }
-
-                    CurrentUnitContainer = NewContainer;
-
-                    CurrentUnitContainer.AddKnowledge(KnowledgeToAdd);
-                }
-            }
-        }
-
-        public bool HasItem(string ItemName)
-        {
-            return RootInventoryContainer.HasItem(ItemName);
-        }
-
-        public bool HasItemInCategory(string ItemCategory)
-        {
-            return RootInventoryContainer.HasItemInCategory(ItemCategory);
-        }
-
-        public bool HasKnowledge(string KnowledgeName)
-        {
-            return RootKnowledgeContainer.HasItem(KnowledgeName);
-        }
-
-        public bool HasKnowledgeInCategory(string KnowledgeCategory)
-        {
-            return RootKnowledgeContainer.HasItemInCategory(KnowledgeCategory);
-        }
-
-        public void Move(Vector3 TargetDirection, double Strength, double DeltaTime)
-        {
-            float Acceleration = 15;
-            float StopSpeed = 18;
-            float Friction = 6;
-            float TurnSpeed = 12;
-
-            switch (CurrentSurface)
-            {
-                case SurfaceType.Ice:
-                    Acceleration = 3.0f;
-                    StopSpeed = 1.2f;
-                    Friction = 1.5f;
-                    TurnSpeed = 5f;
-                    break;
-
-                case SurfaceType.Mud:
-                    Acceleration = 6.0f;
-                    StopSpeed = 20.0f;
-                    Friction = 12.0f;
-                    break;
-            }
-
-            Vector3 Movement = TargetDirection * BaseMoveSpeed * (float)Strength;
-
-            if (Strength > 0 && TargetDirection != Vector3.Zero)
-            {
-                Quaternion CurrentRot = Quaternion.CreateFromRotationMatrix(RotationMatrix);
-
-                float TargetAngle = (float)Math.Atan2(TargetDirection.X, TargetDirection.Y);
-                Quaternion TargetRot = Quaternion.CreateFromAxisAngle(Vector3.UnitY, TargetAngle);
-
-                float SmoothedTurn = 1.0f - (float)Math.Exp(-TurnSpeed * DeltaTime);
-                RotationMatrix = Matrix.CreateFromQuaternion(Quaternion.Slerp(CurrentRot, TargetRot, SmoothedTurn));
-
-                // Extract X, Y forward vector
-                Vector3 CharacterDirection = Vector3.Normalize(new Vector3(RotationMatrix.M31, RotationMatrix.M33, 0f));
-
-                float TurnInPlaceThreshold = (float)Math.Cos(MathHelper.ToRadians(78.0f));
-                float StraightAheadThreshold = (float)Math.Cos(MathHelper.ToRadians(11.5f));
-
-                float ExpectedRotation = Vector3.Dot(CharacterDirection, TargetDirection);
-
-                //Turn in place, stop moving
-                if (ExpectedRotation < TurnInPlaceThreshold)
-                {
-                    Movement = Vector3.Zero;
-                    //Unit3DModel.PlayAnimation("Turn");
-                }
-                //Slow down a bit if turning too hard
-                else if (ExpectedRotation < StraightAheadThreshold)
-                {
-                    float RotationRange = StraightAheadThreshold - TurnInPlaceThreshold;
-                    float SpeedReduction = (ExpectedRotation - TurnInPlaceThreshold) / RotationRange;
-                    Movement *= SpeedReduction;
-                    Unit3DModel.PlayAnimation("Walking");
+                    RefillStandingOrder(Top);
                 }
                 else
                 {
-                    Unit3DModel.PlayAnimation("Walking");
+                    PopTopObjective();
                 }
             }
-            else
+
+            if (AIControlled && ListAIObjective.Count == 0)
             {
-                Unit3DModel.PlayAnimation("Idle");
+                TryPickIdleGoal(gameTime);
             }
 
-            if (Strength > 0 && Movement != Vector3.Zero)
+            Top = TopObjective();
+            if (!DungeonPose && (Top == null || !IsLocomoting(Top.ListRemainingStep)))
             {
-                float SmoothedAcceleration = 1.0f - (float)Math.Exp(-Acceleration * DeltaTime);
-                MovementSpeed = Vector3.Lerp(MovementSpeed, Movement, SmoothedAcceleration);
-            }
-            else
-            {
-                float SmoothedAcceleration = 1.0f - (float)Math.Exp(-StopSpeed * DeltaTime);
-                MovementSpeed = Vector3.Lerp(MovementSpeed, Movement, SmoothedAcceleration);
-            }
+                string Clip = "Idle";
+                if (Top != null && Top.ListRemainingStep.Count > 0)
+                {
+                    string Held = Top.ListRemainingStep[0].RestingClip();
+                    if (Held != null)
+                    {
+                        Clip = Held;
+                    }
+                }
 
-            MovementSpeed.Z = 0f;
+                if (Clip == "Idle" && (OnBike || CurrentPose == Pose.Sit))
+                {
+                    Clip = "Sitting Idle";
+                }
 
-            float SmoothedFriction = 1.0f - (float)Math.Exp(-Friction * DeltaTime);
-            ExternalSpeed = Vector3.Lerp(ExternalSpeed, Vector3.Zero, SmoothedFriction);
-
-            Vector3 MovementFinal = MovementSpeed + ExternalSpeed;
-            Position += MovementFinal * (float)DeltaTime;
-
-            WorldMatrix = RotationMatrix * Matrix.CreateTranslation(Position);
-        }
-        public void SetPosition(Vector3 Position)
-        {
-            this.Position = Position;
-        }
-
-        public void Draw2DOnMap(CustomSpriteBatch g, Vector3 Position, int SizeX, int SizeY, Color UnitColor)
-        {
-            g.Draw(SpriteMap, new Rectangle((int)Position.X, (int)Position.Y, SizeX, SizeY), null, UnitColor, 0f, new Vector2(SpriteMap.Width / 2, SpriteMap.Height / 2), SpriteEffects.None, 1 / Position.Y);
-        }
-
-        public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection)
-        {
-            ScaleMatrix = Matrix.CreateScale(0.2f);
-            WorldMatrix = ScaleMatrix * RotationMatrix * Matrix.CreateTranslation(new Vector3(Position.X, 5, Position.Y));
-            if (Unit3DModel == null)
-            {
-                Unit3DSprite.SetViewMatrix(View);
-
-                Unit3DSprite.Draw(GraphicsDevice);
-            }
-            else
-            {
-                Unit3DModel.Draw(View, Projection, WorldMatrix);
+                PlayClip(Clip);
+                if (BodyModel != null)
+                {
+                    BodyModel.IsLooping = true;
+                }
             }
         }
 
-        public override void Draw(CustomSpriteBatch g, Matrix View)
-        {
-            throw new NotImplementedException();
-        }
     }
 
-    public struct InventoryContainer
-    {
-        internal Dictionary<string, InventoryContainer> DicFolderByName;
-        internal List<InventoryContainer> ListFolder;//Share the same folders as the dictionnary
-        internal Dictionary<string, ItemInfo> DicItemByName;
-
-        public string Name;
-        public ActionLogHolder Logs;
-
-        public InventoryContainer(string Name)
-        {
-            this.Name = Name;
-
-            DicFolderByName = new Dictionary<string, InventoryContainer>();
-            ListFolder = new List<InventoryContainer>();
-            DicItemByName = new Dictionary<string, ItemInfo>();
-            Logs = new ActionLogHolder();
-        }
-
-        public void Init(LifeSimCharacterParams SharedMapContex)
-        {
-        }
-
-        public bool HasItemInCategory(string Category)
-        {
-            return DicFolderByName.ContainsKey(Category);
-        }
-
-        public bool HasItem(string ItemName)
-        {
-            return DicItemByName.ContainsKey(ItemName);
-        }
-
-        public void AddItem(ItemInfo ItemToAdd)
-        {
-            if (!DicItemByName.ContainsKey(ItemToAdd.OwnedItem.RelativePath))
-            {
-                DicItemByName.Add(ItemToAdd.OwnedItem.RelativePath, ItemToAdd);
-                Logs.AddLog("Added " + ItemToAdd.OwnedItem.RelativePath);
-            }
-        }
-
-        public void ConsumeItem(ItemInfo ItemToConsume)
-        {
-            --ItemToConsume.QuantityOwned;
-
-            if (ItemToConsume.QuantityOwned <= 0)
-            {
-                RemoveItemFromInventory(ItemToConsume);
-            }
-        }
-
-        private void RemoveItemFromInventory(ItemInfo ItemToRemove)
-        {
-            DicItemByName.Remove(ItemToRemove.OwnedItem.RelativePath);
-
-            foreach (InventoryContainer ActiveFolder in ListFolder)
-            {
-                ActiveFolder.RemoveItemFromInventory(ItemToRemove);
-                Logs.AddLog("Removed " + ItemToRemove.OwnedItem.RelativePath);
-            }
-        }
-    }
-
-    public struct KnowledgeContainer
-    {
-        internal Dictionary<string, KnowledgeContainer> DicFolderByName;
-        internal List<KnowledgeContainer> ListFolder;//Share the same folders as the dictionnary
-        internal Dictionary<string, KnowledgeInfo> DicKnowledgeByName;
-
-        public string Name;
-
-        public KnowledgeContainer(string Name)
-        {
-            this.Name = Name;
-
-            DicFolderByName = new Dictionary<string, KnowledgeContainer>();
-            ListFolder = new List<KnowledgeContainer>();
-            DicKnowledgeByName = new Dictionary<string, KnowledgeInfo>();
-        }
-
-        public bool HasItemInCategory(string Category)
-        {
-            return DicFolderByName.ContainsKey(Category);
-        }
-
-        public bool HasItem(string ItemName)
-        {
-            return DicKnowledgeByName.ContainsKey(ItemName);
-        }
-
-        public void AddKnowledge(KnowledgeInfo KnowledgeToAdd)
-        {
-            if (!DicKnowledgeByName.ContainsKey(KnowledgeToAdd.KnowledgeName))
-            {
-                DicKnowledgeByName.Add(KnowledgeToAdd.KnowledgeName, KnowledgeToAdd);
-            }
-        }
-    }
-
-    public struct ItemInfo
-    {
-        public Item OwnedItem;
-        public byte QuantityOwned;
-
-        public ItemInfo(Item OwnedItem, byte QuantityOwned)
-        {
-            this.OwnedItem = OwnedItem;
-            this.QuantityOwned = QuantityOwned;
-        }
-    }
-
-    public struct KnowledgeInfo
-    {
-        public string KnowledgeName;
-        public string[] ArrayTags;
-        public object KnowledgeDetail;
-
-        public KnowledgeInfo(string KnowledgeName, string[] ArrayTags, object KnowledgeDetail)
-        {
-            this.KnowledgeName = KnowledgeName;
-            this.ArrayTags = ArrayTags;
-            this.KnowledgeDetail = KnowledgeDetail;
-        }
-    }
-
-    public struct BuildingKnowledgeInfo
-    {
-        public Vector3[] ArrayDoorLocation;
-        public Vector3[] ArrayWindowLocation;
-        public string MapAreaName;
-    }
-
-    public struct MonsterKnowledgeInfo
-    {
-        public string[] ArrayWeakness;
-        public string[] ArrayResistence;
-        public string MonsterName;
-    }
 }

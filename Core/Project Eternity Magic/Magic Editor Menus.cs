@@ -13,7 +13,7 @@ namespace ProjectEternity.Core.Magic
     {
         MagicEditor Editor;
 
-        List<MagicElement> ListAllMagicElementChoice = new List<MagicElement>();
+        List<MagicElement> ListAllMagicElementChoice;
         private int MenuMaxVisibleHeight;
         private int MenuOffset;
         private int ElementSize;
@@ -24,6 +24,7 @@ namespace ProjectEternity.Core.Magic
         public MagicElementSelectionPanel(MagicEditor Editor)
             : base("Magic Elements", Editor.ListActionMenuChoice, true)
         {
+            ListAllMagicElementChoice = new List<MagicElement>();
             this.Editor = Editor;
             ListAllMagicElementChoice = new List<MagicElement>();
             ListAllMagicElementChoice.AddRange(MagicElement.LoadAllMagicElements().Values);
@@ -83,13 +84,13 @@ namespace ProjectEternity.Core.Magic
         {
             GameScreen.DrawBox(g, new Vector2(SpellBoxX, 30), 200, MenuMaxVisibleHeight, Color.White);
 
-            for (int i = MenuOffset * 2, j = 0; i < ListAllMagicElementChoice.Count && j < MaxNumberVisibleElement; ++i, ++j)
+            for (int A = MenuOffset * 2, J = 0; A < ListAllMagicElementChoice.Count && J < MaxNumberVisibleElement; ++A, ++J)
             {
-                int VisibleElementIndex = (i / 2) - MenuOffset;
-                int X = SpellBoxX + 10 + (i % 2) * ElementSize;
+                int VisibleElementIndex = (A / 2) - MenuOffset;
+                int X = SpellBoxX + 10 + (A % 2) * ElementSize;
                 int Y = 40 + VisibleElementIndex * ElementSize;
 
-                MagicElement ActiveElement = ListAllMagicElementChoice[i];
+                MagicElement ActiveElement = ListAllMagicElementChoice[A];
                 g.Draw(Editor.sprMagicCircle, new Rectangle(X, Y, ElementSize, ElementSize), Color.White);
                 TextHelper.DrawTextMiddleAligned(g, ActiveElement.ToString(), new Vector2(X + 38, Y + ElementSize), Color.White);
             }

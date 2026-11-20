@@ -17,10 +17,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static List<AutomatedAction> Follow(LifeSimCharacterParams Params, Vector3 EndPosition, bool Hurried, float Pace = 1f)
         {
-            List<AutomatedAction> Steps = new List<AutomatedAction>();
+            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
             if (Params == null || Params.Owner == null)
             {
-                return Steps;
+                return ListSteps;
             }
 
             Params.Owner.MovePace = Pace;
@@ -35,11 +35,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FollowPath Path = Params.Owner.PlanPath(Params.CurrentMapInfo, Goal, Hurried);
             if (Path.Segments.Count == 0)
             {
-                return Steps;
+                return ListSteps;
             }
 
-            Steps.Add(Path);
-            return Steps;
+            ListSteps.Add(Path);
+            return ListSteps;
         }
     }
 
@@ -81,7 +81,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            object ObjectivePosition = Params == null || Params.Owner == null ? null : Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            object ObjectivePosition;
+            if (Params == null || Params.Owner == null)
+            {
+                ObjectivePosition = null;
+            }
+            else
+            {
+                ObjectivePosition = Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            }
             if (!(ObjectivePosition is Vector3))
             {
                 EligibilityWeight = 0;
@@ -128,8 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            if (Params == null || Params.Owner == null
-                || !(Params.Owner.GetObjective(MovementBehavior.MoveGoal) is Vector3))
+            if (Params == null || Params.Owner == null || !(Params.Owner.GetObjective(MovementBehavior.MoveGoal) is Vector3))
             {
                 return new List<AutomatedAction>();
             }
@@ -139,8 +146,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            object ObjectivePosition = Params == null || Params.Owner == null
-                ? null : Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            object ObjectivePosition;
+            if (Params == null || Params.Owner == null)
+            {
+                ObjectivePosition = null;
+            }
+            else
+            {
+                ObjectivePosition = Params.Owner.GetObjective(MovementBehavior.MoveGoal);
+            }
             if (!(ObjectivePosition is Vector3 Destination))
             {
                 EligibilityWeight = 0;
@@ -221,7 +235,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Params.Owner.MovePace = 1f;
             object Stored = Params.Owner.GetObjective(MovementBehavior.MoveGoal);
-            Vector3 Goal = Stored is Vector3 Place ? Place : Vector3.Zero;
+            Vector3 Goal;
+            if (Stored is Vector3 Place)
+            {
+                Goal = Place;
+            }
+            else
+            {
+                Goal = Vector3.Zero;
+            }
             return LifePlan.Drive(Params.Owner, Goal);
         }
 

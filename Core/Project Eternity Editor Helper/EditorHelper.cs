@@ -113,6 +113,7 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathSorcererStreetMapSprites = "SorcererStreet/Map Sprites";
         public const string GUIRootPathSorcererStreetCharacterModels = "SorcererStreet/Models/Characters";
         public const string GUIRootPathSorcererStreetSpells = "SorcererStreet/Spells";
+        public const string GUIRootPathSorcererStreetEffects = "SorcererStreet/Effects";
         public const string GUIRootPathLifeSimCharacters = "LifeSim/Characters";
         public const string GUIRootPathLifeSimTraits = "LifeSim/Traits";
         public const string GUIRootPathLifeSimConditions = "LifeSim/Conditions";
@@ -130,12 +131,14 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathLifeSimShields = "LifeSim/Shields";
         public const string GUIRootPathLifeSimItems = "LifeSim/Items";
         public const string GUIRootPathLifeSimSkills = "LifeSim/Skills";
-        public const string GUIRootPathLifeSimAIActions = "LifeSim/AIActions";
-        public const string GUIRootPathLifeSimCharacterActions = "LifeSim/Character Actions";
+        public const string GUIRootPathLifeSimAIProfiles = "LifeSim/AI Profiles";
+        public const string GUIRootPathLifeSimBehaviorSets = "LifeSim/Behavior Sets";
+        public const string GUIRootPathLifeSimCapabilities = "LifeSim/Capabilities";
         public const string GUIRootPathLifeSimEffectChains = "LifeSim/Effect Chains";
         public const string GUIRootPathLifeSimPortraitSprites = "LifeSim/Shop Sprites";
         public const string GUIRootPathLifeSimMapSprites = "LifeSim/Map Sprites";
         public const string GUIRootPathLifeSimCharacterModels = "LifeSim/Models/Characters";
+        public const string GUIRootPathLifeSimCombatRelations = "LifeSim/Combat Relations";
 
         protected static ItemSelector ItemSelectorMenu;
         public static GetItems GetItemsByRoot;
@@ -149,17 +152,26 @@ namespace ProjectEternity.Core.Editor
 
             CreateListMenuWithItem(RootPath, MutipleSelection);
             if (ItemSelectorMenu == null)
+            {
                 ItemSelectorMenu = new ItemSelector();
+            }
+
 
             if (MenuText != null)
+            {
                 ItemSelectorMenu.Text = MenuText;
+            }
+
 
             ItemSelectorMenu.AddExtraItems(ArrayExtraItems);
             ItemSelectorMenu.TopMost = true;
             ItemSelectorMenu.ShowDialog();
             //Item selected, call the ItemsSelected method.
             if (ItemSelectorMenu.DialogResult == DialogResult.OK)
+            {
                 return ItemSelectorMenu.GetResult();
+            }
+
             return null;
         }
 
@@ -168,13 +180,17 @@ namespace ProjectEternity.Core.Editor
             MenuFilter OutMenu;
             GetMenuItemsFromRoot(RootPath, out OutMenu);
             if (OutMenu == null)
+            {
                 return null;
+            }
+
 
             string Output = GetItemPathInRoot(OutMenu, ItemPath);
             if (Output != null)
             {
                 return Output;
             }
+
 
             return null;
         }
@@ -206,28 +222,34 @@ namespace ProjectEternity.Core.Editor
                 OutMenu = null;
                 return;
             }
+
             MenuFilter RootMenu = new MenuFilter();
             MenuFilter ActiveMenuThing = RootMenu;
             OutMenu = new MenuFilter();
             OutMenu.ListItem = new Dictionary<string, string>();
 
-            string[] SubString;
+            string[] ArraySubString;
 
             //Create the List of paths to use.
             foreach (ItemContainer ActiveItem in Items)
             {
                 ActiveMenuThing = RootMenu;
-                SubString = ActiveItem.ContainerGUIPath.Split('\\');
-                for (int s = 0; s < SubString.Count(); s++)
+                ArraySubString = ActiveItem.ContainerGUIPath.Split('\\');
+                for (int S = 0; S < ArraySubString.Count(); S++)
                 {
-                    if (!ActiveMenuThing.ListMenu.ContainsKey(SubString[s]))
-                        ActiveMenuThing.ListMenu.Add(SubString[s], new MenuFilter());
+                    if (!ActiveMenuThing.ListMenu.ContainsKey(ArraySubString[S]))
+                    {
+                        ActiveMenuThing.ListMenu.Add(ArraySubString[S], new MenuFilter());
+                    }
 
-                    ActiveMenuThing = ActiveMenuThing.ListMenu[SubString[s]];
+
+                    ActiveMenuThing = ActiveMenuThing.ListMenu[ArraySubString[S]];
                 }
-                ActiveMenuThing.ListItem = ActiveItem.ListItem;//Assign the ListItem to last part of the path list.
+
+                ActiveMenuThing.ListItem = ActiveItem.ListItem; //Assign the ListItem to last part of the path list.
                 ActiveMenuThing.MenuCount = 1;
             }
+
             //Count sub MenuFilters
             UpdatePath(ref RootMenu);
 
@@ -237,12 +259,14 @@ namespace ProjectEternity.Core.Editor
         private static void UpdatePath(ref MenuFilter Item)
         {
             MenuFilter ItemRef;
-            for (int i = 0; i < Item.ListMenu.Count; i++)
+            for (int M = 0; M < Item.ListMenu.Count; M++)
             {
-                ItemRef = Item.ListMenu.ElementAt(i).Value;
+                ItemRef = Item.ListMenu.ElementAt(M).Value;
                 UpdatePath(ref ItemRef);
-                if (ItemRef.MenuCount > 0)//If the sub-Menuthing have items, increment the ItemCount.
+                if (ItemRef.MenuCount > 0) //If the sub-Menuthing have items, increment the ItemCount.
+                {
                     Item.MenuCount++;
+                }
             }
         }
 
@@ -253,7 +277,10 @@ namespace ProjectEternity.Core.Editor
             MenuFilter OutMenu;
             GetMenuItemsFromRoot(RootPath, out OutMenu);
             if (OutMenu == null)
+            {
                 return;
+            }
+
 
             ItemSelectorMenu = new ItemSelector(OutMenu, MutipleSelection);
         }
@@ -264,37 +291,42 @@ namespace ProjectEternity.Core.Editor
             MenuFilter NewMenu;
 
             //Add the sub menus.
-            for (int i = 0; i < RootMenu.ListMenu.Count; i++)
+            for (int M = 0; M < RootMenu.ListMenu.Count; M++)
             {
-                ActiveMenu = RootMenu.ListMenu.ElementAt(i).Value;
+                ActiveMenu = RootMenu.ListMenu.ElementAt(M).Value;
                 //If there is multiple sub MenuFilter.
                 if (RootMenu.MenuCount > 1)
                 {
                     if (ActiveMenu.ListItem != null)
                     {
                         NewMenu = new MenuFilter();
-                        cmsRoot.ListMenu.Add(RootMenu.ListMenu.ElementAt(i).Key + " ", NewMenu);//Filter name + Item Name.
+                        cmsRoot.ListMenu.Add(RootMenu.ListMenu.ElementAt(M).Key + " ", NewMenu); //Filter name + Item Name.
 
                         //Asign the new MenuFilter content.
-                        CopyMenuFilter(ref NewMenu, ActiveMenu, RootMenu.ListMenu.ElementAt(i).Key + " ");
+                        CopyMenuFilter(ref NewMenu, ActiveMenu, RootMenu.ListMenu.ElementAt(M).Key + " ");
                     }
                     else
-                        CreateListMenuRoot(ref cmsRoot, ref ActiveMenu, true, RootMenu.ListMenu.ElementAt(i).Key);
+                    {
+                        CreateListMenuRoot(ref cmsRoot, ref ActiveMenu, true, RootMenu.ListMenu.ElementAt(M).Key);
+                    }
                 }
                 else
                 {
                     if (ActiveMenu.ListItem != null && IsSubFilter)
                     {
                         NewMenu = new MenuFilter();
-                        cmsRoot.ListMenu.Add(MenuKey + " " + RootMenu.ListMenu.ElementAt(i).Key, NewMenu);//Filter name + Item Name.
+                        cmsRoot.ListMenu.Add(MenuKey + " " + RootMenu.ListMenu.ElementAt(M).Key, NewMenu); //Filter name + Item Name.
 
                         //Asign the new MenuFilter content.
-                        CopyMenuFilter(ref NewMenu, ActiveMenu, RootMenu.ListMenu.ElementAt(i).Key + " ");
+                        CopyMenuFilter(ref NewMenu, ActiveMenu, RootMenu.ListMenu.ElementAt(M).Key + " ");
                     }
                     else
+                    {
                         CreateListMenuRoot(ref cmsRoot, ref ActiveMenu, false, null);
+                    }
                 }
             }
+
             //Add the items.
             if (RootMenu.ListItem != null)
             {
@@ -317,15 +349,19 @@ namespace ProjectEternity.Core.Editor
             MenuFilter ActiveMenu;
             MenuFilter NewMenu;
 
-            for (int i = 0; i < CopyMenu.ListMenu.Count; i++)
+            for (int M = 0; M < CopyMenu.ListMenu.Count; M++)
             {
-                ActiveMenu = CopyMenu.ListMenu.ElementAt(i).Value;
+                ActiveMenu = CopyMenu.ListMenu.ElementAt(M).Value;
                 NewMenu = new MenuFilter();
                 if (ActiveMenu.ListItem != null)
-                    InputMenu.ListMenu.Add(ParentKey + CopyMenu.ListMenu.ElementAt(i).Key, NewMenu);//Filter name + Item Name.
+                {
+                    InputMenu.ListMenu.Add(ParentKey + CopyMenu.ListMenu.ElementAt(M).Key, NewMenu); //Filter name + Item Name.
+                }
+
                 //Asign the new MenuFilter content.
-                CopyMenuFilter(ref NewMenu, ActiveMenu, ParentKey + " " + CopyMenu.ListMenu.ElementAt(i).Key);
+                CopyMenuFilter(ref NewMenu, ActiveMenu, ParentKey + " " + CopyMenu.ListMenu.ElementAt(M).Key);
             }
+
             if (CopyMenu.ListItem != null)
             {
                 InputMenu.ListItem = new Dictionary<string, string>();

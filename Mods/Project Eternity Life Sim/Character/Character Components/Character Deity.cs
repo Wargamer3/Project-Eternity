@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<Domain> ListAlternateDomain;
         public List<string> ListAlternateDomainRelativePath;
 
-        public List<CharacterAction> ListSpell;
+        public List<CharacterCapability> ListSpell;
         public List<string> ListSpellRelativePath;
 
         public DevoteeBenefits()
@@ -134,7 +134,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAlternateDomain = new List<Domain>(0);
             ListAlternateDomainRelativePath = new List<string>(0);
 
-            ListSpell = new List<CharacterAction>(0);
+            ListSpell = new List<CharacterCapability>(0);
             ListSpellRelativePath = new List<string>(0);
         }
 
@@ -163,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListSpellCount = BR.ReadByte();
-            ListSpell = new List<CharacterAction>(ListSpellCount);
+            ListSpell = new List<CharacterCapability>(ListSpellCount);
             ListSpellRelativePath = new List<string>(ListSpellCount);
             for (int M = 0; M < ListSpellCount; ++M)
             {

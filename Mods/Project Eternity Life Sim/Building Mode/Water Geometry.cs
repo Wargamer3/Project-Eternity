@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public struct WaterSample
+    {
+        public bool Hit;
+        public float Surface;
+        public float Bed;
+        public Vector2 Flow;
+    }
+
+    public struct WaterShift
+    {
+        public Vector3 Position;
+        public bool InWater;
+        public float Surface;
+        public float Submerged;
+    }
+
+    public struct WaterVertex : IVertexType
+    {
+        public Vector3 Position;
+        public Vector2 WorldXZ;
+        public Vector2 Flow;
+        public Vector4 Shallow;
+        public Vector4 Deep;
+        public Vector4 Strengths;
+
+        public static readonly VertexDeclaration Declaration;
+
+        public VertexDeclaration VertexDeclaration
+        {
+            get
+            {
+                return Declaration;
+            }
+        }
+
+        static WaterVertex()
+        {
+            Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0), new VertexElement(20, VertexElementFormat.Vector2,
+                VertexElementUsage.TextureCoordinate, 1), new VertexElement(28, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 2), new VertexElement(44, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 3), new VertexElement(60, VertexElementFormat.Vector4,
+                VertexElementUsage.TextureCoordinate, 4));
+        }
+
+    }
+
+    public class WaterSheet
+    {
+        public WaterVertex[] Vertices;
+        public int[] Indices;
+
+        public WaterSheet()
+        {
+            Vertices = Array.Empty<WaterVertex>();
+            Indices = Array.Empty<int>();
+        }
+
+    }
+
+}

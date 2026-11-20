@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Rendering;
 
@@ -60,7 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             }
         }
 
-        public BattleScene(GraphicsDevice Device, string TerrainType)
+        public BattleScene(GraphicsDevice Device, ContentManager Content, string TerrainType)
         {
             ListArena = new List<EffectPlayer>();
             DrawTime = new GameTime();
@@ -84,7 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             {
                 for (int P = 0; P < ListPath.Count; P++)
                 {
-                    EffectPlayer Arena = new EffectPlayer(Device, ListPath[P], true, Lighting: SagaSceneLighting.Default);
+                    EffectPlayer Arena = new EffectPlayer(Device, Content, ListPath[P], true, null, SagaSceneLighting.Default);
                     ListArena.Add(Arena);
                     Arena.IsLooping = true;
                     if (Arena.AnimationNames.Count > 0)

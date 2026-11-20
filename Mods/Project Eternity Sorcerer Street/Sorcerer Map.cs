@@ -576,7 +576,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     NewPlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["World"].SetValue(Matrix.Identity);
                     NewPlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Size"].SetValue(new Vector2(TileSize.X * 2f, TileSize.Y * 2f));
                 }
-                NewPlayer.Inventory.Character.Character.EnsureGltf();
+                NewPlayer.Inventory.Character.Character.EnsureGltf(Content);
                 if (NewPlayer.Inventory.Character.Character.GLTFModel != null)
                 {
                     NewPlayer.GamePiece.UnitGltfModel = NewPlayer.Inventory.Character.Character.GLTFModel;
@@ -2485,7 +2485,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string Path = System.IO.Path.GetFullPath(Definition.Visual);
             if (!SpellVisuals.TryGetValue(Path, out ProjectEternity.Core.Rendering.EffectPlayer Model))
             {
-                Model = new ProjectEternity.Core.Rendering.EffectPlayer(GameScreen.GraphicsDevice, Path, Lighting: SagaSceneLighting.Default);
+                Model = new ProjectEternity.Core.Rendering.EffectPlayer(GameScreen.GraphicsDevice, Content, Path, null, SagaSceneLighting.Default);
                 if (!Model.IsEffectModel)
                 {
                     Model.Dispose();

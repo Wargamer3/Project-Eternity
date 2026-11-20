@@ -19,14 +19,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
             {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService)
-                    provider.GetService(typeof(IWindowsFormsEditorService));
+                IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
                 if (svc != null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimProficiencies, "Select a proficiency", false);
-                    if (Items != null)
+                    List<string> ListItems = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimProficiencies, "Select a proficiency", false);
+                    if (ListItems != null)
                     {
-                        value = Items[0].Substring(0, Items[0].Length - 4).Substring(31);
+                        value = ListItems[0].Substring(0, ListItems[0].Length - 4).Substring(31);
                     }
                 }
                 return value;
@@ -84,12 +83,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         #region Properties
 
+
+        
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute("Used if the boost is a free type.")]
         public Proficiency.ProficiencyRanks ProficiencyRank
         {
-            get { return Proficiency.ProficiencyRank; }
-            set { Proficiency.ProficiencyRank = value; }
+            get
+            {
+                return Proficiency.ProficiencyRank;
+            }
+        
+            set
+            {
+                Proficiency.ProficiencyRank = value;
+            }
         }
 
         [Editor(typeof(CreatureSelector), typeof(UITypeEditor)),
@@ -97,10 +105,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         DescriptionAttribute("Used if the boost is a free type.")]
         public string NumberType
         {
-            get { return Proficiency.LinkedProficiencyRelativePath; }
-            set { Proficiency.LinkedProficiencyRelativePath = value; }
+            get
+            {
+                return Proficiency.LinkedProficiencyRelativePath;
+            }
+        
+            set
+            {
+                Proficiency.LinkedProficiencyRelativePath = value;
+            }
         }
 
         #endregion
-    }
+
+            }
 }

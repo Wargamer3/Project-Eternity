@@ -36,9 +36,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             byte ArrayStatToChooseLength = BR.ReadByte();
 
             StatBoosts.ArrayStatToChoose = new PlayerCharacter.CharacterStats[ArrayStatToChooseLength];
-            for (int i = 0; i < ArrayStatToChooseLength; ++i)
+            for (int S = 0; S < ArrayStatToChooseLength; ++S)
             {
-                StatBoosts.ArrayStatToChoose[i] = (PlayerCharacter.CharacterStats)BR.ReadByte();
+                StatBoosts.ArrayStatToChoose[S] = (PlayerCharacter.CharacterStats)BR.ReadByte();
             }
         }
 
@@ -80,12 +80,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         #region Properties
 
+
+        
         [CategoryAttribute("Effect Attributes"),
         DescriptionAttribute("Used if the boost is a free type.")]
         public int PointsRemaning
         {
-            get { return StatBoosts.PointsRemaning; }
-            set { StatBoosts.PointsRemaning = value; }
+            get
+            {
+                return StatBoosts.PointsRemaning;
+            }
+        
+            set
+            {
+                StatBoosts.PointsRemaning = value;
+            }
         }
 
         [CategoryAttribute("Effect Attributes"),
@@ -93,10 +102,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         TypeConverter(typeof(ArraySummaryConverter))]
         public PlayerCharacter.CharacterStats[] NumberType
         {
-            get { return StatBoosts.ArrayStatToChoose; }
-            set { StatBoosts.ArrayStatToChoose = value; }
+            get
+            {
+                return StatBoosts.ArrayStatToChoose;
+            }
+        
+            set
+            {
+                StatBoosts.ArrayStatToChoose = value;
+            }
         }
 
         #endregion
-    }
+
+            }
 }

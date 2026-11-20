@@ -51,6 +51,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ActivationChance = CopyRequirement._ActivationChance;
         }
 
+        #region Properties
+
+
         [CategoryAttribute("Effects"),
         DescriptionAttribute(""),
         DefaultValueAttribute("")]
@@ -65,5 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 _ActivationChance = value;
             }
         }
+
+        #endregion
     }
 }

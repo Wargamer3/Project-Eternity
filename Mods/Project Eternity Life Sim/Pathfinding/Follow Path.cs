@@ -1,0 +1,315 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Online;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public class FollowPath : AutomatedAction
+    {
+        public List<PathSegment> Segments;
+        public int SegmentIndex;
+        public TraversalController Active;
+        public MapInfo Frame;
+        WideTrail Trail;
+        public bool Failed { get; private set; }
+
+        MapInfo Stood
+        {
+            get
+            {
+                if (Owner == null || Owner.SharedMapContex == null)
+                {
+                    return null;
+                }
+                else
+                {
+                    return Owner.SharedMapContex.CurrentMapInfo;
+                }
+            }
+        }
+
+        public override Pose PoseNeeded
+        {
+            get
+            {
+                if (Segments.Count == 0)
+                {
+                    return Pose.Stand;
+                }
+
+                return Segments[0].RequiredPose;
+            }
+        }
+
+        public override Pose PoseLeft
+        {
+            get
+            {
+                if (Segments.Count == 0)
+                {
+                    return Pose.Stand;
+                }
+
+                return Segments[Segments.Count - 1].RequiredPose;
+            }
+        }
+
+        public FollowPath(PlayerCharacter Owner, List<PathSegment> Segments)
+            : base("Follow Path", Owner)
+        {
+            if (Segments != null)
+            {
+                this.Segments = Segments;
+            }
+            else
+            {
+                this.Segments = new List<PathSegment>();
+            }
+            for (int S = 0; S < this.Segments.Count; S++)
+            {
+                if (this.Segments[S] != null && this.Segments[S].Trail != null)
+                {
+                    Trail = this.Segments[S].Trail;
+                    break;
+                }
+            }
+        }
+
+        public FollowPath(PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame)
+            : this(Owner, Segments)
+        {
+            this.Frame = Frame;
+        }
+
+        /// <summary>
+        /// Physics moves the owner into whichever chunk it stands on, so the points still ahead follow it into that chunk's frame.
+        /// </summary>
+        public void KeepFrame()
+        {
+            MapInfo Now = Stood;
+            if (Frame == null)
+            {
+                Frame = Now;
+                return;
+            }
+
+            if (Now == null || Now == Frame)
+            {
+                return;
+            }
+
+            for (int S = SegmentIndex; S < Segments.Count; S++)
+            {
+                List<Vector3> ListPolyline = Segments[S].Polyline;
+                for (int P = 0; P < ListPolyline.Count; P++)
+                {
+                    ListPolyline[P] = ChunkOrigin.Rebase(ListPolyline[P], Frame, Now);
+                }
+            }
+
+            if (Trail != null)
+            {
+                Trail.Rebase(Frame, Now);
+            }
+
+            Frame = Now;
+        }
+
+        public override void OnStarted()
+        {
+            SegmentIndex = 0;
+            Failed = false;
+            Active = null;
+            KeepFrame();
+            if (Segments.Count > 0)
+            {
+                BeginSegment();
+            }
+        }
+
+        public override bool Update(GameTime gameTime)
+        {
+            if (Segments.Count == 0 || SegmentIndex >= Segments.Count)
+            {
+                return false;
+            }
+
+            KeepFrame();
+            if (RollWindow())
+            {
+                return true;
+            }
+
+            if (Active == null)
+            {
+                BeginSegment();
+            }
+
+            if (!Active.Tick(gameTime.ElapsedGameTime.TotalSeconds))
+            {
+                return true;
+            }
+            if (Active.Failed)
+            {
+                Failed = true;
+                OnCancel();
+                return false;
+            }
+
+            SegmentIndex++;
+            if (SegmentIndex >= Segments.Count)
+            {
+                Active = null;
+                if (Owner != null)
+                {
+                    Owner.PlayClip("Idle");
+                }
+
+                return false;
+            }
+
+            BeginSegment();
+            return true;
+        }
+
+        public override void OnCancel()
+        {
+            if (Active != null && (Active.Kind == Traversal.LeapOver || Active.Kind == Traversal.LedgeClimb) && Owner.Parkour != null && Owner.Parkour.IsActive)
+            {
+                Owner.Parkour.Cancel("Path cancelled");
+            }
+            Active = null;
+            Owner.PlayClip("Idle");
+        }
+
+        public override void DoRead(ByteReader BR)
+        {
+        }
+
+        public override void DoWrite(ByteWriter BW)
+        {
+        }
+
+        protected override AutomatedAction Copy()
+        {
+            return new FollowPath(Owner, Segments, Frame);
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+        }
+
+        public override void DrawIcon(CustomSpriteBatch g, Vector2 Position)
+        {
+        }
+
+        bool RollWindow()
+        {
+            if (Trail == null || Owner == null || SegmentIndex >= Segments.Count || !Due())
+            {
+                return false;
+            }
+
+            Traversal Pace = Segments[SegmentIndex].Kind;
+            MapInfo Chunk;
+
+            if (Stood != null)
+            {
+                Chunk = Stood;
+            }
+            else
+            {
+                Chunk = Trail.Home;
+            }
+            List<PathSegment> ListNext = LocalPathQuery.Advance(Trail, Owner.Position, Chunk);
+            if (ListNext == null || ListNext.Count == 0)
+            {
+                return false;
+            }
+
+            GroundGait.Apply(ListNext, Pace == Traversal.Run, Owner.Body);
+            Segments = ListNext;
+            SegmentIndex = 0;
+            Trail = null;
+            for (int S = 0; S < Segments.Count; S++)
+            {
+                if (Segments[S] != null && Segments[S].Trail != null)
+                {
+                    Trail = Segments[S].Trail;
+                    break;
+                }
+            }
+
+            Active = null;
+            BeginSegment();
+            return true;
+        }
+
+        bool Due()
+        {
+            PathSegment Now = Segments[SegmentIndex];
+            if (Now == null || (Now.Kind != Traversal.Walk && Now.Kind != Traversal.Run))
+            {
+                return false;
+            }
+
+            if (Now.Coarse)
+            {
+                return true;
+            }
+
+            return DetailAhead() <= NavMeshLimits.CellSize * 32f;
+        }
+
+        float DetailAhead()
+        {
+            float Left = 0f;
+            Vector3 At = Owner.Position;
+            for (int S = SegmentIndex; S < Segments.Count; S++)
+            {
+                PathSegment Segment = Segments[S];
+                if (Segment == null || Segment.Coarse)
+                {
+                    break;
+                }
+
+                List<Vector3> ListLine = Segment.Polyline;
+                if (ListLine == null)
+                {
+                    continue;
+                }
+
+                int Start = 0;
+                GroundController Ground;
+                if (S == SegmentIndex)
+                {
+                    Ground = Active as GroundController;
+                }
+                else
+                {
+                    Ground = null;
+                }
+                if (Ground != null)
+                {
+                    Start = Ground.WaypointIndex;
+                }
+
+                for (int L = Start; L < ListLine.Count; L++)
+                {
+                    float DX = ListLine[L].X - At.X;
+                    float DY = ListLine[L].Y - At.Y;
+                    Left += (float)System.Math.Sqrt(DX * DX + DY * DY);
+                    At = ListLine[L];
+                }
+            }
+
+            return Left;
+        }
+
+        private void BeginSegment()
+        {
+            Active = TraversalControllers.Create(Owner, Segments[SegmentIndex]);
+        }
+    }
+}

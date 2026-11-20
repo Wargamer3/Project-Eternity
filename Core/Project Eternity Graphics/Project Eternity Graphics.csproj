@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <RootNamespace>ProjectEternity.Core.Graphics</RootNamespace>
@@ -37,4 +37,5 @@
     <Delete Files="$(OutputPath)AssimpNet.pdb" TreatErrorsAsWarnings="true" />
   </Target>
 
+  <Import Project="..\..\Project Eternity\Project EternityContent\Model Shaders.targets" />
 </Project>

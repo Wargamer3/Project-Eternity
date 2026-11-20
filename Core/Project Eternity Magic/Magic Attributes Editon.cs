@@ -27,8 +27,8 @@ namespace ProjectEternity.Core.Magic
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (MouseHelper.MouseStateCurrent.X >= SpellBoxX && MouseHelper.MouseStateCurrent.Y > StartY
-                && (MouseHelper.MouseMoved() || MouseHelper.InputLeftButtonPressed() || MouseHelper.InputLeftButtonReleased()))
+            if (MouseHelper.MouseStateCurrent.X >= SpellBoxX && MouseHelper.MouseStateCurrent.Y > StartY && (MouseHelper.MouseMoved() || MouseHelper.InputLeftButtonPressed()
+                || MouseHelper.InputLeftButtonReleased()))
             {
                 int Y = StartY;
 

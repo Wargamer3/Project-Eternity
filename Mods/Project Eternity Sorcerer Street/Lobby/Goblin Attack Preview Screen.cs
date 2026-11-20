@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Font = Content.Load<SpriteFont>("Fonts/Arial12");
                 GoblinCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/Saga/Neutral/Goblin");
                 FighterCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/Saga/Neutral/Fighter");
-                Preview = new GoblinAttackPreview(GraphicsDevice);
+                Preview = new GoblinAttackPreview(GraphicsDevice, Content);
                 string AttackPath = Path.Combine("Content", "SFX/Sorcerer Street/Battle/Blunt Weapon Swing.wav");
                 string ImpactPath = Path.Combine("Content", "SFX/Sorcerer Street/Battle/Blunt Impact.wav");
                 foreach (string Path in new[]

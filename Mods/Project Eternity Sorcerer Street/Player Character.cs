@@ -478,21 +478,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
                         if (RuntimeFbx != null)
                         {
-                            FbxModel = new FbxModel(GameScreen.GraphicsDevice, RuntimeFbx);
+                            FbxModel = new FbxModel(GameScreen.GraphicsDevice, Content, RuntimeFbx);
+                            FbxModel.Light = new ModelLight
+                            {
+                                Ambient = new Microsoft.Xna.Framework.Vector3(.45f, .47f, .5f),
+                                Direction = new Microsoft.Xna.Framework.Vector4(.3f, .9f, .3f, 0),
+                                Color = new Microsoft.Xna.Framework.Vector3(1.05f, 1.02f, .94f),
+                                FillDirection = new Microsoft.Xna.Framework.Vector3(-.7f, .15f, -.55f),
+                                FillColor = new Microsoft.Xna.Framework.Vector3(.38f, .4f, .45f),
+                                Emissive = new Microsoft.Xna.Framework.Vector3(.06f),
+                            };
                         }
                     }
                 }
             }
         }
 
-        public void EnsureGltf()
+        public void EnsureGltf(ContentManager Content)
         {
             if (GLTFModel != null || string.IsNullOrEmpty(GltfPath) || GameScreen.GraphicsDevice == null)
             {
                 return;
             }
 
-            GLTFModel = new Animated3DModel(GameScreen.GraphicsDevice, GltfPath, Lighting: SagaSceneLighting.Default) { Lighting = SagaSceneLighting.CharacterSelection };
+            GLTFModel = new Animated3DModel(GameScreen.GraphicsDevice, Content, GltfPath, null, SagaSceneLighting.Default) { Lighting = SagaSceneLighting.CharacterSelection };
             GLTFModel.IsLooping = true;
             GLTFModel.PlayAnimation(0);
         }

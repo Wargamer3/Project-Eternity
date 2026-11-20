@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using Microsoft.Xna.Framework.Content;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -12,7 +13,6 @@ namespace ProjectEternity.Core.Graphics
     {
         public const int MaxBones = 256;
 
-        private static byte[] Bytecode;
 
         private readonly Effect Compiled;
         private readonly EffectParameter WorldViewProjParameter;
@@ -21,24 +21,65 @@ namespace ProjectEternity.Core.Graphics
         private readonly EffectParameter EyePositionParameter;
         private readonly EffectParameter BonesParameter;
         private readonly EffectParameter UvOffsetParameter;
+        private readonly EffectParameter LightingModeParameter;
+        private readonly EffectParameter AlphaTestParameter;
+        private readonly EffectParameter CharacterAmbientParameter;
+        private readonly EffectParameter CharacterLightDirectionParameter;
+        private readonly EffectParameter CharacterLightColorParameter;
+        private readonly EffectParameter TwoSidedLightParameter;
+        private readonly EffectParameter SelfIlluminationParameter;
+        private readonly EffectParameter ModelFillColorParameter;
+        private readonly EffectParameter ModelFillDirectionParameter;
+        private readonly EffectParameter ModelLightColorParameter;
+        private readonly EffectParameter ModelLightDirectionParameter;
+        private readonly EffectParameter ModelAmbientParameter;
+        private readonly EffectParameter DiffuseColorParameter;
+        private readonly EffectParameter MaterialAlphaCutoffParameter;
+        private readonly EffectParameter MaterialAlphaModeParameter;
 
-        public SkinnedBoneEffect(GraphicsDevice Device, Texture2D Texture, Vector3 Diffuse, float Alpha)
+        internal Effect MaterialEffect { get { return Compiled; } }
+
+        public SkinnedBoneEffect(ContentManager Content, GraphicsDevice Device, Texture2D Texture, Vector3 Diffuse, float Alpha)
+            : this(Content, Device, Texture, Diffuse, Alpha, "Shaders/SkinnedBones")
         {
-            if (Device == null)
-            {
-                throw new ArgumentNullException(nameof(Device));
-            }
+        }
 
-            Compiled = new Effect(Device, EffectBytecode());
-            WorldViewProjParameter = Parameter("WorldViewProj");
-            WorldParameter = Parameter("World");
-            WorldInverseTransposeParameter = Parameter("WorldInverseTranspose");
-            EyePositionParameter = Parameter("EyePosition");
-            BonesParameter = Parameter("Bones");
-            UvOffsetParameter = Parameter("UvOffset");
-            UvOffsetParameter.SetValue(Vector2.Zero);
-            Parameter("DiffuseColor").SetValue(new Vector4(Diffuse, Alpha));
-            Parameter("DiffuseTexture").SetValue(Texture);
+        internal SkinnedBoneEffect(ContentManager Content, GraphicsDevice Device, Texture2D Texture, Vector3 Diffuse, float Alpha, string EffectAsset)
+        {
+            Compiled = Content.Load<Effect>(EffectAsset).Clone();
+            try
+            {
+                WorldViewProjParameter = Parameter("WorldViewProj");
+                WorldParameter = Parameter("World");
+                WorldInverseTransposeParameter = Parameter("WorldInverseTranspose");
+                EyePositionParameter = Optional("EyePosition");
+                BonesParameter = Parameter("Bones");
+                UvOffsetParameter = Parameter("UvOffset");
+                LightingModeParameter = Parameter("LightingMode");
+                AlphaTestParameter = Parameter("AlphaTest");
+                CharacterAmbientParameter = Parameter("CharacterAmbient");
+                CharacterLightDirectionParameter = Parameter("CharacterLightDirection");
+                CharacterLightColorParameter = Parameter("CharacterLightColor");
+                TwoSidedLightParameter = Parameter("TwoSidedLight");
+                SelfIlluminationParameter = Parameter("SelfIllumination");
+                MaterialAlphaModeParameter = Parameter("MaterialAlphaMode");
+                MaterialAlphaCutoffParameter = Parameter("MaterialAlphaCutoff");
+                DiffuseColorParameter = Parameter("DiffuseColor");
+                ModelAmbientParameter = Parameter("ModelAmbient");
+                ModelLightDirectionParameter = Parameter("ModelLightDirection");
+                ModelLightColorParameter = Parameter("ModelLightColor");
+                ModelFillDirectionParameter = Parameter("ModelFillDirection");
+                ModelFillColorParameter = Parameter("ModelFillColor");
+                UvOffsetParameter.SetValue(Vector2.Zero);
+                SetModelLight(ModelLight.Unlit);
+                DiffuseColorParameter.SetValue(new Vector4(Diffuse, Alpha));
+                Parameter("DiffuseTexture").SetValue(Texture);
+            }
+            catch
+            {
+                Compiled.Dispose();
+                throw;
+            }
         }
 
         public EffectPassCollection Passes
@@ -64,9 +105,55 @@ namespace ProjectEternity.Core.Graphics
             WorldViewProjParameter.SetValue(WorldMatrix * ViewMatrix * ProjectionMatrix);
             WorldParameter.SetValue(WorldMatrix);
             WorldInverseTransposeParameter.SetValue(Matrix.Transpose(Matrix.Invert(WorldMatrix)));
-            EyePositionParameter.SetValue(Matrix.Invert(ViewMatrix).Translation);
+            if (EyePositionParameter != null)
+            {
+                EyePositionParameter.SetValue(Matrix.Invert(ViewMatrix).Translation);
+            }
             BonesParameter.SetValue(BoneMatrices);
             UvOffsetParameter.SetValue(Vector2.Zero);
+        }
+
+        public void SetMaterialAlpha(int Mode, float Cutoff, Vector4 MaterialColor)
+        {
+            MaterialAlphaModeParameter.SetValue(Convert.ToSingle(Mode));
+            MaterialAlphaCutoffParameter.SetValue(Cutoff);
+            DiffuseColorParameter.SetValue(MaterialColor);
+        }
+
+        public void SetModelLight(ModelLight Light)
+        {
+            LightingModeParameter.SetValue(2f);
+            AlphaTestParameter.SetValue(0f);
+            TwoSidedLightParameter.SetValue(0f);
+            SelfIlluminationParameter.SetValue(0f);
+            ModelAmbientParameter.SetValue(Light.Ambient + Light.Emissive);
+            ModelLightDirectionParameter.SetValue(new Vector3(Light.Direction.X, Light.Direction.Y, Light.Direction.Z));
+            ModelLightColorParameter.SetValue(Light.Color);
+            ModelFillDirectionParameter.SetValue(Light.FillDirection);
+            ModelFillColorParameter.SetValue(Light.FillColor);
+        }
+
+        public void SetAlphaTest(float AlphaTest)
+        {
+            AlphaTestParameter.SetValue(AlphaTest);
+        }
+
+        // AlphaTest 1 keeps texels at 255. AlphaTest 2 keeps the softer texels.
+        // SelfIllumination blends the lamp back toward the unlit texel, then the result is clamped to 1.
+        public void SetCharacterLight(Vector3 Ambient, Vector4 Direction, Vector3 Color, bool TwoSided, float AlphaTest, float SelfIllumination)
+        {
+            LightingModeParameter.SetValue(1f);
+            CharacterAmbientParameter.SetValue(Ambient);
+            CharacterLightDirectionParameter.SetValue(Direction);
+            CharacterLightColorParameter.SetValue(Color);
+            float TwoSidedLightingEnabled = 0f;
+            if (TwoSided)
+            {
+                TwoSidedLightingEnabled = 1f;
+            }
+            TwoSidedLightParameter.SetValue(TwoSidedLightingEnabled);
+            AlphaTestParameter.SetValue(AlphaTest);
+            SelfIlluminationParameter.SetValue(SelfIllumination);
         }
 
         public void SetUvOffset(Vector2 Offset)
@@ -90,81 +177,10 @@ namespace ProjectEternity.Core.Graphics
             return Found;
         }
 
-        private static byte[] EffectBytecode()
+        private EffectParameter Optional(string Name)
         {
-            if (Bytecode != null)
-            {
-                return Bytecode;
-            }
-
-            string Path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Shaders", "SkinnedBones.xnb");
-            if (!File.Exists(Path))
-            {
-                throw new FileNotFoundException("SkinnedBones.xnb was not found in Content/Shaders.", Path);
-            }
-
-            byte[] FileBytes = File.ReadAllBytes(Path);
-            Bytecode = ReadEffectBytecode(FileBytes);
-            return Bytecode;
+            return Compiled.Parameters[Name];
         }
 
-        private static byte[] ReadEffectBytecode(byte[] FileBytes)
-        {
-            if (FileBytes.Length < 10 || FileBytes[0] != (byte)'X' || FileBytes[1] != (byte)'N' || FileBytes[2] != (byte)'B')
-            {
-                throw new InvalidDataException("SkinnedBones.xnb is not an effect.");
-            }
-
-            if ((FileBytes[5] & 0x80) != 0)
-            {
-                throw new InvalidDataException("SkinnedBones.xnb is compressed.");
-            }
-
-            int Cursor = 10;
-            int ReaderCount = Read7Bit(FileBytes, ref Cursor);
-            for (int Reader = 0; Reader < ReaderCount; Reader++)
-            {
-                int NameLength = Read7Bit(FileBytes, ref Cursor);
-                Cursor += NameLength + 4;
-            }
-
-            Read7Bit(FileBytes, ref Cursor);
-            Read7Bit(FileBytes, ref Cursor);
-            int Length = BitConverter.ToInt32(FileBytes, Cursor);
-            Cursor += 4;
-            if (Length <= 0 || Cursor + Length > FileBytes.Length)
-            {
-                throw new InvalidDataException("SkinnedBones.xnb has no effect bytecode.");
-            }
-
-            byte[] EffectCode = new byte[Length];
-            Buffer.BlockCopy(FileBytes, Cursor, EffectCode, 0, Length);
-            return EffectCode;
-        }
-
-        private static int Read7Bit(byte[] Source, ref int Cursor)
-        {
-            int Value = 0;
-            int Shift = 0;
-            while (Shift <= 28)
-            {
-                if (Cursor >= Source.Length)
-                {
-                    throw new InvalidDataException("SkinnedBones.xnb ended early.");
-                }
-
-                byte Next = Source[Cursor];
-                Cursor++;
-                Value |= (Next & 0x7f) << Shift;
-                if ((Next & 0x80) == 0)
-                {
-                    return Value;
-                }
-
-                Shift += 7;
-            }
-
-            throw new InvalidDataException("SkinnedBones.xnb has a bad length.");
-        }
     }
 }
