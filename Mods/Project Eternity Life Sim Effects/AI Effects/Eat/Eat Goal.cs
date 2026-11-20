@@ -21,15 +21,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            return Params == null ? new List<AutomatedAction>() : LifePlan.EatFood(Params.Owner);
+            if (Params == null)
+            {
+                return new List<AutomatedAction>();
+            }
+            else
+            {
+                return LifePlan.EatFood(Params.Owner);
+            }
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
             EligibilityWeight = 0;
-            if (Params != null
-                && Params.Owner != null
-                && Params.Owner.Hunger >= Params.Owner.HungerBehaviorThreshold
+            if (Params != null && Params.Owner != null && Params.Owner.Hunger >= Params.Owner.AI.HungerBehaviorThreshold
                 && LifePlan.EatFood(Params.Owner).Exists(ActiveAction => ActiveAction.ActionName == "Eat"))
             {
                 EligibilityWeight = 40;
@@ -113,10 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             MapInfo Chunk;
             Vector3 Place;
-            CanEat = Params != null
-                && Params.Owner != null
-                && Params.Owner.Hunger >= Params.Owner.HungerBehaviorThreshold
-                && !LifePlan.HasKnownFoodPlan(Params.Owner)
+            CanEat = Params != null && Params.Owner != null && Params.Owner.Hunger >= Params.Owner.AI.HungerBehaviorThreshold && !LifePlan.HasKnownFoodPlan(Params.Owner)
                 && LifePlan.KnowsRestaurant(Params.Owner, out Chunk, out Place);
 
             if (CanEat)

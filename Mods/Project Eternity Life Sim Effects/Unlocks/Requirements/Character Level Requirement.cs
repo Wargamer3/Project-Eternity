@@ -43,14 +43,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         #region Properties
 
+
+        
         [CategoryAttribute("Requirement"),
         DescriptionAttribute("Character Level required.")]
         public byte UnlockLevel
         {
-            get { return _UnlockLevel; }
-            set { _UnlockLevel = value; }
+            get
+            {
+                return _UnlockLevel;
+            }
+        
+            set
+            {
+                _UnlockLevel = value;
+            }
         }
 
         #endregion
-    }
+
+            }
 }

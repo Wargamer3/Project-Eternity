@@ -7,6 +7,7 @@ using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
 using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.Graphics;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Content;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -125,14 +126,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void EnsureGltf()
+        public void EnsureGltf(ContentManager Content)
         {
             if (UnitGltfModel != null || string.IsNullOrEmpty(GltfPath) || GameScreen.GraphicsDevice == null)
             {
                 return;
             }
 
-            UnitGltfModel = new Animated3DModel(GameScreen.GraphicsDevice, GltfPath, Lighting: SagaSceneLighting.Default) { Lighting = SagaSceneLighting.CharacterSelection };
+            UnitGltfModel = new Animated3DModel(GameScreen.GraphicsDevice, Content, GltfPath, null, SagaSceneLighting.Default) { Lighting = SagaSceneLighting.CharacterSelection };
             SorcererStreetGltf.PlayCreatureIdle(UnitGltfModel);
         }
 

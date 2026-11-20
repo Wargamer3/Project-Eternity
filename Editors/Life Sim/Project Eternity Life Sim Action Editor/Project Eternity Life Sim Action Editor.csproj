@@ -29,8 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="Character AI Action Editor.cs" />
-    <Compile Include="Character AI Action Editor.Designer.cs" DependentUpon="Character AI Action Editor.cs" />
+    <Compile Include="AI Profile Editor.cs" />
+    <Compile Include="Behavior Set Editor.cs" />
+    <Compile Include="Behavior Set Editor.Designer.cs" DependentUpon="Behavior Set Editor.cs" />
     <Compile Include="Character Heritage Editor.cs" />
     <Compile Include="Character Heritage Editor.Designer.cs" DependentUpon="Character Heritage Editor.cs" />
     <Compile Include="Character Class Editor.cs" />
@@ -43,8 +44,8 @@
     <Compile Include="Domain Editor.Designer.cs" DependentUpon="Domain Editor.cs" />
     <Compile Include="Deity Editor.cs" />
     <Compile Include="Deity Editor.Designer.cs" DependentUpon="Deity Editor.cs" />
-    <Compile Include="Character Action Editor.cs" />
-    <Compile Include="Character Action Editor.Designer.cs" DependentUpon="Character Action Editor.cs" />
+    <Compile Include="Capability Editor.cs" />
+    <Compile Include="Capability Editor.Designer.cs" DependentUpon="Capability Editor.cs" />
     <Compile Include="Item Editor.cs" />
     <Compile Include="Item Editor.Designer.cs" DependentUpon="Item Editor.cs" />
     <Compile Include="Shield Editor.cs" />
@@ -71,14 +72,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Character AI Action Editor.resx" DependentUpon="Character AI Action Editor.cs" />
+    <EmbeddedResource Include="Behavior Set Editor.resx" DependentUpon="Behavior Set Editor.cs" />
     <EmbeddedResource Include="Character Heritage Editor.resx" DependentUpon="Character Heritage Editor.cs" />
     <EmbeddedResource Include="Character Class Editor.resx" DependentUpon="Character Class Editor.cs" />
     <EmbeddedResource Include="Proficiency Editor.resx" DependentUpon="Proficiency Editor.cs" />
     <EmbeddedResource Include="Deity Category Editor.resx" DependentUpon="Deity Category Editor.cs" />
     <EmbeddedResource Include="Domain Editor.resx" DependentUpon="Domain Editor.cs" />
     <EmbeddedResource Include="Deity Editor.resx" DependentUpon="Deity Editor.cs" />
-    <EmbeddedResource Include="Character Action Editor.resx" DependentUpon="Character Action Editor.cs" />
+    <EmbeddedResource Include="Capability Editor.resx" DependentUpon="Capability Editor.cs" />
     <EmbeddedResource Include="Item Editor.resx" DependentUpon="Item Editor.cs" />
     <EmbeddedResource Include="Shield Editor.resx" DependentUpon="Shield Editor.cs" />
     <EmbeddedResource Include="Armor Editor.resx" DependentUpon="Armor Editor.cs" />

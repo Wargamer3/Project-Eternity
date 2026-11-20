@@ -55,7 +55,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            int Count = NumberOfDice < 1 ? 1 : NumberOfDice;
+            int Count;
+            if (NumberOfDice < 1)
+            {
+                Count = 1;
+            }
+            else
+            {
+                Count = NumberOfDice;
+            }
             int RollValue = RandomHelper.Next(DiceValue) + 1;
             for (int D = 1; D < Count; ++D)
             {
@@ -73,24 +81,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Name;
         public string Description;
         public byte BaseValue;
-
-        public Proficiency()
-        {
-            Name = string.Empty;
-            Description = string.Empty;
-            DiceText = string.Empty;
-            ListStatModifier = new List<PlayerCharacter.CharacterStats>();
-            ListBaseAction = new List<CharacterCapability>();
-            ListBaseActionRelativePath = new List<string>();
-            ListTrainedAction = new List<CharacterCapability>();
-            ListTrainedActionRelativePath = new List<string>();
-            ListExpertAction = new List<CharacterCapability>();
-            ListExpertActionRelativePath = new List<string>();
-            ListMasterAction = new List<CharacterCapability>();
-            ListMasterActionRelativePath = new List<string>();
-            ListLegendaryAction = new List<CharacterCapability>();
-            ListLegendaryActionRelativePath = new List<string>();
-        }
         public string DiceText;
         public DiceRoll DiceRoll;
 
@@ -110,6 +100,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public List<CharacterCapability> ListLegendaryAction;
         public List<string> ListLegendaryActionRelativePath;
+
+        public Proficiency()
+        {
+            Name = string.Empty;
+            Description = string.Empty;
+            DiceText = string.Empty;
+            ListStatModifier = new List<PlayerCharacter.CharacterStats>();
+            ListBaseAction = new List<CharacterCapability>();
+            ListBaseActionRelativePath = new List<string>();
+            ListTrainedAction = new List<CharacterCapability>();
+            ListTrainedActionRelativePath = new List<string>();
+            ListExpertAction = new List<CharacterCapability>();
+            ListExpertActionRelativePath = new List<string>();
+            ListMasterAction = new List<CharacterCapability>();
+            ListMasterActionRelativePath = new List<string>();
+            ListLegendaryAction = new List<CharacterCapability>();
+            ListLegendaryActionRelativePath = new List<string>();
+        }
 
         public Proficiency(string FilePath)
         {

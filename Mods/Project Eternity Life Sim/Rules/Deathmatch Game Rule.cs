@@ -71,11 +71,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new DeathmatchGameInfo(IsUnlocked, sprPreview);
         }
 
-        #region Properties
+        
 
-
-        #endregion
-    }
+            }
 
     class DeathmatchGameRule : IGameRule
     {

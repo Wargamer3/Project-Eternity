@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void ActivateAutomatedAction()
         {
-            Params.Owner.ListCurrentAIObjectiveStep.Add(new AutomatedActionAttack(Params));
+            Params.Owner.Orders.ListCurrentAIObjectiveStep.Add(new AutomatedActionAttack(Params));
         }
 
         public override ActionEffect LoadCopy(BinaryReader BR)
@@ -77,7 +77,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void DoUpdate(GameTime gameTime)
         {
             LifeSimMap Grid = Owner.Cursor.ActiveMap;
-            PlayerCharacter FoundCharacter = Grid == null ? null : Grid.MoveCursorAndGetCharacterUnderMouse();
+            PlayerCharacter FoundCharacter;
+            if (Grid == null)
+            {
+                FoundCharacter = null;
+            }
+            else
+            {
+                FoundCharacter = Grid.MoveCursorAndGetCharacterUnderMouse();
+            }
 
             if (FoundCharacter != null)
             {
@@ -90,11 +98,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Params.ActivationContext.User = Params.Owner;
                 Params.ActivationContext.Target = HoverCharacter;
 
-                if (Params.Owner.TurnBased)
+                if (Params.Owner.AI.TurnBased)
                 {
-                    OverworldEncounter Encounter = Params.RootMapContainer == null
-                        ? null
-                        : Params.RootMapContainer.Encounters.Current;
+                    OverworldEncounter Encounter;
+                    if (Params.RootMapContainer == null)
+                    {
+                        Encounter = null;
+                    }
+                    else
+                    {
+                        Encounter = Params.RootMapContainer.Encounters.Current;
+                    }
                     if (Encounter == null)
                     {
                         Params.Owner.Logs.AddLog("Cannot Strike outside the active encounter.");
@@ -109,7 +123,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                Params.Owner.ListCurrentAIObjectiveStep.Add(Params.Owner.PlanPath(Params.CurrentMapInfo, HoverCharacter.Position, true));
+                Params.Owner.Orders.ListCurrentAIObjectiveStep.Add(Params.Owner.Navigation.PlanPath(Params.CurrentMapInfo, HoverCharacter.Position, true));
 
                 foreach (ActionEffect ActiveAction in ActionToExecute.ListActionEffect)
                 {

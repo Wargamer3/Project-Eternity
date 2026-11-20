@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Content;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
 {
@@ -48,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             }
         }
 
-        public GoblinAttackPreview(GraphicsDevice Device)
+        public GoblinAttackPreview(GraphicsDevice Device, ContentManager Content)
         {
             DrawTime = new GameTime();
             this.Device = Device ?? throw new ArgumentNullException(nameof(Device));
@@ -56,8 +57,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             Cards = new SpriteBatch(Device);
             try
             {
-                Attack = Load("Club and Mace Swing.pefx", AttackClip);
-                Impact = Load("Blunt Impact.pefx", ImpactClip);
+                Attack = Load(Content, "Club and Mace Swing.pefx", AttackClip);
+                Impact = Load(Content, "Blunt Impact.pefx", ImpactClip);
                 Duration = Math.Max(Attack.AnimationDuration(AttackClip), ImpactSeconds + Impact.AnimationDuration(ImpactClip));
                 Seek(0);
             }
@@ -73,9 +74,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             return Path.Combine("Content", "Sorcerer Street", "Effects", "Attacks", Name);
         }
 
-        private EffectPlayer Load(string Name, string Clip)
+        private EffectPlayer Load(ContentManager Content, string Name, string Clip)
         {
-            EffectPlayer Model = new EffectPlayer(Device, AssetPath(Name), Lighting: SagaSceneLighting.Default);
+            EffectPlayer Model = new EffectPlayer(Device, Content, AssetPath(Name), null, SagaSceneLighting.Default);
             try
             {
                 if (!Model.IsEffectModel)

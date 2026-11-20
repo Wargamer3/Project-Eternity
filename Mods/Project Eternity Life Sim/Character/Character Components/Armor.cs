@@ -12,6 +12,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public string Name;
         public string Description;
+        public int ItemBonus;
+        public int DexCap = -1;
+        public string Category = "";
 
         public List<string> ListSpecialEffect;
 
@@ -23,8 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSpecialEffect = new List<string>();
         }
 
-        public Armor(string ArmorPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
-            Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+        public Armor(string ArmorPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             FileStream FS = new FileStream("Content/Life Sim/Armors/" + ArmorPath + ".pea", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);

@@ -181,6 +181,16 @@ namespace FMOD
                 throw new Exception("Stop Sound Failed\r\n" + result.ToString());
         }
 
+        public void SetPaused(bool Paused)
+        {
+            if (!SoundSystem.AudioFound || !IsPlaying())
+                return;
+
+            RESULT result = ActiveChannel.setPaused(Paused);
+            if (result != RESULT.OK)
+                throw new Exception("Pause Sound Failed\r\n" + result.ToString());
+        }
+
         public bool IsPlaying()
         {
             if (!SoundSystem.AudioFound)

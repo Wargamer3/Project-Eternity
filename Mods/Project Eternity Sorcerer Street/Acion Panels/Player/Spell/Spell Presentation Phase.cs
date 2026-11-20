@@ -265,7 +265,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 HitDuration = SorcererStreetUnit.DepartureEndFrame / 60.0;
                 return;
             }
-            TargetCreature.GamePiece.EnsureGltf();
+            TargetCreature.GamePiece.EnsureGltf(Map.Content);
             ProjectEternity.Core.Rendering.Animated3DModel Model = TargetCreature.GamePiece.UnitGltfModel;
             if (Model == null || Model.AnimationNames.Count == 0)
             {

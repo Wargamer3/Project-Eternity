@@ -129,7 +129,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            Map.GlobalSorcererStreetBattleContext.Background = new Rendering.BattleScene(GameScreen.GraphicsDevice, Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
+            Map.GlobalSorcererStreetBattleContext.Background = new Rendering.BattleScene(GameScreen.GraphicsDevice, Map.Content, Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
         }
 
         public static void DrawBattleBackground(CustomSpriteBatch g, SorcererStreetBattleContext Context)

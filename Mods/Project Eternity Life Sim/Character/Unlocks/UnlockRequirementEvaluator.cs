@@ -12,12 +12,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected LifeSimCharacterParams Params;
 
-        public abstract bool CanBeUnlocked();
-
         protected UnlockRequirementEvaluator(string RequirementName)
         {
             this.RequirementTypeName = RequirementName;
         }
+
+        public abstract bool CanBeUnlocked();
 
         public void Init(LifeSimCharacterParams Params)
         {

@@ -10,12 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public const string GoThroughDoorGoal = "GoThroughDoor";
         private const string GoThroughDoorBehaviorName = "Go Through Door";
-
-        [Category("Targeting"), Description("Specific door name; leave empty to use the AI's current Door objective.")]
-        public string TargetName { get; set; }
-
-        [Category("Targeting"), Description("How this action approaches the door.")]
-        public DoorOpenManner Manner { get; set; } = DoorOpenManner.Normally;
+        private string _TargetName;
+        private DoorOpenManner _Manner = DoorOpenManner.Normally;
 
         public GoThroughDoorBehavior()
             : base(GoThroughDoorGoal, GoThroughDoorBehaviorName)
@@ -34,7 +30,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void WriteConfiguration(BinaryWriter BW)
         {
             base.WriteConfiguration(BW);
-            BW.Write(TargetName ?? string.Empty);
+            string TargetName2 = TargetName;
+
+            string TargetNameOrDefault;
+
+            if (TargetName2 != null)
+            {
+                TargetNameOrDefault = TargetName2;
+            }
+            else
+            {
+                TargetNameOrDefault = string.Empty;
+            }
+
+            BW.Write(TargetNameOrDefault);
             BW.Write((int)Manner);
         }
 
@@ -63,7 +72,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            EligibilityWeight = LifePlan.CanOpen(Params.Owner, DoorName()) ? 1 : 0;
+            if (LifePlan.CanOpen(Params.Owner, DoorName()))
+            {
+                EligibilityWeight = 1;
+            }
+            else
+            {
+                EligibilityWeight = 0;
+            }
         }
 
         string DoorName()
@@ -73,17 +89,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return TargetName;
             }
 
-            object Stored = Params.Owner.GetObjective("Door");
+            object Stored = Params.Owner.AI.GetObjective("Door");
             return Stored as string;
         }
+
+        #region Properties
+
+
+        [Category("Targeting"),
+        Description("Specific door name; leave empty to use the AI's current Door objective.")]
+        public string TargetName
+        {
+            get
+            {
+                return _TargetName;
+            }
+        
+            set
+            {
+                _TargetName = value;
+            }
+        }
+
+        [Category("Targeting"),
+        Description("How this action approaches the door.")]
+        public DoorOpenManner Manner
+        {
+            get
+            {
+                return _Manner;
+            }
+        
+            set
+            {
+                _Manner = value;
+            }
+        }
+
+        #endregion
     }
 
     public class BreakThroughDoorBehavior : LifeSimBehavior
     {
         private const string BreakThroughDoorBehaviorName = "Break Through Door";
-
-        [Category("Targeting"), Description("Specific door name; leave empty to use the AI's current Door objective.")]
-        public string TargetName { get; set; }
+        private string _TargetName;
 
         public BreakThroughDoorBehavior()
             : base(MovementBehavior.MoveGoal, BreakThroughDoorBehaviorName)
@@ -101,7 +150,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void WriteConfiguration(BinaryWriter BW)
         {
             base.WriteConfiguration(BW);
-            BW.Write(TargetName ?? string.Empty);
+            string TargetName3 = TargetName;
+
+            string TargetNameOrDefault2;
+
+            if (TargetName3 != null)
+            {
+                TargetNameOrDefault2 = TargetName3;
+            }
+            else
+            {
+                TargetNameOrDefault2 = string.Empty;
+            }
+
+            BW.Write(TargetNameOrDefault2);
         }
 
         public override void ReadConfiguration(BinaryReader BR)
@@ -122,7 +184,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            EligibilityWeight = LifePlan.CanBreak(Params.Owner, DoorName()) ? 1 : 0;
+            if (LifePlan.CanBreak(Params.Owner, DoorName()))
+            {
+                EligibilityWeight = 1;
+            }
+            else
+            {
+                EligibilityWeight = 0;
+            }
         }
 
         string DoorName()
@@ -132,17 +201,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return TargetName;
             }
 
-            object Stored = Params.Owner.GetObjective("Door");
+            object Stored = Params.Owner.AI.GetObjective("Door");
             return Stored as string;
         }
+
+        #region Properties
+
+
+        [Category("Targeting"),
+        Description("Specific door name; leave empty to use the AI's current Door objective.")]
+        public string TargetName
+        {
+            get
+            {
+                return _TargetName;
+            }
+        
+            set
+            {
+                _TargetName = value;
+            }
+        }
+
+        #endregion
     }
 
     public class LockDoorBehavior : LifeSimBehavior
     {
         private const string LockDoorBehaviorName = "Lock Door";
-
-        [Category("Targeting"), Description("Specific door name; leave empty to use the AI's current Door objective.")]
-        public string TargetName { get; set; }
+        private string _TargetName;
 
         public LockDoorBehavior()
             : base(MovementBehavior.MoveGoal, LockDoorBehaviorName)
@@ -160,7 +247,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void WriteConfiguration(BinaryWriter BW)
         {
             base.WriteConfiguration(BW);
-            BW.Write(TargetName ?? string.Empty);
+            string TargetName4 = TargetName;
+
+            string TargetNameOrDefault3;
+
+            if (TargetName4 != null)
+            {
+                TargetNameOrDefault3 = TargetName4;
+            }
+            else
+            {
+                TargetNameOrDefault3 = string.Empty;
+            }
+
+            BW.Write(TargetNameOrDefault3);
         }
 
         public override void ReadConfiguration(BinaryReader BR)
@@ -181,7 +281,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            EligibilityWeight = LifePlan.CanLock(Params.Owner, DoorName()) ? 1 : 0;
+            if (LifePlan.CanLock(Params.Owner, DoorName()))
+            {
+                EligibilityWeight = 1;
+            }
+            else
+            {
+                EligibilityWeight = 0;
+            }
         }
 
         string DoorName()
@@ -191,17 +298,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return TargetName;
             }
 
-            object Stored = Params.Owner.GetObjective("Door");
+            object Stored = Params.Owner.AI.GetObjective("Door");
             return Stored as string;
         }
+
+        #region Properties
+
+
+        [Category("Targeting"),
+        Description("Specific door name; leave empty to use the AI's current Door objective.")]
+        public string TargetName
+        {
+            get
+            {
+                return _TargetName;
+            }
+        
+            set
+            {
+                _TargetName = value;
+            }
+        }
+
+        #endregion
     }
 
     public class UnlockDoorBehavior : LifeSimBehavior
     {
         private const string UnlockDoorBehaviorName = "Unlock Door";
-
-        [Category("Targeting"), Description("Specific door name; leave empty to use the AI's current Door objective.")]
-        public string TargetName { get; set; }
+        private string _TargetName;
 
         public UnlockDoorBehavior()
             : base(MovementBehavior.MoveGoal, UnlockDoorBehaviorName)
@@ -219,7 +344,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void WriteConfiguration(BinaryWriter BW)
         {
             base.WriteConfiguration(BW);
-            BW.Write(TargetName ?? string.Empty);
+            string TargetName5 = TargetName;
+
+            string TargetNameOrDefault4;
+
+            if (TargetName5 != null)
+            {
+                TargetNameOrDefault4 = TargetName5;
+            }
+            else
+            {
+                TargetNameOrDefault4 = string.Empty;
+            }
+
+            BW.Write(TargetNameOrDefault4);
         }
 
         public override void ReadConfiguration(BinaryReader BR)
@@ -240,7 +378,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            EligibilityWeight = LifePlan.CanUnlock(Params.Owner, DoorName()) ? 1 : 0;
+            if (LifePlan.CanUnlock(Params.Owner, DoorName()))
+            {
+                EligibilityWeight = 1;
+            }
+            else
+            {
+                EligibilityWeight = 0;
+            }
         }
 
         string DoorName()
@@ -250,8 +395,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return TargetName;
             }
 
-            object Stored = Params.Owner.GetObjective("Door");
+            object Stored = Params.Owner.AI.GetObjective("Door");
             return Stored as string;
         }
+
+        #region Properties
+
+
+        [Category("Targeting"),
+        Description("Specific door name; leave empty to use the AI's current Door objective.")]
+        public string TargetName
+        {
+            get
+            {
+                return _TargetName;
+            }
+        
+            set
+            {
+                _TargetName = value;
+            }
+        }
+
+        #endregion
     }
 }

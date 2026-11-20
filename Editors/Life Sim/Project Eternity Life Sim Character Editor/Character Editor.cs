@@ -85,9 +85,21 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
             bool SaveAs = !string.IsNullOrEmpty(FilePath)
                 && !string.Equals(Path.GetFullPath(ItemPath), Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase);
-            CharacterCombatLoadout StartingLoadout = SaveAs ? CharacterCombatLoadout.Load(FilePath) : null;
-            List<SpellCard> SpellCards = SaveAs && File.Exists(Path.ChangeExtension(FilePath, ".pfs"))
-                ? SpellLoadout.Parse(File.ReadAllLines(Path.ChangeExtension(FilePath, ".pfs"))) : null;
+            CharacterCombatLoadout StartingLoadout;
+            List<SpellCard> ListStartingSpell = null;
+            if (SaveAs)
+            {
+                StartingLoadout = CharacterCombatLoadout.Load(FilePath);
+                string SourceSpellPath = Path.ChangeExtension(FilePath, ".pfs");
+                if (File.Exists(SourceSpellPath))
+                {
+                    ListStartingSpell = SpellLoadout.Parse(File.ReadAllLines(SourceSpellPath));
+                }
+            }
+            else
+            {
+                StartingLoadout = CharacterCombatLoadout.Load(ItemPath);
+            }
 
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
@@ -131,7 +143,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 BW.Write(ActiveCapability);
             }
 
-            BW.Write(LoadedCharacter.AIProfilePath ?? string.Empty);
+            BW.Write(LoadedCharacter.AI.AIProfilePath ?? string.Empty);
 
             BW.Write((byte)lsPassiveSkills.Items.Count);
             foreach (string ActiveSpell in lsPassiveSkills.Items)
@@ -192,19 +204,31 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             FS.Close();
             BW.Close();
             CombatRelations.SaveCharacterFactionId(ItemPath, CombatFactionId);
-            CharacterCombatLoadout Loadout = (SaveAs ? StartingLoadout : CharacterCombatLoadout.Load(ItemPath))
-                ?? new CharacterCombatLoadout();
-            Loadout.Level = Math.Max(1, (int)txtLevel.Value);
-            Loadout.Save(ItemPath);
+            int StartingLevel = Math.Max(1, Convert.ToInt32(decimal.Truncate(txtLevel.Value)));
+            if (SaveAs && StartingLoadout == null && StartingLevel == 1)
+            {
+                File.Delete(Path.ChangeExtension(ItemPath, ".pcl"));
+            }
+            else
+            {
+                if (StartingLoadout == null)
+                {
+                    StartingLoadout = new CharacterCombatLoadout();
+                }
+
+                StartingLoadout.Level = StartingLevel;
+                StartingLoadout.Save(ItemPath);
+            }
+
             if (SaveAs)
             {
-                if (SpellCards == null)
+                if (ListStartingSpell == null)
                 {
                     File.Delete(Path.ChangeExtension(ItemPath, ".pfs"));
                 }
                 else
                 {
-                    SpellLoadout.Save(Path.ChangeExtension(ItemPath, ".pfs"), SpellCards);
+                    SpellLoadout.Save(Path.ChangeExtension(ItemPath, ".pfs"), ListStartingSpell);
                 }
             }
         }
@@ -225,9 +249,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtBackground.Text = LoadedCharacter.Background.Name;
             txtClass.Text = LoadedCharacter.Class.Name;
             txtDeity.Text = LoadedCharacter.Deity.Name;
-            tsmAIProfile.Text = string.IsNullOrEmpty(LoadedCharacter.AIProfilePath)
+            tsmAIProfile.Text = string.IsNullOrEmpty(LoadedCharacter.AI.AIProfilePath)
                 ? "AI Profile: None"
-                : "AI Profile: " + LoadedCharacter.AIProfilePath;
+                : "AI Profile: " + LoadedCharacter.AI.AIProfilePath;
             txtAge.Value = LoadedCharacter.Age;
             cbSex.SelectedIndex = (int)LoadedCharacter.CharacterSex;
 
@@ -239,7 +263,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             frmDetailsEditor.txtPortraitSprite.Text = LoadedCharacter.SpritPortraitPath;
             frmDetailsEditor.txt3DModel.Text = LoadedCharacter.Model3DPath;
             frmDetailsEditor.txtTags.Text = LoadedCharacter.Tags;
-            frmDetailsEditor.txtCombatFactionId.Text = LoadedCharacter.CombatFactionId;
+            frmDetailsEditor.txtCombatFactionId.Text = LoadedCharacter.Combat.CombatFactionId;
 
             UpdateStats();
             decimal ShownLevel = LoadedCharacter.Level < 1 ? 1 : LoadedCharacter.Level;
@@ -322,8 +346,8 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         private void tsmClearAIProfile_Click(object sender, EventArgs e)
         {
-            LoadedCharacter.AIProfilePath = string.Empty;
-            LoadedCharacter.AIProfile = new CharacterAIProfile();
+            LoadedCharacter.AI.AIProfilePath = string.Empty;
+            LoadedCharacter.AI.AIProfile = new CharacterAIProfile();
             tsmAIProfile.Text = "AI Profile: None";
         }
 
@@ -418,24 +442,24 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             LoadedCharacter.Init();
             txtHP.Text = "" + LoadedCharacter.MaxHP;
-            txtArmorClass.Text = "" + LoadedCharacter.AC;
+            txtArmorClass.Text = "" + LoadedCharacter.Combat.AC;
             txtSTR.Text = "" + LoadedCharacter.STR;
             txtCON.Text = "" + LoadedCharacter.CON;
             txtDEX.Text = "" + LoadedCharacter.DEX;
             txtINT.Text = "" + LoadedCharacter.INT;
             txtWIS.Text = "" + LoadedCharacter.WIS;
             txtCHA.Text = "" + LoadedCharacter.CHA;
-            txtFortitude.Text = "" + LoadedCharacter.Fortitude;
-            txtReflex.Text = "" + LoadedCharacter.Reflex;
-            txtWill.Text = "" + LoadedCharacter.Will;
-            txtPerception.Text = "" + LoadedCharacter.Perception;
-            txtInitiative.Text = "" + LoadedCharacter.Perception;
-            txtSpeed.Text = "" + LoadedCharacter.SpeedFeet;
+            txtFortitude.Text = "" + LoadedCharacter.Combat.Fortitude;
+            txtReflex.Text = "" + LoadedCharacter.Combat.Reflex;
+            txtWill.Text = "" + LoadedCharacter.Combat.Will;
+            txtPerception.Text = "" + LoadedCharacter.Combat.Perception;
+            txtInitiative.Text = "" + LoadedCharacter.Combat.Perception;
+            txtSpeed.Text = "" + LoadedCharacter.Combat.SpeedFeet;
             txtSize.Text = LoadedCharacter.Ancestry == null ? "" : LoadedCharacter.Ancestry.Size.ToString();
             int SheetLevel = LoadedCharacter.Level < 1 ? 1 : LoadedCharacter.Level;
-            txtDifficultyClass.Text = LoadedCharacter.StartingCombatLoadout != null
-                && LoadedCharacter.StartingCombatLoadout.SpellRank != Proficiency.ProficiencyRanks.None
-                ? "" + (10 + LoadedCharacter.CastingAbility + SheetLevel + LoadedCharacter.SpellProficiency)
+            txtDifficultyClass.Text = LoadedCharacter.Combat.StartingCombatLoadout != null
+                && LoadedCharacter.Combat.StartingCombatLoadout.SpellRank != Proficiency.ProficiencyRanks.None
+                ? "" + (10 + LoadedCharacter.Combat.CastingAbility + SheetLevel + LoadedCharacter.Combat.SpellProficiency)
                 : "";
         }
 
@@ -489,9 +513,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
                     case ItemSelectionChoices.AIProfile:
                         Name = GetContentItemName(Items[I], "AI Profiles");
-                        LoadedCharacter.AIProfilePath = Name;
-                        LoadedCharacter.AIProfile = new CharacterAIProfile(Name);
-                        LoadedCharacter.AIProfile.LoadBehaviorSets();
+                        LoadedCharacter.AI.AIProfilePath = Name;
+                        LoadedCharacter.AI.AIProfile = new CharacterAIProfile(Name);
+                        LoadedCharacter.AI.AIProfile.LoadBehaviorSets();
                         tsmAIProfile.Text = "AI Profile: " + Name;
                         break;
                 }

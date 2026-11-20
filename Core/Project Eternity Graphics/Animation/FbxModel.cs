@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using Assimp;
 using Assimp.Configs;
 using Assimp.Unmanaged;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Graphics.PackedVector;
 
@@ -13,29 +14,39 @@ namespace ProjectEternity.Core.Graphics
     /// <summary>
     /// Loads one FBX at runtime, including every animation clip in that file.
     /// Default.fbx, Idle.fbx, and Walking.fbx stay on the old XNB path.
-    /// A material property UvScrollX/UvScrollY is a Culdcept per-frame UV rate.
+    /// UV scroll rates use UV units per second; format adapters may supply material conversion.
     /// </summary>
     public sealed class FbxModel : IDisposable
     {
         private static readonly Matrix AxisFix = Matrix.CreateRotationX(-MathHelper.PiOver2);
         private static bool NativeLoaded;
+        private static readonly object NativeLock;
 
-        private readonly List<PoseNode> Roots = new List<PoseNode>();
-        private readonly List<Clip> Clips = new List<Clip>();
-        private readonly List<Part> Parts = new List<Part>();
+        private readonly ContentManager ModelContent;
+        private readonly List<PoseNode> Roots;
+        private readonly List<Clip> Clips;
+        private readonly List<Part> Parts;
         private readonly Matrix InverseRoot;
         private readonly Matrix SkinFix;
-        private readonly List<Texture2D> OwnedTextures = new List<Texture2D>();
+        private readonly List<Texture2D> OwnedTextures;
         private Texture2D WhiteTexture;
-        private const float UvScrollFramesPerSecond = 60f;
+        private readonly Func<Material, Vector2> ImportUvScroll;
 
         private int ActiveClipIndex = -1;
         private double AnimationTime;
         private double UvAnimationTime;
         private bool IsDisposed;
 
-        public FbxModel(GraphicsDevice Device, string FilePath)
+        public ModelLight Light;
+
+        public FbxModel(GraphicsDevice Device, ContentManager Content, string FilePath, Func<Material, Vector2> UvScrollImporter = null)
         {
+            ModelContent = Content;
+            Light = ModelLight.Unlit;
+            Roots = new List<PoseNode>();
+            Clips = new List<Clip>();
+            Parts = new List<Part>();
+            OwnedTextures = new List<Texture2D>();
             if (Device == null)
             {
                 throw new ArgumentNullException(nameof(Device));
@@ -46,13 +57,17 @@ namespace ProjectEternity.Core.Graphics
                 throw new ArgumentNullException(nameof(FilePath));
             }
 
+            ImportUvScroll = UvScrollImporter;
+            if (ImportUvScroll == null)
+            {
+                ImportUvScroll = ReadMaterialUvScrollPerSecond;
+            }
             EnsureNative();
-            WhiteTexture = new Texture2D(Device, 1, 1);
-            WhiteTexture.SetData(new[] { Color.White });
-            OwnedTextures.Add(WhiteTexture);
-
             try
             {
+                WhiteTexture = new Texture2D(Device, 1, 1);
+                OwnedTextures.Add(WhiteTexture);
+                WhiteTexture.SetData(new[] { Color.White });
                 using (AssimpContext Context = new AssimpContext())
                 {
                     Context.SetConfig(new VertexBoneWeightLimitConfig(4));
@@ -70,19 +85,15 @@ namespace ProjectEternity.Core.Graphics
                     // This file's skeleton stays Z-up while the vertices are Y-up. The rotation puts the bind pose back on the mesh.
                     SkinFix = InverseRoot * AxisFix;
 
-                    for (int Anim = 0; Anim < Source.AnimationCount; Anim++)
+                    for (int A = 0; A < Source.AnimationCount; A++)
                     {
-                        Clips.Add(CopyClip(Source.Animations[Anim], Anim));
+                        Clips.Add(CopyClip(Source.Animations[A], A));
                     }
 
                     string Directory = Path.GetDirectoryName(FilePath);
-                    for (int MeshIndex = 0; MeshIndex < Source.MeshCount; MeshIndex++)
+                    for (int M = 0; M < Source.MeshCount; M++)
                     {
-                        Part Loaded = CreatePart(Device, Source, Source.Meshes[MeshIndex], Directory, FilePath);
-                        if (Loaded != null)
-                        {
-                            Parts.Add(Loaded);
-                        }
+                        CreatePart(Device, Source, Source.Meshes[M], Directory, FilePath);
                     }
                 }
             }
@@ -98,17 +109,24 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
+        static FbxModel()
+        {
+            NativeLock = new object();
+
+        }
+
+
         public IReadOnlyList<string> AnimationNames
         {
             get
             {
-                List<string> Names = new List<string>(Clips.Count);
+                List<string> ListNames = new List<string>(Clips.Count);
                 foreach (Clip Active in Clips)
                 {
-                    Names.Add(Active.Name);
+                    ListNames.Add(Active.Name);
                 }
 
-                return Names;
+                return ListNames;
             }
         }
 
@@ -147,6 +165,62 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
+        public void CollectTriangles(List<Vector3> Vertices, List<int> Indices)
+        {
+            if (Vertices == null || Indices == null)
+            {
+                return;
+            }
+
+            foreach (Part Active in Parts)
+            {
+                if (Active.BindPositions == null || Active.BindIndices == null)
+                {
+                    continue;
+                }
+
+                int Base = Vertices.Count;
+                for (int B = 0; B < Active.BindPositions.Length; B++)
+                {
+                    Vertices.Add(Active.BindPositions[B]);
+                }
+
+                for (int B = 0; B < Active.BindIndices.Length; B++)
+                {
+                    Indices.Add(Base + Active.BindIndices[B]);
+                }
+            }
+        }
+
+        // CPU-only geometry for distant static proxies. Texture decoding and GPU
+        // resource creation belong to the near renderer and are skipped here.
+        public static void ReadStaticTriangles(string FilePath, List<Vector3> Vertices, List<int> Indices)
+        {
+            EnsureNative();
+            using (AssimpContext Context = new AssimpContext())
+            {
+                Scene Source = Context.ImportFile(FilePath, PostProcessSteps.Triangulate | PostProcessSteps.JoinIdenticalVertices);
+                foreach (Assimp.Mesh Mesh in Source.Meshes)
+                {
+                    int Base = Vertices.Count;
+                    foreach (Vector3D Point in Mesh.Vertices)
+                    {
+                        Vertices.Add(new Vector3(Point.X, Point.Y, Point.Z));
+                    }
+
+                    foreach (Face Face in Mesh.Faces)
+                    {
+                        if (Face.IndexCount == 3)
+                        {
+                            Indices.Add(Base + Face.Indices[0]);
+                            Indices.Add(Base + Face.Indices[1]);
+                            Indices.Add(Base + Face.Indices[2]);
+                        }
+                    }
+                }
+            }
+        }
+
         public void Draw(Matrix View, Matrix Projection, Matrix World)
         {
             if (IsDisposed || Parts.Count == 0)
@@ -154,11 +228,11 @@ namespace ProjectEternity.Core.Graphics
                 return;
             }
 
-            Dictionary<string, Matrix> Globals = new Dictionary<string, Matrix>();
+            Dictionary<string, Matrix> DicGlobals = new Dictionary<string, Matrix>();
             Clip Active = ActiveClipIndex >= 0 ? Clips[ActiveClipIndex] : null;
             foreach (PoseNode Root in Roots)
             {
-                Evaluate(Root, Matrix.Identity, Active, AnimationTime, Globals);
+                Evaluate(Root, Matrix.Identity, Active, AnimationTime, DicGlobals);
             }
 
             GraphicsDevice Device = WhiteTexture.GraphicsDevice;
@@ -171,27 +245,30 @@ namespace ProjectEternity.Core.Graphics
                     ApplyRigidUv(ActivePart, UvOffset);
                 }
 
-                Device.RasterizerState = RasterizerState.CullCounterClockwise;
+                // These meshes are wound counterclockwise, the same as the glTF props. That cull keeps the outside.
+                Device.RasterizerState = RasterizerState.CullClockwise;
                 Device.BlendState = BlendState.Opaque;
                 Device.DepthStencilState = DepthStencilState.Default;
                 if (ActivePart.Skinned)
                 {
-                    for (int Bone = 0; Bone < ActivePart.BoneNames.Length; Bone++)
+                    for (int B = 0; B < ActivePart.BoneNames.Length; B++)
                     {
                         Matrix Global;
-                        if (!Globals.TryGetValue(ActivePart.BoneNames[Bone], out Global))
+                        if (!DicGlobals.TryGetValue(ActivePart.BoneNames[B], out Global))
                         {
                             Global = Matrix.Identity;
                         }
 
-                        ActivePart.Bones[Bone] = ActivePart.Offsets[Bone] * Global * SkinFix;
+                        ActivePart.Bones[B] = ActivePart.Offsets[B] * Global * SkinFix;
                     }
 
+                    ActivePart.BoneEffect.SetModelLight(Light);
                     ActivePart.BoneEffect.Prepare(World, View, Projection, ActivePart.Bones);
                     ActivePart.BoneEffect.SetUvOffset(UvOffset);
                 }
                 else
                 {
+                    Light.SetEffectLighting(ActivePart.BasicEffect);
                     ActivePart.BasicEffect.View = View;
                     ActivePart.BasicEffect.Projection = Projection;
                     ActivePart.BasicEffect.World = World;
@@ -208,6 +285,102 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
+        public void DrawDepth(Effect Depth, Matrix View, Matrix Projection, Matrix World)
+        {
+            if (IsDisposed || Depth == null || Parts.Count == 0)
+            {
+                return;
+            }
+
+            Dictionary<string, Matrix> DicGlobals = new Dictionary<string, Matrix>();
+            Clip Active;
+            if (ActiveClipIndex >= 0)
+            {
+                Active = Clips[ActiveClipIndex];
+            }
+            else
+            {
+                Active = null;
+            }
+            foreach (PoseNode Root in Roots)
+            {
+                Evaluate(Root, Matrix.Identity, Active, AnimationTime, DicGlobals);
+            }
+
+            GraphicsDevice Device = Depth.GraphicsDevice;
+            Matrix ViewProj = View * Projection;
+            foreach (Part ActivePart in Parts)
+            {
+                if (ActivePart.BindPositions == null || ActivePart.BindIndices == null || ActivePart.BindIndices.Length < 3)
+                {
+                    continue;
+                }
+
+                Matrix[] ArrayPalette = null;
+                if (ActivePart.Skinned)
+                {
+                    for (int B = 0; B < ActivePart.BoneNames.Length; B++)
+                    {
+                        Matrix Global;
+                        if (!DicGlobals.TryGetValue(ActivePart.BoneNames[B], out Global))
+                        {
+                            Global = Matrix.Identity;
+                        }
+
+                        ActivePart.Bones[B] = ActivePart.Offsets[B] * Global * SkinFix;
+                    }
+
+                    ArrayPalette = ActivePart.Bones;
+                }
+
+                if (ActivePart.ShadowScratch == null || ActivePart.ShadowScratch.Length != ActivePart.BindPositions.Length)
+                {
+                    ActivePart.ShadowScratch = new VertexPosition[ActivePart.BindPositions.Length];
+                }
+
+                for (int B = 0; B < ActivePart.BindPositions.Length; B++)
+                {
+                    Vector3 Position = ActivePart.BindPositions[B];
+                    if (ArrayPalette != null && ActivePart.BindJoints != null)
+                    {
+                        Vector4 Joint = ActivePart.BindJoints[B].ToVector4();
+                        Vector4 Weight = ActivePart.BindWeights[B];
+                        Vector3 Skinned = Vector3.Zero;
+                        Skinned += SkinPoint(Position, ArrayPalette, (int)Joint.X, Weight.X);
+                        Skinned += SkinPoint(Position, ArrayPalette, (int)Joint.Y, Weight.Y);
+                        Skinned += SkinPoint(Position, ArrayPalette, (int)Joint.Z, Weight.Z);
+                        Skinned += SkinPoint(Position, ArrayPalette, (int)Joint.W, Weight.W);
+                        if (Weight.X + Weight.Y + Weight.Z + Weight.W > 0f)
+                        {
+                            Position = Skinned;
+                        }
+                    }
+
+                    ActivePart.ShadowScratch[B].Position = Position;
+                }
+
+                Depth.Parameters["WorldViewProj"].SetValue(World * ViewProj);
+                foreach (EffectPass Pass in Depth.CurrentTechnique.Passes)
+                {
+                    Pass.Apply();
+                    Device.RasterizerState = RasterizerState.CullNone;
+                    Device.BlendState = BlendState.Opaque;
+                    Device.DepthStencilState = DepthStencilState.Default;
+                    Device.DrawUserIndexedPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, ActivePart.ShadowScratch, 0, ActivePart.ShadowScratch.Length, ActivePart.BindIndices, 0, ActivePart.BindIndices.Length / 3, VertexPosition.VertexDeclaration);
+                }
+            }
+        }
+
+        static Vector3 SkinPoint(Vector3 Position, Matrix[] Palette, int Joint, float Weight)
+        {
+            if (Weight <= 0f || (uint)Joint >= (uint)Palette.Length)
+            {
+                return Vector3.Zero;
+            }
+
+            return Vector3.Transform(Position, Palette[Joint]) * Weight;
+        }
+
         public void Dispose()
         {
             if (IsDisposed)
@@ -218,8 +391,14 @@ namespace ProjectEternity.Core.Graphics
             IsDisposed = true;
             foreach (Part Active in Parts)
             {
-                Active.Vertices.Dispose();
-                Active.Indices.Dispose();
+                if (Active.Vertices != null)
+                {
+                    Active.Vertices.Dispose();
+                }
+                if (Active.Indices != null)
+                {
+                    Active.Indices.Dispose();
+                }
                 Active.BoneEffect?.Dispose();
                 Active.BasicEffect?.Dispose();
             }
@@ -234,36 +413,39 @@ namespace ProjectEternity.Core.Graphics
             WhiteTexture = null;
         }
 
-        private static void EnsureNative()
+        internal static void EnsureNative()
         {
-            if (NativeLoaded)
+            lock (NativeLock)
             {
-                return;
-            }
-
-            string Base = AppDomain.CurrentDomain.BaseDirectory;
-            string[] Candidates = new string[]
-            {
-                Path.Combine(Base, "External", "assimp.dll"),
-                Path.Combine(Base, "assimp.dll")
-            };
-            foreach (string Candidate in Candidates)
-            {
-                if (!File.Exists(Candidate))
+                if (NativeLoaded)
                 {
-                    continue;
+                    return;
                 }
 
-                if (!AssimpLibrary.Instance.LoadLibrary(Candidate))
+                string Base = AppDomain.CurrentDomain.BaseDirectory;
+                string[] ArrayCandidates = new string[]
                 {
-                    throw new InvalidOperationException("\"" + Candidate + "\" did not load.");
+                    Path.Combine(Base, "External", "assimp.dll"),
+                    Path.Combine(Base, "assimp.dll")
+                };
+                foreach (string Candidate in ArrayCandidates)
+                {
+                    if (!File.Exists(Candidate))
+                    {
+                        continue;
+                    }
+
+                    if (!AssimpLibrary.Instance.LoadLibrary(Candidate))
+                    {
+                        throw new InvalidOperationException("\"" + Candidate + "\" did not load.");
+                    }
+
+                    NativeLoaded = true;
+                    return;
                 }
 
-                NativeLoaded = true;
-                return;
+                throw new FileNotFoundException("assimp.dll was not found in External.");
             }
-
-            throw new FileNotFoundException("assimp.dll was not found in External.");
         }
 
         private PoseNode CopyNode(PoseNode Parent, Node Source)
@@ -311,7 +493,7 @@ namespace ProjectEternity.Core.Graphics
                 throw new InvalidDataException("\"" + FilePath + "\" mesh \"" + Active.Name + "\" uses " + Active.BoneCount.ToString() + " bones. The effect holds " + SkinnedBoneEffect.MaxBones.ToString() + ".");
             }
 
-            List<int> IndexList = new List<int>();
+            List<int> ListIndexList = new List<int>();
             foreach (Face ActiveFace in Active.Faces)
             {
                 if (ActiveFace.IndexCount != 3)
@@ -319,12 +501,12 @@ namespace ProjectEternity.Core.Graphics
                     continue;
                 }
 
-                IndexList.Add(ActiveFace.Indices[0]);
-                IndexList.Add(ActiveFace.Indices[1]);
-                IndexList.Add(ActiveFace.Indices[2]);
+                ListIndexList.Add(ActiveFace.Indices[0]);
+                ListIndexList.Add(ActiveFace.Indices[1]);
+                ListIndexList.Add(ActiveFace.Indices[2]);
             }
 
-            if (IndexList.Count == 0)
+            if (ListIndexList.Count == 0)
             {
                 return null;
             }
@@ -335,7 +517,7 @@ namespace ProjectEternity.Core.Graphics
             if (Active.MaterialIndex >= 0 && Active.MaterialIndex < Source.MaterialCount)
             {
                 Material ActiveMaterial = Source.Materials[Active.MaterialIndex];
-                UvPerSecond = ReadUvScrollPerSecond(ActiveMaterial);
+                UvPerSecond = ImportUvScroll(ActiveMaterial);
                 if (ActiveMaterial.HasColorDiffuse && !ActiveMaterial.ColorDiffuse.IsBlack())
                 {
                     Color4D Color = ActiveMaterial.ColorDiffuse;
@@ -349,115 +531,152 @@ namespace ProjectEternity.Core.Graphics
                 }
             }
 
+            if (Texture == WhiteTexture)
+            {
+                Diffuse = Lift(Diffuse);
+            }
+
             Part Loaded = new Part();
+            Parts.Add(Loaded);
             Loaded.UvPerSecond = UvPerSecond;
-            Loaded.PrimitiveCount = IndexList.Count / 3;
-            Loaded.Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, IndexList.Count, BufferUsage.WriteOnly);
-            Loaded.Indices.SetData(IndexList.ToArray());
+            Loaded.PrimitiveCount = ListIndexList.Count / 3;
+            Loaded.Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListIndexList.Count, BufferUsage.WriteOnly);
+            Loaded.BindIndices = ListIndexList.ToArray();
+            Loaded.Indices.SetData(Loaded.BindIndices);
             if (Active.BoneCount > 0)
             {
                 Loaded.Skinned = true;
                 Loaded.BoneNames = new string[Active.BoneCount];
                 Loaded.Offsets = new Matrix[Active.BoneCount];
                 Loaded.Bones = new Matrix[Active.BoneCount];
-                int[] Index0 = new int[Active.VertexCount];
-                int[] Index1 = new int[Active.VertexCount];
-                int[] Index2 = new int[Active.VertexCount];
-                int[] Index3 = new int[Active.VertexCount];
-                float[] Weight0 = new float[Active.VertexCount];
-                float[] Weight1 = new float[Active.VertexCount];
-                float[] Weight2 = new float[Active.VertexCount];
-                float[] Weight3 = new float[Active.VertexCount];
-                for (int Bone = 0; Bone < Active.BoneCount; Bone++)
+                int[] ArrayIndex0 = new int[Active.VertexCount];
+                int[] ArrayIndex1 = new int[Active.VertexCount];
+                int[] ArrayIndex2 = new int[Active.VertexCount];
+                int[] ArrayIndex3 = new int[Active.VertexCount];
+                float[] ArrayWeight0 = new float[Active.VertexCount];
+                float[] ArrayWeight1 = new float[Active.VertexCount];
+                float[] ArrayWeight2 = new float[Active.VertexCount];
+                float[] ArrayWeight3 = new float[Active.VertexCount];
+                for (int B = 0; B < Active.BoneCount; B++)
                 {
-                    Bone SourceBone = Active.Bones[Bone];
-                    Loaded.BoneNames[Bone] = SourceBone.Name ?? string.Empty;
-                    Loaded.Offsets[Bone] = ToXna(SourceBone.OffsetMatrix);
+                    Bone SourceBone = Active.Bones[B];
+                    Loaded.BoneNames[B] = SourceBone.Name ?? string.Empty;
+                    Loaded.Offsets[B] = ToXna(SourceBone.OffsetMatrix);
                     foreach (VertexWeight Weight in SourceBone.VertexWeights)
                     {
-                        InsertWeight(Index0, Index1, Index2, Index3, Weight0, Weight1, Weight2, Weight3, Weight.VertexID, Bone, Weight.Weight);
+                        InsertWeight(ArrayIndex0, ArrayIndex1, ArrayIndex2, ArrayIndex3, ArrayWeight0, ArrayWeight1, ArrayWeight2, ArrayWeight3, Weight.VertexID, B, Weight.Weight);
                     }
                 }
 
-                SkinnedVertex[] Vertices = new SkinnedVertex[Active.VertexCount];
-                for (int Vertex = 0; Vertex < Active.VertexCount; Vertex++)
+                SkinnedVertex[] ArrayVertices = new SkinnedVertex[Active.VertexCount];
+                for (int W = 0; W < Active.VertexCount; W++)
                 {
-                    float Sum = Weight0[Vertex] + Weight1[Vertex] + Weight2[Vertex] + Weight3[Vertex];
+                    float Sum = ArrayWeight0[W] + ArrayWeight1[W] + ArrayWeight2[W] + ArrayWeight3[W];
                     if (Sum > 0f)
                     {
-                        Weight0[Vertex] /= Sum;
-                        Weight1[Vertex] /= Sum;
-                        Weight2[Vertex] /= Sum;
-                        Weight3[Vertex] /= Sum;
+                        ArrayWeight0[W] /= Sum;
+                        ArrayWeight1[W] /= Sum;
+                        ArrayWeight2[W] /= Sum;
+                        ArrayWeight3[W] /= Sum;
                     }
                     else
                     {
-                        Weight0[Vertex] = 1f;
+                        ArrayWeight0[W] = 1f;
                     }
 
-                    Vector3D Position = Active.Vertices[Vertex];
-                    Vertices[Vertex] = new SkinnedVertex
+                    Vector3D Position = Active.Vertices[W];
+                    ArrayVertices[W] = new SkinnedVertex
                     {
                         Position = new Vector3(Position.X, Position.Y, Position.Z),
-                        Normal = NormalAt(Active, Vertex),
-                        TextureCoordinate = UvAt(Active, Vertex),
-                        BlendIndices = new Byte4(Index0[Vertex], Index1[Vertex], Index2[Vertex], Index3[Vertex]),
-                        BlendWeights = new Vector4(Weight0[Vertex], Weight1[Vertex], Weight2[Vertex], Weight3[Vertex])
+                        Normal = NormalAt(Active, W),
+                        TextureCoordinate = UvAt(Active, W),
+                        BlendIndices = new Byte4(ArrayIndex0[W], ArrayIndex1[W], ArrayIndex2[W], ArrayIndex3[W]),
+                        BlendWeights = new Vector4(ArrayWeight0[W], ArrayWeight1[W], ArrayWeight2[W], ArrayWeight3[W]),
+                        Color = Color.White
                     };
                 }
 
-                Loaded.Vertices = new VertexBuffer(Device, SkinnedVertex.Declaration, Vertices.Length, BufferUsage.WriteOnly);
-                Loaded.Vertices.SetData(Vertices);
-                Loaded.BoneEffect = new SkinnedBoneEffect(Device, Texture, Diffuse, 1f);
+                Loaded.Vertices = new VertexBuffer(Device, SkinnedVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
+                Loaded.Vertices.SetData(ArrayVertices);
+                Loaded.BindPositions = new Vector3[ArrayVertices.Length];
+                Loaded.BindJoints = new Byte4[ArrayVertices.Length];
+                Loaded.BindWeights = new Vector4[ArrayVertices.Length];
+                for (int V = 0; V < ArrayVertices.Length; V++)
+                {
+                    Loaded.BindPositions[V] = ArrayVertices[V].Position;
+                    Loaded.BindJoints[V] = ArrayVertices[V].BlendIndices;
+                    Loaded.BindWeights[V] = ArrayVertices[V].BlendWeights;
+                }
+
+                Loaded.BoneEffect = new SkinnedBoneEffect(ModelContent, Device, Texture, Diffuse, 1f);
             }
             else
             {
-                RigidVertex[] Vertices = new RigidVertex[Active.VertexCount];
-                for (int Vertex = 0; Vertex < Active.VertexCount; Vertex++)
+                RigidVertex[] ArrayVertices = new RigidVertex[Active.VertexCount];
+                for (int V = 0; V < Active.VertexCount; V++)
                 {
-                    Vector3D Position = Active.Vertices[Vertex];
-                    Vertices[Vertex] = new RigidVertex
+                    Vector3D Position = Active.Vertices[V];
+                    ArrayVertices[V] = new RigidVertex
                     {
                         Position = new Vector3(Position.X, Position.Y, Position.Z),
-                        Normal = NormalAt(Active, Vertex),
-                        TextureCoordinate = UvAt(Active, Vertex)
+                        Normal = NormalAt(Active, V),
+                        TextureCoordinate = UvAt(Active, V)
                     };
                 }
 
                 if (UvPerSecond != Vector2.Zero)
                 {
-                    Loaded.RigidSource = Vertices;
-                    Loaded.RigidScratch = new RigidVertex[Vertices.Length];
-                    Array.Copy(Vertices, Loaded.RigidScratch, Vertices.Length);
-                    DynamicVertexBuffer Dynamic = new DynamicVertexBuffer(Device, RigidVertex.Declaration, Vertices.Length, BufferUsage.WriteOnly);
-                    Dynamic.SetData(Loaded.RigidScratch);
-                    Loaded.Vertices = Dynamic;
+                    Loaded.RigidSource = ArrayVertices;
+                    Loaded.RigidScratch = new RigidVertex[ArrayVertices.Length];
+                    Array.Copy(ArrayVertices, Loaded.RigidScratch, ArrayVertices.Length);
+                    Loaded.Vertices = new DynamicVertexBuffer(Device, RigidVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
+                    Loaded.Vertices.SetData(Loaded.RigidScratch);
                 }
                 else
                 {
-                    Loaded.Vertices = new VertexBuffer(Device, RigidVertex.Declaration, Vertices.Length, BufferUsage.WriteOnly);
-                    Loaded.Vertices.SetData(Vertices);
+                    Loaded.Vertices = new VertexBuffer(Device, RigidVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
+                    Loaded.Vertices.SetData(ArrayVertices);
+                }
+
+                Loaded.BindPositions = new Vector3[ArrayVertices.Length];
+                for (int V = 0; V < ArrayVertices.Length; V++)
+                {
+                    Loaded.BindPositions[V] = ArrayVertices[V].Position;
                 }
 
                 Loaded.BasicEffect = new BasicEffect(Device);
-                Loaded.BasicEffect.LightingEnabled = true;
                 Loaded.BasicEffect.TextureEnabled = true;
-                Loaded.BasicEffect.PreferPerPixelLighting = true;
-                Loaded.BasicEffect.EnableDefaultLighting();
                 Loaded.BasicEffect.Texture = Texture;
                 Loaded.BasicEffect.DiffuseColor = Diffuse;
+                Loaded.BasicEffect.LightingEnabled = true;
+                Loaded.BasicEffect.PreferPerPixelLighting = false;
+                Light.SetEffectLighting(Loaded.BasicEffect);
             }
 
             return Loaded;
         }
 
-        // RSM stores UV units per frame. The glTF exporter turns that into a per-second rate at 60 fps.
-        // X follows the same sign as the glTF UVScroll clip.
-        private static Vector2 ReadUvScrollPerSecond(Material ActiveMaterial)
+        // Furniture files ship flat colors with no texture, and those colors are too dark to read under a normal light.
+        static Vector3 Lift(Vector3 Diffuse)
         {
-            float X = ReadFloatProperty(ActiveMaterial, "UvScrollX");
-            float Y = ReadFloatProperty(ActiveMaterial, "UvScrollY");
-            return new Vector2(X * UvScrollFramesPerSecond, Y * UvScrollFramesPerSecond);
+            float Max = Math.Max(Diffuse.X, Math.Max(Diffuse.Y, Diffuse.Z));
+            if (Max < 0.02f)
+            {
+                return new Vector3(0.72f);
+            }
+
+            if (Max < 0.72f)
+            {
+                return Diffuse * (0.72f / Max);
+            }
+
+            return Diffuse;
+        }
+
+        // Canonical properties are rates in UV units per second, independent of animation FPS.
+        public static Vector2 ReadMaterialUvScrollPerSecond(Material ActiveMaterial)
+        {
+            return new Vector2(ReadFloatProperty(ActiveMaterial, "UvScrollPerSecondX"), ReadFloatProperty(ActiveMaterial, "UvScrollPerSecondY"));
         }
 
         private static float ReadFloatProperty(Material ActiveMaterial, string Name)
@@ -485,18 +704,18 @@ namespace ProjectEternity.Core.Graphics
                 return Vector2.Zero;
             }
 
-            double X = -PerSecond.X * Time;
+            double X = PerSecond.X * Time;
             double Y = PerSecond.Y * Time;
-            return new Vector2((float)(X - Math.Floor(X)), (float)(Y - Math.Floor(Y)));
+            return new Vector2(Convert.ToSingle(X - Math.Floor(X)), Convert.ToSingle(Y - Math.Floor(Y)));
         }
 
         private static void ApplyRigidUv(Part ActivePart, Vector2 Offset)
         {
-            for (int Index = 0; Index < ActivePart.RigidSource.Length; Index++)
+            for (int R = 0; R < ActivePart.RigidSource.Length; R++)
             {
-                RigidVertex Vertex = ActivePart.RigidSource[Index];
+                RigidVertex Vertex = ActivePart.RigidSource[R];
                 Vertex.TextureCoordinate += Offset;
-                ActivePart.RigidScratch[Index] = Vertex;
+                ActivePart.RigidScratch[R] = Vertex;
             }
 
             ActivePart.Vertices.SetData(ActivePart.RigidScratch);
@@ -632,11 +851,7 @@ namespace ProjectEternity.Core.Graphics
 
         private static Matrix ToXna(Matrix4x4 Source)
         {
-            return new Matrix(
-                Source.A1, Source.B1, Source.C1, Source.D1,
-                Source.A2, Source.B2, Source.C2, Source.D2,
-                Source.A3, Source.B3, Source.C3, Source.D3,
-                Source.A4, Source.B4, Source.C4, Source.D4);
+            return new Matrix(Source.A1, Source.B1, Source.C1, Source.D1, Source.A2, Source.B2, Source.C2, Source.D2, Source.A3, Source.B3, Source.C3, Source.D3, Source.A4, Source.B4, Source.C4, Source.D4);
         }
 
         private static Microsoft.Xna.Framework.Quaternion ToXna(Assimp.Quaternion Source)
@@ -649,7 +864,13 @@ namespace ProjectEternity.Core.Graphics
             public string Name;
             public Matrix Local;
             public PoseNode Parent;
-            public readonly List<PoseNode> Children = new List<PoseNode>();
+            public readonly List<PoseNode> Children;
+
+            public PoseNode()
+            {
+                Children = new List<PoseNode>();
+            }
+
         }
 
         private sealed class Clip
@@ -657,7 +878,13 @@ namespace ProjectEternity.Core.Graphics
             public string Name;
             public double DurationTicks;
             public double TicksPerSecond;
-            public readonly Dictionary<string, ChannelData> Channels = new Dictionary<string, ChannelData>();
+            public readonly Dictionary<string, ChannelData> Channels;
+
+            public Clip()
+            {
+                Channels = new Dictionary<string, ChannelData>();
+            }
+
         }
 
         private sealed class ChannelData
@@ -714,11 +941,11 @@ namespace ProjectEternity.Core.Graphics
                 }
 
                 int Next = Keys.Length - 1;
-                for (int Index = 0; Index < Keys.Length; Index++)
+                for (int K = 0; K < Keys.Length; K++)
                 {
-                    if (Keys[Index].Time > Time)
+                    if (Keys[K].Time > Time)
                     {
-                        Next = Index;
+                        Next = K;
                         break;
                     }
                 }
@@ -739,11 +966,11 @@ namespace ProjectEternity.Core.Graphics
                 }
 
                 int Next = Keys.Length - 1;
-                for (int Index = 0; Index < Keys.Length; Index++)
+                for (int K = 0; K < Keys.Length; K++)
                 {
-                    if (Keys[Index].Time > Time)
+                    if (Keys[K].Time > Time)
                     {
-                        Next = Index;
+                        Next = K;
                         break;
                     }
                 }
@@ -759,6 +986,10 @@ namespace ProjectEternity.Core.Graphics
         {
             public VertexBuffer Vertices;
             public IndexBuffer Indices;
+            public Vector3[] BindPositions;
+            public Byte4[] BindJoints;
+            public Vector4[] BindWeights;
+            public int[] BindIndices;
             public bool Skinned;
             public string[] BoneNames;
             public Matrix[] Offsets;
@@ -769,6 +1000,7 @@ namespace ProjectEternity.Core.Graphics
             public Vector2 UvPerSecond;
             public RigidVertex[] RigidSource;
             public RigidVertex[] RigidScratch;
+            public VertexPosition[] ShadowScratch;
         }
 
         private struct RigidVertex : IVertexType
@@ -777,12 +1009,16 @@ namespace ProjectEternity.Core.Graphics
             public Vector3 Normal;
             public Vector2 TextureCoordinate;
 
-            public static readonly VertexDeclaration Declaration = new VertexDeclaration(
-                new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0),
-                new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0),
-                new VertexElement(24, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0));
+            public static readonly VertexDeclaration Declaration;
 
             VertexDeclaration IVertexType.VertexDeclaration => Declaration;
+
+            static RigidVertex()
+            {
+                Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0), new VertexElement(24, VertexElementFormat.Vector2,
+                    VertexElementUsage.TextureCoordinate, 0));
+            }
+
         }
 
         private struct SkinnedVertex : IVertexType
@@ -792,15 +1028,19 @@ namespace ProjectEternity.Core.Graphics
             public Vector2 TextureCoordinate;
             public Byte4 BlendIndices;
             public Vector4 BlendWeights;
+            public Color Color;
 
-            public static readonly VertexDeclaration Declaration = new VertexDeclaration(
-                new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0),
-                new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0),
-                new VertexElement(24, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 0),
-                new VertexElement(32, VertexElementFormat.Byte4, VertexElementUsage.BlendIndices, 0),
-                new VertexElement(36, VertexElementFormat.Vector4, VertexElementUsage.BlendWeight, 0));
+            public static readonly VertexDeclaration Declaration;
 
             VertexDeclaration IVertexType.VertexDeclaration => Declaration;
+
+            static SkinnedVertex()
+            {
+                Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0), new VertexElement(24, VertexElementFormat.Vector2,
+                    VertexElementUsage.TextureCoordinate, 0), new VertexElement(32, VertexElementFormat.Byte4, VertexElementUsage.BlendIndices, 0), new VertexElement(36, VertexElementFormat.Vector4, VertexElementUsage.BlendWeight, 0), new VertexElement(52, VertexElementFormat.Color,
+                    VertexElementUsage.Color, 0));
+            }
+
         }
     }
 }

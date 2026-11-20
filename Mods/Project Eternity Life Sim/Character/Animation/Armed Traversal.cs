@@ -1,0 +1,415 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using ProjectEternity.Core.Graphics;
+using SharpGLTF.Runtime;
+using XnaMatrix = Microsoft.Xna.Framework.Matrix;
+using XnaVector = Microsoft.Xna.Framework.Vector3;
+using XnaQuaternion = Microsoft.Xna.Framework.Quaternion;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public enum TraversalEquipmentPhases { Idle, Stowing, Stowed, Drawing }
+
+    public sealed class ArmedTraversal
+    {
+        public TraversalEquipmentPhases Phase { get; private set; }
+        public float Progress { get; private set; }
+        public bool Preparing
+        {
+            get
+            {
+                return Phase == TraversalEquipmentPhases.Stowing;
+            }
+        }
+        public bool Stored { get; private set; }
+        Weapon HeldWeapon;
+        WeaponVisual Shield;
+        WeaponVisual MainVisual;
+        GltfModel Body;
+        NodeInstance Spine;
+        bool[] ArrayArms;
+        int StowTrack;
+        int DrawTrack;
+        float StowDuration;
+        float DrawDuration;
+        float PrepareSeconds;
+        XnaMatrix WeaponOffset;
+        XnaMatrix ShieldOffset;
+        XnaMatrix WeaponSocket;
+        XnaMatrix ShieldSocket;
+        readonly List<Matrix4x4> ListBase;
+        readonly List<Matrix4x4> ListEntry;
+        readonly List<Matrix4x4> ListReadyBody;
+
+        public ArmedTraversal()
+        {
+            ListBase = new List<Matrix4x4>();
+            ListEntry = new List<Matrix4x4>();
+            ListReadyBody = new List<Matrix4x4>();
+        }
+
+
+        public void Begin(PlayerCharacter Owner)
+        {
+            Reset();
+            ParkourMotion Motion = Owner.Movement.Parkour;
+            Weapon Equipped = Owner.Combat.CurrentWeapon();
+            if (Motion.AnimationName == "Low Vault" || Owner.Animation.BodyModel == null || Equipped == null || Equipped.Visual == null || Equipped.WeaponType != Weapon.WeaponTypes.Melee
+                || string.IsNullOrWhiteSpace(Equipped.Visual.ModelPath) || (Equipped.HandType != Weapon.HandTypes.OneHand && Equipped.HandType != Weapon.HandTypes.TwoHands)
+                || (Equipped.Visual.BoneName != "RightHand" && !Equipped.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal)))
+            {
+                return;
+            }
+        
+            HeldWeapon = Equipped;
+            MainVisual = Equipped.Visual;
+            Shield = Owner.Combat.CarriedShieldVisual();
+            Body = Owner.Animation.BodyModel;
+            string Prefix = "One Handed ";
+            if (Equipped.HandType == Weapon.HandTypes.TwoHands)
+            {
+                Prefix = "Two Handed ";
+            }
+        
+            if (Shield != null)
+            {
+                Prefix = "Shield ";
+            }
+        
+            List<string> ListNames = new List<string>(Body.AnimationNames);
+            StowTrack = ListNames.IndexOf(Prefix + "Traversal Stow");
+            DrawTrack = ListNames.IndexOf(Prefix + "Traversal Draw");
+            if (StowTrack < 0 || DrawTrack < 0)
+            {
+                Reset();
+                return;
+            }
+        
+            StowDuration = Convert.ToSingle(Body.AnimationDuration(Prefix + "Traversal Stow"));
+            DrawDuration = Convert.ToSingle(Body.AnimationDuration(Prefix + "Traversal Draw"));
+            IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
+            Spine = ListNodes[SeatMotion.Find(ListNodes, "Spine2")];
+            ArrayArms = new bool[ListNodes.Count];
+            ListEntry.Clear();
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                string Name = ListNodes[N].Name;
+                ArrayArms[N] = IsArm(Name, "Right");
+                if (Shield != null || Equipped.HandType == Weapon.HandTypes.TwoHands)
+                {
+                    ArrayArms[N] |= IsArm(Name, "Left");
+                }
+        
+                ListEntry.Add(ListNodes[N].LocalMatrix);
+            }
+        
+            SavePose();
+            Body.Armature.SetAnimationFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Body, "Idle")), 0f, false);
+            ListReadyBody.Clear();
+            foreach (NodeInstance Node in ListNodes)
+            {
+                ListReadyBody.Add(Node.LocalMatrix);
+            }
+        
+            RestorePose();
+            PrepareSeconds = .65f;
+            if (Motion.Kind == Traversal.LedgeClimb)
+            {
+                PrepareSeconds = .75f;
+            }
+        
+            Phase = TraversalEquipmentPhases.Stowing;
+        }
+
+        public bool Prepare(PlayerCharacter Owner, float Seconds)
+        {
+            CheckEquipment(Owner);
+            if (!Preparing)
+            {
+                return true;
+            }
+        
+            Progress = MathF.Min(1f, Progress + Seconds / PrepareSeconds);
+            if (!Stored && Progress >= .60f)
+            {
+                SavePose();
+                SampleArms(StowTrack, StowDuration * .60f);
+                XnaMatrix Inverse = XnaMatrix.Invert(SpineWorld());
+                WeaponOffset = HeldWeapon.Visual.AttachmentWorld(Body, XnaMatrix.Identity) * Inverse;
+                WeaponSocket = Socket(HeldWeapon.Visual, false) * Inverse;
+                if (Shield != null)
+                {
+                    ShieldOffset = Shield.AttachmentWorld(Body, XnaMatrix.Identity) * Inverse;
+                    ShieldSocket = Socket(Shield, true) * Inverse;
+                }
+        
+                RestorePose();
+                Stored = true;
+            }
+        
+            if (Progress < 1f)
+            {
+                return false;
+            }
+        
+            Phase = TraversalEquipmentPhases.Stowed;
+            return true;
+        }
+
+        public void End(PlayerCharacter Owner)
+        {
+            CheckEquipment(Owner);
+            if (Phase == TraversalEquipmentPhases.Idle)
+            {
+                return;
+            }
+        
+            ListEntry.Clear();
+            foreach (NodeInstance Node in Body.Armature.LogicalNodes)
+            {
+                ListEntry.Add(Node.LocalMatrix);
+            }
+        
+            Progress = 1f - Progress;
+            Phase = TraversalEquipmentPhases.Drawing;
+        }
+
+        public void PoseBody(PlayerCharacter Owner, float Seconds)
+        {
+            CheckEquipment(Owner);
+            if (Phase == TraversalEquipmentPhases.Idle || Phase == TraversalEquipmentPhases.Stowed)
+            {
+                return;
+            }
+        
+            int Track = StowTrack;
+            float Time = Progress * StowDuration;
+            float Weight = 1f;
+            if (Phase == TraversalEquipmentPhases.Drawing)
+            {
+                Progress = MathF.Min(1f, Progress + Seconds / .65f);
+                if (Progress >= .40f)
+                {
+                    Stored = false;
+                }
+        
+                Track = DrawTrack;
+                Time = Progress * DrawDuration;
+                Weight = 1f - SeatMotion.Smooth((Progress - .80f) / .20f);
+            }
+        
+            SavePose();
+            SampleArms(Track, Time);
+            IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                if (!ArrayArms[N])
+                {
+                    continue;
+                }
+        
+                Matrix4x4 Pose = ListNodes[N].LocalMatrix;
+                if (Preparing)
+                {
+                    Pose = SeatMotion.Blend(ListEntry[N], Pose, SeatMotion.Smooth(Progress / .18f));
+                }
+                else
+                {
+                    Pose = SeatMotion.Blend(ListEntry[N], Pose, SeatMotion.Smooth(Progress / .18f));
+                    Pose = SeatMotion.Blend(ListBase[N], Pose, Weight);
+                }
+        
+                Body.Armature.SetLocalMatrix(ListNodes[N].Name, Pose);
+            }
+        
+            if (Phase == TraversalEquipmentPhases.Drawing && Progress >= 1f)
+            {
+                Reset();
+            }
+        }
+
+        public void PosePreparationBody(PlayerCharacter Owner)
+        {
+            if (!Preparing)
+            {
+                return;
+            }
+        
+            float Weight = SeatMotion.Smooth((Progress - .65f) / .35f);
+            IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                Matrix4x4 Ready = SeatMotion.Blend(ListEntry[N], ListReadyBody[N], SeatMotion.Smooth(Progress / .25f));
+                Body.Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(Ready, ListNodes[N].LocalMatrix, Weight));
+            }
+        }
+
+        public XnaMatrix AttachmentWorld(PlayerCharacter Owner, WeaponVisual Visual, XnaMatrix World)
+        {
+            CheckEquipment(Owner);
+            if (Stored)
+            {
+                float StowProgress = Progress;
+                if (Phase == TraversalEquipmentPhases.Drawing)
+                {
+                    StowProgress = 1f - Progress;
+                }
+        
+                float Weight = SeatMotion.Smooth((StowProgress - .60f) / .28f);
+                if (Visual == HeldWeapon.Visual)
+                {
+                    return BlendAttachment(WeaponOffset, WeaponSocket, Weight) * SpineWorld() * World;
+                }
+        
+                if (Visual == Shield)
+                {
+                    return BlendAttachment(ShieldOffset, ShieldSocket, Weight) * SpineWorld() * World;
+                }
+            }
+        
+            return Visual.AttachmentWorld(Owner.Animation.BodyModel, World);
+        }
+
+        XnaMatrix Socket(WeaponVisual Visual, bool ForShield)
+        {
+            IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
+            Vector3 Center = Spine.ModelMatrix.Translation;
+            Vector3 Up = Vector3.Normalize(Center - ListNodes[SeatMotion.Find(ListNodes, "Hips")].ModelMatrix.Translation);
+            Vector3 Right = Vector3.Normalize(ListNodes[SeatMotion.Find(ListNodes, "RightShoulder")].ModelMatrix.Translation - ListNodes[SeatMotion.Find(ListNodes, "LeftShoulder")].ModelMatrix.Translation);
+            Vector3 Back = Vector3.Normalize(Vector3.Cross(Right, Up));
+            string Side = "Right";
+            if (ForShield)
+            {
+                Side = "Left";
+            }
+        
+            Vector3 Hand = ListNodes[SeatMotion.Find(ListNodes, Side + "Hand")].ModelMatrix.Translation;
+            Vector3 Forward = ListNodes[SeatMotion.Find(ListNodes, Side + "HandMiddle1")].ModelMatrix.Translation - Hand;
+            float Metres = Forward.Length() / .10987182f;
+            Forward = Vector3.Normalize(Forward);
+            Vector3 Radial = ListNodes[SeatMotion.Find(ListNodes, Side + "HandIndex1")].ModelMatrix.Translation - ListNodes[SeatMotion.Find(ListNodes, Side + "HandPinky1")].ModelMatrix.Translation;
+            Radial = Vector3.Normalize(Radial - Forward * Vector3.Dot(Radial, Forward));
+            Vector3 Across = Vector3.Cross(-Forward, Radial);
+            float PalmOffset = .026f;
+            Vector3 Target = Center + (Right * .14f + Back * .23f + Up * .10f) * Metres;
+            Vector3 Direction = -Up;
+            XnaVector Axis = XnaVector.UnitY;
+            if (HeldWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                Target = Center + (Right * .16f + Back * .23f - Up * .10f) * Metres;
+                Direction = Up;
+            }
+        
+            if (ForShield)
+            {
+                PalmOffset = -.026f;
+                Target = Center + (-Right * .10f + Back * .30f - Up * .15f) * Metres;
+                Direction = Back;
+                Axis = XnaVector.UnitZ;
+            }
+        
+            Vector3 Contact = Hand + (Forward * .120f + Across * PalmOffset) * Metres;
+            XnaMatrix Source = Visual.AttachmentWorld(Body, XnaMatrix.Identity);
+            XnaVector CurrentDirection = XnaVector.Normalize(XnaVector.TransformNormal(Axis, Source));
+            Quaternion Swing = FootPlant.FromTo(new Vector3(CurrentDirection.X, CurrentDirection.Y, CurrentDirection.Z), Direction);
+            XnaMatrix Rotation = XnaMatrix.CreateFromQuaternion(new XnaQuaternion(Swing.X, Swing.Y, Swing.Z, Swing.W));
+            XnaVector Grip = new XnaVector(Contact.X, Contact.Y, Contact.Z);
+            XnaVector Position = XnaVector.TransformNormal(Source.Translation - Grip, Rotation) + new XnaVector(Target.X, Target.Y, Target.Z);
+            Source *= Rotation;
+            Source.Translation = Position;
+            return Source;
+        }
+
+        static XnaMatrix BlendAttachment(XnaMatrix From, XnaMatrix To, float Weight)
+        {
+            XnaVector FromScale;
+            XnaVector FromPosition;
+            XnaQuaternion FromRotation;
+            XnaVector ToScale;
+            XnaVector ToPosition;
+            XnaQuaternion ToRotation;
+            From.Decompose(out FromScale, out FromRotation, out FromPosition);
+            To.Decompose(out ToScale, out ToRotation, out ToPosition);
+            return XnaMatrix.CreateScale(FromScale) * XnaMatrix.CreateFromQuaternion(XnaQuaternion.Slerp(FromRotation, ToRotation, Weight)) * XnaMatrix.CreateTranslation(XnaVector.Lerp(FromPosition,
+                ToPosition, Weight));
+        }
+
+        void CheckEquipment(PlayerCharacter Owner)
+        {
+            if (Phase == TraversalEquipmentPhases.Idle)
+            {
+                return;
+            }
+        
+            if (Owner.Combat.Incapacitated || Owner.Animation.BodyModel != Body || Owner.Combat.CurrentWeapon() != HeldWeapon || HeldWeapon.Visual != MainVisual || Owner.Combat.CarriedShieldVisual() != Shield)
+            {
+                Reset();
+                return;
+            }
+        
+            if (Phase == TraversalEquipmentPhases.Drawing && (!JumpMotion.UsesGroundBody(Owner) || (Owner.DungeonMind != null && (Owner.DungeonMind.StrikeAnimationPlaying
+                || Owner.DungeonMind.SpellAnimationPlaying))))
+            {
+                Reset();
+            }
+        }
+
+        void Reset()
+        {
+            Phase = TraversalEquipmentPhases.Idle;
+            Stored = false;
+            Progress = 0f;
+            HeldWeapon = null;
+            MainVisual = null;
+            Shield = null;
+            Body = null;
+        }
+
+        XnaMatrix SpineWorld()
+        {
+            Vector3 Scale;
+            Quaternion Rotation;
+            Vector3 Position;
+            Matrix4x4.Decompose(Spine.ModelMatrix, out Scale, out Rotation, out Position);
+            return XnaMatrix.CreateFromQuaternion(new XnaQuaternion(Rotation.X, Rotation.Y, Rotation.Z, Rotation.W)) * XnaMatrix.CreateTranslation(Position.X, Position.Y, Position.Z);
+        }
+
+        void SavePose()
+        {
+            ListBase.Clear();
+            foreach (NodeInstance Node in Body.Armature.LogicalNodes)
+            {
+                ListBase.Add(Node.LocalMatrix);
+            }
+        }
+
+        void RestorePose()
+        {
+            IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                Body.Armature.SetLocalMatrix(ListNodes[N].Name, ListBase[N]);
+            }
+        }
+
+        void SampleArms(int Track, float Seconds)
+        {
+            Body.Armature.SetAnimationFrame(Track, Seconds, false);
+            IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                if (!ArrayArms[N])
+                {
+                    Body.Armature.SetLocalMatrix(ListNodes[N].Name, ListBase[N]);
+                }
+            }
+        }
+
+        static bool IsArm(string Name, string Side)
+        {
+            return Name.EndsWith(Side + "Shoulder", StringComparison.Ordinal) || Name.EndsWith(Side + "Arm", StringComparison.Ordinal) || Name.EndsWith(Side + "ForeArm", StringComparison.Ordinal)
+                || Name.Contains(Side + "Hand");
+        }
+    }
+}

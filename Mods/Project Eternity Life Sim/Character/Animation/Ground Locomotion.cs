@@ -1,0 +1,657 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using SharpGLTF.Runtime;
+using Xna = Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // Every directional cycle starts with right-foot touchdown. Actual distance advances the shared stride phase.
+    public sealed class GroundLocomotion
+    {
+        public const float WalkStrength = 1f;
+        public const float RunStrength = 1.75f;
+        public const float SprintStrength = 2.5f;
+        public float DesiredSpeed;
+        internal bool GroundingEnabled;
+        internal float GroundingSeconds;
+        internal Xna.Vector3 GroundTravel;
+        internal int GroundingRevision;
+        internal float StairBlend;
+        float StrideDistance;
+        public readonly GroundStartStopMotion StartsAndStops;
+        public float Speed { get; private set; }
+        public float Phase { get; private set; }
+        public float RunBlend { get; private set; }
+        public float SprintBlend { get; private set; }
+        public float MovingBlend { get; private set; }
+        public float Sideways { get; private set; }
+        public float Forward { get; private set; } = 1f;
+        public float StanceFraction { get; private set; } = .62f;
+        public bool Settling
+        {
+            get
+            {
+                foreach (Foot Foot in ListFeet)
+                {
+                    if (Foot.Settling)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+        ArmatureInstance Rig;
+        readonly List<Matrix4x4> ListPose;
+        readonly List<Matrix4x4> ListDirectionPose;
+        readonly List<DirectionClip> ListWalk;
+        readonly List<DirectionClip> ListRun;
+        readonly List<float> ListDirectionWeight;
+        readonly List<Foot> ListFeet;
+        Xna.Vector3 PreviousPosition;
+        bool Tracking;
+        bool WasMoving;
+        float Metre;
+        float IdleSeconds;
+        string IdleName;
+        int IdleTrack;
+        int WalkTrack;
+        int RunTrack;
+        int SprintTrack;
+        float IdleDuration;
+        float SprintDuration;
+
+        sealed class DirectionClip
+        {
+            public readonly string Name;
+            public readonly float Stride;
+            public readonly float Stance;
+            public readonly int Direction;
+            public int Track;
+            public float Duration;
+
+            public DirectionClip(string Name, float Stride, float Stance, int Direction)
+            {
+                this.Name = Name;
+                this.Stride = Stride;
+                this.Stance = Stance;
+                this.Direction = Direction;
+            }
+        }
+
+        public GroundLocomotion()
+        {
+            StartsAndStops = new GroundStartStopMotion();
+            ListPose = new List<Matrix4x4>();
+            ListDirectionPose = new List<Matrix4x4>();
+            ListWalk = new List<DirectionClip>
+            {
+                new DirectionClip("Locomotion Walk", 1.30f, .62f, 0),
+                new DirectionClip("Locomotion Walk Left", .85f, .62f, 1),
+                new DirectionClip("Locomotion Walk Right", .85f, .62f, 2),
+                new DirectionClip("Locomotion Walk Backward", 1f, .62f, 3)
+            };
+            ListRun = new List<DirectionClip>
+            {
+                new DirectionClip("Locomotion Run", 1.90f, .42f, 0),
+                new DirectionClip("Locomotion Run Left", 1.10f, .52f, 1),
+                new DirectionClip("Locomotion Run Right", 1.10f, .52f, 2),
+                new DirectionClip("Locomotion Run Backward", 1.40f, .48f, 3)
+            };
+            ListDirectionWeight = new List<float> { 1f, 0f, 0f, 0f };
+            ListFeet = new List<Foot> { new Foot("Right", 0f), new Foot("Left", .5f) };
+        }
+
+
+        public static float FacingStrength(float Strength, Xna.Vector3 Direction, float Yaw)
+        {
+            float Length = MathF.Sqrt(Direction.X * Direction.X + Direction.Y * Direction.Y);
+            if (Length <= .0001f)
+            {
+                return Strength;
+            }
+            float Side = (Direction.X * MathF.Cos(Yaw) - Direction.Y * MathF.Sin(Yaw)) / Length;
+            float Ahead = (Direction.X * MathF.Sin(Yaw) + Direction.Y * MathF.Cos(Yaw)) / Length;
+            if (Ahead < .95f)
+            {
+                Strength = MathF.Min(Strength, RunStrength);
+            }
+            return Strength * DirectionPace(Side, Ahead);
+        }
+
+        static float DirectionPace(float Side, float Ahead)
+        {
+            float Total = MathF.Abs(Side) + MathF.Abs(Ahead);
+            if (Total < .0001f)
+            {
+                return 1f;
+            }
+            return (MathF.Abs(Side) * .65f + MathF.Max(Ahead, 0f) + MathF.Max(-Ahead, 0f) * .75f) / Total;
+        }
+
+        sealed class Foot
+        {
+            public readonly string Side;
+            public readonly float Offset;
+            public bool Planted;
+            public Vector3 Point;
+            public Vector3 Last;
+            public Vector3 From;
+            public Quaternion Rotation;
+            public float SwingSeconds = .12f;
+            public float Settle;
+            public bool Settling;
+            public bool StairSwinging;
+            public Vector3 StairLanding;
+
+            public Foot(string Side, float Offset)
+            {
+                this.Side = Side;
+                this.Offset = Offset;
+            }
+        }
+
+        public static float InputStrength(bool Crouching, bool Shift, bool Alt)
+        {
+            if (Crouching)
+            {
+                return .5f;
+            }
+            if (Shift && Alt)
+            {
+                return SprintStrength;
+            }
+            if (Shift)
+            {
+                return RunStrength;
+            }
+            return WalkStrength;
+        }
+
+        public void PoseBody(PlayerCharacter Owner, float Seconds)
+        {
+            GroundingEnabled = false;
+            GroundingSeconds = Seconds;
+            if (Owner.Animation.BodyModel == null || Seconds <= 0f || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.Movement.Swimming.Active || (Owner.Movement.OnBike
+                && !Owner.Movement.DungeonPose) || Owner.Combat.KnockedOut || Owner.Combat.Dying || Owner.Movement.CurrentPose != Pose.Stand || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || (Owner.DungeonMind != null
+                && (Owner.DungeonMind.StrikeAnimationPlaying || Owner.DungeonMind.SpellAnimationPlaying)))
+            {
+                Reset();
+                Owner.Movement.Turning.Reset();
+                return;
+            }
+            ArmatureInstance Armature = Owner.Animation.BodyModel.Armature;
+            IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
+            if (Rig != Armature)
+            {
+                Prepare(Owner, Armature, ListNodes);
+            }
+            string Name = Owner.Animation.BodyModel.ActiveAnimationName;
+            if (Name != IdleName && Name != "Walking" && Name != "Running" && Name != "Locomotion Walk" && Name != "Locomotion Run" && Name != "Locomotion Sprint")
+            {
+                Reset();
+                Owner.Movement.Turning.Reset();
+                return;
+            }
+            if (WalkTrack < 0 || RunTrack < 0 || SprintTrack < 0 || IdleTrack < 0)
+            {
+                return;
+            }
+            Xna.Vector3 Travel = Owner.Position - PreviousPosition;
+            float HeightChange = MathF.Abs(Travel.Z);
+            Travel.Z = 0f;
+            float Distance = Travel.Length();
+            PreviousPosition = Owner.Position;
+            float ResetDistance = Owner.Movement.BaseMoveSpeed * MathF.Max(.5f, Seconds * 4f);
+            if (!Tracking || Distance > ResetDistance || HeightChange > ResetDistance)
+            {
+                Reset();
+                Owner.Movement.Turning.Reset();
+                Tracking = true;
+                Distance = 0f;
+            }
+            Speed = Distance / Seconds;
+            GroundTravel = Travel;
+            GroundingEnabled = true;
+            UpdateDirection(Owner, Travel, Distance, Seconds);
+            if (!WasMoving && Speed > .5f && MovingBlend < .01f)
+            {
+                // The idle support foot starts below the hips, halfway through stance, rather than ahead at touchdown.
+                Phase = .31f;
+            }
+            float Ratio = Speed / MathF.Max(1f, Owner.Movement.BaseMoveSpeed * Owner.Movement.GroundMovementMultiplier * DirectionPace(Sideways, Forward));
+            float Response = 1f - MathF.Exp(-Seconds * 14f);
+            RunBlend += (Math.Clamp((Ratio - 1f) / .75f, 0f, 1f) - RunBlend) * Response;
+            float SprintWeight = Math.Clamp((Ratio - 1.75f) / .75f, 0f, 1f) * Math.Clamp((ListDirectionWeight[0] - .5f) * 2f, 0f, 1f);
+            SprintBlend += (SprintWeight - SprintBlend) * Response;
+            MovingBlend += (Math.Clamp(Speed / 4f, 0f, 1f) - MovingBlend) * Response;
+            float Stride = Lerp(Lerp(DirectionStride(ListWalk), DirectionStride(ListRun), RunBlend), 2.50f, SprintBlend) * Metre * Owner.Animation.BodyScale;
+            StrideDistance = Stride;
+            Phase = (Phase + Distance / MathF.Max(Stride, 1f)) % 1f;
+            IdleSeconds += Seconds;
+            if (MovingBlend <= .001f)
+            {
+                Armature.SetAnimationFrame(IdleTrack, IdleSeconds % IdleDuration, false);
+            }
+            else
+            {
+                if (SprintBlend >= .999f)
+                {
+                    Armature.SetAnimationFrame(SprintTrack, Phase * SprintDuration, false);
+                }
+                else
+                {
+                    if (RunBlend >= .999f)
+                    {
+                        PoseDirection(Armature, ListNodes, ListRun);
+                    }
+                    else
+                    {
+                        PoseDirection(Armature, ListNodes, ListWalk);
+                        if (RunBlend > .001f)
+                        {
+                            Save(ListNodes);
+                            PoseDirection(Armature, ListNodes, ListRun);
+                            Blend(Armature, ListNodes, RunBlend);
+                        }
+                    }
+                    if (SprintBlend > .001f)
+                    {
+                        Save(ListNodes);
+                        Armature.SetAnimationFrame(SprintTrack, Phase * SprintDuration, false);
+                        Blend(Armature, ListNodes, SprintBlend);
+                    }
+                }
+                if (MovingBlend < .999f)
+                {
+                    Save(ListNodes);
+                    Armature.SetAnimationFrame(IdleTrack, IdleSeconds % IdleDuration, false);
+                    Blend(Armature, ListNodes, 1f - MovingBlend);
+                }
+            }
+            StanceFraction = Lerp(Lerp(DirectionStance(ListWalk), DirectionStance(ListRun), RunBlend), .36f, SprintBlend);
+            if (Owner.Movement.Turning.PoseBody(Owner, Seconds, Speed, Metre))
+            {
+                StartsAndStops.Reset();
+                foreach (Foot Foot in ListFeet)
+                {
+                    Foot.Planted = false;
+                    Foot.Settling = false;
+                    Foot.StairSwinging = false;
+                    Foot.Point = Vector3.Zero;
+                    Foot.Last = Vector3.Zero;
+                }
+                return;
+            }
+            StartsAndStops.PoseBody(Owner, Seconds);
+            PlaceFeet(Owner, Armature, ListNodes, Seconds, StanceFraction);
+        }
+
+        void UpdateDirection(PlayerCharacter Owner, Xna.Vector3 Travel, float Distance, float Seconds)
+        {
+            if (Speed <= .5f || Distance <= .0001f)
+            {
+                return;
+            }
+            float Yaw = ThirdPersonRig.YawOf(Owner.RotationMatrix);
+            float Side = (Travel.X * MathF.Cos(Yaw) - Travel.Y * MathF.Sin(Yaw)) / Distance;
+            float Ahead = (Travel.X * MathF.Sin(Yaw) + Travel.Y * MathF.Cos(Yaw)) / Distance;
+            float Total = MathF.Abs(Side) + MathF.Abs(Ahead);
+            float Response = 1f - MathF.Exp(-Seconds * 20f);
+            if (!WasMoving && MovingBlend < .01f)
+            {
+                Response = 1f;
+            }
+            for (int D = 0; D < ListDirectionWeight.Count; D++)
+            {
+                float Weight = 0f;
+                switch (D)
+                {
+                    case 0:
+                        Weight = MathF.Max(Ahead, 0f) / Total;
+                        break;
+
+                    case 1:
+                        Weight = MathF.Max(-Side, 0f) / Total;
+                        break;
+
+                    case 2:
+                        Weight = MathF.Max(Side, 0f) / Total;
+                        break;
+
+                    case 3:
+                        Weight = MathF.Max(-Ahead, 0f) / Total;
+                        break;
+                }
+                ListDirectionWeight[D] += (Weight - ListDirectionWeight[D]) * Response;
+            }
+            Sideways = ListDirectionWeight[2] - ListDirectionWeight[1];
+            Forward = ListDirectionWeight[0] - ListDirectionWeight[3];
+        }
+
+        float DirectionStride(List<DirectionClip> ListClips)
+        {
+            float Total = 0f;
+            foreach (DirectionClip Clip in ListClips)
+            {
+                Total += ListDirectionWeight[Clip.Direction] / Clip.Stride;
+            }
+            float Length = MathF.Sqrt(Sideways * Sideways + Forward * Forward);
+            return MathF.Max(.45f, Length) / MathF.Max(.001f, Total);
+        }
+
+        float DirectionStance(List<DirectionClip> ListClips)
+        {
+            float Total = 0f;
+            float Stance = 0f;
+            foreach (DirectionClip Clip in ListClips)
+            {
+                float Weight = ListDirectionWeight[Clip.Direction] / Clip.Stride;
+                Total += Weight;
+                Stance += Weight * Clip.Stance;
+            }
+            return Stance / MathF.Max(.001f, Total);
+        }
+
+        void PoseDirection(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, List<DirectionClip> ListClips)
+        {
+            float Total = 0f;
+            foreach (DirectionClip Clip in ListClips)
+            {
+                float Weight = ListDirectionWeight[Clip.Direction] / Clip.Stride;
+                if (Weight < .001f)
+                {
+                    continue;
+                }
+                if (Total > 0f)
+                {
+                    ListDirectionPose.Clear();
+                    foreach (NodeInstance Node in ListNodes)
+                    {
+                        ListDirectionPose.Add(Node.LocalMatrix);
+                    }
+                }
+                Armature.SetAnimationFrame(Clip.Track, Phase * Clip.Duration, false);
+                Total += Weight;
+                if (ListDirectionPose.Count == ListNodes.Count && Total > Weight)
+                {
+                    for (int N = 0; N < ListNodes.Count; N++)
+                    {
+                        Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListDirectionPose[N], ListNodes[N].LocalMatrix, Weight / Total));
+                    }
+                }
+            }
+        }
+
+        void PlaceFeet(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, float Seconds, float Stance)
+        {
+            // Map coordinates avoid moving the anchors when the renderer changes its chunk origin.
+            Matrix4x4 World = FootPlant.ToNumerics(Owner.Rendering.GetBodyWorld(Xna.Vector3.Zero));
+            Matrix4x4 Inverse;
+            Matrix4x4.Invert(World, out Inverse);
+            bool Traveling = Speed > .5f || (Owner.Movement.Turning.MovingRequested && Owner.Movement.Turning.PivotBlend > .01f);
+            bool OtherSettling = false;
+            foreach (Foot Foot in ListFeet)
+            {
+                OtherSettling |= Foot.Settling;
+            }
+        
+            foreach (Foot Foot in ListFeet)
+            {
+                Matrix4x4 Matrix = ListNodes[SeatMotion.Find(ListNodes, Foot.Side + "Foot")].ModelMatrix;
+                Vector3 Animated = Vector3.Transform(Matrix.Translation, World);
+                float FootPhase = (Phase + Foot.Offset) % 1f;
+                bool StanceNow = FootPhase < Stance;
+                if (Traveling && MathF.Abs(Sideways) > .35f && (!Foot.Planted || !StanceNow))
+                {
+                    Foot Other = ListFeet[0];
+                    if (Other == Foot)
+                    {
+                        Other = ListFeet[1];
+                    }
+        
+                    Vector3 OtherPoint = ListNodes[SeatMotion.Find(ListNodes, Other.Side + "Foot")].ModelMatrix.Translation;
+                    if (Other.Planted && (Phase + Other.Offset) % 1f < Stance)
+                    {
+                        OtherPoint = Vector3.Transform(Other.Point, Inverse);
+                    }
+        
+                    Vector3 FreePoint = Vector3.Transform(Animated, Inverse);
+                    float Clearance = Metre * .16f;
+                    if (Foot.Side == "Left")
+                    {
+                        FreePoint.X = MathF.Max(FreePoint.X, OtherPoint.X + Clearance);
+                    }
+                    else
+                    {
+                        FreePoint.X = MathF.Min(FreePoint.X, OtherPoint.X - Clearance);
+                    }
+        
+                    Animated = Vector3.Transform(FreePoint, World);
+                }
+        
+                Vector3 Target = Animated;
+                if (WasMoving && !Traveling)
+                {
+                    Foot.Point = Foot.Last;
+                    Foot.Planted = false;
+                    Foot.StairSwinging = false;
+                }
+        
+                if (Traveling)
+                {
+                    Foot.Settling = false;
+                    if (!StanceNow && (Foot.Planted || !WasMoving && Foot.Last != Vector3.Zero))
+                    {
+                        Foot.From = Foot.Last;
+                        Foot.SwingSeconds = 0f;
+                        Foot.StairSwinging = StairBlend > .15f && Forward > .8f && GroundTravel.LengthSquared() > .000001f;
+                        if (Foot.StairSwinging)
+                        {
+                            Vector3 Travel = Vector3.Normalize(new Vector3(GroundTravel.X, 0f, GroundTravel.Y));
+                            Foot.StairLanding = Foot.From + Travel * StrideDistance;
+                        }
+                    }
+        
+                    if (StanceNow && !Foot.Planted)
+                    {
+                        Foot.Point = Animated;
+                        if (Foot.StairSwinging)
+                        {
+                            Foot.Point.X = Foot.StairLanding.X;
+                            Foot.Point.Z = Foot.StairLanding.Z;
+                            Foot.StairSwinging = false;
+                        }
+        
+                        // Restart from the visible settling foot rather than teleporting to the new cycle's touchdown.
+                        if (!WasMoving && Foot.Last != Vector3.Zero)
+                        {
+                            Foot.Point = Foot.Last;
+                        }
+        
+                        Vector3 PlantScale;
+                        Vector3 PlantPosition;
+                        Matrix4x4.Decompose(Matrix * World, out PlantScale, out Foot.Rotation, out PlantPosition);
+                    }
+        
+                    Foot.Planted = StanceNow;
+                    if (StanceNow)
+                    {
+                        Target.X = Foot.Point.X;
+                        Target.Z = Foot.Point.Z;
+                    }
+                    else if (Foot.SwingSeconds < .12f)
+                    {
+                        Foot.SwingSeconds = MathF.Min(.12f, Foot.SwingSeconds + Seconds);
+                        Target = Vector3.Lerp(Foot.From, Animated, SeatMotion.Smooth(Foot.SwingSeconds / .12f));
+                    }
+        
+                    if (!StanceNow && Foot.StairSwinging)
+                    {
+                        float Swing = (FootPhase - Stance) / (1f - Stance);
+                        float ReachTime = Lerp(Lerp(.65f, .85f, RunBlend), 1f, SprintBlend);
+                        float Reach = SeatMotion.Smooth(Swing / ReachTime);
+                        Target.X = Foot.From.X + (Foot.StairLanding.X - Foot.From.X) * Reach;
+                        Target.Z = Foot.From.Z + (Foot.StairLanding.Z - Foot.From.Z) * Reach;
+                    }
+                }
+                else
+                {
+                    if (Foot.Planted || Foot.Last == Vector3.Zero)
+                    {
+                        Foot.Point = Foot.Last;
+                        Foot.Planted = false;
+                    }
+        
+                    if (Foot.Point == Vector3.Zero)
+                    {
+                        Foot.Point = Animated;
+                    }
+        
+                    Vector3 Difference = Animated - Foot.Point;
+                    Difference.Y = 0f;
+                    if (!OtherSettling && !Foot.Settling && MovingBlend < .4f && Difference.Length() > Metre * Owner.Animation.BodyScale * .035f)
+                    {
+                        Foot.From = Foot.Point;
+                        Foot.Settle = 0f;
+                        Foot.Settling = true;
+                        OtherSettling = true;
+                    }
+        
+                    if (Foot.Settling)
+                    {
+                        Foot.Settle = MathF.Min(1f, Foot.Settle + Seconds / .22f);
+                        Foot.Point = Vector3.Lerp(Foot.From, Animated, SeatMotion.Smooth(Foot.Settle));
+                        if (Foot.Settle == 1f)
+                        {
+                            Foot.Settling = false;
+                        }
+                    }
+        
+                    Target.X = Foot.Point.X;
+                    Target.Z = Foot.Point.Z;
+                    if (Foot.Settling)
+                    {
+                        Target.Y += MathF.Sin(Foot.Settle * MathF.PI) * Metre * Owner.Animation.BodyScale * .06f;
+                    }
+                }
+        
+                Foot.Last = Target;
+                Vector3 Scale;
+                Quaternion Rotation;
+                Vector3 Translation;
+                Matrix4x4.Decompose(Matrix, out Scale, out Rotation, out Translation);
+                if (Traveling && StanceNow && Foot.Planted)
+                {
+                    Quaternion PlantRotation;
+                    Matrix4x4.Decompose(Matrix4x4.CreateFromQuaternion(Foot.Rotation) * Inverse, out Scale, out PlantRotation, out Translation);
+                    float Release = SeatMotion.Smooth((FootPhase - (Stance - .12f)) / .12f);
+                    Rotation = Quaternion.Slerp(PlantRotation, Rotation, Release);
+                }
+        
+                Vector3 BendDirection = Vector3.Zero;
+                if (Owner.Movement.Turning.PivotBlend > .001f)
+                {
+                    Vector3 Hip = ListNodes[SeatMotion.Find(ListNodes, Foot.Side + "UpLeg")].ModelMatrix.Translation;
+                    Vector3 Knee = ListNodes[SeatMotion.Find(ListNodes, Foot.Side + "Leg")].ModelMatrix.Translation;
+                    Vector3 Guide = new Vector3(-.12f, -.2f, 1f);
+                    if (Foot.Side == "Left")
+                    {
+                        Guide.X = .12f;
+                    }
+        
+                    BendDirection = Vector3.Lerp(Vector3.Normalize(Knee - Hip), Vector3.Normalize(Guide), Owner.Movement.Turning.PivotBlend);
+                }
+        
+                SeatMotion.PlaceLimb(Armature, ListNodes, Foot.Side + "UpLeg", Foot.Side + "Leg", Foot.Side + "Foot", Vector3.Transform(Target, Inverse), Rotation, BendDirection);
+            }
+        
+            WasMoving = Traveling;
+        }
+
+        void Prepare(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes)
+        {
+            Reset();
+            Rig = Armature;
+            List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
+            IdleName = CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Idle");
+            IdleTrack = ListNames.IndexOf(IdleName);
+            WalkTrack = ListNames.IndexOf("Locomotion Walk");
+            RunTrack = ListNames.IndexOf("Locomotion Run");
+            SprintTrack = ListNames.IndexOf("Locomotion Sprint");
+            if (IdleTrack < 0 || WalkTrack < 0 || RunTrack < 0 || SprintTrack < 0)
+            {
+                return;
+            }
+            IdleDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(IdleName));
+            SprintDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration("Locomotion Sprint"));
+            foreach (DirectionClip Clip in ListWalk)
+            {
+                Clip.Track = ListNames.IndexOf(Clip.Name);
+                Clip.Duration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(Clip.Name));
+            }
+            foreach (DirectionClip Clip in ListRun)
+            {
+                Clip.Track = ListNames.IndexOf(Clip.Name);
+                Clip.Duration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(Clip.Name));
+            }
+            Vector3 Hip = ListNodes[SeatMotion.Find(ListNodes, "RightUpLeg")].ModelMatrix.Translation;
+            Vector3 Knee = ListNodes[SeatMotion.Find(ListNodes, "RightLeg")].ModelMatrix.Translation;
+            Vector3 Ankle = ListNodes[SeatMotion.Find(ListNodes, "RightFoot")].ModelMatrix.Translation;
+            // Stride follows the target leg proportions, which may differ from its hand or overall height.
+            Metre = (Vector3.Distance(Hip, Knee) + Vector3.Distance(Knee, Ankle)) / 1.0148698f;
+        }
+
+        void Reset()
+        {
+            GroundingRevision++;
+            StartsAndStops.Reset();
+            Tracking = false;
+            Speed = 0f;
+            Phase = .31f;
+            MovingBlend = 0f;
+            RunBlend = 0f;
+            SprintBlend = 0f;
+            StairBlend = 0f;
+            Sideways = 0f;
+            Forward = 1f;
+            ListDirectionWeight[0] = 1f;
+            ListDirectionWeight[1] = 0f;
+            ListDirectionWeight[2] = 0f;
+            ListDirectionWeight[3] = 0f;
+            WasMoving = false;
+            foreach (Foot Foot in ListFeet)
+            {
+                Foot.Planted = false;
+                Foot.Settling = false;
+                Foot.StairSwinging = false;
+                Foot.SwingSeconds = .12f;
+                Foot.Point = Vector3.Zero;
+                Foot.Last = Vector3.Zero;
+            }
+        }
+
+        void Save(IReadOnlyList<NodeInstance> ListNodes)
+        {
+            ListPose.Clear();
+            foreach (NodeInstance Node in ListNodes)
+            {
+                ListPose.Add(Node.LocalMatrix);
+            }
+        }
+
+        void Blend(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, float Weight)
+        {
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListPose[N], ListNodes[N].LocalMatrix, Weight));
+            }
+        }
+
+        static float Lerp(float Start, float End, float Weight)
+        {
+            return Start + (End - Start) * Weight;
+        }
+    }
+}

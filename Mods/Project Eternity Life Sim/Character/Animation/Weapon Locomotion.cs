@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using SharpGLTF.Runtime;
+using ProjectEternity.Core.Graphics;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public enum CarryArms { Right, Both, Left }
+
+    public sealed class WeaponLocomotion
+    {
+        readonly Weapon.HandTypes HandType;
+        readonly string ClipPrefix;
+        readonly CarryArms ArmMask;
+        float AirBlend;
+        float IdleSeconds;
+        ArmatureInstance Rig;
+        GltfModel MovementBody;
+        string IdleName;
+        string WalkName;
+        string RunName;
+        bool[] ArrayArms;
+        readonly List<NodeInstance> ListSupportChildren;
+        int RightHand;
+        int RightMiddle;
+        int RightIndex;
+        int RightPinky;
+        int LeftHand;
+        int LeftMiddle;
+        int LeftIndex;
+        int LeftPinky;
+        int LeftUpper;
+        int LeftLower;
+        readonly List<int> ListTracks;
+        readonly List<float> ListDurations;
+        readonly List<Matrix4x4> ListBase;
+        readonly List<Matrix4x4> ListCarry;
+        readonly List<Matrix4x4> ListSneak;
+        readonly List<Matrix4x4> ListPreviousCarry;
+        readonly List<Matrix4x4> ListVaultEntry;
+        ParkourMotion WalkingTraversal;
+
+        public float Blend { get; private set; }
+
+        public WeaponLocomotion(Weapon.HandTypes HandType, string ClipPrefix, CarryArms ArmMask)
+        {
+            ListSupportChildren = new List<NodeInstance>();
+            ListTracks = new List<int>();
+            ListDurations = new List<float>();
+            ListBase = new List<Matrix4x4>();
+            ListCarry = new List<Matrix4x4>();
+            ListSneak = new List<Matrix4x4>();
+            ListPreviousCarry = new List<Matrix4x4>();
+            ListVaultEntry = new List<Matrix4x4>();
+            this.HandType = HandType;
+            this.ClipPrefix = ClipPrefix;
+            this.ArmMask = ArmMask;
+        }
+
+        public void PoseBody(PlayerCharacter Owner, float Seconds)
+        {
+            if (Owner.Animation.BodyModel == null || Seconds <= 0f || !OwnsMovement(Owner))
+            {
+                Blend = 0f;
+                AirBlend = 0f;
+                return;
+            }
+        
+            Weapon HeldWeapon = Owner.Combat.CurrentWeapon();
+            float Target = 0f;
+            if (HeldWeapon != null && HeldWeapon.HandType == HandType && HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && HeldWeapon.Visual != null
+                && !string.IsNullOrWhiteSpace(HeldWeapon.Visual.ModelPath) && (HeldWeapon.Visual.BoneName == "RightHand"
+                || HeldWeapon.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal)))
+            {
+                Target = 1f;
+            }
+        
+            if (ArmMask == CarryArms.Left && Owner.Combat.CarriedShieldVisual() == null)
+            {
+                Target = 0f;
+            }
+        
+            Blend += (Target - Blend) * (1f - MathF.Exp(-Seconds * 16f));
+            if (Blend < .001f && Target == 0f)
+            {
+                Blend = 0f;
+                AirBlend = 0f;
+                return;
+            }
+        
+            ArmatureInstance Armature = Owner.Animation.BodyModel.Armature;
+            IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
+            if (Rig != Armature)
+            {
+                Rig = Armature;
+                ListTracks.Clear();
+                ListPreviousCarry.Clear();
+                WalkingTraversal = null;
+                ListDurations.Clear();
+                ArrayArms = new bool[ListNodes.Count];
+                RightHand = SeatMotion.Find(ListNodes, "RightHand");
+                RightMiddle = SeatMotion.Find(ListNodes, "RightHandMiddle1");
+                RightIndex = SeatMotion.Find(ListNodes, "RightHandIndex1");
+                RightPinky = SeatMotion.Find(ListNodes, "RightHandPinky1");
+                LeftHand = SeatMotion.Find(ListNodes, "LeftHand");
+                LeftMiddle = SeatMotion.Find(ListNodes, "LeftHandMiddle1");
+                LeftIndex = SeatMotion.Find(ListNodes, "LeftHandIndex1");
+                LeftPinky = SeatMotion.Find(ListNodes, "LeftHandPinky1");
+                LeftUpper = SeatMotion.Find(ListNodes, "LeftArm");
+                LeftLower = SeatMotion.Find(ListNodes, "LeftForeArm");
+                ListSupportChildren.Clear();
+                foreach (NodeInstance Node in ListNodes)
+                {
+                    if (Node == ListNodes[LeftLower] || Node == ListNodes[LeftHand])
+                    {
+                        continue;
+                    }
+        
+                    NodeInstance Parent = Node.VisualParent;
+                    while (Parent != null)
+                    {
+                        if (Parent == ListNodes[LeftUpper])
+                        {
+                            ListSupportChildren.Add(Node);
+                            break;
+                        }
+        
+                        Parent = Parent.VisualParent;
+                    }
+                }
+        
+                List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
+                foreach (string Name in new List<string>
+                { "Idle", "Walk", "Run", "Sprint", "Air", "Sneak Idle", "Sneak Walk", "Sneak Enter", "Sneak Exit", "Low Vault" }
+        
+                )
+                {
+                    ListTracks.Add(ListNames.IndexOf(ClipPrefix + Name));
+                    ListDurations.Add(Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(ClipPrefix + Name)));
+                }
+        
+                for (int N = 0; N < ListNodes.Count; N++)
+                {
+                    string Name = ListNodes[N].Name;
+                    ArrayArms[N] = Name.EndsWith("RightShoulder", StringComparison.Ordinal) || Name.EndsWith("RightArm", StringComparison.Ordinal)
+                        || Name.EndsWith("RightForeArm", StringComparison.Ordinal) || Name.Contains("RightHand");
+                    if (ArmMask == CarryArms.Left)
+                    {
+                        ArrayArms[N] = false;
+                    }
+        
+                    if (ArmMask == CarryArms.Both || ArmMask == CarryArms.Left)
+                    {
+                        ArrayArms[N] |= Name.EndsWith("LeftShoulder", StringComparison.Ordinal) || Name.EndsWith("LeftArm", StringComparison.Ordinal)
+                            || Name.EndsWith("LeftForeArm", StringComparison.Ordinal) || Name.Contains("LeftHand");
+                    }
+                }
+            }
+        
+            IdleSeconds += Seconds;
+            float AirTarget = 0f;
+            if (Owner.Movement.Jumping.Airborne)
+            {
+                AirTarget = 1f;
+            }
+        
+        
+            AirBlend += (AirTarget - AirBlend) * (1f - MathF.Exp(-Seconds * 14f));
+            Save(ListBase, ListNodes);
+            GroundLocomotion Gait = Owner.Movement.Locomotion;
+            bool WalkingVault = Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive && Owner.Movement.Parkour.AnimationName == "Low Vault";
+            if (WalkingVault)
+            {
+                if (WalkingTraversal != Owner.Movement.Parkour)
+                {
+                    WalkingTraversal = Owner.Movement.Parkour;
+                    ListVaultEntry.Clear();
+                    foreach (Matrix4x4 PreviousPose in ListPreviousCarry)
+                    {
+                        ListVaultEntry.Add(PreviousPose);
+                    }
+                }
+        
+                Armature.SetAnimationFrame(ListTracks[9], Owner.Movement.Parkour.AnimationProgress * ListDurations[9], false);
+                Save(ListCarry, ListNodes);
+                float EntryWeight = SeatMotion.Smooth(Owner.Movement.Parkour.AnimationProgress / .18f);
+                if (ListVaultEntry.Count == ListNodes.Count)
+                {
+                    for (int N = 0; N < ListNodes.Count; N++)
+                    {
+                        if (ArrayArms[N])
+                        {
+                            ListCarry[N] = SeatMotion.Blend(ListVaultEntry[N], ListCarry[N], EntryWeight);
+                        }
+                    }
+                }
+        
+                MixClip(Armature, ListNodes, 0, IdleSeconds % ListDurations[0], SeatMotion.Smooth((Owner.Movement.Parkour.AnimationProgress - .82f) / .18f));
+            }
+            else if (Owner.Movement.Sneak.Blend < .15f)
+            {
+                Armature.SetAnimationFrame(ListTracks[1], Gait.Phase * ListDurations[1], false);
+                Save(ListCarry, ListNodes);
+                MixClip(Armature, ListNodes, 2, Gait.Phase * ListDurations[2], Gait.RunBlend);
+                MixClip(Armature, ListNodes, 3, Gait.Phase * ListDurations[3], Gait.SprintBlend);
+                MixClip(Armature, ListNodes, 0, IdleSeconds % ListDurations[0], 1f - Gait.MovingBlend);
+                MixClip(Armature, ListNodes, 4, Owner.Movement.Jumping.FlightSeconds % ListDurations[4], AirBlend);
+            }
+            else
+            {
+                Save(ListCarry, ListNodes);
+            }
+        
+            if (Owner.Movement.Sneak.Active && !WalkingVault)
+            {
+                float MovingWeight = Owner.Movement.Sneak.WalkBlend;
+                if (Owner.Movement.Sneak.Blend < 1f)
+                {
+                    int Track = 8;
+                    float Phase = 1f - Owner.Movement.Sneak.Blend;
+                    if (Owner.Movement.CurrentPose == Pose.Crouch)
+                    {
+                        Track = 7;
+                        Phase = Owner.Movement.Sneak.Blend;
+                    }
+        
+                    Armature.SetAnimationFrame(ListTracks[Track], Phase * ListDurations[Track], false);
+                    Save(ListSneak, ListNodes);
+                    MovingWeight = 0f;
+                }
+                else
+                {
+                    Armature.SetAnimationFrame(ListTracks[5], IdleSeconds % ListDurations[5], false);
+                    Save(ListSneak, ListNodes);
+                    Armature.SetAnimationFrame(ListTracks[6], Owner.Movement.Sneak.Phase * ListDurations[6], false);
+                }
+        
+                float CrouchWeight = SeatMotion.Smooth(Owner.Movement.Sneak.Blend / .15f);
+                for (int N = 0; N < ListNodes.Count; N++)
+                {
+                    if (ArrayArms[N])
+                    {
+                        Matrix4x4 CrouchPose = SeatMotion.Blend(ListSneak[N], ListNodes[N].LocalMatrix, MovingWeight);
+                        if (CrouchWeight == 1f)
+                        {
+                            ListCarry[N] = CrouchPose;
+                        }
+                        else
+                        {
+                            ListCarry[N] = SeatMotion.Blend(ListCarry[N], CrouchPose, CrouchWeight);
+                        }
+                    }
+                }
+            }
+        
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                Matrix4x4 Pose = ListBase[N];
+                if (ArrayArms[N])
+                {
+                    Pose = SeatMotion.Blend(Pose, ListCarry[N], Blend);
+                }
+        
+                Armature.SetLocalMatrix(ListNodes[N].Name, Pose);
+            }
+        
+            if (HandType == Weapon.HandTypes.TwoHands)
+            {
+                PlaceSupportingHand(Armature, ListNodes);
+            }
+        
+            Save(ListPreviousCarry, ListNodes);
+        }
+
+        void PlaceSupportingHand(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes)
+        {
+            Vector3 Right = ListNodes[RightHand].ModelMatrix.Translation;
+            Vector3 RightForward = ListNodes[RightMiddle].ModelMatrix.Translation - Right;
+            float Metres = RightForward.Length() / .10987182f;
+            RightForward = Vector3.Normalize(RightForward);
+            Vector3 RightRadial = ListNodes[RightIndex].ModelMatrix.Translation - ListNodes[RightPinky].ModelMatrix.Translation;
+            RightRadial = Vector3.Normalize(RightRadial - RightForward * Vector3.Dot(RightRadial, RightForward));
+            Vector3 RightAcross = Vector3.Cross(-RightForward, RightRadial);
+            Vector3 Grip = Right + (RightForward * .120f + RightAcross * .026f - RightRadial * .25f) * Metres;
+            Matrix4x4 Hand = ListNodes[LeftHand].ModelMatrix;
+            Vector3 Forward = Vector3.Normalize(ListNodes[LeftMiddle].ModelMatrix.Translation - Hand.Translation);
+            Vector3 Radial = ListNodes[LeftIndex].ModelMatrix.Translation - ListNodes[LeftPinky].ModelMatrix.Translation;
+            Radial = Vector3.Normalize(Radial - Forward * Vector3.Dot(Radial, Forward));
+            Quaternion Swing = FootPlant.FromTo(Radial, RightRadial);
+            Vector3 AlignedForward = Vector3.Transform(Forward, Swing);
+            Vector3 DesiredForward = AlignedForward;
+            Matrix4x4 Upper = ListNodes[LeftUpper].ModelMatrix;
+            Matrix4x4 Lower = ListNodes[LeftLower].ModelMatrix;
+            Vector3 Elbow = Lower.Translation;
+            Vector3 Wrist = Hand.Translation;
+            for (int I = 0; I < 9; I++)
+            {
+                Vector3 DesiredAcross = Vector3.Cross(-DesiredForward, RightRadial);
+                Vector3 Target = Grip - (DesiredForward * .120f - DesiredAcross * .026f) * Metres;
+                Target = Vector3.Lerp(Hand.Translation, Target, Blend);
+                if (!FootPlant.Solve(Upper.Translation, Lower.Translation, Hand.Translation, Target, out Elbow, out Wrist))
+                {
+                    return;
+                }
+        
+                Elbow = GuideSupportingElbow(Upper.Translation, Elbow, Wrist, RightRadial);
+                if (I < 8)
+                {
+                    Vector3 Natural = Wrist - Elbow;
+                    Natural = Vector3.Normalize(Natural - RightRadial * Vector3.Dot(Natural, RightRadial));
+                    DesiredForward = Vector3.Normalize(Vector3.Lerp(DesiredForward, Natural, .55f));
+                }
+            }
+        
+            float Roll = MathF.Atan2(Vector3.Dot(RightRadial, Vector3.Cross(AlignedForward, DesiredForward)), Vector3.Dot(AlignedForward, DesiredForward));
+            Swing = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(RightRadial, Roll) * Swing);
+            PlaceArmJoint(Armature, ListNodes[LeftUpper].Name, Upper, FootPlant.FromTo(Lower.Translation - Upper.Translation, Elbow - Upper.Translation), Upper.Translation);
+            PlaceArmJoint(Armature, ListNodes[LeftLower].Name, Lower, FootPlant.FromTo(Hand.Translation - Lower.Translation, Wrist - Elbow), Elbow);
+            Vector3 Scale;
+            Quaternion Rotation;
+            Vector3 Position;
+            Matrix4x4.Decompose(Hand, out Scale, out Rotation, out Position);
+            Rotation = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, Swing, Blend) * Rotation);
+            FootPlant.Write(Armature, ListNodes[LeftHand].Name, Scale, Rotation, Wrist);
+            foreach (NodeInstance Node in ListSupportChildren)
+            {
+                Armature.SetLocalMatrix(Node.Name, Node.LocalMatrix);
+            }
+        }
+
+        // Rotate around the shoulder-to-wrist axis to ease wrist bend without changing either arm segment length.
+        Vector3 GuideSupportingElbow(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Shaft)
+        {
+            Vector3 Forearm = Wrist - Elbow;
+            float Parallel = Vector3.Dot(Forearm, Shaft);
+            float Limit = Forearm.Length() * .40f;
+            if (MathF.Abs(Parallel) <= Limit)
+            {
+                return Elbow;
+            }
+        
+            Vector3 Axis = Vector3.Normalize(Wrist - Shoulder);
+            Vector3 Center = Shoulder + Axis * Vector3.Dot(Elbow - Shoulder, Axis);
+            Vector3 Offset = Elbow - Center;
+            float Radius = Offset.Length();
+            Vector3 Along = Shaft - Axis * Vector3.Dot(Shaft, Axis);
+            float Projection = Along.Length();
+            if (Radius < .0001f || Projection < .0001f)
+            {
+                return Elbow;
+            }
+        
+            Along /= Projection;
+            Vector3 Across = Vector3.Cross(Axis, Along);
+            if (Vector3.Dot(Offset, Across) < 0f)
+            {
+                Across = -Across;
+            }
+        
+            float DesiredParallel = Math.Clamp(Parallel, -Limit, Limit);
+            float Cos = Math.Clamp((Vector3.Dot(Wrist - Center, Shaft) - DesiredParallel) / (Radius * Projection), -1f, 1f);
+            Vector3 Guided = Along * Cos + Across * MathF.Sqrt(MathF.Max(0f, 1f - Cos * Cos));
+            Vector3 Direction = Vector3.Normalize(Vector3.Lerp(Offset / Radius, Guided, Blend));
+            return Center + Direction * Radius;
+        }
+
+        static void PlaceArmJoint(ArmatureInstance Armature, string Name, Matrix4x4 Source, Quaternion Swing, Vector3 Position)
+        {
+            Vector3 Scale;
+            Quaternion Rotation;
+            Vector3 Previous;
+            Matrix4x4.Decompose(Source, out Scale, out Rotation, out Previous);
+            FootPlant.Write(Armature, Name, Scale, Quaternion.Normalize(Swing * Rotation), Position);
+        }
+
+        bool OwnsMovement(PlayerCharacter Owner)
+        {
+            if (Owner.Combat.Incapacitated)
+            {
+                return false;
+            }
+        
+            if (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive)
+            {
+                return Owner.Movement.Parkour.AnimationName == "Low Vault";
+            }
+        
+            if (!JumpMotion.UsesGroundBody(Owner) || Owner.Combat.Incapacitated || (Owner.DungeonMind != null && (Owner.DungeonMind.StrikeAnimationPlaying || Owner.DungeonMind.SpellAnimationPlaying)))
+            {
+                return false;
+            }
+        
+            if (MovementBody != Owner.Animation.BodyModel)
+            {
+                MovementBody = Owner.Animation.BodyModel;
+                IdleName = CharacterAnimation.FindClip(MovementBody, "Idle");
+                WalkName = CharacterAnimation.FindClip(MovementBody, "Walking");
+                RunName = CharacterAnimation.FindClip(MovementBody, "Running");
+            }
+        
+            string Name = Owner.Animation.BodyModel.ActiveAnimationName;
+            return Name != null && (Name == IdleName || Name == WalkName || Name == RunName || Name.StartsWith("Locomotion ", StringComparison.Ordinal));
+        }
+
+        void MixClip(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, int Track, float Time, float Weight)
+        {
+            if (Weight <= .001f)
+            {
+                return;
+            }
+        
+            Armature.SetAnimationFrame(ListTracks[Track], Time, false);
+            for (int N = 0; N < ListNodes.Count; N++)
+            {
+                if (ArrayArms[N])
+                {
+                    ListCarry[N] = SeatMotion.Blend(ListCarry[N], ListNodes[N].LocalMatrix, Weight);
+                }
+            }
+        }
+
+        static void Save(List<Matrix4x4> ListPose, IReadOnlyList<NodeInstance> ListNodes)
+        {
+            ListPose.Clear();
+            foreach (NodeInstance Node in ListNodes)
+            {
+                ListPose.Add(Node.LocalMatrix);
+            }
+        }
+    }
+}

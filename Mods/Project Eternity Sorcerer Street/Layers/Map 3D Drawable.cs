@@ -515,7 +515,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                ActivePlayer.GamePiece.EnsureGltf();
+                ActivePlayer.GamePiece.EnsureGltf(Map.Content);
                 if (ActivePlayer.GamePiece.UnitGltfModel != null)
                 {
                     ActivePlayer.GamePiece.UnitGltfModel.Update(gameTime);
@@ -531,7 +531,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 bool ControlledBySpell = Map.ListActionMenuChoice.HasMainPanel && Map.ListActionMenuChoice.Last()is ActionPanelSpellPresentation SpellPanel
                     && SpellPanel.ControlsAnimation(ActiveTerrain.DefendingCreature);
                 ActiveTerrain.DefendingCreature.GamePiece.UpdateArrival(gameTime);
-                ActiveTerrain.DefendingCreature.GamePiece.EnsureGltf();
+                ActiveTerrain.DefendingCreature.GamePiece.EnsureGltf(Map.Content);
                 if (!ControlledBySpell && ActiveTerrain.DefendingCreature.GamePiece.UnitGltfModel != null)
                 {
                     ActiveTerrain.DefendingCreature.GamePiece.UnitGltfModel.Update(gameTime);
@@ -1337,7 +1337,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Matrix Place = Matrix.CreateScale(0.2f * Scale) * RotationMatrix * Matrix.CreateTranslation(Position.X, Position.Z, Position.Y);
-            ActivePlayer.GamePiece.EnsureGltf();
+            ActivePlayer.GamePiece.EnsureGltf(Map.Content);
             if (ActivePlayer.GamePiece.UnitGltfModel != null)
             {
                 ActivePlayer.GamePiece.UnitGltfModel.PlayAnimation(Walking ? 1 : 0);
@@ -1358,7 +1358,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     DefendingTerrain.DefendingCreature) : Vector3.One;
                 SorcererStreetUnit Piece = DefendingTerrain.DefendingCreature.GamePiece;
                 Matrix World = Matrix.CreateScale(Piece.ArrivalScale * SpellScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature);
-                Piece.EnsureGltf();
+                Piece.EnsureGltf(Map.Content);
                 if (DefendingTerrain.DefendingCreature.GamePiece.UnitGltfModel != null)
                 {
                     SorcererStreetGltf.Draw(DefendingTerrain.DefendingCreature.GamePiece.UnitGltfModel, View, PolygonEffect.Projection, SorcererStreetGltf.Board(World));

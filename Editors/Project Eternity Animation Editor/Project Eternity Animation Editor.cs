@@ -37,6 +37,13 @@ namespace ProjectEternity.Editors.AnimationEditor
         {
             Controller = new AnimationEditorController(this);
             InitializeComponent();
+            Disposed += (Sender, Args) =>
+            {
+                ActiveAnimation?.Unload();
+                if (AnimationViewer.ListOldAnimation != null)
+                    foreach (var Snapshot in AnimationViewer.ListOldAnimation)
+                        Snapshot.Unload();
+            };
 
             if (!DesignMode)
             {

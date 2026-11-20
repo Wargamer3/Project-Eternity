@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivate()
         {
-            return Params.Owner.HasItem(_FoodName);
+            return Params.Owner.Inventory.HasItem(_FoodName);
         }
 
         protected override string DoExecuteEffect()
@@ -53,6 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         #region Properties
 
+
+        
         [CategoryAttribute(""),
         DescriptionAttribute(""),
         DefaultValueAttribute("")]
@@ -67,7 +69,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 _FoodName = value;
             }
         }
-        
+
         #endregion
-    }
+        
+            }
 }

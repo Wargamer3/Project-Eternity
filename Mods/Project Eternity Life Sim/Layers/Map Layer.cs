@@ -9,7 +9,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class MapLayer : BaseMapLayer
     {
         public List<SubMapLayer> ListSubLayer;
-        public float Depth { get { return _Depth; } set { _Depth = value; } }
+        public float Depth
+        {
+            get
+            {
+                return _Depth;
+            }
+        
+            set
+            {
+                _Depth = value;
+            }
+        }
         private float _Depth;
 
         public Terrain[,] ArrayTerrain;//Array of every tile on the map.

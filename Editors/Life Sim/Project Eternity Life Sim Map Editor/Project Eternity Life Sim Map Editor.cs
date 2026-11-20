@@ -13,6 +13,8 @@ namespace ProjectEternity.Editors.LifeSimMapEditor
 {
     public partial class ProjectEternityLifeSimEditor : ProjectEternityMapEditor
     {
+        private LifeSimRenderResources RenderResources;
+
         class LifeSimMapHelper : IMapHelper
         {
             private LifeSimMap ActiveMap;
@@ -312,6 +314,7 @@ namespace ProjectEternity.Editors.LifeSimMapEditor
             : base()
         {
             InitializeComponent();
+            Disposed += OnEditorDisposed;
         }
 
         public ProjectEternityLifeSimEditor(string FilePath, object[] Params)
@@ -342,6 +345,15 @@ namespace ProjectEternity.Editors.LifeSimMapEditor
             return Info;
         }
 
+        private void OnEditorDisposed(object Sender, EventArgs Arguments)
+        {
+            if (RenderResources != null)
+            {
+                RenderResources.Dispose();
+                RenderResources = null;
+            }
+        }
+
         private void LoadMap(string FilePath)
         {
             string MapLogicName = FilePath.Substring(0, FilePath.Length - 4).Substring(22);
@@ -350,6 +362,7 @@ namespace ProjectEternity.Editors.LifeSimMapEditor
             LifeSimMap ActiveMap = new LifeSimMap(MapLogicName, new GameModeInfo());
             Helper = new LifeSimMapHelper(ActiveMap);
             InitMap(ActiveMap);
+            RenderResources = LifeSimRenderResources.Get(BattleMapViewer.GraphicsDevice, ActiveMap.Content);
 
             this.Text = BattleMapViewer.ActiveMap.MapName + " - Project Eternity Life Sim Map Editor";
         }

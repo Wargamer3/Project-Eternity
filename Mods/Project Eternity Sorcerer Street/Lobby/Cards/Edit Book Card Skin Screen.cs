@@ -97,7 +97,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowCreature(CreatureCard Card)
         {
-            Card.GamePiece.EnsureGltf();
+            Card.GamePiece.EnsureGltf(Content);
             MapGltf = Card.GamePiece.UnitGltfModel;
             Map3DModel = Card.GamePiece.Unit3DModel == null ? null : new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
         }
