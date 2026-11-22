@@ -1,4 +1,5 @@
-﻿using ProjectEternity.Core.Rendering;
+﻿using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
 using System;
 using System.IO;
 using Microsoft.Xna.Framework;
@@ -105,7 +106,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
         public void Advance(double ElapsedSeconds)
         {
             ThrowIfDisposed();
-            if (!double.IsFinite(ElapsedSeconds) || ElapsedSeconds < 0)
+            if (!FloatingPoint.IsFinite(ElapsedSeconds) || ElapsedSeconds < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(ElapsedSeconds));
             }
@@ -116,7 +117,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
         public void Seek(double Time)
         {
             ThrowIfDisposed();
-            if (!double.IsFinite(Time) || Time < 0)
+            if (!FloatingPoint.IsFinite(Time) || Time < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(Time));
             }

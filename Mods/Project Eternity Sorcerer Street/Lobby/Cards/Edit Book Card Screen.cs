@@ -124,10 +124,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 InitCard(ActiveBook.ListCard[CardIndex]);
             }
+#if !WINDOWS_UAP
             else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.E))
             {
                 PushScreen(new EditBookCardSkinScreen(ActivePlayer, ActiveCard));
             }
+#endif
             else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.A) && (ActiveCard.ListOwnedCardSkin.Count > 0 || ActiveCard.ListOwnedCardAlt.Count > 0))
             {
                 ActiveCard.SelectedSkinIndex++;
@@ -189,7 +191,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);
+#if WINDOWS_UAP
+            g.DrawString(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession" + " [Arrows] Adjust Card Count" + " [Q] Toggle Info" + " [A-D] Change Skin" + " [X] Confirm Card Count" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
+#else
             g.DrawString(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession" + " [Arrows] Adjust Card Count" + " [Q] Toggle Info" + " [A-D] Change Skin" + " [E] Edit Skins" + " [X] Confirm Card Count" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
+#endif
 
             DrawX = Constants.Width / 2;
             DrawY = (int)(1708 * Ratio);

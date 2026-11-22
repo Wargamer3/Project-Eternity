@@ -1,0 +1,18 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{B5976529-8008-467C-AD2B-86AE2F1FC58D}</ProjectGuid>
+    <AssemblyName>Project Eternity Game Screen</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens</RootNamespace>
+    <ScreenSource>..\..\..\Core\Project Eternity Game Screen\</ScreenSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Project>{7774CB39-4361-4B74-B8E6-2E042A09D57B}</Project><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Project>{F8790DF8-5D61-409A-A48C-E3B0DCEDB81C}</Project><Name>FMOD.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Project>{DDBFA2F3-E82A-4CB4-B758-DB6A5EE7691C}</Project><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Project>{B3D713D6-8FDA-40CD-A0E5-CDEDBD84388D}</Project><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Project>{5013198E-5A9E-4E79-BA7D-A26BE712BC7C}</Project><Name>Input.UWP</Name></ProjectReference>
+    <Compile Include="$(ScreenSource)**\*.cs" Exclude="$(ScreenSource)obj\**;$(ScreenSource)bin\**"><Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

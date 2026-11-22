@@ -4,7 +4,7 @@ using ProjectEternity.Core.Scripts;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    partial class SorcererStreetScriptHolder : SorcererStreetMapCutsceneScriptHolder
+    public partial class SorcererStreetScriptHolder : SorcererStreetMapCutsceneScriptHolder
     {
         public override KeyValuePair<string, List<CutsceneScript>> GetNameAndContent(params object[] args)
         {

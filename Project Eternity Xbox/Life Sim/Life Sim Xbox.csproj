@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" />
+  <Import Project="..\Runtime\LauncherProjectTree.props" />
+  <PropertyGroup>
+    <ProjectGuid>{FF1BC827-DF93-47FB-BC35-262890A0A2E3}</ProjectGuid>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>AppContainerExe</OutputType>
+    <AppxPackage>true</AppxPackage>
+    <AssemblyName>LifeSim.Xbox</AssemblyName>
+    <RootNamespace>ProjectEternity.LifeSim.Xbox</RootNamespace>
+    <StartupObject>ProjectEternity.LifeSim.Xbox.Program</StartupObject>
+    <ProjectTypeGuids>{A5A43C5B-DE2A-4C0C-9213-0A381AF9435A};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
+    <TargetPlatformVersion>10.0.19041.0</TargetPlatformVersion>
+    <TargetPlatformMinVersion>10.0.16299.0</TargetPlatformMinVersion>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <EnableDotNetNativeCompatibleProfile>true</EnableDotNetNativeCompatibleProfile>
+    <LangVersion>10.0</LangVersion>
+    <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
+    <DefineConstants>TRACE;NETFX_CORE;WINDOWS_UAP</DefineConstants>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Optimize>true</Optimize>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxBundle>Never</AppxBundle>
+    <GenerateAppxPackageOnBuild>false</GenerateAppxPackageOnBuild>
+    <FmodUwpLibrary>$(MSBuildThisFileDirectory)..\..\External\FMOD 2.03 UWP\x64\fmod.dll</FmodUwpLibrary>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <UseDotNetNativeToolchain>true</UseDotNetNativeToolchain>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14" />
+    <SDKReference Include="Microsoft.VCLibs, Version=14.0"><TargetedSDKConfiguration>Retail</TargetedSDKConfiguration></SDKReference>
+    <ProjectReference Include="..\Runtime\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Runtime\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Runtime\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Runtime\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsUniversal.csproj"><Name>MonoGame.Framework.WindowsUniversal</Name></ProjectReference>
+    <Compile Include="Program.cs" />
+    <Compile Include="LifeSimApplication.cs" />
+    <Compile Include="LifeSimLauncher.cs" />
+    <AppxManifest Include="Package.appxmanifest" />
+    <Content Include="..\Assets\*.png"><Link>Assets\%(Filename)%(Extension)</Link></Content>
+    <Content Include="$(FmodUwpLibrary)"><Link>fmod.dll</Link><Visible>false</Visible></Content>
+    <Content Include="..\..\External\FMOD 2.03 UWP\LICENSE.TXT"><Link>FMOD-LICENSE.TXT</Link><Visible>false</Visible></Content>
+  </ItemGroup>
+  <Import Project="Life Sim Assets.targets" />
+  <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+  <Target Name="RefreshLifeSimDebugLauncher" BeforeTargets="_WireUpCoreRuntime" DependsOnTargets="ComputeWireUpCoreRuntimeParameters" Condition="'$(_TargetsCoreRuntime)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Delete Files="$(_TransformedAppxManifestXmlFile)" />
+  </Target>
+  <Target Name="CheckLifeSimXboxDependencies" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(Platform)' != 'x64'" Text="Life Sim Xbox requires x64." />
+    <Error Condition="!Exists('$(FmodUwpLibrary)')" Text="FMOD 2.03 UWP x64 is missing." />
+  </Target>
+  <Target Name="CheckLifeSimDeployment" AfterTargets="_GenerateAppxPackageRecipeFile" Condition="'$(DesignTimeBuild)' != 'true' and Exists('$(AppxPackageRecipe)')">
+    <WriteLinesToFile File="$(IntermediateOutputPath)life-sim-content.txt" Lines="@(Content->'%(Link)')" Overwrite="true" Encoding="UTF-8" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\Validate-DeploymentContent.ps1&quot; -RecipeFile &quot;$(AppxPackageRecipe)&quot; -ContentListFile &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)life-sim-content.txt&quot; -ProjectFile &quot;$(MSBuildProjectFullPath)&quot; -ExecutableName LifeSim.Xbox.exe -GameContentPrefix &quot;Content/Life Sim/&quot;" />
+  </Target>
+</Project>

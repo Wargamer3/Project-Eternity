@@ -1,7 +1,11 @@
 ﻿using System;
 using System.IO;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
+#if !WINDOWS_UAP
 using System.Windows.Forms;
+#endif
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -18,7 +22,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public Texture2D SpriteSheet;
         public string SpriteSheetName;
         public Rectangle SourceRectangle;
+#if !WINDOWS_UAP
         public SpriteSheetHelper SpriteSheetHelperDialog;
+#endif
 
         public SpriteSheetTimeline()
             : base(TimelineType, "New Sprite Sheet")
@@ -88,6 +94,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SpriteSheetTimeline NewSpawnAnimatedBitmapEvent = new SpriteSheetTimeline(SpriteSheetName, SpriteSheet, SourceRectangle);
 
+#if !WINDOWS_UAP
             NewSpawnAnimatedBitmapEvent.SpriteSheetHelperDialog = new SpriteSheetHelper();
             NewSpawnAnimatedBitmapEvent.SpriteSheetHelperDialog.SpriteSheetViewer.DicSpriteSheet = new Dictionary<string, Texture2D>();
 
@@ -96,12 +103,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             NewSpawnAnimatedBitmapEvent.SpriteSheetHelperDialog.lvSpriteSheets.Items.Add(NewListViewItem);
             NewSpawnAnimatedBitmapEvent.SpriteSheetHelperDialog.SpriteSheetViewer.DicSpriteSheet.Add(SpriteSheetName, SpriteSheet);
+#endif
 
             NewSpawnAnimatedBitmapEvent.UpdateFrom(this, ActiveLayer);
 
             return NewSpawnAnimatedBitmapEvent;
         }
 
+#if !WINDOWS_UAP
         public override void OnAnimationEditorLoad(AnimationClass ActiveAnimation)
         {
             SpriteSheetHelperDialog = new SpriteSheetHelper();
@@ -141,7 +150,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
         }
+#endif
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
@@ -175,6 +186,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             return ListReturnValue;
         }
+#endif
 
         public override void UpdateAnimationObject(int KeyFrame)
         {
@@ -246,6 +258,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             g.Draw(SpriteSheet, new Vector2(Position.X, Position.Y), SourceRectangle, Color.FromNonPremultiplied(255, 255, 255, Alpha), Angle, new Vector2(Origin.X, Origin.Y), new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), ActiveEffect, DrawingDepth);
         }
 
+#if !WINDOWS_UAP
         [Editor(typeof(SpriteSheetSelector), typeof(UITypeEditor)),
         CategoryAttribute("Spawner Attributes"),
         DescriptionAttribute(".")]
@@ -274,6 +287,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 Origin = new Point(Width / 2, Height / 2);
             }
         }
+#endif
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]

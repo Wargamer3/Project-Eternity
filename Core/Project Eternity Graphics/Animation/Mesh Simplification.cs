@@ -26,7 +26,10 @@ namespace ProjectEternity.Core.Graphics
 
             public override int GetHashCode()
             {
-                return HashCode.Combine(X, Y, Z);
+                unchecked
+                {
+                    return ((X * 397) ^ Y) * 397 ^ Z;
+                }
             }
         }
 

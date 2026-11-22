@@ -1,4 +1,6 @@
+#if !WINDOWS_UAP
 using Roslyn;
+#endif
 using System;
 using System.IO;
 using System.Reflection;
@@ -42,7 +44,7 @@ namespace ProjectEternity.Core.Item
         public static Dictionary<string, AutomaticSkillTargetType> LoadAllTargetTypes()
         {
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
-            Dictionary<string, AutomaticSkillTargetType> DicTargetType = LoadFromAssemblyFiles(Directory.GetFiles("Effects", "*.dll", SearchOption.AllDirectories), SeenAssemblies, typeof(AutomaticSkillTargetType));
+            Dictionary<string, AutomaticSkillTargetType> DicTargetType = LoadFromAssemblyFiles(ReflectionHelper.GetPluginAssemblyFiles("Effects", SearchOption.AllDirectories), SeenAssemblies, typeof(AutomaticSkillTargetType));
 
             ReflectionHelper.ForEachUnseenAssembly(SeenAssemblies, delegate (Assembly ActiveAssembly)
             {
@@ -52,6 +54,7 @@ namespace ProjectEternity.Core.Item
                 }
             });
 
+#if !WINDOWS_UAP
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects", "*.csx", SearchOption.AllDirectories);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
@@ -66,6 +69,7 @@ namespace ProjectEternity.Core.Item
                 }
             }
 
+#endif
             return DicTargetType;
         }
 

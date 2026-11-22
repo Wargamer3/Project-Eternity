@@ -1,0 +1,35 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{2910AE37-8377-47D8-A79A-EA3346132103}</ProjectGuid>
+    <AssemblyName>Project Eternity Visual Novel</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.VisualNovelScreen</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Core\Project Eternity Visual Novel\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Cutscene\Cutscene.UWP.csproj"><Name>Cutscene.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Online\Online.UWP.csproj"><Name>Online.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Dialog.cs"><Link>Shared\Dialog.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Extra Menu.cs"><Link>Shared\Extra Menu.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Online\Confirm Choice Visual Novel Script Server.cs"><Link>Shared\Online\Confirm Choice Visual Novel Script Server.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Online\Proceed Visual Novel Choice Script Server.cs"><Link>Shared\Online\Proceed Visual Novel Choice Script Server.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Online\Proceed Visual Novel Choice Script Client.cs"><Link>Shared\Online\Proceed Visual Novel Choice Script Client.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Online\Confirm Choice Visual Novel Script Client.cs"><Link>Shared\Online\Confirm Choice Visual Novel Script Client.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Speaker Priority.cs"><Link>Shared\Speaker Priority.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Visual Novel.cs"><Link>Shared\Visual Novel.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Visual Novel Background.cs"><Link>Shared\Visual Novel Background.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Visual Novel Character.cs"><Link>Shared\Visual Novel Character.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Visual Novel Timeline.cs"><Link>Shared\Visual Novel Timeline.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

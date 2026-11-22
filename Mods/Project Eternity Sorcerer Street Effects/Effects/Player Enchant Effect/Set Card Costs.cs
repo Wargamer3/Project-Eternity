@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
-            return float.IsFinite(Multiplier) && Multiplier >= 0;
+            return ProjectEternity.Core.Graphics.FloatingPoint.IsFinite(Multiplier) && Multiplier >= 0;
         }
 
         protected override string DoExecuteEffect()

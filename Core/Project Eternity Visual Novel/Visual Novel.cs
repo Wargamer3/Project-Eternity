@@ -201,7 +201,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
 
             if (VisualNovelPath != null)
             {
-                FileStream FS = new FileStream("Content/Visual Novels/" + VisualNovelPath + ".pevn", FileMode.Open, FileAccess.Read);
+                FileStream FS = new FileStream(ContentPaths.GetReadPath("Content/Visual Novels/" + VisualNovelPath + ".pevn"), FileMode.Open, FileAccess.Read);
                 BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
                 BR.BaseStream.Seek(0, SeekOrigin.Begin);
 
@@ -727,7 +727,7 @@ namespace ProjectEternity.GameScreens.VisualNovelScreen
 
         public void ReadLocalizationFile()
         {
-            string CompletePath = "Content/Visual Novels/" + VisualNovelPath + "-" + GameLanguage + ".xml";
+            string CompletePath = ContentPaths.GetReadPath("Content/Visual Novels/" + VisualNovelPath + "-" + GameLanguage + ".xml");
             if (File.Exists(CompletePath))
             {
                 XmlDocument XmlDoc = new XmlDocument();

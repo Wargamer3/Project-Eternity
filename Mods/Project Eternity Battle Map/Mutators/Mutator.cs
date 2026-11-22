@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public static Dictionary<string, Mutator> LoadProps(params object[] Args)
         {
             Dictionary<string, Mutator> DicMapCondition = new Dictionary<string, Mutator>();
-            string[] Files = Directory.GetFiles("Mutators/Battle Map", "*.dll", SearchOption.AllDirectories);
+            string[] Files = ReflectionHelper.GetPluginAssemblyFiles("Mutators/Battle Map", SearchOption.AllDirectories);
             for (int F = 0; F < Files.Length; F++)
             {
                 Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);

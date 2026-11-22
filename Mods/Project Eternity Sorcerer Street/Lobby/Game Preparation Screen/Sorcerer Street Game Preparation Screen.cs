@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -61,6 +61,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PushScreen(NewScreen);
 
             return NewScreen;
+        }
+
+        protected override void AddPlayersToMap(BattleMap NewMap)
+        {
+            foreach (Player RoomPlayer in Room.ListRoomPlayer)
+            {
+                if (RoomPlayer != null && RoomPlayer.OnlinePlayerType != OnlinePlayerBase.PlayerTypeNA)
+                {
+                    NewMap.AddLocalPlayer(RoomPlayer);
+                }
+            }
         }
 
         public override void Update(GameTime gameTime)
@@ -270,10 +281,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Player NewPlayer = new Player(PlayerManager.OnlinePlayerID, "Player " + (PlayerManager.ListLocalPlayer.Count + 1), OnlinePlayerBase.PlayerTypes.Player, false, 0, true, Color.Blue);
 
-            if (!File.Exists("User data/Profiles/" + NewPlayer.SaveFileFolder + NewPlayer.Name + ".bin"))
+            if (!File.Exists(ProjectEternity.Core.ContentPaths.GetUserPath("User data/Profiles/" + NewPlayer.SaveFileFolder + NewPlayer.Name + ".bin")))
             {
                 NewPlayer.InitFirstTimeInventory();
                 NewPlayer.SaveLocally();
+            }
+            else
+            {
+                NewPlayer.LoadLocally(GameScreen.ContentFallback);
             }
 
             return NewPlayer;

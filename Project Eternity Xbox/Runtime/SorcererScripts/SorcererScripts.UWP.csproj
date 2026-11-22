@@ -1,0 +1,22 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{BE8919E4-82DF-42E2-BD3D-CCF8A8F69ABB}</ProjectGuid>
+    <AssemblyName>Project Eternity Sorcerer Street Scripts</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.SorcererStreetScreen</RootNamespace>
+    <RuntimeSource>..\..\..\Mods\Project Eternity Sorcerer Street Scripts\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Cutscene\Cutscene.UWP.csproj"><Name>Cutscene.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BattleMap\BattleMap.UWP.csproj"><Name>BattleMap.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\SorcererStreet\SorcererStreet.UWP.csproj"><Name>SorcererStreet.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Script Spawn Player.cs"><Link>Shared\Cutscene Scripts\Script Spawn Player.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Sorcerer Street Cutscene Scripts Holder.cs"><Link>Shared\Sorcerer Street Cutscene Scripts Holder.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

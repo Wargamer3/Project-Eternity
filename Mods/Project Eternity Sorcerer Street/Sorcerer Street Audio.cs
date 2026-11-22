@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -647,7 +648,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 return;
             }
-            if (!File.Exists(SoundPath))
+            if (!File.Exists(ContentPaths.GetReadPath(SoundPath)))
             {
                 return;
             }

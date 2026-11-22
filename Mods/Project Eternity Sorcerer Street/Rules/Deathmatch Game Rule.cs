@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -182,7 +182,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                         if (!OtherPlayer.Records.DicCampaignLevelInformation.ContainsKey(FullMapPath))
                         {
-                            OtherPlayer.Records.DicCampaignLevelInformation.Add(FullMapPath, new CampaignRecord(Owner.BattleMapPath, 0));
+                            OtherPlayer.Records.DicCampaignLevelInformation.Add(FullMapPath, new CampaignRecord(FullMapPath, 0));
                         }
                     }
 

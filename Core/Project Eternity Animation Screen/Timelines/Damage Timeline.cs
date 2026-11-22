@@ -148,6 +148,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewDamageTimeline;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
@@ -163,6 +164,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             return ListReturnValue;
         }
+#endif
 
         public override void UpdateAnimationObject(int KeyFrame)
         {

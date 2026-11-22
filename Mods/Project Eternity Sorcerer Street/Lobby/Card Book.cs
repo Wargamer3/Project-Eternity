@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -155,7 +155,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static CardBook GetCardBook(string BookPath, CardBook GlobalBook, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
-            FileStream FS = new FileStream("Content/Sorcerer Street/Books/" + BookPath + ".peb", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Books/" + BookPath + ".peb"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
 
             CardBook NewBook = new CardBook(BR, GlobalBook, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
@@ -172,20 +172,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 AllCardsBook = new CardBook("Global Book");
 
-                foreach (string ActiveCardsFolder in Directory.EnumerateDirectories(GameScreen.ContentFallback.RootDirectory + "/Sorcerer Street/", "* Cards"))
+                string CardRoot = ProjectEternity.Core.ContentPaths.GetReadPath(GameScreen.ContentFallback.RootDirectory + "/Sorcerer Street/");
+                SorcererStreetBattleParams Params = SorcererStreetBattleParams.DicParams[string.Empty];
+                foreach (string CardFolder in Directory.EnumerateDirectories(CardRoot, "* Cards"))
                 {
-                    foreach (string ActiveRootFolder in Directory.EnumerateDirectories(ActiveCardsFolder, "*", SearchOption.AllDirectories))
+                    foreach (string CardFile in Directory.EnumerateFiles(CardFolder, "*.pec", SearchOption.AllDirectories))
                     {
-                        foreach (string ActiveGameFolder in Directory.EnumerateDirectories(ActiveRootFolder, "*", SearchOption.AllDirectories))
-                        {
-                            foreach (string ActiveFile in Directory.EnumerateFiles(ActiveGameFolder, "*.pec", SearchOption.AllDirectories))
-                            {
-                                Card LoadedCard = Card.LoadCard(ActiveFile.Remove(ActiveFile.Length - 4, 4).Remove(0, 24).Replace('\\', '/'), GameScreen.ContentFallback, SorcererStreetBattleParams.DicParams[string.Empty].DicRequirement, SorcererStreetBattleParams.DicParams[string.Empty].DicEffect,
-                                    SorcererStreetBattleParams.DicParams[string.Empty].DicAutomaticSkillTarget, SorcererStreetBattleParams.DicParams[string.Empty].DicManualSkillTarget);
-
-                                AllCardsBook.AddCard(new CardInfo(LoadedCard, 1));
-                            }
-                        }
+                        string CardPath = CardFile.Substring(CardRoot.Length, CardFile.Length - CardRoot.Length - 4).Replace('\\', '/');
+                        Card LoadedCard = Card.LoadCard(CardPath, GameScreen.ContentFallback, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                        AllCardsBook.AddCard(new CardInfo(LoadedCard, 1));
                     }
                 }
             }

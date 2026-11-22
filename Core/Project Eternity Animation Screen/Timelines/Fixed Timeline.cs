@@ -45,6 +45,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         protected abstract AnimationObjectKeyFrame CreateFirstKeyFrame();
 
+#if !WINDOWS_UAP
         public override void DrawKeyFrames(Graphics g, int TimelineStartX, int ScrollbarStartIndex, int VisibleIndex)
         {
             foreach (KeyValuePair<int, AnimationObjectKeyFrame> Move in DicAnimationKeyFrame)
@@ -59,6 +60,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
         }
+#endif
 
         public override void ResetAnimationLayer()
         {
@@ -100,10 +102,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             DicAnimationKeyFrame.Remove(Key);
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, Point MousePosition)
         {
             throw new NotImplementedException();
         }
+#endif
 
         public override int[] Keys
         {

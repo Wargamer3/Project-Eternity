@@ -1,0 +1,39 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{7253EE0A-3502-4214-9DAD-C3CF8516BD75}</ProjectGuid>
+    <AssemblyName>Project Eternity Core Scripts</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Scripts</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Core\Project Eternity Core Scripts\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Cutscene\Cutscene.UWP.csproj"><Name>Cutscene.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\VisualNovel\VisualNovel.UWP.csproj"><Name>VisualNovel.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Condition.cs"><Link>Shared\Cutscene Scripts\Condition.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Loop.cs"><Link>Shared\Cutscene Scripts\Loop.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\PlaySFX.cs"><Link>Shared\Cutscene Scripts\PlaySFX.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Read From Text.cs"><Link>Shared\Cutscene Scripts\Read From Text.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Read From Text File.cs"><Link>Shared\Cutscene Scripts\Read From Text File.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Scrolling Text.cs"><Link>Shared\Cutscene Scripts\Scrolling Text.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Timer.cs"><Link>Shared\Cutscene Scripts\Timer.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Check Visual Novel Variable.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Check Visual Novel Variable.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Pause Visual Novel.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Pause Visual Novel.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Resume Visual Novel.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Resume Visual Novel.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Set Visual Novel Variable.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Set Visual Novel Variable.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Start Visual Novel.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Start Visual Novel.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Visual Novel.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Visual Novel.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Visual Novel\Visual Novel Frame Reached.cs"><Link>Shared\Cutscene Scripts\Visual Novel\Visual Novel Frame Reached.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Visual Novel Cutscene Script Holder.cs"><Link>Shared\Visual Novel Cutscene Script Holder.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Counter.cs"><Link>Shared\Cutscene Scripts\Counter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Core Cutscene Script Holder.cs"><Link>Shared\Core Cutscene Script Holder.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

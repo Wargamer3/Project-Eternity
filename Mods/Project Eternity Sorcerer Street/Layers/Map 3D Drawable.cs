@@ -25,6 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private BasicEffect PolygonEffect;
         private Texture2D sprCursor;
         private Tile3D Cursor;
+        private Tile3D CreatureMarker;
         private List<Tile3D> ListEditorCursorFace;
 
         private Dictionary<Texture2D, Tile3DHolder> DicTileBorder;
@@ -64,6 +65,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             sprCursor = Map.sprCursor;
+            // Tile construction accepts map X/Y ground coordinates and Z height, then converts to render coordinates.
+            CreatureMarker = Terrain3D.CreateTile3D(0, new Vector3(-Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0),
+                new Vector3(-Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), Map.TileSize, Point.Zero, Map.TileSize.X, Map.TileSize.Y, 0);
             ListEditorCursorFace = new List<Tile3D>();
 
             DicDrawablePointPerColor = new Dictionary<Vector4, List<Tile3D>>();
@@ -548,6 +552,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Matrix FinalMatrix = Matrix.CreateTranslation(0, Map.Camera3DDistance, 0) * Matrix.CreateFromYawPitchRoll(YawRotation, PitchRotation, RollRotation);
             Camera.CameraPosition3D = FinalMatrix.Translation + Target;
 
+            Camera.LookAtTarget = Target;
             Camera.View = Matrix.CreateLookAt(Camera.CameraPosition3D, Target, Vector3.Up);
         }
 
@@ -970,15 +975,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.PointWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-            Matrix View = Map.Camera3D.View;
-            Matrix World = PolygonEffect.World;
-            Vector3 CameraPosition = Map.Camera3D.CameraPosition3D;
-
+            Camera3D DrawCamera = Map.Camera3D;
             if (Map.Camera3DOverride != null)
             {
-                View = Map.Camera3DOverride.View;
-                CameraPosition = Map.Camera3DOverride.CameraPosition3D;
+                DrawCamera = Map.Camera3DOverride;
             }
+            Matrix View = DrawCamera.View;
+            Matrix World = PolygonEffect.World;
+            Vector3 CameraPosition = DrawCamera.CameraPosition3D;
+            PolygonEffect.Projection = DrawCamera.Projection;
             PolygonEffect.View = View;
             Matrix ViewProjection = View * PolygonEffect.Projection;
             Matrix WorldViewProjection = World * ViewProjection;
@@ -1117,33 +1122,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             g.GraphicsDevice.DepthStencilState = DepthStencilState.None;
-            for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
+            Matrix PreviousWorld = PolygonEffect.World;
+            PolygonEffect.Texture = Map.sprActiveCreatureCursor;
+            foreach (TerrainSorcererStreet Territory in Map.ListHighlightedTerrain)
             {
-                MapLayer ActiveLayer = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z];
-
-                for (int X = 0; X < Map.MapSize.X; ++X)
+                if (Territory.DefendingCreature == null || Territory.TerrainTypeIndex == 0)
                 {
-                    for (int Y = 0; Y < Map.MapSize.Y; ++Y)
-                    {
-                        float Z = ActiveLayer.ArrayTerrain[X, Y].WorldPosition.Z * Map.LayerHeight + 0.3f;
-
-                        DrawableTile ActiveTerrain = ActiveLayer.ArrayTile[X, Y];
-                        Terrain3D ActiveTerrain3D = ActiveTerrain.Terrain3DInfo;
-
-                        if (ActiveTerrain3D.TerrainStyle != Terrain3D.TerrainStyles.Invisible)
-                        {
-                            if (Map.ListHighlightedTerrain.Contains(ActiveLayer.ArrayTerrain[X, Y]))
-                            {
-                                PolygonEffect.Texture = Map.sprActiveCreatureCursor;
-                                PolygonEffect.CurrentTechnique.Passes[0].Apply();
-
-                                Tile3D PassedCreatureTile = Map.CreateTile3D(0, ActiveLayer.ArrayTerrain[X, Y].WorldPosition + new Vector3(0, 0, 0.3f), Point.Zero, Map.TileSize, Map.TileSize, 0);
-                                PassedCreatureTile.Draw(g.GraphicsDevice);
-                            }
-                        }
-                    }
+                    continue;
                 }
+
+                Vector3 Center = Map.GetFinalPosition(Territory.WorldPosition + new Vector3(Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0.3f));
+                Vector3 RenderCenter = new Vector3(Center.X, Center.Z, Center.Y);
+                PolygonEffect.World = Matrix.CreateRotationY(MenuHelper.GetCreatureMarkerRotation()) * Matrix.CreateTranslation(RenderCenter) * PreviousWorld;
+                PolygonEffect.CurrentTechnique.Passes[0].Apply();
+                CreatureMarker.Draw(g.GraphicsDevice);
             }
+            PolygonEffect.World = PreviousWorld;
         }
 
         public void DrawItems(CustomSpriteBatch g, Matrix View, MapLayer Owner, bool IsSubLayer)

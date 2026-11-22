@@ -54,7 +54,7 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, MapCondition> LoadConditions<T>(params object[] Args) where T : MapCondition
         {
             Dictionary<string, MapCondition> DicMapCondition = new Dictionary<string, MapCondition>();
-            string[] ArrayFiles = Directory.GetFiles("Scripts", "*.dll");
+            string[] ArrayFiles = ReflectionHelper.GetPluginAssemblyFiles("Scripts", SearchOption.TopDirectoryOnly);
             for (int F = 0; F < ArrayFiles.Length; F++)
             {
                 System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
@@ -76,7 +76,7 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, MapTrigger> LoadTriggers<T>(params object[] Args) where T : MapTrigger
         {
             Dictionary<string, MapTrigger> DicMapTrigger = new Dictionary<string, MapTrigger>();
-            string[] ArrayFiles = Directory.GetFiles("Scripts", "*.dll");
+            string[] ArrayFiles = ReflectionHelper.GetPluginAssemblyFiles("Scripts", SearchOption.TopDirectoryOnly);
             for (int F = 0; F < ArrayFiles.Length; F++)
             {
                 System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
@@ -216,6 +216,7 @@ namespace ProjectEternity.Core.Scripts
         }
     }
 
+#if !WINDOWS_UAP
     public class MapScriptGUIHelper
     {
         public enum ScriptLinkTypes { None, Trigger, Event };
@@ -611,4 +612,5 @@ namespace ProjectEternity.Core.Scripts
             spriteBatch.Draw(sprPixel, LineSize, null, color, angle, Vector2.Zero, SpriteEffects.None, 0);
         }
     }
+#endif
 }

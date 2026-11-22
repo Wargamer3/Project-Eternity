@@ -1,0 +1,698 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\AI Profiles\Blank">
+      <Link>Content/Life Sim/AI Profiles/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Ancestries\Blank">
+      <Link>Content/Life Sim/Ancestries/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Armors\Blank">
+      <Link>Content/Life Sim/Armors/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Blind.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Blind.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Burning.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Burning.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Concealed.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Concealed.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Enfeebled.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Enfeebled.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Frightened.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Frightened.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Grabbed.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Grabbed.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Haste.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Haste.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Invisible.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Invisible.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Muzzled.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Muzzled.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Off-guard.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Off-guard.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Poison.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Poison.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Regeneration.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Regeneration.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Shield Aura.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Shield Aura.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Slowed.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Slowed.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Conditions\Stun.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Conditions/Stun.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Arcane Dart.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Arcane Dart.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Arcane Shield.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Arcane Shield.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Chain Lightning.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Chain Lightning.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Entangle.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Entangle.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Fear Gaze.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Fear Gaze.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Fireball.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Fireball.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Frost Nova.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Frost Nova.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Haste Field.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Haste Field.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Healing Spring.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Healing Spring.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Ice Shard.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Ice Shard.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Invisibility.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Invisibility.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Combat\Spells\Mend.png">
+      <Link>Content/Life Sim/Assets/Menu/Combat/Spells/Mend.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Armor\Chain Mail.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Armor/Chain Mail.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Armor\Fur Cloak.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Armor/Fur Cloak.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Armor\Wooden Shield.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Armor/Wooden Shield.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Backpack.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Backpack.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Coin Purse.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Coin Purse.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Copper.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Copper.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Gold.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Gold.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Health Potion.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Health Potion.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Key.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Key.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Items\Steak.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Items/Steak.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Weapons\Fist.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Weapons/Fist.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Weapons\Javelin.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Weapons/Javelin.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Weapons\Shortsword.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Weapons/Shortsword.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Menu\Inventory\Weapons\Sword.png">
+      <Link>Content/Life Sim/Assets/Menu/Inventory/Weapons/Sword.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Ceiling.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Ceiling.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Chest Closed 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Chest Closed 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Column 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Column 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Doorway 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Doorway 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Floor 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Floor 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Floor 3.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Floor 3.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Half Stair.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Half Stair.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Stairs 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Urn 1 Broken.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Urn 1 Broken.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Urn 1 Intact.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Urn 1 Intact.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Wall 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Wall 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Wall 2.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Wall 2.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungeon Wall Candle 1.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Wall Candle 1.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungon Corner Wall.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungon Corner Wall.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Dungeon HD\Dungon Floor 2.glb">
+      <Link>Content/Life Sim/Assets/Models/Dungeon HD/Dungon Floor 2.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Awning.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Awning.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Ceiling.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Ceiling.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Chimney.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Chimney.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Door.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Door.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Floor.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Floor.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Foundation 3.2.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Foundation 3.2.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Foundation 4.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Foundation 4.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Foundation Door.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Foundation Door.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Gable.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Gable.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Post.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Post.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Roof End.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Roof End.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Roof.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Roof.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Sign.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Sign.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Wall 3.2.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Wall 3.2.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Wall 4.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Wall 4.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Wall Door.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Wall Door.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Wall Window.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Wall Window.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\House Parts\Window.glb">
+      <Link>Content/Life Sim/Assets/Models/House Parts/Window.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Anvil.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Anvil.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Barrel.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Barrel.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Bench.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Bench.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Bollard.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Bollard.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Brazier.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Brazier.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Cart.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Cart.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Crate.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Crate.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Gangplank.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Gangplank.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Lantern Post.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Lantern Post.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Lantern.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Lantern.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Market Stall.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Market Stall.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Oven.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Oven.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Quay.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Quay.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Weapon Rack.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Weapon Rack.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Town\Well.glb">
+      <Link>Content/Life Sim/Assets/Models/Town/Well.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Arming Sword.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Arming Sword.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Arming Sword.grip.json">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Arming Sword.grip.json</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Baselard.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Baselard.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Battle Axe.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Battle Axe.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Boar Spear.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Boar Spear.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Felling Axe.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Felling Axe.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Heater Shield.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Heater Shield.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Heater Shield.grip.json">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Heater Shield.grip.json</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Kettle Helmet.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Kettle Helmet.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Leaf Spear.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Leaf Spear.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Longsword.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Longsword.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Mace.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Mace.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Maul.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Maul.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\War Hammer.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/War Hammer.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Wheel Sword.glb">
+      <Link>Content/Life Sim/Assets/Models/Weapons/Wheel Sword.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Beach Sand\coast_sand_01_diff_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Beach Sand/coast_sand_01_diff_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Beach Sand\coast_sand_01_disp_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Beach Sand/coast_sand_01_disp_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Beach Sand\coast_sand_01_nor_gl_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Beach Sand/coast_sand_01_nor_gl_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Beach Sand\coast_sand_01_rough_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Beach Sand/coast_sand_01_rough_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Caustics\caustics_atlas_noalpha.png">
+      <Link>Content/Life Sim/Assets/Textures/Caustics/caustics_atlas_noalpha.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Damp Beach Sand\damp_beach_sand_diff_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Damp Beach Sand/damp_beach_sand_diff_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Damp Beach Sand\damp_beach_sand_disp_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Damp Beach Sand/damp_beach_sand_disp_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Damp Beach Sand\damp_beach_sand_nor_gl_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Damp Beach Sand/damp_beach_sand_nor_gl_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Damp Beach Sand\damp_beach_sand_rough_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Damp Beach Sand/damp_beach_sand_rough_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Dirt\dirt_diff_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Dirt/dirt_diff_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Dirt\dirt_disp_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Dirt/dirt_disp_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Dirt\dirt_nor_gl_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Dirt/dirt_nor_gl_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Dirt\dirt_rough_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Dirt/dirt_rough_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Grass\grass_ground_diff_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Grass/grass_ground_diff_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Grass\grass_ground_disp_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Grass/grass_ground_disp_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Grass\grass_ground_nor_gl_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Grass/grass_ground_nor_gl_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Grass\grass_ground_rough_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Grass/grass_ground_rough_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Prepared\Color.png">
+      <Link>Content/Life Sim/Assets/Textures/Prepared/Color.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Prepared\Heights.bin">
+      <Link>Content/Life Sim/Assets/Textures/Prepared/Heights.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Prepared\Normal.png">
+      <Link>Content/Life Sim/Assets/Textures/Prepared/Normal.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Prepared\Surface.png">
+      <Link>Content/Life Sim/Assets/Textures/Prepared/Surface.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Sand\dense_sand_diff_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Sand/dense_sand_diff_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Sand\dense_sand_disp_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Sand/dense_sand_disp_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Sand\dense_sand_nor_gl_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Sand/dense_sand_nor_gl_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Sand\dense_sand_rough_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Sand/dense_sand_rough_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Small Rocks\gray_rocks_diff_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Small Rocks/gray_rocks_diff_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Small Rocks\gray_rocks_disp_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Small Rocks/gray_rocks_disp_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Small Rocks\gray_rocks_nor_gl_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Small Rocks/gray_rocks_nor_gl_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Small Rocks\gray_rocks_rough_4k.jpg">
+      <Link>Content/Life Sim/Assets/Textures/Small Rocks/gray_rocks_rough_4k.jpg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Textures\Water0236normal.jpeg">
+      <Link>Content/Life Sim/Assets/Textures/Water0236normal.jpeg</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Autotiles Presets\Blank">
+      <Link>Content/Life Sim/Autotiles Presets/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Behavior Sets\Blank">
+      <Link>Content/Life Sim/Behavior Sets/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Capabilities\Blank">
+      <Link>Content/Life Sim/Capabilities/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Character Backgrounds\Blank">
+      <Link>Content/Life Sim/Character Backgrounds/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Animation Sources\Interactions\Death Collapse One Handed.preview.json">
+      <Link>Content/Life Sim/Characters/Animation Sources/Interactions/Death Collapse One Handed.preview.json</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Animation Sources\Interactions\Death Collapse Two Handed.preview.json">
+      <Link>Content/Life Sim/Characters/Animation Sources/Interactions/Death Collapse Two Handed.preview.json</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Default.png">
+      <Link>Content/Life Sim/Characters/Default.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Map Sprites\Blank">
+      <Link>Content/Life Sim/Characters/Map Sprites/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Map Sprites\Cosmina.png">
+      <Link>Content/Life Sim/Characters/Map Sprites/Cosmina.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Map Sprites\Irina.png">
+      <Link>Content/Life Sim/Characters/Map Sprites/Irina.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Map Sprites\Katarina.png">
+      <Link>Content/Life Sim/Characters/Map Sprites/Katarina.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Forest Girl.glb">
+      <Link>Content/Life Sim/Characters/Models/Forest Girl.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Argama\A110_400_argama.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Argama/A110_400_argama.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Audhumla\A110_420_audhumla.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Audhumla/A110_420_audhumla.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Barzam\A110_525_barzam.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Barzam/A110_525_barzam.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Hambrabi\A110_560_hambrabi.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Hambrabi/A110_560_hambrabi.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Hizack\A110_500_hizack.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Hizack/A110_500_hizack.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Hyaku Shiki\A110_100_hyakushiki.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Hyaku Shiki/A110_100_hyakushiki.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\La Vie en Rose\A110_450_lavieenrose.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/La Vie en Rose/A110_450_lavieenrose.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Methuss\A110_120_methuss.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Methuss/A110_120_methuss.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Psycho Gundam\A110_580_psycog.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Psycho Gundam/A110_580_psycog.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Radish\A110_410_radish.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Radish/A110_410_radish.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Rick Dias\A110_135_rickdias_r.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Rick Dias/A110_135_rickdias_r.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Super Gundam\A110_020_spgundam.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Super Gundam/A110_020_spgundam.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Zaku I\A541_268_zakuwarrior_g_d.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Zaku I/A541_268_zakuwarrior_g_d.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Gundam\Zeta Gundam\A110_040_zgundam.png">
+      <Link>Content/Life Sim/Characters/Models/Gundam/Zeta Gundam/A110_040_zgundam.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Medabots\Metabee\Z080_000_metabee.png">
+      <Link>Content/Life Sim/Characters/Models/Medabots/Metabee/Z080_000_metabee.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Medabots\Rokusho\Z080_200_rokusho.png">
+      <Link>Content/Life Sim/Characters/Models/Medabots/Rokusho/Z080_200_rokusho.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Vampire Slayer.glb">
+      <Link>Content/Life Sim/Characters/Models/Vampire Slayer.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Vampire Slayer.physics.json">
+      <Link>Content/Life Sim/Characters/Models/Vampire Slayer.physics.json</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Virtual-On\BAL-RlooN\W041_010_bal_rlooon.png">
+      <Link>Content/Life Sim/Characters/Models/Virtual-On/BAL-RlooN/W041_010_bal_rlooon.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Virtual-On\Fei Yen kn\W041_040_fei_yen_kn.png">
+      <Link>Content/Life Sim/Characters/Models/Virtual-On/Fei Yen kn/W041_040_fei_yen_kn.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Virtual-On\Raiden\W041_020_raiden.png">
+      <Link>Content/Life Sim/Characters/Models/Virtual-On/Raiden/W041_020_raiden.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Virtual-On\Specineff\W041_030_specineff.png">
+      <Link>Content/Life Sim/Characters/Models/Virtual-On/Specineff/W041_030_specineff.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Virtual-On\Temjin 707\W041_000_temjin707.png">
+      <Link>Content/Life Sim/Characters/Models/Virtual-On/Temjin 707/W041_000_temjin707.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Portrait Sprites\Blank">
+      <Link>Content/Life Sim/Characters/Portrait Sprites/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Alchemy Workstation.glb">
+      <Link>Content/Life Sim/Characters/Props/Alchemy Workstation.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Building Workstation.glb">
+      <Link>Content/Life Sim/Characters/Props/Building Workstation.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Close Chest Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Close Chest Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Close Door Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Close Door Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Door Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Door Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Drink Bottle.glb">
+      <Link>Content/Life Sim/Characters/Props/Drink Bottle.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Force Door Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Force Door Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Herb Patch.glb">
+      <Link>Content/Life Sim/Characters/Props/Herb Patch.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Mining Rock.glb">
+      <Link>Content/Life Sim/Characters/Props/Mining Rock.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Open Chest Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Open Chest Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Pull Door Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Pull Door Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Reading Scroll.glb">
+      <Link>Content/Life Sim/Characters/Props/Reading Scroll.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Repair Workstation.glb">
+      <Link>Content/Life Sim/Characters/Props/Repair Workstation.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Smithing Workstation.glb">
+      <Link>Content/Life Sim/Characters/Props/Smithing Workstation.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Throwing Bottle.glb">
+      <Link>Content/Life Sim/Characters/Props/Throwing Bottle.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Unlock Door Reference.glb">
+      <Link>Content/Life Sim/Characters/Props/Unlock Door Reference.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\Woodcutting Tree.glb">
+      <Link>Content/Life Sim/Characters/Props/Woodcutting Tree.glb</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Bomberman\Balls.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Bomberman/Balls.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Bomberman\Body.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Bomberman/Body.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Medabots\Z080_000_metabee.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Medabots/Z080_000_metabee.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Medabots\Z080_200_rokusho.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Medabots/Z080_200_rokusho.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Virtual-On\W041_000_temjin707.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Virtual-On/W041_000_temjin707.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Virtual-On\W041_010_bal_rlooon.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Virtual-On/W041_010_bal_rlooon.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Virtual-On\W041_020_raiden.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Virtual-On/W041_020_raiden.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Virtual-On\W041_030_specineff.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Virtual-On/W041_030_specineff.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Unit Textures\Virtual-On\W041_040_fei_yen_kn.png">
+      <Link>Content/Life Sim/Characters/Unit Textures/Virtual-On/W041_040_fei_yen_kn.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Classes\Blank">
+      <Link>Content/Life Sim/Classes/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Conditions\Blank">
+      <Link>Content/Life Sim/Conditions/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Deities\Blank">
+      <Link>Content/Life Sim/Deities/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Deity Categories\Blank">
+      <Link>Content/Life Sim/Deity Categories/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Destroyable Tiles Presets\Blank">
+      <Link>Content/Life Sim/Destroyable Tiles Presets/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Domains\Blank">
+      <Link>Content/Life Sim/Domains/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Effect Chains\Blank">
+      <Link>Content/Life Sim/Effect Chains/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Heritages\Blank">
+      <Link>Content/Life Sim/Heritages/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Items\Blank">
+      <Link>Content/Life Sim/Items/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Languages\Blank">
+      <Link>Content/Life Sim/Languages/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Maps\Blank">
+      <Link>Content/Life Sim/Maps/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Proficiencies\Blank">
+      <Link>Content/Life Sim/Proficiencies/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Shields\Blank">
+      <Link>Content/Life Sim/Shields/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Skills\Blank">
+      <Link>Content/Life Sim/Skills/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Tilesets Presets\Blank">
+      <Link>Content/Life Sim/Tilesets Presets/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Traits\Blank">
+      <Link>Content/Life Sim/Traits/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Weapons\Blank">
+      <Link>Content/Life Sim/Weapons/Blank</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Weapons\Sword.pew">
+      <Link>Content/Life Sim/Weapons/Sword.pew</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\overview.png">
+      <Link>Content/Life Sim/Worlds/Test Map/overview.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\0_0.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/0_0.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\0_1.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/0_1.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\0_2.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/0_2.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\1_0.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/1_0.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\1_1.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/1_1.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\1_2.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/1_2.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\2_0.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/2_0.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\2_1.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/2_1.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Chunks\2_2.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Chunks/2_2.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\lots.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/lots.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\minimap.png">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/minimap.png</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\Structures\index.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/Structures/index.bin</Link>
+    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\Overworld\world.bin">
+      <Link>Content/Life Sim/Worlds/Test Map/Overworld/world.bin</Link>
+    </Content>
+  </ItemGroup>
+</Project>

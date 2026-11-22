@@ -2,10 +2,13 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+#if !WINDOWS_UAP
 using System.Windows.Forms;
+#endif
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Rendering;
 
@@ -202,7 +205,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public static string ResolvePath(string Relative)
         {
-            string Root = Path.GetFullPath("Content") + Path.DirectorySeparatorChar;
+            string Root = Path.GetFullPath(ContentPaths.GetReadPath("Content")) + Path.DirectorySeparatorChar;
             string Extension = Path.GetExtension(Relative);
 
             if (string.IsNullOrWhiteSpace(Relative) || Path.IsPathRooted(Relative) || (!string.Equals(Extension, ".glb", StringComparison.OrdinalIgnoreCase)
@@ -300,7 +303,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         private void ValidateCamera()
         {
-            if (!float.IsFinite(PerspectiveFieldOfView) || PerspectiveFieldOfView < 0 || PerspectiveFieldOfView >= MathHelper.Pi || !float.IsFinite(CameraDistance) || CameraDistance <= 1)
+            if (!FloatingPoint.IsFinite(PerspectiveFieldOfView) || PerspectiveFieldOfView < 0 || PerspectiveFieldOfView >= MathHelper.Pi || !FloatingPoint.IsFinite(CameraDistance) || CameraDistance <= 1)
             {
                 throw new InvalidDataException("Invalid scene perspective camera.");
             }
@@ -329,12 +332,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewSceneTimeline;
         }
 
+#if !WINDOWS_UAP
         public override void OnAnimationEditorLoad(AnimationClass ActiveAnimation)
         {
             Owner = ActiveAnimation;
             Content = ActiveAnimation.Content;
         }
+#endif
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
@@ -342,13 +348,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 Dialog.Title = "Select a scene inside Content";
                 Dialog.Filter = "Effect or glTF scene (*.pefx;*.glb)|*.pefx;*.glb";
-                Dialog.InitialDirectory = Path.GetFullPath("Content");
+                Dialog.InitialDirectory = Path.GetFullPath(ContentPaths.GetReadPath("Content"));
                 if (Dialog.ShowDialog() != DialogResult.OK)
                 {
                     return ListReturnValue;
                 }
 
-                string Relative = Path.GetRelativePath(Path.GetFullPath("Content"), Dialog.FileName);
+                string Relative = Path.GetRelativePath(Path.GetFullPath(ContentPaths.GetReadPath("Content")), Dialog.FileName);
                 SceneTimeline NewSceneTimeline = new SceneTimeline();
                 NewSceneTimeline.ScenePath = Relative;
                 NewSceneTimeline.Name = Path.GetFileNameWithoutExtension(Relative);
@@ -394,6 +400,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             return ListReturnValue;
         }
+#endif
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
         {
@@ -776,7 +783,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
             set
             {
-                if (!float.IsFinite(value) || value <= 0)
+                if (!FloatingPoint.IsFinite(value) || value <= 0)
                 {
                     throw new ArgumentOutOfRangeException(nameof(value));
                 }
@@ -813,7 +820,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
             set
             {
-                if (!double.IsFinite(value) || value <= 0)
+                if (!FloatingPoint.IsFinite(value) || value <= 0)
                 {
                     throw new ArgumentOutOfRangeException(nameof(value));
                 }
@@ -832,7 +839,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
             set
             {
-                if (!double.IsFinite(value) || value < 0)
+                if (!FloatingPoint.IsFinite(value) || value < 0)
                 {
                     throw new ArgumentOutOfRangeException(nameof(value));
                 }

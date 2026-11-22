@@ -1,0 +1,14 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{DDBFA2F3-E82A-4CB4-B758-DB6A5EE7691C}</ProjectGuid>
+    <AssemblyName>Project Eternity Constants</AssemblyName>
+    <RootNamespace>ProjectEternity.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\Core\Project Eternity Constants\**\*.cs" Exclude="..\..\..\Core\Project Eternity Constants\obj\**;..\..\..\Core\Project Eternity Constants\bin\**">
+      <Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -52,8 +53,9 @@ namespace ProjectEternity.Core.Rendering
                     throw new InvalidDataException("Particle count must be nonnegative.");
                 }
 
-                if (!float.IsFinite(Emitter.TravelDistance) || !float.IsFinite(Emitter.FadeInPercent) || !float.IsFinite(Emitter.FadeOutStartPercent) || !float.IsFinite(Emitter.StartOpacityPercent)
-                    || !float.IsFinite(Emitter.PeakOpacityPercent) || !float.IsFinite(Emitter.EndOpacityPercent))
+                if (!FloatingPoint.IsFinite(Emitter.TravelDistance) || !FloatingPoint.IsFinite(Emitter.FadeInPercent) || !FloatingPoint.IsFinite(Emitter.FadeOutStartPercent)
+                    || !FloatingPoint.IsFinite(Emitter.StartOpacityPercent)
+                    || !FloatingPoint.IsFinite(Emitter.PeakOpacityPercent) || !FloatingPoint.IsFinite(Emitter.EndOpacityPercent))
                 {
                     throw new InvalidDataException("Invalid emitter settings.");
                 }
@@ -189,7 +191,7 @@ namespace ProjectEternity.Core.Rendering
                 }
 
                 // Opacity can sit outside 0..1. Playback keeps the stored value.
-                if (!float.IsFinite(Material.Opacity) || !float.IsFinite(Material.SelfIllumination))
+                if (!FloatingPoint.IsFinite(Material.Opacity) || !FloatingPoint.IsFinite(Material.SelfIllumination))
                 {
                     throw new InvalidDataException("Invalid effect material opacity or illumination.");
                 }
@@ -356,7 +358,7 @@ namespace ProjectEternity.Core.Rendering
 
             for (int V = 0; V < Values.Length; V++)
             {
-                if (!float.IsFinite(Values[V]))
+                if (!FloatingPoint.IsFinite(Values[V]))
                 {
                     return false;
                 }

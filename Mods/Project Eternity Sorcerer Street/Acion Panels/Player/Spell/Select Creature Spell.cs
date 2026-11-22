@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     SorcererStreetAudio.PlaySpellMissed(Map);
                     ActionPanelCardSelectionPhase.AbandonCard(Map, SpellContext.CastingCard);
                     RemoveFromPanelList(this);
-                    Map.Camera3DOverride = null;
+                    RestoreCamera();
                     return;
                 }
 
@@ -92,7 +92,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayMenuCancel(Map);
                 RemoveFromPanelList(this);
-                Map.Camera3DOverride = null;
+                RestoreCamera();
             }
         }
 

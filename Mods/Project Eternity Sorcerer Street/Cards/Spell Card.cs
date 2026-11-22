@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : base(Path, SpellCardType)
         {
-            using FileStream FS = new FileStream("Content/Sorcerer Street/Spell Cards/" + Path + ".pec", FileMode.Open, FileAccess.Read);
+            using FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Spell Cards/" + Path + ".pec"), FileMode.Open, FileAccess.Read);
             using BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             Name = BR.ReadString();
             Description = BR.ReadString();

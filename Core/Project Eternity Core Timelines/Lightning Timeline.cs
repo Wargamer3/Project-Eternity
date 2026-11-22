@@ -1,6 +1,8 @@
 ﻿using System;
 using System.IO;
+#if !WINDOWS_UAP
 using System.Windows.Forms;
+#endif
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -85,6 +87,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewSpawnAnimatedBitmapEvent;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
@@ -120,6 +123,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             return ListReturnValue;
         }
+#endif
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
         {

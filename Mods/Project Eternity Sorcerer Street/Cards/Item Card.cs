@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             :base(Path, ItemCardType)
         {
-            FileStream FS = new FileStream("Content/Sorcerer Street/Item Cards/" + Path + ".pec", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Item Cards/" + Path + ".pec"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
 
             Name = BR.ReadString();
@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!string.IsNullOrWhiteSpace(SkillChainName) && DicRequirement != null)
             {
-                FileStream FSSkillChain = new FileStream("Content/Sorcerer Street/Skill Chains/" + SkillChainName + ".pesc", FileMode.Open, FileAccess.Read);
+                FileStream FSSkillChain = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Skill Chains/" + SkillChainName + ".pesc"), FileMode.Open, FileAccess.Read);
                 BinaryReader BRSkillChain = new BinaryReader(FSSkillChain, Encoding.UTF8);
                 BRSkillChain.BaseStream.Seek(0, SeekOrigin.Begin);
 

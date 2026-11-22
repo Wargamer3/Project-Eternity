@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics;
 using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
 using ProjectEternity.Core.Rendering;
 using System;
@@ -45,8 +46,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Validate()
         {
-            if (string.IsNullOrWhiteSpace(Animation) || !double.IsFinite(FramesPerSecond) || FramesPerSecond <= 0 || !double.IsFinite(SoundFrame) || SoundFrame < 0 || !double.IsFinite(HitFrame)
-                || HitFrame < -1 || !float.IsFinite(Scale) || Scale <= 0 || !Enum.IsDefined(typeof(TargetMotions), TargetMotion))
+            if (string.IsNullOrWhiteSpace(Animation) || !FloatingPoint.IsFinite(FramesPerSecond) || FramesPerSecond <= 0 || !FloatingPoint.IsFinite(SoundFrame) || SoundFrame < 0
+                || !FloatingPoint.IsFinite(HitFrame) || HitFrame < -1 || !FloatingPoint.IsFinite(Scale) || Scale <= 0 || !Enum.IsDefined(typeof(TargetMotions), TargetMotion))
             {
                 throw new InvalidDataException("Invalid spell presentation timing, scale or animation.");
             }
@@ -90,7 +91,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 throw new InvalidDataException("Spell presentation assets must be relative to Content.");
             }
 
-            string ContentRoot = Path.GetFullPath("Content") + Path.DirectorySeparatorChar;
+            string ContentRoot = Path.GetFullPath(ProjectEternity.Core.ContentPaths.GetReadPath("Content")) + Path.DirectorySeparatorChar;
             string FullPath = Path.GetFullPath(Path.Combine(ContentRoot, RelativePath));
             if (!FullPath.StartsWith(ContentRoot, StringComparison.OrdinalIgnoreCase))
             {
@@ -231,11 +232,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public SpellPresentationSequence(double Duration, double SoundTime)
         {
-            if (!double.IsFinite(Duration) || Duration <= 0)
+            if (!FloatingPoint.IsFinite(Duration) || Duration <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(Duration));
             }
-            if (!double.IsFinite(SoundTime) || SoundTime < 0 || SoundTime > Duration)
+            if (!FloatingPoint.IsFinite(SoundTime) || SoundTime < 0 || SoundTime > Duration)
             {
                 throw new ArgumentOutOfRangeException(nameof(SoundTime));
             }
@@ -245,7 +246,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Update(double ElapsedSeconds, bool AnnouncementPlaying)
         {
-            if (!double.IsFinite(ElapsedSeconds) || ElapsedSeconds < 0)
+            if (!FloatingPoint.IsFinite(ElapsedSeconds) || ElapsedSeconds < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(ElapsedSeconds));
             }

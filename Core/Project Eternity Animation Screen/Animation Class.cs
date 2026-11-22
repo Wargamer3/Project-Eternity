@@ -745,7 +745,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public void LoadFromFile()
         {
-            FileStream FS = new FileStream("Content/Animations/" + AnimationPath + ".pea", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ContentPaths.GetReadPath("Content/Animations/" + AnimationPath + ".pea"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS);
 
             LoopStart = BR.ReadInt32();
@@ -775,14 +775,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Dictionary<string, Timeline> DicTimelineByType = new Dictionary<string, Timeline>();
 
-            string[] ArrayFiles = Directory.GetFiles("Timelines", "*.dll");
-            for (int F = 0; F < ArrayFiles.Length; F++)
+            foreach (Assembly ActiveAssembly in ReflectionHelper.GetPluginAssemblies("Timelines", SearchOption.TopDirectoryOnly))
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
-                if (ActiveAssembly == null)
-                {
-                    continue;
-                }
                 List<Timeline> ListTimeline = ReflectionHelper.GetObjectsFromTypes<Timeline>(TypeOfTimeline, ActiveAssembly.GetTypes(), Args);
 
                 foreach (Timeline Instance in ListTimeline)
@@ -798,14 +792,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Dictionary<string, Timeline> DicTimelineByType = new Dictionary<string, Timeline>();
 
-            string[] ArrayFiles = Directory.GetFiles("Timelines/" + RootPath, "*.dll");
-            for (int F = 0; F < ArrayFiles.Length; F++)
+            foreach (Assembly ActiveAssembly in ReflectionHelper.GetPluginAssemblies("Timelines/" + RootPath, SearchOption.TopDirectoryOnly))
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
-                if (ActiveAssembly == null)
-                {
-                    continue;
-                }
                 List<Timeline> ListTimeline = ReflectionHelper.GetObjectsFromBaseTypes<Timeline>(typeof(Timeline), ActiveAssembly.GetTypes(), Args);
 
                 foreach (Timeline Instance in ListTimeline)
@@ -821,14 +809,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             Dictionary<string, Timeline> DicTimelineByType = new Dictionary<string, Timeline>();
 
-            string[] ArrayFiles = Directory.GetFiles("Timelines", "*.dll", SearchOption.AllDirectories);
-            for (int F = 0; F < ArrayFiles.Length; F++)
+            foreach (Assembly ActiveAssembly in ReflectionHelper.GetPluginAssemblies("Timelines", SearchOption.AllDirectories))
             {
-                Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
-                if (ActiveAssembly == null)
-                {
-                    continue;
-                }
                 List<Timeline> ListTimeline = ReflectionHelper.GetObjectsFromBaseTypes<Timeline>(typeof(Timeline), ActiveAssembly.GetTypes());
 
                 foreach (Timeline Instance in ListTimeline)

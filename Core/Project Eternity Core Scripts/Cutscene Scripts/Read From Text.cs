@@ -2,7 +2,9 @@
 using System.IO;
 using System.Globalization;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.Collections.Generic;
 using ProjectEternity.Core.Graphics;
 
@@ -195,8 +197,10 @@ namespace ProjectEternity.Core.Scripts
             #region Properties
 
 
-            [Editor(typeof(Selectors.TextScriptSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Script behavior"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.TextScriptSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Script behavior"),
             DescriptionAttribute("Text to use."),
             DefaultValueAttribute("")]
             public string Text

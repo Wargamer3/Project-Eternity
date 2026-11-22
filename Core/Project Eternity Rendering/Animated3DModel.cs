@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.IO;
 using ProjectEternity.Core.Graphics;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Content;
@@ -14,6 +15,15 @@ namespace ProjectEternity.Core.Rendering
 {
     public partial class Animated3DModel : IDisposable
     {
+        [StructLayout(LayoutKind.Explicit)]
+        private struct TriangleDepthBits
+        {
+            [FieldOffset(0)]
+            public float Value;
+            [FieldOffset(0)]
+            public int Bits;
+        }
+
         private sealed class LoadedImageTexture
         {
             public readonly Texture2D Texture;
@@ -76,6 +86,7 @@ namespace ProjectEternity.Core.Rendering
 
         private Texture2D WhiteTexture;
         private readonly List<AnimatedPart> ListTranslucentPart;
+        private readonly List<TranslucentClusterDepth> ListTranslucentClusterDepth;
         private readonly List<AnimatedPart> ListAdditivePart;
         // Colors are premultiplied, so source * One equals straight-alpha source * SourceAlpha.
         // Created per model: a custom blend state binds to the first device that uses it.
@@ -183,7 +194,7 @@ namespace ProjectEternity.Core.Rendering
             public float ViewDepth;
             // Back-to-front triangle order for translucent parts, rebuilt each frame from the view.
             public int[] TriangleOrder;
-            public float[] TriangleDepth;
+            public long[] ArrayTriangleSortKey;
             public int[] SortedIndices;
             // Uniform texture lists use the UV timer; effect lists can carry baked scene-frame selections.
             public Texture2D[] TextureFrames;
@@ -263,6 +274,7 @@ namespace ProjectEternity.Core.Rendering
             ListMaterialColorTrack = new List<MaterialColorTrack>();
             RawOpacityTracks = new Dictionary<int, RawOpacityTrack>();
             ListTranslucentPart = new List<AnimatedPart>();
+            ListTranslucentClusterDepth = new List<TranslucentClusterDepth>();
             ListAdditivePart = new List<AnimatedPart>();
             ShadowTextureIndices = new HashSet<int>();
             ShadowDepthStencilStates = new Dictionary<int, DepthStencilState>();
@@ -774,7 +786,7 @@ namespace ProjectEternity.Core.Rendering
                 Center = MinimumPosition * 0.5f + MaximumPosition * 0.5f;
                 float Radius = Vector3.Distance(Center, MaximumPosition);
 
-                if (!float.IsFinite(Radius))
+                if (!FloatingPoint.IsFinite(Radius))
                 {
                     throw new InvalidDataException("The model bounds exceed the preview's supported range.");
                 }
@@ -838,7 +850,7 @@ namespace ProjectEternity.Core.Rendering
             }
 
             if (Scene["totalFrames"] is not System.Text.Json.Nodes.JsonValue FrameValue || !FrameValue.TryGetValue<int>(out int Frames) || Frames < 1
-                || Scene["framesPerSecond"] is not System.Text.Json.Nodes.JsonValue RateValue || !RateValue.TryGetValue<float>(out float Rate) || !float.IsFinite(Rate) || Rate <= 0)
+                || Scene["framesPerSecond"] is not System.Text.Json.Nodes.JsonValue RateValue || !RateValue.TryGetValue<float>(out float Rate) || !FloatingPoint.IsFinite(Rate) || Rate <= 0)
             {
                 throw new InvalidDataException("effect particle metadata requires a valid frame count and rate.");
             }
@@ -1077,7 +1089,7 @@ namespace ProjectEternity.Core.Rendering
 
         public void SetAnimationSeconds(double Seconds, bool IncludeTextureClock = false)
         {
-            if (!double.IsFinite(Seconds) || Seconds < 0)
+            if (!FloatingPoint.IsFinite(Seconds) || Seconds < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(Seconds));
             }
@@ -1270,7 +1282,8 @@ namespace ProjectEternity.Core.Rendering
                 }
 
                 System.Numerics.Vector4 Value = Track.Sampler.GetPoint((float)AnimationTime);
-                if (!float.IsFinite(Value.X) || !float.IsFinite(Value.Y) || !float.IsFinite(Value.Z) || !float.IsFinite(Value.W) || Value.X < 0 || Value.X > 1 || Value.Y < 0 || Value.Y > 1
+                if (!FloatingPoint.IsFinite(Value.X) || !FloatingPoint.IsFinite(Value.Y) || !FloatingPoint.IsFinite(Value.Z) || !FloatingPoint.IsFinite(Value.W) || Value.X < 0 || Value.X > 1
+                    || Value.Y < 0 || Value.Y > 1
                     || Value.Z < 0 || Value.Z > 1 || Value.W < 0 || Value.W > 1)
                 {
                     throw new InvalidDataException($"Material {Track.MaterialIndex} at {AnimationTime:R}s has invalid animated color/opacity {Value}.");
@@ -1566,7 +1579,7 @@ namespace ProjectEternity.Core.Rendering
                 for (int V = 0; V < Part.Vertices.Length; V++)
                 {
                     System.Numerics.Vector3 Position = Part.Decoder.GetPosition(Part.Indices[V], Transform);
-                    if (!float.IsFinite(Position.X) || !float.IsFinite(Position.Y) || !float.IsFinite(Position.Z))
+                    if (!FloatingPoint.IsFinite(Position.X) || !FloatingPoint.IsFinite(Position.Y) || !FloatingPoint.IsFinite(Position.Z))
                     {
                         throw new InvalidDataException("An animated vertex has a non-finite position.");
                     }
@@ -1807,7 +1820,7 @@ namespace ProjectEternity.Core.Rendering
         {
             System.Numerics.Vector3 VertexPosition = Decoder.GetPosition(VertexIndex, Transform);
 
-            if (!float.IsFinite(VertexPosition.X) || !float.IsFinite(VertexPosition.Y) || !float.IsFinite(VertexPosition.Z))
+            if (!FloatingPoint.IsFinite(VertexPosition.X) || !FloatingPoint.IsFinite(VertexPosition.Y) || !FloatingPoint.IsFinite(VertexPosition.Z))
             {
                 throw new InvalidDataException("A vertex has a non-finite position.");
             }
@@ -1850,7 +1863,7 @@ namespace ProjectEternity.Core.Rendering
                     System.Numerics.Vector3 Normal = Part.Decoder.GetNormal(Part.Indices[V], Transform);
 
                     Vector3 WorldNormal;
-                    if (float.IsFinite(Normal.X) && float.IsFinite(Normal.Y) && float.IsFinite(Normal.Z))
+                    if (FloatingPoint.IsFinite(Normal.X) && FloatingPoint.IsFinite(Normal.Y) && FloatingPoint.IsFinite(Normal.Z))
                     {
                         WorldNormal = new Vector3(Normal.X, Normal.Y, Normal.Z);
                     }
@@ -1901,7 +1914,7 @@ namespace ProjectEternity.Core.Rendering
         private float GetMaterialFloat(Material GltfMaterial, string Name, float Fallback)
         {
             if (Metadata.Material(GltfMaterial) is not System.Text.Json.Nodes.JsonObject MaterialData || MaterialData[Name] is not System.Text.Json.Nodes.JsonValue Value
-                || !Value.TryGetValue(out float Result) || !float.IsFinite(Result))
+                || !Value.TryGetValue(out float Result) || !FloatingPoint.IsFinite(Result))
             {
                 return Fallback;
             }
@@ -1995,15 +2008,19 @@ namespace ProjectEternity.Core.Rendering
             }
 
 
-            Dictionary<int, TranslucentClusterDepth> DicClusterDepth = new Dictionary<int, TranslucentClusterDepth>();
+            while (ListTranslucentClusterDepth.Count < ListParts.Count)
+            {
+                ListTranslucentClusterDepth.Add(new TranslucentClusterDepth());
+            }
+            foreach (TranslucentClusterDepth ClusterDepth in ListTranslucentClusterDepth)
+            {
+                ClusterDepth.CentroidSum = Vector3.Zero;
+                ClusterDepth.PartCount = 0;
+            }
             for (int P = 0; P < ListParts.Count; P++)
             {
                 int Root = Find(P);
-                if (!DicClusterDepth.TryGetValue(Root, out TranslucentClusterDepth ClusterDepth))
-                {
-                    ClusterDepth = new TranslucentClusterDepth();
-                    DicClusterDepth.Add(Root, ClusterDepth);
-                }
+                TranslucentClusterDepth ClusterDepth = ListTranslucentClusterDepth[Root];
 
                 ClusterDepth.CentroidSum += ListParts[P].Centroid;
                 ClusterDepth.PartCount++;
@@ -2011,7 +2028,7 @@ namespace ProjectEternity.Core.Rendering
 
             for (int P = 0; P < ListParts.Count; P++)
             {
-                TranslucentClusterDepth ClusterDepth = DicClusterDepth[ListParts[P].Cluster = Find(P)];
+                TranslucentClusterDepth ClusterDepth = ListTranslucentClusterDepth[ListParts[P].Cluster = Find(P)];
                 ListParts[P].ViewDepth = Vector3.Transform(ClusterDepth.CentroidSum / ClusterDepth.PartCount, View).Z;
             }
 
@@ -2054,7 +2071,7 @@ namespace ProjectEternity.Core.Rendering
         // Draws into the bound target without clearing it. Life Sim weather reads that color and depth afterward.
         public void Draw(GraphicsDevice GraphicsDevice, GameTime GameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity = 1)
         {
-            if (!float.IsFinite(Opacity) || Opacity < 0 || Opacity > 1)
+            if (!FloatingPoint.IsFinite(Opacity) || Opacity < 0 || Opacity > 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(Opacity));
             }
@@ -2114,6 +2131,11 @@ namespace ProjectEternity.Core.Rendering
             try
             {
                 Matrix ModelView = World * View;
+                if (UsesGpuMesh)
+                {
+                    GpuWorldViewProjection = ModelView * Projection;
+                    UpdateGpuLighting();
+                }
                 if (BillboardNodes.Count > 0 || EffectPlayback != null && EffectPlayback.HasBillboards)
                 {
                     ApplyAnimationFrame(ModelView);
@@ -2415,7 +2437,7 @@ namespace ProjectEternity.Core.Rendering
             if (Binding.TriangleOrder == null)
             {
                 Binding.TriangleOrder = new int[TriangleCount];
-                Binding.TriangleDepth = new float[TriangleCount];
+                Binding.ArrayTriangleSortKey = new long[TriangleCount];
                 Binding.SortedIndices = new int[TriangleCount * 3];
             }
 
@@ -2425,22 +2447,20 @@ namespace ProjectEternity.Core.Rendering
                 int First = T * 3;
                 Vector3 Center = ArrayVertices[First].Position + ArrayVertices[First + 1].Position + ArrayVertices[First + 2].Position;
                 Binding.TriangleOrder[T] = T;
-                Binding.TriangleDepth[T] = Center.X * View.M13 + Center.Y * View.M23 + Center.Z * View.M33;
+                float Depth = Center.X * View.M13 + Center.Y * View.M23 + Center.Z * View.M33;
+                TriangleDepthBits DepthBits = new TriangleDepthBits();
+                DepthBits.Value = Depth;
+                int OrderedDepth = DepthBits.Bits;
+                if (OrderedDepth < 0)
+                {
+                    OrderedDepth = int.MinValue - OrderedDepth;
+                }
+                // The low bits retain file order when two triangles have the same depth.
+                Binding.ArrayTriangleSortKey[T] = (Convert.ToInt64(OrderedDepth) << 32) + T;
             }
 
             // View space looks down -Z, so the most negative depth is the farthest triangle.
-            Array.Sort(Binding.TriangleOrder, (A, B) =>
-            {
-                int Order = Binding.TriangleDepth[A].CompareTo(Binding.TriangleDepth[B]);
-                if (Order != 0)
-                {
-                    return Order;
-                }
-                else
-                {
-                    return A.CompareTo(B);
-                }
-            });
+            Array.Sort(Binding.ArrayTriangleSortKey, Binding.TriangleOrder);
             for (int T = 0; T < TriangleCount; T++)
             {
                 int First = Binding.TriangleOrder[T] * 3;

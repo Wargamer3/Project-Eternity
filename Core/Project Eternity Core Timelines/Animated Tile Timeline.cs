@@ -1,6 +1,8 @@
 ﻿using System;
 using System.IO;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -177,6 +179,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewSpawnAnimatedBitmapEvent;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
@@ -197,6 +200,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             return ListReturnValue;
         }
+#endif
 
         public override void UpdateAnimationObject(int KeyFrame)
         {
@@ -320,6 +324,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
 
+#if !WINDOWS_UAP
         [Editor(typeof(AnimatedBitmapSelector), typeof(UITypeEditor)),
         CategoryAttribute("Spawner Attributes"),
         DescriptionAttribute(".")]
@@ -337,6 +342,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 Origin = new Point(Width / 2, Height / 2);
             }
         }
+#endif
 
         [CategoryAttribute("Animated Bitmap Attributes"),
         DescriptionAttribute(".")]

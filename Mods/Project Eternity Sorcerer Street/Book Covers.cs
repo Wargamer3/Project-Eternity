@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static Cover[] LoadCovers()
         {
             string CatalogPath = Path.Combine("Content", "Sorcerer Street", "Book Covers.json");
-            Cover[] ArrayDefinition = System.Text.Json.JsonSerializer.Deserialize<Cover[]>(File.ReadAllText(CatalogPath));
+            Cover[] ArrayDefinition = System.Text.Json.JsonSerializer.Deserialize<Cover[]>(File.ReadAllText(ProjectEternity.Core.ContentPaths.GetReadPath(CatalogPath)));
             if (ArrayDefinition == null || ArrayDefinition.Length == 0)
             {
                 throw new InvalidDataException("The book cover catalog is empty.");
@@ -121,8 +121,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Dictionary<string, Texture2D> DicTextureByHash = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
                     for (int S = 0; S < 11; S++)
                     {
-                        byte[] ArrayImageByte = File.ReadAllBytes(Path.Combine(ContentRoot, Cover.SurfacePath(S)));
-                        string Hash = Convert.ToHexString(SHA256.HashData(ArrayImageByte));
+                        byte[] ArrayImageByte = File.ReadAllBytes(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(ContentRoot, Cover.SurfacePath(S))));
+                        string Hash;
+                        using (SHA256 Digest = SHA256.Create())
+                        {
+                            Hash = BitConverter.ToString(Digest.ComputeHash(ArrayImageByte)).Replace("-", string.Empty);
+                        }
                         if (!DicTextureByHash.TryGetValue(Hash, out Texture2D Texture))
                         {
                             using MemoryStream Stream = new MemoryStream(ArrayImageByte, false);

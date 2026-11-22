@@ -1,7 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.AI;
@@ -232,8 +234,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
-        [Editor(typeof(Selectors.AISelector), typeof(UITypeEditor)),
-        CategoryAttribute("Zone properties"),
+#if !WINDOWS_UAP
+        [Editor(typeof(Selectors.AISelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute("Zone properties"),
         DescriptionAttribute("The AI path"),
         DefaultValueAttribute(0)]
         public string AIPath

@@ -2,7 +2,6 @@
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
-using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Content.Builder;
 
 namespace XNA_Content_Builder
@@ -10,16 +9,12 @@ namespace XNA_Content_Builder
     class Program
     {
         protected static ContentBuilder Builder;
-        protected static ContentManager ContentExternal;
 
         static void Main(string[] args)
         {
             try
             {
-                ServiceContainer Services = new ServiceContainer();
-
                 Builder = new ContentBuilder();
-                ContentExternal = new ContentManager(Services, "../Content/");
 
                 string[] ArrayFoldersToConvert = File.ReadAllLines("XNA Folders to convert.txt");
                 string[] Files;
@@ -54,32 +49,6 @@ namespace XNA_Content_Builder
                 Console.WriteLine(ex.Message);
                 Console.Read();
             }
-        }
-    }
-    public class ServiceContainer : IServiceProvider
-    {
-        Dictionary<Type, object> services = new Dictionary<Type, object>();
-
-
-        /// <summary>
-        /// Adds a new service to the collection.
-        /// </summary>
-        public void AddService<T>(T service)
-        {
-            services.Add(typeof(T), service);
-        }
-
-
-        /// <summary>
-        /// Looks up the specified service.
-        /// </summary>
-        public object GetService(Type serviceType)
-        {
-            object service;
-
-            services.TryGetValue(serviceType, out service);
-
-            return service;
         }
     }
 }

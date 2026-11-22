@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static SorcererStreetTilesetPreset FromFile(string FilePath, int TilesetIndex = 0)
         {
-            FileStream FS = new FileStream("Content/Sorcerer Street/Tilesets presets/" + FilePath + ".pet", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Tilesets presets/" + FilePath + ".pet"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.Unicode);
             BR.BaseStream.Seek(0, SeekOrigin.Begin);
 

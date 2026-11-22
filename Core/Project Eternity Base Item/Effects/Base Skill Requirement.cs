@@ -1,4 +1,6 @@
-﻿using Roslyn;
+﻿#if !WINDOWS_UAP
+using Roslyn;
+#endif
 using System;
 using System.IO;
 using System.Reflection;
@@ -77,7 +79,7 @@ namespace ProjectEternity.Core.Item
         public static Dictionary<string, BaseSkillRequirement> LoadAllRequirements()
         {
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
-            Dictionary<string, BaseSkillRequirement> DicRequirement = LoadFromAssemblyFiles(Directory.GetFiles("Effects", "*.dll", SearchOption.AllDirectories), SeenAssemblies, typeof(BaseSkillRequirement));
+            Dictionary<string, BaseSkillRequirement> DicRequirement = LoadFromAssemblyFiles(ReflectionHelper.GetPluginAssemblyFiles("Effects", SearchOption.AllDirectories), SeenAssemblies, typeof(BaseSkillRequirement));
 
             ReflectionHelper.ForEachUnseenAssembly(SeenAssemblies, delegate (Assembly ActiveAssembly)
             {
@@ -87,6 +89,7 @@ namespace ProjectEternity.Core.Item
                 }
             });
 
+#if !WINDOWS_UAP
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects", "*.csx", SearchOption.AllDirectories);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
@@ -101,6 +104,7 @@ namespace ProjectEternity.Core.Item
                 }
             }
 
+#endif
             return DicRequirement;
         }
 

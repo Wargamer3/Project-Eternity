@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.Collections.Generic;
 using FMOD;
 
@@ -54,8 +56,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             #region Properties
 
-            [Editor(typeof(SFXSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Spawner Attributes"),
+#if !WINDOWS_UAP
+            [Editor(typeof(SFXSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Spawner Attributes"),
             DescriptionAttribute(".")]
             public SFX SFX
             {

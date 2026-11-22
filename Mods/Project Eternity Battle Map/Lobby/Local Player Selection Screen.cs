@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using FMOD;
 using Microsoft.Xna.Framework;
@@ -166,7 +166,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         {
             BattleMapPlayer NewPlayer = new BattleMapPlayer(PlayerManager.OnlinePlayerID, "Player " + (PlayerManager.ListLocalPlayer.Count + 1), OnlinePlayerBase.PlayerTypes.Player, false, 0, true, Color.Blue);
             
-            if (!File.Exists("User data/Profiles/" + NewPlayer.SaveFileFolder + NewPlayer.Name + ".bin"))
+            if (!File.Exists(ProjectEternity.Core.ContentPaths.GetUserPath("User data/Profiles/" + NewPlayer.SaveFileFolder + NewPlayer.Name + ".bin")))
             {
                 NewPlayer.InitFirstTimeInventory();
                 NewPlayer.SaveLocally();

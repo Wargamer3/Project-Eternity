@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Reflection;
@@ -457,30 +457,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 #region Fonts
 
-                fntPhaseNumber = Content.Load<SpriteFont>("Deathmatch/Battle Menu/Phase/Number");
-                fntPhaseNumber.Spacing = -5;
-                fntUnitAttack = Content.Load<SpriteFont>("Fonts/Arial16");
                 fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
                 fntArial10 = Content.Load<SpriteFont>("Fonts/Arial10");
                 fntArial9 = Content.Load<SpriteFont>("Fonts/Arial9");
                 fntArial8 = Content.Load<SpriteFont>("Fonts/Arial8");
-                fntNumbers = Content.Load<SpriteFont>("Fonts/VFfont");
-                fntBattleMenuText = Content.Load<SpriteFont>("Fonts/Battle Menu Text");
-                fntAccuracyNormal = Content.Load<SpriteFont>("Fonts/Accuracy Normal");
-                fntAccuracySmall = Content.Load<SpriteFont>("Fonts/Accuracy Small");
                 fntNonDemoDamage = Content.Load<SpriteFont>("Fonts/Battle Damage");
                 fntNonDemoDamage.Spacing = -5;
-                fntBattleNumberSmall = Content.Load<SpriteFont>("Fonts/Battle Numbers Small");
-                fntBattleNumberSmall.Spacing = -3;
 
                 #endregion
 
-                StatusMenu = new StatusMenuScreen(this);
-                if (Params != null)
-                {
-                    AttackPicker = new AttacksMenu(Params.ActiveParser);
-                    AttackPicker.Load();
-                }
                 fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Finlander Font");
 
                 fxGrayscale = Content.Load<Effect>("Shaders/Grayscale");
@@ -490,31 +475,51 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 sprCursorPath = Content.Load<Texture2D>("Editors/Cursor Path");
                 sprUnitHover = Content.Load<Texture2D>("Deathmatch/Units/Unit Hover");
 
-                sprPhaseBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Background");
-                sprPhasePlayer = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Player");
-                sprPhaseEnemy = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Enemy");
-                sprPhaseTurn = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Turn");
-
-                sprCursorTerrainSelection = Content.Load<Texture2D>("Deathmatch/Battle Menu/Cursor/Terrain Selection");
-
-                #region Bars
-
-                sprBarSmallBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Small Bar");
-                sprBarSmallEN = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Small Energy");
-                sprBarSmallHP = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Small Health");
-                sprBarLargeBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Large Bar");
-                sprBarLargeEN = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Large Energy");
-                sprBarLargeHP = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Large Health");
-                sprBarExtraLargeBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Extra Long Bar");
-                sprBarExtraLargeEN = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Extra Long Energy");
-                sprBarExtraLargeHP = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Extra Long Health");
-
-                #endregion
+                LoadMapInterface();
             }
 
             LoadMapScripts();
             LoadCutsceneScripts();
             LoadInteractiveProps();
+        }
+
+        protected virtual void LoadMapInterface()
+        {
+            fntPhaseNumber = Content.Load<SpriteFont>("Deathmatch/Battle Menu/Phase/Number");
+            fntPhaseNumber.Spacing = -5;
+            fntUnitAttack = Content.Load<SpriteFont>("Fonts/Arial16");
+            fntNumbers = Content.Load<SpriteFont>("Fonts/VFfont");
+            fntBattleMenuText = Content.Load<SpriteFont>("Fonts/Battle Menu Text");
+            fntAccuracyNormal = Content.Load<SpriteFont>("Fonts/Accuracy Normal");
+            fntAccuracySmall = Content.Load<SpriteFont>("Fonts/Accuracy Small");
+            fntBattleNumberSmall = Content.Load<SpriteFont>("Fonts/Battle Numbers Small");
+            fntBattleNumberSmall.Spacing = -3;
+            StatusMenu = new StatusMenuScreen(this);
+            if (Params != null)
+            {
+                AttackPicker = new AttacksMenu(Params.ActiveParser);
+                AttackPicker.Load();
+            }
+            sprPhaseBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Background");
+            sprPhasePlayer = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Player");
+            sprPhaseEnemy = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Enemy");
+            sprPhaseTurn = Content.Load<Texture2D>("Deathmatch/Battle Menu/Phase/Turn");
+
+            sprCursorTerrainSelection = Content.Load<Texture2D>("Deathmatch/Battle Menu/Cursor/Terrain Selection");
+
+            #region Bars
+
+            sprBarSmallBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Small Bar");
+            sprBarSmallEN = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Small Energy");
+            sprBarSmallHP = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Small Health");
+            sprBarLargeBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Large Bar");
+            sprBarLargeEN = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Large Energy");
+            sprBarLargeHP = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Large Health");
+            sprBarExtraLargeBackground = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Extra Long Bar");
+            sprBarExtraLargeEN = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Extra Long Energy");
+            sprBarExtraLargeHP = Content.Load<Texture2D>("Deathmatch/Battle Menu/Bars/Extra Long Health");
+
+            #endregion
         }
 
         protected void LoadMapScripts()
@@ -787,7 +792,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             bool InstanceIsBaseObject;
             Type ObjectType;
 
-            Files = Directory.GetFiles("Mods", "*.dll");
+            Files = ReflectionHelper.GetPluginAssemblyFiles("Mods", SearchOption.TopDirectoryOnly);
             for (int F = 0; F < Files.Length; F++)
             {
                 Assembly ass = ReflectionHelper.LoadPluginAssembly(Files[F]);

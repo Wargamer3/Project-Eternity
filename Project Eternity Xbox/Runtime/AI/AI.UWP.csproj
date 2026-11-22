@@ -1,0 +1,17 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{29D1F7F1-3CA0-4F8B-8575-79667C86DE2C}</ProjectGuid>
+    <AssemblyName>Project Eternity AI</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.AI</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Core\Project Eternity AI\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Cutscene\Cutscene.UWP.csproj"><Name>Cutscene.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)AI.cs;$(RuntimeSource)Core AI.cs;$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\%(Filename)%(Extension)</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

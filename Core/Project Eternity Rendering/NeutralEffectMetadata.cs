@@ -43,7 +43,7 @@ namespace ProjectEternity.Core.Rendering
             {
                 foreach (string Name in new[] { "opacity", "selfIllumination" })
                 {
-                    if (Data[Name] != null && (Data[Name] is not JsonValue Value || !Value.TryGetValue<float>(out float Scalar) || !float.IsFinite(Scalar)))
+                    if (Data[Name] != null && (Data[Name] is not JsonValue Value || !Value.TryGetValue<float>(out float Scalar) || !FloatingPoint.IsFinite(Scalar)))
                     {
                         throw new InvalidDataException("Malformed rendering material " + Name + ".");
                     }
@@ -93,7 +93,7 @@ namespace ProjectEternity.Core.Rendering
             if (Neutral != null)
             {
                 if (Neutral is not JsonObject Data || Data["textures"] is not JsonArray || Data["framesPerSecond"] is not JsonValue Rate || !Rate.TryGetValue<float>(out float Fps)
-                    || !float.IsFinite(Fps) || Fps < 0)
+                    || !FloatingPoint.IsFinite(Fps) || Fps < 0)
                 {
                     throw new InvalidDataException("Malformed rendering.textureSequence metadata.");
                 }

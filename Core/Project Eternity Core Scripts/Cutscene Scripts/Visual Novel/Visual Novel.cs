@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using ProjectEternity.GameScreens.VisualNovelScreen;
 
 namespace ProjectEternity.Core.Scripts
@@ -37,8 +39,10 @@ namespace ProjectEternity.Core.Scripts
 
             #region Properties
 
-            [Editor(typeof(Selectors.VisualNovelSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Visual Novel"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.VisualNovelSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Visual Novel"),
             DescriptionAttribute("The name of the Visual Novel.")]
             public string VisualNovelName
             {

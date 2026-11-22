@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -237,21 +237,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DrawOutro(CustomSpriteBatch g)
         {
-            float StartScale = 1;
-            float EndScale = 0.52f;
-            float RealRotationTimer = RotationTimer % MathHelper.TwoPi;
-            float StartX = Constants.Width / 4;
-            float FinalX = ActivePlayer.ListCardInHand.Count * 80;
-            float StartY = Constants.Height / 10;
-            float FinalY = Constants.Height - 150;
-            float DistanceX = FinalX - StartX;
-            float DistanceY = FinalY - StartY;
-            float X = StartX + (RotationTimer / AnimationTime) * DistanceX;
-            float Y = StartY + (RotationTimer / AnimationTime) * DistanceY;
-            float ComputedScale = StartScale + (EndScale - StartScale) * (RotationTimer / AnimationTime);
+            int CardIndex = ActivePlayer.ListCardInHand.IndexOf(DrawnCard);
+            if (CardIndex < 0)
+            {
+                return;
+            }
+
+            float Progress = MathHelper.Clamp(RotationTimer / AnimationTime, 0f, 1f);
+            float ComputedScale = MathHelper.Lerp(1f, ActionPanelCardSelectionPhase.HandCardScale, Progress);
+            Vector2 Start = new Vector2(Constants.Width / 4f, Constants.Height / 10f + (int)(Constants.Height / 2.11764717f) / 2f);
+            Vector2 Destination = ActionPanelCardSelectionPhase.GetHandCardCenter(CardIndex);
+            Vector2 Position = Vector2.Lerp(Start, Destination, Progress);
+            float RealRotationTimer = MathHelper.Min(RotationTimer, AnimationTime) % MathHelper.TwoPi;
             float FinalScale = (float)Math.Sin(RealRotationTimer) * ComputedScale;
 
-            Card.DrawCardMiniature(g, DrawnCard.sprCard, MenuHelper.sprCardBack, Color.White, X, Y, FinalScale, ComputedScale, RealRotationTimer < MathHelper.Pi);
+            Card.DrawCardMiniatureCentered(g, DrawnCard.sprCard, MenuHelper.sprCardBack, Color.White, Position.X, Position.Y, FinalScale, ComputedScale, RealRotationTimer < MathHelper.Pi);
         }
 
         public override void Draw(CustomSpriteBatch g)

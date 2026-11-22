@@ -1,0 +1,70 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{B029AEEA-BF59-4C2F-AB83-9362445F0B79}</ProjectGuid>
+    <AssemblyName>Project Eternity Unit</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Units</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Core\Project Eternity Unit\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\AI\AI.UWP.csproj"><Name>AI.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Animation Info.cs"><Link>Shared\Animation Info.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Attack Context.cs"><Link>Shared\Attack\Attack Context.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Attack Pickup.cs"><Link>Shared\Attack\Attack Pickup.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Attack.cs"><Link>Shared\Attack\Attack.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Attack Animations.cs"><Link>Shared\Attack\Attack Animations.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Destructible Tiles Attributes.cs"><Link>Shared\Attack\Destructible Tiles Attributes.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Explosion Options.cs"><Link>Shared\Attack\Explosion Options.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Knockback Attack Attributes.cs"><Link>Shared\Attack\Knockback Attack Attributes.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Rotation Attack Attributes.cs"><Link>Shared\Attack\Rotation Attack Attributes.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\PER Attack Attributes.cs"><Link>Shared\Attack\PER Attack Attributes.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\MAP Attack Attributes.cs"><Link>Shared\Attack\MAP Attack Attributes.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Attack 3D.cs"><Link>Shared\Attack\Attack 3D.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Attack PER Effect.cs"><Link>Shared\Attack\Attack PER Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Attack\Squad PER Effect.cs"><Link>Shared\Attack\Squad PER Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Character.cs"><Link>Shared\Character.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\CSV Converter.cs"><Link>Shared\Effects\CSV Converter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Status Type Converter.cs"><Link>Shared\Effects\Status Type Converter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Unit Quick Load Effect Context.cs"><Link>Shared\Effects\Unit Quick Load Effect Context.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Unit Effect Context.cs"><Link>Shared\Effects\Unit Effect Context.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Unit Effect Params.cs"><Link>Shared\Effects\Unit Effect Params.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Unit Stats Converter.cs"><Link>Shared\Effects\Unit Stats Converter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Holdable Item.cs"><Link>Shared\Holdable Item.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Manual Skill Target.cs"><Link>Shared\Manual Skill Target.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Parts.cs"><Link>Shared\Parts.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Skill Effect.cs"><Link>Shared\Effects\Skill Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Automatic Skills.cs"><Link>Shared\Automatic Skills.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Consumable Parts.cs"><Link>Shared\Consumable Parts.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Manual Skill.cs"><Link>Shared\Manual Skill.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Squad.cs"><Link>Shared\Squad.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Standard Parts.cs"><Link>Shared\Standard Parts.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Components.cs"><Link>Shared\Map Components.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\DataGridValue.cs"><Link>Shared\Terrain\DataGridValue.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Restrictions\ITerrainRestriction.cs"><Link>Shared\Terrain\Restrictions\ITerrainRestriction.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Terrain Type.cs"><Link>Shared\Terrain\Terrain Type.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\UnitAndTerrainValues.cs"><Link>Shared\Terrain\UnitAndTerrainValues.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Restrictions\Unit Rank Restriction.cs"><Link>Shared\Terrain\Restrictions\Unit Rank Restriction.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Restrictions\Unit Size Restriction.cs"><Link>Shared\Terrain\Restrictions\Unit Size Restriction.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Restrictions\Unit Type Restriction.cs"><Link>Shared\Terrain\Restrictions\Unit Type Restriction.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)UnitMap3D.cs"><Link>Shared\UnitMap3D.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Unit\Stats Boosts.cs"><Link>Shared\Unit\Stats Boosts.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Restrictions\Tag Restriction.cs"><Link>Shared\Terrain\Restrictions\Tag Restriction.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Unit\Unit Stats.cs"><Link>Shared\Unit\Unit Stats.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Unit\Unit Map.cs"><Link>Shared\Unit\Unit Map.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Unit\Unit.cs"><Link>Shared\Unit\Unit.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Unit\Unit Animations.cs"><Link>Shared\Unit\Unit Animations.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Vehicle\Vehicle Seat Weapon.cs"><Link>Shared\Vehicle\Vehicle Seat Weapon.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Vehicle\Vehicle Seat.cs"><Link>Shared\Vehicle\Vehicle Seat.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Vehicle\Vehicle.cs"><Link>Shared\Vehicle\Vehicle.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

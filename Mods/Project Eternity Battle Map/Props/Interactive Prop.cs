@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
@@ -131,7 +131,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public static Dictionary<string, InteractiveProp> LoadProps(params object[] Args)
         {
             Dictionary<string, InteractiveProp> DicInteractiveProp = new Dictionary<string, InteractiveProp>();
-            string[] Files = Directory.GetFiles("Props/Battle Map", "*.dll", SearchOption.AllDirectories);
+#if WINDOWS_UAP
+            foreach (Assembly ActiveAssembly in ReflectionHelper.GetPluginAssemblies("Props/Battle Map", SearchOption.AllDirectories))
+            {
+                foreach (KeyValuePair<string, InteractiveProp> PropEntry in LoadFromAssembly(ActiveAssembly, Args))
+                {
+                    DicInteractiveProp[PropEntry.Key] = PropEntry.Value;
+                }
+            }
+#else
+            string[] Files = ReflectionHelper.GetPluginAssemblyFiles("Props/Battle Map", SearchOption.AllDirectories);
             for (int F = 0; F < Files.Length; F++)
             {
                 Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(Files[F]);
@@ -147,6 +156,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 }
             }
 
+#endif
             return DicInteractiveProp;
         }
 

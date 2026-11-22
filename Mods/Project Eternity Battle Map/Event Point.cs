@@ -1,7 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Scripts;
@@ -118,8 +120,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         #region Properties
 
-        [Editor(typeof(Selectors.MapSelector), typeof(UITypeEditor)), 
-        CategoryAttribute("Map Switch Attributes"),
+#if !WINDOWS_UAP
+        [Editor(typeof(Selectors.MapSelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute("Map Switch Attributes"),
         DescriptionAttribute(".")]
         public string SwitchMapPath { get; set; }
 

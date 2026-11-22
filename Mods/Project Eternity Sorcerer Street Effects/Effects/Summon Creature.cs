@@ -1,12 +1,18 @@
-using System;
+﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.Collections.Generic;
+#if !WINDOWS_UAP
 using System.Windows.Forms.Design;
+#endif
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
+#if !WINDOWS_UAP
 using ProjectEternity.Core.Editor;
+#endif
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -19,6 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SummonTypes _SummonType;
         public string _CreatureName;
         private CreatureCard CreatureTemplate;
+#if !WINDOWS_UAP
         public class CreatureSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -41,6 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return value;
             }
         }
+#endif
 
         public enum EmplacementTypes { OldMovementPosition, PlayerPosition, RandomVacant, ChoseVacant }
         public enum SummonTypes { Clone, Specific }//Clone stats of user
@@ -257,8 +265,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [Editor(typeof(CreatureSelector), typeof(UITypeEditor)),
-        CategoryAttribute(""),
+#if !WINDOWS_UAP
+        [Editor(typeof(CreatureSelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute(""),
         DescriptionAttribute("The creature card path."),
         DefaultValueAttribute(0)]
         public string CreatureName

@@ -32,7 +32,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             GroupIndex = BR.ReadInt32();
         }
 
+#if !WINDOWS_UAP
         public abstract void DrawKeyFrames(Graphics g, int TimelineStartX, int ScrollbarStartIndex, int VisibleIndex);
+#endif
 
         public abstract void ResetAnimationLayer();
 
@@ -78,7 +80,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
         }
 
+#if !WINDOWS_UAP
         public abstract List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, Point MousePosition);
+#endif
 
         public abstract int[] Keys { get; }
 

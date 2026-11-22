@@ -1,5 +1,7 @@
 ﻿using System.IO;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -97,6 +99,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewSetMarkerEvent;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
@@ -117,6 +120,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             return ListReturnValue;
         }
+#endif
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
         {
@@ -202,8 +206,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         #region Properties
 
-        [Editor(typeof(MarkerSelector), typeof(UITypeEditor)),
-        CategoryAttribute("Spawner Attributes"),
+#if !WINDOWS_UAP
+        [Editor(typeof(MarkerSelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute("Spawner Attributes"),
         DescriptionAttribute(".")]
         public MarkerTimeline PlaceHolder
         {

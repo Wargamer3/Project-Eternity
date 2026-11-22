@@ -23,7 +23,7 @@ namespace ProjectEternity.Core.Online
 
         public static Dictionary<string, List<OnlineScript>> GetAllScriptsByCategory(params object[] Args)
         {
-            return ReflectionHelper.GetContentByName<OnlineScript>(Directory.GetFiles("Online", "*.dll"), Args);
+            return ReflectionHelper.GetContentByName<OnlineScript>(ReflectionHelper.GetPluginAssemblyFiles("Online", SearchOption.TopDirectoryOnly), Args);
         }
     }
 }

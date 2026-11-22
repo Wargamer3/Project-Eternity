@@ -161,8 +161,13 @@ namespace ProjectEternity.Core.Rendering
             float Lifetime = Duration * 0.65f;
             for (int I = 0; I < Emitter.ParticleCount; I++)
             {
+#if WINDOWS_UAP
+                float SpawnTime = Duration * 0.35f * Convert.ToSingle(ParticleRandom.NextDouble());
+                float Horizontal = Emitter.TravelDistance * (Convert.ToSingle(ParticleRandom.NextDouble()) - 0.5f);
+#else
                 float SpawnTime = Duration * 0.35f * ParticleRandom.NextSingle();
                 float Horizontal = Emitter.TravelDistance * (ParticleRandom.NextSingle() - 0.5f);
+#endif
                 PlaybackNode Node = new PlaybackNode(Template.Source)
                 {
                     BaseWeights = Model.Meshes[Template.Source.Mesh].Weights,

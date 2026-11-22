@@ -99,10 +99,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                         case Keys.V:
                             if (pressedKeys.Contains(Keys.LeftControl) || pressedKeys.Contains(Keys.RightControl))
                             {
+#if !WINDOWS_UAP
                                 System.Threading.Thread thread = new System.Threading.Thread(CopyClipboard);
                                 thread.SetApartmentState(System.Threading.ApartmentState.STA); //Set the thread to STA
                                 thread.Start();
                                 thread.Join();
+#endif
                             }
                             break;
 
@@ -191,6 +193,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             PressedKeysOld = pressedKeys;
         }
 
+#if !WINDOWS_UAP
         private void CopyClipboard()
         {
             if (System.Windows.Forms.Clipboard.ContainsText())
@@ -201,6 +204,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 Text += ClipboardText;
             }
         }
+
+#endif
 
         public override void Draw(CustomSpriteBatch g)
         {

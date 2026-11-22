@@ -1,0 +1,15 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{5013198E-5A9E-4E79-BA7D-A26BE712BC7C}</ProjectGuid>
+    <AssemblyName>Project Eternity Keyboard Helper</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.ControlHelper</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Project>{DDBFA2F3-E82A-4CB4-B758-DB6A5EE7691C}</Project><Name>Constants.UWP</Name></ProjectReference>
+    <Compile Include="..\..\..\Core\Project Eternity Control Helper\**\*.cs" Exclude="..\..\..\Core\Project Eternity Control Helper\obj\**;..\..\..\Core\Project Eternity Control Helper\bin\**">
+      <Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>
