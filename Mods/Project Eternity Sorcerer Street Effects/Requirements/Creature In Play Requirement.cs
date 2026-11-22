@@ -1,11 +1,17 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.IO;
+#if !WINDOWS_UAP
 using System.Windows.Forms.Design;
+#endif
 using ProjectEternity.Core;
+#if !WINDOWS_UAP
 using ProjectEternity.Core.Editor;
+#endif
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -16,6 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private string[] _ArrayCreaturePath;
         private Operators.LogicOperators _LogicOperator;
         private byte _RequiredCreatureCount;
+#if !WINDOWS_UAP
         public class CreatureSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext Context)
@@ -45,6 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return ArrayCreaturePath;
             }
         }
+#endif
 
         public SorcererStreetCreaturesInPlayRequirement()
             : this(null)
@@ -126,8 +134,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [Editor(typeof(CreatureSelector), typeof(UITypeEditor)),
-        Category("Requirement"),
+#if !WINDOWS_UAP
+        [Editor(typeof(CreatureSelector), typeof(UITypeEditor))]
+#endif
+        [Category("Requirement"),
         Description("Creature card paths to count.")]
         public string[] ArrayCreaturePath
         {

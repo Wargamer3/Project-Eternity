@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static Dictionary<string, string> LoadDeathSounds()
         {
-            string Path = System.IO.Path.Combine("Content", "Sorcerer Street", "Creature Death Sounds.json");
+            string Path = System.IO.Path.Combine(ProjectEternity.Core.ContentPaths.GetReadPath("Content"), "Sorcerer Street", "Creature Death Sounds.json");
             Dictionary<string, string> DicSound = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path));
             if (DicSound == null)
             {
@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 throw new InvalidDataException("No death sound is configured for creature '" + CreatureName + "'.");
             }
-            string Path = System.IO.Path.Combine("Content", Sound.Replace('/', System.IO.Path.DirectorySeparatorChar));
+            string Path = System.IO.Path.Combine(ProjectEternity.Core.ContentPaths.GetReadPath("Content"), Sound.Replace('/', System.IO.Path.DirectorySeparatorChar));
             if (!File.Exists(Path))
             {
                 throw new FileNotFoundException("The creature death sound is missing.", Path);

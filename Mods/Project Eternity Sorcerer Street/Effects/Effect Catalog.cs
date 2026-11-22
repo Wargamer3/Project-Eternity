@@ -1,9 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using ProjectEternity.Core;
+#if !WINDOWS_UAP
 using Roslyn;
+#endif
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -17,14 +19,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             List<Type> ListType = new List<Type>();
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
-            foreach (string EffectPath in Directory.GetFiles(EffectDirectory, "*.dll"))
+            foreach (Assembly EffectAssembly in ReflectionHelper.GetPluginAssemblies(EffectDirectory, SearchOption.TopDirectoryOnly))
             {
-                Assembly EffectAssembly = ReflectionHelper.LoadPluginAssembly(EffectPath);
                 if (ReflectionHelper.TrackPluginAssembly(SeenAssemblies, EffectAssembly))
                 {
                     ListType.AddRange(EffectAssembly.GetTypes());
                 }
             }
+#if !WINDOWS_UAP
             foreach (Assembly EffectAssembly in RoslynWrapper.GetCompiledAssembliesFromFolder(EffectDirectory, "*.csx", SearchOption.TopDirectoryOnly))
             {
                 if (ReflectionHelper.TrackPluginAssembly(SeenAssemblies, EffectAssembly))
@@ -32,6 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ListType.AddRange(EffectAssembly.GetTypes());
                 }
             }
+#endif
             ArrayType = ListType.ToArray();
         }
     }

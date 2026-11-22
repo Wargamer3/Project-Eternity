@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics;
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -18,11 +19,11 @@ namespace ProjectEternity.Core.Rendering
 
         public ModelPreviewCamera(Vector3 Center, float Radius)
         {
-            if (!float.IsFinite(Center.X) || !float.IsFinite(Center.Y) || !float.IsFinite(Center.Z))
+            if (!FloatingPoint.IsFinite(Center.X) || !FloatingPoint.IsFinite(Center.Y) || !FloatingPoint.IsFinite(Center.Z))
             {
                 throw new ArgumentOutOfRangeException(nameof(Center));
             }
-            if (!float.IsFinite(Radius) || Radius <= 0)
+            if (!FloatingPoint.IsFinite(Radius) || Radius <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(Radius));
             }
@@ -110,7 +111,7 @@ namespace ProjectEternity.Core.Rendering
 
         private static void ValidateFinite(float Value, string Parameter)
         {
-            if (!float.IsFinite(Value))
+            if (!FloatingPoint.IsFinite(Value))
             {
                 throw new ArgumentOutOfRangeException(Parameter);
             }

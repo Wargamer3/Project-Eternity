@@ -130,11 +130,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             PlayerCharacterInfo CharacterToDraw = ActivePlayer.Inventory.Character;
             CharacterToDraw.Character.EnsureGltf(Content);
+#if !WINDOWS_UAP
             if (CharacterToDraw.Character.FbxModel != null)
             {
                 CharacterToDraw.Character.FbxModel.Update(gameTime);
             }
-            else if (CharacterToDraw.Character.GLTFModel != null)
+            else
+#endif
+            if (CharacterToDraw.Character.GLTFModel != null)
             {
                 CharacterToDraw.Character.GLTFModel.PlayAnimation(0);
                 CharacterToDraw.Character.GLTFModel.Update(gameTime);
@@ -482,6 +485,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Begin();
 
             CharacterToDraw.Character.EnsureGltf(Content);
+#if !WINDOWS_UAP
             if (CharacterToDraw.Character.FbxModel != null)
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
@@ -491,7 +495,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Matrix ModelView = Matrix.CreateRotationZ(MathHelper.ToRadians(0)) * Matrix.CreateRotationY(MathHelper.ToRadians(0)) * Matrix.CreateScale(-1f) * Matrix.CreateTranslation(1500, 750, 0);
                 CharacterToDraw.Character.FbxModel.Draw(ModelView, Projection, Matrix.Identity);
             }
-            else if (CharacterToDraw.Character.GLTFModel != null)
+            else
+#endif
+            if (CharacterToDraw.Character.GLTFModel != null)
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
                 g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Net;
 using System.Diagnostics;
@@ -156,13 +156,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             int ButtonInventoryWidth = (int)((RightSideWidth - 40) * 0.5);
             int ButtonInventoryHeight = (int)(Constants.Height * 0.08);
 
-            Trace.Listeners.Add(new TextWriterTraceListener("ClientError.log", "myListener"));
+            Trace.Listeners.Add(new TextWriterTraceListener(ProjectEternity.Core.ContentPaths.GetUserPath("ClientError.log"), "myListener"));
 
-            PlayerManager.DicUnitType = Unit.LoadAllUnits();
-            PlayerManager.DicRequirement = BaseSkillRequirement.LoadAllRequirements();
-            PlayerManager.DicEffect = BaseEffect.LoadAllEffects();
-            PlayerManager.DicAutomaticSkillTarget = AutomaticSkillTargetType.LoadAllTargetTypes();
-            PlayerManager.DicManualSkillTarget = ManualSkillTarget.LoadAllTargetTypes();
+            InitializePlayerCatalogs();
 
             fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
             fntaAtomicMd = Content.Load<SpriteFont>("Fonts/a Atomic Md");
@@ -251,10 +247,19 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             InitPlayer();
 
-            if (!File.Exists("User Data/Profiles/Battle Map/Last Selected Profile.txt"))
+            if (!File.Exists(ProjectEternity.Core.ContentPaths.GetUserPath("User Data/Profiles/" + PlayerManager.ListLocalPlayer[0].SaveFileFolder + "Last Selected Profile.txt")))
             {
                 OpenHelpMenu();
             }
+        }
+
+        protected virtual void InitializePlayerCatalogs()
+        {
+            PlayerManager.DicUnitType = Unit.LoadAllUnits();
+            PlayerManager.DicRequirement = BaseSkillRequirement.LoadAllRequirements();
+            PlayerManager.DicEffect = BaseEffect.LoadAllEffects();
+            PlayerManager.DicAutomaticSkillTarget = AutomaticSkillTargetType.LoadAllTargetTypes();
+            PlayerManager.DicManualSkillTarget = ManualSkillTarget.LoadAllTargetTypes();
         }
 
         protected virtual void PopulateGameClientScripts(Dictionary<string, OnlineScript> DicOnlineGameClientScripts)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -180,7 +180,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DrawX = (int)(2784 * Ratio) + sprButtonBigColor.Width / 4;
             DrawY = (int)(1648 * Ratio) + sprButtonBigColor.Width / 16;
             ReadyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Ready}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, Ready);
-            StartButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Ready}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, StartGame);
+            StartButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Start}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, StartGame);
             DrawY = (int)(1876 * Ratio) + sprButtonBigColor.Width / 16;
             BackToLobbyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Leave}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, ReturnToLobby);
 
@@ -547,27 +547,32 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 NewMap.Load();
 
-                for (int P = 0; P < 10; P++)
-                {
-                    if (P < Room.ListRoomPlayer.Count)
-                    {
-                        OnlinePlayerBase ActivePlayer = Room.ListRoomPlayer[P];
-                        NewMap.AddLocalPlayer(ActivePlayer);
-                    }
-                    else if (P < Room.ListRoomBot.Count)
-                    {
-                        OnlinePlayerBase ActivePlayer = Room.ListRoomBot[P - PlayerManager.ListLocalPlayer.Count];
-                        NewMap.AddLocalPlayer(ActivePlayer);
-                    }
-                    else//Fill with empty players to ensure the enemy player is always player 10+
-                    {
-                        NewMap.AddLocalPlayer(null);
-                    }
-                }
+                AddPlayersToMap(NewMap);
 
                 NewMap.Init();
                 NewMap.TogglePreview(true);
                 ListGameScreen.Insert(0, NewMap);
+            }
+        }
+
+        protected virtual void AddPlayersToMap(BattleMap NewMap)
+        {
+            for (int P = 0; P < 10; P++)
+            {
+                if (P < Room.ListRoomPlayer.Count)
+                {
+                    OnlinePlayerBase ActivePlayer = Room.ListRoomPlayer[P];
+                    NewMap.AddLocalPlayer(ActivePlayer);
+                }
+                else if (P < Room.ListRoomBot.Count)
+                {
+                    OnlinePlayerBase ActivePlayer = Room.ListRoomBot[P - PlayerManager.ListLocalPlayer.Count];
+                    NewMap.AddLocalPlayer(ActivePlayer);
+                }
+                else//Fill with empty players to ensure the enemy player is always player 10+
+                {
+                    NewMap.AddLocalPlayer(null);
+                }
             }
         }
 

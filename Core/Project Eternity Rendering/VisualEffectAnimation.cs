@@ -193,7 +193,14 @@ namespace ProjectEternity.Core.Rendering
                 try
                 {
                     File.WriteAllBytes(Temporary, Buffer.ToArray());
-                    File.Move(Temporary, FullPath, true);
+                    if (File.Exists(FullPath))
+                    {
+                        File.Replace(Temporary, FullPath, null);
+                    }
+                    else
+                    {
+                        File.Move(Temporary, FullPath);
+                    }
                 }
                 finally
                 {
@@ -720,7 +727,7 @@ namespace ProjectEternity.Core.Rendering
             using (IncrementalHash Hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
             {
                 Hash.AppendData(Bytes);
-                return Convert.ToHexString(Hash.GetHashAndReset());
+                return BitConverter.ToString(Hash.GetHashAndReset()).Replace("-", string.Empty);
             }
         }
 
@@ -752,7 +759,7 @@ namespace ProjectEternity.Core.Rendering
                 using (IncrementalHash Hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                 {
                     Hash.AppendData(ArrayBytes);
-                    Digest = Convert.ToHexString(Hash.GetHashAndReset());
+                    Digest = BitConverter.ToString(Hash.GetHashAndReset()).Replace("-", string.Empty);
                 }
 
                 if (!DicHashes.TryGetValue(Digest, out int ImageIndex))
@@ -779,7 +786,7 @@ namespace ProjectEternity.Core.Rendering
 
                 Definition.Empty = ReadBool(EffectData, "empty");
                 Definition.Renderless = ReadBool(EffectData, "renderless");
-                if (EffectData["framesPerSecond"] is System.Text.Json.Nodes.JsonValue Rate && Rate.TryGetValue(out float FramesPerSecond) && float.IsFinite(FramesPerSecond))
+                if (EffectData["framesPerSecond"] is System.Text.Json.Nodes.JsonValue Rate && Rate.TryGetValue(out float FramesPerSecond) && FloatingPoint.IsFinite(FramesPerSecond))
                 {
                     Definition.FramesPerSecond = FramesPerSecond;
                 }
@@ -1131,7 +1138,7 @@ namespace ProjectEternity.Core.Rendering
         private static float ReadMaterialFloat(Material Material, string Name, float Fallback, IEffectGltfMetadata Metadata)
         {
             if (Metadata.Material(Material)is not System.Text.Json.Nodes.JsonObject MaterialData || MaterialData[Name] is not System.Text.Json.Nodes.JsonValue Value
-                || !Value.TryGetValue(out float Result) || !float.IsFinite(Result))
+                || !Value.TryGetValue(out float Result) || !FloatingPoint.IsFinite(Result))
             {
                 return Fallback;
             }
@@ -1147,7 +1154,7 @@ namespace ProjectEternity.Core.Rendering
                 return null;
             }
 
-            if (!float.IsFinite(FramesPerSecond) || FramesPerSecond < 0)
+            if (!FloatingPoint.IsFinite(FramesPerSecond) || FramesPerSecond < 0)
             {
                 return null;
             }
@@ -1211,7 +1218,7 @@ namespace ProjectEternity.Core.Rendering
                 OpacityValue.TryGetValue<float>(out ArrayOpacity[T]);
             }
 
-            if (ArrayTime[0] != 0 || Math.Abs(ArrayTime[^1] - Duration) > 1e-5)
+            if (ArrayTime[0] != 0 || Math.Abs(ArrayTime[ArrayTime.Length - 1] - Duration) > 1e-5)
             {
                 return null;
             }

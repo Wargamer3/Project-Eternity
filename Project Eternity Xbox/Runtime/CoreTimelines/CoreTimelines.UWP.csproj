@@ -1,0 +1,27 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{D6D30B09-1D85-4BB3-9FE7-C4DBA46C532C}</ProjectGuid>
+    <AssemblyName>Project Eternity Core Timelines</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.AnimationScreen</RootNamespace>
+    <RuntimeSource>..\..\..\Core\Project Eternity Core Timelines\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)3D Timeline.cs"><Link>Shared\3D Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Damage Timeline.cs"><Link>Shared\Damage Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lightning Timeline.cs"><Link>Shared\Lightning Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Particle Emitter.cs"><Link>Shared\Particle Emitter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animated Chain Timeline.cs"><Link>Shared\Animated Chain Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animated Tile Timeline.cs"><Link>Shared\Animated Tile Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animated Bitmap Timeline.cs"><Link>Shared\Animated Bitmap Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Sprite Sheet Timeline.cs"><Link>Shared\Sprite Sheet Timeline.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

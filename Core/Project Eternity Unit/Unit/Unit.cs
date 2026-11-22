@@ -3,7 +3,9 @@ using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
 using FMOD;
+#if !WINDOWS_UAP
 using Roslyn;
+#endif
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Item;
@@ -611,7 +613,7 @@ namespace ProjectEternity.Core.Units
             Dictionary<string, Unit> DicUnitType = new Dictionary<string, Unit>();
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
 
-            foreach (KeyValuePair<string, Unit> ActiveUnit in LoadFromAssemblyFiles(Directory.GetFiles("Units", "*.dll", SearchOption.AllDirectories), SeenAssemblies))
+            foreach (KeyValuePair<string, Unit> ActiveUnit in LoadFromAssemblyFiles(ReflectionHelper.GetPluginAssemblyFiles("Units", SearchOption.AllDirectories), SeenAssemblies))
             {
                 DicUnitType.Add(ActiveUnit.Key, ActiveUnit.Value);
             }
@@ -624,6 +626,7 @@ namespace ProjectEternity.Core.Units
                 }
             });
 
+#if !WINDOWS_UAP
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Units", "*.csx", SearchOption.AllDirectories);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
@@ -637,6 +640,8 @@ namespace ProjectEternity.Core.Units
                     DicUnitType.Add(ActiveUnit.Key, ActiveUnit.Value);
                 }
             }
+
+#endif
 
             return DicUnitType;
         }

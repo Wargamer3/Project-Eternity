@@ -153,12 +153,5 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
-  <PropertyGroup>
-    <ModelShaderCompiler Condition="'$(ModelShaderCompiler)' == ''">$(MSBuildProjectDirectory)\..\..\.tools\mgcb381\mgcb.exe</ModelShaderCompiler>
-    <ModelShaderSource>$(MSBuildProjectDirectory)\..\Project EternityContent</ModelShaderSource>
-  </PropertyGroup>
-  <Target Name="BuildDefaultModelShader" BeforeTargets="CopyFilesToOutputDirectory" Inputs="$(MSBuildProjectDirectory)\Model Shader.mgcb;$(ModelShaderSource)\Shaders\Default Shader 3D.fx;$(ModelShaderSource)\Shaders\Macros.fxh;$(ModelShaderCompiler)" Outputs="$(TargetDir)Content\Shaders\Default Shader 3D.xnb">
-    <Error Condition="!Exists('$(ModelShaderCompiler)')" Text="The default model shader requires MonoGame's content compiler. Set ModelShaderCompiler to mgcb.exe." />
-    <Exec WorkingDirectory="$(ModelShaderSource)" Command="&quot;$(ModelShaderCompiler)&quot; /@:&quot;$(MSBuildProjectDirectory)\Model Shader.mgcb&quot; /outputDir:&quot;$(TargetDir)Content&quot; /intermediateDir:&quot;$(MSBuildProjectDirectory)\obj\$(Configuration)\ModelShader&quot;" />
-  </Target>
+  <Import Project="..\Project EternityContent\Model Shaders.targets" />
 </Project>

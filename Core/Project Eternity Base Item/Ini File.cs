@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -42,7 +42,7 @@ namespace ProjectEternity.Core.Item
 
         public static IniFile ReadFromFile(string FilePath)
         {
-            return new IniFile(File.ReadAllLines(FilePath, Encoding.UTF8));
+            return new IniFile(File.ReadAllLines(ContentPaths.GetReadPath(FilePath), Encoding.UTF8));
         }
 
         public string ReadField(string Header, string Field)

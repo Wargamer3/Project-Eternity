@@ -1,0 +1,44 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{EA152D2D-6D94-48B9-AFE6-EEA9314DD957}</ProjectGuid>
+    <AssemblyName>Project Eternity Core Effects</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Effects</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Core\Project Eternity Core Effects\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Effects\Activate Spirit Effect.cs"><Link>Shared\Effects\Activate Spirit Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Auto Dodge Effect.cs"><Link>Shared\Effects\Auto Dodge Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Barrier Effect.cs"><Link>Shared\Effects\Barrier Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Extra Movements Per Turn Effect.cs"><Link>Shared\Effects\Extra Movements Per Turn Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Ignore EnemySkill Effect.cs"><Link>Shared\Effects\Ignore EnemySkill Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Nullify Attack Effect.cs"><Link>Shared\Effects\Nullify Attack Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Nullify Damage Effect.cs"><Link>Shared\Effects\Nullify Damage Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Parry Effect.cs"><Link>Shared\Effects\Parry Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Post Attack Effect.cs"><Link>Shared\Effects\Post Attack Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Post Movement Effect.cs"><Link>Shared\Effects\Post Movement Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Repair Effect.cs"><Link>Shared\Effects\Repair Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Attack First Effect.cs"><Link>Shared\Effects\Attack First Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Resupply Effect.cs"><Link>Shared\Effects\Resupply Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Shield Effect.cs"><Link>Shared\Effects\Shield Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Sword Cut Effect.cs"><Link>Shared\Effects\Sword Cut Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\After Moving Requirement.cs"><Link>Shared\Skill Requirements\After Moving Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Player Phase Start Requirement.cs"><Link>Shared\Skill Requirements\Player Phase Start Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Shoot Down Effect.cs"><Link>Shared\Effects\Shoot Down Effect.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\HP Left Requirement.cs"><Link>Shared\Skill Requirements\HP Left Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\On Create Requirement.cs"><Link>Shared\Skill Requirements\On Create Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Only Once Requirement.cs"><Link>Shared\Skill Requirements\Only Once Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Passive Requirement.cs"><Link>Shared\Skill Requirements\Passive Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Piloted Unit Name Requirement.cs"><Link>Shared\Skill Requirements\Piloted Unit Name Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Pilot Skill Found Requirement.cs"><Link>Shared\Skill Requirements\Pilot Skill Found Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Pilot Stat Requirement.cs"><Link>Shared\Skill Requirements\Pilot Stat Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Tag Requirement.cs"><Link>Shared\Skill Requirements\Tag Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Skill Requirements\Will Reached Requirement.cs"><Link>Shared\Skill Requirements\Will Reached Requirement.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

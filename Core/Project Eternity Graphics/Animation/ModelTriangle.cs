@@ -22,7 +22,10 @@ namespace ProjectEternity.Core.Graphics
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(VertexIndexA, VertexIndexB, VertexIndexC);
+            unchecked
+            {
+                return ((VertexIndexA * 397) ^ VertexIndexB) * 397 ^ VertexIndexC;
+            }
         }
     }
 }

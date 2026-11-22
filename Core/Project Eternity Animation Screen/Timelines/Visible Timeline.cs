@@ -434,6 +434,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ActiveKeyFrame.DrawingDepthValue = (DrawingDepth - ActiveKeyFrame.DrawingDepth) / KeyFrameChange;
         }
 
+#if !WINDOWS_UAP
         public override void DrawKeyFrames(System.Drawing.Graphics g, int TimelineStartX, int ScrollbarStartIndex, int VisibleIndex)
         {
             foreach (KeyValuePair<int, VisibleAnimationObjectKeyFrame> Move in DicAnimationKeyFrame)
@@ -464,6 +465,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
         }
+#endif
 
         public virtual bool MouseDownExtra(int RealX, int RealY)
         {

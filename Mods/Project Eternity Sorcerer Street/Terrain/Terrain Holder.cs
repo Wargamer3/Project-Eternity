@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using ProjectEternity.Core;
 using System.Text;
 using System.Collections.Generic;
 
@@ -15,7 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void LoadData()
         {
-            FileStream FS = new FileStream("Content/Sorcerer Street Terrains.bin", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ContentPaths.GetReadPath("Content/Sorcerer Street Terrains.bin"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.Unicode);
 
             int ListMoveTypeCount = BR.ReadInt32();

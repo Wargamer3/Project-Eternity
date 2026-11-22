@@ -1,0 +1,17 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{B3D713D6-8FDA-40CD-A0E5-CDEDBD84388D}</ProjectGuid>
+    <AssemblyName>Project Eternity Graphics</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Graphics</RootNamespace>
+    <GraphicsSource>..\..\..\Core\Project Eternity Graphics\</GraphicsSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Project>{5013198E-5A9E-4E79-BA7D-A26BE712BC7C}</Project><Name>Input.UWP</Name></ProjectReference>
+    <Compile Include="$(GraphicsSource)**\*.cs" Exclude="$(GraphicsSource)obj\**;$(GraphicsSource)bin\**;$(GraphicsSource)Billboard System\Background System.cs;$(GraphicsSource)Billboard System\Background Vertex.cs;$(GraphicsSource)Import\**;$(GraphicsSource)Animation\FbxModel.cs">
+      <Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

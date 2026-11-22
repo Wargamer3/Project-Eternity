@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -73,7 +73,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
             : this(Path)
         {
-            using (BinaryReader BR = new BinaryReader(File.OpenRead("Content/Sorcerer Street/Creature Cards/" + Path + ".pec"), Encoding.UTF8))
+            using (BinaryReader BR = new BinaryReader(File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Creature Cards/" + Path + ".pec")), Encoding.UTF8))
             {
                 Name = BR.ReadString();
                 Description = BR.ReadString();
@@ -248,7 +248,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             int TerrainRequirementCount = BR.ReadInt32();
+#if !WINDOWS_UAP
             DicTerrainRequiement.EnsureCapacity(TerrainRequirementCount);
+#endif
             for (int R = 0; R < TerrainRequirementCount; ++R)
             {
                 DicTerrainRequiement.Add((ElementalAffinity)BR.ReadByte(), BR.ReadInt32());
@@ -258,7 +260,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void LoadSkillChain(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
-            using (BinaryReader BR = new BinaryReader(File.OpenRead("Content/Sorcerer Street/Skill Chains/" + SkillChainName + ".pesc"), Encoding.UTF8))
+            using (BinaryReader BR = new BinaryReader(File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Skill Chains/" + SkillChainName + ".pesc")), Encoding.UTF8))
             {
                 int SkillCount = BR.ReadInt32();
                 ListActiveSkill.Capacity = SkillCount;
@@ -276,7 +278,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
 
             string ModelPath = "Sorcerer Street/Models/Creatures/" + Path + "/" + Name;
-            string GlbPath = System.IO.Path.Combine("Content", ModelPath + ".glb");
+            string GlbPath = ContentPaths.GetReadPath(System.IO.Path.Combine("Content", ModelPath + ".glb"));
             if (File.Exists(GlbPath))
             {
                 GamePiece.GltfPath = GlbPath;

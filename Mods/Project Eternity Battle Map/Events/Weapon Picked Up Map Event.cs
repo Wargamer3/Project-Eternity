@@ -1,7 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using ProjectEternity.Core.Scripts;
 
 namespace ProjectEternity.GameScreens.BattleMapScreen
@@ -55,8 +57,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         #region Properties
 
-        [Editor(typeof(AttackSelector), typeof(UITypeEditor)),
-        CategoryAttribute("Event Attributes"),
+#if !WINDOWS_UAP
+        [Editor(typeof(AttackSelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute("Event Attributes"),
         DescriptionAttribute("."),
         DefaultValueAttribute("")]
         public string WeaponName

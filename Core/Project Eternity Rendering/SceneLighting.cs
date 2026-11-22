@@ -6,10 +6,10 @@ namespace ProjectEternity.Core.Rendering
     /// <summary>Directional vertex lighting with an optional self-illumination contribution.</summary>
     public sealed class SceneLighting
     {
-        public bool Enabled { get; init; } = true;
-        public Vector3 Ambient { get; init; }
-        public Vector4[] LightDirections { get; init; }
-        public Vector3[] LightColors { get; init; }
+        public bool Enabled { get; set; } = true;
+        public Vector3 Ambient { get; set; }
+        public Vector4[] LightDirections { get; set; }
+        public Vector3[] LightColors { get; set; }
 
         public static SceneLighting Unlit { get; }
 

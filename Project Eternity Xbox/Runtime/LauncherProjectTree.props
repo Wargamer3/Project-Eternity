@@ -1,0 +1,30 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Build bookkeeping must not appear as files in Solution Explorer.
+       In particular these lists contain the project itself, compiler and obj outputs. -->
+  <ItemDefinitionGroup>
+    <RuntimeShaderInput>
+      <Visible>false</Visible>
+    </RuntimeShaderInput>
+    <RuntimeShaderOutputFile>
+      <Visible>false</Visible>
+    </RuntimeShaderOutputFile>
+    <RuntimeUIInput>
+      <Visible>false</Visible>
+    </RuntimeUIInput>
+    <RuntimeUIOutputFile>
+      <Visible>false</Visible>
+    </RuntimeUIOutputFile>
+    <RuntimeBoardInput>
+      <Visible>false</Visible>
+    </RuntimeBoardInput>
+    <RuntimeBoardOutput>
+      <Visible>false</Visible>
+    </RuntimeBoardOutput>
+    <UpToDateCheckInput>
+      <Visible>false</Visible>
+    </UpToDateCheckInput>
+    <UpToDateCheckOutput>
+      <Visible>false</Visible>
+    </UpToDateCheckOutput>
+  </ItemDefinitionGroup>
+</Project>

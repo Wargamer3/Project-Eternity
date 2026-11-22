@@ -1,7 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.Reflection;
+#if !WINDOWS_UAP
 using System.Runtime.Loader;
+#endif
 using System.Collections.Generic;
 
 namespace ProjectEternity.Core
@@ -172,20 +174,25 @@ namespace ProjectEternity.Core
         private static readonly object ResolverGate;
         private static bool ResolverReady;
         private static Dictionary<string, string> PluginAssemblyPaths;
+        private static readonly List<Assembly> ListCorePluginAssemblies;
 
         static ReflectionHelper()
         {
             ResolverGate = new object();
+            ListCorePluginAssemblies = new List<Assembly>();
         }
 
 
         /// <summary>
-        /// New system to load .net 6 plugins. This is required because .net 6 uses AssemblyLoadContext instead of AppDomain.
+        /// Loads a plugin DLL through the platform's shared application assembly context.
         /// </summary>
         /// <param name="AssemblyPath"></param>
         /// <returns></returns>
         public static Assembly LoadPluginAssembly(string AssemblyPath)
         {
+#if WINDOWS_UAP
+            return Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(AssemblyPath)));
+#else
             EnsurePluginResolver();
             string FullPath = Path.GetFullPath(AssemblyPath);
             try
@@ -218,8 +225,10 @@ namespace ProjectEternity.Core
 
                 throw;
             }
+#endif
         }
 
+#if !WINDOWS_UAP
         private static void EnsurePluginResolver()
         {
             if (ResolverReady)
@@ -336,6 +345,53 @@ namespace ProjectEternity.Core
             }
         }
 
+#endif
+        public static void RegisterCorePluginAssembly(Assembly PluginAssembly)
+        {
+            if (!ListCorePluginAssemblies.Contains(PluginAssembly))
+            {
+                ListCorePluginAssemblies.Add(PluginAssembly);
+            }
+        }
+
+        public static string[] GetPluginAssemblyFiles(string FolderPath, SearchOption SearchOption)
+        {
+#if WINDOWS_UAP
+            string AssemblyDirectory = Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, FolderPath);
+            if (!Directory.Exists(AssemblyDirectory))
+            {
+                return Array.Empty<string>();
+            }
+            return Directory.GetFiles(AssemblyDirectory, "*.dll", SearchOption);
+#else
+            return Directory.GetFiles(FolderPath, "*.dll", SearchOption);
+#endif
+        }
+
+        public static List<Assembly> GetPluginAssemblies(string FolderPath, SearchOption SearchOption)
+        {
+            List<Assembly> ListPluginAssemblies = new List<Assembly>();
+            HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
+            foreach (string AssemblyPath in GetPluginAssemblyFiles(FolderPath, SearchOption))
+            {
+                Assembly PluginAssembly = LoadPluginAssembly(AssemblyPath);
+                if (TrackPluginAssembly(SeenAssemblies, PluginAssembly))
+                {
+                    ListPluginAssemblies.Add(PluginAssembly);
+                }
+            }
+#if WINDOWS_UAP
+            foreach (Assembly CorePluginAssembly in ListCorePluginAssemblies)
+            {
+                if (TrackPluginAssembly(SeenAssemblies, CorePluginAssembly))
+                {
+                    ListPluginAssemblies.Add(CorePluginAssembly);
+                }
+            }
+#endif
+            return ListPluginAssemblies;
+        }
+
         public static bool TrackPluginAssembly(HashSet<Assembly> SeenAssemblies, Assembly ActiveAssembly)
         {
             if (ActiveAssembly == null)
@@ -348,6 +404,15 @@ namespace ProjectEternity.Core
 
         public static void ForEachUnseenAssembly(HashSet<Assembly> SeenAssemblies, Action<Assembly> VisitAssembly)
         {
+#if WINDOWS_UAP
+            foreach (Assembly CorePluginAssembly in ListCorePluginAssemblies)
+            {
+                if (SeenAssemblies.Add(CorePluginAssembly))
+                {
+                    VisitAssembly(CorePluginAssembly);
+                }
+            }
+#else
             Assembly[] ArrayLoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
             for (int A = 0; A < ArrayLoadedAssemblies.Length; A++)
             {
@@ -395,6 +460,7 @@ namespace ProjectEternity.Core
                     }
                 }
             }
+#endif
         }
 
         private static bool TryCreateInstance<T>(Type ActiveType, object[] Args, out T Created)
@@ -527,10 +593,18 @@ namespace ProjectEternity.Core
         {
             Dictionary<string, List<T>> DicGetContentByName = new Dictionary<string, List<T>>();
             HashSet<Assembly> SeenAssemblies = new HashSet<Assembly>();
+            List<Assembly> ListContentAssemblies = new List<Assembly>();
 
             for (int F = 0; F < ArrayFilePath.Length; F++)
             {
-                Assembly ActiveAssembly = LoadPluginAssembly(ArrayFilePath[F]);
+                ListContentAssemblies.Add(LoadPluginAssembly(ArrayFilePath[F]));
+            }
+#if WINDOWS_UAP
+            ListContentAssemblies.AddRange(ListCorePluginAssemblies);
+#endif
+
+            foreach (Assembly ActiveAssembly in ListContentAssemblies)
+            {
                 if (!TrackPluginAssembly(SeenAssemblies, ActiveAssembly))
                 {
                     continue;

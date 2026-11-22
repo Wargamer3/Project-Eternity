@@ -1,0 +1,17 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{AA012689-D74A-470C-B162-09414C470C42}</ProjectGuid>
+    <AssemblyName>Project Eternity Online</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Online</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OnlineSource>..\..\..\Core\Project Eternity Online\</OnlineSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Project>{7774CB39-4361-4B74-B8E6-2E042A09D57B}</Project><Name>BaseItem.UWP</Name></ProjectReference>
+    <Compile Include="$(OnlineSource)**\*.cs" Exclude="$(OnlineSource)obj\**;$(OnlineSource)bin\**">
+      <Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

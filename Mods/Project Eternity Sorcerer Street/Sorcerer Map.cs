@@ -314,6 +314,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!IsServer)
             {
                 ChatInput = new TextInput(fntMenuText, sprPixel, sprPixel, new Vector2(15, Constants.Height - 26), new Vector2(470, 20), SendMessage);
+            }
+
+            TerrainHolder.LoadData();
+            LoadMap();
+            LoadMapAssets();
+            foreach (Player Player in ListPlayer)
+            {
+                PreloadSpellVisuals(Player);
+            }
+
+            Dictionary<string, CutsceneScript> ConquestScripts = CutsceneScriptHolder.LoadAllScripts(typeof(SorcererStreetMapCutsceneScriptHolder), this);
+            foreach (CutsceneScript ActiveListScript in ConquestScripts.Values)
+            {
+                DicCutsceneScript.Add(ActiveListScript.Name, ActiveListScript);
+            }
+        }
+
+        protected override void LoadMapInterface()
+        {
+            LoadBoardPresentation();
+            sprCursor = sprActiveCreatureCursor;
+        }
+
+        public void LoadBoardPresentation()
+        {
+            if (!IsServer)
+            {
                 fntMenuText = Content.Load<SpriteFont>("Fonts/Arial30");
                 fntDefaultText = Content.Load<SpriteFont>("Fonts/Oxanium Bold Bigger");
                 sprActiveCreatureCursor = Content.Load<Texture2D>("Sorcerer Street/Ressources/Active Creature Cursor");
@@ -359,20 +386,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Card.InitTextParser(this, Content, Symbols, fntMenuText, TextColor);
                 }
-            }
-
-            TerrainHolder.LoadData();
-            LoadMap();
-            LoadMapAssets();
-            foreach (Player Player in ListPlayer)
-            {
-                PreloadSpellVisuals(Player);
-            }
-
-            Dictionary<string, CutsceneScript> ConquestScripts = CutsceneScriptHolder.LoadAllScripts(typeof(SorcererStreetMapCutsceneScriptHolder), this);
-            foreach (CutsceneScript ActiveListScript in ConquestScripts.Values)
-            {
-                DicCutsceneScript.Add(ActiveListScript.Name, ActiveListScript);
             }
         }
 
@@ -483,7 +496,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             //Clear everything.
             ListTileSet = new List<Texture2D>();
-            FileStream FS = new FileStream("Content/Sorcerer Street/Maps/" + BattleMapPath + ".pem", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ContentPaths.GetReadPath("Content/Sorcerer Street/Maps/" + BattleMapPath + ".pem"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             BR.BaseStream.Seek(0, SeekOrigin.Begin);
 
@@ -1013,7 +1026,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 for (int B = 0; B < ListBackground.Count; B++)
                 {
                     ListBackground[B].Draw(g, Constants.Width, Constants.Height);
-                    ListBackground[B].Draw3D(Camera3D, Matrix.CreateTranslation(new Vector3(0, 0, 0)));
+                    Camera3D BackgroundCamera = Camera3D;
+                    if (Camera3DOverride != null)
+                    {
+                        BackgroundCamera = Camera3DOverride;
+                    }
+                    ListBackground[B].Draw3D(BackgroundCamera, Matrix.CreateTranslation(new Vector3(0, 0, 0)));
                 }
 
                 g.Begin();

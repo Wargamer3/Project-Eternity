@@ -4,6 +4,7 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Content;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Rendering;
 
@@ -107,7 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             string[] ArenaPaths = new string[ArenaNames.Length];
             for (int A = 0; A < ArenaNames.Length; A++)
             {
-                ArenaPaths[A] = Path.Combine("Content", "Sorcerer Street", "Models", "Battle", ArenaNames[A] + ".glb");
+                ArenaPaths[A] = ContentPaths.GetReadPath(Path.Combine("Content", "Sorcerer Street", "Models", "Battle", ArenaNames[A] + ".glb"));
             }
             return ArenaPaths;
         }

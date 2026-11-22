@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Online;
@@ -19,6 +19,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardSymbols.Load(Content);
             IconHolder.Load(Content);
             Card.InitTextParser(null, Content, CardSymbols.Symbols, Content.Load<Microsoft.Xna.Framework.Graphics.SpriteFont>("Fonts/Arial30"), SorcererStreetMap.TextColor);
+        }
+
+        protected override void InitializePlayerCatalogs()
+        {
+            SorcererStreetBattleParams Params = new SorcererStreetBattleParams(new SorcererStreetBattleContext());
+            PlayerManager.DicUnitType = ProjectEternity.Core.Units.Unit.LoadAllUnits();
+            PlayerManager.DicRequirement = Params.DicRequirement;
+            PlayerManager.DicEffect = Params.DicEffect;
+            PlayerManager.DicAutomaticSkillTarget = Params.DicAutomaticSkillTarget;
+            PlayerManager.DicManualSkillTarget = Params.DicManualSkillTarget;
         }
 
         protected override void PopulateGameClientScripts(Dictionary<string, OnlineScript> DicOnlineGameClientScripts)

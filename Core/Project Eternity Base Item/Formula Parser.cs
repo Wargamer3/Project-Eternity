@@ -8,12 +8,14 @@ namespace ProjectEternity.Core
     {
         public string Evaluate(string Expression)
         {
+#if !WINDOWS_UAP
             if (Expression.StartsWith("//C#"))
             {
                 return EvaluateWithRoslyn(Expression);
             }
 
 
+#endif
             Expression = Expression.ToLower();
             //Expression = Expression.Replace(" ", "");
             Expression = Expression.Replace("true", "1");
@@ -612,11 +614,13 @@ namespace ProjectEternity.Core
             }
         }
 
+#if !WINDOWS_UAP
         private string EvaluateWithRoslyn(string Expression)
         {
             return Roslyn.RoslynWrapper.EvaluateAsync<string>(Expression);
         }
 
+#endif
         protected void ComputeValues(ref string Right, ref string Left, out double RightValue, out double LeftValue, out bool RightIsNumber, out bool LeftIsNumber)
         {
             string RightNumber = Right.Replace(" ", "");

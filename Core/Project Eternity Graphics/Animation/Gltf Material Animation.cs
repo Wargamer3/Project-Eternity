@@ -51,7 +51,7 @@ namespace ProjectEternity.Core.Graphics
             }
 
 
-            if (!float.IsFinite(Duration))
+            if (float.IsNaN(Duration) || float.IsInfinity(Duration))
             {
                 Duration = 0f;
             }
@@ -71,7 +71,7 @@ namespace ProjectEternity.Core.Graphics
             Track.MaterialIndex = MaterialIndex;
             Track.Duration = Duration;
             Track.AccumulateLoops = AccumulateUvLoops;
-            if (AccumulateUvLoops && float.IsFinite(Delta.X) && float.IsFinite(Delta.Y))
+            if (AccumulateUvLoops && !float.IsNaN(Delta.X) && !float.IsInfinity(Delta.X) && !float.IsNaN(Delta.Y) && !float.IsInfinity(Delta.Y))
             {
                 Track.LoopDelta = new Vector2(Delta.X, Delta.Y);
             }

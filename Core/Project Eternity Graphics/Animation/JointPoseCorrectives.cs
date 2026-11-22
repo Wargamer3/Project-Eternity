@@ -60,7 +60,7 @@ namespace ProjectEternity.Core.Graphics
 
         public bool Update(ArmatureInstance Armature)
         {
-            Array.Clear(ArrayWeights);
+            Array.Clear(ArrayWeights, 0, ArrayWeights.Length);
             foreach (Joint Joint in ListJoints)
             {
                 Vector3 Start = Armature.LogicalNodes[Joint.ListNodes[0]].ModelMatrix.Translation;

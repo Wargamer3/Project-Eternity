@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class ActionPanelCardSelectionPhase : BattleMapActionPanel
     {
+        public const float HandCardScale = 0.545f;
 
         protected readonly SorcererStreetMap Map;
         protected int ActivePlayerIndex;
@@ -454,9 +455,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CanSelectCard(HandCard, out _) == DuringTransition;
         }
 
+        public static Vector2 GetHandCardCenter(int CardIndex)
+        {
+            return new Vector2((261f + 234f * CardIndex) * Constants.Width / 1920f, 870f * Constants.Height / 1080f);
+        }
+
         public void DrawIntro(CustomSpriteBatch g)
         {
-            //Have every cards flips to reveal themselves
+            // Keep the hand in its selection slots during the transition.
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
                 Color CardColor = Color.White;
@@ -465,18 +471,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                 }
 
-                DrawCardMiniature(g, GameScreen.sprPixel, CardColor, C * 80 + 10, 0.26f);
+                DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, false, GetHandCardCenter(C).X, HandCardScale, 0f, 0f);
             }
 
             if (EndCardText != string.Empty)
             {
-                DrawCardMiniature(g, GameScreen.sprPixel, Color.Green, Constants.Width - 140, 0.26f);
+                DrawCardMiniature(g, Map.sprEndTurn, Color.White, false, 1638f * Constants.Width / 1920f, HandCardScale, 0f, 0f);
             }
         }
 
         public void DrawOutro(CustomSpriteBatch g)
         {
-            //Have every cards flips to reveal themselves
+            // Keep the hand in its selection slots during the transition.
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
                 Color CardColor = Color.White;
@@ -485,12 +491,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                 }
 
-                DrawCardMiniature(g, GameScreen.sprPixel, CardColor, C * 80 + 10, 0.26f);
+                DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, false, GetHandCardCenter(C).X, HandCardScale, 0f, 0f);
             }
 
             if (EndCardText != string.Empty)
             {
-                DrawCardMiniature(g, GameScreen.sprPixel, Color.Green, Constants.Width - 140, 0.26f);
+                DrawCardMiniature(g, Map.sprEndTurn, Color.White, false, 1638f * Constants.Width / 1920f, HandCardScale, 0f, 0f);
             }
         }
 
@@ -506,8 +512,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 //Display END at the right of the cards in the hand to end your turn
                 //Display Start at the right of the cards in the hand for a battle
 
-                float Scale = 0.545f;
-                int DistanceBetweenCard = 234;
+                float Scale = HandCardScale;
                 for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
                 {
                     Color CardColor = Color.White;
@@ -516,7 +521,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                     }
 
-                    DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, C == ActionMenuCursor, C * DistanceBetweenCard + DistanceBetweenCard + 27, Scale, AnimationTimer, 0.02f);
+                    DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, C == ActionMenuCursor, GetHandCardCenter(C).X, Scale, AnimationTimer, 0.02f);
                 }
 
                 if (DrawDrawInfo && ActionMenuCursor < ActivePlayer.ListCardInHand.Count)
@@ -526,14 +531,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (EndCardText != string.Empty)
                 {
-                    DrawCardMiniature(g, Map.sprEndTurn, Color.White, ActionMenuCursor == ActivePlayer.ListCardInHand.Count, 6 * DistanceBetweenCard + DistanceBetweenCard, Scale, AnimationTimer, 0.05f);
+                    DrawCardMiniature(g, Map.sprEndTurn, Color.White, ActionMenuCursor == ActivePlayer.ListCardInHand.Count, 1638f * Constants.Width / 1920f, Scale, AnimationTimer, 0.05f);
                 }
 
-                int CursorPositionX = DistanceBetweenCard / 2 + DistanceBetweenCard * ActionMenuCursor;
-                if (ActionMenuCursor == ActivePlayer.ListCardInHand.Count)
+                int CardIndex = ActionMenuCursor;
+                if (CardIndex == ActivePlayer.ListCardInHand.Count)
                 {
-                    CursorPositionX = DistanceBetweenCard / 2 + DistanceBetweenCard * 6;
+                    CardIndex = 6;
                 }
+                float CursorPositionX = (117f + 234f * CardIndex) * Constants.Width / 1920f;
 
                 MenuHelper.DrawFingerIcon(g, new Vector2(CursorPositionX, Constants.Height - Constants.Height / 6));
             }
@@ -543,21 +549,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        private void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, float X, float MaxScale)
-        {
-            float RealRotationTimer = AnimationTimer % MathHelper.TwoPi;
-            float Y = Constants.Width - 140;
-
-            float FinalScale = (float)Math.Sin(RealRotationTimer) * MaxScale;
-
-            Card.DrawCardMiniature(g, sprCard, GameScreen.sprPixel, CardFrontColor, X, Y, FinalScale, MaxScale, RealRotationTimer < MathHelper.Pi);
-        }
-
         private static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTimer, float ExtraAnimationScale)
         {
-            float Y = 870;
+            float Y = GetHandCardCenter(0).Y;
 
-            float Scale = ExtraAnimationScale;
+            float Scale = 0f;
             if (Selected)
             {
                 if (AnimationTimer < 150)

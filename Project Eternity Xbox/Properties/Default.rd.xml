@@ -1,0 +1,18 @@
+<Directives xmlns="http://schemas.microsoft.com/netfx/2013/01/metadata">
+  <Application>
+    <Assembly Name="*Application*" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Base Item" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Core AIs" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Unit" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Animation Screen" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Core Timelines" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Core Scripts" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Visual Novel" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Core Effects" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Battle Map Props" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Battle Map" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Sorcerer Street" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Sorcerer Street Effects" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Sorcerer Street Scripts" Dynamic="Required All" />
+  </Application>
+</Directives>

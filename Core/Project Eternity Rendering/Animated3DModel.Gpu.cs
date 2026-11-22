@@ -1,4 +1,5 @@
-﻿using System;
+using ProjectEternity.Core.Graphics;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -34,12 +35,17 @@ namespace ProjectEternity.Core.Rendering
 
             public override int GetHashCode()
             {
-                return HashCode.Combine(Device, Width, Height, Digest);
+                unchecked
+                {
+                    return (((Device.GetHashCode() * 397) ^ Width) * 397 ^ Height) * 397 ^ Digest.GetHashCode();
+                }
             }
         }
 
         private readonly bool EnableGpu = true;
         private Effect GpuEffect;
+        private Matrix GpuWorldViewProjection;
+        private int GpuLightCount;
         private readonly Vector4[] LightDirections;
         private readonly Vector3[] LightColors;
         private static readonly Dictionary<MorphTextureKey, MorphTextures> MorphTextureCache;
@@ -51,9 +57,76 @@ namespace ProjectEternity.Core.Rendering
             public GpuGeometry Gpu;
         }
 
+        private sealed class GpuShaderParameters
+        {
+            public readonly EffectParameter MorphIndices;
+            public readonly EffectParameter MorphWeights;
+            public readonly EffectParameter MorphEnabled;
+            public readonly EffectParameter MorphPositionEnabled;
+            public readonly EffectParameter MorphNormalEnabled;
+            public readonly EffectParameter MorphPositions;
+            public readonly EffectParameter MorphNormals;
+            public readonly EffectParameter MorphSize;
+            public readonly EffectParameter Bones;
+            public readonly EffectParameter WorldViewProjection;
+            public readonly EffectParameter UvOffset;
+            public readonly EffectParameter MaterialAlphaMode;
+            public readonly EffectParameter AlphaCutoff;
+            public readonly EffectParameter GlobalOpacity;
+            public readonly EffectParameter TexturePremultiplied;
+            public readonly EffectParameter MaterialColor;
+            public readonly EffectParameter IsTranslucent;
+            public readonly EffectParameter TwoSidedLight;
+            public readonly EffectParameter HasNormals;
+            public readonly EffectParameter TransformNormals;
+            public readonly EffectParameter SelfIllumination;
+            public readonly EffectParameter LightingEnabled;
+            public readonly EffectParameter Ambient;
+            public readonly EffectParameter LightCount;
+            public readonly EffectParameter LightDirections;
+            public readonly EffectParameter LightColors;
+            public readonly EffectParameter AlphaPass;
+            public readonly EffectParameter ModelTexture;
+
+            public GpuShaderParameters(EffectParameterCollection Parameters)
+            {
+                MorphIndices = Parameters["MorphIndices"];
+                MorphWeights = Parameters["MorphWeights"];
+                MorphEnabled = Parameters["MorphEnabled"];
+                MorphPositionEnabled = Parameters["MorphPositionEnabled"];
+                MorphNormalEnabled = Parameters["MorphNormalEnabled"];
+                MorphPositions = Parameters["MorphPositions"];
+                MorphNormals = Parameters["MorphNormals"];
+                MorphSize = Parameters["MorphSize"];
+                Bones = Parameters["Bones"];
+                WorldViewProjection = Parameters["WorldViewProjection"];
+                UvOffset = Parameters["UvOffset"];
+                MaterialAlphaMode = Parameters["MaterialAlphaMode"];
+                AlphaCutoff = Parameters["AlphaCutoff"];
+                GlobalOpacity = Parameters["GlobalOpacity"];
+                TexturePremultiplied = Parameters["TexturePremultiplied"];
+                MaterialColor = Parameters["MaterialColor"];
+                IsTranslucent = Parameters["IsTranslucent"];
+                TwoSidedLight = Parameters["TwoSidedLight"];
+                HasNormals = Parameters["HasNormals"];
+                TransformNormals = Parameters["TransformNormals"];
+                SelfIllumination = Parameters["SelfIllumination"];
+                LightingEnabled = Parameters["LightingEnabled"];
+                Ambient = Parameters["Ambient"];
+                LightCount = Parameters["LightCount"];
+                LightDirections = Parameters["LightDirections"];
+                LightColors = Parameters["LightColors"];
+                AlphaPass = Parameters["AlphaPass"];
+                ModelTexture = Parameters["ModelTexture"];
+            }
+        }
+
         private sealed class GpuGeometry : IDisposable
         {
             public VertexBuffer Buffer;
+            public readonly Effect PartEffect;
+            public readonly GpuShaderParameters Parameters;
+            public bool PoseParametersDirty = true;
             public MorphTextures Morph;
             public Texture2D Positions => Morph.Positions;
             public Texture2D Normals => Morph.Normals;
@@ -64,19 +137,27 @@ namespace ProjectEternity.Core.Rendering
             public Matrix[] Bones;
             public readonly Vector4[] MorphIndices;
             public readonly Vector4[] MorphWeights;
+            public readonly int[] ArraySortMorphTarget;
+            public readonly float[] ArraySortMorphWeight;
+            public int SortMorphCount;
             public int TargetCount;
             public bool HasMorphPositions;
             public bool HasMorphNormals;
 
-            public GpuGeometry()
+            public GpuGeometry(Effect SourceEffect)
             {
+                PartEffect = SourceEffect.Clone();
+                Parameters = new GpuShaderParameters(PartEffect.Parameters);
                 MorphIndices = new Vector4[2];
                 MorphWeights = new Vector4[2];
+                ArraySortMorphTarget = new int[8];
+                ArraySortMorphWeight = new float[8];
             }
 
 
             public void Dispose()
             {
+                PartEffect.Dispose();
                 if (Buffer != null)
                 {
                     Buffer.Dispose();
@@ -114,9 +195,14 @@ namespace ProjectEternity.Core.Rendering
         private static MorphTextures AcquireMorphTextures(GraphicsDevice Device, int Width, int Height, Vector4[] Positions, Vector4[] Normals)
         {
             using IncrementalHash Hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+#if WINDOWS_UAP
+            Hash.AppendData(MemoryMarshal.AsBytes(Positions.AsSpan()).ToArray());
+            Hash.AppendData(MemoryMarshal.AsBytes(Normals.AsSpan()).ToArray());
+#else
             Hash.AppendData(MemoryMarshal.AsBytes(Positions.AsSpan()));
             Hash.AppendData(MemoryMarshal.AsBytes(Normals.AsSpan()));
-            MorphTextureKey Key = new MorphTextureKey(Device, Width, Height, Convert.ToHexString(Hash.GetHashAndReset()));
+#endif
+            MorphTextureKey Key = new MorphTextureKey(Device, Width, Height, BitConverter.ToString(Hash.GetHashAndReset()).Replace("-", string.Empty));
             lock (MorphTextureCache)
             {
                 if (!MorphTextureCache.TryGetValue(Key, out MorphTextures Entry))
@@ -125,7 +211,14 @@ namespace ProjectEternity.Core.Rendering
                     try
                     {
                         Entry.Positions = new Texture2D(Device, Width, Height, false, SurfaceFormat.Vector4);
-                        Entry.Normals = new Texture2D(Device, Width, Height, false, SurfaceFormat.Vector4);
+                        int NormalWidth = Width;
+                        int NormalHeight = Height;
+                        if (Normals.Length == 1)
+                        {
+                            NormalWidth = 1;
+                            NormalHeight = 1;
+                        }
+                        Entry.Normals = new Texture2D(Device, NormalWidth, NormalHeight, false, SurfaceFormat.Vector4);
                         Entry.Positions.SetData(Positions);
                         Entry.Normals.SetData(Normals);
                         MorphTextureCache.Add(Key, Entry);
@@ -218,7 +311,7 @@ namespace ProjectEternity.Core.Rendering
                 for (int V = 0; V < Part.Decoder.VertexCount; V++)
                 {
                     SparseWeight8 Weights = Part.Decoder.GetSkinWeights(V);
-                    if (Transform is SkinnedTransform && (!float.IsFinite(Weights.WeightSum) || Weights.WeightSum <= 0))
+                    if (Transform is SkinnedTransform && (!FloatingPoint.IsFinite(Weights.WeightSum) || Weights.WeightSum <= 0))
                     {
                         GpuFallbackReason = "A skinned vertex has no finite positive weight sum.";
                         return;
@@ -267,7 +360,7 @@ namespace ProjectEternity.Core.Rendering
 
         private void BuildGpuPart(GraphicsDevice Device, AnimatedPart Part)
         {
-            GpuGeometry Gpu = new GpuGeometry();
+            GpuGeometry Gpu = new GpuGeometry(GpuEffect);
             Part.Gpu = Gpu;
             int BoneCount = 1;
             if (GetPartTransform(Part) is SkinnedTransform Skin)
@@ -308,7 +401,15 @@ namespace ProjectEternity.Core.Rendering
                 int Width = Math.Min(4096, Texels);
                 int Height = (Texels + Width - 1) / Width;
                 Vector4[] ArrayPositions = new Vector4[Width * Height];
-                Vector4[] ArrayNormals = new Vector4[Width * Height];
+                Vector4[] ArrayNormals;
+                if (Gpu.HasMorphNormals)
+                {
+                    ArrayNormals = new Vector4[Width * Height];
+                }
+                else
+                {
+                    ArrayNormals = new Vector4[1];
+                }
                 for (int T = 0; T < Gpu.TargetCount; T++)
                 {
                     for (int V = 0; V < Count; V++)
@@ -322,16 +423,19 @@ namespace ProjectEternity.Core.Rendering
                     }
                 }
 
-                for (int T = 0; T < Gpu.TargetCount; T++)
+                if (Gpu.HasMorphNormals)
                 {
-                    for (int V = 0; V < Count; V++)
+                    for (int T = 0; T < Gpu.TargetCount; T++)
                     {
-                        Vector3 NormalDelta = Vector3.Zero;
-                        if (T < ArrayNormalDeltas[V].Length)
+                        for (int V = 0; V < Count; V++)
                         {
-                            NormalDelta = ToXna(ArrayNormalDeltas[V][T]);
+                            Vector3 NormalDelta = Vector3.Zero;
+                            if (T < ArrayNormalDeltas[V].Length)
+                            {
+                                NormalDelta = ToXna(ArrayNormalDeltas[V][T]);
+                            }
+                            ArrayNormals[T * Count + V] = new Vector4(NormalDelta, 0);
                         }
-                        ArrayNormals[T * Count + V] = new Vector4(NormalDelta, 0);
                     }
                 }
 
@@ -421,9 +525,11 @@ namespace ProjectEternity.Core.Rendering
         }
         private static Matrix ToXna(System.Numerics.Matrix4x4 M)
         {
-            if (!float.IsFinite(M.M11) || !float.IsFinite(M.M12) || !float.IsFinite(M.M13) || !float.IsFinite(M.M14) || !float.IsFinite(M.M21) || !float.IsFinite(M.M22) || !float.IsFinite(M.M23)
-                || !float.IsFinite(M.M24) || !float.IsFinite(M.M31) || !float.IsFinite(M.M32) || !float.IsFinite(M.M33) || !float.IsFinite(M.M34) || !float.IsFinite(M.M41) || !float.IsFinite(M.M42)
-                || !float.IsFinite(M.M43) || !float.IsFinite(M.M44))
+            if (!FloatingPoint.IsFinite(M.M11) || !FloatingPoint.IsFinite(M.M12) || !FloatingPoint.IsFinite(M.M13) || !FloatingPoint.IsFinite(M.M14) || !FloatingPoint.IsFinite(M.M21)
+                || !FloatingPoint.IsFinite(M.M22) || !FloatingPoint.IsFinite(M.M23)
+                || !FloatingPoint.IsFinite(M.M24) || !FloatingPoint.IsFinite(M.M31) || !FloatingPoint.IsFinite(M.M32) || !FloatingPoint.IsFinite(M.M33) || !FloatingPoint.IsFinite(M.M34)
+                    || !FloatingPoint.IsFinite(M.M41) || !FloatingPoint.IsFinite(M.M42)
+                || !FloatingPoint.IsFinite(M.M43) || !FloatingPoint.IsFinite(M.M44))
             {
                 throw new InvalidDataException("An animated bone matrix is non-finite.");
             }
@@ -438,7 +544,7 @@ namespace ProjectEternity.Core.Rendering
                 return;
             }
 
-            if (!float.IsFinite(Weight) || Index != MorphTransform.COMPLEMENT_INDEX && (Index < 0 || Index >= Gpu.TargetCount))
+            if (!FloatingPoint.IsFinite(Weight) || Index != MorphTransform.COMPLEMENT_INDEX && (Index < 0 || Index >= Gpu.TargetCount))
             {
                 throw new InvalidDataException("An animated morph weight is non-finite or references an invalid target.");
             }
@@ -449,6 +555,7 @@ namespace ProjectEternity.Core.Rendering
             foreach (AnimatedPart Part in ListAnimatedPart)
             {
                 GpuGeometry Gpu = Part.Gpu;
+                Gpu.PoseParametersDirty = true;
                 IGeometryTransform Transform = GetPartTransform(Part);
                 if (Transform is SkinnedTransform Skin)
                 {
@@ -489,6 +596,18 @@ namespace ProjectEternity.Core.Rendering
 
                 bool HasMorph = Gpu.HasMorphPositions && !MorphWeights.IsWeightless;
                 bool Absolute = MorphPose != null && MorphPose.AbsoluteMorphTargets;
+                Gpu.SortMorphCount = 0;
+                if (HasMorph)
+                {
+                    AddSortMorphWeight(Gpu, MorphWeights.Index0, MorphWeights.Weight0);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index1, MorphWeights.Weight1);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index2, MorphWeights.Weight2);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index3, MorphWeights.Weight3);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index4, MorphWeights.Weight4);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index5, MorphWeights.Weight5);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index6, MorphWeights.Weight6);
+                    AddSortMorphWeight(Gpu, MorphWeights.Index7, MorphWeights.Weight7);
+                }
                 // Keep exact posed triangle sorting, but only evaluate unique positions, never colours/normals.
                 for (int V = 0; V < Gpu.BasePositions.Length; V++)
                 {
@@ -496,15 +615,24 @@ namespace ProjectEternity.Core.Rendering
                     if (HasMorph)
                     {
                         Position = Vector3.Zero;
-                        SparseWeight8 W = MorphWeights;
-                        AddMorphPosition(ref Position, Gpu, V, W.Index0, W.Weight0, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index1, W.Weight1, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index2, W.Weight2, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index3, W.Weight3, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index4, W.Weight4, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index5, W.Weight5, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index6, W.Weight6, Absolute);
-                        AddMorphPosition(ref Position, Gpu, V, W.Index7, W.Weight7, Absolute);
+                        for (int M = 0; M < Gpu.SortMorphCount; M++)
+                        {
+                            int TargetIndex = Gpu.ArraySortMorphTarget[M];
+                            Vector3 Value = Gpu.BasePositions[V];
+                            if (TargetIndex != MorphTransform.COMPLEMENT_INDEX)
+                            {
+                                Vector3 Delta = ToXna(Gpu.PositionDeltas[V][TargetIndex]);
+                                if (Absolute)
+                                {
+                                    Value = Delta;
+                                }
+                                else
+                                {
+                                    Value = Value + Delta;
+                                }
+                            }
+                            Position += Value * Gpu.ArraySortMorphWeight[M];
+                        }
                     }
 
                     if (Transform is SkinnedTransform)
@@ -536,28 +664,15 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private static void AddMorphPosition(ref Vector3 Sum, GpuGeometry Gpu, int Vertex, int Index, float Weight, bool Absolute)
+        private static void AddSortMorphWeight(GpuGeometry Gpu, int TargetIndex, float Weight)
         {
             if (Weight == 0)
             {
                 return;
             }
-
-            Vector3 Value = Gpu.BasePositions[Vertex];
-            if (Index != MorphTransform.COMPLEMENT_INDEX)
-            {
-                Vector3 Delta = ToXna(Gpu.PositionDeltas[Vertex][Index]);
-                if (Absolute)
-                {
-                    Value = Delta;
-                }
-                else
-                {
-                    Value = Value + Delta;
-                }
-            }
-
-            Sum += Value * Weight;
+            Gpu.ArraySortMorphTarget[Gpu.SortMorphCount] = TargetIndex;
+            Gpu.ArraySortMorphWeight[Gpu.SortMorphCount] = Weight;
+            ++Gpu.SortMorphCount;
         }
 
         private static void AddSkinPosition(ref Vector3 Sum, GpuGeometry Gpu, Vector3 Position, int Index, float Weight)
@@ -568,72 +683,10 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private void DrawGpuPart(GraphicsDevice Device, AlphaTestEffect ReferenceEffect, AnimatedPart Part, bool Sorted)
+        private void UpdateGpuLighting()
         {
-            if (CurrentLighting.LightDirections.Length > 8 || CurrentLighting.LightColors.Length > 8)
-            {
-                throw new NotSupportedException("The board animation shader supports up to eight lights.");
-            }
-
-            GpuGeometry Gpu = Part.Gpu;
-            EffectParameterCollection P = GpuEffect.Parameters;
-            IGeometryTransform Transform = GetPartTransform(Part);
-            SparseWeight8 Weights;
-            if (Transform is MorphTransform Morph)
-            {
-                Weights = Morph.MorphWeights;
-            }
-            else
-            {
-                Weights = default;
-            }
-            Gpu.MorphIndices[0] = new Vector4(MorphIndex(Weights.Index0), MorphIndex(Weights.Index1), MorphIndex(Weights.Index2), MorphIndex(Weights.Index3));
-            Gpu.MorphIndices[1] = new Vector4(MorphIndex(Weights.Index4), MorphIndex(Weights.Index5), MorphIndex(Weights.Index6), MorphIndex(Weights.Index7));
-            Gpu.MorphWeights[0] = new Vector4(Weights.Weight0, Weights.Weight1, Weights.Weight2, Weights.Weight3);
-            Gpu.MorphWeights[1] = new Vector4(Weights.Weight4, Weights.Weight5, Weights.Weight6, Weights.Weight7);
-            P["MorphIndices"].SetValue(Gpu.MorphIndices);
-            P["MorphWeights"].SetValue(Gpu.MorphWeights);
-            P["MorphEnabled"].SetValue(Convert.ToSingle(Gpu.TargetCount > 0 && !Weights.IsWeightless));
-            P["MorphPositionEnabled"].SetValue(Convert.ToSingle(Gpu.HasMorphPositions));
-            P["MorphNormalEnabled"].SetValue(Convert.ToSingle(Gpu.HasMorphNormals));
-            if (Gpu.TargetCount > 0)
-            {
-                P["MorphPositions"].SetValue(Gpu.Positions);
-                P["MorphNormals"].SetValue(Gpu.Normals);
-                P["MorphSize"].SetValue(new Vector4(Gpu.Positions.Width, Gpu.Positions.Height, Gpu.BasePositions.Length, Convert.ToSingle(((MorphTransform)Transform).AbsoluteMorphTargets)));
-            }
-
-            P["Bones"].SetValue(Gpu.Bones);
-            P["WorldViewProjection"].SetValue(ReferenceEffect.World * ReferenceEffect.View * ReferenceEffect.Projection);
-            if (!TryGetAnimatedUVOffset(Part.MaterialIndex, out Vector2 Offset))
-            {
-                Offset = Part.UVOffset;
-            }
-            P["UvOffset"].SetValue(ProjectEternity.Core.Graphics.GltfTextureCoordinates.Wrap(Offset));
-            System.Numerics.Vector4 Material = SampleMaterialColor(Part);
-            if (Part.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
-            {
-                Material.W *= ReferenceEffect.Alpha;
-            }
-            P["MaterialAlphaMode"].SetValue(Convert.ToInt32(Part.MaterialAlphaMode));
-            P["AlphaCutoff"].SetValue(Part.AlphaCutoff);
-            P["GlobalOpacity"].SetValue(ReferenceEffect.Alpha);
-            P["TexturePremultiplied"].SetValue(Convert.ToSingle(PremultipliedTextures));
-            P["MaterialColor"].SetValue(new Vector4(Material.X, Material.Y, Material.Z, Material.W));
-            P["IsTranslucent"].SetValue(Convert.ToSingle(Part.IsTranslucent || ReferenceEffect.Alpha < 1));
-            bool TwoSidedLight = Part.IsTranslucent || Part.IsAdditive;
-            if (Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
-            {
-                TwoSidedLight = Part.DoubleSided;
-            }
-            P["TwoSidedLight"].SetValue(Convert.ToSingle(TwoSidedLight));
-            P["HasNormals"].SetValue(Convert.ToSingle(Part.HasNormals));
-            P["TransformNormals"].SetValue(Convert.ToSingle(Transform is not SkinnedTransform));
-            P["SelfIllumination"].SetValue(Part.SelfIllumination);
-            P["LightingEnabled"].SetValue(Convert.ToSingle(CurrentLighting.Enabled));
-            P["Ambient"].SetValue(CurrentLighting.Ambient);
-            int Lights = Math.Min(CurrentLighting.LightDirections.Length, CurrentLighting.LightColors.Length);
-            for (int L = 0; L < Lights; L++)
+            GpuLightCount = Math.Min(8, Math.Min(CurrentLighting.LightDirections.Length, CurrentLighting.LightColors.Length));
+            for (int L = 0; L < GpuLightCount; L++)
             {
                 Vector4 Direction = CurrentLighting.LightDirections[L];
                 if (Direction.LengthSquared() > 0)
@@ -647,9 +700,79 @@ namespace ProjectEternity.Core.Rendering
                 LightColors[L] = CurrentLighting.LightColors[L];
             }
 
-            P["LightCount"].SetValue(Lights);
-            P["LightDirections"].SetValue(LightDirections);
-            P["LightColors"].SetValue(LightColors);
+        }
+
+        private void DrawGpuPart(GraphicsDevice Device, AlphaTestEffect ReferenceEffect, AnimatedPart Part, bool Sorted)
+        {
+            if (CurrentLighting.LightDirections.Length > 8 || CurrentLighting.LightColors.Length > 8)
+            {
+                throw new NotSupportedException("The board animation shader supports up to eight lights.");
+            }
+
+            GpuGeometry Gpu = Part.Gpu;
+            GpuShaderParameters ShaderParameters = Gpu.Parameters;
+            IGeometryTransform Transform = GetPartTransform(Part);
+            if (Gpu.PoseParametersDirty)
+            {
+                SparseWeight8 Weights;
+                if (Transform is MorphTransform Morph)
+                {
+                    Weights = Morph.MorphWeights;
+                }
+                else
+                {
+                    Weights = default;
+                }
+                Gpu.MorphIndices[0] = new Vector4(MorphIndex(Weights.Index0), MorphIndex(Weights.Index1), MorphIndex(Weights.Index2), MorphIndex(Weights.Index3));
+                Gpu.MorphIndices[1] = new Vector4(MorphIndex(Weights.Index4), MorphIndex(Weights.Index5), MorphIndex(Weights.Index6), MorphIndex(Weights.Index7));
+                Gpu.MorphWeights[0] = new Vector4(Weights.Weight0, Weights.Weight1, Weights.Weight2, Weights.Weight3);
+                Gpu.MorphWeights[1] = new Vector4(Weights.Weight4, Weights.Weight5, Weights.Weight6, Weights.Weight7);
+                ShaderParameters.MorphIndices.SetValue(Gpu.MorphIndices);
+                ShaderParameters.MorphWeights.SetValue(Gpu.MorphWeights);
+                ShaderParameters.MorphEnabled.SetValue(Convert.ToSingle(Gpu.TargetCount > 0 && !Weights.IsWeightless));
+                ShaderParameters.MorphPositionEnabled.SetValue(Convert.ToSingle(Gpu.HasMorphPositions));
+                ShaderParameters.MorphNormalEnabled.SetValue(Convert.ToSingle(Gpu.HasMorphNormals));
+                if (Gpu.TargetCount > 0)
+                {
+                    ShaderParameters.MorphPositions.SetValue(Gpu.Positions);
+                    ShaderParameters.MorphNormals.SetValue(Gpu.Normals);
+                    ShaderParameters.MorphSize.SetValue(new Vector4(Gpu.Positions.Width, Gpu.Positions.Height, Gpu.BasePositions.Length, Convert.ToSingle(((MorphTransform)Transform).AbsoluteMorphTargets)));
+                }
+
+                ShaderParameters.Bones.SetValue(Gpu.Bones);
+                Gpu.PoseParametersDirty = false;
+            }
+            ShaderParameters.WorldViewProjection.SetValue(GpuWorldViewProjection);
+            if (!TryGetAnimatedUVOffset(Part.MaterialIndex, out Vector2 Offset))
+            {
+                Offset = Part.UVOffset;
+            }
+            ShaderParameters.UvOffset.SetValue(ProjectEternity.Core.Graphics.GltfTextureCoordinates.Wrap(Offset));
+            System.Numerics.Vector4 Material = SampleMaterialColor(Part);
+            if (Part.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
+            {
+                Material.W *= ReferenceEffect.Alpha;
+            }
+            ShaderParameters.MaterialAlphaMode.SetValue(Convert.ToInt32(Part.MaterialAlphaMode));
+            ShaderParameters.AlphaCutoff.SetValue(Part.AlphaCutoff);
+            ShaderParameters.GlobalOpacity.SetValue(ReferenceEffect.Alpha);
+            ShaderParameters.TexturePremultiplied.SetValue(Convert.ToSingle(PremultipliedTextures));
+            ShaderParameters.MaterialColor.SetValue(new Vector4(Material.X, Material.Y, Material.Z, Material.W));
+            ShaderParameters.IsTranslucent.SetValue(Convert.ToSingle(Part.IsTranslucent || ReferenceEffect.Alpha < 1));
+            bool TwoSidedLight = Part.IsTranslucent || Part.IsAdditive;
+            if (Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
+            {
+                TwoSidedLight = Part.DoubleSided;
+            }
+            ShaderParameters.TwoSidedLight.SetValue(Convert.ToSingle(TwoSidedLight));
+            ShaderParameters.HasNormals.SetValue(Convert.ToSingle(Part.HasNormals));
+            ShaderParameters.TransformNormals.SetValue(Convert.ToSingle(Transform is not SkinnedTransform));
+            ShaderParameters.SelfIllumination.SetValue(Part.SelfIllumination);
+            ShaderParameters.LightingEnabled.SetValue(Convert.ToSingle(CurrentLighting.Enabled));
+            ShaderParameters.Ambient.SetValue(CurrentLighting.Ambient);
+            ShaderParameters.LightCount.SetValue(GpuLightCount);
+            ShaderParameters.LightDirections.SetValue(LightDirections);
+            ShaderParameters.LightColors.SetValue(LightColors);
             float AlphaPass;
             switch (ReferenceEffect.AlphaFunction)
             {
@@ -665,13 +788,13 @@ namespace ProjectEternity.Core.Rendering
                     AlphaPass = 2f;
                     break;
             }
-            P["AlphaPass"].SetValue(AlphaPass);
+            ShaderParameters.AlphaPass.SetValue(AlphaPass);
             Texture2D ModelTexture = Part.Part.Texture;
             if (ModelTexture == null)
             {
                 ModelTexture = WhiteTexture;
             }
-            P["ModelTexture"].SetValue(ModelTexture);
+            ShaderParameters.ModelTexture.SetValue(ModelTexture);
             SetCull(Device, Part, ReferenceEffect);
             Device.SetVertexBuffer(Gpu.Buffer);
             if (Sorted)
@@ -682,7 +805,7 @@ namespace ProjectEternity.Core.Rendering
             {
                 Device.Indices = null;
             }
-            foreach (EffectPass Pass in GpuEffect.CurrentTechnique.Passes)
+            foreach (EffectPass Pass in Gpu.PartEffect.CurrentTechnique.Passes)
             {
                 Pass.Apply();
                 if (Sorted)

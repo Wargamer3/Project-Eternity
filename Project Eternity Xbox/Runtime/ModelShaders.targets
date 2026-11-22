@@ -1,0 +1,23 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RuntimeShaderCompiler>$(MSBuildThisFileDirectory)..\..\.tools\mgcb381\mgcb.exe</RuntimeShaderCompiler>
+    <RuntimeShaderSource>$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Shaders\</RuntimeShaderSource>
+    <RuntimeShaderOutput>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\RuntimeContent</RuntimeShaderOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeShaderInput Include="$(RuntimeShaderSource)*.fx;$(RuntimeShaderSource)*.fxh;$(MSBuildThisFileFullPath);$(RuntimeShaderCompiler)" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\Default Shader 3D.xnb" AssetPath="Shaders\Default Shader 3D.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\SkinnedBones.xnb" AssetPath="Shaders\SkinnedBones.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\AnimatedMesh.xnb" AssetPath="Shaders\AnimatedMesh.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\RawOpacity.xnb" AssetPath="Shaders\RawOpacity.xnb" />
+    <Content Include="@(RuntimeShaderOutputFile)">
+      <Link>Content\%(AssetPath)</Link>
+    </Content>
+    <UpToDateCheckInput Include="@(RuntimeShaderInput)" />
+    <UpToDateCheckOutput Include="@(RuntimeShaderOutputFile)" />
+  </ItemGroup>
+  <Target Name="BuildXboxRuntimeShaders" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(RuntimeShaderInput)" Outputs="@(RuntimeShaderOutputFile)">
+    <Error Condition="!Exists('$(RuntimeShaderCompiler)')" Text="The Xbox rendering test needs MonoGame 3.8.1 mgcb.exe at .tools/mgcb381/mgcb.exe." />
+    <Exec Command="&quot;$(RuntimeShaderCompiler)&quot; /platform:WindowsStoreApp /profile:HiDef /importer:EffectImporter /processor:EffectProcessor /processorParam:DebugMode=Auto /outputDir:&quot;$(RuntimeShaderOutput)&quot; /intermediateDir:&quot;$(RuntimeShaderOutput)\obj&quot; /build:&quot;$(RuntimeShaderSource)Default Shader 3D.fx;Shaders/Default Shader 3D&quot; /build:&quot;$(RuntimeShaderSource)SkinnedBones.fx;Shaders/SkinnedBones&quot; /build:&quot;$(RuntimeShaderSource)AnimatedMesh.fx;Shaders/AnimatedMesh&quot; /build:&quot;$(RuntimeShaderSource)RawOpacity.fx;Shaders/RawOpacity&quot;" />
+  </Target>
+</Project>

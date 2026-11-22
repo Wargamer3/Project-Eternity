@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Map.MoveTerritoryCreature(ActivePlayer, SourceTerrain, Destination);
                     Confirmed = true;
                     RemoveFromPanelList(this);
-                    Map.Camera3DOverride = null;
+                    RestoreCamera();
                     if (!Invading)
                     {
                         Map.EndPlayerPhase();
@@ -107,7 +107,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayMenuCancel(Map);
                 RemoveFromPanelList(this);
-                Map.Camera3DOverride = null;
+                RestoreCamera();
             }
         }
 

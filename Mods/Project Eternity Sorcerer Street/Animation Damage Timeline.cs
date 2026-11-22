@@ -57,6 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return NewDamageTimeline;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
@@ -72,6 +73,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             return ReturnValue;
         }
+
+#endif
 
         protected override void DoDamage(int Damage)
         {

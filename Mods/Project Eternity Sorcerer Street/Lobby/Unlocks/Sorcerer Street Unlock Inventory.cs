@@ -396,8 +396,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void LoadPlayerUnlocks(string PlayerName)
         {
-            Directory.CreateDirectory(UnlockFolder);
-            string FilePath = UnlockFolder + PlayerName + ".bin";
+            Directory.CreateDirectory(ProjectEternity.Core.ContentPaths.GetUserPath(UnlockFolder));
+            string FilePath = ProjectEternity.Core.ContentPaths.GetUserPath(UnlockFolder + PlayerName + ".bin");
             if (!File.Exists(FilePath))
             {
                 SaveLocally(PlayerName);
@@ -533,8 +533,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void SaveLocally(string PlayerName)
         {
-            Directory.CreateDirectory(UnlockFolder);
-            FileStream FS = new FileStream(UnlockFolder + PlayerName + ".bin", FileMode.Create, FileAccess.Write);
+            Directory.CreateDirectory(ProjectEternity.Core.ContentPaths.GetUserPath(UnlockFolder));
+            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetUserPath(UnlockFolder + PlayerName + ".bin"), FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
             WriteUnlocks(BW);
             BW.Close();

@@ -127,7 +127,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
         private static Texture2D Load(GraphicsDevice Device, ContentManager Content, string Part)
         {
-            FileStream Stream = File.OpenRead(Path.Combine(Content.RootDirectory, "Sorcerer Street", "Battle Messages", Part + ".png"));
+            FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Content.RootDirectory, "Sorcerer Street", "Battle Messages", Part + ".png")));
             Texture2D Texture;
             try
             {

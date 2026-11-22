@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.IO;
 
 namespace ProjectEternity.GameScreens.AnimationScreen
@@ -68,8 +70,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             #region Properties
 
-            [Editor(typeof(QuoteSetSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Spawner Attributes"),
+#if !WINDOWS_UAP
+            [Editor(typeof(QuoteSetSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Spawner Attributes"),
             DescriptionAttribute(".")]
             public Quote QuoteSet
             {

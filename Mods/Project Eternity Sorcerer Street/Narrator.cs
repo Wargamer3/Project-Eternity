@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -222,7 +223,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<string> ListExisting = new List<string>();
             for (int C = 0; C < ListCue.Count; C++)
             {
-                if (!string.IsNullOrEmpty(ListCue[C]) && File.Exists(ListCue[C]))
+                if (!string.IsNullOrEmpty(ListCue[C]) && File.Exists(ContentPaths.GetReadPath(ListCue[C])))
                 {
                     ListExisting.Add(ListCue[C]);
                 }
@@ -361,7 +362,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string CardVoicePath(Card Card)
         {
             string RelativePath = CardVoiceRelativePath(Card);
-            if (RelativePath.Length == 0 || !File.Exists(RelativePath))
+            if (RelativePath.Length == 0 || !File.Exists(ContentPaths.GetReadPath(RelativePath)))
             {
                 return "";
             }

@@ -1,0 +1,14 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{F8790DF8-5D61-409A-A48C-E3B0DCEDB81C}</ProjectGuid>
+    <AssemblyName>Project Eternity Audio</AssemblyName>
+    <RootNamespace>FMOD</RootNamespace>
+    <FmodSource>..\..\..\External\FMOD 2.03 UWP\</FmodSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(FmodSource)fmod.cs;$(FmodSource)fmod_dsp.cs;$(FmodSource)fmod_errors.cs"><Link>Bindings\%(Filename)%(Extension)</Link></Compile>
+    <Compile Include="..\..\..\External\FMOD 2.03 Core\SoundSystem.cs"><Link>Shared\SoundSystem.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

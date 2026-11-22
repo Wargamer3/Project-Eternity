@@ -1,6 +1,8 @@
 ﻿using System;
 using System.IO;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.ComponentModel;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
@@ -81,8 +83,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             #region Properties
 
-            [Editor(typeof(Selectors.BitmapAnimationSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Animation behavior"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.BitmapAnimationSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Animation behavior"),
             DescriptionAttribute("The Animation path."),
             DefaultValueAttribute(0)]
             public string AnimationPath

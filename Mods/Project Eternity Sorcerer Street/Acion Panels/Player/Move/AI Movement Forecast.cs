@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using static ProjectEternity.Core.Units.UnitMapComponent;
@@ -23,7 +23,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         [Flags]
         private enum CheckpointFlags { None = 0, North = 1, South = 2, West = 4, East = 8 }
 
-        private readonly record struct RouteStep(TerrainSorcererStreet Terrain, float Direction, int StepsLeft, CheckpointFlags PassedCheckpoints);
+        private readonly struct RouteStep : IEquatable<RouteStep>
+        {
+            public readonly TerrainSorcererStreet Terrain;
+            public readonly float Direction;
+            public readonly int StepsLeft;
+            public readonly CheckpointFlags PassedCheckpoints;
+
+            public RouteStep(TerrainSorcererStreet Terrain, float Direction, int StepsLeft, CheckpointFlags PassedCheckpoints)
+            {
+                this.Terrain = Terrain;
+                this.Direction = Direction;
+                this.StepsLeft = StepsLeft;
+                this.PassedCheckpoints = PassedCheckpoints;
+            }
+
+            public bool Equals(RouteStep Other)
+            {
+                return object.ReferenceEquals(Terrain, Other.Terrain) && Direction.Equals(Other.Direction) && StepsLeft == Other.StepsLeft && PassedCheckpoints == Other.PassedCheckpoints;
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int Hash = Terrain.GetHashCode();
+                    Hash = Hash * 397 ^ Direction.GetHashCode();
+                    Hash = Hash * 397 ^ StepsLeft;
+                    return Hash * 397 ^ PassedCheckpoints.GetHashCode();
+                }
+            }
+        }
 
         public AIMovementForecast(SorcererStreetMap Map, int ActivePlayerIndex)
         {

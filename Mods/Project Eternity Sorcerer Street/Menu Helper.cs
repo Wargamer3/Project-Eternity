@@ -109,6 +109,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprCardBack = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Back");
         }
 
+        public static float GetCreatureMarkerRotation()
+        {
+            return AnimationTimer % MathHelper.TwoPi;
+        }
+
         public static void UpdateAnimationTimer(GameTime gameTime)
         {
             AnimationTimer += (float)gameTime.ElapsedGameTime.TotalSeconds;

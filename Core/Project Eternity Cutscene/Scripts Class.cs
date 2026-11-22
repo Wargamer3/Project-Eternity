@@ -20,6 +20,7 @@ namespace ProjectEternity.Core.Scripts
         }
     }
 
+#if !WINDOWS_UAP
     public struct PixelData
     {
         public byte Blue;
@@ -128,23 +129,30 @@ namespace ProjectEternity.Core.Scripts
         #endregion
     }
 
+#endif
+
     public abstract unsafe class BasicScript
     {
         public readonly string Name;
 
         public Rectangle ScriptSize;
+#if !WINDOWS_UAP
         public Bitmap ScriptImage;
         public int ImageWidth;
         public System.Drawing.Imaging.BitmapData ImageData;
         public Byte* ImagePointer;
+
+#endif
 
         protected BasicScript(int ScriptWidth, int ScriptHeight, string Name)
         {
             this.Name = Name;
 
             ScriptSize = new Rectangle(0, 0, ScriptWidth, ScriptHeight);
+#if !WINDOWS_UAP
             ScriptImage = new Bitmap(ScriptWidth, ScriptHeight, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             ImageWidth = ScriptImage.Width * sizeof(PixelData);
+#endif
         }
 
         public abstract void Load(BinaryReader BR);
@@ -155,6 +163,7 @@ namespace ProjectEternity.Core.Scripts
 
         public abstract void Save(BinaryWriter BW);
 
+#if !WINDOWS_UAP
         public void Lock()
         {
             Rectangle ImageSize = new Rectangle(0, 0, ScriptSize.Width, ScriptSize.Height);
@@ -187,6 +196,8 @@ namespace ProjectEternity.Core.Scripts
                 }
             }
         }
+
+#endif
 
         public override string ToString()
         {

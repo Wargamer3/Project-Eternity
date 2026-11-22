@@ -1,0 +1,18 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{7774CB39-4361-4B74-B8E6-2E042A09D57B}</ProjectGuid>
+    <AssemblyName>Project Eternity Base Item</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Item</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ItemSource>..\..\..\Core\Project Eternity Base Item\</ItemSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Project>{B3D713D6-8FDA-40CD-A0E5-CDEDBD84388D}</Project><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Project>{5013198E-5A9E-4E79-BA7D-A26BE712BC7C}</Project><Name>Input.UWP</Name></ProjectReference>
+    <Compile Include="$(ItemSource)**\*.cs" Exclude="$(ItemSource)obj\**;$(ItemSource)bin\**;$(ItemSource)Base Effect.cs">
+      <Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -31,6 +31,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             public void PopulateMaps(string ContentRootDirectory, string ActiveModName)
             {
                 DicMapInfoByPath.Clear();
+                ContentRootDirectory = ContentPaths.GetReadPath(ContentRootDirectory);
 
                 string RootDirectory = ContentRootDirectory + "/Maps/";
 
@@ -363,14 +364,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             string MapPath = MapInfoToSelect.MapModName + "/Maps/Multiplayer/" + MapInfoToSelect.MapPath;
             Texture2D MapImage = null;
 
-            if (File.Exists("Content/" + MapPath + ".xnb"))
+            if (File.Exists(ProjectEternity.Core.ContentPaths.GetReadPath("Content/" + MapPath + ".xnb")))
             {
                 MapImage = MapCache.Content.Load<Texture2D>(MapPath);
             }
 
             MapInfoToSelect.MapImage = MapImage;
 
-            FileStream FS = new FileStream("Content/" + MapPath + ".pem", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetReadPath("Content/" + MapPath + ".pem"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             BR.BaseStream.Seek(0, SeekOrigin.Begin);
 

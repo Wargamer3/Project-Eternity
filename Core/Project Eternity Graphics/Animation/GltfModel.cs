@@ -431,7 +431,7 @@ namespace ProjectEternity.Core.Graphics
 
         public void SetAnimationSeconds(double Seconds)
         {
-            if (!double.IsFinite(Seconds) || Seconds < 0)
+            if (double.IsNaN(Seconds) || double.IsInfinity(Seconds) || Seconds < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(Seconds));
             }

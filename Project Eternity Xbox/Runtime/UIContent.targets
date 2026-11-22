@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RuntimeUISource>$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\</RuntimeUISource>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeUIInput Include="$(RuntimeUISource)Pixel.bmp" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Box.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Background.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Background Red.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Background Blue.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Background Gray.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Background Black.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Popup Pure Black.png" />
+    <RuntimeUIInput Include="$(RuntimeUISource)Title Screen\Main Menu\Popup Pure White.png" />
+    <RuntimeUIInput Include="$(MSBuildThisFileFullPath)" />
+    <RuntimeUIInput Include="$(RuntimeShaderCompiler)" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Pixel.xnb" AssetPath="Pixel.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Box.xnb" AssetPath="Title Screen\Main Menu\Box.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Background.xnb" AssetPath="Title Screen\Main Menu\Background.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Background Red.xnb" AssetPath="Title Screen\Main Menu\Background Red.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Background Blue.xnb" AssetPath="Title Screen\Main Menu\Background Blue.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Background Gray.xnb" AssetPath="Title Screen\Main Menu\Background Gray.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Background Black.xnb" AssetPath="Title Screen\Main Menu\Background Black.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Popup Pure Black.xnb" AssetPath="Title Screen\Main Menu\Popup Pure Black.xnb" />
+    <RuntimeUIOutputFile Include="$(RuntimeShaderOutput)\Title Screen\Main Menu\Popup Pure White.xnb" AssetPath="Title Screen\Main Menu\Popup Pure White.xnb" />
+    <Content Include="@(RuntimeUIOutputFile)">
+      <Link>Content\%(AssetPath)</Link>
+    </Content>
+    <UpToDateCheckInput Include="@(RuntimeUIInput)" />
+    <UpToDateCheckOutput Include="@(RuntimeUIOutputFile)" />
+  </ItemGroup>
+  <Target Name="BuildXboxRuntimeUI" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(RuntimeUIInput)" Outputs="@(RuntimeUIOutputFile)">
+    <Exec Command="&quot;$(RuntimeShaderCompiler)&quot; /platform:WindowsStoreApp /profile:HiDef /outputDir:&quot;$(RuntimeShaderOutput)&quot; /intermediateDir:&quot;$(RuntimeShaderOutput)\UIObj&quot; /importer:TextureImporter /processor:TextureProcessor /build:&quot;$(RuntimeUISource)Pixel.bmp;Pixel&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Box.png;Title Screen/Main Menu/Box&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Background.png;Title Screen/Main Menu/Background&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Background Red.png;Title Screen/Main Menu/Background Red&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Background Blue.png;Title Screen/Main Menu/Background Blue&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Background Gray.png;Title Screen/Main Menu/Background Gray&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Background Black.png;Title Screen/Main Menu/Background Black&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Popup Pure Black.png;Title Screen/Main Menu/Popup Pure Black&quot; /build:&quot;$(RuntimeUISource)Title Screen\Main Menu\Popup Pure White.png;Title Screen/Main Menu/Popup Pure White&quot;" />
+  </Target>
+</Project>

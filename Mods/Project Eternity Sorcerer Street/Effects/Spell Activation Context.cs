@@ -9,9 +9,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player SpellUser { get; }
         public Player Target { get; }
         public Card CastingCard { get; }
-        public SpellCard HandSpell { get; init; }
-        public TerritoryAbilityCast TerritoryAbility { get; init; }
-        public SpellCard.SpellTypes SpellType { get; init; } = SpellCard.SpellTypes.SingleFlash;
+        public SpellCard HandSpell { get; set; }
+        public TerritoryAbilityCast TerritoryAbility { get; set; }
+        public SpellCard.SpellTypes SpellType { get; set; } = SpellCard.SpellTypes.SingleFlash;
         public Card SelectedCard { get; }
         public string SelectedCardType { get; }
         public CardLocations Location { get; }

@@ -271,7 +271,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public string GltfPath;
         public AnimatedModelTransparent Unit3DModel;
         public Animated3DModel GLTFModel;
+#if !WINDOWS_UAP
         public FbxModel FbxModel;
+#endif
 
         public string Tags;//Used to categorize Characters
 
@@ -308,7 +310,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.GltfPath = Clone.GltfPath;
             this.Unit3DModel = Clone.Unit3DModel;
             this.GLTFModel = Clone.GLTFModel;
+#if !WINDOWS_UAP
             this.FbxModel = Clone.FbxModel;
+#endif
 
             this.Tags = Clone.Tags;
 
@@ -334,7 +338,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             this.CharacterPath = CharacterPath;
-            FileStream FS = new FileStream("Content/Sorcerer Street/Characters/" + CharacterPath + ".pec", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(ContentPaths.GetReadPath("Content/Sorcerer Street/Characters/" + CharacterPath + ".pec"), FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             BR.BaseStream.Seek(0, SeekOrigin.Begin);
             //Init variables.
@@ -440,7 +444,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 string UnitDirectory = Path.GetDirectoryName("Content/Sorcerer Street/");
                 string XNADirectory = UnitDirectory.Substring(8);
-                if (File.Exists(UnitDirectory + FinalSpriteMapPath + ".xnb"))
+                if (File.Exists(ContentPaths.GetReadPath(UnitDirectory + FinalSpriteMapPath + ".xnb")))
                 {
                     SpriteMap = Content.Load<Texture2D>(XNADirectory + FinalSpriteMapPath);
                 }
@@ -449,7 +453,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     SpriteMap = Content.Load<Texture2D>("Deathmatch/Units/Default");
                 }
 
-                if (File.Exists(UnitDirectory + FinalSpriteUnitPath + ".xnb"))
+                if (File.Exists(ContentPaths.GetReadPath(UnitDirectory + FinalSpriteUnitPath + ".xnb")))
                 {
                     SpriteShop = Content.Load<Texture2D>(XNADirectory + FinalSpriteUnitPath);
                 }
@@ -464,7 +468,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     string ModelFolder = Model3DPath.Substring(0, Model3DPath.Length - ArrayModelFolder[ArrayModelFolder.Length - 1].Length);
                     string FolderName = new DirectoryInfo(Path.GetDirectoryName("Sorcerer Street/Models/Characters/" + Model3DPath)).Name;
                     string ModelDirectory = Path.Combine("Content/Sorcerer Street/Models/Characters/", ModelFolder);
-                    string GlbPath = Path.Combine(ModelDirectory, FolderName) + ".glb";
+                    string GlbPath = ContentPaths.GetReadPath(Path.Combine(ModelDirectory, FolderName) + ".glb");
                     if (File.Exists(GlbPath))
                     {
                         GltfPath = GlbPath;
@@ -475,6 +479,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Walking", "Walking", Content);
                         Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Idle", "Idle", Content);
                         Unit3DModel.DisableLights();
+#if !WINDOWS_UAP
                         string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
                         if (RuntimeFbx != null)
                         {
@@ -489,6 +494,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 Emissive = new Microsoft.Xna.Framework.Vector3(.06f),
                             };
                         }
+#endif
                     }
                 }
             }
@@ -536,6 +542,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public QuoteSet WonMatch => ArrayBaseQuoteSet[27];
         public QuoteSet WonAllianceMatch => ArrayBaseQuoteSet[28];
 
+#if !WINDOWS_UAP
         private static string FindRuntimeFbx(string ModelDirectory)
         {
             if (!Directory.Exists(ModelDirectory))
@@ -564,5 +571,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             return Chosen;
         }
+#endif
     }
 }

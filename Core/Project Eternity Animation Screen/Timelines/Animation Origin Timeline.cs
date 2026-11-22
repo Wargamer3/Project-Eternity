@@ -61,10 +61,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewSetAnimationOriginEvent;
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             throw new NotImplementedException();
         }
+#endif
 
         public override void UpdateAnimationObject(int KeyFrame)
         {

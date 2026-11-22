@@ -1,0 +1,17 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{FD9E3887-9DCE-484A-A995-E494B11A72DF}</ProjectGuid>
+    <AssemblyName>Project Eternity Rendering</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Rendering</RootNamespace>
+    <RenderingSource>..\..\..\Core\Project Eternity Rendering\</RenderingSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Project>{B3D713D6-8FDA-40CD-A0E5-CDEDBD84388D}</Project><Name>Graphics.UWP</Name></ProjectReference>
+    <Compile Include="$(RenderingSource)**\*.cs" Exclude="$(RenderingSource)obj\**;$(RenderingSource)bin\**">
+      <Link>Shared\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

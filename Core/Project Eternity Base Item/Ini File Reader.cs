@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 
@@ -13,7 +13,7 @@ namespace ProjectEternity.Core.Item
 
         public IniFileReader(string Path)
         {
-            IniFS = new FileStream(Path, FileMode.Open, FileAccess.Read);
+            IniFS = new FileStream(ContentPaths.GetReadPath(Path), FileMode.Open, FileAccess.Read);
             InitSR = new StreamReader(IniFS);
         }
 

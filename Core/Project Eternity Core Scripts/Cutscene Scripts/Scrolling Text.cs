@@ -1,7 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.Collections.Generic;
 using FMOD;
 using Microsoft.Xna.Framework.Graphics;
@@ -181,8 +183,10 @@ namespace ProjectEternity.Core.Scripts
 
             #region Properties
 
-            [CategoryAttribute("Scrolling Text behavior"),
-            Editor(typeof(System.ComponentModel.Design.MultilineStringEditor), typeof(UITypeEditor))]
+#if !WINDOWS_UAP
+            [Editor(typeof(System.ComponentModel.Design.MultilineStringEditor), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Scrolling Text behavior")]
             public string Text
             {
                 get
@@ -224,8 +228,10 @@ namespace ProjectEternity.Core.Scripts
                 }
             }
 
-            [Editor(typeof(Selectors.SFXSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Scrolling Text behavior"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.SFXSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Scrolling Text behavior"),
             DescriptionAttribute("The SFX path"),
             DefaultValueAttribute(0)]
             public string SFXPath
@@ -240,8 +246,10 @@ namespace ProjectEternity.Core.Scripts
                 }
             }
 
-            [Editor(typeof(Selectors.BackgroundSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Scrolling Text behavior"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.BackgroundSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Scrolling Text behavior"),
             DescriptionAttribute("The Background path"),
             DefaultValueAttribute(0)]
             public string BackgroundPath

@@ -1,0 +1,274 @@
+/workingDir:../../Project Eternity/Project EternityContent
+/platform:WindowsStoreApp
+/profile:HiDef
+/importer:TextureImporter
+/processor:TextureProcessor
+/build:Circle.png;Circle
+/build:Sorcerer Street/Ressources/Active Creature Cursor.png;Sorcerer Street/Ressources/Active Creature Cursor
+/build:Sorcerer Street/Ressources/Arrow Up.png;Sorcerer Street/Ressources/Arrow Up
+/build:Sorcerer Street/Ressources/Battle/Bar Background.png;Sorcerer Street/Ressources/Battle/Bar Background
+/build:Sorcerer Street/Ressources/Battle/Battle.png;Sorcerer Street/Ressources/Battle/Battle
+/build:Sorcerer Street/Ressources/Battle/Blue Bar.png;Sorcerer Street/Ressources/Battle/Blue Bar
+/build:Sorcerer Street/Ressources/Battle/Green Bar.png;Sorcerer Street/Ressources/Battle/Green Bar
+/build:Sorcerer Street/Ressources/Battle/HP.png;Sorcerer Street/Ressources/Battle/HP
+/build:Sorcerer Street/Ressources/Battle/Red Bar.png;Sorcerer Street/Ressources/Battle/Red Bar
+/build:Sorcerer Street/Ressources/Battle/Result.png;Sorcerer Street/Ressources/Battle/Result
+/build:Sorcerer Street/Ressources/Battle/ST.png;Sorcerer Street/Ressources/Battle/ST
+/build:Sorcerer Street/Ressources/Battle/VS.png;Sorcerer Street/Ressources/Battle/VS
+/build:Sorcerer Street/Ressources/Battle/Yellow Bar.png;Sorcerer Street/Ressources/Battle/Yellow Bar
+/build:Sorcerer Street/Ressources/Borders/Border Blue Level 1.png;Sorcerer Street/Ressources/Borders/Border Blue Level 1
+/build:Sorcerer Street/Ressources/Borders/Border Blue Level 2.png;Sorcerer Street/Ressources/Borders/Border Blue Level 2
+/build:Sorcerer Street/Ressources/Borders/Border Blue Level 3.png;Sorcerer Street/Ressources/Borders/Border Blue Level 3
+/build:Sorcerer Street/Ressources/Borders/Border Blue Level 4.png;Sorcerer Street/Ressources/Borders/Border Blue Level 4
+/build:Sorcerer Street/Ressources/Borders/Border Blue Level 5.png;Sorcerer Street/Ressources/Borders/Border Blue Level 5
+/build:Sorcerer Street/Ressources/Borders/Border Default.png;Sorcerer Street/Ressources/Borders/Border Default
+/build:Sorcerer Street/Ressources/Borders/Border Green Level 1.png;Sorcerer Street/Ressources/Borders/Border Green Level 1
+/build:Sorcerer Street/Ressources/Borders/Border Green Level 2.png;Sorcerer Street/Ressources/Borders/Border Green Level 2
+/build:Sorcerer Street/Ressources/Borders/Border Green Level 3.png;Sorcerer Street/Ressources/Borders/Border Green Level 3
+/build:Sorcerer Street/Ressources/Borders/Border Green Level 4.png;Sorcerer Street/Ressources/Borders/Border Green Level 4
+/build:Sorcerer Street/Ressources/Borders/Border Green Level 5.png;Sorcerer Street/Ressources/Borders/Border Green Level 5
+/build:Sorcerer Street/Ressources/Borders/Border Red Level 1.png;Sorcerer Street/Ressources/Borders/Border Red Level 1
+/build:Sorcerer Street/Ressources/Borders/Border Red Level 2.png;Sorcerer Street/Ressources/Borders/Border Red Level 2
+/build:Sorcerer Street/Ressources/Borders/Border Red Level 3.png;Sorcerer Street/Ressources/Borders/Border Red Level 3
+/build:Sorcerer Street/Ressources/Borders/Border Red Level 4.png;Sorcerer Street/Ressources/Borders/Border Red Level 4
+/build:Sorcerer Street/Ressources/Borders/Border Red Level 5.png;Sorcerer Street/Ressources/Borders/Border Red Level 5
+/build:Sorcerer Street/Ressources/Borders/Border Yellow Level 1.png;Sorcerer Street/Ressources/Borders/Border Yellow Level 1
+/build:Sorcerer Street/Ressources/Borders/Border Yellow Level 2.png;Sorcerer Street/Ressources/Borders/Border Yellow Level 2
+/build:Sorcerer Street/Ressources/Borders/Border Yellow Level 3.png;Sorcerer Street/Ressources/Borders/Border Yellow Level 3
+/build:Sorcerer Street/Ressources/Borders/Border Yellow Level 4.png;Sorcerer Street/Ressources/Borders/Border Yellow Level 4
+/build:Sorcerer Street/Ressources/Borders/Border Yellow Level 5.png;Sorcerer Street/Ressources/Borders/Border Yellow Level 5
+/build:Sorcerer Street/Ressources/Card Back.png;Sorcerer Street/Ressources/Card Back
+/build:Sorcerer Street/Ressources/Card Icons/Armor.png;Sorcerer Street/Ressources/Card Icons/Armor
+/build:Sorcerer Street/Ressources/Card Icons/Card Icon.png;Sorcerer Street/Ressources/Card Icons/Card Icon
+/build:Sorcerer Street/Ressources/Card Icons/Creature.png;Sorcerer Street/Ressources/Card Icons/Creature
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Air.png;Sorcerer Street/Ressources/Card Icons/Elements/Air
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Earth.png;Sorcerer Street/Ressources/Card Icons/Elements/Earth
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Fire.png;Sorcerer Street/Ressources/Card Icons/Elements/Fire
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Morph.png;Sorcerer Street/Ressources/Card Icons/Elements/Morph
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Multi.png;Sorcerer Street/Ressources/Card Icons/Elements/Multi
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Neutral.png;Sorcerer Street/Ressources/Card Icons/Elements/Neutral
+/build:Sorcerer Street/Ressources/Card Icons/Elements/Water.png;Sorcerer Street/Ressources/Card Icons/Elements/Water
+/build:Sorcerer Street/Ressources/Card Icons/Enchant Multiple.png;Sorcerer Street/Ressources/Card Icons/Enchant Multiple
+/build:Sorcerer Street/Ressources/Card Icons/Enchant Single.png;Sorcerer Street/Ressources/Card Icons/Enchant Single
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Air.png;Sorcerer Street/Ressources/Card Icons/Limits/Air
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Armor.png;Sorcerer Street/Ressources/Card Icons/Limits/Armor
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Earth.png;Sorcerer Street/Ressources/Card Icons/Limits/Earth
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Fire.png;Sorcerer Street/Ressources/Card Icons/Limits/Fire
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Neutral.png;Sorcerer Street/Ressources/Card Icons/Limits/Neutral
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Scroll.png;Sorcerer Street/Ressources/Card Icons/Limits/Scroll
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Water.png;Sorcerer Street/Ressources/Card Icons/Limits/Water
+/build:Sorcerer Street/Ressources/Card Icons/Limits/Weapon.png;Sorcerer Street/Ressources/Card Icons/Limits/Weapon
+/build:Sorcerer Street/Ressources/Card Icons/Rarity/Extra.png;Sorcerer Street/Ressources/Card Icons/Rarity/Extra
+/build:Sorcerer Street/Ressources/Card Icons/Rarity/Normal.png;Sorcerer Street/Ressources/Card Icons/Rarity/Normal
+/build:Sorcerer Street/Ressources/Card Icons/Rarity/Rare.png;Sorcerer Street/Ressources/Card Icons/Rarity/Rare
+/build:Sorcerer Street/Ressources/Card Icons/Rarity/Strange.png;Sorcerer Street/Ressources/Card Icons/Rarity/Strange
+/build:Sorcerer Street/Ressources/Card Icons/Scroll.png;Sorcerer Street/Ressources/Card Icons/Scroll
+/build:Sorcerer Street/Ressources/Card Icons/Spell Multiple.png;Sorcerer Street/Ressources/Card Icons/Spell Multiple
+/build:Sorcerer Street/Ressources/Card Icons/Spell single.png;Sorcerer Street/Ressources/Card Icons/Spell single
+/build:Sorcerer Street/Ressources/Card Icons/Text/G.png;Sorcerer Street/Ressources/Card Icons/Text/G
+/build:Sorcerer Street/Ressources/Card Icons/Text/HP.png;Sorcerer Street/Ressources/Card Icons/Text/HP
+/build:Sorcerer Street/Ressources/Card Icons/Text/MHP.png;Sorcerer Street/Ressources/Card Icons/Text/MHP
+/build:Sorcerer Street/Ressources/Card Icons/Text/ST.png;Sorcerer Street/Ressources/Card Icons/Text/ST
+/build:Sorcerer Street/Ressources/Card Icons/Text/TG.png;Sorcerer Street/Ressources/Card Icons/Text/TG
+/build:Sorcerer Street/Ressources/Card Icons/Tool.png;Sorcerer Street/Ressources/Card Icons/Tool
+/build:Sorcerer Street/Ressources/Card Icons/Weapon.png;Sorcerer Street/Ressources/Card Icons/Weapon
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Anti-Element.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Anti-Element
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Bulimia.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Bulimia
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Compare Better.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Compare Better
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Compare Equal.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Compare Equal
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Compare Worse.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Compare Worse
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Confusion.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Confusion
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Drought.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Drought
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Fistfight.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Fistfight
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Fog.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Fog
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Greed.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Greed
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Holy Asylum.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Holy Asylum
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Hustle.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Hustle
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Icon.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Icon
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Illness.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Illness
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Land Protection.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Land Protection
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Liquid Form.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Liquid Form
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Mimicry.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Mimicry
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Paralysis.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Paralysis
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Peace.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Peace
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Phantasm.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Phantasm
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Poison.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Poison
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Quicksand.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Quicksand
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Reflect.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Reflect
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Senelity.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Senelity
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Simulacrum.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Simulacrum
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Sleep.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Sleep
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Soul Hunt.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Soul Hunt
+/build:Sorcerer Street/Ressources/Creature Effects Icons/Creature Spirit Walk.png;Sorcerer Street/Ressources/Creature Effects Icons/Creature Spirit Walk
+/build:Sorcerer Street/Ressources/Cross.png;Sorcerer Street/Ressources/Cross
+/build:Sorcerer Street/Ressources/Land/Air Tile.png;Sorcerer Street/Ressources/Land/Air Tile
+/build:Sorcerer Street/Ressources/Land/Castle.png;Sorcerer Street/Ressources/Land/Castle
+/build:Sorcerer Street/Ressources/Land/Earth Tile.png;Sorcerer Street/Ressources/Land/Earth Tile
+/build:Sorcerer Street/Ressources/Land/East Tower.png;Sorcerer Street/Ressources/Land/East Tower
+/build:Sorcerer Street/Ressources/Land/Fire Tile.png;Sorcerer Street/Ressources/Land/Fire Tile
+/build:Sorcerer Street/Ressources/Land/Fortune Teller.png;Sorcerer Street/Ressources/Land/Fortune Teller
+/build:Sorcerer Street/Ressources/Land/Morph Tile.png;Sorcerer Street/Ressources/Land/Morph Tile
+/build:Sorcerer Street/Ressources/Land/Multi Tile.png;Sorcerer Street/Ressources/Land/Multi Tile
+/build:Sorcerer Street/Ressources/Land/Neutral Tile.png;Sorcerer Street/Ressources/Land/Neutral Tile
+/build:Sorcerer Street/Ressources/Land/North Tower.png;Sorcerer Street/Ressources/Land/North Tower
+/build:Sorcerer Street/Ressources/Land/Shrine.png;Sorcerer Street/Ressources/Land/Shrine
+/build:Sorcerer Street/Ressources/Land/South Tower.png;Sorcerer Street/Ressources/Land/South Tower
+/build:Sorcerer Street/Ressources/Land/Tiles.png;Sorcerer Street/Ressources/Land/Tiles
+/build:Sorcerer Street/Ressources/Land/Warp Tile 2.png;Sorcerer Street/Ressources/Land/Warp Tile 2
+/build:Sorcerer Street/Ressources/Land/Warp Tile.png;Sorcerer Street/Ressources/Land/Warp Tile
+/build:Sorcerer Street/Ressources/Land/Water Tile.png;Sorcerer Street/Ressources/Land/Water Tile
+/build:Sorcerer Street/Ressources/Land/West Tower.png;Sorcerer Street/Ressources/Land/West Tower
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu creature land.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu creature land
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Defensive.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Defensive
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Armor.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Armor
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Card Sacrifice.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Card Sacrifice
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Card Summon.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Card Summon
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit G.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit G
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Land.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Land
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Scroll.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Scroll
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Weapon.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Limit Weapon
+/build:Sorcerer Street/Ressources/Menu Effects Icons/Menu Lv Max.png;Sorcerer Street/Ressources/Menu Effects Icons/Menu Lv Max
+/build:Sorcerer Street/Ressources/Menus/A.png;Sorcerer Street/Ressources/Menus/A
+/build:Sorcerer Street/Ressources/Menus/B.png;Sorcerer Street/Ressources/Menus/B
+/build:Sorcerer Street/Ressources/Menus/Cards/Cheat.png;Sorcerer Street/Ressources/Menus/Cards/Cheat
+/build:Sorcerer Street/Ressources/Menus/Cards/End.png;Sorcerer Street/Ressources/Menus/Cards/End
+/build:Sorcerer Street/Ressources/Menus/Cards/Help.png;Sorcerer Street/Ressources/Menus/Cards/Help
+/build:Sorcerer Street/Ressources/Menus/Cards/Info.png;Sorcerer Street/Ressources/Menus/Cards/Info
+/build:Sorcerer Street/Ressources/Menus/Cards/Map.png;Sorcerer Street/Ressources/Menus/Cards/Map
+/build:Sorcerer Street/Ressources/Menus/Cards/Options.png;Sorcerer Street/Ressources/Menus/Cards/Options
+/build:Sorcerer Street/Ressources/Menus/Cards/Return.png;Sorcerer Street/Ressources/Menus/Cards/Return
+/build:Sorcerer Street/Ressources/Menus/Cards/Suspend.png;Sorcerer Street/Ressources/Menus/Cards/Suspend
+/build:Sorcerer Street/Ressources/Menus/Cards/Territory.png;Sorcerer Street/Ressources/Menus/Cards/Territory
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/East Black.png;Sorcerer Street/Ressources/Menus/Checkpoints/East Black
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/East Tower.png;Sorcerer Street/Ressources/Menus/Checkpoints/East Tower
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/East White.png;Sorcerer Street/Ressources/Menus/Checkpoints/East White
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/Inner Ring.png;Sorcerer Street/Ressources/Menus/Checkpoints/Inner Ring
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/North Black.png;Sorcerer Street/Ressources/Menus/Checkpoints/North Black
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/North Tower.png;Sorcerer Street/Ressources/Menus/Checkpoints/North Tower
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/North White.png;Sorcerer Street/Ressources/Menus/Checkpoints/North White
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/Quarter Ring.png;Sorcerer Street/Ressources/Menus/Checkpoints/Quarter Ring
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/Something.png;Sorcerer Street/Ressources/Menus/Checkpoints/Something
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/South Black.png;Sorcerer Street/Ressources/Menus/Checkpoints/South Black
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/South Tower.png;Sorcerer Street/Ressources/Menus/Checkpoints/South Tower
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/South White.png;Sorcerer Street/Ressources/Menus/Checkpoints/South White
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/West Black.png;Sorcerer Street/Ressources/Menus/Checkpoints/West Black
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/West Tower.png;Sorcerer Street/Ressources/Menus/Checkpoints/West Tower
+/build:Sorcerer Street/Ressources/Menus/Checkpoints/West White.png;Sorcerer Street/Ressources/Menus/Checkpoints/West White
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 0.png;Sorcerer Street/Ressources/Menus/Dice/Dice 0
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 1.png;Sorcerer Street/Ressources/Menus/Dice/Dice 1
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 2.png;Sorcerer Street/Ressources/Menus/Dice/Dice 2
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 3.png;Sorcerer Street/Ressources/Menus/Dice/Dice 3
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 4.png;Sorcerer Street/Ressources/Menus/Dice/Dice 4
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 5.png;Sorcerer Street/Ressources/Menus/Dice/Dice 5
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 6.png;Sorcerer Street/Ressources/Menus/Dice/Dice 6
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 7.png;Sorcerer Street/Ressources/Menus/Dice/Dice 7
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 8.png;Sorcerer Street/Ressources/Menus/Dice/Dice 8
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice 9.png;Sorcerer Street/Ressources/Menus/Dice/Dice 9
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice Holder Effect.png;Sorcerer Street/Ressources/Menus/Dice/Dice Holder Effect
+/build:Sorcerer Street/Ressources/Menus/Dice/Dice Holder.png;Sorcerer Street/Ressources/Menus/Dice/Dice Holder
+/build:Sorcerer Street/Ressources/Menus/Finger 1.png;Sorcerer Street/Ressources/Menus/Finger 1
+/build:Sorcerer Street/Ressources/Menus/Finger 2.png;Sorcerer Street/Ressources/Menus/Finger 2
+/build:Sorcerer Street/Ressources/Menus/Finger 3.png;Sorcerer Street/Ressources/Menus/Finger 3
+/build:Sorcerer Street/Ressources/Menus/Hand down 1.png;Sorcerer Street/Ressources/Menus/Hand down 1
+/build:Sorcerer Street/Ressources/Menus/Hand down 2.png;Sorcerer Street/Ressources/Menus/Hand down 2
+/build:Sorcerer Street/Ressources/Menus/Hand down 3.png;Sorcerer Street/Ressources/Menus/Hand down 3
+/build:Sorcerer Street/Ressources/Menus/Info/Book Information.png;Sorcerer Street/Ressources/Menus/Info/Book Information
+/build:Sorcerer Street/Ressources/Menus/Info/Bottom Left.png;Sorcerer Street/Ressources/Menus/Info/Bottom Left
+/build:Sorcerer Street/Ressources/Menus/Info/Bottom Middle.png;Sorcerer Street/Ressources/Menus/Info/Bottom Middle
+/build:Sorcerer Street/Ressources/Menus/Info/Bottom Right.png;Sorcerer Street/Ressources/Menus/Info/Bottom Right
+/build:Sorcerer Street/Ressources/Menus/Info/Command.png;Sorcerer Street/Ressources/Menus/Info/Command
+/build:Sorcerer Street/Ressources/Menus/Info/Creature Card.png;Sorcerer Street/Ressources/Menus/Info/Creature Card
+/build:Sorcerer Street/Ressources/Menus/Info/Info Band.png;Sorcerer Street/Ressources/Menus/Info/Info Band
+/build:Sorcerer Street/Ressources/Menus/Info/Information.png;Sorcerer Street/Ressources/Menus/Info/Information
+/build:Sorcerer Street/Ressources/Menus/Info/Item Card.png;Sorcerer Street/Ressources/Menus/Info/Item Card
+/build:Sorcerer Street/Ressources/Menus/Info/Land Information.png;Sorcerer Street/Ressources/Menus/Info/Land Information
+/build:Sorcerer Street/Ressources/Menus/Info/Map Information.png;Sorcerer Street/Ressources/Menus/Info/Map Information
+/build:Sorcerer Street/Ressources/Menus/Info/Menu.png;Sorcerer Street/Ressources/Menus/Info/Menu
+/build:Sorcerer Street/Ressources/Menus/Info/Middle Left.png;Sorcerer Street/Ressources/Menus/Info/Middle Left
+/build:Sorcerer Street/Ressources/Menus/Info/Middle Middle.png;Sorcerer Street/Ressources/Menus/Info/Middle Middle
+/build:Sorcerer Street/Ressources/Menus/Info/Middle Right.png;Sorcerer Street/Ressources/Menus/Info/Middle Right
+/build:Sorcerer Street/Ressources/Menus/Info/Player Information.png;Sorcerer Street/Ressources/Menus/Info/Player Information
+/build:Sorcerer Street/Ressources/Menus/Info/Portrait End.png;Sorcerer Street/Ressources/Menus/Info/Portrait End
+/build:Sorcerer Street/Ressources/Menus/Info/Portrait Middle.png;Sorcerer Street/Ressources/Menus/Info/Portrait Middle
+/build:Sorcerer Street/Ressources/Menus/Info/Portrait Start.png;Sorcerer Street/Ressources/Menus/Info/Portrait Start
+/build:Sorcerer Street/Ressources/Menus/Info/Spell Card.png;Sorcerer Street/Ressources/Menus/Info/Spell Card
+/build:Sorcerer Street/Ressources/Menus/Info/Support.png;Sorcerer Street/Ressources/Menus/Info/Support
+/build:Sorcerer Street/Ressources/Menus/Info/Top Left.png;Sorcerer Street/Ressources/Menus/Info/Top Left
+/build:Sorcerer Street/Ressources/Menus/Info/Top Middle.png;Sorcerer Street/Ressources/Menus/Info/Top Middle
+/build:Sorcerer Street/Ressources/Menus/Info/Top Right.png;Sorcerer Street/Ressources/Menus/Info/Top Right
+/build:Sorcerer Street/Ressources/Menus/Inventory/Air Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Air Creature Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/All Card.png;Sorcerer Street/Ressources/Menus/Inventory/All Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Catalog Card.png;Sorcerer Street/Ressources/Menus/Inventory/Catalog Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Creature Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Dual Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Dual Creature Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Earth Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Earth Creature Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/End Card.png;Sorcerer Street/Ressources/Menus/Inventory/End Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Fire Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Fire Creature Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Item Card.png;Sorcerer Street/Ressources/Menus/Inventory/Item Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Neutral Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Neutral Creature Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/New Card.png;Sorcerer Street/Ressources/Menus/Inventory/New Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Spell Card.png;Sorcerer Street/Ressources/Menus/Inventory/Spell Card
+/build:Sorcerer Street/Ressources/Menus/Inventory/Water Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Water Creature Card
+/build:Sorcerer Street/Ressources/Menus/Player Background.png;Sorcerer Street/Ressources/Menus/Player Background
+/build:Sorcerer Street/Ressources/Menus/Player Blue 1.png;Sorcerer Street/Ressources/Menus/Player Blue 1
+/build:Sorcerer Street/Ressources/Menus/Player Blue 2.png;Sorcerer Street/Ressources/Menus/Player Blue 2
+/build:Sorcerer Street/Ressources/Menus/Player Red 1.png;Sorcerer Street/Ressources/Menus/Player Red 1
+/build:Sorcerer Street/Ressources/Menus/Player Red 2.png;Sorcerer Street/Ressources/Menus/Player Red 2
+/build:Sorcerer Street/Ressources/Menus/R.png;Sorcerer Street/Ressources/Menus/R
+/build:Sorcerer Street/Ressources/Menus/RB.png;Sorcerer Street/Ressources/Menus/RB
+/build:Sorcerer Street/Ressources/Mini Map/Air Tile.png;Sorcerer Street/Ressources/Mini Map/Air Tile
+/build:Sorcerer Street/Ressources/Mini Map/Castle Tile.png;Sorcerer Street/Ressources/Mini Map/Castle Tile
+/build:Sorcerer Street/Ressources/Mini Map/Earth Tile.png;Sorcerer Street/Ressources/Mini Map/Earth Tile
+/build:Sorcerer Street/Ressources/Mini Map/East Tile.png;Sorcerer Street/Ressources/Mini Map/East Tile
+/build:Sorcerer Street/Ressources/Mini Map/Fire Tile.png;Sorcerer Street/Ressources/Mini Map/Fire Tile
+/build:Sorcerer Street/Ressources/Mini Map/Multi.png;Sorcerer Street/Ressources/Mini Map/Multi
+/build:Sorcerer Street/Ressources/Mini Map/Neutral Tile.png;Sorcerer Street/Ressources/Mini Map/Neutral Tile
+/build:Sorcerer Street/Ressources/Mini Map/North.png;Sorcerer Street/Ressources/Mini Map/North
+/build:Sorcerer Street/Ressources/Mini Map/Shrine Tile.png;Sorcerer Street/Ressources/Mini Map/Shrine Tile
+/build:Sorcerer Street/Ressources/Mini Map/South.png;Sorcerer Street/Ressources/Mini Map/South
+/build:Sorcerer Street/Ressources/Mini Map/Warp.png;Sorcerer Street/Ressources/Mini Map/Warp
+/build:Sorcerer Street/Ressources/Mini Map/Water Tile.png;Sorcerer Street/Ressources/Mini Map/Water Tile
+/build:Sorcerer Street/Ressources/Mini Map/West.png;Sorcerer Street/Ressources/Mini Map/West
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Anti-Magic.png;Sorcerer Street/Ressources/Player Effects Icons/Player Anti-Magic
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Brave Song.png;Sorcerer Street/Ressources/Player Effects Icons/Player Brave Song
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Conspiracy.png;Sorcerer Street/Ressources/Player Effects Icons/Player Conspiracy
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Dream Terrain.png;Sorcerer Street/Ressources/Player Effects Icons/Player Dream Terrain
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Drought.png;Sorcerer Street/Ressources/Player Effects Icons/Player Drought
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Fairy Light.png;Sorcerer Street/Ressources/Player Effects Icons/Player Fairy Light
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Hold Curse.png;Sorcerer Street/Ressources/Player Effects Icons/Player Hold Curse
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Innocence.png;Sorcerer Street/Ressources/Player Effects Icons/Player Innocence
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Mesozoic Song.png;Sorcerer Street/Ressources/Player Effects Icons/Player Mesozoic Song
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Movement.png;Sorcerer Street/Ressources/Player Effects Icons/Player Movement
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Silence.png;Sorcerer Street/Ressources/Player Effects Icons/Player Silence
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Sinking Song.png;Sorcerer Street/Ressources/Player Effects Icons/Player Sinking Song
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Territory.png;Sorcerer Street/Ressources/Player Effects Icons/Player Territory
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Toll.png;Sorcerer Street/Ressources/Player Effects Icons/Player Toll
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Tough Song.png;Sorcerer Street/Ressources/Player Effects Icons/Player Tough Song
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Triumph.png;Sorcerer Street/Ressources/Player Effects Icons/Player Triumph
+/build:Sorcerer Street/Ressources/Player Effects Icons/Player Waste.png;Sorcerer Street/Ressources/Player Effects Icons/Player Waste
+/build:Sorcerer Street/Ressources/Tile Border Blue Tile.png;Sorcerer Street/Ressources/Tile Border Blue Tile
+/build:Sorcerer Street/Ressources/Tile Border Empty.png;Sorcerer Street/Ressources/Tile Border Empty
+/build:Sorcerer Street/Ressources/Tile Border Red Tile.png;Sorcerer Street/Ressources/Tile Border Red Tile
+/build:Sorcerer Street/Ressources/Tile Border.png;Sorcerer Street/Ressources/Tile Border
+/build:Sorcerer Street/Map Sprites/Begins/Gantz.png;Sorcerer Street/Map Sprites/Begins/Gantz
+/build:Sorcerer Street/Shop Sprites/Characters/Begins/Gantz.png;Sorcerer Street/Shop Sprites/Characters/Begins/Gantz
+/build:Deathmatch/Units/Default.png;Deathmatch/Units/Default
+/build:Sorcerer Street/Creature Cards/Saga/Neutral/Goblin.jpg;Sorcerer Street/Creature Cards/Saga/Neutral/Goblin
+/build:Editors/Cursor Path.png;Editors/Cursor Path
+/build:Animations/Ressources/Left Attack.png;Animations/Ressources/Left Attack
+/build:Animations/Ressources/Left Counter.png;Animations/Ressources/Left Counter
+/build:Animations/Ressources/Left Defense.png;Animations/Ressources/Left Defense
+/build:Animations/Ressources/Left Evasion.png;Animations/Ressources/Left Evasion
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Shaders/Default Shader 3D Flat Linear.fx;Shaders/Default Shader 3D Flat Linear
+/build:Shaders/Color Only.fx;Shaders/Color Only
+/build:Shaders/Billboard 3D.fx;Shaders/Billboard 3D
+/build:Shaders/Squad shader 3D.fx;Shaders/Squad shader 3D
+/build:Shaders/Outline.fx;Shaders/Outline
+/build:Shaders/Grayscale.fx;Shaders/Grayscale
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/build:../../Project Eternity Xbox/Content/Fonts/Arial30.spritefont;Fonts/Arial30
+/build:Fonts/Arial12.spritefont;Fonts/Arial12
+/build:../../Project Eternity Xbox/Content/Fonts/Arial16.spritefont;Fonts/Arial16

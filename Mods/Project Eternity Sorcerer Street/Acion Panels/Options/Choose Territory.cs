@@ -35,6 +35,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
+        public override void OnSelect()
+        {
+            base.OnSelect();
+            HighlightAccessibleTerritories(Map, ActivePlayer, AllTerritory);
+        }
+
+        public static void HighlightAccessibleTerritories(SorcererStreetMap Map, Player ActivePlayer, bool AllTerritory)
+        {
+            Map.ListHighlightedTerrain.Clear();
+            foreach (TerrainSorcererStreet Territory in GetAllAccessibleTerritories(Map, ActivePlayer, AllTerritory))
+            {
+                if (Territory.DefendingCreature != null && Territory.TerrainTypeIndex != 0 && Territory.PlayerOwner == ActivePlayer)
+                {
+                    Map.ListHighlightedTerrain.Add(Territory);
+                }
+            }
+        }
+
         public void SetAITerritoryLevelUp(TerrainSorcererStreet Source, int UpgradeLevel)
         {
             AISource = Source;
@@ -77,7 +95,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (AIConfirmed)
                 {
                     RemoveFromPanelList(this);
-                    Map.Camera3DOverride = null;
+                    RestoreCamera();
                     return;
                 }
 
@@ -116,7 +134,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayMenuCancel(Map);
                 RemoveFromPanelList(this);
-                Map.Camera3DOverride = null;
+                RestoreCamera();
             }
         }
 

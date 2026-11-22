@@ -60,9 +60,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             return NewGroupEvent;
         }
 
+#if !WINDOWS_UAP
         public override void DrawKeyFrames(Graphics g, int TimelineStartX, int ScrollbarStartIndex, int VisibleIndex)
         {
         }
+#endif
 
         public override void ResetAnimationLayer()
         {
@@ -92,10 +94,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
         }
 
+#if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, Point MousePosition)
         {
             throw new NotImplementedException();
         }
+#endif
 
         public override int[] Keys
         {

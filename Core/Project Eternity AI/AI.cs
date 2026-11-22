@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Scripts;
@@ -35,7 +37,7 @@ namespace ProjectEternity.Core.AI
 
         public static Dictionary<string, List<AIScript>> GetAllScriptsByCategory(params object[] Args)
         {
-            return ReflectionHelper.GetContentByName<AIScript>(Directory.GetFiles("AI", "*.dll"), Args);
+            return ReflectionHelper.GetContentByName<AIScript>(ReflectionHelper.GetPluginAssemblyFiles("AI", SearchOption.TopDirectoryOnly), Args);
         }
     }
 
@@ -324,8 +326,10 @@ namespace ProjectEternity.Core.AI
             }
         }
 
-        [Editor(typeof(Selectors.FollowingScriptOrderSelector), typeof(UITypeEditor)),
-        CategoryAttribute("Followin Scripts Order"),
+#if !WINDOWS_UAP
+        [Editor(typeof(Selectors.FollowingScriptOrderSelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute("Followin Scripts Order"),
         DescriptionAttribute("")]
         public FollowingScripts[] FollowingScriptsOrder
         {

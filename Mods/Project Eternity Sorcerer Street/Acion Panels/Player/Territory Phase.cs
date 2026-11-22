@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -44,6 +44,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
+            ActionPanelChooseTerritory.HighlightAccessibleTerritories(Map, ActivePlayer, AllTerritory);
+            if (ImmediateTerritory != null)
+            {
+                Map.ListHighlightedTerrain.Clear();
+                Map.ListHighlightedTerrain.Add(ImmediateTerritory);
+            }
+
             ActionPanelChooseTerritory Choose = null;
             ActionPanelTerritoryActions ImmediateActions = null;
             if (ImmediateTerritory == null)

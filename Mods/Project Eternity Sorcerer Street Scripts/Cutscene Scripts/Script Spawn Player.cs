@@ -1,6 +1,8 @@
 ﻿using System;
 using System.IO;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -160,8 +162,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            [Editor(typeof(DeckSelector), typeof(UITypeEditor)),
-            CategoryAttribute("Spawn behavior"),
+#if !WINDOWS_UAP
+            [Editor(typeof(DeckSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Spawn behavior"),
             DescriptionAttribute("Player spawn position"),
             DefaultValueAttribute("")]
             public string[] Deck

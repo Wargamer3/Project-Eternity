@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Pixel.SetData(new[] { Color.White });
                 for (int P = 0; P < ArrayPreview.Length; P++)
                 {
-                    using FileStream Stream = File.OpenRead(Path.Combine(Content.RootDirectory, BookCovers.Available[P].SurfacePath(10)));
+                    using FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Content.RootDirectory, BookCovers.Available[P].SurfacePath(10))));
                     ArrayPreview[P] = Texture2D.FromStream(GraphicsDevice, Stream);
                 }
             }

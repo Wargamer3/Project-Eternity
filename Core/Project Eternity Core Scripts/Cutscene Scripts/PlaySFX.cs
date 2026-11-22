@@ -1,7 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using FMOD;
 using ProjectEternity.GameScreens;
 using ProjectEternity.Core.Graphics;
@@ -74,8 +76,10 @@ namespace ProjectEternity.Core.Scripts
 
             #region Properties
 
-            [Editor(typeof(Selectors.SFXSelector), typeof(UITypeEditor)),
-            CategoryAttribute("SFX behavior"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.SFXSelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("SFX behavior"),
             DescriptionAttribute("The SFX path"),
             DefaultValueAttribute(0)]
             public string SFXPath

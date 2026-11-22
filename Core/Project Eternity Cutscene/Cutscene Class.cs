@@ -45,7 +45,7 @@ namespace ProjectEternity.Core.Scripts
 
         public static Dictionary<string, List<CutsceneScript>> GetScriptsByCategory(Type HolderType, params object[] Args)
         {
-            return ReflectionHelper.GetContentByName<CutsceneScript>(HolderType, Directory.GetFiles("Scripts", "*.dll"), Args);
+            return ReflectionHelper.GetContentByName<CutsceneScript>(HolderType, ReflectionHelper.GetPluginAssemblyFiles("Scripts", SearchOption.TopDirectoryOnly), Args);
         }
     }
 
@@ -211,6 +211,7 @@ namespace ProjectEternity.Core.Scripts
         #endregion
         }
 
+#if !WINDOWS_UAP
         public void LoadForEditor()
         {
             if (!File.Exists("Content/Cutscenes/" + CutscenePath + ".pec"))
@@ -227,6 +228,8 @@ namespace ProjectEternity.Core.Scripts
             FS.Close();
             BR.Close();
         }
+
+#endif
 
         public override void Load()
         {

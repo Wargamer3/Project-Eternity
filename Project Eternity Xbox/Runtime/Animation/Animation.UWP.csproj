@@ -1,0 +1,52 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{0B2ECCB7-FEE4-4A68-BFFB-387BD16E83A7}</ProjectGuid>
+    <AssemblyName>Project Eternity Animation Screen</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.AnimationScreen</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Core\Project Eternity Animation Screen\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D Base.cs"><Link>Shared\Backgrounds\Animation Background 3D Base.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D Model.cs"><Link>Shared\Backgrounds\Animation Background 3D Model.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background Object 2D.cs"><Link>Shared\Backgrounds\Animation Background Object 2D.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 2D Image.cs"><Link>Shared\Backgrounds\Animation Background 2D Image.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)AnimationObjectKeyFrame.cs"><Link>Shared\AnimationObjectKeyFrame.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 2D.cs"><Link>Shared\Backgrounds\Animation Background 2D.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D.cs"><Link>Shared\Backgrounds\Animation Background 3D.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 2D Base.cs"><Link>Shared\Backgrounds\Animation Background 2D Base.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 2D Image Complex.cs"><Link>Shared\Backgrounds\Animation Background 2D Image Complex.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D Billboard.cs"><Link>Shared\Backgrounds\Animation Background 3D Billboard.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Simple Animation.cs"><Link>Shared\Simple Animation.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animation Class.cs"><Link>Shared\Animation Class.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Backgrounds\Animation Background.cs"><Link>Shared\Backgrounds\Animation Background.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animation Objects\Quote Set.cs"><Link>Shared\Animation Objects\Quote Set.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animation Objects\Quote.cs"><Link>Shared\Animation Objects\Quote.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animation Objects\SFX.cs"><Link>Shared\Animation Objects\SFX.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Complex Animation.cs"><Link>Shared\Complex Animation.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Partial Animation.cs"><Link>Shared\Partial Animation.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Connected Component Labeling.cs"><Link>Shared\Connected Component Labeling.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)External\Contour Tracing Technique.cs"><Link>Shared\External\Contour Tracing Technique.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Animation Origin Timeline.cs"><Link>Shared\Timelines\Animation Origin Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Core Timeline.cs"><Link>Shared\Timelines\Core Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Damage Timeline.cs"><Link>Shared\Timelines\Damage Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Group Timeline.cs"><Link>Shared\Timelines\Group Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Marker Timeline.cs"><Link>Shared\Timelines\Marker Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Polygon Cutter Timeline.cs"><Link>Shared\Timelines\Polygon Cutter Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\SFX Timeline.cs"><Link>Shared\Timelines\SFX Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Quote Set Timeline.cs"><Link>Shared\Timelines\Quote Set Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Background Timeline.cs"><Link>Shared\Timelines\Background Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Fixed Timeline.cs"><Link>Shared\Timelines\Fixed Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Visible Timeline.cs"><Link>Shared\Timelines\Visible Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Timeline.cs"><Link>Shared\Timelines\Timeline.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

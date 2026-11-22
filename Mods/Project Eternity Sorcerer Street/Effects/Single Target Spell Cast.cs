@@ -37,7 +37,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.Map = Map;
             this.Spell = Spell;
+#if !WINDOWS_UAP
             ArgumentNullException.ThrowIfNull(TargetTerritory);
+#endif
             this.TargetTerritory = TargetTerritory;
             this.TargetPlayerIndex = TargetPlayerIndex;
             if (SpellTargets == null)

@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
+#endif
 using Microsoft.Xna.Framework;
 using System.Collections.Generic;
 
@@ -115,8 +117,10 @@ namespace ProjectEternity.Core.AI
                 return new Subroutine();
             }
 
-            [Editor(typeof(Selectors.AISelector), typeof(UITypeEditor)),
-            CategoryAttribute("Script Attributes"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.AISelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Script Attributes"),
             DescriptionAttribute("The AI path"),
             DefaultValueAttribute("")]
             public string ScriptToUsePath
@@ -183,8 +187,10 @@ namespace ProjectEternity.Core.AI
                 return new CustomEvent();
             }
 
-            [Editor(typeof(Selectors.AISelector), typeof(UITypeEditor)),
-            CategoryAttribute("Script Attributes"),
+#if !WINDOWS_UAP
+            [Editor(typeof(Selectors.AISelector), typeof(UITypeEditor))]
+#endif
+            [CategoryAttribute("Script Attributes"),
             DescriptionAttribute("The AI path"),
             DefaultValueAttribute("")]
             public string ScriptToUsePath
