@@ -10,10 +10,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetDamageTakenRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent }
+
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private int _DamageTaken;
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetDamageTakenRequirement()
             : this(null)

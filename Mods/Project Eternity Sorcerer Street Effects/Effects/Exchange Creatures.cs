@@ -48,12 +48,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            TerrainSorcererStreet FirstTerritory = SpellTargets.Terrain;
-            TerrainSorcererStreet SecondTerritory = SpellTargets.SecondaryTerrain;
-            Player TerritoryOwner = SpellTargets.Target;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            TerrainSorcererStreet FirstTerritory = TargetSpellContext.Terrain;
+            TerrainSorcererStreet SecondTerritory = TargetSpellContext.SecondaryTerrain;
+            Player TerritoryOwner = TargetSpellContext.Target;
 
             CreatureCard FirstCreature = FirstTerritory.DefendingCreature;
             CreatureCard SecondCreature = SecondTerritory.DefendingCreature;

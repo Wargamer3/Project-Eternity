@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetDefeatRewardsRequirement(SorcererStreetBattleParams Params)
-            : base(SorcererStreetBattleContext.DefeatRewardsRequirement, Params)
+            : base(ActionPanelBattleDefeatRewardsPhase.RequirementName, Params)
         {
         }
 

@@ -12,10 +12,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DestroyCardsEffect : SorcererStreetEffect
     {
+        public enum Targets { Self, Opponent }
+
+        public enum CardDestroyTypes { All, Random, Specific, SameAsDefeated, DuplicateGlobal, SelectedCopiesGlobal }
+
+        public enum CardTypes { All, Creature, Item, Armor, Weapon, Scroll, Tool, Spell, NonCreature }
+
+        public enum CardLocations { Hand, Book, Both }
+
         public static string Name = "Sorcerer Street Destroy Cards";
 
-        private const byte HasCountFlag = 0x80;
-        private const byte HasBattleAnimationFlag = 0x40;
 
 
         private Targets _Target;
@@ -28,10 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int _MagicCost;
 
         private string _BattleAnimation = string.Empty;
-        public enum Targets { Self, Opponent }
-        public enum CardDestroyTypes { All, Random, Specific, SameAsDefeated, DuplicateGlobal, SelectedCopiesGlobal }
-        public enum CardTypes { All, Creature, Item, Armor, Weapon, Scroll, Tool, Spell }
-        public enum CardLocations { Hand, Book, Both }
 
         public DestroyCardsEffect()
             : base(Name, false)
@@ -49,40 +51,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
-            byte Header = BR.ReadByte();
-            bool HasCount = (Header & HasCountFlag) != 0;
-            _Target = (Targets)(Header & ~(HasCountFlag | HasBattleAnimationFlag));
+            _Target = (Targets)BR.ReadByte();
             _CardDestroyType = (CardDestroyTypes)BR.ReadByte();
             _CardType = (CardTypes)BR.ReadByte();
             _CardLocation = (CardLocations)BR.ReadByte();
             _RedrawCards = BR.ReadBoolean();
 
-            _NumberOfCards = 1;
-            if (HasCount)
-            {
-                _NumberOfCards = BR.ReadByte();
-            }
+            _NumberOfCards = BR.ReadByte();
             if (_CardDestroyType == CardDestroyTypes.Random || _CardDestroyType == CardDestroyTypes.All)
             {
                 _LogicOperator = (Operators.LogicOperators)BR.ReadByte();
                 _MagicCost = BR.ReadInt32();
             }
-            BattleAnimation = string.Empty;
-            if ((Header & HasBattleAnimationFlag) != 0)
-            {
-                BattleAnimation = BR.ReadString();
-            }
+            BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            bool HasBattleAnimation = !string.IsNullOrWhiteSpace(BattleAnimation);
-            byte Header = (byte)((byte)_Target | HasCountFlag);
-            if (HasBattleAnimation)
-            {
-                Header |= HasBattleAnimationFlag;
-            }
-            BW.Write(Header);
+            BW.Write((byte)_Target);
             BW.Write((byte)_CardDestroyType);
             BW.Write((byte)_CardType);
             BW.Write((byte)_CardLocation);
@@ -94,10 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 BW.Write((byte)_LogicOperator);
                 BW.Write(_MagicCost);
             }
-            if (HasBattleAnimation)
-            {
-                BW.Write(BattleAnimation);
-            }
+            BW.Write(BattleAnimation);
         }
 
         public override bool CanActivate()
@@ -140,11 +123,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 long ExistingValue = 0;
                 int CardCount = 0;
 
-                foreach (Card Card in SpellContext.Target.ListCardInHand)
+                foreach (Card HandCard in SpellContext.Target.ListCardInHand)
                 {
-                    if (Card != SpellContext.CastingCard && IsEligibleCardToDestroy(Card))
+                    if (HandCard != SpellContext.CastingCard && IsEligibleCardToDestroy(HandCard))
                     {
-                        ExistingValue += SpellBoardValue.GetCardValueForAI(Card);
+                        ExistingValue += SpellBoardValue.GetCardValueForAI(HandCard);
                         CardCount++;
                     }
                 }
@@ -264,17 +247,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        private static long GetCopiesValue(List<Card> ListCard, Card CastingCard, Card SelectedCard)
+        private static long GetCopiesValue(List<Card> ListCardToCompare, Card CastingCard, Card SelectedCard)
         {
-            long Value = 0;
-            foreach (Card ActiveCard in ListCard)
+            long MatchingCardGoldEstimate = 0;
+            foreach (Card CardToCompare in ListCardToCompare)
             {
-                if (ActiveCard != CastingCard && ActiveCard.CardType == SelectedCard.CardType && ActiveCard.Path == SelectedCard.Path)
+                if (CardToCompare != CastingCard && CardToCompare.CardType == SelectedCard.CardType && CardToCompare.Path == SelectedCard.Path)
                 {
-                    Value += SpellBoardValue.GetCardValueForAI(ActiveCard);
+                    MatchingCardGoldEstimate += SpellBoardValue.GetCardValueForAI(CardToCompare);
                 }
             }
-            return Value;
+            return MatchingCardGoldEstimate;
         }
 
         private long GetDuplicateHandValue(SpellActivationContext SpellContext)
@@ -287,17 +270,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                foreach (Card Card in ActivePlayer.ListCardInHand)
+                foreach (Card HandCard in ActivePlayer.ListCardInHand)
                 {
-                    if (Card != SpellContext.CastingCard)
+                    if (HandCard != SpellContext.CastingCard)
                     {
-                        DicCardCount.TryGetValue(Card.Path, out int Count);
-                        DicCardCount[Card.Path] = Count + 1;
+                        DicCardCount.TryGetValue(HandCard.Path, out int Count);
+                        DicCardCount[HandCard.Path] = Count + 1;
                     }
                 }
             }
 
-            long Value = 0;
+            long DuplicateCardGoldEstimate = 0;
             foreach (Player ActivePlayer in Params.Map.ListPlayer)
             {
                 if (ActivePlayer.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
@@ -305,27 +288,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                foreach (Card Card in ActivePlayer.ListCardInHand)
+                foreach (Card HandCard in ActivePlayer.ListCardInHand)
                 {
-                    if (Card == SpellContext.CastingCard || DicCardCount[Card.Path] < 2)
+                    if (HandCard == SpellContext.CastingCard || DicCardCount[HandCard.Path] < 2)
                     {
                         continue;
                     }
 
                     if (ActivePlayer.TeamIndex == SpellContext.SpellUser.TeamIndex)
                     {
-                        Value -= SpellBoardValue.GetCardValueForAI(Card);
+                        DuplicateCardGoldEstimate -= SpellBoardValue.GetCardValueForAI(HandCard);
                     }
                     else
                     {
-                        Value += SpellBoardValue.GetCardValueForAI(Card);
+                        DuplicateCardGoldEstimate += SpellBoardValue.GetCardValueForAI(HandCard);
                     }
                 }
             }
-            return Value;
+            return DuplicateCardGoldEstimate;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             // If a card appears more than once across all players' hands, destroy every copy in hand.
             if (_CardDestroyType == CardDestroyTypes.DuplicateGlobal)
@@ -386,15 +369,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             int HandCardsDestroyed = 0;
-            foreach (Card DestroyedCard in ListCardToDestroy)
+            foreach (Card CardToDestroy in ListCardToDestroy)
             {
-                if (_CardLocation != CardLocations.Book && TargetPlayer.ListCardInHand.Remove(DestroyedCard))
+                if (_CardLocation != CardLocations.Book && TargetPlayer.ListCardInHand.Remove(CardToDestroy))
                 {
                     HandCardsDestroyed++;
                 }
                 if (_CardLocation != CardLocations.Hand)
                 {
-                    TargetPlayer.ListRemainingCardInDeck.Remove(DestroyedCard);
+                    TargetPlayer.ListRemainingCardInDeck.Remove(CardToDestroy);
                 }
             }
 
@@ -404,17 +387,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (ListCardToDestroy.Count > 0 && LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && !string.IsNullOrWhiteSpace(BattleAnimation))
             {
-                Params.GlobalContext.QueueBattleAnimation(TargetCreature, BattleAnimation, ListCardToDestroy[0]);
+                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(TargetCreature, BattleAnimation, ListCardToDestroy[0]);
             }
             return "Destroy " + ListCardToDestroy.Count + " Cards";
         }
 
         private string DestroySelectedCard(Player TargetPlayer)
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            Player SelectedCardOwner = SpellTargets.Target;
-            Card SelectedCard = SpellTargets.SelectedCard;
-            bool IsHandCard = SpellTargets.Location == SpellActivationContext.CardLocations.Hand;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            Player SelectedCardOwner = TargetSpellContext.Target;
+            Card SelectedCard = TargetSpellContext.SelectedCard;
+            bool IsHandCard = TargetSpellContext.Location == SpellActivationContext.CardLocations.Hand;
             List<Card> ListSourceCard = SelectedCardOwner.ListRemainingCardInDeck;
 
             if (IsHandCard)
@@ -432,7 +415,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     return null;
                 }
-                if ((_CardLocation == CardLocations.Hand && !IsHandCard) || (_CardLocation == CardLocations.Book && SpellTargets.Location != SpellActivationContext.CardLocations.Book))
+                if ((_CardLocation == CardLocations.Hand && !IsHandCard) || (_CardLocation == CardLocations.Book && TargetSpellContext.Location != SpellActivationContext.CardLocations.Book))
                 {
                     return null;
                 }
@@ -444,7 +427,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                Card CastingCard = SpellTargets.CastingCard;
+                Card CastingCard = TargetSpellContext.CastingCard;
                 foreach (Player ActivePlayer in Params.Map.ListPlayer)
                 {
                     if (ActivePlayer.Inventory == null)
@@ -473,10 +456,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     continue;
                 }
-                foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+                foreach (Card HandCard in ActivePlayer.ListCardInHand)
                 {
-                    DicCardCount.TryGetValue(ActiveCard.Path, out int CardCount);
-                    DicCardCount[ActiveCard.Path] = CardCount + 1;
+                    DicCardCount.TryGetValue(HandCard.Path, out int CardCount);
+                    DicCardCount[HandCard.Path] = CardCount + 1;
                 }
             }
 
@@ -487,11 +470,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     continue;
                 }
-                for (int CardIndex = ActivePlayer.ListCardInHand.Count - 1; CardIndex >= 0; CardIndex--)
+                for (int C = ActivePlayer.ListCardInHand.Count - 1; C >= 0; C--)
                 {
-                    if (DicCardCount[ActivePlayer.ListCardInHand[CardIndex].Path] > 1)
+                    if (DicCardCount[ActivePlayer.ListCardInHand[C].Path] > 1)
                     {
-                        ActivePlayer.ListCardInHand.RemoveAt(CardIndex);
+                        ActivePlayer.ListCardInHand.RemoveAt(C);
                         CardsDestroyed++;
                     }
                 }
@@ -519,6 +502,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case CardTypes.Spell:
                     return CardToDestroy is SpellCard;
+
+                case CardTypes.NonCreature:
+                    return !(CardToDestroy is CreatureCard);
 
                 case CardTypes.Armor:
                     return CardToDestroy is ItemCard Armor && Armor.ItemType == ItemCard.ItemTypes.Armor;
@@ -616,6 +602,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        [Category("Default")]
+        [Description("The kind of card that can be destroyed.")]
+        [DefaultValue(CardTypes.All)]
+        public CardTypes CardType
+        {
+            get
+            {
+                return _CardType;
+            }
+            set
+            {
+                _CardType = value;
+            }
+        }
+
         [CategoryAttribute("Default"),
         DescriptionAttribute("Replace destroyed cards."),
         DefaultValueAttribute(0)]
@@ -676,7 +677,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effect"), Description("Battle animation played with the first discarded card.")]
+        [Category("Effect")]
+        [Description("Battle animation played with the first discarded card.")]
         [DefaultValue("")]
         public string BattleAnimation
         {

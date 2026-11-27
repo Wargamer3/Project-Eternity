@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     // Ordinary attack damage uses DealDamageEffect.
     public sealed class BattleHpLossEffect : SorcererStreetEffect
     {
+        public enum Calculations { Fixed, PercentMaximumHP, ReceivedAttackDamage }
+
         public static string Name = "Sorcerer Street Battle HP Loss";
 
         private Calculations _Calculation;
@@ -16,9 +18,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private bool _ApplyNegativeBonusHP;
         private bool _RequiresUserBeingAlive;
         private string _ItemActivationAnimationPath = string.Empty;
-        private string _AnimationPath = "Sorcerer Street/Creature Destruction Ability 3D";
+        private string _AnimationPath = string.Empty;
 
-        public enum Calculations { Fixed, PercentMaximumHP, ReceivedAttackDamage }
 
         public BattleHpLossEffect()
             : base(Name, false)
@@ -55,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return _HPLossAmount >= 0;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetBattleContext Context = Params.GlobalContext;
             BattleCreatureInfo SelfCreature = LocalContext.SelfCreature;
@@ -83,14 +84,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (SelfCreature.Item != null && !string.IsNullOrEmpty(_ItemActivationAnimationPath))
             {
-                Context.QueueBattleAnimation(SelfCreature, _ItemActivationAnimationPath, SelfCreature.Item);
+                Context.AbilityPlayback.QueueBattleAnimation(SelfCreature, _ItemActivationAnimationPath, SelfCreature.Item);
             }
             if (!string.IsNullOrEmpty(_AnimationPath))
             {
-                Context.QueueBattleAnimation(Opponent, _AnimationPath);
+                Context.AbilityPlayback.QueueBattleAnimation(Opponent, _AnimationPath);
             }
 
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            Params.RemoveDeadBattleCreaturesFromBoard();
 
             return "Lost " + HPLost + " HP";
         }
@@ -191,7 +192,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played on the creature using an equipped item. Leave blank to skip it.")]
         [DefaultValue("")]
         public string ItemActivationAnimationPath
@@ -206,9 +207,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played on the creature losing HP.")]
-        [DefaultValue("Sorcerer Street/Creature Destruction Ability 3D")]
+        [DefaultValue("")]
         public string AnimationPath
         {
             get

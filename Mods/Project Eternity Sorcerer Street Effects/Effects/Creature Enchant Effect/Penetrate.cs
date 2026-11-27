@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
             Abilities.ArrayPenetrateAffinity = ArrayAffinity;

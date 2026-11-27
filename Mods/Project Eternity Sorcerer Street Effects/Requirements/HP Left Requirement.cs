@@ -10,11 +10,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetHPLeftRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent }
+
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private Operators.NumberTypes _NumberType;
         private string _HPLeft;
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetHPLeftRequirement()
             : this(null)

@@ -44,17 +44,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            Player SpellUser = SpellTargets.SpellUser;
-            TerrainSorcererStreet EnemyTerritory = SpellTargets.Terrain;
-            int InvadingCreatureIndex = SpellUser.ListCardInHand.IndexOf(SpellTargets.SelectedCard);
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            Player SpellUser = TargetSpellContext.SpellUser;
+            TerrainSorcererStreet EnemyTerritory = TargetSpellContext.Terrain;
+            int InvadingCreatureIndex = SpellUser.ListCardInHand.IndexOf(TargetSpellContext.SelectedCard);
             CreatureCard InvadingCreature = SpellUser.GetCreatureInHand(InvadingCreatureIndex);
             SorcererStreetMap Map = Params.Map;
             SpellInvasion Invasion = new SpellInvasion(SpellUser, InvadingCreature, null, EnemyTerritory);
             SpellUser.ListCardInHand.RemoveAt(InvadingCreatureIndex);
-            Params.QueueSpellFollowUp(new ActionPanelSpellInvasion(Map, Invasion));
+            TargetSpellContext.FollowUp.AddPanel(new ActionPanelSpellInvasion(Map, Invasion));
             return "Invade from hand";
         }
 

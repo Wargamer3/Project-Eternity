@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).LapRegenerationLimit = true;
             return null;

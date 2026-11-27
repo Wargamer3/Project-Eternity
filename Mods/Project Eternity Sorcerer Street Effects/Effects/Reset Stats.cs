@@ -7,10 +7,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ResetStatsEffect : SorcererStreetCreatureEffect
     {
+        public enum Targets { Self, Opponent }
+
         public static string Name = "Sorcerer Street Reset Stats";
 
         private Targets _Target;
-        public enum Targets { Self, Opponent }
 
         public ResetStatsEffect()
             : base(Name, false)
@@ -48,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard FinalTarget;
             if (_Target == Targets.Self)

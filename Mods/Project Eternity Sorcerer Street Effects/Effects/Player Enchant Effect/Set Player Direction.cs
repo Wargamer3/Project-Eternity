@@ -7,11 +7,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SetPlayerDirectionEffect : SorcererStreetEffect
     {
+        public enum PlayerDirections { None, Left, Right, Up, Down}
+
         public static string Name = "Sorcerer Street Set Player Direction";
 
         private PlayerDirections _PlayerDirection;
 
-        public enum PlayerDirections { None, Left, Right, Up, Down}
 
         public SetPlayerDirectionEffect()
             : base(Name, false)
@@ -44,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             switch (_PlayerDirection)
             {

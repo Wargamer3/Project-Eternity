@@ -7,10 +7,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DestroyCreatureEffect : SorcererStreetCreatureEffect
     {
+        public enum Targets { Self, Opponent, Source }
+
         public static string Name = "Sorcerer Street Destroy Creature";
 
         private Targets _Target;
-        public enum Targets { Self, Opponent, Source }
 
         public DestroyCreatureEffect()
             : base(Name, false)
@@ -49,12 +50,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             if (_Target == Targets.Source)
             {
-                SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-                CreatureCard CastingCreature = SpellTargets.CastingCard as CreatureCard;
+                SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+                CreatureCard CastingCreature = TargetSpellContext.CastingCard as CreatureCard;
                 TerrainSorcererStreet CastingTerritory = Params.Map.ListSummonedCreature.Find(Territory => Territory.DefendingCreature == CastingCreature);
 
                 CastingCreature.SacrificeAfterSpell = true;
@@ -73,7 +74,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LocalContext.OpponentCreature.LandHP = 0;
             }
 
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            Params.RemoveDeadBattleCreaturesFromBoard();
             return "Destroy Creature " + string.Join(",", _Target);
         }
 

@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             HPProtectionEffect NewChangeTollEffect = new HPProtectionEffect(Params);
             LandLevelDowngradeLockEffect NewLandProtection = new LandLevelDowngradeLockEffect(Params);

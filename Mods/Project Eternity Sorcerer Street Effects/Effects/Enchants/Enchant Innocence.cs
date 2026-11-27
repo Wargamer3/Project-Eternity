@@ -42,7 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             TollImmunityEffect NewTollImmunityEffect = new TollImmunityEffect(Params);
             NewTollImmunityEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

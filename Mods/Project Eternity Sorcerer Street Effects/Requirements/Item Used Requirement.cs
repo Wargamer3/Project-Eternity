@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetUsedRequirement : SorcererStreetRequirement
     {
+        public enum Targets { Self, Opponent }
+
 
         private string _CardName;
         private Targets _Target;
@@ -47,7 +49,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 #endif
 
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetUsedRequirement()
             : this(null)

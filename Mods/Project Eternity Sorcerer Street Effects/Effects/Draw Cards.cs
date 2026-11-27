@@ -7,6 +7,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DrawCardsEffect : SorcererStreetEffect
     {
+        public enum Targets { Self, Opponent }
+
+        public enum DrawModes { Count, FillHand }
+
+        public enum EmptyBookPolicies { Refill, Stop }
+
         public static string Name = "Sorcerer Street Draw Cards";
 
         private Targets _Target;
@@ -18,9 +24,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private string _LeftAnimation = string.Empty;
         private string _RightAnimation = string.Empty;
         private bool _ShowDrawnCard;
-        public enum Targets { Self, Opponent }
-        public enum DrawModes { Count, FillHand }
-        public enum EmptyBookPolicies { Refill, Stop }
 
         public DrawCardsEffect()
             : base(Name, false)
@@ -62,7 +65,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo DrawingCreature = LocalContext.SelfCreature;
             if (_Target == Targets.Opponent)
@@ -78,7 +81,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Card FirstDrawn = null;
-            for (int Index = 0; Index < Count; Index++)
+            for (int C = 0; C < Count; C++)
             {
                 Card Drawn = Owner.DrawCard(Params);
                 if (FirstDrawn == null)
@@ -101,7 +104,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         DisplayedCard = FirstDrawn;
                     }
-                    Params.GlobalContext.QueueBattleAnimation(DrawingCreature, Animation, DisplayedCard);
+                    Params.GlobalContext.AbilityPlayback.QueueSideOrientedAnimation(DrawingCreature, Animation, DisplayedCard);
                 }
             }
 
@@ -198,7 +201,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effects"), Description("Maximum hand size for this action; zero allows overflow.")]
+        [Category("Effects")]
+        [Description("Maximum hand size for this action; zero allows overflow.")]
         [DefaultValue(0)]
         public int HandLimit
         {
@@ -212,7 +216,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played for the combatant on the left.")]
         [DefaultValue("")]
         public string LeftAnimation
@@ -227,7 +231,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played for the combatant on the right.")]
         [DefaultValue("")]
         public string RightAnimation
@@ -242,7 +246,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("Show the cards as they are drawn.")]
         [DefaultValue(false)]
         public bool ShowDrawnCard

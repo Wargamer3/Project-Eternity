@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return decimal.ToInt32(decimal.Truncate(decimal.Parse(Parser.Evaluate(Value), CultureInfo.InvariantCulture)));
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             int Gold = GetNewGold(Params.ActiveParser);
             if (Gold < 0)
@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
-            LocalContext.RequireSelection().SpellUser.Gold = Gold;
+            LocalContext.SpellContext.SpellUser.Gold = Gold;
             Params.Map.UpdateTotalMagic();
             return "Gold set to " + Gold;
         }

@@ -7,15 +7,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DestroyBattleCreatureEffect : SorcererStreetEffect
     {
+        public enum Targets { Self, Opponent, Both }
+
         public static string Name = "Sorcerer Street Destroy Battle Creature";
 
         private Targets _Target;
-        private bool _AfterRegeneration;
         private bool _RequiresLivingSelfCreature;
         private bool _RequiresUndamagedOpponent;
         private int _MaximumSelfFinalHP = -1;
-        private string _AnimationPath = "Sorcerer Street/Creature Destruction Ability 3D";
-        public enum Targets { Self, Opponent, Both }
+        private string _AnimationPath = string.Empty;
+        private string _ItemActivationAnimationPath = string.Empty;
 
         public DestroyBattleCreatureEffect()
             : this(null)
@@ -30,21 +31,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             Target = (Targets)BR.ReadByte();
-            AfterRegeneration = BR.ReadBoolean();
             RequiresLivingSelfCreature = BR.ReadBoolean();
             RequiresUndamagedOpponent = BR.ReadBoolean();
             MaximumSelfFinalHP = BR.ReadInt32();
             AnimationPath = BR.ReadString();
+            ItemActivationAnimationPath = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)Target);
-            BW.Write(AfterRegeneration);
             BW.Write(RequiresLivingSelfCreature);
             BW.Write(RequiresUndamagedOpponent);
             BW.Write(MaximumSelfFinalHP);
             BW.Write(AnimationPath);
+            BW.Write(ItemActivationAnimationPath);
         }
 
         public override bool CanActivate()
@@ -52,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MaximumSelfFinalHP >= -1;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetBattleContext Context = Params.GlobalContext;
             BattleCreatureInfo SelfCreature = LocalContext.SelfCreature;
@@ -62,21 +63,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && SelfCreature.FinalHP > Convert.ToUInt32(MaximumSelfFinalHP) || RequiresUndamagedOpponent && Opponent.AttackDamageReceived > 0)
             {
                 return null;
-            }
-
-            if (AfterRegeneration)
-            {
-                if (Target == Targets.Self || Target == Targets.Both)
-                {
-                    Context.ScheduleDeathAfterRegeneration(SelfCreature, SelfCreature, AnimationPath, RequiresLivingSelfCreature);
-                }
-
-                if (Target == Targets.Opponent || Target == Targets.Both)
-                {
-                    Context.ScheduleDeathAfterRegeneration(SelfCreature, Opponent, AnimationPath, RequiresLivingSelfCreature);
-                }
-
-                return "Awaiting regeneration";
             }
 
             BattleCreatureInfo Victim = Opponent;
@@ -95,12 +81,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Opponent.InstantKill();
             }
 
-            if (!string.IsNullOrEmpty(AnimationPath))
+            if (Context.ActiveSkillItem != null && !string.IsNullOrEmpty(ItemActivationAnimationPath))
             {
-                Context.QueueBattleAnimation(Victim, AnimationPath);
+                Context.AbilityPlayback.QueueAnimation(new BattleAbilityAnimation(SelfCreature, ItemActivationAnimationPath, Context.ActiveSkillItem));
             }
 
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            if (!string.IsNullOrEmpty(AnimationPath))
+            {
+                Context.AbilityPlayback.QueueBattleAnimation(Victim, AnimationPath);
+            }
+
+            Params.RemoveDeadBattleCreaturesFromBoard();
 
             return "Destroyed " + Target;
         }
@@ -117,11 +108,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DestroyBattleCreatureEffect Source = (DestroyBattleCreatureEffect)Copy;
 
             Target = Source.Target;
-            AfterRegeneration = Source.AfterRegeneration;
             RequiresLivingSelfCreature = Source.RequiresLivingSelfCreature;
             RequiresUndamagedOpponent = Source.RequiresUndamagedOpponent;
             MaximumSelfFinalHP = Source.MaximumSelfFinalHP;
             AnimationPath = Source.AnimationPath;
+            ItemActivationAnimationPath = Source.ItemActivationAnimationPath;
         }
 
         #region Properties
@@ -138,21 +129,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Target = value;
-            }
-        }
-
-        [Category("Effects")]
-        [Description("Destroy the selected combatants after regeneration.")]
-        [DefaultValue(false)]
-        public bool AfterRegeneration
-        {
-            get
-            {
-                return _AfterRegeneration;
-            }
-            set
-            {
-                _AfterRegeneration = value;
             }
         }
 
@@ -201,9 +177,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played when a combatant is destroyed.")]
-        [DefaultValue("Sorcerer Street/Creature Destruction Ability 3D")]
+        [DefaultValue("")]
         public string AnimationPath
         {
             get
@@ -213,6 +189,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _AnimationPath = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The animation that shows the equipped item before the destruction, when an item causes it. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string ItemActivationAnimationPath
+        {
+            get
+            {
+                return _ItemActivationAnimationPath;
+            }
+            set
+            {
+                _ItemActivationAnimationPath = value;
             }
         }
 

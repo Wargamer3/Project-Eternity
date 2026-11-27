@@ -39,13 +39,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            Player CardOwner = SpellTargets.Target;
-            Card SelectedCard = SpellTargets.SelectedCard;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            Player CardOwner = TargetSpellContext.Target;
+            Card SelectedCard = TargetSpellContext.SelectedCard;
             List<Card> ListSourceCard = CardOwner.ListRemainingCardInDeck;
-            if (SpellTargets.Location == SpellActivationContext.CardLocations.Hand)
+            if (TargetSpellContext.Location == SpellActivationContext.CardLocations.Hand)
             {
                 ListSourceCard = CardOwner.ListCardInHand;
             }
@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
-            SpellTargets.SpellUser.ListCardInHand.Add(SelectedCard);
+            TargetSpellContext.SpellUser.ListCardInHand.Add(SelectedCard);
             return "Take " + SelectedCard.Name;
         }
 

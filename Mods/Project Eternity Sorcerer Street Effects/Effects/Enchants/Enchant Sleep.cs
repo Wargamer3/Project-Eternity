@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, true);
             ChangeTollEffect NewChangeTollEffect = new ChangeTollEffect(Params);
@@ -39,10 +39,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewChangeTollEffect.TollModifier = "0";
 
             Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewChangeTollEffect, IconHolder.Icons.sprCreatureSleep);
-            if (Target != LocalContext.SelfCreature.Creature)
-            {
-                Params.GlobalContext.QueueCreatureStatus(Target, "Sorcerer Street/Sleep Ability 3D");
-            }
 
             return "Sleep";
         }

@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).HPProtection = true;
             return "HP & MHP cannot be altered by spells or territory abilities.";

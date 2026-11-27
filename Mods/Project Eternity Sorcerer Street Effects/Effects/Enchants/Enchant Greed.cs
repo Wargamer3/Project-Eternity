@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             ChangeTollEffect Toll = new ChangeTollEffect(Params);
             Toll.SignOperator = Core.Operators.SignOperators.MultiplicatedEqual;

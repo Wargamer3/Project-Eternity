@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return _LevelChange != 0;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetBattleContext Context = Params.GlobalContext;
             TerrainSorcererStreet Terrain = LocalContext.ActiveTerrain;
@@ -67,13 +67,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(_AnimationPath))
-            {
-                Context.QueueBattleAnimation(LocalContext.SelfCreature, _AnimationPath);
-            }
-
             if (LandLevelProtected)
             {
+                QueueLandLevelAnimation(Context);
                 return "Battle terrain level is protected";
             }
 
@@ -83,8 +79,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LandLevelMessage = "Land level fell by " + (PreviousLandLevel - NewLandLevel);
             }
 
-            Context.AbilityPlayback.DrawMessage.Show(LandLevelMessage, LocalContext.SelfCreature == Defender);
+            // Queued with the animation so the message shows when the ability's results are presented.
+            Context.AbilityPlayback.QueueBattleMessage(LocalContext.SelfCreature, LandLevelMessage);
+            QueueLandLevelAnimation(Context);
             return LandLevelMessage;
+        }
+
+        private void QueueLandLevelAnimation(SorcererStreetBattleContext Context)
+        {
+            if (!string.IsNullOrWhiteSpace(_AnimationPath))
+            {
+                Context.AbilityPlayback.QueueBattleAnimation(LocalContext.SelfCreature, _AnimationPath);
+            }
         }
 
         private bool IsLandLevelProtected(SorcererStreetBattleContext Context, BattleCreatureInfo Defender)
@@ -136,7 +142,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played when the creature attempts to change the battle terrain level.")]
         [DefaultValue("")]
         public string AnimationPath

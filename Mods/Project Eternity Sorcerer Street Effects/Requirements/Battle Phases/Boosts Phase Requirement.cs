@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetBoostsPhaseRequirement(SorcererStreetBattleParams Params)
-            : base(BattleAttackRules.BoostRequirement, Params)
+            : base(ActionPanelBattleBoostPhase.RequirementName, Params)
         {
         }
 

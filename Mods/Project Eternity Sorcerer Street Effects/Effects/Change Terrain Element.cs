@@ -10,7 +10,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Change Terrain Element";
 
-        private static readonly string[] ArrayTerrainElement;
+        private static readonly string[] ArrayTerrainElement = new string[]
+        {
+            TerrainSorcererStreet.NeutralElement, TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement,
+            TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement
+        };
 
         private ElementalAffinity _Element;
 
@@ -25,16 +29,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _Element = ElementalAffinity.Neutral;
         }
-
-        static ChangeTerrainElementEffect()
-        {
-            ArrayTerrainElement = new string[]
-            {
-                TerrainSorcererStreet.NeutralElement, TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement,
-                TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement
-            };
-        }
-
 
         protected override void Load(BinaryReader BR)
         {
@@ -58,9 +52,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            Params.Map.ChangeTerrainElement(LocalContext.ActiveTerrain, ArrayTerrainElement[Convert.ToInt32(_Element)]);
+            ActionPanelTerrainChange.ChangeTerrainElement(Params.Map, LocalContext.ActiveTerrain, ArrayTerrainElement[Convert.ToInt32(_Element)]);
             return "Terrain element changed to " + Element;
         }
 

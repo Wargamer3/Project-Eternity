@@ -92,9 +92,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            Player SymbolOwner = LocalContext.RequireSelection().Target;
+            Player SymbolOwner = LocalContext.SpellContext.Target;
             List<SymbolHolding> ListSymbolHolding = GetOwnedSymbolHoldings(SymbolOwner);
             if (ListSymbolHolding.Count == 0)
             {

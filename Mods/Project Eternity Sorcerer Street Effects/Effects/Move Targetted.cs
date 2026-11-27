@@ -35,11 +35,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            TerrainSorcererStreet SourceTerritory = SpellTargets.Terrain;
-            TerrainSorcererStreet DestinationTerritory = SpellTargets.SecondaryTerrain;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            TerrainSorcererStreet SourceTerritory = TargetSpellContext.Terrain;
+            TerrainSorcererStreet DestinationTerritory = TargetSpellContext.SecondaryTerrain;
             SorcererStreetMap Map = Params.Map;
 
             if (SourceTerritory.DefendingCreature == null || SourceTerritory.PlayerOwner == null || (DestinationTerritory.PlayerOwner != null
@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (ActiveTerritory == DestinationTerritory)
                 {
-                    MoveCreatureEffect.MoveCreature(Map, SourceTerritory, DestinationTerritory);
+                    MoveCreatureEffect.MoveCreature(Map, SourceTerritory, DestinationTerritory, TargetSpellContext.FollowUp);
                     return "Move selected creature";
                 }
             }

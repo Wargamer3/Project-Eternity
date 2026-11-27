@@ -11,11 +11,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetGoldPossessedRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent }
+
         private Targets _Target;
         private LogicOperators _LogicOperator;
         private NumberTypes _SignOperator;
         private string _Value;
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetGoldPossessedRequirement()
             : this(null)

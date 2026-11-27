@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            protected override string DoExecuteEffect()
+            protected override string DoExecuteSorcererStreetEffect()
             {
                 LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).EffectLimit = true;
                 return "Fistfight";
@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             Texture2D Icon = IconHolder.Icons.sprCreatureFistfight;
             LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new FistfightEffect(Params), Icon);

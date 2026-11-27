@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetLateDefeatRequirement(SorcererStreetBattleParams Params)
-            : base(SorcererStreetBattleContext.LateDefeatRequirement, Params)
+            : base(ActionPanelBattleLateDefeatPhase.RequirementName, Params)
         {
         }
 

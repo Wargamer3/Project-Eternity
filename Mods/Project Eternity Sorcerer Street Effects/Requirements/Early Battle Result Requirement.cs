@@ -7,8 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetEarlyBattleResultRequirement : SorcererStreetRequirement
     {
 
-        private BattleResults _BattleResult = BattleResults.Victory;
         public enum BattleResults { Victory, Defeat }
+
+        private BattleResults _BattleResult = BattleResults.Victory;
 
         public SorcererStreetEarlyBattleResultRequirement()
             : this(null)
@@ -16,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetEarlyBattleResultRequirement(SorcererStreetBattleParams Params)
-            : base(SorcererStreetBattleContext.EarlyBattleResultRequirement, Params)
+            : base(ActionPanelBattleEarlyResultPhase.RequirementName, Params)
         {
         }
 

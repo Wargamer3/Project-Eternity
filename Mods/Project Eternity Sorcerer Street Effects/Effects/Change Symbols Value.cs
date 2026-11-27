@@ -11,13 +11,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeSymbolsValueEffect : SorcererStreetEffect
     {
+        public enum Targets { Terrain, All, Fire, Water, Earth, Air, Neutral, OpponentElement }
+
         public static string Name = "Sorcerer Street Change Symbols Value";
 
         private Targets _Target;
         private SignOperators _SignOperator;
         private string _SymbolsValue;
 
-        public enum Targets { Terrain, All, Fire, Water, Earth, Air, Neutral, OpponentElement }
 
         public ChangeSymbolsValueEffect()
             : base(Name, false)
@@ -67,9 +68,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ValueModifier PriceChange = new ValueModifier(_SignOperator, Multiplier);
             ElementalAffinity TargetElement = GetTargetElement();
 
-            foreach (Area Area in Map.ListArea)
+            foreach (Area MarketArea in Map.ListArea)
             {
-                SymbolMarket Market = Map.SymbolEconomy.GetMarket(Area);
+                SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
                 foreach (ElementalAffinity Element in SymbolMarket.Elements)
                 {
                     if (_Target != Targets.All && TargetElement != Element)
@@ -80,7 +81,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     int PriceDelta = Math.Max(1, PriceChange.ApplyModifier(Price)) - Price;
                     foreach (Player Owner in Map.ListPlayer)
                     {
-                        long HoldingValue = Convert.ToInt64(PriceDelta) * Owner.GetOwnedSymbols(Area, Element);
+                        long HoldingValue = Convert.ToInt64(PriceDelta) * Owner.GetOwnedSymbols(MarketArea, Element);
                         if (Owner.TeamIndex == SpellContext.SpellUser.TeamIndex)
                         {
                             EstimatedGoldValue += HoldingValue;
@@ -98,12 +99,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetMap Map = Params.Map;
             Map.UpdateTotalMagic();
 
-            decimal Value = decimal.Parse(Params.ActiveParser.Evaluate(_SymbolsValue), CultureInfo.InvariantCulture);
+            decimal SymbolPriceOperand = decimal.Parse(Params.ActiveParser.Evaluate(_SymbolsValue), CultureInfo.InvariantCulture);
             IEnumerable<Area> ListArea = Map.ListArea;
             IEnumerable<ElementalAffinity> ListElement = SymbolMarket.Elements;
             if (_Target == Targets.Terrain)
@@ -151,7 +152,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SymbolMarket Market = Map.SymbolEconomy.GetMarket(ActiveArea);
                 foreach (ElementalAffinity Element in ListElement)
                 {
-                    Market.SetPrice(Element, new ValueModifier(_SignOperator, Value).ApplyModifier(Market.GetPrice(Element)));
+                    Market.SetPrice(Element, new ValueModifier(_SignOperator, SymbolPriceOperand).ApplyModifier(Market.GetPrice(Element)));
                 }
             }
 

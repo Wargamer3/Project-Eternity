@@ -32,10 +32,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
-            SelfDamageBeforeAttackEffect Penalty = new SelfDamageBeforeAttackEffect(Params)
+            SelfDamageAfterHitEffect Penalty = new SelfDamageAfterHitEffect(Params)
             {
                 Percent = 30,
                 UntilEnchantRemoved = true
@@ -43,11 +43,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, Penalty, IconHolder.Icons.sprCreatureBulimia);
 
-            SelfDamageBeforeAttackEffect.SetSelfDamageBeforeAttackModifier(Target, LocalContext.EffectActivationPhase, Penalty.Percent, Target.Enchant);
+            SelfDamageAfterHitEffect.SetSelfDamageAfterHitModifier(Target, LocalContext.EffectActivationPhase, Penalty.Percent, Target.Enchant);
 
             if (LocalContext.InvaderCreature != null)
             {
-                SelfDamageBeforeAttackEffect.SetSelfDamageBeforeAttackModifier(Target, SorcererStreetBattleContext.EffectActivationPhases.Battle, Penalty.Percent, Target.Enchant);
+                SelfDamageAfterHitEffect.SetSelfDamageAfterHitModifier(Target, SorcererStreetBattleContext.EffectActivationPhases.Battle, Penalty.Percent, Target.Enchant);
             }
 
             return "Confusion";

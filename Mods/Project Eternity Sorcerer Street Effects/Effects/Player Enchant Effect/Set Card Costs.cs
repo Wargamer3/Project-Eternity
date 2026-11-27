@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ProjectEternity.Core.Graphics.FloatingPoint.IsFinite(Multiplier) && Multiplier >= 0;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             Player.PlayerAbilities Abilities = Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase);
             Abilities.CreatureCostMultiplier = Multiplier;

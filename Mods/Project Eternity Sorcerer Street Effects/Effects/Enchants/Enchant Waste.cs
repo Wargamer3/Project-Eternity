@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SetItemCostEffect NewSetItemCostEffect = new SetItemCostEffect(Params, 2f);
             NewSetItemCostEffect.Lifetime[0].LifetimeType = CastleTerrain.CastleReachedLifetimeType;

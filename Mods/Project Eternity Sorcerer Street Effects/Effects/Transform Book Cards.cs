@@ -54,13 +54,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             Player Target = LocalContext.SelfCreature.Owner;
             int[] ArrayCardIndex = new int[Target.ListRemainingCardInDeck.Count];
-            for (int Index = 0; Index < ArrayCardIndex.Length; Index++)
+            for (int C = 0; C < ArrayCardIndex.Length; C++)
             {
-                ArrayCardIndex[Index] = Index;
+                ArrayCardIndex[C] = C;
             }
             int CardCount = Math.Min(NumberOfCards, ArrayCardIndex.Length);
             Card[] ArrayReplacementCard = new Card[CardCount];
@@ -107,7 +107,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effect"), Description("Replacement card path, including card folder.")]
+        [Category("Effect")]
+        [Description("Replacement card path, including card folder.")]
         [DefaultValue("")]
         public string CardName
         {

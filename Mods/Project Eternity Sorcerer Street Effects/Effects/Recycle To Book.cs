@@ -35,9 +35,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellContext = LocalContext.RequireSelection();
+            SpellActivationContext SpellContext = LocalContext.SpellContext;
 
             Card ReturnedSpell = SpellContext.CastingCard.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
             SpellContext.SpellUser.ListRemainingCardInDeck.Add(ReturnedSpell);

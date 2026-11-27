@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             ChoseMovementDirectionEffect Direction = new ChoseMovementDirectionEffect(Params);
             Direction.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

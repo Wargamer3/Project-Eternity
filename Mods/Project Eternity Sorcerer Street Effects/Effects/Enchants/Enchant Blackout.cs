@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            protected override string DoExecuteEffect()
+            protected override string DoExecuteSorcererStreetEffect()
             {
                 Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).TollLimit = true;
                 return "Blackout";
@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BlackoutEffect TollLimit = new BlackoutEffect(Params);
             TollLimit.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

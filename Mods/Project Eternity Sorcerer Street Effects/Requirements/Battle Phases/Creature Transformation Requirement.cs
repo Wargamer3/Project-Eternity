@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetCreatureTransformationRequirement(SorcererStreetBattleParams Params)
-            : base(BattleAttackRules.CreatureTransformationRequirement, Params)
+            : base(ActionPanelBattleCreatureTransformationPhase.RequirementName, Params)
         {
         }
 

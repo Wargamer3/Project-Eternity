@@ -57,7 +57,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [Category("Requirement"), Description("Minimum number of symbols the selected player must own in the map markets."), DefaultValue(1)]
+        [Category("Requirement")]
+        [Description("Minimum number of symbols the selected player must own in the map markets.")]
+        [DefaultValue(1)]
         public int MinimumCount
         {
             get

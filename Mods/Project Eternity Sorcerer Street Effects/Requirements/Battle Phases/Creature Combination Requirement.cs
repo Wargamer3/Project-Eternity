@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetCreatureCombinationRequirement(SorcererStreetBattleParams Params)
-            : base(BattleAttackRules.CreatureCombinationRequirement, Params)
+            : base(ActionPanelBattleCreatureCombinationPhase.RequirementName, Params)
         {
         }
 

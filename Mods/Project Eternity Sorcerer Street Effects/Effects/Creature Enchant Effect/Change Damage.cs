@@ -8,12 +8,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeDamageEffect : SorcererStreetEffect
     {
+        public enum Targets { Self, Opponent }
+
         public static string Name = "Sorcerer Street Change Damage";
 
         private Targets _Target;
         private NumberTypes _SignOperator;
         private string _Value;
-        public enum Targets { Self, Opponent }
 
         public ChangeDamageEffect()
             : base(Name, false)
@@ -50,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             string EvaluationResult = Params.ActiveParser.Evaluate(_Value);
 

@@ -8,6 +8,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ReturnToHandEffect : SorcererStreetCreatureEffect
     {
 
+        public enum Targets { Self = 0, Opponent = 1, LastDestroyed = 2, Source = 3 }
+
         public static string Name = "Sorcerer Street Return To Hand";
 
         private const byte RequireHandSpaceFlag = 0x80;
@@ -16,7 +18,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool _RequireHandSpace;
         private string _ReturnAnimation = string.Empty;
-        public enum Targets { Self = 0, Opponent = 1, LastDestroyed = 2, Source = 3 }
 
         public ReturnToHandEffect()
             : base(Name, false)
@@ -85,15 +86,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             if (_Target == Targets.LastDestroyed)
             {
-                SpellActivationContext SpellTargets = LocalContext.Selection;
+                SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
                 Player Owner;
-                if (SpellTargets != null)
+                if (TargetSpellContext != null)
                 {
-                    Owner = SpellTargets.SpellUser;
+                    Owner = TargetSpellContext.SpellUser;
                 }
                 else
                 {
@@ -112,8 +113,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet TargetTerrain;
             if (_Target == Targets.Source)
             {
-                TerritoryAbilityCast TerritoryAbility = LocalContext.RequireSelection().TerritoryAbility;
-                if (TerritoryAbility.Terrain.DefendingCreature != TerritoryAbility.Source)
+                TerritoryAbilitySource TerritoryAbility = LocalContext.SpellContext.TerritoryAbility;
+                if (TerritoryAbility.Terrain.DefendingCreature != TerritoryAbility.AbilityCreature)
                 {
                     return null;
                 }
@@ -137,9 +138,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Player CreatureOwner = TargetTerrain.PlayerOwner;
             if (RequireHandSpace)
             {
-                SpellActivationContext SpellTargets = LocalContext.Selection;
+                SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
                 int HandLimit = 6;
-                if (SpellTargets != null && SpellTargets.SpellUser == CreatureOwner && SpellTargets.CastingCard is SpellCard)
+                if (TargetSpellContext != null && TargetSpellContext.SpellUser == CreatureOwner && TargetSpellContext.CastingCard is SpellCard)
                 {
                     HandLimit++;
                 }
@@ -159,14 +160,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!string.IsNullOrWhiteSpace(ReturnAnimation) && Params.Map.Content != null && !Params.Map.IsServer && !Params.Map.IsOnlineClient)
             {
-                ActionPanelCreatureReturnPresentation Presentation = new ActionPanelCreatureReturnPresentation(Params.Map, CreatureOwner, ReturnedCreature, ReturnAnimation);
-                if (LocalContext.Selection != null)
+                ActionPanelCreatureReturnAnimation ReturnAnimationPanel = new ActionPanelCreatureReturnAnimation(Params.Map, CreatureOwner, ReturnedCreature, ReturnAnimation);
+                SpellActivationContext ReturningSpellContext = LocalContext.SpellContext;
+                if (ReturningSpellContext != null && ReturningSpellContext.FollowUp != null)
                 {
-                    Params.QueueSpellCreatureReturn(Presentation);
+                    ReturningSpellContext.FollowUp.AddReturnAnimation(ReturnAnimationPanel);
                 }
                 else
                 {
-                    Params.Map.ListActionMenuChoice.Add(Presentation);
+                    Params.Map.ListActionMenuChoice.Add(ReturnAnimationPanel);
                 }
             }
 
@@ -210,7 +212,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effect"), Description("Check the owner's hand limit, including the allowance for their own spell.")]
+        [Category("Effect")]
+        [Description("Check the owner's hand limit, including the allowance for their own spell.")]
         [DefaultValue(false)]
         public bool RequireHandSpace
         {
@@ -224,7 +227,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effect"), Description("Optional map presentation after a creature returns to hand.")]
+        [Category("Effect")]
+        [Description("Optional map presentation after a creature returns to hand.")]
         [DefaultValue("")]
         public string ReturnAnimation
         {

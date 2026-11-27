@@ -7,10 +7,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SwapHPAndSTEffect : SorcererStreetCreatureEffect
     {
+        public enum Targets { Self, Opponent }
+
         public static string Name = "Sorcerer Street Swap HP and ST";
 
         private Targets _Target;
-        public enum Targets { Self, Opponent }
 
 
         public SwapHPAndSTEffect()
@@ -50,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard FinalTarget;
             if (_Target == Targets.Self)

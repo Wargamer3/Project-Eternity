@@ -7,8 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class TerritoryOwnerRequirement : SorcererStreetRequirement
     {
 
-        private Owners _Owner = Owners.Self;
         public enum Owners { Self, Enemy }
+
+        private Owners _Owner = Owners.Self;
 
         public TerritoryOwnerRequirement()
             : this(null)

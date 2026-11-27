@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SetDiceRange(Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase));
             return "Set Dice Min Max Value";
@@ -55,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            Player.PlayerAbilities Abilities = Params.AISpellPreview.GetDiceAbilitiesForEditing();
+            Player.PlayerAbilities Abilities = Params.AISpellPreview.ExpectedPlayerState.GetAbilitiesForEditing();
             SetDiceRange(Abilities);
             return true;
         }

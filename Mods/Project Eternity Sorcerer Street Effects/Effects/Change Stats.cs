@@ -9,6 +9,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeStatsEffect : SorcererStreetCreatureEffect
     {
+        public enum Targets { Self, Opponent }
+
+        // Final changes battle stats. Base changes the creature's own stats.
+        // Final stats change only for this battle. Base stats change on the creature card.
+        public enum Stats { FinalST, BaseST, FinalHP, BaseHP, MaxHP, MaxHPWithoutHealing }
+
         public static string Name = "Sorcerer Street Change Stats";
 
         private Targets _Target;
@@ -16,10 +22,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SignOperators _SignOperator;
         private string _Value;
 
-        public enum Targets { Self, Opponent }
-        // Final changes battle stats. Base changes the creature's own stats.
-        // Final stats change only for this battle. Base stats change on the creature card.
-        public enum Stats { FinalST, BaseST, FinalHP, BaseHP, MaxHP, MaxHPWithoutHealing }
 
         public ChangeStatsEffect()
             : base(Name, false)
@@ -109,7 +111,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return StatChangeOperand;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo TargetCreature = LocalContext.SelfCreature;
             if (_Target == Targets.Opponent)
@@ -169,7 +171,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return null;
             }
 
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            Params.RemoveDeadBattleCreaturesFromBoard();
             return StatChangeMessage;
         }
 

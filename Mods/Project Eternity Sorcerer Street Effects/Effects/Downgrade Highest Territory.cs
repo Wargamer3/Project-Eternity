@@ -38,10 +38,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            TerrainSorcererStreet TargetTerritory = SpellTargets.Terrain;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            TerrainSorcererStreet TargetTerritory = TargetSpellContext.Terrain;
             TargetTerritory.LandLevel = System.Math.Max(1, TargetTerritory.LandLevel - 1);
             Params.Map.UpdateTotalMagic();
             return "Downgrade highest territory";

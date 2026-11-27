@@ -38,10 +38,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            TerrainSorcererStreet SelectedTerritory = SpellTargets.Terrain;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            TerrainSorcererStreet SelectedTerritory = TargetSpellContext.Terrain;
             CreatureCard Creature = SelectedTerritory.DefendingCreature;
             Player Owner = SelectedTerritory.PlayerOwner;
             CreatureCard ReturnedCreature = (CreatureCard)Creature.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);

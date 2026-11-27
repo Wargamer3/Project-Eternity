@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             TransformCreatureEffect NewTransformCreatureEffect = new TransformCreatureEffect(Params);
             NewTransformCreatureEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

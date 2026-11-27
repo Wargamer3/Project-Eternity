@@ -9,8 +9,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class PlayerTerritoryCountRequirement : SorcererStreetRequirement
     {
 
-        private Elements _TerritoryElements = Elements.All;
-        private int _MinimumCount;
         [Flags]
         public enum Elements
         {
@@ -24,6 +22,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Morph = 64,
             All = Neutral | Fire | Water | Earth | Air | Multi | Morph
         }
+
+        private Elements _TerritoryElements = Elements.All;
+        private int _MinimumCount;
 
         public PlayerTerritoryCountRequirement()
             : this(null)
@@ -54,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            Player SpellUser = Params.GlobalContext.Selection.SpellUser;
+            Player SpellUser = Params.GlobalContext.SpellContext.SpellUser;
             List<string> ListTerrainType = Params.Map.TerrainHolder.ListTerrainType;
             int MatchingTerritoryCount = 0;
             foreach (TerrainSorcererStreet Territory in SpellUser.ListSummonedCreature)

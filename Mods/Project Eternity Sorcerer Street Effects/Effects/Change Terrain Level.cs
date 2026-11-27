@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Convert.ToInt32(Math.Clamp(LandLevel + Convert.ToInt64(_LevelIncrease), 1, 5));
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             TerrainSorcererStreet ActiveTerrain = LocalContext.ActiveTerrain;
             if (ActiveTerrain.PlayerOwner != null && ActiveTerrain.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock)

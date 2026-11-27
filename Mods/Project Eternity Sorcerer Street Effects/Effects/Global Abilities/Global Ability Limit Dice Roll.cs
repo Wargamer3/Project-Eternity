@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.GlobalAbilities.RestrictNormalDieToFourThroughSix = true;
             return Name;

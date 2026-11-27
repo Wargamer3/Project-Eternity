@@ -11,11 +11,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class TeleportPlayerEffect : SorcererStreetEffect
     {
+        public enum Destinations { Vacant, Fire, Water, Earth, Air, Special, Castle }
+
         public static string Name = "Sorcerer Street Teleport Player";
 
 
         private Destinations _Destination;
-        public enum Destinations { Vacant, Fire, Water, Earth, Air, Special, Castle }
 
         public TeleportPlayerEffect()
             : base(Name, false)
@@ -46,14 +47,56 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI()
         {
             AISpellPreview Preview = Params.AISpellPreview;
-            Player Target = Preview.SpellContext.Target;
-            if (Destination != Destinations.Castle && Target != Preview.SpellContext.SpellUser)
+            Player TargetPlayer = Preview.SpellContext.Target;
+            Player SpellUser = Preview.SpellContext.SpellUser;
+            if (Destination != Destinations.Castle && TargetPlayer != SpellUser)
             {
                 return false;
             }
 
-            Preview.ListTransportLanding = EligibleDestinations(Target);
+            IReadOnlyList<TerrainSorcererStreet> ListDestination = EligibleDestinations(TargetPlayer);
+            if (ListDestination.Count == 0)
+            {
+                return true;
+            }
+
+            if (TargetPlayer != SpellUser && TargetPlayer.TeamIndex == SpellUser.TeamIndex)
+            {
+                Preview.TargetExcludedByAI = true;
+                return true;
+            }
+
+            Preview.ResourceEstimates.AddBoardGoldEstimate(decimal.ToInt64(decimal.Truncate(GetLandingGoldValueForAI(Preview, ListDestination))));
             return true;
+        }
+
+        // What the spell user gains when the target lands on one of the destinations instead of rolling from where it stands.
+        private decimal GetLandingGoldValueForAI(AISpellPreview Preview, IReadOnlyList<TerrainSorcererStreet> ListDestination)
+        {
+            SorcererStreetMap Map = Params.Map;
+            Player TargetPlayer = Preview.SpellContext.Target;
+            Player SpellUser = Preview.SpellContext.SpellUser;
+            AIMovementForecast SpellUserForecast = Preview.GetMovementForecastForAI(Map, SpellUser);
+            Player.PlayerAbilities SpellUserAbilities = SpellUser.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            decimal SpellUserRollValue = SpellUserForecast.GetExpectedRollValue(SpellUserAbilities);
+            int SpellUserGoldAfterCast = Preview.ResourceEstimates.SpellUserGold;
+            if (TargetPlayer == SpellUser)
+            {
+                return SpellUserForecast.GetExpectedTransportValue(ListDestination, SpellUserGoldAfterCast) - SpellUserRollValue;
+            }
+
+            AIMovementForecast TargetForecast = Preview.GetMovementForecastForAI(Map, TargetPlayer);
+            Player.PlayerAbilities TargetAbilities = TargetPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            decimal RelocatedRollValue = 0;
+            foreach (TerrainSorcererStreet LandingTerritory in ListDestination)
+            {
+                RelocatedRollValue += TargetForecast.GetExpectedRollValue(TargetAbilities, LandingTerritory.WorldPosition, DirectionNone);
+            }
+
+            TerrainSorcererStreet SpellUserTerritory = Map.GetTerrain(SpellUser.GamePiece.Position);
+            decimal SpellUserLandingValue = SpellUserForecast.GetImmediateLandingValue(SpellUserTerritory, SpellUserGoldAfterCast);
+
+            return SpellUserLandingValue - SpellUserRollValue + TargetForecast.GetExpectedRollValue(TargetAbilities) - RelocatedRollValue / ListDestination.Count;
         }
 
         public IReadOnlyList<TerrainSorcererStreet> EligibleDestinations(Player Target)
@@ -136,7 +179,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return Type == TerrainSorcererStreet.AirElement;
 
                 case Destinations.Special:
-                    return Terrain is CastleTerrain || Terrain is TowerTerrain || Terrain is ShrineTerrain || Terrain is TempleTerrain || Type == TerrainSorcererStreet.FortuneTeller;
+                    return Terrain is CastleTerrain || Terrain is TowerTerrain || Terrain is ShrineTerrain || Terrain is TempleTerrain || Terrain is FortuneTellerTerrain;
 
                 case Destinations.Vacant:
                     return Terrain is ElementalTerrain && Terrain.PlayerOwner == null && Terrain.DefendingCreature == null;
@@ -146,12 +189,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            Player TransportedPlayer = SpellTargets.Target;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            Player TransportedPlayer = TargetSpellContext.Target;
             IReadOnlyList<TerrainSorcererStreet> ListDestination = EligibleDestinations(TransportedPlayer);
-            if ((Destination != Destinations.Castle && TransportedPlayer != SpellTargets.SpellUser) || ListDestination.Count == 0)
+            if ((Destination != Destinations.Castle && TransportedPlayer != TargetSpellContext.SpellUser) || ListDestination.Count == 0)
             {
                 return null;
             }
@@ -168,7 +211,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayRouteChanged(Params.Map);
             }
-            Params.QueueSpellUserLanding(SpellTargets.SpellUser);
+            TargetSpellContext.FollowUp.QueueSpellUserLanding();
             return "Transported to " + DestinationTerritory.GridPosition;
         }
 

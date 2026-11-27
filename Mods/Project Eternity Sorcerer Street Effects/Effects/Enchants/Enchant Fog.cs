@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
             if (Target.CurrentHP <= 0)

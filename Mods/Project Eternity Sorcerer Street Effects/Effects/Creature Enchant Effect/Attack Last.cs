@@ -31,9 +31,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).AttackLast = true;
+            // A creature attacks first or last, never both: the latest ability replaces the other.
+            CardAbilities SelfAbilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
+            SelfAbilities.AttackLast = true;
+            SelfAbilities.AttackFirst = false;
             return "Attacks Last";
         }
 

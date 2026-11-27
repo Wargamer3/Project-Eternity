@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             return BattleContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && Attacker.FinalHP > 0 && Defender.FinalHP > 0 && !Attacker.DisplacedFromBattle
                 && !Defender.DisplacedFromBattle && Attacker.Creature.GetCurrentAbilities(BattleContext.EffectActivationPhase).ScrollAttack
-                && !Defender.Creature.GetCurrentAbilities(BattleContext.EffectActivationPhase).ListNeutralizeType.Contains(BattleAttackRules.AttackTypes.Scrolls);
+                && !Defender.Creature.GetCurrentAbilities(BattleContext.EffectActivationPhase).ListNeutralizeType.Contains(ActionPanelBattleAttackDamagePhase.AttackTypes.Scrolls);
         }
 
         public override BaseSkillRequirement Copy()

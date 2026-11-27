@@ -36,14 +36,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
             string Element = Params.Map.TerrainHolder.ListTerrainType[ExpectedCreatureState.Territory.TerrainTypeIndex];
             CardAbilities CreatureAbilities = ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
-            int LandHP = BattlePreparationSequence.GetLandBonus(CreatureAbilities, Element, ExpectedCreatureState.LandLevel);
+            int LandHP = BattleTerrainBonuses.GetLandBonus(CreatureAbilities, Element, ExpectedCreatureState.LandLevel);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -LandHP, 0));
 
             return true;
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new LandBonusLimitEffect(Params), IconHolder.Icons.sprCreatureAntiElement);
             return "Anti-Element";

@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             GainGoldEffect NewGainGoldEffect = new GainGoldEffect(Params);
             NewGainGoldEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

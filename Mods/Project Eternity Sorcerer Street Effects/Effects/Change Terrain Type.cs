@@ -42,9 +42,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            Params.Map.ChangeTerrainElement(LocalContext.ActiveTerrain, TerrainType);
+            ActionPanelTerrainChange.ChangeTerrainElement(Params.Map, LocalContext.ActiveTerrain, TerrainType);
             return "Terrain changed to " + TerrainType;
         }
 

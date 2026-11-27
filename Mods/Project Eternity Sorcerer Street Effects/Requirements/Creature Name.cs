@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetCreaturesNameRequirement : SorcererStreetRequirement
     {
+        public enum Targets { Self, Opponent }
+
 
         private string _RequiredCreaturePath;
         private Targets _Target;
@@ -50,7 +52,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 #endif
 
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetCreaturesNameRequirement()
             : this(null)
@@ -91,14 +92,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard TargetCreature = TargetCombatant.Creature;
             if (_RequiredCreaturePath == "Self")
             {
-                SpellActivationContext SpellTargets = Params.GlobalContext.Selection;
-                if (SpellTargets != null)
+                SpellActivationContext TargetSpellContext = Params.GlobalContext.SpellContext;
+                if (TargetSpellContext != null)
                 {
-                    return TargetCreature == SpellTargets.CastingCard;
+                    return TargetCreature == TargetSpellContext.CastingCard;
                 }
 
                 SorcererStreetMap Map = Params.Map;
-                return Map != null && Map.PendingTerritoryAbility != null && TargetCreature == Map.PendingTerritoryAbility.Source;
+                return Map != null && Map.PendingTerritoryAbility != null && TargetCreature == Map.PendingTerritoryAbility.AbilityCreature;
             }
 
             return string.Equals(TargetCreature.Path, _RequiredCreaturePath, StringComparison.OrdinalIgnoreCase);

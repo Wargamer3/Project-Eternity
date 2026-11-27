@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             Params.Map.TotalCreaturesDestroyed = 0;
             Params.GlobalContext.TotalCreaturesDestroyed = 0;

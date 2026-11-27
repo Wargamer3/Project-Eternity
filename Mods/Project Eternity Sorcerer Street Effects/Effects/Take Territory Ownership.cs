@@ -17,6 +17,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
+        public static void ChangeTerritoryOwner(SorcererStreetMap Map, TerrainSorcererStreet TargetTerritory, Player NewOwner)
+        {
+            Player PreviousOwner = TargetTerritory.PlayerOwner;
+            if (NewOwner == PreviousOwner)
+            {
+                return;
+            }
+
+            PreviousOwner.ListSummonedCreature.Remove(TargetTerritory);
+            Map.DicTeam[PreviousOwner.TeamIndex].DecreaseChainLevels(TargetTerritory.TerrainTypeIndex);
+            TargetTerritory.PlayerOwner = NewOwner;
+            NewOwner.ListSummonedCreature.Add(TargetTerritory);
+            Map.DicTeam[NewOwner.TeamIndex].IncreaseChainLevels(TargetTerritory.TerrainTypeIndex);
+            Map.UpdateTotalMagic();
+            Map.RefreshLandBorders();
+        }
+
         public override bool CanActivate()
         {
             return true;
@@ -30,10 +47,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            Params.Map.ChangeTerritoryOwner(SpellTargets.Terrain, SpellTargets.SpellUser);
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            ChangeTerritoryOwner(Params.Map, TargetSpellContext.Terrain, TargetSpellContext.SpellUser);
             return "Take Territory Ownership";
         }
 

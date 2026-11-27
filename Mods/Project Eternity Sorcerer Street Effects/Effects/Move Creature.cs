@@ -45,27 +45,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            MoveCreature(Params.Map, SpellTargets.Terrain, SpellTargets.SecondaryTerrain);
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            MoveCreature(Params.Map, TargetSpellContext.Terrain, TargetSpellContext.SecondaryTerrain, TargetSpellContext.FollowUp);
             return "Move creature";
         }
 
-        public static void MoveCreature(SorcererStreetMap Map, TerrainSorcererStreet Source, TerrainSorcererStreet Destination)
+        public static void MoveCreature(SorcererStreetMap Map, TerrainSorcererStreet Source, TerrainSorcererStreet Destination, SpellCastFollowUp FollowUp)
         {
             CreatureCard MovingCreature = Source.DefendingCreature;
             Player CreatureOwner = Source.PlayerOwner;
             if (Destination.DefendingCreature != null)
             {
                 SpellInvasion Invasion = new SpellInvasion(CreatureOwner, MovingCreature, Source, Destination);
-                Map.SorcererStreetParams.QueueSpellFollowUp(new ActionPanelSpellInvasion(Map, Invasion));
+                FollowUp.AddPanel(new ActionPanelSpellInvasionArrival(Map, Invasion));
             }
             else
             {
                 Map.RemoveSummonedCreature(Source);
                 Map.PlaceSpellCreature(Destination, CreatureOwner, MovingCreature);
-                EnchantHelper.OnCreatureMoved(Map, Source, Destination);
+                Map.ActivateCreatureMoved(Source, Destination);
+                Map.LandEffects.StartEffect(Destination, LandEffectHelper.CreatureRelocationLandingAsset);
+                Map.CreatureActions.StartAction(MovingCreature, new CreatureAction(CreatureAction.Animations.FallFromSky));
+                SorcererStreetAudio.PlayCreatureLanding(Map);
+                FollowUp.AddPanel(new ActionPanelSpellCreatureLanding(Map, Destination));
             }
         }
 

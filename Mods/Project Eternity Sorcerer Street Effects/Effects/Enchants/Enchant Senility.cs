@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.ComponentModel;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Item;
 
@@ -8,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class EnchantSenilityEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Senility";
+
+        private string _BattleAnimation = string.Empty;
 
         public EnchantSenilityEffect()
             : base(Name, false)
@@ -21,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_BattleAnimation);
         }
 
         public override bool CanActivate()
@@ -39,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
             if (Target.CurrentHP <= 0 || (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && Target != LocalContext.DefenderCreature.Creature))
@@ -48,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             // A newly applied Senility enchant starts taking effect in the next battle.
-            SenilityDeathEffect DeathEffect = new SenilityDeathEffect(Params, Params.GlobalContext.BattleNumber);
+            SenilityDeathEffect DeathEffect = new SenilityDeathEffect(Params, Params.GlobalContext.BattleNumber, _BattleAnimation);
             Texture2D Icon = IconHolder.Icons.sprCreatureSenility;
             Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), DeathEffect, Icon);
             return "Senility";
@@ -58,19 +63,44 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             EnchantSenilityEffect NewEffect = new EnchantSenilityEffect(Params);
 
+            NewEffect._BattleAnimation = _BattleAnimation;
+
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantSenilityEffect SourceEffect = (EnchantSenilityEffect)Copy;
+
+            _BattleAnimation = SourceEffect._BattleAnimation;
         }
 
+        #region Properties
+
+        [Category("Animation")]
+        [Description("The animation played on the creature when Senility destroys it at the end of a battle. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string BattleAnimation
+        {
+            get
+            {
+                return _BattleAnimation;
+            }
+            set
+            {
+                _BattleAnimation = value;
+            }
+        }
+
+        #endregion
     }
 
     public sealed class SenilityDeathEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Senility Death";
         private int BattleNumberWhenApplied;
+        // Chosen by the senility enchant that created this effect.
+        private string BattleAnimation;
 
         public SenilityDeathEffect()
             : this(null)
@@ -78,14 +108,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SenilityDeathEffect(SorcererStreetBattleParams Params)
-            : this(Params, 0)
+            : this(Params, 0, string.Empty)
         {
         }
 
-        public SenilityDeathEffect(SorcererStreetBattleParams Params, int BattleNumberWhenApplied)
+        public SenilityDeathEffect(SorcererStreetBattleParams Params, int BattleNumberWhenApplied, string BattleAnimation)
             : base(Name, false, Params)
         {
             this.BattleNumberWhenApplied = BattleNumberWhenApplied;
+            this.BattleAnimation = BattleAnimation;
         }
 
         protected override void Load(BinaryReader BR)
@@ -108,26 +139,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return !Defender.Creature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Battle);
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo Defender = LocalContext.SelfCreature;
             Defender.Creature.CurrentHP = 0;
             Defender.LandHP = 0;
             Defender.BonusHP = 0;
-            Params.GlobalContext.QueueBattleAnimation(Defender, "Sorcerer Street/Senility Death Ability 3D");
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            if (BattleAnimation.Length > 0)
+            {
+                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(Defender, BattleAnimation);
+            }
+
+            Params.RemoveDeadBattleCreaturesFromBoard();
             return "Senility Death";
         }
 
         protected override BaseEffect DoCopy()
         {
-            return new SenilityDeathEffect(Params, BattleNumberWhenApplied);
+            return new SenilityDeathEffect(Params, BattleNumberWhenApplied, BattleAnimation);
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
             SenilityDeathEffect Effect = (SenilityDeathEffect)Copy;
             BattleNumberWhenApplied = Effect.BattleNumberWhenApplied;
+            BattleAnimation = Effect.BattleAnimation;
         }
     }
 }

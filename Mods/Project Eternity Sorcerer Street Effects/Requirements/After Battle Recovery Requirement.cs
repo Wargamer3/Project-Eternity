@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetAfterBattleRecoveryRequirement(SorcererStreetBattleParams Params)
-            : base(BattleResultSequence.AfterBattleRecoveryRequirement, Params)
+            : base(ActionPanelBattleAfterRecoveryPhase.RequirementName, Params)
         {
         }
 

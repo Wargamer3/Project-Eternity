@@ -12,6 +12,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ChangeSymbolsEffect : SorcererStreetEffect
     {
 
+        public enum Targets { Self, Opponent }
+
+        public enum SymbolSelections { Terrain, Random, TargetMostNumerous, Neutral, Fire, Water, Earth, Air }
+
         public static string Name = "Sorcerer Street Change Symbols";
 
         private Targets _Target;
@@ -19,8 +23,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SignOperators _SignOperator;
         private NumberTypes _NumberType;
         private string _Value;
-        public enum Targets { Self, Opponent }
-        public enum SymbolSelections { Terrain, Random, TargetMostNumerous, Neutral, Fire, Water, Earth, Air }
 
         public ChangeSymbolsEffect()
             : base(Name, false)
@@ -59,7 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetMap Map = Params.Map;
             if (Map == null)
@@ -123,48 +125,48 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
-            int Previous = SymbolOwner.GetOwnedSymbols(MarketArea, Element);
-            decimal Value = decimal.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture);
+            int PreviousSymbolCount = SymbolOwner.GetOwnedSymbols(MarketArea, Element);
+            decimal SymbolOperand = decimal.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture);
             if (_NumberType != NumberTypes.Absolute)
             {
-                Value = Value * Previous / 100m;
+                SymbolOperand = SymbolOperand * PreviousSymbolCount / 100m;
             }
 
-            int Next;
+            int NewSymbolCount;
             switch (_SignOperator)
             {
                 case SignOperators.Equal:
-                    Next = (int)Value;
+                    NewSymbolCount = (int)SymbolOperand;
                     break;
 
                 case SignOperators.PlusEqual:
-                    Next = Previous + (int)Value;
+                    NewSymbolCount = PreviousSymbolCount + (int)SymbolOperand;
                     break;
 
                 case SignOperators.MinusEqual:
-                    Next = Previous - (int)Value;
+                    NewSymbolCount = PreviousSymbolCount - (int)SymbolOperand;
                     break;
 
                 case SignOperators.MultiplicatedEqual:
-                    Next = (int)(Previous * Value);
+                    NewSymbolCount = (int)(PreviousSymbolCount * SymbolOperand);
                     break;
 
                 case SignOperators.DividedEqual:
-                    Next = (int)(Previous / Value);
+                    NewSymbolCount = (int)(PreviousSymbolCount / SymbolOperand);
                     break;
 
                 case SignOperators.ModuloEqual:
-                    Next = (int)(Previous % Value);
+                    NewSymbolCount = (int)(PreviousSymbolCount % SymbolOperand);
                     break;
 
                 default:
                     return null;
             }
 
-            SymbolOwner.ChangeOwnedSymbols(MarketArea, Element, Math.Max(0, Next) - Previous);
+            SymbolOwner.ChangeOwnedSymbols(MarketArea, Element, Math.Max(0, NewSymbolCount) - PreviousSymbolCount);
             Map.UpdateTotalMagic();
 
-            return "Own " + Math.Max(0, Next) + " " + Element + " symbols";
+            return "Own " + Math.Max(0, NewSymbolCount) + " " + Element + " symbols";
         }
 
         protected override BaseEffect DoCopy()

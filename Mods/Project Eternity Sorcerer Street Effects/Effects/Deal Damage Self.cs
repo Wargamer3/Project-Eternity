@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             string EvaluationResult = Params.ActiveParser.Evaluate(_DamageToDeal);
 
@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SelfCreature.ReceiveDamage(Damage);
             int HPLost = PreviousHP - SelfCreature.FinalHP;
 
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            Params.RemoveDeadBattleCreaturesFromBoard();
 
             return "Lost " + HPLost + " HP";
         }

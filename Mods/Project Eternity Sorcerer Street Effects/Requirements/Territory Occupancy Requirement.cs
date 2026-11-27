@@ -7,8 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class TerritoryOccupancyRequirement : SorcererStreetRequirement
     {
 
-        private Occupancies _Occupancy = Occupancies.Occupied;
         public enum Occupancies { Occupied, Vacant }
+
+        private Occupancies _Occupancy = Occupancies.Occupied;
 
         public TerritoryOccupancyRequirement()
             : this(null)
@@ -55,7 +56,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [Category("Requirement"), Description("Require an occupied territory or vacant unowned creature land."), DefaultValue(Occupancies.Occupied)]
+        [Category("Requirement")]
+        [Description("Require an occupied territory or vacant unowned creature land.")]
+        [DefaultValue(Occupancies.Occupied)]
         public Occupancies Occupancy
         {
             get

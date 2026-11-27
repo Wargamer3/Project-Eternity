@@ -44,13 +44,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
             Texture2D Icon = IconHolder.Icons.sprCreatureParalysis;
             Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new SetEnchantParalysisEffect(Params), Icon);
             Target.ApplyEnchantParalysis();
-            Params.GlobalContext.QueueCreatureStatus(Target, "Sorcerer Street/Paralysis Ability 3D");
             return "Paralysis";
         }
 

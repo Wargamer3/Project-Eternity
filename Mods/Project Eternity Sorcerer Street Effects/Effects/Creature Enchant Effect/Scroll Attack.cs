@@ -36,16 +36,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ScrollAttack = true;
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ScrollValue = _ST;
-            if (_ST > 0)
-            {
-                return "Scroll Attack ST=" + _ST;
-            }
 
-            return "Scroll";
+            // The scroll itself is never announced, so this effect shows no text.
+            return string.Empty;
         }
 
         protected override BaseEffect DoCopy()

@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            protected override string DoExecuteEffect()
+            protected override string DoExecuteSorcererStreetEffect()
             {
                 Player ActivePlayer = Params.GlobalPlayerContext.ActivePlayer;
                 ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).Backward = true;
@@ -73,12 +73,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            Player.PlayerAbilities Abilities = Params.AISpellPreview.GetDiceAbilitiesForEditing();
+            Player.PlayerAbilities Abilities = Params.AISpellPreview.ExpectedPlayerState.GetAbilitiesForEditing();
             Abilities.Backward = true;
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BackwardEffect NewBackwardEffect = new BackwardEffect(Params);
             NewBackwardEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

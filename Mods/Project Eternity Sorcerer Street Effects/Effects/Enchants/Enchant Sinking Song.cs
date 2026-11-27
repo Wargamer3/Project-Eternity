@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             ChangeDamageEffect NewChangeDamageEffect = new ChangeDamageEffect(Params);
             NewChangeDamageEffect.Target = ChangeDamageEffect.Targets.Self;

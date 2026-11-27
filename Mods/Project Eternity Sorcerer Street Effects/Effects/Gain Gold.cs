@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class GainGoldEffect : SorcererStreetEffect
     {
 
+        public enum Targets { Self, Opponent, SourcePlayer, SelectedPlayer }
+
         public static string Name = "Sorcerer Street Gain Gold";
 
         private Targets _Target;
@@ -17,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
 
         private string _BattleAnimation = string.Empty;
-        public enum Targets { Self, Opponent, SourcePlayer, SelectedPlayer }
 
         public GainGoldEffect()
             : base(Name, false)
@@ -50,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo TargetCreature = LocalContext.SelfCreature;
             Player GoldRecipient;
@@ -61,12 +62,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     GoldRecipient = LocalContext.EnchantmentSourcePlayer;
                     if (GoldRecipient == null)
                     {
-                        GoldRecipient = LocalContext.RequireSelection().SpellUser;
+                        GoldRecipient = LocalContext.SpellContext.SpellUser;
                     }
                     break;
 
                 case Targets.SelectedPlayer:
-                    GoldRecipient = LocalContext.RequireSelection().Target;
+                    GoldRecipient = LocalContext.SpellContext.Target;
                     break;
 
                 case Targets.Opponent:
@@ -87,7 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (BattleAnimation.Length > 0 && LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                Params.GlobalContext.QueueBattleAnimation(TargetCreature, BattleAnimation);
+                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(TargetCreature, BattleAnimation);
             }
             if (GoldChange < 0)
             {
@@ -179,7 +180,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Presentation")]
+        [Category("Animation")]
         [Description("The animation played when the effect awards gold in battle.")]
         [DefaultValue("")]
         public string BattleAnimation

@@ -35,18 +35,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
             long TollIncome = 0;
-            foreach (Player Player in Params.Map.ListPlayer)
+            foreach (Player OtherPlayer in Params.Map.ListPlayer)
             {
-                if (Player.Inventory != null && Player != SpellContext.Target)
+                if (OtherPlayer.Inventory != null && OtherPlayer != SpellContext.Target)
                 {
-                    TollIncome += SpellBoardValue.GetTollExposure(Params.Map, Player) / 2;
+                    TollIncome += SpellBoardValue.GetTollExposure(Params.Map, OtherPlayer) / 2;
                 }
             }
             Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, TollIncome));
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             TollGainShareEffect NewStealEffect = new TollGainShareEffect(Params);
             NewStealEffect.SignOperator = Core.Operators.SignOperators.Equal;

@@ -3,7 +3,7 @@ using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.Core.Operators;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.BattleAttackRules;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.ActionPanelBattleAttackDamagePhase;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListReflectType.AddRange(_ArrayReflectType);
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ReflectSignOperator = _SignOperator;

@@ -3,38 +3,19 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetNoTargetTargetType : SorcererStreetTarget
+    /// <summary>A spell that has no target to pick: the spell user confirms, pays, and the spell's effects are applied on the spell user.</summary>
+    public sealed class SorcererStreetNoTargetTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street No Target";
 
         public SorcererStreetNoTargetTargetType()
             : this(null)
         {
-
         }
 
-        public SorcererStreetNoTargetTargetType(SorcererStreetBattleParams Context)
-            : base(Name, true, true, Context)
+        public SorcererStreetNoTargetTargetType(SorcererStreetBattleParams Params)
+            : base(Name, true, Params)
         {
-        }
-
-        public override bool CanActivateOnTarget(ManualSkill Spell)
-        {
-            SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            return Params.Map.MeetsSpellRequirements(Spell, new SpellActivationContext(SpellContext, SpellContext.SpellUser, null, SpellContext.Location));
-        }
-
-        public override List<SpellActivationContext> GetSpellTargets(ManualSkill Spell, out bool RandomPlayer)
-        {
-            SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            RandomPlayer = false;
-            return new List<SpellActivationContext> { SpellContext };
-        }
-
-        public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
-        {
-            SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelNoTargetSpellConfirm(Params.Map, SpellContext, ActiveSkill));
         }
 
         public override ManualSkillTarget Copy()
@@ -44,6 +25,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void CopyMembers(ManualSkillTarget Copy)
         {
+        }
+
+        public override bool CanActivateOnTarget(ManualSkill Spell)
+        {
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            SpellActivationContext SpellUserContext = new SpellActivationContext(SpellContext);
+            SpellUserContext.Target = SpellContext.SpellUser;
+
+            return MapSpellCast.MeetsSpellRequirements(Params.Map, Spell, SpellUserContext);
+        }
+
+        public override void ActivateSkillFromMenu(ManualSkill Spell)
+        {
+            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelNoTargetSpellConfirm(Params.Map, Params.GlobalSpellContext, Spell));
+        }
+
+        public override bool PreviewForAI(ManualSkill Spell)
+        {
+            AISpellPreview Preview = Params.AISpellPreview;
+            Preview.ListTargetSpellContext = new List<SpellActivationContext>();
+            Preview.ListTargetSpellContext.Add(Params.GlobalSpellContext);
+            Preview.TargetScoring = new AIBestTargetScoring();
+            return true;
         }
     }
 }

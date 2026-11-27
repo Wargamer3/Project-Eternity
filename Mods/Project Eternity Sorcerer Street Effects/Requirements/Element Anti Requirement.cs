@@ -8,11 +8,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetElementAntiRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent, Land }
+
+        public enum ElementChoices { Neutral, Fire, Water, Earth, Air }
+
         private Targets _Target;
 
         public ElementChoices[] ArrayElement;
-        public enum Targets { Self, Opponent, Land }
-        public enum ElementChoices { Neutral, Fire, Water, Earth, Air }
 
         public SorcererStreetElementAntiRequirement()
             : this(null)

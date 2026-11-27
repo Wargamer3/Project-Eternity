@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCardUseLimitEffect Restriction = new CreatureCardUseLimitEffect(Params);
             Restriction.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

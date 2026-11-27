@@ -11,11 +11,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetCardsRemainingRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { SelfHand, SelfDeck, OpponentHand, OpponentDeck, SelfRemainingDeck, OpponentRemainingDeck }
+
         private Targets _Target;
         private LogicOperators _LogicOperator;
         private NumberTypes _SignOperator;
         private string _Value;
-        public enum Targets { SelfHand, SelfDeck, OpponentHand, OpponentDeck, SelfRemainingDeck, OpponentRemainingDeck }
 
         public SorcererStreetCardsRemainingRequirement()
             : this(null)

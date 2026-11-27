@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Globalization;
 using System.ComponentModel;
@@ -40,27 +40,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            Player User = LocalContext.SelfCreature.Owner;
-            Player Target = LocalContext.OpponentCreature.Owner;
+            Player PlayerGainingGold = LocalContext.SelfCreature.Owner;
+            Player PlayerLosingGold = LocalContext.OpponentCreature.Owner;
 
-            if (LocalContext.Selection != null)
+            if (LocalContext.SpellContext != null)
             {
-                User = LocalContext.Selection.SpellUser;
-                Target = LocalContext.Selection.Target;
+                PlayerGainingGold = LocalContext.SpellContext.SpellUser;
+                PlayerLosingGold = LocalContext.SpellContext.Target;
             }
 
-            int GoldToSteal = GetGoldToSteal(Params.ActiveParser, Target.Gold);
+            int GoldToSteal = GetGoldToSteal(Params.ActiveParser, PlayerLosingGold.Gold);
 
-            Target.Gold -= GoldToSteal;
-            User.Gold += GoldToSteal;
+            PlayerLosingGold.Gold -= GoldToSteal;
+            PlayerGainingGold.Gold += GoldToSteal;
             if (Params.Map != null)
             {
                 Params.Map.UpdateTotalMagic();
             }
 
-            return "Stole " + GoldToSteal;
+            string GoldStolenMessage = "Stole " + GoldToSteal;
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                Params.GlobalContext.AbilityPlayback.QueueBattleMessage(LocalContext.OpponentCreature, GoldStolenMessage);
+            }
+            return GoldStolenMessage;
         }
 
         public override bool PreviewForAI()

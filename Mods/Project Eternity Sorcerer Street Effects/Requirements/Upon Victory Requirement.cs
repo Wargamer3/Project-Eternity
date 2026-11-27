@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetUponVictoryRequirement(SorcererStreetBattleParams Params)
-            : base(BattleAttackRules.UponVictoryRequirement, Params)
+            : base(ActionPanelBattleVictoryPhase.RequirementName, Params)
         {
         }
 

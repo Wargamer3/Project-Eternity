@@ -9,23 +9,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class OpenEffectChoiceMenu : SorcererStreetEffect
     {
+        public enum Scopes { SpellUser, OwnedCreatures, AllCreatures }
+
         public static string Name = "Sorcerer Street Choose Effect";
 
         private List<Option> _ListOption;
 
         private sealed class EffectChoice : ActionPanelSpellChoice
         {
-            private readonly OpenEffectChoiceMenu Effect;
-            private readonly SpellActivationContext SpellTargets;
+            private readonly SorcererStreetBattleParams Params;
+            private readonly SpellActivationContext TargetSpellContext;
             private readonly List<Option> ListEffectChoice;
             private bool AlreadyChose;
 
-            public EffectChoice(SorcererStreetMap Map, OpenEffectChoiceMenu Effect, SpellActivationContext SpellTargets)
-                : base(Map, SpellTargets.SpellUser, "Choose an effect", Effect.ListOption.Count, false)
+            public EffectChoice(SorcererStreetMap Map, SorcererStreetBattleParams Params, List<Option> ListOption, SpellActivationContext TargetSpellContext)
+                : base(Map, TargetSpellContext.SpellUser, "Choose an effect", ListOption.Count, false)
             {
-                this.Effect = Effect;
-                this.SpellTargets = SpellTargets;
-                ListEffectChoice = new List<Option>(Effect.ListOption);
+                this.Params = Params;
+                this.TargetSpellContext = TargetSpellContext;
+                ListEffectChoice = new List<Option>(ListOption);
             }
 
             protected override void Choose(int ChoiceIndex)
@@ -36,7 +38,65 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 AlreadyChose = true;
-                Effect.Apply(SpellTargets, ListEffectChoice[ChoiceIndex]);
+                Apply(ListEffectChoice[ChoiceIndex]);
+            }
+
+            private void Apply(Option ChosenOption)
+            {
+                SorcererStreetPlayerContext PlayerContext = Params.GlobalPlayerContext;
+                int SpellUserIndex = Map.ListPlayer.IndexOf(TargetSpellContext.SpellUser);
+                PlayerContext.SetPlayer(SpellUserIndex, TargetSpellContext.SpellUser);
+                Params.GlobalSpellContext = TargetSpellContext;
+                List<BaseEffect> ListChosenEffect = new List<BaseEffect>(ChosenOption.ListEffect.Count);
+                foreach (BaseEffect SourceEffect in ChosenOption.ListEffect)
+                {
+                    ListChosenEffect.Add(SourceEffect.Copy());
+                }
+
+                ManualSkill Spell = new ManualSkill(ChosenOption.Label)
+                {
+                    Target = new SorcererStreetCardSpellTarget(Params),
+                    ListRequirement = new List<BaseSkillRequirement>(),
+                    ListEffect = ListChosenEffect
+                };
+                if (ChosenOption.Turns > 0)
+                {
+                    foreach (BaseEffect ActiveEffect in Spell.ListEffect)
+                    {
+                        ActiveEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns + SpellUserIndex;
+                        ActiveEffect.Lifetime[0].LifetimeTypeValue = ChosenOption.Turns;
+                        ActiveEffect.Lifetime[0].Lifetime = ChosenOption.Turns;
+                    }
+                    TargetSpellContext.SpellUser.Enchant = EnchantHelper.CreatePassiveEnchant(ChosenOption.Label, Spell.ListEffect);
+                    EnchantHelper.ReapplyPlayerEnchant(Map, TargetSpellContext.SpellUser);
+                }
+                else if (ChosenOption.Scope == Scopes.SpellUser)
+                {
+                    Params.GlobalContext.SetMapEffectTarget(Map, null, SpellUserIndex, null, null, SpellUserIndex);
+                    Params.GlobalContext.SpellContext = TargetSpellContext;
+
+                    for (int E = Spell.ListEffect.Count - 1; E >= 0; E--)
+                    {
+                        Spell.ListEffect[E].ExecuteEffect();
+                    }
+                }
+                else
+                {
+                    List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
+                    foreach (TerrainSorcererStreet ActiveTerritory in Map.ListSummonedCreature)
+                    {
+                        if (ChosenOption.Scope == Scopes.AllCreatures || ActiveTerritory.PlayerOwner == TargetSpellContext.SpellUser)
+                        {
+                            ListTargetTerritory.Add(ActiveTerritory);
+                        }
+                    }
+                    foreach (TerrainSorcererStreet ActiveTargetTerritory in ListTargetTerritory)
+                    {
+                        EnchantHelper.ActivateEnchantOnCreature(Map, Params.GlobalContext, Spell, Map.ListPlayer.IndexOf(ActiveTargetTerritory.PlayerOwner), ActiveTargetTerritory.DefendingCreature, TargetSpellContext);
+                    }
+                }
+
+                Map.UpdateTotalMagic();
             }
 
             protected override string GetChoiceLabel(int ChoiceIndex)
@@ -45,7 +105,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public enum Scopes { SpellUser, OwnedCreatures, AllCreatures }
         [TypeConverter(typeof(ExpandableObjectConverter))]
         public sealed class Option
         {
@@ -152,12 +211,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int OptionCount = BR.ReadInt32();
 
             ListOption.Clear();
-            for (int OptionIndex = 0; OptionIndex < OptionCount; OptionIndex++)
+            for (int O = 0; O < OptionCount; O++)
             {
                 Option EffectChoice = new Option { Label = BR.ReadString(), Scope = (Scopes)BR.ReadByte(), Turns = BR.ReadInt32() };
                 int EffectCount = BR.ReadInt32();
 
-                for (int EffectIndex = 0; EffectIndex < EffectCount; EffectIndex++)
+                for (int E = 0; E < EffectCount; E++)
                 {
                     EffectChoice.ListEffect.Add(BaseEffect.FromFile(BR, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget));
                 }
@@ -183,7 +242,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetMap Map = Params.Map;
             if (Map.IsOnlineClient || Map.OnlineServer != null)
@@ -191,66 +250,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
-            SpellActivationContext SpellTargets = LocalContext.RequireSelection();
-            Params.QueueSpellEffectChoice(new EffectChoice(Map, this, SpellTargets));
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
+            TargetSpellContext.FollowUp.AddEffectChoice(new EffectChoice(Map, Params, ListOption, TargetSpellContext));
             return "Choose an effect";
-        }
-
-        private void Apply(SpellActivationContext SpellTargets, Option Option)
-        {
-            SorcererStreetMap Map = Params.Map;
-            SorcererStreetBattleContext PreviousContext = new SorcererStreetBattleContext(Params.GlobalContext);
-            try
-            {
-                ManualSkill Spell = new ManualSkill(Option.Label)
-                {
-                    Target = new SorcererStreetCardSpellTarget(Params),
-                    ListRequirement = new List<BaseSkillRequirement>(),
-                    ListEffect = CopyEffects(Option.ListEffect)
-                };
-                if (Option.Turns > 0)
-                {
-                    foreach (BaseEffect ActiveEffect in Spell.ListEffect)
-                    {
-                        ActiveEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns + Map.ListPlayer.IndexOf(SpellTargets.SpellUser);
-                        ActiveEffect.Lifetime[0].LifetimeTypeValue = Option.Turns;
-                        ActiveEffect.Lifetime[0].Lifetime = Option.Turns;
-                    }
-                    SpellTargets.SpellUser.Enchant = EnchantHelper.CreatePassiveEnchant(Option.Label, Spell.ListEffect);
-                    EnchantHelper.ReapplyPlayerEnchant(Map, SpellTargets.SpellUser);
-                }
-                else if (Option.Scope == Scopes.SpellUser)
-                {
-                    Params.GlobalContext.SetMapEffectTarget(Map, null, Map.ListPlayer.IndexOf(SpellTargets.SpellUser), null, null, Map.ListPlayer.IndexOf(SpellTargets.SpellUser));
-                    Params.GlobalContext.Selection = SpellTargets;
-
-                    for (int E = Spell.ListEffect.Count - 1; E >= 0; E--)
-                    {
-                        Spell.ListEffect[E].ExecuteEffect();
-                    }
-                }
-                else
-                {
-                    List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
-                    foreach (TerrainSorcererStreet ActiveTerritory in Map.ListSummonedCreature)
-                    {
-                        if (Option.Scope == Scopes.AllCreatures || ActiveTerritory.PlayerOwner == SpellTargets.SpellUser)
-                        {
-                            ListTargetTerritory.Add(ActiveTerritory);
-                        }
-                    }
-                    foreach (TerrainSorcererStreet ActiveTargetTerritory in ListTargetTerritory)
-                    {
-                        EnchantHelper.ActivateEnchantOnCreature(Map, Params.GlobalContext, Spell, Map.ListPlayer.IndexOf(ActiveTargetTerritory.PlayerOwner), ActiveTargetTerritory.DefendingCreature, SpellTargets);
-                    }
-                }
-
-                Map.UpdateTotalMagic();
-            }
-            finally
-            {
-                Params.GlobalContext.RestoreActivation(PreviousContext);
-            }
         }
 
         protected override BaseEffect DoCopy()
@@ -279,9 +281,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static List<BaseEffect> CopyEffects(List<BaseEffect> ListEffect)
         {
             List<BaseEffect> ListCopiedEffect = new List<BaseEffect>(ListEffect.Count);
-            foreach (BaseEffect Effect in ListEffect)
+            foreach (BaseEffect SourceEffect in ListEffect)
             {
-                ListCopiedEffect.Add(Effect.Copy());
+                ListCopiedEffect.Add(SourceEffect.Copy());
             }
             return ListCopiedEffect;
         }

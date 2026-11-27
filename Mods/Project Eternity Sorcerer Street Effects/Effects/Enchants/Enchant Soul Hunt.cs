@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             GainGoldEffect NewGainGoldEffect = new GainGoldEffect(Params);
             NewGainGoldEffect.Value = "selfcreature.mhp*5";
@@ -49,9 +49,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetDestroyedOutsideBattleRequirement(), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
 
             Player SpellUser;
-            if (LocalContext.Selection != null)
+            if (LocalContext.SpellContext != null)
             {
-                SpellUser = LocalContext.Selection.SpellUser;
+                SpellUser = LocalContext.SpellContext.SpellUser;
             }
             else
             {

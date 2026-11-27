@@ -40,18 +40,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 HighestCreatureCost = Math.Max(HighestCreatureCost, Territory.DefendingCreature.MagicCost);
             }
             int Saving = 0;
-            foreach (Card Card in SpellContext.Target.ListCardInHand)
+            foreach (Card HandCard in SpellContext.Target.ListCardInHand)
             {
-                if (Card.CardType == CreatureCard.CreatureCardType && Card.MagicCost < HighestCreatureCost)
+                if (HandCard.CardType == CreatureCard.CreatureCardType && HandCard.MagicCost < HighestCreatureCost)
                 {
-                    Saving = Math.Max(Saving, Card.MagicCost);
+                    Saving = Math.Max(Saving, HandCard.MagicCost);
                 }
             }
             Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Saving));
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             FreeCheaperCreatureSummoningEffect NewSetCreatureCostEffect = new FreeCheaperCreatureSummoningEffect(Params);
             NewSetCreatureCostEffect.Lifetime[0].LifetimeType = CastleTerrain.CastleReachedLifetimeType;

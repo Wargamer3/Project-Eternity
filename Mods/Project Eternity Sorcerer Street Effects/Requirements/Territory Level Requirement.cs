@@ -9,10 +9,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetTerriotryLevelRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent, Secondary }
+
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private string _TerritoryLevel;
-        public enum Targets { Self, Opponent, Secondary }
 
         public SorcererStreetTerriotryLevelRequirement()
             : this(null)

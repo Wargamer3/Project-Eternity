@@ -10,10 +10,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetMaxHPRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent }
+
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private string _MaxHP;
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetMaxHPRequirement()
             : this(null)

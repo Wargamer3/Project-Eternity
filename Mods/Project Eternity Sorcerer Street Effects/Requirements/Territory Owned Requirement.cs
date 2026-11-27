@@ -10,10 +10,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetTerriotryOwnedRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent }
+
         private Targets _Target;
         private Operators.LogicOperators _LogicOperator;
         private string _TerriotryOwned;
-        public enum Targets { Self, Opponent }
 
         public SorcererStreetTerriotryOwnedRequirement()
             : this(null)
@@ -60,9 +61,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int TerriotryOwnedFinal = int.Parse(Params.ActiveParser.Evaluate(_TerriotryOwned), CultureInfo.InvariantCulture);
             int OwnedTerritories = 0;
-            foreach (byte ActiveElement in OwnerTeam.DicCreatureCountByElementType.Values)
+            foreach (byte TerritoryCountForElement in OwnerTeam.DicCreatureCountByElementType.Values)
             {
-                OwnedTerritories += ActiveElement;
+                OwnedTerritories += TerritoryCountForElement;
             }
 
             return Operators.CompareValue(LogicOperator, OwnedTerritories, TerriotryOwnedFinal);

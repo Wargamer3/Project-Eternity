@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             ChangeStatsEffect DecreaseSTEffect = new ChangeStatsEffect(Params);
             DecreaseSTEffect.Target = ChangeStatsEffect.Targets.Self;

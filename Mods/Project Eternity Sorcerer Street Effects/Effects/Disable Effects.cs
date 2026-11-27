@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.None)
             {

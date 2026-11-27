@@ -82,9 +82,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _ArrayCreaturePath = new string[BR.ReadByte()];
-            for (int Index = 0; Index < _ArrayCreaturePath.Length; Index++)
+            for (int C = 0; C < _ArrayCreaturePath.Length; C++)
             {
-                _ArrayCreaturePath[Index] = BR.ReadString();
+                _ArrayCreaturePath[C] = BR.ReadString();
             }
 
             _LogicOperator = (Operators.LogicOperators)BR.ReadByte();

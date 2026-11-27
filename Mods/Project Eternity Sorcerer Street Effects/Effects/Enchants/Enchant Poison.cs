@@ -1,6 +1,7 @@
 using ProjectEternity.Core.Item;
 using System;
 using System.IO;
+using System.ComponentModel;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -8,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class EnchantPoisonEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Poison";
+
+        private string _BattleAnimation = string.Empty;
 
         public EnchantPoisonEffect()
             : base(Name, false)
@@ -21,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_BattleAnimation);
         }
 
         public override bool CanActivate()
@@ -35,26 +40,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override bool PreviewCreatureForAI()
         {
             AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            long Value = 0;
+            long PoisonGoldEstimate = 0;
 
             if (!Params.Map.GetGlobalCreatureAbilities().DisableEndBattleAbilities)
             {
-                Value = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.MaxHP * 3 / 10, 0);
+                PoisonGoldEstimate = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.MaxHP * 3 / 10, 0);
             }
-            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, Value);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, PoisonGoldEstimate);
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
-            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), new PoisonDamageEffect(Params), IconHolder.Icons.sprCreaturePoison);
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), new PoisonDamageEffect(Params, _BattleAnimation), IconHolder.Icons.sprCreaturePoison);
             const string PoisonMessage = "Afflicted with \"Poison\"";
 
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                SorcererStreetBattleContext Battle = Params.GlobalContext;
-                Battle.AbilityPlayback.DrawMessage.Show(PoisonMessage, LocalContext.OpponentCreature == Battle.DefenderCreature);
+                // Queued so the message shows when the ability's results are presented.
+                Params.GlobalContext.AbilityPlayback.QueueBattleMessage(LocalContext.OpponentCreature, PoisonMessage);
             }
 
             return PoisonMessage;
@@ -64,26 +69,59 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             EnchantPoisonEffect NewEffect = new EnchantPoisonEffect(Params);
 
+            NewEffect._BattleAnimation = _BattleAnimation;
+
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantPoisonEffect SourceEffect = (EnchantPoisonEffect)Copy;
+
+            _BattleAnimation = SourceEffect._BattleAnimation;
         }
+
+        #region Properties
+
+        [Category("Animation")]
+        [Description("The animation played on the poisoned creature each time it takes poison damage at the end of a battle. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string BattleAnimation
+        {
+            get
+            {
+                return _BattleAnimation;
+            }
+            set
+            {
+                _BattleAnimation = value;
+            }
+        }
+
+        #endregion
     }
 
     public sealed class PoisonDamageEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Poison Damage";
 
+        // Chosen by the poison enchant that created this effect.
+        private string BattleAnimation;
+
         public PoisonDamageEffect()
-            : base(Name, false)
+            : this(null)
         {
         }
 
         public PoisonDamageEffect(SorcererStreetBattleParams Params)
+            : this(Params, string.Empty)
+        {
+        }
+
+        public PoisonDamageEffect(SorcererStreetBattleParams Params, string BattleAnimation)
             : base(Name, false, Params)
         {
+            this.BattleAnimation = BattleAnimation;
         }
 
         protected override void Load(BinaryReader BR)
@@ -105,7 +143,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Context.SelfCreature.Creature.CurrentHP > 0;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo Victim = LocalContext.SelfCreature;
             CreatureCard Creature = Victim.Creature;
@@ -116,10 +154,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Creature.CurrentHP = Math.Max(0, Creature.CurrentHP - Damage);
-            Params.GlobalContext.QueueBattleAnimation(Victim, "Sorcerer Street/Poison Damage Ability 3D");
+            if (BattleAnimation.Length > 0)
+            {
+                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(Victim, BattleAnimation);
+            }
+
             if (Victim.FinalHP <= 0)
             {
-                ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+                Params.RemoveDeadBattleCreaturesFromBoard();
             }
 
             return "Poison Damage";
@@ -127,11 +169,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override BaseEffect DoCopy()
         {
-            return new PoisonDamageEffect(Params);
+            return new PoisonDamageEffect(Params, BattleAnimation);
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            PoisonDamageEffect SourceEffect = (PoisonDamageEffect)Copy;
+
+            BattleAnimation = SourceEffect.BattleAnimation;
         }
     }
 }

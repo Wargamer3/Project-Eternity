@@ -7,9 +7,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class CardsAvailableToDrawRequirement : SorcererStreetRequirement
     {
 
+        public enum DrawCounts { Fixed, Hand }
+
         private byte _NumberOfCards = (byte)0;
         private DrawCounts _DrawCount = DrawCounts.Fixed;
-        public enum DrawCounts { Fixed, Hand }
 
         public CardsAvailableToDrawRequirement()
             : this(null)

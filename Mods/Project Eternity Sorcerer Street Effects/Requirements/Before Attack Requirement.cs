@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetBeforeAttackRequirement(SorcererStreetBattleParams Params)
-            : base(BattleAttackRules.BeforeAttackRequirement, Params)
+            : base(ActionPanelBattleBeforeAttackPhase.RequirementName, Params)
         {
         }
 

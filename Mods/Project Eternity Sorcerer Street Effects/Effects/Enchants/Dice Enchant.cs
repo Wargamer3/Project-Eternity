@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new SetDiceMinMaxEffect(Params, MinimumRoll, MaximumRoll);
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetEffect DiceEffect = CreateDiceModifier();
             DiceEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;

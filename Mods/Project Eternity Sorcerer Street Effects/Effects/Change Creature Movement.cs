@@ -8,10 +8,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ChangeCreatureMovementEffect : SorcererStreetEffect
     {// Able to move to any vacant land in the area.
 
+        public enum DestinationElements { Any, Neutral, Fire, Water, Earth, Air }
+
         public static string Name = "Sorcerer Street Change Creature Movement";
 
         private DestinationElements _DestinationElement;
-        public enum DestinationElements { Any, Neutral, Fire, Water, Earth, Air }
 
         public ChangeCreatureMovementEffect()
             : base(Name, false)
@@ -38,7 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
             if (_DestinationElement == DestinationElements.Any)

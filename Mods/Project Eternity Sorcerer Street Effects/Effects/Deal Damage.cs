@@ -51,12 +51,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        private static int GetSpellDamage(int Damage, int SpellDamageReduction)
+        public static int GetSpellDamage(int Damage, int SpellDamageReduction)
         {
             return Math.Max(0, Damage - SpellDamageReduction);
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             string EvaluationResult = Params.ActiveParser.Evaluate(_DamageToDeal);
 
@@ -71,7 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Opponent.ReceiveDamage(Damage);
             int HPLost = PreviousHP - Opponent.FinalHP;
 
-            ActionPanelBattleDefenderDefeatedPhase.DestroyDeadCreatures(Params.Map);
+            Params.RemoveDeadBattleCreaturesFromBoard();
 
             return "Lost " + HPLost + " HP";
         }

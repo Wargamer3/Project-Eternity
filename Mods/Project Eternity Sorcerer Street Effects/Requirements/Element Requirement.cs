@@ -9,11 +9,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetElementRequirement : SorcererStreetRequirement
     {
 
+        public enum Targets { Self, Opponent, Land }
+
+        public enum ElementChoices { DifferentFromOpponent, Neutral, Fire, Water, Earth, Air, DifferentFromTerritory }
+
         private Targets _Target;
 
         public ElementChoices[] ArrayRequiredElement;
-        public enum Targets { Self, Opponent, Land }
-        public enum ElementChoices { DifferentFromOpponent, Neutral, Fire, Water, Earth, Air, DifferentFromTerritory }
 
         public SorcererStreetElementRequirement()
             : this(null)
@@ -125,12 +127,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static CreatureCard GetComparisonCreature(SorcererStreetBattleContext BattleContext, BattleCreatureInfo OpposingCreature)
         {
-            SpellActivationContext SpellTargets = BattleContext.Selection;
-            if (SpellTargets != null && BattleContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            SpellActivationContext TargetSpellContext = BattleContext.SpellContext;
+            if (TargetSpellContext != null && BattleContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                if (SpellTargets.TerritoryAbility != null)
+                if (TargetSpellContext.TerritoryAbility != null)
                 {
-                    return SpellTargets.TerritoryAbility.Source;
+                    return TargetSpellContext.TerritoryAbility.AbilityCreature;
                 }
 
                 return null;

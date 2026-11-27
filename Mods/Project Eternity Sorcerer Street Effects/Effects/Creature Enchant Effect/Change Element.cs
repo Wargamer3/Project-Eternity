@@ -8,11 +8,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeElementEffect : SorcererStreetEffect
     {
+        public enum Targets { Self, Opponent }
+
         public static string Name = "Sorcerer Street Change Element";
 
         private Targets _Target;
         private ElementalAffinity _Element;
-        public enum Targets { Self, Opponent }
 
         public ChangeElementEffect()
             : base(Name, false)
@@ -45,7 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard TargetCreature = LocalContext.SelfCreature.Creature;
 

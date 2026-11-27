@@ -1,22 +1,26 @@
-using System.IO;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SorcererStreetAllCreaturesTargetType : SorcererStreetCreatureSpellTarget
+    /// <summary>A spell cast on every creature of the board at once, or only on the spell user's or the defensive ones.</summary>
+    public sealed class SorcererStreetAllCreaturesTargetType : ManualSkillActivationSorcererStreet
     {
+        public enum CreatureTypes { All, Defensive, Own }
+
         public static string Name = "Sorcerer Street All Creatures";
 
-        private ActionPanelAllCreatureSpellConfirm.CreatureTypes _CreatureType;
+        private CreatureTypes _CreatureType;
 
         public SorcererStreetAllCreaturesTargetType()
             : this(null)
         {
         }
 
-        public SorcererStreetAllCreaturesTargetType(SorcererStreetBattleParams Context)
-            : base(Name, false, Context)
+        public SorcererStreetAllCreaturesTargetType(SorcererStreetBattleParams Params)
+            : base(Name, true, Params)
         {
         }
 
@@ -27,51 +31,93 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
-            _CreatureType = (ActionPanelAllCreatureSpellConfirm.CreatureTypes)BR.ReadByte();
-        }
-
-        public override bool CanActivateOnTarget(ManualSkill Spell)
-        {
-            SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            TerrainSorcererStreet Territory = SpellContext.Terrain;
-            if (Territory == null)
-            {
-                return base.CanActivateOnTarget(Spell);
-            }
-
-            return Territory.DefendingCreature != null && (_CreatureType != ActionPanelAllCreatureSpellConfirm.CreatureTypes.Own || Territory.PlayerOwner == SpellContext.SpellUser)
-                && (_CreatureType != ActionPanelAllCreatureSpellConfirm.CreatureTypes.Defensive || Territory.DefendingCreature.GetCurrentAbilities(
-                SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive) && base.CanActivateOnTarget(Spell);
-        }
-
-        public override void ActivateSkillFromMenu(ManualSkill ActiveSkill)
-        {
-            SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelAllCreatureSpellConfirm(Params.Map, SpellContext, ActiveSkill, Params.Map.ListPlayer.IndexOf(SpellContext.SpellUser), _CreatureType));
+            _CreatureType = (CreatureTypes)BR.ReadByte();
         }
 
         public override ManualSkillTarget Copy()
         {
-            SorcererStreetAllCreaturesTargetType NewRequirement = new SorcererStreetAllCreaturesTargetType(Params);
-
-            NewRequirement._CreatureType = _CreatureType;
-
-            return NewRequirement;
+            SorcererStreetAllCreaturesTargetType NewTarget = new SorcererStreetAllCreaturesTargetType(Params);
+            NewTarget._CreatureType = _CreatureType;
+            return NewTarget;
         }
 
         public override void CopyMembers(ManualSkillTarget Copy)
         {
-            SorcererStreetAllCreaturesTargetType NewTarget = (SorcererStreetAllCreaturesTargetType)Copy;
+            SorcererStreetAllCreaturesTargetType SourceTarget = (SorcererStreetAllCreaturesTargetType)Copy;
+            _CreatureType = SourceTarget._CreatureType;
+        }
 
-            _CreatureType = NewTarget._CreatureType;
+        public override bool CanActivateOnTarget(ManualSkill Spell)
+        {
+            return GetAffectedTerritories(Spell, Params.GlobalSpellContext).Count > 0;
+        }
+
+        public override void ActivateSkillFromMenu(ManualSkill Spell)
+        {
+            SorcererStreetMap Map = Params.Map;
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            List<TerrainSorcererStreet> ListAffectedTerritory = GetAffectedTerritories(Spell, SpellContext);
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelAllCreatureSpellConfirm(Map, SpellContext, Spell, ListAffectedTerritory, Map.ListPlayer.IndexOf(SpellContext.SpellUser)));
+        }
+
+        public override bool PreviewForAI(ManualSkill Spell)
+        {
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            AISpellPreview Preview = Params.AISpellPreview;
+            Preview.ListTargetSpellContext = new List<SpellActivationContext>();
+            foreach (TerrainSorcererStreet AffectedTerritory in GetAffectedTerritories(Spell, SpellContext))
+            {
+                Preview.ListTargetSpellContext.Add(new SpellActivationContext(SpellContext, AffectedTerritory));
+            }
+
+            Preview.TargetScoring = new AIAllTargetsScoring();
+            return true;
+        }
+
+        // Every territory whose creature the spell affects.
+        public List<TerrainSorcererStreet> GetAffectedTerritories(ManualSkill Spell, SpellActivationContext SpellContext)
+        {
+            List<TerrainSorcererStreet> ListAffectedTerritory = new List<TerrainSorcererStreet>();
+            foreach (TerrainSorcererStreet SummonedTerritory in Params.Map.ListSummonedCreature)
+            {
+                if (CanCastOnTerritory(Spell, new SpellActivationContext(SpellContext, SummonedTerritory)))
+                {
+                    ListAffectedTerritory.Add(SummonedTerritory);
+                }
+            }
+
+            return ListAffectedTerritory;
+        }
+
+        public bool CanCastOnTerritory(ManualSkill Spell, SpellActivationContext TargetSpellContext)
+        {
+            SorcererStreetMap Map = Params.Map;
+            TerrainSorcererStreet TargetTerritory = TargetSpellContext.Terrain;
+            if (TargetTerritory.DefendingCreature == null || TargetTerritory.TerrainTypeIndex == 0)
+            {
+                return false;
+            }
+
+            if (_CreatureType == CreatureTypes.Own && TargetTerritory.PlayerOwner != TargetSpellContext.SpellUser)
+            {
+                return false;
+            }
+
+            if (_CreatureType == CreatureTypes.Defensive && !TargetTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
+            {
+                return false;
+            }
+
+            return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, false) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)
+                && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public ActionPanelAllCreatureSpellConfirm.CreatureTypes CreatureType
+        [Category("Target")]
+        [Description("Which creatures of the board the spell is cast on.")]
+        [DefaultValue(CreatureTypes.All)]
+        public CreatureTypes CreatureType
         {
             get
             {

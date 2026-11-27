@@ -7,12 +7,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DestroyOpponentItemEffect : SorcererStreetEffect
     {
+        [Flags]
+        public enum CardDestroyTypes { Weapon = 1, Scroll = 2, Tool = 4, Armor = 8, Creature = 16, All = Weapon | Scroll | Tool | Armor | Creature }
+
         public static string Name = "Sorcerer Street Destroy Opponent Item";
 
         private CardDestroyTypes _CardDestroyType = CardDestroyTypes.Weapon;
+        private string _BattleAnimation = string.Empty;
 
-        [Flags]
-        public enum CardDestroyTypes { Weapon = 1, Scroll = 2, Tool = 4, Armor = 8, Creature = 16, All = Weapon | Scroll | Tool | Armor | Creature }
 
         public DestroyOpponentItemEffect()
             : base(Name, false)
@@ -27,11 +29,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _CardDestroyType = (CardDestroyTypes)BR.ReadByte();
+            _BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_CardDestroyType);
+            BW.Write(_BattleAnimation);
         }
 
         public override bool CanActivate()
@@ -39,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Params.GlobalContext.OpponentCreature.Item != null;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             Card OpponentItem = LocalContext.OpponentCreature.Item;
             if (LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ItemProtection || !CanDestroyOpponentItem(OpponentItem))
@@ -48,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             LocalContext.OpponentCreature.Item = null;
-            Params.GlobalContext.QueueItemInteraction(OpponentItem, LocalContext.OpponentCreature);
+            BattleItemAnimationHelper.QueueItemAnimation(Params.GlobalContext, _BattleAnimation, OpponentItem, LocalContext.OpponentCreature, null);
 
             return "Destroys opponent's item.";
         }
@@ -86,6 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DestroyOpponentItemEffect NewEffect = new DestroyOpponentItemEffect(Params);
 
             NewEffect._CardDestroyType = _CardDestroyType;
+            NewEffect._BattleAnimation = _BattleAnimation;
 
             return NewEffect;
         }
@@ -95,6 +100,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DestroyOpponentItemEffect CopyRequirement = (DestroyOpponentItemEffect)Copy;
 
             _CardDestroyType = CopyRequirement._CardDestroyType;
+            _BattleAnimation = CopyRequirement._BattleAnimation;
         }
 
         #region Properties
@@ -111,6 +117,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _CardDestroyType = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The battle animation that shows the item leaving the opponent's card. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string BattleAnimation
+        {
+            get
+            {
+                return _BattleAnimation;
+            }
+            set
+            {
+                _BattleAnimation = value;
             }
         }
 

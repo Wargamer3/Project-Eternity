@@ -34,19 +34,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override bool PreviewCreatureForAI()
         {
             AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            long Value = 0;
+            long BestVacantLandValueGain = 0;
             foreach (TerrainSorcererStreet ActiveDestination in Params.Map.GetTerritoriesWithinCreatureMovementRange(ExpectedCreatureState.Territory, 2, 4))
             {
                 if (ActiveDestination.DefendingCreature == null)
                 {
-                    Value = Math.Max(Value, ActiveDestination.BaseValue - ExpectedCreatureState.Territory.BaseValue);
+                    BestVacantLandValueGain = Math.Max(BestVacantLandValueGain, ActiveDestination.BaseValue - ExpectedCreatureState.Territory.BaseValue);
                 }
             }
-            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, Value);
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, BestVacantLandValueGain);
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = LocalContext.SelfCreature.Creature;
             Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetEnchantPhaseRequirement(Params), new FreeTravelEffect(Params), IconHolder.Icons.sprCreatureSpiritWalk);

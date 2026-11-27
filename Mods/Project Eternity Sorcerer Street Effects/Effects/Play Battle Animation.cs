@@ -1,4 +1,3 @@
-﻿using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -7,48 +6,53 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class PlayBattleAnimationEffect : SorcererStreetEffect
     {
+        public enum Targets { Self, Opponent }
+
         public static string Name = "Sorcerer Street Play Battle Animation";
 
-        private int _Damage;
-
-        private string _AnimationPath = "Sorcerer Street/Default";
+        private Targets _Target;
+        private string _AnimationPath;
+        private int _CardArtworkChangeFrame = -1;
 
         public PlayBattleAnimationEffect()
-            : base(Name, false)
+            : this(null)
         {
         }
 
         public PlayBattleAnimationEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
+            _AnimationPath = "Sorcerer Street/Default";
         }
 
         protected override void Load(BinaryReader BR)
         {
-            _Damage = BR.ReadInt32();
-            if (_Damage == int.MinValue)
-            {
-                _Damage = BR.ReadInt32();
-                AnimationPath = BR.ReadString();
-            }
+            _Target = (Targets)BR.ReadByte();
+            _AnimationPath = BR.ReadString();
+            _CardArtworkChangeFrame = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            BW.Write(int.MinValue);
-            BW.Write(_Damage);
-            BW.Write(AnimationPath);
+            BW.Write((byte)_Target);
+            BW.Write(_AnimationPath);
+            BW.Write(_CardArtworkChangeFrame);
         }
 
         public override bool CanActivate()
         {
-            return true;
+            return Params.GlobalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.OpponentCreature.DamageReceived = Damage;
-            Params.GlobalContext.QueueBattleAnimation(LocalContext.OpponentCreature, AnimationPath);
+            BattleCreatureInfo AnimatedCreature = LocalContext.SelfCreature;
+            if (_Target == Targets.Opponent)
+            {
+                AnimatedCreature = LocalContext.OpponentCreature;
+            }
+
+            Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(AnimatedCreature, _AnimationPath, null, null, _CardArtworkChangeFrame);
 
             return null;
         }
@@ -56,23 +60,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override BaseEffect DoCopy()
         {
             PlayBattleAnimationEffect NewEffect = new PlayBattleAnimationEffect(Params);
-            NewEffect._Damage = _Damage;
-            NewEffect.AnimationPath = AnimationPath;
+            NewEffect._Target = _Target;
+            NewEffect._AnimationPath = _AnimationPath;
+            NewEffect._CardArtworkChangeFrame = _CardArtworkChangeFrame;
 
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
-            _Damage = ((PlayBattleAnimationEffect)Copy)._Damage;
-            AnimationPath = ((PlayBattleAnimationEffect)Copy).AnimationPath;
+            PlayBattleAnimationEffect CopiedEffect = (PlayBattleAnimationEffect)Copy;
+            _Target = CopiedEffect._Target;
+            _AnimationPath = CopiedEffect._AnimationPath;
+            _CardArtworkChangeFrame = CopiedEffect._CardArtworkChangeFrame;
         }
 
         #region Properties
 
-        [Category("Presentation")]
-        [Description("The animation played on the selected combatant.")]
-        [DefaultValue("Sorcerer Street/Default")]
+        [Category("Animation"),
+        Description("The animation played on the selected combatant."),
+        DefaultValue("Sorcerer Street/Default")]
         public string AnimationPath
         {
             get
@@ -85,18 +92,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public int Damage
+        [Category("Animation"),
+        Description("The combatant on whom the animation plays."),
+        DefaultValue(Targets.Self)]
+        public Targets Target
         {
             get
             {
-                return _Damage;
+                return _Target;
             }
             set
             {
-                _Damage = value;
+                _Target = value;
+            }
+        }
+
+        [Category("Animation"),
+        Description("The frame that shows the creature's current card artwork. Use -1 to leave the standing card unchanged."),
+        DefaultValue(-1)]
+        public int CardArtworkChangeFrame
+        {
+            get
+            {
+                return _CardArtworkChangeFrame;
+            }
+            set
+            {
+                _CardArtworkChangeFrame = value;
             }
         }
 

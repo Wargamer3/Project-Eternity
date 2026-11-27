@@ -38,10 +38,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             ReflectDamageEffect NewReflectDamageEffect = new ReflectDamageEffect(Params);
-            NewReflectDamageEffect.ReflectionTypes = new BattleAttackRules.AttackTypes[] {BattleAttackRules.AttackTypes.NonScrolls };
+            NewReflectDamageEffect.ReflectionTypes = new ActionPanelBattleAttackDamagePhase.AttackTypes[] {ActionPanelBattleAttackDamagePhase.AttackTypes.NonScrolls };
             NewReflectDamageEffect.SignOperator = Core.Operators.NumberTypes.Relative;
             NewReflectDamageEffect.Value = "100";
 

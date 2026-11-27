@@ -39,10 +39,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             NeutralizeDamageEffect Protection = new NeutralizeDamageEffect(Params);
-            Protection.ArrayNeutralizeType = new[] { BattleAttackRules.AttackTypes.NonScrolls };
+            Protection.ArrayNeutralizeType = new[] { ActionPanelBattleAttackDamagePhase.AttackTypes.NonScrolls };
             Protection.SignOperator = Core.Operators.NumberTypes.Relative;
             Protection.Value = "100";
             GainGoldEffect Payment = new GainGoldEffect(Params);

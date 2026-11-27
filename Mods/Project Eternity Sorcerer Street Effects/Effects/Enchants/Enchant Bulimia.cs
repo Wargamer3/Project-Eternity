@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -8,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class EnchantBulimiaEffect : SorcererStreetCreatureEffect
     {
         public static string Name = "Sorcerer Street Enchant Bulimia";
+
+        private string _BattleAnimation = string.Empty;
 
         public EnchantBulimiaEffect()
             : base(Name, false)
@@ -21,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_BattleAnimation);
         }
 
         public override bool CanActivate()
@@ -41,14 +46,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             DestroyCardsEffect Discard = new DestroyCardsEffect(Params)
             {
                 CardDestroyType = DestroyCardsEffect.CardDestroyTypes.Random,
                 CardLocation = DestroyCardsEffect.CardLocations.Hand,
                 NumberOfCards = 1,
-                BattleAnimation = "Sorcerer Street/Bulimia Discard Ability",
+                BattleAnimation = _BattleAnimation,
                 Target = DestroyCardsEffect.Targets.Self
             };
 
@@ -63,11 +68,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             EnchantBulimiaEffect NewEffect = new EnchantBulimiaEffect(Params);
 
+            NewEffect._BattleAnimation = _BattleAnimation;
+
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantBulimiaEffect SourceEffect = (EnchantBulimiaEffect)Copy;
+
+            _BattleAnimation = SourceEffect._BattleAnimation;
         }
+
+        #region Properties
+
+        [Category("Animation")]
+        [Description("The animation that shows the card discarded by Bulimia after a battle. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string BattleAnimation
+        {
+            get
+            {
+                return _BattleAnimation;
+            }
+            set
+            {
+                _BattleAnimation = value;
+            }
+        }
+
+        #endregion
     }
 }

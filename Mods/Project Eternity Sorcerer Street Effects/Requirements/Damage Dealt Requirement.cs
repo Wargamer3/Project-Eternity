@@ -9,10 +9,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetDamageDealtRequirement : SorcererStreetRequirement
     {
 
+        public enum DamageDealers { Self, Opponent }
+
         private DamageDealers _DamageDealer;
         private Operators.LogicOperators _LogicOperator;
         private string _DamageThresholdFormula;
-        public enum DamageDealers { Self, Opponent }
 
         public SorcererStreetDamageDealtRequirement()
             : this(null)

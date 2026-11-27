@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string Name = "Sorcerer Street Return Equipped Item";
 
         private SorcererStreetBattleContext.ItemRecyclingDestinations _Destination;
+        private string _LeftAnimation = string.Empty;
+        private string _RightAnimation = string.Empty;
 
         public ReturnEquippedItemEffect()
             : base(Name, false)
@@ -25,11 +27,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _Destination = (SorcererStreetBattleContext.ItemRecyclingDestinations)BR.ReadByte();
+            _LeftAnimation = BR.ReadString();
+            _RightAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Destination);
+            BW.Write(_LeftAnimation);
+            BW.Write(_RightAnimation);
         }
 
         public override bool CanActivate()
@@ -38,11 +44,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && Params.GlobalContext.SelfCreature.Item != null;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo SelfCreature = LocalContext.SelfCreature;
             SorcererStreetBattleContext Context = Params.GlobalContext;
-            if (!Context.CanRecycleEquippedItem(SelfCreature))
+            if (!Context.Items.CanRecycleEquippedItem(SelfCreature))
             {
                 return null;
             }
@@ -89,12 +95,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             // A full destination still consumes the equipped item.
             SelfCreature.Item = null;
-            string Animation = "Sorcerer Street/Item Recycling Right Ability";
+            string Animation = _RightAnimation;
             if (SelfCreature == Context.InvaderCreature)
             {
-                Animation = "Sorcerer Street/Item Recycling Left Ability";
+                Animation = _LeftAnimation;
             }
-            Context.QueueBattleAnimation(SelfCreature, Animation, EquippedItem);
+
+            if (Animation.Length > 0)
+            {
+                Context.AbilityPlayback.QueueSideOrientedAnimation(SelfCreature, Animation, EquippedItem);
+            }
+
             return "Return Equipped Item";
         }
 
@@ -102,6 +113,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ReturnEquippedItemEffect NewEffect = new ReturnEquippedItemEffect(Params);
             NewEffect._Destination = _Destination;
+            NewEffect._LeftAnimation = _LeftAnimation;
+            NewEffect._RightAnimation = _RightAnimation;
             return NewEffect;
         }
 
@@ -109,11 +122,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ReturnEquippedItemEffect Source = (ReturnEquippedItemEffect)Copy;
             _Destination = Source._Destination;
+            _LeftAnimation = Source._LeftAnimation;
+            _RightAnimation = Source._RightAnimation;
         }
 
         #region Properties
 
-        [Category("Effects"), Description("Where the equipped card is returned.")]
+        [Category("Effects")]
+        [Description("Where the equipped card is returned.")]
+        [DefaultValue(SorcererStreetBattleContext.ItemRecyclingDestinations.Hand)]
         public SorcererStreetBattleContext.ItemRecyclingDestinations Destination
         {
             get
@@ -123,6 +140,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Destination = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The animation that shows the item leaving a creature on the left. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string LeftAnimation
+        {
+            get
+            {
+                return _LeftAnimation;
+            }
+            set
+            {
+                _LeftAnimation = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The animation that shows the item leaving a creature on the right. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string RightAnimation
+        {
+            get
+            {
+                return _RightAnimation;
+            }
+            set
+            {
+                _RightAnimation = value;
             }
         }
 

@@ -5,19 +5,15 @@ using System.ComponentModel;
 using System.Drawing.Design;
 #endif
 using System.Collections.Generic;
-#if !WINDOWS_UAP
-using System.Windows.Forms.Design;
-#endif
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
-#if !WINDOWS_UAP
-using ProjectEternity.Core.Editor;
-#endif
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class TransformCreatureEffect : SorcererStreetCreatureEffect
     {
+        public enum Targets { Self, Opponent }
+
         public const string Random = "Random";
         public const string RandomDifferent = "Random Different";
         public const string MatchingDefensive = "Matching Defensive";
@@ -33,39 +29,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CreatureCard[] ArrayRandomTemplate;
         private string[] _ArrayTransformationCreaturePath;
         private string _TransformationCreatureFolder = string.Empty;
-        private const string SerializedVersion = "$TransformCreature:2";
-#if !WINDOWS_UAP
-        public class CreatureSelector : UITypeEditor
-        {
-            public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
-            {
-                return UITypeEditorEditStyle.Modal;
-            }
-
-            public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
-            {
-                IWindowsFormsEditorService svc = (IWindowsFormsEditorService) provider.GetService(typeof(IWindowsFormsEditorService));
-                if (svc != null)
-                {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures, "Select a creature", false, Random, RandomDifferent, MatchingDefensive, RandomDragon, Opponent, HighestMHPCreature);
-                    if (Items != null)
-                    {
-                        if (Items[0] == Random || Items[0] == RandomDifferent || Items[0] == MatchingDefensive || Items[0] == RandomDragon || Items[0] == Opponent || Items[0] == HighestMHPCreature)
-                        {
-                            value = Items[0];
-                        }
-                        else
-                        {
-                            value = Items[0].Substring(0, Items[0].Length - 4).Substring(39);
-                        }
-                    }
-                }
-                return value;
-            }
-        }
-#endif
-
-        public enum Targets { Self, Opponent }
 
         public TransformCreatureEffect()
             : base(Name, false)
@@ -84,29 +47,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _CreatureName = BR.ReadString();
-            bool HasTransformationSettings = _CreatureName == SerializedVersion;
-            if (HasTransformationSettings)
-            {
-                _CreatureName = BR.ReadString();
-            }
             _Target = (Targets)BR.ReadByte();
             _IsTemporary = BR.ReadBoolean();
-            if (HasTransformationSettings)
+            _TransformationCreatureFolder = BR.ReadString();
+            int TransformationCreaturePathCount = BR.ReadInt32();
+            List<string> ListTransformationCreaturePath = new List<string>();
+            for (int C = 0; C < TransformationCreaturePathCount; C++)
             {
-                _TransformationCreatureFolder = BR.ReadString();
-                int TransformationCreaturePathCount = BR.ReadInt32();
-                List<string> ListTransformationCreaturePath = new List<string>();
-                for (int Index = 0; Index < TransformationCreaturePathCount; Index++)
-                {
-                    ListTransformationCreaturePath.Add(BR.ReadString());
-                }
-                _ArrayTransformationCreaturePath = ListTransformationCreaturePath.ToArray();
+                ListTransformationCreaturePath.Add(BR.ReadString());
             }
+            _ArrayTransformationCreaturePath = ListTransformationCreaturePath.ToArray();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            BW.Write(SerializedVersion);
             BW.Write(_CreatureName);
             BW.Write((byte)_Target);
             BW.Write(_IsTemporary);
@@ -116,6 +70,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 BW.Write(TransformationCreaturePath);
             }
+        }
+
+        public static void TransformSummonedCreature(SorcererStreetMap Map, TerrainSorcererStreet TargetTerritory, CreatureCard ReplacementCreature)
+        {
+            Player CreatureOwner = TargetTerritory.PlayerOwner;
+            ReplacementCreature.Enchant = TargetTerritory.DefendingCreature.Enchant;
+            ReplacementCreature.ClearAbilities();
+            Map.RemoveSummonedCreature(TargetTerritory);
+            Map.PlaceSpellCreature(TargetTerritory, CreatureOwner, ReplacementCreature);
         }
 
         public override bool CanActivate()
@@ -141,17 +104,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 string CreatureFolder = Path.Combine("Content", "Sorcerer Street", "Creature Cards");
                 ArrayCreaturePath = Directory.GetFiles(Path.Combine(CreatureFolder, _TransformationCreatureFolder), "*.pec", SearchOption.AllDirectories);
                 Array.Sort(ArrayCreaturePath, StringComparer.OrdinalIgnoreCase);
-                for (int Index = 0; Index < ArrayCreaturePath.Length; Index++)
+                for (int C = 0; C < ArrayCreaturePath.Length; C++)
                 {
-                    string RelativePath = Path.GetRelativePath(CreatureFolder, ArrayCreaturePath[Index]);
-                    ArrayCreaturePath[Index] = Path.ChangeExtension(RelativePath, null).Replace('\\', '/');
+                    string RelativePath = Path.GetRelativePath(CreatureFolder, ArrayCreaturePath[C]);
+                    ArrayCreaturePath[C] = Path.ChangeExtension(RelativePath, null).Replace('\\', '/');
                 }
             }
 
             CreatureCard[] ArrayTemplate = new CreatureCard[ArrayCreaturePath.Length];
-            for (int Index = 0; Index < ArrayTemplate.Length; Index++)
+            for (int T = 0; T < ArrayTemplate.Length; T++)
             {
-                ArrayTemplate[Index] = LoadCreatureTemplate(ArrayCreaturePath[Index]);
+                ArrayTemplate[T] = LoadCreatureTemplate(ArrayCreaturePath[T], false);
             }
             ArrayRandomTemplate = ArrayTemplate;
         }
@@ -256,7 +219,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             BattleCreatureInfo Target = LocalContext.SelfCreature;
             if (_Target == Targets.Opponent)
@@ -265,48 +228,44 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             bool RememberEffects = Params.RememberEffects;
             Params.RememberEffects = false;
-            try
-            {
-                CreatureCard Template = SelectTransformation(Target.Creature);
-                if (Template == null)
-                {
-                    return null;
-                }
-
-                if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
-                {
-                    CreatureCard Original = Target.Creature;
-                    TerrainSorcererStreet Territory = Params.Map.GetTerrain(Original.GamePiece.Position);
-                    if (Territory == null || Territory.DefendingCreature != Original)
-                    {
-                        return null;
-                    }
-                    CreatureCard Replacement = (CreatureCard)Template.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-                    Params.Map.TransformSummonedCreature(Territory, Replacement);
-                    Target.Creature = Replacement;
-                    if (LocalContext.SelfCreature != null && LocalContext.SelfCreature.Creature == Original)
-                    {
-                        LocalContext.SelfCreature.Creature = Replacement;
-                    }
-                    if (LocalContext.OpponentCreature != null && LocalContext.OpponentCreature.Creature == Original)
-                    {
-                        LocalContext.OpponentCreature.Creature = Replacement;
-                    }
-                }
-                else if (_Target == Targets.Self)
-                {
-                    Params.ReplaceSelfCreature(Template, _IsTemporary);
-                }
-                else
-                {
-                    Params.ReplaceOtherCreature(Template, _IsTemporary);
-                }
-                return "Transformed into " + Template.Name;
-            }
-            finally
+            CreatureCard Template = SelectTransformation(Target.Creature);
+            if (Template == null)
             {
                 Params.RememberEffects = RememberEffects;
+                return null;
             }
+
+            if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
+            {
+                CreatureCard OriginalCreature = Target.Creature;
+                TerrainSorcererStreet ReplacedTerritory = Params.Map.GetTerrain(OriginalCreature.GamePiece.Position);
+                if (ReplacedTerritory == null || ReplacedTerritory.DefendingCreature != OriginalCreature)
+                {
+                    Params.RememberEffects = RememberEffects;
+                    return null;
+                }
+                CreatureCard ReplacementCreature = (CreatureCard)Template.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                TransformSummonedCreature(Params.Map, ReplacedTerritory, ReplacementCreature);
+                Target.Creature = ReplacementCreature;
+                if (LocalContext.SelfCreature != null && LocalContext.SelfCreature.Creature == OriginalCreature)
+                {
+                    LocalContext.SelfCreature.Creature = ReplacementCreature;
+                }
+                if (LocalContext.OpponentCreature != null && LocalContext.OpponentCreature.Creature == OriginalCreature)
+                {
+                    LocalContext.OpponentCreature.Creature = ReplacementCreature;
+                }
+            }
+            else if (_Target == Targets.Self)
+            {
+                Params.ReplaceSelfCreature(Template, _IsTemporary);
+            }
+            else
+            {
+                Params.ReplaceOtherCreature(Template, _IsTemporary);
+            }
+            Params.RememberEffects = RememberEffects;
+            return "Transformed into " + Template.Name;
         }
 
         private CreatureCard SelectTransformation(CreatureCard Original)
@@ -357,14 +316,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTransformationCreature[RandomHelper.Next(ListTransformationCreature.Count)];
         }
 
-        private CreatureCard LoadCreatureTemplate(string CreaturePath)
+        private CreatureCard LoadCreatureTemplate(string CreaturePath, bool LoadBoardModel = true)
         {
             Microsoft.Xna.Framework.Content.ContentManager Content = GameScreen.ContentFallback;
             if (Params.Map != null && Params.Map.Content != null)
             {
                 Content = Params.Map.Content;
             }
-            return new CreatureCard(CreaturePath, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+            return new CreatureCard(CreaturePath, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget, LoadBoardModel);
         }
 
         private List<CreatureCard> GetHighestMaxHPCreatures()
@@ -427,7 +386,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
-        [Category("Transformation"), Description("Allowed creature card paths. Matching Defensive selects only creatures sharing the source creature's element.")]
+        [Category("Transformation")]
+        [Description("Allowed creature card paths. Matching Defensive selects only creatures sharing the source creature's element.")]
         public string[] ArrayTransformationCreaturePath
         {
             get
@@ -441,7 +401,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Transformation"), Description("Creature card folder for random modes when no paths are configured. Empty uses the full creature catalog.")]
+        [Category("Transformation")]
+        [Description("Creature card folder for random modes when no paths are configured. Empty uses the full creature catalog.")]
         public string TransformationCreatureFolder
         {
             get
@@ -456,7 +417,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 #if !WINDOWS_UAP
-        [Editor(typeof(CreatureSelector), typeof(UITypeEditor))]
+        [Editor(typeof(TransformCreatureSelector), typeof(UITypeEditor))]
 #endif
         [CategoryAttribute(""),
         DescriptionAttribute("The creature card path."),

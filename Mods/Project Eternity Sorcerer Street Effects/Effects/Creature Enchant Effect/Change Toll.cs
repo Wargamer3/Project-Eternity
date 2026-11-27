@@ -45,13 +45,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            decimal Value = decimal.Parse(Params.ActiveParser.Evaluate(_TollModifier), CultureInfo.InvariantCulture);
+            decimal TollModifierValue = decimal.Parse(Params.ActiveParser.Evaluate(_TollModifier), CultureInfo.InvariantCulture);
 
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListTollModifier.Add(new ValueModifier(_SignOperator, Value));
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListTollModifier.Add(new ValueModifier(_SignOperator, TollModifierValue));
 
-            return "Toll " + _SignOperator + " " + Value.ToString(CultureInfo.InvariantCulture);
+            return "Toll " + _SignOperator + " " + TollModifierValue.ToString(CultureInfo.InvariantCulture);
         }
 
         protected override BaseEffect DoCopy()

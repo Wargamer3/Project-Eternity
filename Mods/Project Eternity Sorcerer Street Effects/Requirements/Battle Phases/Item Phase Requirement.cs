@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetItemPhaseRequirement(SorcererStreetBattleParams Params)
-            : base(BattleAttackRules.ItemModifierRequirement, Params)
+            : base(ActionPanelBattleItemModifierPhase.RequirementName, Params)
         {
         }
 

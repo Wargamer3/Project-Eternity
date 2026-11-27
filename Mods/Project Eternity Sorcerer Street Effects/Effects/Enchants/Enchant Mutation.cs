@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = LocalContext.SelfCreature.Creature;
             Target.MaxHP = Math.Min(100, Target.MaxHP + 20);

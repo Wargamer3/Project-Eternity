@@ -18,6 +18,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SummonCreatureEffect : SorcererStreetEffect
     {
+        public enum EmplacementTypes { OldMovementPosition, PlayerPosition, RandomVacant, ChoseVacant }
+        public enum SummonTypes { Clone, Specific }//Clone stats of user
+
 
         public static string Name = "Sorcerer Street Summon Creature";
 
@@ -39,10 +42,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (svc != null)
                 {
-                    List<string> Items = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures);
-                    if (Items != null)
+                    List<string> ListSelectedItem = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures);
+                    if (ListSelectedItem != null)
                     {
-                        value = Items[0].Substring(0, Items[0].Length - 4).Substring(39);
+                        value = ListSelectedItem[0].Substring(0, ListSelectedItem[0].Length - 4).Substring(39);
                     }
                 }
                 return value;
@@ -50,8 +53,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 #endif
 
-        public enum EmplacementTypes { OldMovementPosition, PlayerPosition, RandomVacant, ChoseVacant }
-        public enum SummonTypes { Clone, Specific }//Clone stats of user
 
         public SummonCreatureEffect()
             : base(Name, false)
@@ -112,7 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 foreach (TerrainSorcererStreet ActiveTerritory in ActiveLayer.ArrayTerrain)
                 {
                     if (ActiveTerritory != null && ActiveTerritory.DefendingCreature == null && ActiveTerritory.PlayerOwner == null
-                        && ActiveTerritory.TerrainTypeIndex < Params.Map.TerrainHolder.ListTerrainType.Count && SorcererStreetMap.IsCreatureLand(
+                        && ActiveTerritory.TerrainTypeIndex < Params.Map.TerrainHolder.ListTerrainType.Count && TerrainSorcererStreet.IsCreatureLand(
                         Params.Map.TerrainHolder.ListTerrainType[ActiveTerritory.TerrainTypeIndex]))
                     {
                         ListVacantTerritory.Add(ActiveTerritory);
@@ -168,13 +169,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteEffect()
+        protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellTargets = LocalContext.Selection;
+            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
             Player Owner;
-            if (SpellTargets != null)
+            if (TargetSpellContext != null)
             {
-                Owner = SpellTargets.Target;
+                Owner = TargetSpellContext.Target;
             }
             else
             {
@@ -184,7 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet TargetTerritory;
             if (_EmplacementType == EmplacementTypes.ChoseVacant)
             {
-                TargetTerritory = LocalContext.RequireSelection().Terrain;
+                TargetTerritory = LocalContext.SpellContext.Terrain;
             }
             else if (_EmplacementType == EmplacementTypes.RandomVacant)
             {
