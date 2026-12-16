@@ -15,48 +15,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.CastingCard = CastingCard;
         }
 
-        public static void ShowCastFailure(SorcererStreetMap Map, Player SpellUser, Card CastingCard, TerritoryAbilityCast TerritoryAbility, string Message)
+        public static void ShowCastFailure(SorcererStreetMap Map, Player SpellUser, Card CastingCard, SpellSource Source, string Message)
         {
-            if (Message == "The selected territory is no longer available.")
+            if (Source.CreatureTargetSelection != null)
             {
-                SorcererStreetAudio.PlaySpellMissed(Map);
+                Source.RestoreTargetCamera();
             }
-            Map.Camera3DOverride = null;
-            List<ActionPanel> ListPanel = Map.ListActionMenuChoice.GetActionPanels();
-            for (int P = ListPanel.Count - 1; P >= 0; P--)
+            else
             {
-                ActionPanel Panel = ListPanel[P];
-                if (TerritoryAbility != null && Panel is ActionPanelUseTerritoryAbility)
-                {
-                    if (SpellUser.IsPlayerControlled)
-                    {
-                        Panel.OnSelect();
-                    }
-                    else
-                    {
-                        Map.ListActionMenuChoice.Remove(Panel);
-                    }
-                    break;
-                }
-                if (TerritoryAbility == null && Panel is ActionPanelSpellCardSelectionPhase)
-                {
-                    if (!SpellUser.IsPlayerControlled)
-                    {
-                        ActionPanelCardSelectionPhase.AbandonCard(Map, CastingCard);
-                    }
-                    Panel.OnSelect();
-                    break;
-                }
-                if (P > 0)
-                {
-                    Map.ListActionMenuChoice.Remove(Panel);
-                }
+                Map.Camera3DOverride = null;
             }
+            Source.ReturnToSpellChoice(Map);
 
-            if (TerritoryAbility != null && Map.PendingTerritoryAbility == TerritoryAbility)
-            {
-                Map.CancelTerritoryAbility();
-            }
             if (SpellUser.IsPlayerControlled && !Map.IsOnlineClient && Map.OnlineServer == null)
             {
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellChoiceMessage(Map, SpellUser, CastingCard, Message));

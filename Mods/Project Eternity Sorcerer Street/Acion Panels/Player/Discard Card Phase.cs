@@ -53,9 +53,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void ChooseCardForAI()
         {
             List<TerrainSorcererStreet> ListVacantTerritory = new List<TerrainSorcererStreet>();
-            foreach (MapLayer Layer in Map.LayerManager.ListLayer)
+            foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
             {
-                foreach (TerrainSorcererStreet ActiveTerritory in Layer.ArrayTerrain)
+                foreach (TerrainSorcererStreet ActiveTerritory in ActiveLayer.ArrayTerrain)
                 {
                     if (ActiveTerritory is ElementalTerrain && ActiveTerritory.TerrainTypeIndex != 0 && ActiveTerritory.PlayerOwner == null)
                     {
@@ -96,7 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else if (HandCard.CardType == SpellCard.SpellCardType)
                 {
-                    CardValue = Math.Max(0, Forecast.GetSpellValue(HandCard, out _));
+                    CardValue = Math.Max(0, Forecast.GetSpellValueForAI(HandCard, out _));
                 }
                 ListCardValue.Add(CardValue);
             }
@@ -134,16 +134,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 int StrongestInvader = -1;
-                foreach (TerrainSorcererStreet Enemy in Map.ListSummonedCreature)
+                foreach (TerrainSorcererStreet EnemyTerritory in Map.ListSummonedCreature)
                 {
-                    if (ActiveTerritory.CanBeInvadedBy(Enemy.PlayerOwner))
+                    if (ActiveTerritory.CanBeInvadedBy(EnemyTerritory.PlayerOwner))
                     {
-                        CreatureCard Invader = Enemy.DefendingCreature;
+                        CreatureCard Invader = EnemyTerritory.DefendingCreature;
                         int Strength = Invader.CurrentHP + Invader.CurrentST;
                         if (Strength > StrongestInvader)
                         {
                             StrongestInvader = Strength;
-                            InvaderTerritory = Enemy;
+                            InvaderTerritory = EnemyTerritory;
                         }
                     }
                 }
@@ -165,14 +165,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             int InvaderIndex = Map.ListPlayer.IndexOf(InvaderTerritory.PlayerOwner);
-            BattleForecast Trial = new BattleForecast(Map, DefendedTerritory, InvaderIndex, InvaderTerritory.DefendingCreature);
+            AIBattleForecast Trial = new AIBattleForecast(Map, DefendedTerritory, InvaderIndex, InvaderTerritory.DefendingCreature);
             List<Card> ListNoItem = new List<Card> { null };
-            BattleForecast.ItemForecast WithoutItem = Trial.ChooseItem(ListNoItem, ListNoItem, false);
-            BattleForecast.ItemForecast WithItem = Trial.ChooseItem(ListNoItem, new List<Card> { Item }, false);
+            AIBattleForecast.ItemForecast WithoutItem = Trial.ChooseItem(ListNoItem, ListNoItem, false);
+            AIBattleForecast.ItemForecast WithItem = Trial.ChooseItem(ListNoItem, new List<Card> { Item }, false);
             int DefenseGain = WithItem.Score - WithoutItem.Score;
 
             int Price = ActivePlayer.GetFinalCardCost(Item, Map);
-            return Math.Max(0, Convert.ToInt64(DefendedLandValue) * DefenseGain / (3 * BattleForecast.ItemSampleCount) - Price);
+            return Math.Max(0, Convert.ToInt64(DefendedLandValue) * DefenseGain / (3 * AIBattleForecast.ItemSampleCount) - Price);
         }
 
         public override void OnCardSelected(Card CardSelected)

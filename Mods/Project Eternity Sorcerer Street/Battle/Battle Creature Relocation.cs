@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+using ProjectEternity.Core;
+
+namespace ProjectEternity.GameScreens.SorcererStreetScreen
+{
+    /// <summary>Takes the creatures an ability moved out of the battle off their land and puts them where the ability sent them: their owner's hand or a random vacant land.</summary>
+    public static class BattleCreatureRelocation
+    {
+        public static void RelocateDisplacedCreatures(SorcererStreetMap Map)
+        {
+            SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
+            RelocateDisplacedCreature(Map, Battle, Battle.InvaderCreature);
+            RelocateDisplacedCreature(Map, Battle, Battle.DefenderCreature);
+            Map.UpdateTotalMagic();
+        }
+
+        // A full hand destroys the creature instead. The battle tester has no board and calls this itself.
+        public static void ReturnDisplacedCreatureToHand(SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature, SorcererStreetBattleParams Params)
+        {
+            if (DisplacedCreature == null || !DisplacedCreature.DisplacedFromBattle || DisplacedCreature.DisplacementResolved
+                || DisplacedCreature.ExitDestination != SorcererStreetBattleContext.BattleExitDestinations.Hand)
+            {
+                return;
+            }
+
+            DisplacedCreature.DisplacementResolved = true;
+            if (DisplacedCreature.Owner.ListCardInHand.Count < 6)
+            {
+                CreatureCard ReturnedCreature = (CreatureCard)DisplacedCreature.Creature.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                ReturnedCreature.Enchant = null;
+                ReturnedCreature.ClearAbilities();
+                DisplacedCreature.Owner.ListCardInHand.Add(ReturnedCreature);
+                return;
+            }
+
+            DisplacedCreature.Creature.CurrentHP = 0;
+            if (Params.Map != null)
+            {
+                Params.Map.RecordCreatureDeath(DisplacedCreature.Creature);
+            }
+            else
+            {
+                Battle.TotalCreaturesDestroyed++;
+            }
+        }
+
+        private static void RelocateDisplacedCreature(SorcererStreetMap Map, SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature)
+        {
+            if (DisplacedCreature == null || !DisplacedCreature.DisplacedFromBattle || DisplacedCreature.DisplacementResolved)
+            {
+                return;
+            }
+
+            foreach (TerrainSorcererStreet OccupiedTerritory in Map.ListSummonedCreature)
+            {
+                if (OccupiedTerritory.DefendingCreature == DisplacedCreature.Creature)
+                {
+                    Map.RemoveSummonedCreature(OccupiedTerritory);
+                    break;
+                }
+            }
+
+            if (DisplacedCreature.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.Hand)
+            {
+                ReturnDisplacedCreatureToHand(Battle, DisplacedCreature, Map.SorcererStreetParams);
+                return;
+            }
+
+            DisplacedCreature.DisplacementResolved = true;
+            List<TerrainSorcererStreet> ListVacantTerritory = new List<TerrainSorcererStreet>();
+            foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet LayerTerritory in ActiveLayer.ArrayTerrain)
+                {
+                    if (LayerTerritory != null && LayerTerritory.DefendingCreature == null && TerrainSorcererStreet.IsCreatureLand(Map.TerrainHolder.ListTerrainType[LayerTerritory.TerrainTypeIndex]))
+                    {
+                        ListVacantTerritory.Add(LayerTerritory);
+                    }
+                }
+            }
+
+            if (ListVacantTerritory.Count == 0)
+            {
+                DisplacedCreature.Creature.CurrentHP = 0;
+                Map.RecordCreatureDeath(DisplacedCreature.Creature);
+                return;
+            }
+
+            TerrainSorcererStreet DestinationTerritory = ListVacantTerritory[RandomHelper.Next(ListVacantTerritory.Count)];
+            DisplacedCreature.Creature.Enchant = null;
+            DisplacedCreature.Creature.ClearAbilities();
+            Map.PlaceSpellCreature(DestinationTerritory, DisplacedCreature.Owner, DisplacedCreature.Creature);
+            if (DisplacedCreature == Battle.DefenderCreature)
+            {
+                Map.LandEffects.StartEffect(DestinationTerritory, LandEffectHelper.CreatureRelocationLandingAsset);
+                Map.CreatureActions.StartAction(DisplacedCreature.Creature, new CreatureAction(CreatureAction.Animations.FallFromSky));
+                SorcererStreetAudio.PlayCreatureLanding(Map);
+            }
+            else
+            {
+                CreaturePlacementAnimation.Start(Map, DestinationTerritory, DisplacedCreature.Creature);
+                ActionPanelTerrainChange.ChangeMorphLandElement(Map, DestinationTerritory, DisplacedCreature.Creature);
+            }
+        }
+    }
+}

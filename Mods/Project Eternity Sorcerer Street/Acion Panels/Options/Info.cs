@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private int CursorIndex;
+        private static readonly string[] ArrayMenuLabel = new string[] { "Hand Info", "Player Info", "Symbol Info", "Land Info", "Return" };
 
         public ActionPanelInfo(SorcererStreetMap Map)
             : base("Info", Map, false)
@@ -97,11 +98,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuBoxX += 66;
             MenuBoxY += 6;
 
-            g.DrawString(Map.fntMenuText, "Hand Info", new Vector2(MenuBoxX, MenuBoxY + LineHeight), CursorIndex == 0 ? Color.Orange : SorcererStreetMap.TextColor);
-            g.DrawString(Map.fntMenuText, "Player Info", new Vector2(MenuBoxX, MenuBoxY + LineHeight * 2), CursorIndex == 1 ? Color.Orange : SorcererStreetMap.TextColor);
-            g.DrawString(Map.fntMenuText, "Symbol Info", new Vector2(MenuBoxX, MenuBoxY + LineHeight * 3), CursorIndex == 2 ? Color.Orange : SorcererStreetMap.TextColor);
-            g.DrawString(Map.fntMenuText, "Land Info", new Vector2(MenuBoxX, MenuBoxY + LineHeight * 4), CursorIndex == 3 ? Color.Orange : SorcererStreetMap.TextColor);
-            g.DrawString(Map.fntMenuText, "Return", new Vector2(MenuBoxX, MenuBoxY + LineHeight * 5), CursorIndex == 4 ? Color.Orange : SorcererStreetMap.TextColor);
+            for (int M = 0; M < ArrayMenuLabel.Length; M++)
+            {
+                Color MenuTextColor = SorcererStreetMap.TextColor;
+                if (CursorIndex == M)
+                {
+                    MenuTextColor = Color.Orange;
+                }
+
+                g.DrawString(Map.fntMenuText, ArrayMenuLabel[M], new Vector2(MenuBoxX, MenuBoxY + LineHeight * (M + 1)), MenuTextColor);
+            }
 
             int InformationBoxX = 650;
             int InformationBoxY = 110;
@@ -163,20 +169,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Y += LineHeight + 10;
             g.DrawLine(GameScreen.sprPixel, new Vector2(X, Y), new Vector2(X + Width - 146, Y), Color.White, 2);
             Y += 8;
-            foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+            foreach (Card HandCard in ActivePlayer.ListCardInHand)
             {
                 int Offset = 0;
-                foreach (Texture2D ActiveIcon in ActiveCard.GetIcons(Map.Symbols))
+                foreach (Texture2D ActiveIcon in HandCard.GetIcons(Map.Symbols))
                 {
                     g.Draw(ActiveIcon, new Rectangle(X + Offset, Y + 6, IconHeight, IconHeight), Color.White);
                     Offset += 50;
                 }
 
-                g.DrawString(Map.fntMenuText, ActiveCard.Name, new Vector2(X + Offset, Y), SorcererStreetMap.TextColor);
+                g.DrawString(Map.fntMenuText, HandCard.Name, new Vector2(X + Offset, Y), SorcererStreetMap.TextColor);
 
                 g.Draw(Map.Symbols.sprMenuG, new Rectangle(X + 534, Y + 6, IconWidth, IconHeight), Color.White);
 
-                g.DrawStringRightAligned(Map.fntMenuText, ActivePlayer.GetFinalCardCost(ActiveCard, Map).ToString(), new Vector2(X + 654, Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, ActivePlayer.GetFinalCardCost(HandCard, Map).ToString(), new Vector2(X + 654, Y), SorcererStreetMap.TextColor);
                 Y += LineHeight;
             }
         }

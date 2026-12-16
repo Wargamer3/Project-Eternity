@@ -10,11 +10,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ActionPanelSymbolShop : ActionPanelSorcererStreet
     {
+        private enum ShopSteps { Trade, Area, Element, Quantity }
+
         private const int MaximumPurchase = 50;
-        private const int MaximumHolding = 999;
 
         private int PlayerIndex;
         private int MovementRemaining;
+        private bool IsDeficiencySale;//Sells symbols to raise magic during a magic deficiency, then goes back to the deficiency menu.
         private Player Owner;
         private ShopSteps Step;
         private bool Selling;
@@ -29,7 +31,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int AIQuantity;
         private double AITimer;
 
-        private enum ShopSteps { Trade, Area, Element, Quantity }
 
         public ActionPanelSymbolShop(SorcererStreetMap Map)
             : base("Symbol Shop", Map, false)
@@ -43,6 +44,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.MovementRemaining = MovementRemaining;
             Owner = Map.ListPlayer[PlayerIndex];
             AreaIndex = Math.Max(0, Map.ListArea.IndexOf(Map.GetTerrainArea(Map.GetTerrain(Owner.GamePiece.Position))));
+        }
+
+        /// <summary>The magic deficiency menu sells through the shop's sale, at the market price.</summary>
+        public ActionPanelSymbolShop(SorcererStreetMap Map, int ActivePlayerIndex)
+            : this(Map, ActivePlayerIndex, 0)
+        {
+            OpenDeficiencySale();
         }
 
         public override void OnSelect()
@@ -171,7 +179,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case ShopSteps.Area:
-                    Step = ShopSteps.Trade;
+                    if (IsDeficiencySale)
+                    {
+                        Leave();
+                    }
+                    else
+                    {
+                        Step = ShopSteps.Trade;
+                    }
                     break;
 
                 default:
@@ -190,7 +205,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return Convert.ToInt32(Math.Min(Holding, SellLimit));
             }
 
-            int Capacity = Math.Min(MaximumHolding - Holding, int.MaxValue - Owner.DicOwnedSymbols[Element]);
+            int Capacity = Math.Min(SymbolMarket.MaximumHolding - Holding, int.MaxValue - Owner.DicOwnedSymbols[Element]);
             return Math.Max(0, Math.Min(MaximumPurchase, Math.Min(Capacity, Owner.Gold / Price)));
         }
 
@@ -343,7 +358,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ConfirmChoice();
         }
 
-        internal static long GetBestPurchaseForAI(SorcererStreetMap Map, Player Owner, int Gold, out Area BestArea, out ElementalAffinity BestElement, out int BestCount)
+        public static long GetBestPurchaseForAI(SorcererStreetMap Map, Player Owner, int Gold, out Area BestArea, out ElementalAffinity BestElement, out int BestCount)
         {
             PlayerCharacterAIParameters Preferences = Owner.Inventory.Character.Character.PlayerCharacterAIParameter;
             int GoldReserve = Preferences.GetGoldReserve();
@@ -360,14 +375,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BestCount = 0;
             long BestGain = 0;
             int BestPrice = 0;
-            foreach (Area Area in Map.ListArea)
+            foreach (Area MarketArea in Map.ListArea)
             {
-                SymbolMarket Market = Map.SymbolEconomy.GetMarket(Area);
+                SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
                 foreach (ElementalAffinity Element in SymbolMarket.Elements)
                 {
                     int Price = Market.GetPrice(Element);
-                    int Holding = Owner.GetOwnedSymbols(Area, Element);
-                    int Capacity = Math.Min(MaximumHolding - Holding, int.MaxValue - Owner.DicOwnedSymbols[Element]);
+                    int Holding = Owner.GetOwnedSymbols(MarketArea, Element);
+                    int Capacity = Math.Min(SymbolMarket.MaximumHolding - Holding, int.MaxValue - Owner.DicOwnedSymbols[Element]);
                     int Count = Math.Max(0, Math.Min(DesiredCount, Math.Min(Capacity, (Gold - GoldReserve) / Price)));
                     if (Count == 0)
                     {
@@ -378,7 +393,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     int LargestPriceIncrease = 0;
                     int GoldForUpgrade = Gold - GoldReserve - Count * Price;
                     string ElementName = Element.ToString();
-                    foreach (TerrainSorcererStreet Territory in Area.ListTerrainInArea)
+                    foreach (TerrainSorcererStreet Territory in MarketArea.ListTerrainInArea)
                     {
                         if (Territory.PlayerOwner != Owner || Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex] != ElementName)
                         {
@@ -399,12 +414,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         continue;
                     }
 
-                    long LapBonusGain = Map.SymbolEconomy.GetLapBonus(Owner, Area, Element, Holding + Count) - Map.SymbolEconomy.GetLapBonus(Owner, Area, Element, Holding);
+                    long LapBonusGain = Map.SymbolEconomy.GetLapBonus(Owner, MarketArea, Element, Holding + Count) - Map.SymbolEconomy.GetLapBonus(Owner, MarketArea, Element, Holding);
                     long Gain = Convert.ToInt64(LargestPriceIncrease) * Count + LapBonusGain;
                     int PurchasePrice = Count * Price;
                     if (Gain > BestGain || (Gain > 0 && Gain == BestGain && PurchasePrice < BestPrice))
                     {
-                        BestArea = Area;
+                        BestArea = MarketArea;
                         BestElement = Element;
                         BestCount = Count;
                         BestGain = Gain;
@@ -423,24 +438,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long BestGoldRaised = 0;
             long BestBonusLost = long.MaxValue;
             long Shortfall = Convert.ToInt64(GoldReserve) - Owner.Gold;
-            foreach (Area Area in Map.ListArea)
+            foreach (Area MarketArea in Map.ListArea)
             {
-                SymbolMarket Market = Map.SymbolEconomy.GetMarket(Area);
+                SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
                 foreach (ElementalAffinity Element in SymbolMarket.Elements)
                 {
                     int Price = Market.GetPrice(Element);
-                    int Count = Convert.ToInt32(Math.Min(GetTradeLimit(Area, Element, true), (Shortfall + Price - 1) / Price));
+                    int Count = Convert.ToInt32(Math.Min(GetTradeLimit(MarketArea, Element, true), (Shortfall + Price - 1) / Price));
                     if (Count == 0)
                     {
                         continue;
                     }
 
                     long GoldRaised = Math.Min(Shortfall, Convert.ToInt64(Count) * Price);
-                    int Holding = Owner.GetOwnedSymbols(Area, Element);
-                    long BonusLost = Map.SymbolEconomy.GetLapBonus(Owner, Area, Element, Holding) - Map.SymbolEconomy.GetLapBonus(Owner, Area, Element, Holding - Count);
+                    int Holding = Owner.GetOwnedSymbols(MarketArea, Element);
+                    long BonusLost = Map.SymbolEconomy.GetLapBonus(Owner, MarketArea, Element, Holding) - Map.SymbolEconomy.GetLapBonus(Owner, MarketArea, Element, Holding - Count);
                     if (GoldRaised > BestGoldRaised || (GoldRaised == BestGoldRaised && BonusLost < BestBonusLost))
                     {
-                        BestArea = Area;
+                        BestArea = MarketArea;
                         BestElement = Element;
                         BestCount = Count;
                         BestGoldRaised = GoldRaised;
@@ -450,9 +465,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private void OpenDeficiencySale()
+        {
+            IsDeficiencySale = true;
+            Selling = true;
+            Step = ShopSteps.Area;
+        }
+
         private void Leave()
         {
             RemoveFromPanelList(this);
+            if (IsDeficiencySale)
+            {
+                return;
+            }
+
             if (MovementRemaining <= 0)
             {
                 bool AllTerritory = Owner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands;
@@ -469,7 +496,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuHelper.DrawBorderlessBox(Batch, new Vector2(BoxX, BoxY), BoxWidth, LineHeight * 8);
             int TextX = BoxX + 18;
             int TextY = BoxY + 8;
-            Batch.DrawString(Map.fntMenuText, "Temple   Gold " + Owner.Gold + "G", new Vector2(TextX, TextY), Color.White);
+            string ShopTitle = "Temple";
+            if (IsDeficiencySale)
+            {
+                ShopTitle = "Insufficient magic";
+            }
+            Batch.DrawString(Map.fntMenuText, ShopTitle + "   Gold " + Owner.Gold + "G", new Vector2(TextX, TextY), Color.White);
             TextY += LineHeight;
 
             if (Step == ShopSteps.Trade)
@@ -533,6 +565,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MovementRemaining = Reader.ReadInt32();
             AreaIndex = Reader.ReadInt32();
             Owner = Map.ListPlayer[PlayerIndex];
+            if (Reader.ReadBoolean())
+            {
+                OpenDeficiencySale();
+            }
         }
 
         public override void DoWrite(ByteWriter Writer)
@@ -540,6 +576,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Writer.AppendInt32(PlayerIndex);
             Writer.AppendInt32(MovementRemaining);
             Writer.AppendInt32(AreaIndex);
+            Writer.AppendBoolean(IsDeficiencySale);
         }
 
         protected override ActionPanel Copy()

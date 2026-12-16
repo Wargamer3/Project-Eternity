@@ -5,6 +5,7 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
+    /// <summary>Picks a territory to give up during a magic deficiency, then goes back to the deficiency menu once one is given up.</summary>
     public class ActionPanelSellTerritory : ActionPanelViewMap
     {
         private const string PanelName = "SellTerritory";
@@ -12,6 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private TerrainSorcererStreet AIPick;
+        private TerrainSorcererStreet TerritoryToGiveUp;//Territory shown in the confirmation, null while none is.
         private double AITimer;
 
         public ActionPanelSellTerritory(SorcererStreetMap Map)
@@ -27,15 +29,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.ListHighlightedTerrain.AddRange(ActivePlayer.ListSummonedCreature);
         }
 
-        public override void OnSelect()
-        {
-            base.OnSelect();
-            AddToPanelListAndSelect(new ActionPanelBankruptPopup(Map, ActivePlayerIndex));
-        }
-
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!ActivePlayer.IsPlayerControlled && ActivePlayer.Gold < 0 && ActivePlayer.ListSummonedCreature.Count > 0)
+            if (TerritoryToGiveUp != null)
+            {
+                if (!ActivePlayer.ListSummonedCreature.Contains(TerritoryToGiveUp))
+                {
+                    CancelPanel();
+                    return;
+                }
+
+                TerritoryToGiveUp = null;
+            }
+
+            if (!ActivePlayer.IsPlayerControlled)
             {
                 if (AIPick == null)
                 {
@@ -60,7 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (AITimer >= 0.5)
                 {
                     SorcererStreetAudio.PlayMenuConfirm(Map);
-                    AddToPanelListAndSelect(new ActionPanelSellTerritoryConfirm(Map, ActivePlayerIndex, ActiveTerrain));
+                    OpenConfirmation();
                 }
 
                 return;
@@ -71,18 +78,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActiveInputManager.InputConfirmPressed() && ActiveTerrain != null && ActivePlayer.ListSummonedCreature.Contains(ActiveTerrain))
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
-                AddToPanelListAndSelect(new ActionPanelSellTerritoryConfirm(Map, ActivePlayerIndex, ActiveTerrain));
+                OpenConfirmation();
             }
-            else if (ActivePlayer.Gold >= 0)
+            else if (ActiveInputManager.InputCancelPressed())
             {
-                AddToPanelListAndSelect(new ActionPanelPlayerDefault(Map));
-                Map.ListHighlightedTerrain.Clear();
+                SorcererStreetAudio.PlayMenuCancel(Map);
+                CancelPanel();
             }
-            else if (ActivePlayer.ListSummonedCreature.Count <= 0)
-            {
-                AddToPanelListAndSelect(new ActionPanelBankruptPhase(Map, ActivePlayerIndex));
-                Map.ListHighlightedTerrain.Clear();
-            }
+        }
+
+        private void OpenConfirmation()
+        {
+            TerritoryToGiveUp = ActiveTerrain;
+            AddToPanelListAndSelect(new ActionPanelSellTerritoryConfirm(Map, ActivePlayerIndex, ActiveTerrain));
+        }
+
+        protected override void OnCancelPanel()
+        {
+            base.OnCancelPanel();
+            Map.ListHighlightedTerrain.Clear();
         }
 
         protected override ActionPanel Copy()

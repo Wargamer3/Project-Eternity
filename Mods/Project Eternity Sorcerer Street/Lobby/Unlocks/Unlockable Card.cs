@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             get
             {
                 UnlockableCard ShopCard;
-                if (SorcererStreetPlayerUnlockInventory.CardLoader.Database.TryGetValue(Path, out ShopCard) && ShopCard != this)
+                if (SorcererStreetPlayerUnlockInventory.CardLoader.DicUnlockableCard.TryGetValue(Path, out ShopCard) && ShopCard != this)
                 {
                     return ShopCard.CardToBuy;
                 }
@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 UnlockableCard ShopCard;
-                if (SorcererStreetPlayerUnlockInventory.CardLoader.Database.TryGetValue(Path, out ShopCard) && ShopCard != this)
+                if (SorcererStreetPlayerUnlockInventory.CardLoader.DicUnlockableCard.TryGetValue(Path, out ShopCard) && ShopCard != this)
                 {
                     ShopCard.CardToBuy = value;
                 }
@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IsInShop = false;
         }
 
-        public UnlockableCard(string Path, Dictionary<string, string> ActiveHeaderValues)
+        public UnlockableCard(string Path, Dictionary<string, string> DicHeaderValue)
             : base(UnitType)
         {
             ListUnlockedSkin = new List<UnlockableCardSkin>();
@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListUnlockedAlt = new List<UnlockableCardAlt>();
             ListLockedAlt = new List<UnlockableCardAlt>();
             this.Path = Path;
-            Load(ActiveHeaderValues);
+            Load(DicHeaderValue);
         }
 
         public UnlockableCard(string Path, byte UnlockQuantity, bool IsInShop)

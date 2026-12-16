@@ -19,12 +19,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private readonly SorcererStreetMap Owner;
         private readonly List<PlayerGains> ListPlayerGains;
+        private readonly string VictoryTitle;
         public class PlayerGains
         {
             public int EXP;
             public uint Money;
             public List<UnitPart> ListEquipment;
             public List<object> ListConsumable;
+            public List<Card> ListCard;
+            public List<Card> ListNewCard;
 
             public PlayerGains()
             {
@@ -32,13 +35,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Money = 0;
                 ListEquipment = new List<UnitPart>();
                 ListConsumable = new List<object>();
+                ListCard = new List<Card>();
+                ListNewCard = new List<Card>();
             }
         }
 
-        public LobbyVictoryScreen(SorcererStreetMap Owner, List<PlayerGains> ListPlayerGains)
+        public LobbyVictoryScreen(SorcererStreetMap Owner, List<PlayerGains> ListPlayerGains, string WinnerName = "")
         {
             this.Owner = Owner;
             this.ListPlayerGains = ListPlayerGains;
+            VictoryTitle = "VICTORY";
+            if (!string.IsNullOrEmpty(WinnerName))
+            {
+                VictoryTitle = WinnerName + " wins!";
+            }
 
             TimeToLiveInSeconds = 5;
         }
@@ -87,7 +97,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float DrawX = StartX;
             float DrawY = StartY;
             int LineHeight = 25;
-            g.DrawStringCentered(fntArial26, "VICTORY", new Vector2(Constants.Width / 2, VictoryY), Color.White);
+            g.DrawStringCentered(fntArial26, VictoryTitle, new Vector2(Constants.Width / 2, VictoryY), Color.White);
             DrawBox(g, new Vector2(DrawX, DrawY), ScreenWidth, ScreenHeight, Color.White);
             DrawX += 100;
             DrawBox(g, new Vector2(DrawX, DrawY), 100, 30, Color.Black);
@@ -106,9 +116,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DrawBox(g, new Vector2(DrawX, DrawY + 30), 100, ScreenHeight - 30, Color.White);
             g.DrawStringCentered(fntArial12, "EXP", new Vector2(DrawX + 50, DrawY + 15), Color.White);
             DrawX += 100;
-            DrawBox(g, new Vector2(DrawX, DrawY), (int)StartX + ScreenWidth - (int)DrawX, 30, Color.Black);
-            DrawBox(g, new Vector2(DrawX, DrawY + 30), (int)StartX + ScreenWidth - (int)DrawX, ScreenHeight - 30, Color.Blue);
+            DrawBox(g, new Vector2(DrawX, DrawY), 100, 30, Color.Black);
+            DrawBox(g, new Vector2(DrawX, DrawY + 30), 100, ScreenHeight - 30, Color.Blue);
             g.DrawStringCentered(fntArial12, "Money", new Vector2(DrawX + 50, DrawY + 15), Color.White);
+            DrawX += 100;
+            DrawBox(g, new Vector2(DrawX, DrawY), (int)StartX + ScreenWidth - (int)DrawX, 30, Color.Black);
+            DrawBox(g, new Vector2(DrawX, DrawY + 30), (int)StartX + ScreenWidth - (int)DrawX, ScreenHeight - 30, Color.White);
+            g.DrawStringCentered(fntArial12, "Cards", new Vector2(DrawX + 50, DrawY + 15), Color.White);
             DrawX = (Constants.Width - ScreenWidth) / 2;
             DrawY += 30;
             for (int P = 0; P < Owner.ListAllPlayer.Count; P++)
@@ -124,6 +138,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawStringCentered(fntArial12, ActivePlayer.Name, new Vector2(DrawX + 300, DrawY + 15), Color.White);
                 g.DrawStringCentered(fntArial12, ListPlayerGains[P].EXP.ToString(), new Vector2(DrawX + 550, DrawY + 15), Color.White);
                 g.DrawStringCentered(fntArial12, ListPlayerGains[P].Money.ToString(), new Vector2(DrawX + 650, DrawY + 15), Color.White);
+                g.DrawStringCentered(fntArial12, GetCardText(ListPlayerGains[P]), new Vector2(DrawX + 750, DrawY + 15), Color.White);
                 foreach (OnlinePlayerBase ActiveLocalPlayer in PlayerManager.ListLocalPlayer)
                 {
                     if (ActiveLocalPlayer.Records == ActivePlayer.Records)
@@ -134,6 +149,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 DrawY += LineHeight;
             }
+        }
+
+        private static string GetCardText(PlayerGains ActivePlayerGains)
+        {
+            if (ActivePlayerGains.ListNewCard.Count == 0)
+            {
+                return ActivePlayerGains.ListCard.Count.ToString();
+            }
+
+            return ActivePlayerGains.ListCard.Count + " (" + ActivePlayerGains.ListNewCard.Count + " new)";
         }
     }
 }

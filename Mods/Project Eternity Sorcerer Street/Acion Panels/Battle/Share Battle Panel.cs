@@ -129,7 +129,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            Map.GlobalSorcererStreetBattleContext.Background = new Rendering.BattleScene(GameScreen.GraphicsDevice, Map.Content, Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
+            Map.GlobalSorcererStreetBattleContext.Background = new Rendering.BattleBackground(GameScreen.GraphicsDevice, Map.Content, Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
         }
 
         public static void DrawBattleBackground(CustomSpriteBatch g, SorcererStreetBattleContext Context)
@@ -147,6 +147,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static bool HasFinishedUpdatingBars(GameTime gameTime, SorcererStreetBattleContext Battle)
         {
+            // The bars wait for the current ability's intro.
+            if (Battle.AbilitySequence.HoldsBars)
+            {
+                return true;
+            }
+
             if (Battle.InvaderHPBar > Battle.InvaderCreature.FinalHP)
             {
                 --Battle.InvaderHPBar;
@@ -194,14 +200,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void UpdateCards(GameTime gameTime, SorcererStreetBattleContext Battle)
         {
-            if (Battle.SelfCreature.Animation != null)
+            if (Battle.InvaderCreature.Animation != null)
             {
-                Battle.SelfCreature.Animation.Update(gameTime);
+                Battle.InvaderCreature.Animation.Update(gameTime);
             }
 
-            if (Battle.OpponentCreature.Animation != null)
+            if (Battle.DefenderCreature.Animation != null)
             {
-                Battle.OpponentCreature.Animation.Update(gameTime);
+                Battle.DefenderCreature.Animation.Update(gameTime);
+            }
+
+            if (Battle.InvaderCreature.EffectAnimation != null)
+            {
+                Battle.InvaderCreature.EffectAnimation.Update(gameTime);
+            }
+
+            if (Battle.DefenderCreature.EffectAnimation != null)
+            {
+                Battle.DefenderCreature.EffectAnimation.Update(gameTime);
             }
         }
 
@@ -222,7 +238,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            TerrainSorcererStreet ActiveTerrain = Map.ReadTerritory(BR);
             int InvaderHP = BR.ReadInt32(), InvaderST = BR.ReadInt32();
             int DefenderHP = BR.ReadInt32(), DefenderST = BR.ReadInt32();
             if (Map.GlobalSorcererStreetBattleContext.InvaderCreature == null)
@@ -237,12 +253,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DefenderCreature.PlayerIndex = Map.ListPlayer.IndexOf(ActiveTerrain.PlayerOwner);
                 InvaderCreature.OwnerTeam = Map.DicTeam[InvaderCreature.Owner.TeamIndex];
                 DefenderCreature.OwnerTeam = Map.DicTeam[ActiveTerrain.PlayerOwner.TeamIndex];
-                Map.GlobalSorcererStreetBattleContext.ActiveTerrain = ActiveTerrain;
+                Map.GlobalSorcererStreetBattleContext.SetBattleTerritory(ActiveTerrain);
                 Map.GlobalSorcererStreetBattleContext.ListSummonedCreature = Map.ListSummonedCreature;
                 Map.GlobalSorcererStreetBattleContext.DicCreatureCountByElementType = Map.DicCreatureCountByElementType;
                 Map.GlobalSorcererStreetBattleContext.CurrentTurn = Map.GameTurn;
                 Map.GlobalSorcererStreetBattleContext.TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
-                Map.GlobalSorcererStreetBattleContext.ListBoostCreature = BattlePreparationSequence.GetBoostCreatures(Map.ListSummonedCreature);
+                Map.GlobalSorcererStreetBattleContext.ListBoostCreatureTerritory = ActionPanelBattleBoostPhase.GetBoostCreatures(Map.ListSummonedCreature);
                 if (!Map.IsServer && Map.Content != null && GameScreen.GraphicsDevice != null)
                 {
                     InvaderCreature.Animation = new SimpleAnimation("Invader", "Invader", InvaderCreature.Creature.sprCard);
@@ -286,11 +302,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 string InvaderItemCardPath = BR.ReadString();
                 if (Context.InvaderCreature.Item == null && !Context.BattleItemsCommitted)
                 {
-                    foreach (Card ActiveCard in Map.GlobalSorcererStreetBattleContext.SelfCreature.Owner.ListCardInHand)
+                    foreach (Card InvaderHandCard in Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.ListCardInHand)
                     {
-                        if (ActiveCard.CardType == InvaderItemCardType && ActiveCard.Path == InvaderItemCardPath)
+                        if (InvaderHandCard.CardType == InvaderItemCardType && InvaderHandCard.Path == InvaderItemCardPath)
                         {
-                            Map.GlobalSorcererStreetBattleContext.SelfCreature.Item = ActiveCard;
+                            Map.GlobalSorcererStreetBattleContext.InvaderCreature.Item = InvaderHandCard;
                             break;
                         }
                     }
@@ -308,11 +324,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 string DefenderItemCardPath = BR.ReadString();
                 if (Context.DefenderCreature.Item == null && !Context.BattleItemsCommitted)
                 {
-                    foreach (Card ActiveCard in Map.GlobalSorcererStreetBattleContext.OpponentCreature.Owner.ListCardInHand)
+                    foreach (Card DefenderHandCard in Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.ListCardInHand)
                     {
-                        if (ActiveCard.CardType == DefenderItemCardType && ActiveCard.Path == DefenderItemCardPath)
+                        if (DefenderHandCard.CardType == DefenderItemCardType && DefenderHandCard.Path == DefenderItemCardPath)
                         {
-                            Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item = ActiveCard;
+                            Map.GlobalSorcererStreetBattleContext.DefenderCreature.Item = DefenderHandCard;
                             break;
                         }
                     }
@@ -327,9 +343,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendInt32(Invader.PlayerIndex);
             BW.AppendString(Invader.Creature.CardType);
             BW.AppendString(Invader.Creature.Path);
-            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.WorldPosition.X);
-            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.WorldPosition.Y);
-            BW.AppendFloat(Map.GlobalSorcererStreetBattleContext.ActiveTerrain.LayerIndex);
+            Map.WriteTerritory(BW, Map.GlobalSorcererStreetBattleContext.BattleTerritory);
             BW.AppendInt32(Invader.Creature.CurrentHP);
             BW.AppendInt32(Invader.Creature.CurrentST);
             BW.AppendInt32(Defender.Creature.CurrentHP);
@@ -359,14 +373,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             g.GraphicsDevice.Clear(Color.Black);
-            if (Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation != null)
+            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation != null)
             {
-                Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation.BeginDraw(g);
+                Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.BeginDraw(g);
             }
 
-            if (Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation != null)
+            if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation != null)
             {
-                Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation.BeginDraw(g);
+                Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.BeginDraw(g);
+            }
+
+            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.EffectAnimation != null)
+            {
+                Map.GlobalSorcererStreetBattleContext.InvaderCreature.EffectAnimation.BeginDraw(g);
+            }
+
+            if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.EffectAnimation != null)
+            {
+                Map.GlobalSorcererStreetBattleContext.DefenderCreature.EffectAnimation.BeginDraw(g);
             }
 
             Map.GlobalSorcererStreetBattleContext.AbilityPlayback.BeginDrawAnimation(g);
@@ -378,10 +402,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
             DrawBattleBackground(g, Map.GlobalSorcererStreetBattleContext);
             SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
-            if (Context.SelfCreature.Animation != null && Context.OpponentCreature.Animation != null)
+            if (Context.InvaderCreature.Animation != null && Context.DefenderCreature.Animation != null)
             {
-                bool DefenderAnimated = Context.DefenderCreature.Animation != null && Context.DefenderCreature.Animation.IsAnimated;
-                bool InvaderAnimated = Context.InvaderCreature.Animation != null && Context.InvaderCreature.Animation.IsAnimated;
+                bool DefenderAnimated = Context.DefenderCreature.EffectAnimation != null || (Context.DefenderCreature.Animation != null && Context.DefenderCreature.Animation.IsAnimated);
+                bool InvaderAnimated = Context.InvaderCreature.EffectAnimation != null || (Context.InvaderCreature.Animation != null && Context.InvaderCreature.Animation.IsAnimated);
                 // The swing is a full-screen picture. Drawing it after the left card hides that card, so the only one left is the one on the right.
                 if (DefenderAnimated && !InvaderAnimated)
                 {
@@ -397,7 +421,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Context.AbilityPlayback.DrawAnimation(g);
             RedrawCardCoveredByAbility(g, Context);
-            Context.AbilityPlayback.Draw(g, Map.fntMenuText);
+            Context.AbilityActivationDisplay.Draw(g, Map.fntMenuText);
         }
 
         private static void RedrawCardCoveredByAbility(CustomSpriteBatch g, SorcererStreetBattleContext Context)
@@ -435,6 +459,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!Battle.InvaderCreature.HideBattleCard && Battle.InvaderCreature.Animation != null)
             {
                 Battle.InvaderCreature.Animation.Draw(g);
+                if (Battle.InvaderCreature.EffectAnimation != null)
+                {
+                    Battle.InvaderCreature.EffectAnimation.Draw(g);
+                }
             }
 
             //Item Card
@@ -468,6 +496,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!Battle.DefenderCreature.HideBattleCard && Battle.DefenderCreature.Animation != null)
             {
                 Battle.DefenderCreature.Animation.Draw(g);
+                if (Battle.DefenderCreature.EffectAnimation != null)
+                {
+                    Battle.DefenderCreature.EffectAnimation.Draw(g);
+                }
             }
 
             //Item Card

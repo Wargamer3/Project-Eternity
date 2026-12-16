@@ -1,5 +1,3 @@
-using System.Linq;
-
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class CastleTerrain : TerrainSorcererStreet
@@ -14,28 +12,71 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
-            Player Player = Map.ListPlayer[ActivePlayerIndex];
-            if (Map.ListCheckpoint.All(Checkpoint => Player.ListPassedCheckpoint.Contains(Checkpoint)))
+            if (!Map.Alive)
+            {
+                return;
+            }
+
+            Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            bool AllCheckpointsPassed = true;
+            foreach (SorcererStreetMap.Checkpoints RequiredCheckpoint in Map.ListCheckpoint)
+            {
+                if (!ActivePlayer.ListPassedCheckpoint.Contains(RequiredCheckpoint))
+                {
+                    AllCheckpointsPassed = false;
+                    break;
+                }
+            }
+            if (AllCheckpointsPassed)
             {
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCastlePhase(Map, ActivePlayerIndex, MovementRemaining));
             }
             else
             {
                 Map.UpdateTotalMagic();
-                bool GoalReached = Map.DicTeam[Player.TeamIndex].TotalMagic > Map.MagicGoal;
-                SorcererStreetAudio.PlayCastlePass(Map, false, GoalReached);
-                if (GoalReached)
-                {
-                    Map.RemoveScreen(Map);
-                }
-                else if (MovementRemaining <= 0)
+                if (!CompleteCastleArrival(Map, ActivePlayer, false) && MovementRemaining <= 0)
                 {
                     Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
                 }
             }
 
-            EnchantHelper.UpdateLifetime(Player, CastleReachedLifetimeType);
-            EnchantHelper.ReapplyPlayerEnchant(Map, Player);
+            EnchantHelper.UpdateLifetime(ActivePlayer, CastleReachedLifetimeType);
+            EnchantHelper.ReapplyPlayerEnchant(Map, ActivePlayer);
+        }
+
+        public static bool CompleteCastleArrival(SorcererStreetMap Map, Player Visitor, bool CompletedLap)
+        {
+            if (!Map.Alive)
+            {
+                return true;
+            }
+
+            bool GoalReached = Map.DicTeam[Visitor.TeamIndex].TotalMagic >= Map.MagicGoal;
+            if (GoalReached)
+            {
+                SorcererStreetAudio.PlayCastlePass(Map, CompletedLap, true);
+                FinishMatch(Map, Visitor);
+            }
+            else if (!CompletedLap)
+            {
+                SorcererStreetAudio.PlayCastlePass(Map, false, false);
+            }
+
+            return GoalReached;
+        }
+
+        private static void FinishMatch(SorcererStreetMap Map, Player Winner)
+        {
+            switch (Map.GameRule.Name)
+            {
+                case CampaignGameInfo.ModeName:
+                    CampaignGameRule.FinishMatch(Map, Winner);
+                    break;
+
+                default:
+                    MatchResults.GiveGainsAndShowResults(Map, Winner);
+                    break;
+            }
         }
 
         public static TerrainSorcererStreet FindCastle(SorcererStreetMap Map)

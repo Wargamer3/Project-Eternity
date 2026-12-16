@@ -15,6 +15,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class EditBookCardListFilterScreen : GameScreen
     {
+        public enum Filters { All, Creatures, Neutral, Fire, Water, Earth, Air, Dual, Item, Spell, EnchantPlayer, EnchantCreature, }
+
 
         #region Ressources
 
@@ -58,7 +60,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Dictionary<string, BaseEffect> DicEffect;
         public Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget;
         public Dictionary<string, ManualSkillTarget> DicManualSkillTarget;
-        public enum Filters { All, Creatures, Neutral, Fire, Water, Earth, Air, Dual, Item, Spell, EnchantPlayer, EnchantCreature, }
 
         public EditBookCardListFilterScreen(Player ActivePlayer, CardBook ActiveBook, Filters Filter)
         {

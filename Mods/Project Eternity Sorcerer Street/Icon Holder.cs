@@ -53,6 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprPlayerDrought;
         public Texture2D sprPlayerFairyLight;
         public Texture2D sprPlayerFear;
+        public Texture2D sprPlayerHighPriceIncrease;
         public Texture2D sprPlayerHoldCurse;
         public Texture2D sprPlayerInnocence;
         public Texture2D sprPlayerImprisonment;
@@ -125,10 +126,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Icons.sprPlayerDreamTerrain = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Dream Terrain");
             Icons.sprPlayerDrought = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Drought");
             Icons.sprPlayerFairyLight = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Fairy Light");
-            Icons.sprPlayerFear = null;
+            Icons.sprPlayerFear = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Fear");
+            Icons.sprPlayerHighPriceIncrease = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player High Price Increase");
             Icons.sprPlayerHoldCurse = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Hold Curse");
             Icons.sprPlayerInnocence = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Innocence");
-            Icons.sprPlayerImprisonment = null;
+            Icons.sprPlayerImprisonment = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Imprisonment");
             Icons.sprPlayerTerritory = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Territory");
             Icons.sprPlayerMesozoicSong = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Mesozoic Song");
             Icons.sprPlayerMovement = Content.Load<Texture2D>("Sorcerer Street/Ressources/Player Effects Icons/Player Movement");

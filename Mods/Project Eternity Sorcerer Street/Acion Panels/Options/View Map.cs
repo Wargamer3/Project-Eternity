@@ -190,7 +190,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Camera.View = Matrix.CreateTranslation(-Translation) * Camera.View;
         }
 
-        protected void RestoreCamera()
+        public void RestoreCamera()
         {
             if (Map.Camera3DOverride == Camera)
             {

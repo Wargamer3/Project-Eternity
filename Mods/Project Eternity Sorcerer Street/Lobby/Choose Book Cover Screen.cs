@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public ChooseBookCoverScreen(CardBook Book)
         {
             ArrayPreview = new Texture2D[BookCovers.Available.Count];
-            this.Book = Book ?? throw new ArgumentNullException(nameof(Book));
+            this.Book = Book;
             SelectedIndex = BookCovers.GetSelectedIndex(Book.BookModel);
             RequireFocus = true;
             RequireDrawFocus = false;
@@ -27,31 +27,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            try
+            Font = Content.Load<SpriteFont>("Fonts/Arial12");
+            Pixel = new Texture2D(GraphicsDevice, 1, 1);
+            Pixel.SetData(new[] { Color.White });
+            for (int P = 0; P < ArrayPreview.Length; P++)
             {
-                Font = Content.Load<SpriteFont>("Fonts/Arial12");
-                Pixel = new Texture2D(GraphicsDevice, 1, 1);
-                Pixel.SetData(new[] { Color.White });
-                for (int P = 0; P < ArrayPreview.Length; P++)
-                {
-                    using FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Content.RootDirectory, BookCovers.Available[P].SurfacePath(10))));
-                    ArrayPreview[P] = Texture2D.FromStream(GraphicsDevice, Stream);
-                }
-            }
-            catch
-            {
-                Unload();
-                throw;
+                using FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Content.RootDirectory, BookCovers.Available[P].SurfacePath(10))));
+                ArrayPreview[P] = Texture2D.FromStream(GraphicsDevice, Stream);
             }
         }
 
         public void SelectIndex(int Index)
         {
-            if (Index < 0 || Index >= BookCovers.Available.Count)
-            {
-                throw new ArgumentOutOfRangeException(nameof(Index));
-            }
-
             SelectedIndex = Index;
         }
 
@@ -82,11 +69,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
         public Rectangle CoverBounds(int Index)
         {
-            if (Index < 0 || Index >= ArrayPreview.Length)
-            {
-                throw new ArgumentOutOfRangeException(nameof(Index));
-            }
-
             int Left = (Constants.Width - (SurfaceSize * 5 + Gap * 4)) / 2;
             return new Rectangle(Left + Index % 5 * (SurfaceSize + Gap), 62 + Index / 5 * (SurfaceSize + 32), SurfaceSize, SurfaceSize);
         }
@@ -181,7 +163,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int P = 0; P < ArrayPreview.Length; P++)
             {
                 Rectangle Bounds = CoverBounds(P);
-                Batch.Draw(Pixel, new Rectangle(Bounds.X - 3, Bounds.Y - 3, Bounds.Width + 6, Bounds.Height + 6), P == SelectedIndex ? Color.Gold : new Color(70, 76, 84));
+                Color BorderColor = new Color(70, 76, 84);
+                if (P == SelectedIndex)
+                {
+                    BorderColor = Color.Gold;
+                }
+
+                Batch.Draw(Pixel, new Rectangle(Bounds.X - 3, Bounds.Y - 3, Bounds.Width + 6, Bounds.Height + 6), BorderColor);
                 Batch.Draw(ArrayPreview[P], Bounds, Color.White);
                 DrawLabel(Batch, BookCovers.Available[P].Name, new Rectangle(Bounds.X, Bounds.Bottom + 4, Bounds.Width, 22), Color.White);
             }
@@ -195,11 +183,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (Texture2D Preview in ArrayPreview)
             {
-                Preview?.Dispose();
+                if (Preview != null)
+                {
+                    Preview.Dispose();
+                }
             }
 
             Array.Clear(ArrayPreview, 0, ArrayPreview.Length);
-            Pixel?.Dispose();
+            if (Pixel != null)
+            {
+                Pixel.Dispose();
+            }
             Pixel = null;
         }
     }

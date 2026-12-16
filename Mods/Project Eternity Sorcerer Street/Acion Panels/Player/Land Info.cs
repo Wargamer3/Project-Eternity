@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelLandInfoPhase : ActionPanelSorcererStreet
     {
+        private enum Commands { Territory, Map, Info, Options, Help, End }
+
         private const string PanelName = "LandInfo";
 
         private int ActivePlayerIndex;
@@ -17,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private TerrainSorcererStreet ActiveTerrain;
         private double AITimer;
 
-        private enum Commands { Territory, Map, Info, Options, Help, End }
 
         public ActionPanelLandInfoPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)

@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
         private string RoomName;
         private string CurrentDifficulty;
         private string MapPath;
-        private byte[] RoomData;
+        private byte[] ArrayRoomData;
         private bool HasGame;
         private GamePreparationScreen NewPreparationScreen;
 
@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
                  Host.IsGameReady = true;*/
             }
 
-            SorcererStreetRoomInformations NewRoomInformation = new SorcererStreetRoomInformations(RoomID, RoomName, RoomType, RoomSubtype, CurrentDifficulty, MapPath, ListJoiningPlayerID, ScreenOwner.Content, RoomData);
+            SorcererStreetRoomInformations NewRoomInformation = new SorcererStreetRoomInformations(RoomID, RoomName, RoomType, RoomSubtype, CurrentDifficulty, MapPath, ListJoiningPlayerID, ScreenOwner.Content, ArrayRoomData);
 
             NewRoom = NewRoomInformation;
 
@@ -126,7 +126,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
                 ListJoiningPlayerID.Add(Sender.ReadString());
             }
 
-            RoomData = Sender.ReadByteArray();
+            ArrayRoomData = Sender.ReadByteArray();
 
             HasGame = Sender.ReadBoolean();
         }

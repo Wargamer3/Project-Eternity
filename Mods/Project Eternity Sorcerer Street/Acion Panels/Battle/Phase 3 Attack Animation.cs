@@ -1,6 +1,5 @@
 using System;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -13,8 +12,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const string PanelName = "BattleAttackAnimationPhase";
         private BattleCreatureInfo Defender;
         private string AttackAnimationPath;
+        private readonly string DeathAnimationPath;
         private bool LeftSideAttackRightSide;
-        private SimpleAnimation AttackAnimation;
+        private BattleCardAnimation AttackAnimation;
         private SimpleAnimation PreviousAnimation;
         private bool Finished;
 
@@ -24,13 +24,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Map = Map;
         }
 
-        public ActionPanelBattleAttackAnimationPhase(SorcererStreetMap Map, BattleCreatureInfo Defender, string AttackAnimationPath, bool LeftSideAttackRightSide)
+        public ActionPanelBattleAttackAnimationPhase(SorcererStreetMap Map, BattleCreatureInfo Defender, string AttackAnimationPath, bool LeftSideAttackRightSide, string DeathAnimationPath = null)
             : base(Map, PanelName)
         {
             this.Map = Map;
             this.Defender = Defender;
             this.AttackAnimationPath = AttackAnimationPath;
+            this.DeathAnimationPath = DeathAnimationPath;
             this.LeftSideAttackRightSide = LeftSideAttackRightSide;
+
             if (string.IsNullOrEmpty(AttackAnimationPath))
             {
                 this.AttackAnimationPath = "Sorcerer Street/Default";
@@ -44,123 +46,50 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            PreviousAnimation = Defender.Animation;
-            AttackAnimation = InitAnimation(LeftSideAttackRightSide, AttackAnimationPath, Defender, Map.Content != null, false, Map.Content);
-            Defender.Animation = AttackAnimation;
-        }
-
-        public static SimpleAnimation InitAnimation(bool AnimationOnRight, string AttackAnimationPath, BattleCreatureInfo AnimatedCreature, bool PreloadAnimation, bool ApplyTimelineDamage = true,
-            ContentManager Content = null, Card PresentationItem = null, BattleCreatureInfo ItemRecipient = null, bool NativeCardPresentation = false)
-        {
-            return InitAnimation(AnimationOnRight, AttackAnimationPath, AnimatedCreature, PreloadAnimation, ApplyTimelineDamage, Content, PresentationItem, ItemRecipient, NativeCardPresentation, out _);
-        }
-
-        internal static SimpleAnimation InitAnimation(bool AnimationOnRight, string AttackAnimationPath, BattleCreatureInfo AnimatedCreature, bool PreloadAnimation, bool ApplyTimelineDamage,
-            ContentManager Content, Card PresentationItem, BattleCreatureInfo ItemRecipient, bool NativeCardPresentation, out AnimationScreen AttackAnimation)
-        {
-            if (string.IsNullOrEmpty(AttackAnimationPath))
+            BattleCardAnimation LoadedAttackAnimation = new BattleCardAnimation(AttackAnimationPath, Defender, LeftSideAttackRightSide, false, false, Map.Content);
+            if (Map.Content != null)
             {
-                AttackAnimation = new AnimationScreen("Sorcerer Street/Default", AnimatedCreature, false, NativeCardPresentation);
+                LoadedAttackAnimation.LoadOnBattleCard();
+                // The attack's damage is already applied, so a defeated target keeps the death animation chosen by this attack.
+                if (Defender.FinalHP <= 0 && DeathAnimationPath != null)
+                {
+                    Defender.PendingCardDeathAnimationPath = DeathAnimationPath;
+                }
             }
             else
             {
-                AttackAnimation = new AnimationScreen(AttackAnimationPath, AnimatedCreature, false, NativeCardPresentation);
+                LoadedAttackAnimation.PlaceOnBattleCard();
             }
 
-            if (Content != null)
+            AttackAnimation = LoadedAttackAnimation;
+            if (Defender.Creature.UseCardAnimation)
             {
-                AttackAnimation.Content = Content;
-            }
-
-            AttackAnimation.ApplyTimelineDamage = ApplyTimelineDamage;
-            AttackAnimation.PresentationItem = PresentationItem;
-            AttackAnimation.ItemRecipient = ItemRecipient;
-            AttackAnimation.ItemSourceOnRight = AnimationOnRight;
-            if (AnimatedCreature.Owner != null)
-            {
-                AttackAnimation.PresentationBook = AnimatedCreature.Owner.Inventory.ActiveBook;
-            }
-
-            if (!AnimatedCreature.Creature.UseCardAnimation)
-            {
-                AttackAnimation.HorizontalMirror = AnimationOnRight;
-            }
-
-            if (PreloadAnimation)
-            {
-                try
-                {
-                    AttackAnimation.Load();
-                    AttackAnimation.UpdateKeyFrame(0);
-                    AttackAnimation.ActiveKeyFrame = 1;
-                }
-                catch
-                {
-                    AttackAnimation.Unload();
-                    throw;
-                }
-            }
-
-            SimpleAnimation NewAnimation = new SimpleAnimation("", "", AttackAnimation);
-            NewAnimation.Scale = new Vector2(1f);
-            if (AnimationOnRight)
-            {
-                NewAnimation.Position = new Vector2(Constants.Width - AnimatedCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
+                Defender.EffectAnimation = AttackAnimation;
             }
             else
             {
-                NewAnimation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
+                PreviousAnimation = Defender.Animation;
+                Defender.Animation = AttackAnimation;
             }
-
-            if (AttackAnimation.HasSceneTracks)
-            {
-                SimpleAnimation CardAnimation = AnimatedCreature.Animation;
-                if (CardAnimation == null || CardAnimation.IsAnimated)
-                {
-                    CardAnimation = new SimpleAnimation("Battle card", "", AnimatedCreature.Creature.sprCard)
-                    {
-                        Position = NewAnimation.Position,
-                        Scale = Vector2.One
-                    };
-                }
-
-                float Scale = Constants.Height / Convert.ToSingle(AttackAnimation.ScreenHeight);
-                NewAnimation.Scale = new Vector2(Scale);
-                NewAnimation.Angle = CardAnimation.Angle;
-                NewAnimation.Position = CardAnimation.Position + Vector2.Transform((new Vector2(AnimatedCreature.Creature.sprCard.Width,
-                    AnimatedCreature.Creature.sprCard.Height) * 0.5f - CardAnimation.Origin) * CardAnimation.Scale, Matrix.CreateRotationZ(CardAnimation.Angle));
-                AttackAnimation.HorizontalMirror = !AnimationOnRight;
-                AttackAnimation.BindSceneCard(CardAnimation);
-                if (AttackAnimation.IsNativeCardPresentation)
-                {
-                    // Native UI motions already contain their screen placement and side variant.
-                    float CanvasScale = Math.Min(Constants.Width / Convert.ToSingle(AttackAnimation.ScreenWidth), Constants.Height / Convert.ToSingle(AttackAnimation.ScreenHeight));
-                    NewAnimation.Scale = new Vector2(CanvasScale);
-                    NewAnimation.Position = new Vector2(Constants.Width / 2f, Constants.Height / 2f);
-                    AttackAnimation.HorizontalMirror = AttackAnimationPath == "Sorcerer Street/Tombstone Draw Ability" && AnimationOnRight;
-                }
-            }
-
-            if (PresentationItem != null && !AttackAnimation.HasSceneTracks)
-            {
-                NewAnimation.Position = AttackAnimation.AnimationOrigin.Position;
-                AttackAnimation.HorizontalMirror = false;
-            }
-
-            return NewAnimation;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
             HasFinishedUpdatingBars(gameTime, Map.GlobalSorcererStreetBattleContext);
-            if (!Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation.HasEnded)
+
+            if (!Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.HasEnded)
             {
-                Map.GlobalSorcererStreetBattleContext.SelfCreature.Animation.Update(gameTime);
+                Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.Update(gameTime);
             }
 
-            if (!Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation.HasEnded)
+            if (!Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.HasEnded)
             {
-                Map.GlobalSorcererStreetBattleContext.OpponentCreature.Animation.Update(gameTime);
+                Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.Update(gameTime);
+            }
+
+            if (Defender.EffectAnimation == AttackAnimation && !AttackAnimation.HasEnded)
+            {
+                AttackAnimation.Update(gameTime);
             }
 
             if (AttackAnimation.HasEnded)
@@ -178,6 +107,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Finished = true;
             AttackAnimation.ActiveAnimation.Unload();
+            if (Defender.EffectAnimation == AttackAnimation)
+            {
+                Defender.EffectAnimation = null;
+            }
             if (Defender.Animation == AttackAnimation)
             {
                 Defender.Animation = PreviousAnimation;
@@ -195,6 +128,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             AttackAnimationPath = BR.ReadString();
             LeftSideAttackRightSide = BR.ReadBoolean();
+
             if (LeftSideAttackRightSide)
             {
                 Defender = Map.GlobalSorcererStreetBattleContext.DefenderCreature;

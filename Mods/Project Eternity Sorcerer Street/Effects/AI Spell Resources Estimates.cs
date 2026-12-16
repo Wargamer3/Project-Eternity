@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int SpellUserGold;
         public int TargetGold;
         public int TargetHandSize;
-        internal long EstimatedGoldValue;
+        public long EstimatedGoldValue;
 
         private readonly SorcererStreetBattleParams Params;
         private readonly int SpellUserStartingHandSize;
@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private bool TookSelectedCard;
         private bool AddedCardValueToSpellScore;
 
-        internal AISpellResourcesEstimates(SorcererStreetBattleParams Params, SpellActivationContext SpellContext)
+        public AISpellResourcesEstimates(SorcererStreetBattleParams Params, SpellActivationContext SpellContext)
         {
             this.Params = Params;
             this.SpellContext = SpellContext;
@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TargetHandSize = SpellContext.Target.ListCardInHand.Count;
         }
 
-        internal AISpellResourcesEstimates(SorcererStreetBattleParams Params, SpellActivationContext SpellContext, int SpellCost)
+        public AISpellResourcesEstimates(SorcererStreetBattleParams Params, SpellActivationContext SpellContext, int SpellCost)
             : this(Params, SpellContext)
         {
             this.SpellCost = SpellCost;

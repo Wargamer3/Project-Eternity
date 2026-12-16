@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public List<MovementAlgorithmTile> ListCursorTarget;
         public List<MovementAlgorithmTile> ListExplosionTerrain;
 
-        Stack<Tuple<int, int>> ListMAPAttackTarget;
+        Stack<MapAttackTarget> ListMAPAttackTarget;
 
         private TerrainSorcererStreet TemptativeTargetSquad;
         private int TemptativeTargetSquadIndex;
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActiveSquadIndex = ActiveSquadIndex;
             this.ListMVHoverPoints = ListMVHoverPoints;
             ListAttackChoice = new List<Vector3>();
-            ListMAPAttackTarget = new Stack<Tuple<int, int>>();
+            ListMAPAttackTarget = new Stack<MapAttackTarget>();
             ListCursorTarget = new List<MovementAlgorithmTile>();
             ListExplosionTerrain = new List<MovementAlgorithmTile>();
 
@@ -196,17 +196,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ExplosionOption.ExplosionRadius > 0)
             {
                 ListExplosionTerrain.Clear();
-                float X = Map.CursorPosition.X;
-                float Y = Map.CursorPosition.Y;
-                float Z = Map.CursorPosition.Z;
+                Vector3 ExplosionCenter = Map.CursorPosition;
 
-                for (float OffsetX = -ExplosionOption.ExplosionRadius; OffsetX < ExplosionOption.ExplosionRadius; ++OffsetX)
+                for (float X = -ExplosionOption.ExplosionRadius; X < ExplosionOption.ExplosionRadius; ++X)
                 {
-                    for (float OffsetY = -ExplosionOption.ExplosionRadius; OffsetY < ExplosionOption.ExplosionRadius; ++OffsetY)
+                    for (float Y = -ExplosionOption.ExplosionRadius; Y < ExplosionOption.ExplosionRadius; ++Y)
                     {
-                        if (Math.Abs(OffsetX) + Math.Abs(OffsetY) < ExplosionOption.ExplosionRadius && X + OffsetX < Map.MapSize.X && Y + OffsetY < Map.MapSize.Y && X + OffsetX > 0 && Y + OffsetY > 0)
+                        if (Math.Abs(X) + Math.Abs(Y) < ExplosionOption.ExplosionRadius && ExplosionCenter.X + X < Map.MapSize.X && ExplosionCenter.Y + Y < Map.MapSize.Y
+                            && ExplosionCenter.X + X > 0 && ExplosionCenter.Y + Y > 0)
                         {
-                            ListExplosionTerrain.Add(Map.GetTerrain(new Vector3(X + OffsetX, Y + OffsetY, Z)));
+                            ListExplosionTerrain.Add(Map.GetTerrain(new Vector3(ExplosionCenter.X + X, ExplosionCenter.Y + Y, ExplosionCenter.Z)));
                         }
                     }
                 }
@@ -215,9 +214,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool ContainsSquad(int PlayerIndex, int SquadIndex)
         {
-            foreach (Tuple<int, int> ActiveTarget in ListMAPAttackTarget)
+            foreach (MapAttackTarget ActiveTarget in ListMAPAttackTarget)
             {
-                if (ActiveTarget.Item1 == PlayerIndex && ActiveTarget.Item2 == SquadIndex && Map.ListPlayer[PlayerIndex].ListSummonedCreature[SquadIndex].DefendingCreature.GamePiece.IsActive)
+                if (ActiveTarget.PlayerIndex == PlayerIndex && ActiveTarget.TerritoryIndex == SquadIndex
+                    && Map.ListPlayer[PlayerIndex].ListSummonedCreature[SquadIndex].DefendingCreature.GamePiece.IsActive)
                 {
                     return true;
                 }

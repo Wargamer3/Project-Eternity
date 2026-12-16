@@ -1,33 +1,63 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Reflection;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
-using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Units;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Scripts;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Attacks;
+using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.GameScreens.BattleMapScreen;
 using ProjectEternity.GameScreens.AnimationScreen;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
-using ProjectEternity.Core.Attacks;
-using ProjectEternity.Core.Units;
-using System.Reflection;
-using ProjectEternity.Core.Rendering;
-using static ProjectEternity.Core.Units.UnitMapComponent;
 using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
-using System.ComponentModel;
+using static ProjectEternity.Core.Units.UnitMapComponent;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class SorcererStreetMap : BattleMap, IProjectile3DSandbox
     {
+        public enum Checkpoints { North, South, West, East }
+
         public static readonly string MapType = "Sorcerer Street";
+        public const string EventTypeMapChangeSwitch = "Map Change Switch";
+        public const string EventTypePlayerExhausted = "Player Exhausted";
+        public const string EventTypeMatchStart = "Match Start";
+        public const string EventTypePlayerTurnStart = "Player Turn Start";
+        public const string EventTypePlayerStopped = "Player Stopped";
+        public const string EventTypePlayerActionDone = "Player Action Done";
+        public const int TurnStartOutput = 0;
+        public const int TurnStartMagicGoalOutput = 1;
+        public const int StoppedHasPassedFortOutput = 0;
+        public const int StoppedOnFortOutput = 1;
+        public const int StoppedOnOwnLandOutput = 2;
+        public const int StoppedPassedOwnLandOutput = 3;
+        public const int StoppedOnVacantLandOutput = 4;
+        public const int StoppedOnEnemyLandOutput = 5;
+        public const int ActionChainFormedOutput = 0;
+        public const int ActionLandLevelRaisedOutput = 1;
+        public const int ActionMagicGoalOutput = 2;
+
+        private const float WalkTilesPerSecond = 2f * 60f / 39.370079f;
+        private const float NativeSquareSize = 39.370079f;
+        // 30 degrees horizontal at 16:9, stored as the vertical field of view.
+        private const float BoardCameraFieldOfView = 0.2991931f;
+        private const float BoardCameraNearPlane = 1f;
+        private const float BoardCameraFarPlane = 32767f;
+        private const float BoardCameraDistance = 542.125977f;
+        // The eye is 35 degrees above the horizon. The follow camera measures its pitch from the vertical.
+        private const float BoardCameraPitchAngle = 55f;
+        // The eye sits diagonally on the side of increasing X and Y, so the board is seen from its corner.
+        private const float BoardCameraYawAngle = 45f;
 
         #region Ressources
 
@@ -71,7 +101,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprTowerPopupSouth;
         public Texture2D sprTowerPopupNorth;
 
-        public Texture2D sprTileset;
 
         public CardSymbols Symbols;
 
@@ -99,6 +128,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int MagicGoal;
         public int RoundLimit;
         public bool SpeakNewRound;
+        private SorcererStreetCinematicScreen OpeningCinematic;
+        private SorcererStreetCinematicScreen ClosingCinematic;
+        private Player MatchWinner;
         public bool SpokeCurtain;
         public int BoardMusicSlot;
         public string sndSecondBoardThemePath;
@@ -107,6 +139,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public FMOD.FMODSound sndCreatureBattleTheme;
         public int LowestDieRoll;
         public int HighestDieRoll;
+        public BoardLighting Lighting;
+        public BoardCardReward CardReward;
+        private readonly SceneLighting BoardModelLighting;
         public List<Checkpoints> ListCheckpoint;
         public List<TerrainSorcererStreet> ListSummonedCreature;
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
@@ -119,6 +154,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly SorcererStreetBattleParams SorcererStreetParams;
         public LayerHolderSorcererStreet LayerManager;
         public List<Area> ListArea;
+        public readonly List<BoardPlatform> ListBoardPlatform;
+        public readonly List<PlatformRotation> ListPlatformRotation;//Filled by the map scripts of a Map Change Switch, emptied when its turn ends.
+        public readonly List<ModelRotation> ListModelRotation;//Filled by the map scripts of a Map Change Switch, emptied when its turn ends.
         public List<TerrainSorcererStreet> ListPassedTerrain;
         public List<TerrainSorcererStreet> ListHighlightedTerrain;
         public Dictionary<Vector3, TerrainSorcererStreet> DicTemporaryTerrain;//Temporary obstacles
@@ -127,24 +165,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SpellInvasion ActiveSpellInvasion;
         public SpellActivationContext PendingAISpellContext;
 
-        private readonly Dictionary<string, ProjectEternity.Core.Rendering.EffectPlayer> SpellVisuals;
+        public readonly SpellVisuals SpellVisuals;
 
         public readonly SymbolEconomy SymbolEconomy;
+        public readonly ShrineEventDraw ShrineEventDraw;
+        public ActionPanelShrineEventAnimation ActiveShrineEventAnimation;
+        public ActionPanelTransportAnimation ActiveTransportAnimation;
+        public ActionPanelSpecialTerrainBookDrawChoice ActiveSpecialTerrainBookDrawChoice;
+        public CheckpointAnimation ActiveCheckpointAnimation;
 
-        private readonly List<RelocationLandChange> RelocationLandChanges;
-        private EffectPlayer RelocationLandChangeVisual;
-        private AlphaTestEffect RelocationLandChangeEffect;
+        public readonly RelocationLandChangeHelper RelocationLandChanges;
+        public readonly LandEffectHelper LandEffects;
+        public readonly DirectionArrowHelper DirectionArrows;
+        public readonly PlayerMovementHelper PlayerMovements;
+        public readonly CreatureActionHelper CreatureActions;
 
-        private const double RelocationLandChangeDelay = 60;
-        private const double RelocationLandChangeLength = 81;
-        private const string RelocationLandChangeClip = "EM_322 (RSE)";
-        private const string RelocationLandChangeAsset = "Sorcerer Street/Effects/Map/Creature Relocation Land Change.pefx";
-
-        public enum Checkpoints { North, South, West, East }
         public override MovementAlgorithmTile CursorTerrain
         {
             get
             {
+                TerrainSorcererStreet PlatformSquare = GetPlatformSquare(new Vector3(CursorPosition.X, CursorPosition.Y, CursorPosition.Z * LayerHeight));
+                if (PlatformSquare != null)
+                {
+                    return PlatformSquare;
+                }
+
                 return LayerManager.ListLayer[(int)CursorPosition.Z].ArrayTerrain[(int)CursorPosition.X / TileSize.X, (int)CursorPosition.Y / TileSize.Y];
             }
         }
@@ -163,20 +208,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public TerritoryAbilityCast PendingTerritoryAbility { get; internal set; }
+        public readonly List<SorcererStreetMutator> ListActiveMutator;
+        private readonly List<SpellCreatureResult> ListPendingCreatureHPChange;
+
+        public TerritoryAbilitySource PendingTerritoryAbility;
 
         public SorcererStreetMap()
             : this(new SorcererStreetBattleParams(new SorcererStreetBattleContext()))
         {
             SorcererStreetParams.ActiveParser = new SorcererStreetFormulaParser(SorcererStreetParams);
+            foreach (SorcererStreetMutator AvailableMutator in SorcererStreetMutator.LoadAvailableMutators())
+            {
+                SorcererStreetParams.DicMutator.Add(AvailableMutator.Name, AvailableMutator);
+            }
             SorcererStreetBattleParams.DicParams.TryAdd(string.Empty, SorcererStreetParams);
         }
 
         public SorcererStreetMap(SorcererStreetBattleParams Params)
             : base()
         {
-            SpellVisuals = new Dictionary<string, ProjectEternity.Core.Rendering.EffectPlayer>(StringComparer.OrdinalIgnoreCase);
-            RelocationLandChanges = new List<RelocationLandChange>();
+            ListActiveMutator = new List<SorcererStreetMutator>();
+            ListPendingCreatureHPChange = new List<SpellCreatureResult>();
+            SpellVisuals = new SpellVisuals(this);
+            RelocationLandChanges = new RelocationLandChangeHelper(this);
+            LandEffects = new LandEffectHelper(this);
+            DirectionArrows = new DirectionArrowHelper(this);
+            PlayerMovements = new PlayerMovementHelper(this);
+            CreatureActions = new CreatureActionHelper();
+            ShrineEventDraw = new ShrineEventDraw();
             this.Params = SorcererStreetParams = Params;
 
             GlobalSorcererStreetBattleContext = SorcererStreetParams.GlobalContext;
@@ -184,6 +243,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             LowestDieRoll = 1;
             HighestDieRoll = 6;
+            Lighting = new BoardLighting();
+            CardReward = new BoardCardReward();
+            BoardModelLighting = new SceneLighting();
+            UpdateModelLighting();
             BoardMusicSlot = 0;
             sndSecondBoardThemePath = "";
             sndCreatureBattleThemePath = "";
@@ -199,6 +262,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListDelayedAttack = new List<DelayedAttack>();
             ListPERAttack = new List<PERAttack>();
             ListArea = new List<Area>();
+            ListBoardPlatform = new List<BoardPlatform>();
+            ListPlatformRotation = new List<PlatformRotation>();
+            ListModelRotation = new List<ModelRotation>();
             ListPassedTerrain = new List<TerrainSorcererStreet>();
             ListHighlightedTerrain = new List<TerrainSorcererStreet>();
 
@@ -277,6 +343,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(MagicGoal);
             BW.Write((byte)LowestDieRoll);
             BW.Write((byte)HighestDieRoll);
+            Lighting.Save(BW);
 
             MapScript.SaveMapScripts(BW, ListMapScript);
 
@@ -288,8 +355,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SaveAreas(BW);
 
+            CardReward.Save(BW);
+
             FS.Close();
             BW.Close();
+        }
+
+        public void UpdateModelLighting()
+        {
+            Lighting.UpdateSceneLighting(BoardModelLighting);
+        }
+
+        public override SceneLighting GetModelLighting()
+        {
+            return BoardModelLighting;
         }
 
         private void SaveAreas(BinaryWriter BW)
@@ -311,6 +390,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Load()
         {
             base.Load();
+            DicMapEvent.Add(EventTypeMapChangeSwitch, new BattleEvent(EventTypeMapChangeSwitch, new string[] { "Switch Reached" }));
+            DicMapEvent.Add(EventTypePlayerExhausted, new BattleEvent(EventTypePlayerExhausted, new string[] { "Before Castle Return" }));
+            DicMapEvent.Add(EventTypeMatchStart, new BattleEvent(EventTypeMatchStart, new string[] { "Board Shown" }));
+            DicMapEvent.Add(EventTypePlayerTurnStart, new BattleEvent(EventTypePlayerTurnStart, new string[] { "Turn Start", "Magic Goal Reached" }));
+            DicMapEvent.Add(EventTypePlayerStopped, new BattleEvent(EventTypePlayerStopped, new string[] { "Has Passed A Fort", "Stopped On Fort", "Stopped On Own Land", "Passed Own Land", "Stopped On Vacant Land", "Stopped On Enemy Land" }));
+            DicMapEvent.Add(EventTypePlayerActionDone, new BattleEvent(EventTypePlayerActionDone, new string[] { "Chain Formed", "Land Level Raised", "Magic Goal Reached" }));
             if (!IsServer)
             {
                 ChatInput = new TextInput(fntMenuText, sprPixel, sprPixel, new Vector2(15, Constants.Height - 26), new Vector2(470, 20), SendMessage);
@@ -318,26 +403,52 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             TerrainHolder.LoadData();
             LoadMap();
+            SetBoardCamera();
             LoadMapAssets();
-            foreach (Player Player in ListPlayer)
+            if (!IsServer)
             {
-                PreloadSpellVisuals(Player);
+                foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+                {
+                    ActiveMutator.LoadContent(this);
+                }
+            }
+            foreach (Player PreloadingPlayer in ListPlayer)
+            {
+                SpellVisuals.Preload(PreloadingPlayer);
             }
 
-            Dictionary<string, CutsceneScript> ConquestScripts = CutsceneScriptHolder.LoadAllScripts(typeof(SorcererStreetMapCutsceneScriptHolder), this);
-            foreach (CutsceneScript ActiveListScript in ConquestScripts.Values)
+            Dictionary<string, CutsceneScript> DicConquestScript = CutsceneScriptHolder.LoadAllScripts(typeof(SorcererStreetMapCutsceneScriptHolder), this);
+            foreach (CutsceneScript ConquestScript in DicConquestScript.Values)
             {
-                DicCutsceneScript.Add(ActiveListScript.Name, ActiveListScript);
+                DicCutsceneScript.Add(ConquestScript.Name, ConquestScript);
+            }
+        }
+
+        public float GetNativeToBoardScale()
+        {
+            return TileSize.X / NativeSquareSize;
+        }
+
+        private void SetBoardCamera()
+        {
+            float NativeToBoardScale = GetNativeToBoardScale();
+            Camera3DDistance = BoardCameraDistance * NativeToBoardScale;
+            Camera3DPitchAngle = BoardCameraPitchAngle;
+            Camera3DYawAngle = BoardCameraYawAngle;
+
+            if (!IsServer)
+            {
+                Camera3D = new DefaultCamera(GraphicsDevice, BoardCameraFieldOfView, BoardCameraNearPlane * NativeToBoardScale, BoardCameraFarPlane * NativeToBoardScale);
             }
         }
 
         protected override void LoadMapInterface()
         {
-            LoadBoardPresentation();
+            LoadBoardSprites();
             sprCursor = sprActiveCreatureCursor;
         }
 
-        public void LoadBoardPresentation()
+        public void LoadBoardSprites()
         {
             if (!IsServer)
             {
@@ -375,7 +486,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 sprTowerPopupWest = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/West Tower");
                 sprTowerPopupSouth = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/South Tower");
                 sprTowerPopupNorth = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/North Tower");
-                sprTileset = Content.Load<Texture2D>("Sorcerer Street/Ressources/Land/Tiles");
                 Symbols = CardSymbols.Symbols;
                 sprTileBorderDefault = Content.Load<Texture2D>("Sorcerer Street/Ressources/Borders/Border Default");
                 ArrayTileBorderRed = LoadTileBorderLevels("Red");
@@ -428,6 +538,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             NewPlayer = new Player(ActivePlayer, SorcererStreetParams);
                             ListAllPlayer.Add(NewPlayer);
+                            PlayerMovements.AddPlayer(NewPlayer);
                             break;
                         }
                     }
@@ -512,6 +623,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MagicGoal = BR.ReadInt32();
             LowestDieRoll = BR.ReadByte();
             HighestDieRoll = BR.ReadByte();
+            Lighting = new BoardLighting(BR);
+            UpdateModelLighting();
 
             ListMapScript = MapScript.LoadMapScripts(BR, DicMapEvent, DicMapCondition, DicMapTrigger, out ListMapEvent);
 
@@ -522,6 +635,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MapEnvironment = new EnvironmentManagerSorcererStreet(BR, this);
 
             LoadAreas(BR);
+
+            CardReward = new BoardCardReward(BR);
+
+            //The platforms were added while the layers loaded their props. The editor keeps them apart so the board saves only its own squares.
+            if (!IsEditor)
+            {
+                AddPlatformSquaresToAreas();
+            }
 
             BR.Close();
             FS.Close();
@@ -551,6 +672,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 ListArea.Add(LoadedArea);
+            }
+        }
+
+        /// <summary>A platform's squares join the board's area of the same name, so chains and area effects count them.</summary>
+        private void AddPlatformSquaresToAreas()
+        {
+            foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+            {
+                foreach (Area PlatformArea in ActivePlatform.PlatformMap.ListArea)
+                {
+                    Area BoardArea = null;
+                    foreach (Area ExistingArea in ListArea)
+                    {
+                        if (ExistingArea.Name == PlatformArea.Name)
+                        {
+                            BoardArea = ExistingArea;
+                            break;
+                        }
+                    }
+
+                    if (BoardArea == null)
+                    {
+                        BoardArea = new Area(PlatformArea.Name);
+                        ListArea.Add(BoardArea);
+                    }
+
+                    BoardArea.ListTerrainInArea.AddRange(PlatformArea.ListTerrainInArea);
+                }
             }
         }
 
@@ -585,11 +734,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (NewPlayer.Inventory.Character.Character.SpriteMap != null)
                 {
+                    NewPlayer.Inventory.Character.Character.LoadCharacterModel(Content);
                     NewPlayer.GamePiece.Unit3DSprite = new Core.Units.UnitMap3D(GameScreen.GraphicsDevice, Content.Load<Effect>("Shaders/Squad shader 3D"), NewPlayer.Inventory.Character.Character.SpriteMap, 1, 1f, 0f);
                     NewPlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["World"].SetValue(Matrix.Identity);
                     NewPlayer.GamePiece.Unit3DSprite.UnitEffect3D.Parameters["Size"].SetValue(new Vector2(TileSize.X * 2f, TileSize.Y * 2f));
                 }
-                NewPlayer.Inventory.Character.Character.EnsureGltf(Content);
                 if (NewPlayer.Inventory.Character.Character.GLTFModel != null)
                 {
                     NewPlayer.GamePiece.UnitGltfModel = NewPlayer.Inventory.Character.Character.GLTFModel;
@@ -602,14 +751,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ListPlayer.Add(NewPlayer);
             ListLocalPlayerInfo.Add(NewPlayer);
-            PreloadSpellVisuals(NewPlayer);
+            PlayerMovements.AddPlayer(NewPlayer);
+            SpellVisuals.Preload(NewPlayer);
         }
 
         public void AddLocalCharacter(Player NewLocalCharacter)
         {
             ListPlayer.Add(NewLocalCharacter);
             ListLocalPlayerInfo.Add(NewLocalCharacter);
-            PreloadSpellVisuals(NewLocalCharacter);
+            PlayerMovements.AddPlayer(NewLocalCharacter);
+            SpellVisuals.Preload(NewLocalCharacter);
         }
 
         public void EndPlayerPhase()
@@ -618,8 +769,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ListPlayer[ActivePlayerIndex].Gold < 0)
             {
-                SorcererStreetAudio.PlayMagicExhausted(this);
-                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSellTerritory(this, ActivePlayerIndex));
+                SorcererStreetAudio.PlayInsufficientMagic(this);
+                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelMagicDeficiencyPhase(this, ActivePlayerIndex));
+                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelBankruptPopup(this, ActivePlayerIndex));
             }
             else
             {
@@ -636,31 +788,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UpdateMapEvent(EventTypeTurn, 0);
         }
 
-        public bool AllowsTerrainSpell(ManualSkill Spell, TerrainSorcererStreet Terrain, SpellCard.SpellTypes SpellType, bool IsSingleTarget)
-        {
-            if (Spell == null || Terrain == null || Terrain.DefendingCreature == null || EnchantHelper.RemovesEnchantments(Spell))
-            {
-                return true;
-            }
-            CreatureCard Creature = Terrain.DefendingCreature;
-            CardAbilities Abilities = Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            if (IsSingleTarget && Abilities.TargetProtection && !Creature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
-            {
-                return false;
-            }
-            bool Enchantment = SpellType == SpellCard.SpellTypes.SingleEnchant || SpellType == SpellCard.SpellTypes.MultiEnchant;
-            if (!Enchantment)
-            {
-                return true;
-            }
-            bool OwnerProtection = Creature.Enchant != null && Terrain.PlayerOwner != null && Terrain.PlayerOwner.GetCurrentAbilities(
-                SorcererStreetBattleContext.EffectActivationPhases.Enchant).CreatureEnchantProtection;
-            return !Abilities.TargetEnchantProtection && !OwnerProtection;
-        }
-
         public GlobalCreatureAbilities GetGlobalCreatureAbilities()
         {
             return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature);
+        }
+
+        /// <summary>
+        /// Runs the scripts linked to each output in order and stops after the first output whose scripts open a panel,
+        /// so one moment of the turn shows one dialogue at most. The outputs left behind show at a later moment.
+        /// </summary>
+        /// <returns>True when a script opened a panel.</returns>
+        public bool UpdateMapEventUntilPanelOpens(string EventType, List<int> ListOutputIndex)
+        {
+            foreach (int OutputIndex in ListOutputIndex)
+            {
+                ActionPanel PreviousLastPanel = null;
+                if (ListActionMenuChoice.HasMainPanel)
+                {
+                    PreviousLastPanel = ListActionMenuChoice.Last();
+                }
+
+                UpdateMapEvent(EventType, OutputIndex);
+                if (ListActionMenuChoice.HasMainPanel && ListActionMenuChoice.Last() != PreviousLastPanel)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasTeamReachedMagicGoal(Player TeamMember)
+        {
+            return MagicGoal > 0 && TeamMember.TeamIndex >= 0 && DicTeam[TeamMember.TeamIndex].TotalMagic >= MagicGoal;
         }
 
         public void UpdateTotalMagic()
@@ -732,11 +892,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void UpdatePlayersRank()
         {
-            List<Team> SortedList = DicTeam.Values.OrderBy(P => P.TotalMagic).ThenBy(P => P.TeamIndex).ToList();
-
-            for (int P = 0; P < SortedList.Count; ++P)
+            List<Team> ListTeamByTotalMagic = new List<Team>(DicTeam.Values);
+            ListTeamByTotalMagic.Sort((FirstTeam, SecondTeam) =>
             {
-                SortedList[P].Rank = P + 1;
+                int MagicComparison = SecondTeam.TotalMagic.CompareTo(FirstTeam.TotalMagic);
+                if (MagicComparison != 0)
+                {
+                    return MagicComparison;
+                }
+                return FirstTeam.TeamIndex.CompareTo(SecondTeam.TeamIndex);
+            });
+
+            for (int P = 0; P < ListTeamByTotalMagic.Count; ++P)
+            {
+                ListTeamByTotalMagic[P].Rank = P + 1;
             }
         }
 
@@ -744,22 +913,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SummonedCreature.GamePiece.SetPosition(ActiveTerrain.WorldPosition + new Vector3(TileSize.X / 2, TileSize.Y / 2, 0));
 
-            foreach (CreatureCard.ElementalAffinity ActiveElement in SummonedCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity)
+            foreach (CreatureCard.ElementalAffinity SummonedCreatureElement in SummonedCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity)
             {
                 byte ChainValue;
 
-                if (!DicCreatureCountByElementType.TryGetValue(ActiveElement, out ChainValue))
+                if (!DicCreatureCountByElementType.TryGetValue(SummonedCreatureElement, out ChainValue))
                 {
-                    DicCreatureCountByElementType.Add(ActiveElement, 1);
+                    DicCreatureCountByElementType.Add(SummonedCreatureElement, 1);
                 }
                 else
                 {
-                    DicCreatureCountByElementType[ActiveElement] = (byte)(ChainValue + 1);
+                    DicCreatureCountByElementType[SummonedCreatureElement] = (byte)(ChainValue + 1);
                 }
             }
             if (ActivateSummonEffects || SummonedCreature.Enchant != null)
             {
-                EnchantHelper.ActivateCreaturePlacement(this, ActiveTerrain, ActivateSummonEffects);
+                ActivateCreaturePlacement(ActiveTerrain, ActivateSummonEffects);
+            }
+            if (ActiveTerrain.DefendingCreature == SummonedCreature)
+            {
+                foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+                {
+                    ActiveMutator.OnCreatureSummoned(ActiveTerrain);
+                }
             }
         }
 
@@ -779,17 +955,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void OnCreatureRemoved(CreatureCard Creature)
         {
             Creature.ClearEnchant();
-            foreach (CreatureCard.ElementalAffinity ActiveElement in Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity)
+            foreach (CreatureCard.ElementalAffinity RemovedCreatureElement in Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity)
             {
                 byte ChainValue;
 
-                if (!DicCreatureCountByElementType.TryGetValue(ActiveElement, out ChainValue))
+                if (!DicCreatureCountByElementType.TryGetValue(RemovedCreatureElement, out ChainValue))
                 {
-                    DicCreatureCountByElementType.Add(ActiveElement, 0);
+                    DicCreatureCountByElementType.Add(RemovedCreatureElement, 0);
                 }
                 else
                 {
-                    DicCreatureCountByElementType[ActiveElement] = (byte)Math.Max(0, ChainValue - 1);
+                    DicCreatureCountByElementType[RemovedCreatureElement] = (byte)Math.Max(0, ChainValue - 1);
                 }
             }
         }
@@ -865,8 +1041,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!IsFrozen)
             {
-                GlobalSorcererStreetBattleContext.AbilityPlayback.DrawMessage.Update();
-                UpdateCreatureArrivalPresentation(gameTime);
+                GlobalSorcererStreetBattleContext.DrawMessage.Update();
+                RelocationLandChanges.Update(gameTime);
+                LandEffects.Update(gameTime);
+                DirectionArrows.Update(gameTime);
+                PlayerMovements.Update(gameTime);
+                CreatureActions.Update(gameTime);
                 MenuHelper.UpdateAnimationTimer(gameTime);
 
                 if (ShowUnits)
@@ -888,7 +1068,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 LayerManager.Update(gameTime);
-                GlobalSorcererStreetBattleContext.Background?.Update(gameTime);
+
+                //The platform spawners place their platform while the layers update.
+                foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+                {
+                    ActivePlatform.MovePieces(ListPlayer);
+                }
+
+                if (GlobalSorcererStreetBattleContext.Background != null)
+                {
+                    GlobalSorcererStreetBattleContext.Background.Update(gameTime);
+                }
 
                 UpdateCursorVisiblePosition(gameTime);
 
@@ -901,13 +1091,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Init();
                 }
+                if (OpeningCinematic != null)
+                {
+                    if (OpeningCinematic.Alive)
+                    {
+                        return;
+                    }
+
+                    OpeningCinematic = null;
+                    StartOpeningTurn();
+                }
+                if (ClosingCinematic != null)
+                {
+                    if (ClosingCinematic.Alive)
+                    {
+                        return;
+                    }
+
+                    ClosingCinematic = null;
+                    MatchResults.GiveGainsAndShowResults(this, MatchWinner);
+                    return;
+                }
+
                 if (MovementAnimation.Count > 0)
                 {
-                    MovementAnimation.MoveSquad(gameTime, this, 2);
+                    MovementAnimation.MoveSquad(gameTime, this, WalkTilesPerSecond);
                 }
                 if (!MovementAnimation.IsBlocking || MovementAnimation.Count == 0)
                 {
+                    UpdateMutators(gameTime);
                     GameRule.Update(gameTime);
+                    ShowPendingCreatureHPChanges();
                 }
 
                 foreach (BattleMapPlatform ActivePlatform in ListPlatform)
@@ -962,17 +1176,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LayerManager.Update(UpdateTime);
             }
 
+            UpdateMutators(UpdateTime);
             if (!ListPlayer[ActivePlayerIndex].IsPlayerControlled && ListActionMenuChoice.HasMainPanel)
             {
                 ListActionMenuChoice.Last().Update(UpdateTime);
             }
+            ShowPendingCreatureHPChanges();
         }
 
         public override void BeginDraw(CustomSpriteBatch g)
         {
+            if (IsCinematicCoveringBoard())
+            {
+                return;
+            }
+
             g.GraphicsDevice.SetRenderTarget(null);
             // Render before the board; switching targets later can discard its queued or rendered contents.
-            GlobalSorcererStreetBattleContext.Background?.Prepare(Constants.Width, Constants.Height);
+            if (GlobalSorcererStreetBattleContext.Background != null)
+            {
+                GlobalSorcererStreetBattleContext.Background.Prepare(Constants.Width, Constants.Height);
+            }
             g.BeginUnscaled(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             GraphicsDevice.Clear(Color.Black);
 
@@ -996,7 +1220,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            if (!IsInit)
+            if (!IsInit || IsCinematicCoveringBoard())
             {
                 return;
             }
@@ -1038,6 +1262,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             LayerManager.Draw(g);
+
+            foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+            {
+                ActivePlatform.PlatformMap.LayerManager.Draw(g);
+            }
+
             if (ListForeground.Count > 0)
             {
                 g.End();
@@ -1049,6 +1279,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.Begin();
             }
 
+            foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+            {
+                ActiveMutator.DrawBoard(g);
+            }
+
             GameRule.Draw(g);
             if (IsOnTop)
             {
@@ -1058,7 +1293,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            GlobalSorcererStreetBattleContext.AbilityPlayback.DrawMessage.Draw(g, fntMenuText, Content);
+            GlobalSorcererStreetBattleContext.DrawMessage.Draw(g, fntMenuText, Content);
             if (OnlineCommunicationClient != null && IsChatOpen)
             {
                 ChatHelper.DrawChat(g, fntMenuText, OnlineCommunicationClient.Chat, ChatInput);
@@ -1109,8 +1344,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #endregion
         }
 
+        /// <summary>
+        /// Online panels send a territory as the board cell under its world position and its world height.
+        /// GetTerrain reads them back, so a platform square is found where the platform currently puts it.
+        /// </summary>
+        public void WriteTerritory(ByteWriter BW, MovementAlgorithmTile Territory)
+        {
+            BW.AppendInt32((int)Math.Floor(Territory.WorldPosition.X / TileSize.X));
+            BW.AppendInt32((int)Math.Floor(Territory.WorldPosition.Y / TileSize.Y));
+            BW.AppendFloat(Territory.WorldPosition.Z);
+        }
+
+        public TerrainSorcererStreet ReadTerritory(ByteReader BR)
+        {
+            int BoardCellX = BR.ReadInt32();
+            int BoardCellY = BR.ReadInt32();
+            float WorldZ = BR.ReadFloat();
+            return GetTerrain(new Vector3(BoardCellX * TileSize.X, BoardCellY * TileSize.Y, WorldZ));
+        }
+
+        /// <summary>The square of a platform placed on the board at the world position, or null when no platform has one there.</summary>
+        public TerrainSorcererStreet GetPlatformSquare(Vector3 WorldPosition)
+        {
+            foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+            {
+                TerrainSorcererStreet PlatformSquare = ActivePlatform.GetSquare(WorldPosition);
+                if (PlatformSquare != null)
+                {
+                    return PlatformSquare;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Takes a world position. A platform's square at that position comes before the board's own.</summary>
         public TerrainSorcererStreet GetTerrain(Vector3 GridPosition)
         {
+            TerrainSorcererStreet PlatformSquare = GetPlatformSquare(GridPosition);
+            if (PlatformSquare != null)
+            {
+                return PlatformSquare;
+            }
+
             GridPosition = ConvertToGridPosition(GridPosition);
 
             if (GridPosition.X < 0 || GridPosition.X >= MapSize.X || GridPosition.Y < 0 || GridPosition.Y >= MapSize.Y || GridPosition.Z < 0 || GridPosition.Z >= LayerManager.ListLayer.Count)
@@ -1131,8 +1407,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             out List<MovementAlgorithmTile> ListLayerPossibility)
         {
             ListLayerPossibility = new List<MovementAlgorithmTile>();
-            int NextX = StartingPosition.GridPosition.X + GridOffsetX;
-            int NextY = StartingPosition.GridPosition.Y + GridOffsetY;
+            //A platform square's grid position is on its own map, so the board cell comes from its world position.
+            int NextX = (int)Math.Floor(StartingPosition.WorldPosition.X / TileSize.X) + GridOffsetX;
+            int NextY = (int)Math.Floor(StartingPosition.WorldPosition.Y / TileSize.Y) + GridOffsetY;
 
             if (NextX < 0 || NextX >= MapSize.X || NextY < 0 || NextY >= MapSize.Y)
             {
@@ -1152,7 +1429,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             for (int L = 0; L < LayerManager.ListLayer.Count; L++)
             {
-                MovementAlgorithmTile NextTerrain = GetTerrainIncludingPlatforms(StartingPosition, GridOffsetX, GridOffsetY, L);
+                MovementAlgorithmTile NextTerrain = GetTerrain(new Vector3(NextX * TileSize.X, NextY * TileSize.Y, L * LayerHeight));
                 byte NextTerrainIndex = NextTerrain.TerrainTypeIndex;
                 bool IsNextTerrainnUsable = NextTerrainIndex > 0;
 
@@ -1228,24 +1505,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public MovementAlgorithmTile GetTerrainIncludingPlatforms(MovementAlgorithmTile StartingPosition, int OffsetX, int OffsetY, int NextLayerIndex)
-        {
-            if (!IsAPlatform)
-            {
-                foreach (BattleMapPlatform ActivePlatform in ListPlatform)
-                {
-                    MovementAlgorithmTile FoundTile = ((SorcererStreetMap)ActivePlatform.Map).LayerManager.ListLayer[NextLayerIndex].ArrayTerrain[StartingPosition.GridPosition.X + OffsetX, StartingPosition.GridPosition.Y + OffsetY];
-
-                    if (FoundTile != null)
-                    {
-                        return FoundTile;
-                    }
-                }
-            }
-
-            return GetTerrain(new Vector3(StartingPosition.WorldPosition.X + OffsetX, (int)StartingPosition.WorldPosition.Y + OffsetY, NextLayerIndex));
-        }
-
         private bool HasEnoughClearance(float CurrentZ, int NextX, int NextY, int StartLayer, float MaxClearance)
         {
             for (int L = StartLayer + 1; L < LayerManager.ListLayer.Count; L++)
@@ -1275,7 +1534,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public Tuple<int, int> CheckForEnemies(int ActivePlayerIndex, Vector3 PositionToCheck, bool FriendlyFire)
+        public MapAttackTarget CheckForEnemies(int ActivePlayerIndex, Vector3 PositionToCheck, bool FriendlyFire)
         {
             for (int P = 0; P < ListPlayer.Count; P++)
             {
@@ -1283,7 +1542,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (TargetFound >= -1 && (FriendlyFire || ListPlayer[ActivePlayerIndex].TeamIndex != ListPlayer[P].TeamIndex))
                 {
-                    return new Tuple<int, int>(P, TargetFound);
+                    return new MapAttackTarget(P, TargetFound);
                 }
             }
 
@@ -1325,17 +1584,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void AttackWithExplosion(int ActivePlayerIndex, SorcererStreetUnit Owner, ExplosionOptions ExplosionOption, Vector3 Position)
         {
-            Stack<Tuple<int, int>> ListAttackTarget = new Stack<Tuple<int, int>>();
+            Stack<MapAttackTarget> ListAttackTarget = new Stack<MapAttackTarget>();
 
-            for (float OffsetX = -ExplosionOption.ExplosionRadius; OffsetX < ExplosionOption.ExplosionRadius; ++OffsetX)
+            for (float X = -ExplosionOption.ExplosionRadius; X < ExplosionOption.ExplosionRadius; ++X)
             {
-                for (float OffsetY = -ExplosionOption.ExplosionRadius; OffsetY < ExplosionOption.ExplosionRadius; ++OffsetY)
+                for (float Y = -ExplosionOption.ExplosionRadius; Y < ExplosionOption.ExplosionRadius; ++Y)
                 {
-                    for (float OffsetZ = -ExplosionOption.ExplosionRadius; OffsetZ < ExplosionOption.ExplosionRadius; ++OffsetZ)
+                    for (float Z = -ExplosionOption.ExplosionRadius; Z < ExplosionOption.ExplosionRadius; ++Z)
                     {
-                        if (Math.Abs(OffsetX) + Math.Abs(OffsetY) + Math.Abs(OffsetZ) < ExplosionOption.ExplosionRadius)
+                        if (Math.Abs(X) + Math.Abs(Y) + Math.Abs(Z) < ExplosionOption.ExplosionRadius)
                         {
-                            Tuple<int, int> ActiveTarget = CheckForEnemies(ActivePlayerIndex, new Vector3(Position.X + OffsetX, Position.Y + OffsetY, Position.Z + OffsetZ), true);
+                            MapAttackTarget ActiveTarget = CheckForEnemies(ActivePlayerIndex, new Vector3(Position.X + X, Position.Y + Y, Position.Z + Z), true);
 
                             if (ActiveTarget != null)
                             {
@@ -1348,11 +1607,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ListAttackTarget.Count > 0)
             {
-                foreach (Tuple<int, int> ActiveTarget in ListAttackTarget)
+                foreach (MapAttackTarget ActiveTarget in ListAttackTarget)
                 {
-                    if (ActiveTarget.Item2 >= 0)
+                    if (ActiveTarget.TerritoryIndex >= 0)
                     {
-                        SorcererStreetUnit CreatureToKill = ListPlayer[ActiveTarget.Item1].ListSummonedCreature[ActiveTarget.Item2].DefendingCreature.GamePiece;
+                        SorcererStreetUnit CreatureToKill = ListPlayer[ActiveTarget.PlayerIndex].ListSummonedCreature[ActiveTarget.TerritoryIndex].DefendingCreature.GamePiece;
 
                         TerrainSorcererStreet SquadTerrain = GetTerrain(CreatureToKill.Position);
 
@@ -1386,20 +1645,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void AttackDirectly(int ActivePlayerIndex, List<Vector3> ListMVHoverPoints, Stack<Tuple<int, int>> ListMAPAttackTarget)
+        public void AttackDirectly(int ActivePlayerIndex, List<Vector3> ListMVHoverPoints, Stack<MapAttackTarget> ListMAPAttackTarget)
         {
             if (ListMAPAttackTarget.Count > 0)
             {
-                foreach (Tuple<int, int> FirstEnemy in ListMAPAttackTarget)
+                foreach (MapAttackTarget FirstEnemy in ListMAPAttackTarget)
                 {
-                //ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelStartBattle(this, ActivePlayerIndex, CurrentAttack, ListMVHoverPoints, FirstEnemy.Item1, FirstEnemy.Item2, false));
+                //ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelStartBattle(this, ActivePlayerIndex, CurrentAttack, ListMVHoverPoints, FirstEnemy.PlayerIndex, FirstEnemy.TerritoryIndex, false));
                 }
             }
         }
 
-        public Stack<Tuple<int, int>> GetEnemies(bool FriendlyFire, List<MovementAlgorithmTile> ListAttackPosition)
+        public Stack<MapAttackTarget> GetEnemies(bool FriendlyFire, List<MovementAlgorithmTile> ListAttackPosition)
         {
-            Stack<Tuple<int, int>> ListMAPAttackTarget = new Stack<Tuple<int, int>>();//Player index, Squad index.
+            Stack<MapAttackTarget> ListMAPAttackTarget = new Stack<MapAttackTarget>();
 
             for (int P = 0; P < ListPlayer.Count; P++)
             {
@@ -1410,7 +1669,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     //If one was found.
                     if (TargetIndex >= 0 && (FriendlyFire || ListPlayer[ActivePlayerIndex].TeamIndex != ListPlayer[P].TeamIndex))
                     {
-                        ListMAPAttackTarget.Push(new Tuple<int, int>(P, TargetIndex));
+                        ListMAPAttackTarget.Push(new MapAttackTarget(P, TargetIndex));
                     }
                 }
             }
@@ -1446,7 +1705,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             //Init A star.
             List<MovementAlgorithmTile> ListAllNode = Pathfinder.FindPath(GetAllTerrain(ActiveSquad, ActiveMap), ActiveSquad, ActiveSquad.UnitStat, RangeMaximum, true);
 
-            List<MovementAlgorithmTile> MovementChoice = new List<MovementAlgorithmTile>();
+            List<MovementAlgorithmTile> ListMovementChoice = new List<MovementAlgorithmTile>();
 
             for (int N = 0; N < ListAllNode.Count; N++)
             {
@@ -1458,28 +1717,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                MovementChoice.Add(ListAllNode[N]);
+                ListMovementChoice.Add(ListAllNode[N]);
             }
 
-            return MovementChoice;
+            return ListMovementChoice;
         }
 
-        public void SelectMAPEnemies(int ActivePlayerIndex, int ActiveSquadIndex, MAPAttackAttributes MAPAttributes, List<Vector3> ListMVHoverPoints, List<MovementAlgorithmTile> AttackChoice)
+        public void SelectMAPEnemies(int ActivePlayerIndex, int ActiveSquadIndex, MAPAttackAttributes MAPAttributes, List<Vector3> ListMVHoverPoints, List<MovementAlgorithmTile> ListAttackChoice)
         {
             if (MAPAttributes.Delay > 0)
             {
                 SorcererStreetUnit ActiveSquad = ListPlayer[ActivePlayerIndex].ListSummonedCreature[ActiveSquadIndex].DefendingCreature.GamePiece;
-                ListDelayedAttack.Add(new DelayedAttack(ActiveSquad, ActivePlayerIndex, AttackChoice));
+                ListDelayedAttack.Add(new DelayedAttack(ActiveSquad, ActivePlayerIndex, ListAttackChoice));
                 ListActionMenuChoice.RemoveAllSubActionPanels();
                 ActiveSquad.EndTurn();
             }
             else
             {
-                Stack<Tuple<int, int>> ListMAPAttackTarget = GetEnemies(MAPAttributes.FriendlyFire, AttackChoice);
+                Stack<MapAttackTarget> ListMAPAttackTarget = GetEnemies(MAPAttributes.FriendlyFire, ListAttackChoice);
 
                 if (ListMAPAttackTarget.Count > 0)
                 {
-                    SorcererStreetParams.GlobalContext.ArrayAttackPosition = AttackChoice.ToArray();
+                    SorcererStreetParams.GlobalContext.ArrayAttackPosition = ListAttackChoice.ToArray();
 
                     AttackDirectly(ActivePlayerIndex, ListMVHoverPoints, ListMAPAttackTarget);
                 }
@@ -1488,6 +1747,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Init()
         {
+            //A platform map only holds squares. The board it is placed on runs the game.
+            if (IsAPlatform)
+            {
+                base.Init();
+                return;
+            }
+
             foreach (Player ActivePlayer in ListPlayer)
             {
                 if (ActivePlayer.TeamIndex >= 0 && ActivePlayer.TeamIndex < ListMultiplayerColor.Count)
@@ -1497,28 +1763,101 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SymbolEconomy.Initialize();
+            ShrineEventDraw.Reset();
             GameRule.Init();
 
+            base.Init();
+            if (OpeningCinematic == null)
+            {
+                StartOpeningTurn();
+            }
+        }
+
+        // A playing cinematic fills the screen, so the board under it is not drawn.
+        private bool IsCinematicCoveringBoard()
+        {
+            if (OpeningCinematic != null && OpeningCinematic.Alive)
+            {
+                return true;
+            }
+
+            return ClosingCinematic != null && ClosingCinematic.Alive;
+        }
+
+        public Player GetStoryPlayer()
+        {
+            foreach (Player LocalPlayer in ListPlayer)
+            {
+                if (LocalPlayer.IsPlayerControlled && !LocalPlayer.IsOnline)
+                {
+                    return LocalPlayer;
+                }
+            }
+
+            if (ListPlayer.Count > 0)
+            {
+                return ListPlayer[0];
+            }
+
+            return null;
+        }
+
+        public void PlayOpeningCinematic(string SceneFile)
+        {
+            if (IsInit || IsServer || !IsOfflineOrServer || OpeningCinematic != null)
+            {
+                return;
+            }
+
+            string ScenePath = ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", SceneFile));
+            OpeningCinematic = new SorcererStreetCinematicScreen(ScenePath, GetStoryPlayer());
+            PushScreen(OpeningCinematic);
+        }
+
+        /// <summary>Plays a scene after the match, before the results. A map script linked to Game Over calls it.</summary>
+        public void PlayClosingCinematic(string SceneFile)
+        {
+            if (IsServer || !IsOfflineOrServer || ClosingCinematic != null)
+            {
+                return;
+            }
+
+            string ScenePath = ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", SceneFile));
+            ClosingCinematic = new SorcererStreetCinematicScreen(ScenePath, GetStoryPlayer());
+            PushScreen(ClosingCinematic);
+        }
+
+        /// <summary>Shows the results of the match, after the closing scene when one is playing.</summary>
+        public void ShowMatchResults(Player Winner)
+        {
+            if (ClosingCinematic == null)
+            {
+                MatchResults.GiveGainsAndShowResults(this, Winner);
+                return;
+            }
+
+            MatchWinner = Winner;
+        }
+
+        private void StartOpeningTurn()
+        {
             if (IsOnlineClient)
             {
                 if (ListAllPlayer[0].OnlinePlayerType == OnlinePlayerBase.PlayerTypePlayer)
                 {
                     ListActionMenuChoice.Add(new ActionPanelPlayerDefault(this));
-                    ActionPanelDialogPhase.AddIntrodctionIfAvailable(this);
                 }
             }
             else if (IsClient && ListPlayer.Count > 0)
             {
                 ListActionMenuChoice.Add(new ActionPanelPlayerDefault(this));
-                ActionPanelDialogPhase.AddIntrodctionIfAvailable(this);
                 GlobalPlayerContext.SetPlayer(ActivePlayerIndex, ListPlayer[ActivePlayerIndex]);
             }
-
-            base.Init();
 
             OnNewTurn();
             SorcererStreetAudio.PlayBoardMusic(this);
             SorcererStreetAudio.PlayYourTurn(this);
+            UpdateMapEvent(EventTypeMatchStart, 0);
         }
 
         /// <summary>
@@ -1666,11 +2005,79 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CursorMoved;
         }
 
+        /// <summary>
+        /// Props build their projection from the current viewport, so the camera follows the new size to keep the squares on the scenery.
+        /// </summary>
+        public override void Resize(int Width, int Height)
+        {
+            base.Resize(Width, Height);
+            Camera3D.SetAspectRatio(Width / (float)Height);
+        }
+
+        /// <summary>
+        /// A square's height can exceed a layer, so its world Z does not tell its layer.
+        /// The layer is the one whose square in the cell is nearest to the Z. A cell without a square in any layer uses its nearest empty cell.
+        /// </summary>
+        public override Vector3 ConvertToGridPosition(Vector3 WorldPosition)
+        {
+            Vector3 GridPosition = base.ConvertToGridPosition(WorldPosition);
+            if (GridPosition.X < 0 || GridPosition.X >= MapSize.X || GridPosition.Y < 0 || GridPosition.Y >= MapSize.Y)
+            {
+                return GridPosition;
+            }
+
+            int GridX = (int)GridPosition.X;
+            int GridY = (int)GridPosition.Y;
+            int NearestSquareLayerIndex = -1;
+            int NearestCellLayerIndex = -1;
+            float NearestSquareDistance = float.MaxValue;
+            float NearestCellDistance = float.MaxValue;
+
+            for (int L = 0; L < LayerManager.ListLayer.Count; L++)
+            {
+                TerrainSorcererStreet LayerCell = LayerManager.ListLayer[L].ArrayTerrain[GridX, GridY];
+                float CellDistance = Math.Abs(LayerCell.WorldPosition.Z - WorldPosition.Z);
+
+                if (CellDistance < NearestCellDistance)
+                {
+                    NearestCellDistance = CellDistance;
+                    NearestCellLayerIndex = L;
+                }
+
+                if (LayerCell.TerrainTypeIndex > 0 && CellDistance < NearestSquareDistance)
+                {
+                    NearestSquareDistance = CellDistance;
+                    NearestSquareLayerIndex = L;
+                }
+            }
+
+            if (NearestSquareLayerIndex >= 0)
+            {
+                GridPosition.Z = NearestSquareLayerIndex;
+            }
+            else if (NearestCellLayerIndex >= 0)
+            {
+                GridPosition.Z = NearestCellLayerIndex;
+            }
+
+            return GridPosition;
+        }
+
         public override Vector3 GetFinalPosition(Vector3 WorldPosition)
         {
-            int GridX = (int)WorldPosition.X / TileSize.X;
-            int GridY = (int)WorldPosition.Y / TileSize.Y;
-            int LayerIndex = (int)WorldPosition.Z / LayerHeight;
+            foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+            {
+                TerrainSorcererStreet PlatformSquare = ActivePlatform.GetSquare(WorldPosition);
+                if (PlatformSquare != null)
+                {
+                    return ActivePlatform.GetFinalPosition(WorldPosition, PlatformSquare);
+                }
+            }
+
+            Vector3 GridPosition = ConvertToGridPosition(WorldPosition);
+            int GridX = (int)GridPosition.X;
+            int GridY = (int)GridPosition.Y;
+            int LayerIndex = (int)GridPosition.Z;
 
             Terrain ActiveTerrain = LayerManager.ListLayer[LayerIndex].ArrayTerrain[GridX, GridY];
             DrawableTile ActiveTile = LayerManager.ListLayer[LayerIndex].ArrayTile[GridX, GridY];
@@ -1763,18 +2170,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 BW.AppendByte((byte)ActivePlayer.ListCardInHand.Count);
-                foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+                foreach (Card HandCard in ActivePlayer.ListCardInHand)
                 {
-                    BW.AppendString(ActiveCard.CardType);
-                    BW.AppendString(ActiveCard.Path);
+                    BW.AppendString(HandCard.CardType);
+                    BW.AppendString(HandCard.Path);
                 }
             }
 
             BW.AppendString(BattleMapPath);
 
-            byte[] Data = BW.GetBytes();
+            byte[] ArrayMapData = BW.GetBytes();
             BW.ClearWriteBuffer();
-            return Data;
+            return ArrayMapData;
         }
 
         public void AddProjectile(Projectile3D NewProjectile)
@@ -1797,7 +2204,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (ActiveLayer.ListCampaignSpawns[S].Tag == "E")
                     {
-                        ListPossibleSpawnPoint.Add(new Vector3(ActiveLayer.ListMultiplayerSpawns[S].Position.X, ActiveLayer.ListMultiplayerSpawns[S].Position.Y, L));
+                        ListPossibleSpawnPoint.Add(new Vector3(ActiveLayer.ListCampaignSpawns[S].Position.X, ActiveLayer.ListCampaignSpawns[S].Position.Y, L));
                     }
                 }
             }
@@ -1873,50 +2280,91 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Dictionary<string, GameModeInfo> DicGameType = new Dictionary<string, GameModeInfo>();
 
             DicGameType.Add(DeathmatchGameInfo.ModeName, new DeathmatchGameInfo(true, null));
+            DicGameType.Add(CampaignGameInfo.ModeName, new CampaignGameInfo(true, null));
 
             return DicGameType;
         }
 
+        private void UpdateMutators(GameTime gameTime)
+        {
+            foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+            {
+                ActiveMutator.UpdateBoard(gameTime);
+            }
+        }
+
+        public void QueueCreatureHPChange(SpellCreatureResult CreatureBeforeDamage)
+        {
+            foreach (SpellCreatureResult PendingChange in ListPendingCreatureHPChange)
+            {
+                if (PendingChange.Creature == CreatureBeforeDamage.Creature)
+                {
+                    return;
+                }
+            }
+            ListPendingCreatureHPChange.Add(CreatureBeforeDamage);
+        }
+
+        public void ShowPendingCreatureHPChanges()
+        {
+            if (ListPendingCreatureHPChange.Count == 0 || (ListActionMenuChoice.HasMainPanel && ListActionMenuChoice.Last() is ActionPanelSpellAnimation))
+            {
+                return;
+            }
+            SpellAnimationContent AreaDamage = new SpellAnimationContent(this, ListPendingCreatureHPChange);
+            ListPendingCreatureHPChange.Clear();
+            AreaDamage.ShowCreatureHPChanges();
+        }
+
         public override void SetMutators(List<Mutator> ListMutator)
         {
+            ListActiveMutator.Clear();
+            foreach (SorcererStreetMutator SelectedMutator in ListMutator)
+            {
+                ListActiveMutator.Add(SelectedMutator.CreateForMap(this));
+            }
         }
 
+        /// <summary>
+        /// The players stay on the board. The platform's squares are found through GetTerrain, and the pieces on them follow it in Update.
+        /// </summary>
         public override void AddPlatform(BattleMapPlatform NewPlatform)
         {
-            /*foreach (Player ActivePlayer in ListPlayer)
-            {
-                NewPlatform.AddLocalPlayer(ActivePlayer);
-            }
-            */
             ListPlatform.Add(NewPlatform);
+            ListBoardPlatform.Add(new BoardPlatform(NewPlatform, (SorcererStreetMap)NewPlatform.Map));
         }
 
+        /// <summary>
+        /// Places a platform map on the board. Each square keeps its grid position on the platform and gets the board position of its cell's center,
+        /// moved back to the cell's smallest corner, so a quarter turn keeps WorldPosition on the board grid. The drawable reads World when drawing.
+        /// </summary>
         public override void SetWorld(Matrix World)
         {
-            /*LayerManager.LayerHolderDrawable.SetWorld(World);
-
-            for (int Z = 0; Z < LayerManager.ListLayer.Count; ++Z)
+            if (World == _World)
             {
-                Vector3[] ArrayNewPosition = new Vector3[MapSize.X * MapSize.Y];
+                return;
+            }
+
+            _World = World;
+
+            float HalfTileX = TileSize.X / 2f;
+            float HalfTileY = TileSize.Y / 2f;
+
+            for (int L = 0; L < LayerManager.ListLayer.Count; ++L)
+            {
+                MapLayer ActiveLayer = LayerManager.ListLayer[L];
                 for (int X = 0; X < MapSize.X; ++X)
                 {
                     for (int Y = 0; Y < MapSize.Y; ++Y)
                     {
-                        ArrayNewPosition[X + Y * MapSize.X] = new Vector3(X * 32, (LayerManager.ListLayer[Z].ArrayTerrain[X, Y].Height + Z) * 32, Y * 32);
+                        TerrainSorcererStreet ActiveTerrain = ActiveLayer.ArrayTerrain[X, Y];
+                        Vector3 LocalCenter = new Vector3(X * TileSize.X + HalfTileX, (ActiveTerrain.Height + L) * LayerHeight, Y * TileSize.Y + HalfTileY);
+                        Vector3 WorldCenter = Vector3.Transform(LocalCenter, World);
+
+                        ActiveTerrain.WorldPosition = new Vector3((float)Math.Round(WorldCenter.X - HalfTileX), (float)Math.Round(WorldCenter.Z - HalfTileY), WorldCenter.Y);
                     }
                 }
-
-                Vector3.Transform(ArrayNewPosition, ref World, ArrayNewPosition);
-
-                for (int X = 0; X < MapSize.X; ++X)
-                {
-                    for (int Y = 0; Y < MapSize.Y; ++Y)
-                    {
-                        LayerManager.ListLayer[Z].ArrayTerrain[X, Y].Position
-                            = new Vector3((float)Math.Round(ArrayNewPosition[X + Y * MapSize.X].X / 32), (float)Math.Round(ArrayNewPosition[X + Y * MapSize.X].Z / 32), ArrayNewPosition[X + Y * MapSize.X].Y / 32);
-                    }
-                }
-            }*/
+            }
         }
 
         public override Dictionary<string, ActionPanel> GetOnlineActionPanel()
@@ -1927,253 +2375,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActiveAssembly != null)
             {
                 Dictionary<string, BattleMapActionPanel> DicActionPanelMap = BattleMapActionPanel.LoadFromAssembly(ActiveAssembly, typeof(ActionPanelSorcererStreet), this);
-                foreach (KeyValuePair<string, BattleMapActionPanel> ActiveRequirement in DicActionPanelMap)
+                foreach (KeyValuePair<string, BattleMapActionPanel> MapActionPanelEntry in DicActionPanelMap)
                 {
-                    DicActionPanel.Add(ActiveRequirement.Key, ActiveRequirement.Value);
+                    DicActionPanel.Add(MapActionPanelEntry.Key, MapActionPanelEntry.Value);
                 }
 
                 DicActionPanelMap = BattleMapActionPanel.LoadFromAssembly(ActiveAssembly, typeof(ActionPanelCardSelectionPhase), this);
-                foreach (KeyValuePair<string, BattleMapActionPanel> ActiveRequirement in DicActionPanelMap)
+                foreach (KeyValuePair<string, BattleMapActionPanel> MapActionPanelEntry in DicActionPanelMap)
                 {
-                    DicActionPanel.Add(ActiveRequirement.Key, ActiveRequirement.Value);
+                    DicActionPanel.Add(MapActionPanelEntry.Key, MapActionPanelEntry.Value);
                 }
             }
 
             return DicActionPanel;
         }
-        private sealed class RelocationLandChange
-        {
-            public readonly TerrainSorcererStreet Terrain;
-            public double Frame;
-
-            public RelocationLandChange(TerrainSorcererStreet Terrain)
-            {
-                this.Terrain = Terrain;
-            }
-        }
-
-
-        public void ResolveBattleDisplacements()
-        {
-            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
-            foreach (BattleCreatureInfo DisplacedCreature in new[]
-            {
-                Context.InvaderCreature,
-                Context.DefenderCreature
-            }
-
-            )
-            {
-                if (DisplacedCreature == null || !DisplacedCreature.DisplacedFromBattle || DisplacedCreature.DisplacementResolved)
-                {
-                    continue;
-                }
-
-                TerrainSorcererStreet Source = ListSummonedCreature.FirstOrDefault(Land => Land.DefendingCreature == DisplacedCreature.Creature);
-                if (Source != null)
-                {
-                    RemoveSummonedCreature(Source);
-                }
-
-                if (DisplacedCreature.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.Hand)
-                {
-                    Context.ResolveBattleHandReturn(DisplacedCreature, SorcererStreetParams);
-                    continue;
-                }
-
-                DisplacedCreature.DisplacementResolved = true;
-                TerrainSorcererStreet[] Choices = LayerManager.ListLayer.SelectMany(Layer => Layer.ArrayTerrain.Cast<TerrainSorcererStreet>()).Where(Land => Land != null
-                    && Land.DefendingCreature == null && IsCreatureLand(TerrainHolder.ListTerrainType[Land.TerrainTypeIndex])).ToArray();
-                if (Choices.Length == 0)
-                {
-                    DisplacedCreature.Creature.CurrentHP = 0;
-                    RecordCreatureDeath(DisplacedCreature.Creature);
-                    continue;
-                }
-
-                TerrainSorcererStreet Destination = Choices[RandomHelper.Next(Choices.Length)];
-                DisplacedCreature.Creature.Enchant = null;
-                DisplacedCreature.Creature.ClearAbilities();
-                PlaceSpellCreature(Destination, DisplacedCreature.Owner, DisplacedCreature.Creature);
-                bool LandsFromAbove = DisplacedCreature == Context.DefenderCreature;
-                if (!LandsFromAbove && TerrainHolder.ListTerrainType[Destination.TerrainTypeIndex] == TerrainSorcererStreet.MorphElement)
-                {
-                    ElementalAffinity[] Affinities = DisplacedCreature.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;
-                    string Element = Affinities.Length > 1 ? TerrainSorcererStreet.MultiElement : Affinities.Length == 1 ? Affinities[0].ToString() : TerrainSorcererStreet.NeutralElement;
-                    ChangeTerrainElement(Destination, Element);
-                    RelocationLandChanges.Add(new RelocationLandChange(Destination));
-                }
-
-                DisplacedCreature.Creature.GamePiece.StartArrival(LandsFromAbove);
-                SorcererStreetAudio.PlayCreatureArrival(this, LandsFromAbove);
-            }
-
-            UpdateTotalMagic();
-        }
-
-        private void UpdateCreatureArrivalPresentation(GameTime Time)
-        {
-            double ElapsedFrames = Time.ElapsedGameTime.TotalSeconds * 60;
-            for (int L = RelocationLandChanges.Count - 1; L >= 0; --L)
-            {
-                RelocationLandChange Change = RelocationLandChanges[L];
-                double PreviousFrame = Change.Frame;
-                Change.Frame += ElapsedFrames;
-                if (PreviousFrame < RelocationLandChangeDelay && Change.Frame >= RelocationLandChangeDelay)
-                {
-                    SorcererStreetAudio.PlayRelocationLandChange(this);
-                }
-
-                if (Change.Frame >= RelocationLandChangeDelay + RelocationLandChangeLength)
-                {
-                    RelocationLandChanges.RemoveAt(L);
-                }
-            }
-        }
-
-        internal void DrawRelocationLandChanges(GraphicsDevice Device, Matrix View, Matrix Projection)
-        {
-            if (Content == null)
-            {
-                return;
-            }
-
-            foreach (RelocationLandChange Change in RelocationLandChanges)
-            {
-                if (Change.Frame < RelocationLandChangeDelay)
-                {
-                    continue;
-                }
-
-                if (RelocationLandChangeVisual == null)
-                {
-                    RelocationLandChangeVisual = GetSpellVisual(new SpellPresentation
-                    {
-                        Visual = Path.Combine(Content.RootDirectory, RelocationLandChangeAsset)
-                    });
-                    RelocationLandChangeVisual.IsLooping = false;
-                    RelocationLandChangeVisual.PlayAnimation(RelocationLandChangeClip);
-                    RelocationLandChangeEffect = new AlphaTestEffect(Device);
-                }
-
-                Vector3 Position = Change.Terrain.WorldPosition;
-                Matrix World = Matrix.CreateScale(0.2f, 0.2f, -0.2f) * Matrix.CreateTranslation(Position.X, Position.Z, Position.Y);
-                RelocationLandChangeVisual.SetAnimationSeconds((Change.Frame - RelocationLandChangeDelay) / 60, IncludeTextureClock: true);
-                BlendState Blend = Device.BlendState;
-                DepthStencilState Depth = Device.DepthStencilState;
-                RasterizerState Rasterizer = Device.RasterizerState;
-                SamplerState Sampler = Device.SamplerStates[0];
-                try
-                {
-                    RelocationLandChangeVisual.Draw(Device, new GameTime(), RelocationLandChangeEffect, View, Projection, World);
-                }
-                finally
-                {
-                    Device.BlendState = Blend;
-                    Device.DepthStencilState = Depth;
-                    Device.RasterizerState = Rasterizer;
-                    Device.SamplerStates[0] = Sampler;
-                }
-            }
-        }
-
-        private void ReleaseCreatureArrivalPresentation()
-        {
-            SorcererStreetAudio.Unload(this);
-            RelocationLandChanges.Clear();
-            RelocationLandChangeEffect?.Dispose();
-            RelocationLandChangeEffect = null;
-            RelocationLandChangeVisual = null;
-        }
-
-        public static bool IsCreatureLand(string Type)
-        {
-            return Type == TerrainSorcererStreet.NeutralElement || Type == TerrainSorcererStreet.FireElement || Type == TerrainSorcererStreet.WaterElement
-                || Type == TerrainSorcererStreet.EarthElement || Type == TerrainSorcererStreet.AirElement || Type == TerrainSorcererStreet.MultiElement || Type == TerrainSorcererStreet.MorphElement;
-        }
-
-        public int GetSummonDiscardCount(CreatureCard Creature)
-        {
-            return GetGlobalCreatureAbilities().IgnoreSummoningRequirements ? 0 : Creature.DiscardCardRequired;
-        }
-
-        public bool CanSummonCreature(Player Owner, CreatureCard Creature, TerrainSorcererStreet Destination)
-        {
-            return CanSummonCreature(Owner, Creature, Destination, out _);
-        }
-
-        internal bool CanSummonCreature(Player Owner, CreatureCard Creature, TerrainSorcererStreet Destination, out bool InsufficientGold)
-        {
-            InsufficientGold = false;
-            if (Owner == null || Creature == null || Destination == null || !Owner.ListCardInHand.Contains(Creature))
-            {
-                return false;
-            }
-
-            GlobalCreatureAbilities GlobalAbilities = GetGlobalCreatureAbilities();
-            if (GlobalAbilities.PreventDuplicateSummoning)
-            {
-                foreach (TerrainSorcererStreet OccupiedTerritory in ListSummonedCreature)
-                {
-                    if (OccupiedTerritory.DefendingCreature != null && string.Equals(OccupiedTerritory.DefendingCreature.Path, Creature.Path, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            string TerrainType = TerrainHolder.ListTerrainType[Destination.TerrainTypeIndex];
-            foreach (CreatureCard.ElementalAffinity ForbiddenElement in Creature.ArrayLandLimit)
-            {
-                if (string.Equals(ForbiddenElement.ToString(), TerrainType, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-            }
-
-            if (!GlobalAbilities.IgnoreSummoningRequirements)
-            {
-                if (Owner.ListCardInHand.Count - 1 < Creature.DiscardCardRequired)
-                {
-                    return false;
-                }
-                foreach (KeyValuePair<CreatureCard.ElementalAffinity, int> TerrainRequirement in Creature.DicTerrainRequiement)
-                {
-                    int OwnedElementCount = 0;
-                    foreach (TerrainSorcererStreet OwnedTerritory in Owner.ListSummonedCreature)
-                    {
-                        if (string.Equals(TerrainHolder.ListTerrainType[OwnedTerritory.TerrainTypeIndex], TerrainRequirement.Key.ToString(), StringComparison.OrdinalIgnoreCase))
-                        {
-                            OwnedElementCount++;
-                        }
-                    }
-                    if (OwnedElementCount < TerrainRequirement.Value)
-                    {
-                        return false;
-                    }
-                }
-            }
-            return Owner.CanUseCard(Creature, this, null, out InsufficientGold);
-        }
-
-        public void PayCreatureSummon(Player Owner, CreatureCard Creature, TerrainSorcererStreet Destination, IReadOnlyList<Card> Sacrifices)
-        {
-            Sacrifices = Sacrifices ?? Array.Empty<Card>();
-            if (!CanSummonCreature(Owner, Creature, Destination) || Sacrifices.Count != GetSummonDiscardCount(Creature) || Sacrifices.Distinct().Count() != Sacrifices.Count
-                || Sacrifices.Any(Card => Card == Creature || !Owner.ListCardInHand.Contains(Card)))
-            {
-                throw new InvalidOperationException("The creature's summoning requirements or selected sacrifices are no longer valid.");
-            }
-
-            int Cost = Owner.GetFinalCardCost(Creature, this);
-            Owner.Gold -= Cost;
-            Owner.ListCardInHand.Remove(Creature);
-            foreach (Card Sacrifice in Sacrifices)
-            {
-                Owner.ListCardInHand.Remove(Sacrifice);
-            }
-        }
-
         private Texture2D[] LoadTileBorderLevels(string ColorName)
         {
             Texture2D[] ArrayBorder = new Texture2D[5];
@@ -2195,13 +2410,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void RemoveSummonedCreature(TerrainSorcererStreet Terrain)
         {
-            if (Terrain?.DefendingCreature == null || Terrain.PlayerOwner == null || !ListSummonedCreature.Contains(Terrain) || !Terrain.PlayerOwner.ListSummonedCreature.Contains(Terrain))
-            {
-                throw new InvalidOperationException("Removing a creature requires a registered occupied territory.");
-            }
-
             CreatureCard Creature = Terrain.DefendingCreature;
             OnCreatureRemoved(Creature);
+            CreatureActions.StopAction(Creature);
             DicTeam[Terrain.PlayerOwner.TeamIndex].DecreaseChainLevels(Terrain.TerrainTypeIndex);
             Terrain.PlayerOwner.ListSummonedCreature.Remove(Terrain);
             ListSummonedCreature.Remove(Terrain);
@@ -2210,13 +2421,190 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RefreshLandBorders();
         }
 
-        public void PlaceSpellCreature(TerrainSorcererStreet Terrain, Player Owner, CreatureCard Creature, bool Summoned = false)
+        /// <summary>Removes from the board the creatures of the current battle that are dead. A creature whose death a spell is still showing stays until the spell is done with it.</summary>
+        public void RemoveDeadBattleCreatures()
         {
-            if (Terrain == null || Terrain.DefendingCreature != null || Terrain.PlayerOwner != null || ListSummonedCreature.Contains(Terrain) || !ListPlayer.Contains(Owner) || Creature == null)
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            List<CreatureCard> ListDeferredCreature = Context.ListDeferredSpellDeathCreature;
+            if (Context.SelfCreature.FinalHP <= 0 && (ListDeferredCreature == null || !ListDeferredCreature.Contains(Context.SelfCreature.Creature)))
             {
-                throw new InvalidOperationException("Spell summoning requires a vacant territory, owner and creature.");
+                TerrainSorcererStreet SelfTerritory = GetTerrain(Context.SelfCreature.Creature.GamePiece.Position);
+                if (SelfTerritory != null && SelfTerritory.DefendingCreature == Context.SelfCreature.Creature)
+                {
+                    KillCreature(SelfTerritory);
+                }
             }
 
+            if (Context.OpponentCreature.FinalHP <= 0 && (ListDeferredCreature == null || !ListDeferredCreature.Contains(Context.OpponentCreature.Creature)))
+            {
+                TerrainSorcererStreet OpponentTerritory = GetTerrain(Context.OpponentCreature.Creature.GamePiece.Position);
+                if (OpponentTerritory != null && OpponentTerritory.DefendingCreature == Context.OpponentCreature.Creature)
+                {
+                    KillCreature(OpponentTerritory);
+                }
+            }
+
+            UpdateTotalMagic();
+        }
+
+        public void KillCreature(TerrainSorcererStreet Territory)
+        {
+            KillCreature(Territory, null);
+        }
+
+        /// <summary>The creature of a territory dies: its death abilities play first and may replace it, in which case it stays.</summary>
+        public void KillCreature(TerrainSorcererStreet Territory, SpellActivationContext SpellContext)
+        {
+            CreatureCard KilledCreature = Territory.DefendingCreature;
+            ActivateCreatureDestroyedOutsideBattle(Territory, SpellContext);
+            if (Territory.DefendingCreature != KilledCreature)
+            {
+                return;
+            }
+
+            RecordCreatureDeath(KilledCreature);
+            RemoveSummonedCreature(Territory);
+        }
+
+        /// <summary>A player received a lap bonus: every player's enchantment reacts, to its owner's bonus or to another player's.</summary>
+        public void ActivateLapBonusEnchants(Player BonusRecipient, int BonusAmount)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            for (int P = 0; P < ListPlayer.Count; ++P)
+            {
+                Player EnchantOwner = ListPlayer[P];
+                Enchant OwnerEnchant = EnchantOwner.Enchant;
+                if (OwnerEnchant == null || OwnerEnchant.Skill == null)
+                {
+                    continue;
+                }
+
+                Context.SetMapEffectTarget(this, null, P, null, null, ListPlayer.IndexOf(BonusRecipient));
+                Context.LapBonusAmount = BonusAmount;
+                Context.EnchantmentSourcePlayer = OwnerEnchant.SourcePlayer;
+                GlobalPlayerContext.SetPlayer(P, EnchantOwner);
+                string RequirementName = "Sorcerer Street Other Player Lap Bonus";
+                if (EnchantOwner == BonusRecipient)
+                {
+                    RequirementName = "Sorcerer Street On Lap Bonus";
+                }
+
+                foreach (BaseSkillActivation LapBonusActivation in OwnerEnchant.Skill.GetAvailableActivation(RequirementName))
+                {
+                    LapBonusActivation.Activate(OwnerEnchant.Skill.Name);
+                }
+            }
+
+        }
+
+        /// <summary>A creature was put on a territory: its summon abilities play when it was summoned, then its enchantment is applied again.</summary>
+        public void ActivateCreaturePlacement(TerrainSorcererStreet Territory, bool ActivateSummonEffects)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            CreatureCard PlacedCreature = Territory.DefendingCreature;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(Territory.PlayerOwner);
+            Context.SetMapEffectTarget(this, PlacedCreature, CreatureOwnerIndex, Territory, PlacedCreature, CreatureOwnerIndex);
+            GlobalPlayerContext.SetPlayer(CreatureOwnerIndex, Territory.PlayerOwner);
+            if (ActivateSummonEffects)
+            {
+                Context.SkillActivation.ActivateSkill(PlacedCreature.GetAvailableActivation("Sorcerer Street On Summoned"));
+            }
+
+            if (Territory.DefendingCreature == PlacedCreature)
+            {
+                Enchant CreatureEnchant = PlacedCreature.Enchant;
+                if (CreatureEnchant != null && CreatureEnchant.Skill != null)
+                {
+                    Context.SkillActivation.ActivateCreatureEnchant(CreatureEnchant, SorcererStreetOnCreateRequirement.Name, true);
+                    Context.SkillActivation.ActivateCreatureEnchant(CreatureEnchant, SorcererStreetEnchantPhaseRequirement.Name, true);
+                }
+            }
+
+        }
+
+        /// <summary>A player walks over a territory: its creature's abilities play.</summary>
+        /// <returns>True when an ability stops the player there.</returns>
+        public bool ActivateCreatureWalkedOver(TerrainSorcererStreet Territory, Player WalkingPlayer)
+        {
+            CreatureCard WalkedOverCreature = Territory.DefendingCreature;
+            if (WalkedOverCreature == null || Territory.PlayerOwner == null || WalkedOverCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
+            {
+                return false;
+            }
+
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(Territory.PlayerOwner);
+            int WalkingPlayerIndex = ListPlayer.IndexOf(WalkingPlayer);
+            Context.SetMapEffectTarget(this, WalkedOverCreature, CreatureOwnerIndex, Territory, null, WalkingPlayerIndex);
+            GlobalPlayerContext.SetPlayer(WalkingPlayerIndex, WalkingPlayer);
+            GlobalPlayerContext.MovementStopRequested = false;
+            Context.SkillActivation.ActivateSkill(WalkedOverCreature.GetAvailableActivation("Sorcerer Street On Walked Over"));
+            bool StopMovement = GlobalPlayerContext.MovementStopRequested;
+            GlobalPlayerContext.MovementStopRequested = false;
+            return StopMovement;
+        }
+
+        /// <summary>A creature is destroyed outside a battle: its own abilities play, then its enchantment's.</summary>
+        public void ActivateCreatureDestroyedOutsideBattle(TerrainSorcererStreet Territory, SpellActivationContext SpellContext)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            CreatureCard DestroyedCreature = Territory.DefendingCreature;
+            if (Context.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle || DestroyedCreature == null)
+            {
+                return;
+            }
+
+            Enchant CreatureEnchant = DestroyedCreature.Enchant;
+            SpellActivationContext DestroyingSpellContext = Context.SpellContext;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(Territory.PlayerOwner);
+            Context.SetMapEffectTarget(this, DestroyedCreature, CreatureOwnerIndex, Territory, DestroyedCreature, CreatureOwnerIndex);
+            if (SpellContext != null)
+            {
+                Context.SpellContext = SpellContext;
+            }
+            else
+            {
+                Context.SpellContext = DestroyingSpellContext;
+            }
+
+            if (CreatureEnchant != null)
+            {
+                Context.EnchantmentSourcePlayer = CreatureEnchant.SourcePlayer;
+            }
+            else
+            {
+                Context.EnchantmentSourcePlayer = null;
+            }
+
+            GlobalPlayerContext.SetPlayer(CreatureOwnerIndex, Territory.PlayerOwner);
+            if (!DestroyedCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
+            {
+                Context.SkillActivation.ActivateSkill(DestroyedCreature.GetAvailableActivation("Sorcerer Street Destroyed By Spell"));
+            }
+
+            if (CreatureEnchant != null && CreatureEnchant.Skill != null)
+            {
+                foreach (BaseSkillActivation DestructionActivation in CreatureEnchant.Skill.GetAvailableActivation("Sorcerer Street Destroyed Outside Battle"))
+                {
+                    DestructionActivation.Activate(CreatureEnchant.Skill.Name);
+                }
+            }
+
+        }
+
+        /// <summary>A creature went from one territory to another: its movement abilities play.</summary>
+        public void ActivateCreatureMoved(TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            CreatureCard MovedCreature = DestinationTerritory.DefendingCreature;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(DestinationTerritory.PlayerOwner);
+            Context.SetMapEffectTarget(this, MovedCreature, CreatureOwnerIndex, DestinationTerritory, MovedCreature, CreatureOwnerIndex);
+            Context.PreviousTerrain = SourceTerritory;
+            Context.SkillActivation.ActivateSkill(MovedCreature.GetAvailableActivation("Sorcerer Street On Move"));
+        }
+
+        public void PlaceSpellCreature(TerrainSorcererStreet Terrain, Player Owner, CreatureCard Creature, bool Summoned = false)
+        {
             Terrain.DefendingCreature = Creature;
             Terrain.PlayerOwner = Owner;
             Owner.ListSummonedCreature.Add(Terrain);
@@ -2227,202 +2615,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RefreshLandBorders();
         }
 
-        public void ChangeTerritoryOwner(TerrainSorcererStreet Terrain, Player Owner)
-        {
-            if (Terrain?.DefendingCreature == null || Terrain.PlayerOwner == null || !ListPlayer.Contains(Owner) || !ListSummonedCreature.Contains(Terrain))
-            {
-                throw new InvalidOperationException("Territory ownership requires an occupied territory and a map player.");
-            }
-
-            Player PreviousOwner = Terrain.PlayerOwner;
-            if (Owner == PreviousOwner)
-            {
-                return;
-            }
-
-            PreviousOwner.ListSummonedCreature.Remove(Terrain);
-            DicTeam[PreviousOwner.TeamIndex].DecreaseChainLevels(Terrain.TerrainTypeIndex);
-            Terrain.PlayerOwner = Owner;
-            Owner.ListSummonedCreature.Add(Terrain);
-            DicTeam[Owner.TeamIndex].IncreaseChainLevels(Terrain.TerrainTypeIndex);
-            UpdateTotalMagic();
-            RefreshLandBorders();
-        }
-
-        public void TransformSummonedCreature(TerrainSorcererStreet Terrain, CreatureCard Replacement)
-        {
-            if (Terrain?.DefendingCreature == null || Terrain.PlayerOwner == null || Replacement == null || Replacement == Terrain.DefendingCreature)
-            {
-                throw new InvalidOperationException("Transformation requires an occupied territory and a different creature instance.");
-            }
-
-            Player Owner = Terrain.PlayerOwner;
-            Replacement.Enchant = Terrain.DefendingCreature.Enchant;
-            Replacement.ClearAbilities();
-            RemoveSummonedCreature(Terrain);
-            PlaceSpellCreature(Terrain, Owner, Replacement);
-        }
-
-        public void ChangeTerrainElement(TerrainSorcererStreet Terrain, string Type)
-        {
-            byte TerrainTypeIndex = Convert.ToByte(TerrainHolder.ListTerrainType.IndexOf(Type));
-
-            if (Terrain.DefendingCreature != null && Terrain.PlayerOwner != null)
-            {
-                Team Owner = DicTeam[Terrain.PlayerOwner.TeamIndex];
-                Owner.DecreaseChainLevels(Terrain.TerrainTypeIndex);
-                Owner.IncreaseChainLevels(TerrainTypeIndex);
-            }
-
-            Terrain.TerrainTypeIndex = TerrainTypeIndex;
-            if (!IsServer)
-            {
-                Reset();
-            }
-
-            UpdateTotalMagic();
-        }
-
-        public IReadOnlyList<string> GetMostNumerousTerrainTypes(TerrainSorcererStreet Terrain)
-        {
-            string[] Types =
-            {
-                "Earth",
-                "Water",
-                "Fire",
-                "Air",
-                "Neutral",
-                "Multi"
-            };
-            if (Terrain?.PlayerOwner == null)
-            {
-                return Array.Empty<string>();
-            }
-
-            IGrouping<string, string>[] Groups = Terrain.PlayerOwner.ListSummonedCreature.Select(Land => TerrainHolder.ListTerrainType[Land.TerrainTypeIndex]).Where(Type => Array.IndexOf(Types, Type) >= 0).GroupBy(Type => Type).ToArray();
-            if (Groups.Length == 0)
-            {
-                return Array.Empty<string>();
-            }
-
-            int Most = Groups.Max(Group => Group.Count());
-            return Groups.Where(Group => Group.Count() == Most).Select(Group => Group.Key).OrderBy(Type => Array.IndexOf(Types, Type)).ToArray();
-        }
-
-
-        public TerritoryAbilityCast BeginTerritoryAbility(Player Owner, TerrainSorcererStreet Terrain, ManualSkill Spell)
-        {
-            if (Owner == null || Terrain?.DefendingCreature == null || Terrain.PlayerOwner != Owner || Spell == null)
-            {
-                throw new InvalidOperationException("A territory ability requires its occupied source territory and owner.");
-            }
-
-            PendingTerritoryAbility = new TerritoryAbilityCast(Owner, Terrain, Spell);
-            GlobalPlayerContext.SetPlayer(ListPlayer.IndexOf(Owner), Owner);
-            return PendingTerritoryAbility;
-        }
-
-        public void CancelTerritoryAbility()
-        {
-            if (PendingTerritoryAbility == null)
-            {
-                return;
-            }
-
-            PendingTerritoryAbility = null;
-        }
-
-        public List<TerrainSorcererStreet> GetOccupiedTerritoriesInPlayerArea(Player Player)
-        {
-            TerrainSorcererStreet PlayerTerritory = GetTerrain(Player.GamePiece.Position);
-            List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
-            foreach (Area Area in ListArea)
-            {
-                if (!Area.ListTerrainInArea.Contains(PlayerTerritory))
-                {
-                    continue;
-                }
-
-                foreach (TerrainSorcererStreet Territory in Area.ListTerrainInArea)
-                {
-                    if (Territory.DefendingCreature != null && !ListTargetTerritory.Contains(Territory))
-                    {
-                        ListTargetTerritory.Add(Territory);
-                    }
-                }
-            }
-            return ListTargetTerritory;
-        }
-
-        public bool MeetsSpellRequirements(ManualSkill Spell, Player SpellUser, Player TargetPlayer, TerrainSorcererStreet TargetTerritory)
-        {
-            if (TargetPlayer == null)
-            {
-                TargetPlayer = SpellUser;
-            }
-
-            SpellActivationContext ActiveSpell = SorcererStreetParams.GlobalSpellContext;
-            if (ActiveSpell != null && ActiveSpell.SpellUser == SpellUser)
-            {
-                if (ActiveSpell.Target == TargetPlayer && ActiveSpell.Terrain == TargetTerritory)
-                {
-                    return MeetsSpellRequirements(Spell, ActiveSpell);
-                }
-
-                return MeetsSpellRequirements(Spell, new SpellActivationContext(ActiveSpell, TargetPlayer, null, ActiveSpell.Location, TargetTerritory));
-            }
-
-            if (PendingTerritoryAbility != null && PendingTerritoryAbility.Owner == SpellUser && PendingTerritoryAbility.Spell == Spell)
-            {
-                SpellActivationContext TerritorySpell = new SpellActivationContext(PendingTerritoryAbility);
-                return MeetsSpellRequirements(Spell, new SpellActivationContext(TerritorySpell, TargetPlayer, null, TerritorySpell.Location, TargetTerritory));
-            }
-
-            return MeetsSpellRequirements(Spell, new SpellActivationContext(SpellUser, TargetPlayer, null, null, SpellActivationContext.CardLocations.Hand, TargetTerritory));
-        }
-
-        public bool MeetsSpellRequirements(ManualSkill Spell, SpellActivationContext SpellTargets)
-        {
-            CreatureCard TargetCreature = null;
-            if (SpellTargets.Terrain != null)
-            {
-                TargetCreature = SpellTargets.Terrain.DefendingCreature;
-            }
-
-            int TargetPlayerIndex = ListPlayer.IndexOf(SpellTargets.Target);
-            if (TargetPlayerIndex < 0)
-            {
-                TargetPlayerIndex = ListPlayer.IndexOf(SpellTargets.SpellUser);
-            }
-
-            SorcererStreetBattleContext BattleContext = GlobalSorcererStreetBattleContext;
-            SorcererStreetBattleContext PreviousBattleContext = new SorcererStreetBattleContext(BattleContext);
-            SpellActivationContext PreviousSpell = SorcererStreetParams.GlobalSpellContext;
-            Player PreviousPlayer = GlobalPlayerContext.ActivePlayer;
-            int PreviousPlayerIndex = GlobalPlayerContext.ActivePlayerIndex;
-            try
-            {
-                BattleContext.SetMapEffectTarget(this, TargetCreature, TargetPlayerIndex, SpellTargets.Terrain, TargetCreature, TargetPlayerIndex);
-                BattleContext.Selection = SpellTargets;
-                SorcererStreetParams.GlobalSpellContext = SpellTargets;
-                GlobalPlayerContext.SetPlayer(TargetPlayerIndex, ListPlayer[TargetPlayerIndex]);
-
-                foreach (BaseSkillRequirement Requirement in Spell.ListRequirement)
-                {
-                    if (!Requirement.CanActivatePassive())
-                    {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            finally
-            {
-                BattleContext.RestoreActivation(PreviousBattleContext);
-                SorcererStreetParams.GlobalSpellContext = PreviousSpell;
-                GlobalPlayerContext.SetPlayer(PreviousPlayerIndex, PreviousPlayer);
-            }
-        }
 
         public IEnumerable<TerrainSorcererStreet> GetTerritoriesWithinCreatureMovementRange(TerrainSorcererStreet Source, int MinimumDistance, int MaximumDistance)
         {
@@ -2498,74 +2690,69 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
 
-        public ProjectEternity.Core.Rendering.EffectPlayer GetSpellVisual(SpellPresentation Definition)
-        {
-            string Path = System.IO.Path.GetFullPath(Definition.Visual);
-            if (!SpellVisuals.TryGetValue(Path, out ProjectEternity.Core.Rendering.EffectPlayer Model))
-            {
-                Model = new ProjectEternity.Core.Rendering.EffectPlayer(GameScreen.GraphicsDevice, Content, Path, null, SagaSceneLighting.Default);
-                if (!Model.IsEffectModel)
-                {
-                    Model.Dispose();
-                    throw new InvalidDataException("Spell presentation requires a visual effect asset.");
-                }
-                SpellVisuals.Add(Path, Model);
-            }
-            return Model;
-        }
-
-        private void PreloadSpellVisuals(Player Owner)
-        {
-            if (IsServer || Content == null || GameScreen.GraphicsDevice == null)
-            {
-                return;
-            }
-
-            // Startup pads the player list with empty slots created by Player(null, Params).
-            if (Owner.Inventory == null)
-            {
-                return;
-            }
-
-            if (Owner.ListCardInDeck == null || Owner.ListCardInHand == null)
-            {
-                throw new InvalidOperationException("Spell preloading requires an initialized deck and hand for an occupied player slot.");
-            }
-
-            foreach (SpellCard Spell in Owner.ListCardInDeck.Concat(Owner.ListCardInHand).OfType<SpellCard>())
-            {
-                foreach (SorcererStreetEffect Effect in Spell.ListSpell.SelectMany(Skill => Skill.ListEffect).OfType<SorcererStreetEffect>())
-                {
-                    Effect.PreloadContent();
-                }
-
-                if (Spell.Presentation != null)
-                {
-                    GetSpellVisual(Spell.Presentation.ResolveAssets());
-                }
-            }
-        }
-
         public override void Unload()
         {
-            foreach (ActionPanelCreatureReturnPresentation Presentation in ListActionMenuChoice.GetActionPanels().OfType<ActionPanelCreatureReturnPresentation>())
+            foreach (Player LocalPlayer in ListPlayer)
             {
-                Presentation.Dispose();
+                int ControllerIndex = LocalPlayer.GetLocalControllerIndex();
+                if (ControllerIndex >= 0)
+                {
+                    GamePad.SetVibration(ControllerIndex, 0, 0);
+                }
             }
 
-            ReleaseCreatureArrivalPresentation();
-            GlobalSorcererStreetBattleContext.ClearAbilityAnimations();
-            GlobalSorcererStreetBattleContext.SelfCreature?.Animation?.ActiveAnimation?.Unload();
-            GlobalSorcererStreetBattleContext.OpponentCreature?.Animation?.ActiveAnimation?.Unload();
-            GlobalSorcererStreetBattleContext.Background?.Dispose();
+            foreach (ActionPanelCreatureReturnAnimation ReturnAnimation in ListActionMenuChoice.GetActionPanels().OfType<ActionPanelCreatureReturnAnimation>())
+            {
+                ReturnAnimation.Dispose();
+            }
+
+            if (ActiveShrineEventAnimation != null)
+            {
+                ActiveShrineEventAnimation.Dispose();
+            }
+            if (ActiveTransportAnimation != null)
+            {
+                ActiveTransportAnimation.Dispose();
+            }
+            if (ActiveSpecialTerrainBookDrawChoice != null)
+            {
+                ActiveSpecialTerrainBookDrawChoice.Unload();
+            }
+            if (ActiveCheckpointAnimation != null)
+            {
+                ActiveCheckpointAnimation.Unload();
+            }
+            SorcererStreetAudio.Unload(this);
+            RelocationLandChanges.Unload();
+            LandEffects.Unload();
+            GlobalSorcererStreetBattleContext.AbilityPlayback.ClearAnimations();
+            UnloadCombatantAnimations(GlobalSorcererStreetBattleContext.InvaderCreature);
+            UnloadCombatantAnimations(GlobalSorcererStreetBattleContext.DefenderCreature);
+            if (GlobalSorcererStreetBattleContext.Background != null)
+            {
+                GlobalSorcererStreetBattleContext.Background.Dispose();
+            }
             GlobalSorcererStreetBattleContext.Background = null;
-            foreach (ProjectEternity.Core.Rendering.EffectPlayer Model in SpellVisuals.Values)
+            SpellVisuals.Unload();
+            base.Unload();
+        }
+
+        private static void UnloadCombatantAnimations(BattleCreatureInfo Combatant)
+        {
+            if (Combatant == null)
             {
-                Model.Dispose();
+                return;
             }
 
-            SpellVisuals.Clear();
-            base.Unload();
+            if (Combatant.Animation != null && Combatant.Animation.ActiveAnimation != null)
+            {
+                Combatant.Animation.ActiveAnimation.Unload();
+            }
+
+            if (Combatant.EffectAnimation != null)
+            {
+                Combatant.EffectAnimation.ActiveAnimation.Unload();
+            }
         }
 
 
@@ -2595,174 +2782,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return Math.Max(1, (int)LegacyChain);
             }
             int ChainLevel = 0;
-            foreach (TerrainSorcererStreet Other in ActiveArea.ListTerrainInArea)
+            foreach (TerrainSorcererStreet OtherTerritory in ActiveArea.ListTerrainInArea)
             {
-                if (Other.DefendingCreature != null && Other.PlayerOwner != null && Other.PlayerOwner.TeamIndex == Terrain.PlayerOwner.TeamIndex && Other.TerrainTypeIndex == Terrain.TerrainTypeIndex)
+                if (OtherTerritory.DefendingCreature != null && OtherTerritory.PlayerOwner != null && OtherTerritory.PlayerOwner.TeamIndex == Terrain.PlayerOwner.TeamIndex
+                    && OtherTerritory.TerrainTypeIndex == Terrain.TerrainTypeIndex)
                 {
                     ChainLevel++;
                 }
             }
             return ChainLevel;
         }
+    }
 
-        public int? GetTerritoryAbilityCost(Player Owner, TerrainSorcererStreet Terrain)
+    public sealed class MapAttackTarget
+    {
+        public readonly int PlayerIndex;
+        public readonly int TerritoryIndex;
+
+        public MapAttackTarget(int PlayerIndex, int TerritoryIndex)
         {
-            if (Owner == null || !ListPlayer.Contains(Owner) || Terrain == null || Terrain.DefendingCreature == null || Terrain.DefendingCreature.TerritoryAbility == null)
-            {
-                return null;
-            }
-            return Terrain.DefendingCreature.TerritoryAbility.ActivationCost;
-        }
-
-        public bool CanUseTerritoryAbility(Player Owner, TerrainSorcererStreet Terrain)
-        {
-            int Cost;
-            return CanUseTerritoryAbility(Owner, Terrain, out Cost);
-        }
-
-        internal bool CanUseTerritoryAbility(Player Owner, TerrainSorcererStreet Terrain, out int Cost)
-        {
-            Cost = -1;
-            if (Owner == null || !ListPlayer.Contains(Owner) || Terrain == null || Terrain.PlayerOwner != Owner || Terrain.DefendingCreature == null || !Owner.ListSummonedCreature.Contains(Terrain)
-                || !ListSummonedCreature.Contains(Terrain) || !GlobalSorcererStreetBattleContext.CanCreatureUseEffect(Terrain.DefendingCreature,
-                SorcererStreetBattleContext.EffectActivationPhases.Enchant) || GetGlobalCreatureAbilities().DisableTerritoryAbilities)
-            {
-                return false;
-            }
-
-            int? AbilityCost = GetTerritoryAbilityCost(Owner, Terrain);
-            if (!AbilityCost.HasValue)
-            {
-                return false;
-            }
-            Cost = AbilityCost.Value;
-            return Cost >= 0 && Owner.Gold >= Cost;
-        }
-
-        public IReadOnlyList<TerrainSorcererStreet> GetTerritoryCreatureDestinations(Player Owner, TerrainSorcererStreet Source)
-        {
-            if (!CanMoveTerritoryCreature(Owner, Source))
-            {
-                return Array.Empty<TerrainSorcererStreet>();
-            }
-
-            CardAbilities Abilities = Source.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            List<TerrainSorcererStreet> ListMovementDestination = new List<TerrainSorcererStreet>();
-            AddAdjacentTerritoryDestinations(Source, ListMovementDestination);
-            AddFreeTravelDestinations(Source, Abilities, ListMovementDestination);
-
-            bool CanInvade = !IsOnlineClient && OnlineServer == null;
-            List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
-            foreach (TerrainSorcererStreet Land in ListMovementDestination)
-            {
-                if (IsLegalTerritoryDestination(Owner, Source, Land, CanInvade))
-                {
-                    ListDestination.Add(Land);
-                }
-            }
-            return ListDestination;
-        }
-
-        private bool CanMoveTerritoryCreature(Player Owner, TerrainSorcererStreet Source)
-        {
-            if (Owner == null || Source == null || Source.DefendingCreature == null || Source.PlayerOwner != Owner)
-            {
-                return false;
-            }
-            if (!Owner.ListSummonedCreature.Contains(Source) || !ListSummonedCreature.Contains(Source))
-            {
-                return false;
-            }
-            CardAbilities Abilities = Source.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            if (Abilities.IsDefensive)
-            {
-                return false;
-            }
-            if (Source.DefendingCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
-            {
-                return false;
-            }
-            if (GetGlobalCreatureAbilities().DisableMoveAndExchange)
-            {
-                return false;
-            }
-            return true;
-        }
-
-        private void AddAdjacentTerritoryDestinations(TerrainSorcererStreet Source, List<TerrainSorcererStreet> ListDestination)
-        {
-            Dictionary<float, TerrainSorcererStreet> DicNeighbor = ActionPanelMovementPhase.GetNextTerrains(this, Source.WorldPosition, DirectionNone, false);
-            foreach (TerrainSorcererStreet Land in DicNeighbor.Values)
-            {
-                if (!ListDestination.Contains(Land))
-                {
-                    ListDestination.Add(Land);
-                }
-            }
-        }
-
-        private void AddFreeTravelDestinations(TerrainSorcererStreet Source, CardAbilities Abilities, List<TerrainSorcererStreet> ListDestination)
-        {
-            if (!Abilities.FreeTravel && Abilities.ListFreeTravelTerrainType.Count == 0)
-            {
-                return;
-            }
-            Area ActiveArea = GetTerrainArea(Source);
-            if (ActiveArea == null)
-            {
-                return;
-            }
-            foreach (TerrainSorcererStreet Land in ActiveArea.ListTerrainInArea)
-            {
-                if (Land.DefendingCreature != null || Land.PlayerOwner != null)
-                {
-                    continue;
-                }
-                string TerrainType = TerrainHolder.ListTerrainType[Land.TerrainTypeIndex];
-                if (!Abilities.FreeTravel && !Abilities.ListFreeTravelTerrainType.Contains(TerrainType))
-                {
-                    continue;
-                }
-                if (!ListDestination.Contains(Land))
-                {
-                    ListDestination.Add(Land);
-                }
-            }
-        }
-
-        private bool IsLegalTerritoryDestination(Player Owner, TerrainSorcererStreet Source, TerrainSorcererStreet Land, bool CanInvade)
-        {
-            if (Land == Source || !(Land is ElementalTerrain))
-            {
-                return false;
-            }
-            if (Land.DefendingCreature == null)
-            {
-                return true;
-            }
-            return CanInvade && Land.CanBeInvadedBy(Owner);
-        }
-
-        public void MoveTerritoryCreature(Player Owner, TerrainSorcererStreet Source, TerrainSorcererStreet Destination)
-        {
-            if (Owner == null || Source == null || Destination == null || Source.DefendingCreature == null || Source.PlayerOwner != Owner || !Owner.ListSummonedCreature.Contains(Source)
-                || !ListSummonedCreature.Contains(Source))
-            {
-                throw new InvalidOperationException("Moving a creature requires its occupied source territory and owner.");
-            }
-
-            CreatureCard Creature = Source.DefendingCreature;
-
-            if (Destination.DefendingCreature != null)
-            {
-                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellInvasion(this, new SpellInvasion(Owner, Creature, Source, Destination, true)));
-            }
-            else
-            {
-                RemoveSummonedCreature(Source);
-                PlaceSpellCreature(Destination, Owner, Creature);
-                EnchantHelper.OnCreatureMoved(this, Source, Destination);
-            }
+            this.PlayerIndex = PlayerIndex;
+            this.TerritoryIndex = TerritoryIndex;
         }
     }
 }

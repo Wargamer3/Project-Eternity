@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    internal sealed class ActionPanelSummonSacrifices : ActionPanelSpellChoice
+    public sealed class ActionPanelSummonSacrifices : ActionPanelSpellChoice
     {
         private readonly Player Summoner;
         private readonly CreatureCard Creature;
@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly List<Card> ListSacrificeChoice;
         private readonly List<Card> ListSacrifice;
 
-        internal ActionPanelSummonSacrifices(SorcererStreetMap Map, Player Summoner, CreatureCard Creature, int SacrificeCost, List<Card> ListSacrifice)
+        public ActionPanelSummonSacrifices(SorcererStreetMap Map, Player Summoner, CreatureCard Creature, int SacrificeCost, List<Card> ListSacrifice)
             : this(Map, Summoner, Creature, SacrificeCost, ListSacrifice, GetSacrificeChoices(Summoner, Creature, ListSacrifice))
         {
         }
@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListSacrificeChoice;
         }
 
-        internal static List<Card> GetCheapestCreatureSacrifices(Player Summoner, CreatureCard Creature, int SacrificeCost)
+        public static List<Card> GetCheapestCreatureSacrifices(Player Summoner, CreatureCard Creature, int SacrificeCost)
         {
             List<Card> ListSacrifice = new List<Card>(SacrificeCost);
             for (int C = 0; C < SacrificeCost; C++)

@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected Player ActivePlayer;
         protected TerrainSorcererStreet ActiveTerrain;
         protected bool HasTerritoryAbility;
+        private int TerritoryAbilityCost;
         private readonly bool AllowExchange = true;
         private bool HasCreatureExchange;
         private int AIMenuIndex = -1;
@@ -83,7 +84,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            HasTerritoryAbility = Map.GetTerritoryAbilityCost(ActivePlayer, ActiveTerrain).HasValue;
+            HasTerritoryAbility = ActionPanelUseTerritoryAbility.HasTerritoryAbility(Map, ActivePlayer, ActiveTerrain);
+            if (HasTerritoryAbility)
+            {
+                TerritoryAbilityCost = ActionPanelUseTerritoryAbility.GetTerritoryAbilityCost(ActiveTerrain);
+            }
             HasCreatureExchange = AllowExchange && ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain).Count > 0;
         }
 
@@ -123,17 +128,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
+            int LastActionMenuIndex = 4;
+            if (HasTerritoryAbility)
+            {
+                LastActionMenuIndex = 5;
+            }
+
             if (InputHelper.InputUpPressed())
             {
                 if (--ActionMenuCursor < 0)
                 {
-                    ActionMenuCursor = HasTerritoryAbility ? 5 : 4;
+                    ActionMenuCursor = LastActionMenuIndex;
                 }
                 SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputDownPressed())
             {
-                if (++ActionMenuCursor > (HasTerritoryAbility ? 5 : 4))
+                if (++ActionMenuCursor > LastActionMenuIndex)
                 {
                     ActionMenuCursor = 0;
                 }
@@ -204,7 +215,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        internal void OpenCreatureExchange()
+        public void OpenCreatureExchange()
         {
             if (!AllowExchange)
             {
@@ -222,15 +233,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            ActiveTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            ActiveTerrain = Map.ReadTerritory(BR);
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
-            BW.AppendFloat(ActiveTerrain.WorldPosition.X);
-            BW.AppendFloat(ActiveTerrain.WorldPosition.Y);
-            BW.AppendFloat(ActiveTerrain.LayerIndex);
+            Map.WriteTerritory(BW, ActiveTerrain);
         }
 
         protected override ActionPanel Copy()
@@ -292,7 +301,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (HasTerritoryAbility)
             {
                 CurrentY += LineHeight;
-                g.DrawString(Map.fntMenuText, "Creature Ability (" + Map.GetTerritoryAbilityCost(ActivePlayer, ActiveTerrain) + "G)", new Vector2(CurrentX + 10, CurrentY), Map.CanUseTerritoryAbility(ActivePlayer, ActiveTerrain) ? SorcererStreetMap.TextColor : Color.Gray);
+                Color AbilityTextColor = Color.Gray;
+                if (ActionPanelUseTerritoryAbility.CanUseTerritoryAbility(Map, ActivePlayer, ActiveTerrain))
+                {
+                    AbilityTextColor = SorcererStreetMap.TextColor;
+                }
+
+                g.DrawString(Map.fntMenuText, "Creature Ability (" + TerritoryAbilityCost + "G)", new Vector2(CurrentX + 10, CurrentY), AbilityTextColor);
             }
 
             CurrentY += LineHeight;

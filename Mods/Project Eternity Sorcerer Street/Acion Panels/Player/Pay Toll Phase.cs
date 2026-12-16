@@ -12,11 +12,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelPayTollPhase : ActionPanelCardSelectionPhase
     {
         private const string PanelName = "PayToll";
-        private static readonly int[] ArrayMinimumCapturePercent;
+        private static readonly int[] ArrayMinimumCapturePercent = new int[]
+        { 30, 35, 40, 45, 51, 60, 70, 85, 100 };
 
         private readonly TerrainSorcererStreet ActiveTerrain;
         private Card _ForecastedCard;
-        private BattleForecast.ItemForecast _InvasionForecast;
+        private bool WaitingForTollQuotes;
+        private int PendingToll;
+        private AIBattleForecast.ItemForecast _InvasionForecast;
 
         public ActionPanelPayTollPhase(SorcererStreetMap Map)
             : base(PanelName, Map, CreatureCard.CreatureCardType)
@@ -29,13 +32,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActiveTerrain = ActiveTerrain;
         }
 
-        static ActionPanelPayTollPhase()
-        {
-            ArrayMinimumCapturePercent = new int[]
-            { 30, 35, 40, 45, 51, 60, 70, 85, 100 };
-        }
-
-
         public override void OnSelect()
         {
             _ForecastedCard = null;
@@ -45,6 +41,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForTollQuotes)
+            {
+                FinishPayment();
+                return;
+            }
+
             base.DoUpdate(gameTime);
             if (ActivePlayer.IsPlayerControlled && AnimationPhase == AnimationPhases.CardSelection)
             {
@@ -73,8 +75,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard InvadingCreature = ActivePlayer.GetCreatureInHand(ActionMenuCursor);
             int SummonCost = ActivePlayer.GetFinalCardCost(InvadingCreature, Map);
-            List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(ActivePlayer, InvadingCreature, Map.GetSummonDiscardCount(InvadingCreature));
-            BattleForecast Forecast = new BattleForecast(Map, ActiveTerrain, ActivePlayerIndex);
+            List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(ActivePlayer, InvadingCreature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, InvadingCreature));
+            AIBattleForecast Forecast = new AIBattleForecast(Map, ActiveTerrain, ActivePlayerIndex);
             _InvasionForecast = Forecast.ChooseInvasionItem(InvadingCreature, SummonCost, ListSacrifice);
         }
 
@@ -86,7 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
             CreatureCard HandCreature = ActivePlayer.GetCreatureInHand(ActivePlayer.ListCardInHand.IndexOf(HandCard));
-            return Map.CanSummonCreature(ActivePlayer, HandCreature, ActiveTerrain, out InsufficientGold);
+            return ActionPanelCreatureSummon.CanSummonCreature(Map, ActivePlayer, HandCreature, ActiveTerrain, out InsufficientGold);
         }
 
         protected override void ChooseCardForAI()
@@ -94,7 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayerAICardToUseIndex = GetBestInvasionForAI(Map, ActivePlayerIndex, ActiveTerrain, ListRejectedCard, out _);
         }
 
-        internal static int GetBestInvasionForAI(SorcererStreetMap Map, int InvaderIndex, TerrainSorcererStreet Territory, List<Card> ListRejectedCard, out long BestInvasionGain)
+        public static int GetBestInvasionForAI(SorcererStreetMap Map, int InvaderIndex, TerrainSorcererStreet Territory, List<Card> ListRejectedCard, out long BestInvasionGain)
         {
             Player Invader = Map.ListPlayer[InvaderIndex];
             int BestHandIndex = Invader.ListCardInHand.Count;
@@ -108,7 +110,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int C = 0; C < Invader.ListCardInHand.Count; C++)
             {
                 CreatureCard Creature = Invader.GetCreatureInHand(C);
-                if (Creature != null && (ListRejectedCard == null || !ListRejectedCard.Contains(Creature)) && Map.CanSummonCreature(Invader, Creature, Territory))
+                if (Creature != null && (ListRejectedCard == null || !ListRejectedCard.Contains(Creature)) && ActionPanelCreatureSummon.CanSummonCreature(Map, Invader, Creature, Territory))
                 {
                     ListInvadingHandIndex.Add(C);
                 }
@@ -119,7 +121,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             int Toll = GetToll(Invader, Territory);
-            BattleForecast Trial = new BattleForecast(Map, Territory, InvaderIndex);
+            AIBattleForecast Trial = new AIBattleForecast(Map, Territory, InvaderIndex);
             int MinimumCapturePercent = GetMinimumCapturePercent(Invader);
             long BestValue = 0;
             int BestSummonCost = 0;
@@ -127,43 +129,43 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 CreatureCard Creature = Invader.GetCreatureInHand(HandIndex);
                 int SummonCost = Invader.GetFinalCardCost(Creature, Map);
-                long Value = GetInvasionValue(Map, Invader, Territory, Trial, Creature, SummonCost, Toll, MinimumCapturePercent);
-                if (Value > BestValue || (Value > 0 && Value == BestValue && SummonCost < BestSummonCost))
+                long InvasionGoldEstimate = GetInvasionValue(Map, Invader, Territory, Trial, Creature, SummonCost, Toll, MinimumCapturePercent);
+                if (InvasionGoldEstimate > BestValue || (InvasionGoldEstimate > 0 && InvasionGoldEstimate == BestValue && SummonCost < BestSummonCost))
                 {
-                    BestValue = Value;
+                    BestValue = InvasionGoldEstimate;
                     BestSummonCost = SummonCost;
                     BestHandIndex = HandIndex;
                 }
             }
 
-            BestInvasionGain = BestValue / BattleForecast.ItemSampleCount;
+            BestInvasionGain = BestValue / AIBattleForecast.ItemSampleCount;
             return BestHandIndex;
         }
 
-        internal static int GetMinimumCapturePercent(Player Invader)
+        public static int GetMinimumCapturePercent(Player Invader)
         {
             int Aggressiveness = Invader.Inventory.Character.Character.PlayerCharacterAIParameter.InvasionAggressiveness;
             return ArrayMinimumCapturePercent[Math.Clamp(Aggressiveness, 1, 9) - 1];
         }
 
-        private static long GetInvasionValue(SorcererStreetMap Map, Player Invader, TerrainSorcererStreet Territory, BattleForecast Trial, CreatureCard Creature, int SummonCost, int Toll,
+        private static long GetInvasionValue(SorcererStreetMap Map, Player Invader, TerrainSorcererStreet Territory, AIBattleForecast Trial, CreatureCard Creature, int SummonCost, int Toll,
             int MinimumCapturePercent)
         {
-            List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Invader, Creature, Map.GetSummonDiscardCount(Creature));
-            BattleForecast.ItemForecast Equipment = Trial.ChooseInvasionItem(Creature, SummonCost, ListSacrifice);
-            if (Equipment.Captures * 100 < BattleForecast.ItemSampleCount * MinimumCapturePercent)
+            List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Invader, Creature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Creature));
+            AIBattleForecast.ItemForecast Equipment = Trial.ChooseInvasionItem(Creature, SummonCost, ListSacrifice);
+            if (Equipment.Captures * 100 < AIBattleForecast.ItemSampleCount * MinimumCapturePercent)
             {
                 return 0;
             }
 
             long TotalCost = Convert.ToInt64(SummonCost) + Equipment.Cost;
-            foreach (Card Sacrifice in ListSacrifice)
+            foreach (Card CardToSacrifice in ListSacrifice)
             {
-                TotalCost += Sacrifice.MagicCost;
+                TotalCost += CardToSacrifice.MagicCost;
             }
 
             int TerritoryValue = Math.Max(Territory.BaseValue, Territory.CurrentValue);
-            return Convert.ToInt64(Equipment.Captures) * TerritoryValue + Convert.ToInt64(Equipment.DefenderLosesLand) * Toll - TotalCost * BattleForecast.ItemSampleCount;
+            return Convert.ToInt64(Equipment.Captures) * TerritoryValue + Convert.ToInt64(Equipment.DefenderLosesLand) * Toll - TotalCost * AIBattleForecast.ItemSampleCount;
         }
 
         public override void OnCardSelected(Card CardSelected)
@@ -173,14 +175,95 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnEndCardSelected()
         {
-            PayToll(Map, ActivePlayer, ActiveTerrain);
+            PendingToll = GetToll(ActivePlayer, ActiveTerrain);
+            WaitingForTollQuotes = ShowTollQuotes(Map, ActivePlayer, ActiveTerrain.PlayerOwner, PendingToll);
+            if (!WaitingForTollQuotes)
+            {
+                FinishPayment();
+            }
+        }
 
+        private void FinishPayment()
+        {
+            WaitingForTollQuotes = false;
+            PayToll(Map, ActivePlayer, ActiveTerrain, PendingToll);
             Map.EndPlayerPhase();
+        }
+
+        public static bool ShowTollQuotes(SorcererStreetMap Map, Player PayingPlayer, Player TollRecipient, int Toll)
+        {
+            if (Toll <= 0 || !ActionPanelDialogPhase.CanShowQuotes(Map))
+            {
+                return false;
+            }
+
+            int QuoteChance = 40;
+            if (Toll >= 1000)
+            {
+                QuoteChance = 90;
+            }
+            else if (Toll >= 200)
+            {
+                QuoteChance = 75;
+            }
+
+            ActionPanelDialogPhase PayerDialog = null;
+            if (ActionPanelDialogPhase.CanSpeak(PayingPlayer))
+            {
+                PlayerCharacter Character = PayingPlayer.Inventory.Character.Character;
+                QuoteSet TollLossQuotes = Character.SmallMoneyLoss;
+                if (Toll >= 1000)
+                {
+                    TollLossQuotes = Character.LargeMoneyLoss;
+                }
+                else if (Toll >= 200)
+                {
+                    TollLossQuotes = Character.MediumMoneyLoss;
+                }
+
+                PayerDialog = ActionPanelDialogPhase.GetQuotePanel(Map, PayingPlayer, TollLossQuotes, TollRecipient);
+                if (PayerDialog != null && RandomHelper.Next(100) >= QuoteChance)
+                {
+                    return false;
+                }
+            }
+
+            bool RecipientSpeaking = false;
+            if (!TollRecipient.IsPlayerControlled && ActionPanelDialogPhase.CanSpeak(TollRecipient) && RandomHelper.Next(100) < QuoteChance)
+            {
+                PlayerCharacter Character = TollRecipient.Inventory.Character.Character;
+                QuoteSet TollGainQuotes = Character.SmallMoneyGains;
+                if (Toll >= 1000)
+                {
+                    TollGainQuotes = Character.BigMoneyGains;
+                }
+                else if (Toll >= 200)
+                {
+                    TollGainQuotes = Character.MediumMoneyGains;
+                }
+
+                RecipientSpeaking = ActionPanelDialogPhase.ShowQuote(Map, TollRecipient, TollGainQuotes, PayingPlayer);
+            }
+
+            if (PayerDialog != null)
+            {
+                // The last panel added takes input first.
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(PayerDialog);
+                return true;
+            }
+
+            return RecipientSpeaking;
         }
 
         public static int PayToll(SorcererStreetMap Map, Player PayingPlayer, TerrainSorcererStreet ActiveTerrain)
         {
             int Toll = GetToll(PayingPlayer, ActiveTerrain);
+            PayToll(Map, PayingPlayer, ActiveTerrain, Toll);
+            return Toll;
+        }
+
+        public static void PayToll(SorcererStreetMap Map, Player PayingPlayer, TerrainSorcererStreet ActiveTerrain, int Toll)
+        {
             PayingPlayer.Gold -= Toll;
             ActiveTerrain.PlayerOwner.Gold += Toll;
 
@@ -198,11 +281,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Map.UpdateTotalMagic();
-
-            return Toll;
         }
 
-        internal static int GetToll(Player PayingPlayer, TerrainSorcererStreet Territory)
+        public static int GetToll(Player PayingPlayer, TerrainSorcererStreet Territory)
         {
             if (PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).TollProtection || PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Battle).TollProtection
                 || Territory.PlayerOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).TollLimit || Territory.PlayerOwner.GetCurrentAbilities(EffectActivationPhases.Battle).TollLimit)
@@ -210,10 +291,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return 0;
             }
 
-            return ApplyTollModifiers(Territory, Territory.CurrentToll);
+            int Toll = ApplyTollModifiers(Territory, Territory.CurrentToll);
+            float PayerMultiplier = PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).PaidTollMultiplier;
+            float OwnerMultiplier = Territory.PlayerOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).CollectedTollMultiplier;
+            return Convert.ToInt32(Math.Truncate(Toll * PayerMultiplier * OwnerMultiplier));
         }
 
-        internal static int ApplyTollModifiers(TerrainSorcererStreet Territory, int Toll)
+        public static int ApplyTollModifiers(TerrainSorcererStreet Territory, int Toll)
         {
             CardAbilities DefenderAbilities = Territory.DefendingCreature.GetCurrentAbilities(EffectActivationPhases.Enchant);
             if (DefenderAbilities.TollOverride >= 0)
@@ -221,9 +305,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Toll = DefenderAbilities.TollOverride;
             }
 
-            foreach (ValueModifier Modifier in DefenderAbilities.ListTollModifier)
+            foreach (ValueModifier TollModifier in DefenderAbilities.ListTollModifier)
             {
-                Toll = Modifier.ApplyModifier(Toll);
+                Toll = TollModifier.ApplyModifier(Toll);
             }
             return Toll;
         }
@@ -251,7 +335,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float TextY = DescriptionY + _ForecastedCard.DescriptionText.SizeBox.Y + 16;
             float TextScale = 0.8f;
             float LineHeight = Map.fntMenuText.LineSpacing * TextScale;
-            int PredictedVictoryPercent = Convert.ToInt32(_InvasionForecast.Captures * 100d / BattleForecast.ItemSampleCount);
+            int PredictedVictoryPercent = Convert.ToInt32(_InvasionForecast.Captures * 100d / AIBattleForecast.ItemSampleCount);
             string EquipmentText = "Without equipment";
             if (_InvasionForecast.Item != null)
             {

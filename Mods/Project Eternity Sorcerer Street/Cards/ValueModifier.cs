@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return (int)(Value % this.Modifier);
 
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(Operator));
+                    return Value;
             }
         }
     }

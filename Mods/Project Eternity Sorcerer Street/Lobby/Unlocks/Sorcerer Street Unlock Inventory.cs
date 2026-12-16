@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static bool IsContentFileRead;
         public static bool AreAssetsAllLoaded;
         public static Task LoadTask;
-        private static readonly object LockObject;
+        private static readonly object LockObject = new object ();
 
         public const string UnlockFolder = "User data/Player Unlocks/Sorcerer Street/";
 
@@ -273,12 +273,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicOwnedCharacterSkin = new Dictionary<string, UnlockableCharacterSkin>();
             DicOwnedCharacterAlt = new Dictionary<string, UnlockableCharacterSkin>();
         }
-
-        static SorcererStreetPlayerUnlockInventory()
-        {
-            LockObject = new object ();
-        }
-
 
         public static void EnsureUnlockFileReadingStarted()
         {
@@ -665,45 +659,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static void ReadUnlockFile()
         {
             IniFileReader Reader = new IniFileReader("Content/Sorcerer Street Lobby Unlocks.ini");
-            List<Dictionary<string, string>> Headers = new List<Dictionary<string, string>>();
+            List<Dictionary<string, string>> ListHeader = new List<Dictionary<string, string>>();
             while (Reader.CanRead)
             {
-                Dictionary<string, string> Header = Reader.ReadAllValues();
-                if (Header.Count > 0)
+                Dictionary<string, string> DicHeader = Reader.ReadAllValues();
+                if (DicHeader.Count > 0)
                 {
-                    Headers.Add(Header);
+                    ListHeader.Add(DicHeader);
                 }
             }
 
             lock (LockObject)
             {
-                foreach (Dictionary<string, string> Header in Headers)
+                foreach (Dictionary<string, string> DicHeader in ListHeader)
                 {
-                    ApplyHeader(Header);
+                    ApplyHeader(DicHeader);
                 }
             }
         }
 
-        private static void ApplyHeader(Dictionary<string, string> ActiveHeaderValues)
+        private static void ApplyHeader(Dictionary<string, string> DicHeaderValue)
         {
-            string ItemType = ActiveHeaderValues["Type"];
-            string ItemPath = ActiveHeaderValues["Path"];
+            string ItemType = DicHeaderValue["Type"];
+            string ItemPath = DicHeaderValue["Path"];
             switch (ItemType)
             {
                 case "Book":
-                    BookLoader.ReadUnlockHeader(ItemPath, ActiveHeaderValues);
+                    BookLoader.ReadUnlockHeader(ItemPath, DicHeaderValue);
                     break;
 
                 case "Card":
-                    CardLoader.ReadUnlockHeader(ItemPath, ActiveHeaderValues);
+                    CardLoader.ReadUnlockHeader(ItemPath, DicHeaderValue);
                     break;
 
                 case "Character":
-                    CharacterLoader.ReadUnlockHeader(ItemPath, ActiveHeaderValues);
+                    CharacterLoader.ReadUnlockHeader(ItemPath, DicHeaderValue);
                     break;
 
                 case "Mission":
-                    MissionLoader.ReadUnlockHeader(ItemPath, ActiveHeaderValues);
+                    MissionLoader.ReadUnlockHeader(ItemPath, DicHeaderValue);
                     break;
 
                 case "Consumable":

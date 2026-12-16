@@ -19,10 +19,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class BattleTesterScreen : GameScreen
     {
+        private enum SetupChoices
+        {
+            Nothing, DefenderCreature, DefenderItem, DefenderEnchant, DefenderPlayerEnchant, DefenderMapCreatures,
+            InvaderCreature, InvaderItem, InvaderEnchant, InvaderPlayerEnchant, InvaderMapCreatures,
+        }
+
+        // Where a phase button stops the preparation: right after the named phase has played.
+        public enum PreparationStops { TerrainBonuses, DefenderCreatureModifiers, DefenderEnchantModifiers, DefenderItemModifiers, None }
+
+        private enum PhasesChoices { Idle, IntroPhase, Preparation, PrepareAttackPhase, AttackAnimation, BattleResults, ResultPhase }
+
 
         private BattleAttackSequence AttackSequence;
-        private BattlePreparationSequence PreparationSequence;
-        private BattlePreparationSequence.Steps PreparationStopStep;
+        // The attack being played. Null between two attacks.
+        private SimulatedBattleAttack ActiveAttack;
+        private SimulatedBattlePreparation Preparation;
+        private PreparationStops PreparationStop;
 
         #region Ressources
 
@@ -90,7 +103,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private BoxButton AttackPhaseButton;
         private BoxButton CounterPhaseButton;
         private BoxButton ResultPhaseButton;
-        private BoxButton NativeAttackPreviewButton;
 
         #endregion
 
@@ -116,7 +128,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SetupChoices SetupChoice;
         private PhasesChoices PhasesChoice;
         private PhasesChoices PhasesEnd;
-        private BattleResultSequence ResultSequence;
+        private SimulatedBattleResult ResultSequence;
         private EditBookCardListFilterScreen CardSelectionScreen;
         private SorcererStreetBattleContext Context;
         private double BattleIntroTime;
@@ -126,22 +138,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private BattleCreatureInfo DefenderCreature;
 
         private List<SimpleAnimation> ListAttackAnimation;
-        private readonly Dictionary<BattleCreatureInfo, (SimpleAnimation Animation, Vector2 Position)> PreviousAttackAnimations;
+        private readonly Dictionary<BattleCreatureInfo, PreviousAttackAnimation> DicPreviousAttackAnimation;
 
         private Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
-        private enum SetupChoices
+        private CardBook ActiveBookSelection
         {
-            Nothing, DefenderCreature, DefenderItem, DefenderEnchant, DefenderPlayerEnchant, DefenderMapCreatures,
-            InvaderCreature, InvaderItem, InvaderEnchant, InvaderPlayerEnchant, InvaderMapCreatures,
+            get
+            {
+                if (UseGlobalBook)
+                {
+                    return AllCardsBook;
+                }
+                return ActiveBook;
+            }
         }
 
-        private enum PhasesChoices { Idle, IntroPhase, Preparation, PrepareAttackPhase, AttackAnimation, BattleResults, ResultPhase }
+        private sealed class PreviousAttackAnimation
+        {
+            public readonly SimpleAnimation Animation;
+            public readonly Vector2 Position;
 
-        private CardBook ActiveBookSelection => UseGlobalBook ? AllCardsBook : ActiveBook;
+            public PreviousAttackAnimation(SimpleAnimation Animation, Vector2 Position)
+            {
+                this.Animation = Animation;
+                this.Position = Position;
+            }
+        }
 
         public BattleTesterScreen(CardSymbols Symbols, Player ActivePlayer, bool UseGlobalBook)
         {
-            PreviousAttackAnimations = new Dictionary<BattleCreatureInfo, (SimpleAnimation Animation, Vector2 Position)>();
+            DicPreviousAttackAnimation = new Dictionary<BattleCreatureInfo, PreviousAttackAnimation>();
             this.ActivePlayer = ActivePlayer;
             this.Symbols = Symbols;
             this.UseGlobalBook = UseGlobalBook;
@@ -167,9 +193,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Params.ActiveParser = new BattleTesterFormulaParser(Params);
             Context.ListSummonedCreature = new List<TerrainSorcererStreet>();
             Context.DicCreatureCountByElementType = DicCreatureCountByElementType;
-            Context.ActiveTerrain = new TerrainSorcererStreet(0, 0, 0, 0, 0, 0, 0);
-            Context.ActiveTerrain.LandLevel = 1;
-            Context.ActiveTerrain.TerrainTypeIndex = 2;
+            Context.SetBattleTerritory(new TerrainSorcererStreet(0, 0, 0, 0, 0, 0, 0));
+            Context.BattleTerritory.LandLevel = 1;
+            Context.BattleTerritory.TerrainTypeIndex = 2;
             Context.EffectActivationPhase = SorcererStreetBattleContext.EffectActivationPhases.Battle;
             InvaderCreature = Context.SelfCreature;
             DefenderCreature = Context.OpponentCreature;
@@ -249,7 +275,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DefenderLapInput.SetText("0");
             DefenderRoundInput = new TextInput(fntMenuText, sprPixel, sprPixel, new Vector2(X + 10, Y += ButtonHeight), new Vector2(ButtonsWidth, ButtonHeight), SetRoundInput, true);
             DefenderRoundInput.SetText("1");
-            DefenderTerrainType = new BoxDropDownButton(new Rectangle(X, Y += ButtonHeight, 95, 30), fntMenuText, TerrainSorcererStreet.FireElement, new string[] { TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement, TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement, TerrainSorcererStreet.NeutralElement }, OnButtonOver, (SelectedItem) =>
+            DefenderTerrainType = new BoxDropDownButton(new Rectangle(X, Y += ButtonHeight, 95, 30), fntMenuText, TerrainSorcererStreet.FireElement, new string[] { TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement, TerrainSorcererStreet.EarthElement,
+                TerrainSorcererStreet.AirElement, TerrainSorcererStreet.NeutralElement }, OnButtonOver, (SelectedItem) =>
             {
                 SetDefenderTerrainTerrainTypeIndex(SelectedItem);
             });
@@ -267,7 +294,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AttackPhaseButton = new BoxButton(new Rectangle(X, Y += ButtonHeight, PhasesMenuWidth, fntMenuText.LineSpacing), fntMenuText, "Attack", OnButtonOver, AttackPhaseSelection);
             CounterPhaseButton = new BoxButton(new Rectangle(X, Y += ButtonHeight, PhasesMenuWidth, fntMenuText.LineSpacing), fntMenuText, "Counter", OnButtonOver, CounterPhaseSelection);
             ResultPhaseButton = new BoxButton(new Rectangle(X, Y += ButtonHeight, PhasesMenuWidth, fntMenuText.LineSpacing), fntMenuText, "Result", OnButtonOver, ResultPhaseSelection);
-            NativeAttackPreviewButton = new BoxButton(new Rectangle(X, Y += ButtonHeight, PhasesMenuWidth, fntMenuText.LineSpacing), fntMenuText, "Goblin 3D Preview", OnButtonOver, () => PushScreen(new GoblinAttackPreviewScreen()));
         #endregion
             ArrayMenuButton = new IUIElement[]
             {
@@ -319,7 +345,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AttackPhaseButton,
                 CounterPhaseButton,
                 ResultPhaseButton,
-                NativeAttackPreviewButton,
             };
             AllCardsBook = CardBook.LoadGlobalBook();
             Card CopyCard = ActiveBook.DicCardsByType[CreatureCard.CreatureCardType].First().Value.Card;
@@ -374,11 +399,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             // Copy the selected book into private tester state; never change the player's book.
             SimulationOwner.ListCardInDeck.Clear();
             SimulationOwner.ListRemainingCardInDeck.Clear();
-            foreach (CardInfo Entry in ActiveBook.ListCard)
+            foreach (CardInfo BookCardInfo in ActiveBook.ListCard)
             {
-                for (int Q = 0; Q < Entry.QuantityOwned; Q++)
+                for (int Q = 0; Q < BookCardInfo.QuantityOwned; Q++)
                 {
-                    Card Template = Entry.Card.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                    Card Template = BookCardInfo.Card.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
                     SimulationOwner.ListCardInDeck.Add(Template);
                     SimulationOwner.ListRemainingCardInDeck.Add(Template.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
                 }
@@ -394,7 +419,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Update(GameTime gameTime)
         {
             Context.AbilityPlayback.UpdateCompletingAbilitySounds();
-            Context.AbilityPlayback.DrawMessage.Update();
+            Context.DrawMessage.Update();
             GetMenuResponse();
             if (InputHelper.InputConfirmPressed())
             {
@@ -441,24 +466,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     if (!Context.SelfCreature.Creature.UseCardAnimation && Context.SelfCreature.Animation.HasEnded)
                     {
-                        ActionPanelBattleAttackAnimationPhase.InitAnimation(true, Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true);
+                        BattleCardAnimation UnusedIdleAnimation = new BattleCardAnimation(Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true, true, false, null);
+                        UnusedIdleAnimation.LoadOnBattleCard();
                         Context.SelfCreature.Animation.Position = new Vector2(1750, 190);
                     }
 
                     break;
 
                 case PhasesChoices.Preparation:
-                    if (Context.AbilityPlayback.DrawMessage.HoldsBattleEntry)
+                    if (Context.DrawMessage.HoldsBattleEntry)
                     {
                         break;
                     }
 
-                    if (Context.AbilityPlayback.Update(gameTime, Content))
+                    if (Context.AbilitySequence.Update(gameTime, Content))
                     {
                         break;
                     }
 
-                    if (PreparationSequence.NextStep == PreparationStopStep || PreparationSequence.IsComplete)
+                    if (HasReachedPreparationStop() || Preparation.IsComplete)
                     {
                         if (PhasesEnd == PhasesChoices.Preparation)
                         {
@@ -469,7 +495,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Context.ListActivatedEffect.Clear();
                         if (!Context.SelfCreature.Creature.UseCardAnimation)
                         {
-                            ActionPanelBattleAttackAnimationPhase.InitAnimation(true, Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true);
+                            BattleCardAnimation UnusedIdleAnimation = new BattleCardAnimation(Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true, true, false, null);
+                            UnusedIdleAnimation.LoadOnBattleCard();
                             Context.SelfCreature.Animation.Position = new Vector2(1750, 190);
                         }
 
@@ -477,14 +504,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
                     }
 
-                    PreparationSequence.AdvancePreparation();
+                    Preparation.StartNextPhase();
                     break;
 
                 case PhasesChoices.PrepareAttackPhase:
-                    if (!Context.AbilityPlayback.Update(gameTime, Content))
+                    if (!Context.AbilitySequence.Update(gameTime, Content))
                     {
                         AttackSequence = new BattleAttackSequence(Context);
-                        StartNextAttackAnimation();
+                        ActiveAttack = null;
+                        StartNextAttackPhase();
                     }
 
                     break;
@@ -492,31 +520,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case PhasesChoices.AttackAnimation:
                     if (UpdateAttackAnimation(gameTime))
                     {
-                        StartNextAttackAnimation();
+                        StartNextAttackPhase();
                     }
 
                     break;
 
                 case PhasesChoices.BattleResults:
-                    if (Context.AbilityPlayback.Update(gameTime, Content))
+                    if (Context.AbilitySequence.Update(gameTime, Content))
                     {
                         break;
                     }
 
-                    ResultSequence.AdvanceBattleSequence();
-                    if (ResultSequence.VictoryCompletedThisStep && ResultSequence.HasWinner)
-                    {
-                        Context.TotalCreaturesDestroyed++;
-                    }
-
+                    // The last step's animations play before the battle ends.
                     if (!ResultSequence.IsComplete)
                     {
+                        ResultSequence.AdvanceBattleSequence();
+                        if (ResultSequence.VictoryCompletedThisStep && ResultSequence.HasWinner)
+                        {
+                            Context.TotalCreaturesDestroyed++;
+                        }
+
                         break;
                     }
 
-                    Context.ResolveBattleHandReturn(Context.InvaderCreature, Params);
-                    Context.ResolveBattleHandReturn(Context.DefenderCreature, Params);
+                    BattleCreatureRelocation.ReturnDisplacedCreatureToHand(Context, Context.InvaderCreature, Params);
+                    BattleCreatureRelocation.ReturnDisplacedCreatureToHand(Context, Context.DefenderCreature, Params);
                     PhasesChoice = PhasesChoices.Idle;
+                    Context.InvaderCreature.HideBattleCard = false;
+                    Context.DefenderCreature.HideBattleCard = false;
                     Context.SelfCreature.Animation = new SimpleAnimation("Invader", "Invader", Context.SelfCreature.Creature.sprCard);
                     Context.SelfCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
                     Context.SelfCreature.Animation.Scale = new Vector2(1f);
@@ -529,7 +560,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     InvaderSTInput.SetText(Context.SelfCreature.Creature.CurrentST.ToString());
                     InvaderMaxHPInput.SetText(Context.SelfCreature.Creature.MaxHP.ToString());
                     InvaderGoldInput.SetText(Context.SelfCreature.Owner.Gold.ToString());
-                    DefenderTerrainHPBonusInput.SetText((Context.ActiveTerrain.LandLevel).ToString());
+                    DefenderTerrainHPBonusInput.SetText((Context.BattleTerritory.LandLevel).ToString());
                     break;
 
                 default:
@@ -611,109 +642,158 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void StartBattleResults()
         {
-            ResultSequence = new BattleResultSequence(Context, Params.Map);
+            ResultSequence = new SimulatedBattleResult(Context, Params.Map);
             PhasesChoice = PhasesChoices.BattleResults;
         }
 
-        private void StartNextAttackAnimation()
+        // Plays the next step of the attack under way, or of the following attack once it is over.
+        private void StartNextAttackPhase()
         {
-            if (AttackSequence.TryGetNextAttack(out BattleCreatureInfo Attacker, out BattleCreatureInfo Defender) && StartAttackAnimation(Attacker, Defender))
+            if (ActiveAttack == null || ActiveAttack.IsComplete)
             {
-                PhasesChoice = PhasesChoices.AttackAnimation;
+                ActiveAttack = AttackSequence.GetNextAttack();
+            }
+
+            if (ActiveAttack == null)
+            {
+                StartBattleResults();
+                return;
+            }
+
+            ActiveAttack.StartNextPhase();
+            if (ActiveAttack.HitLandedThisStep)
+            {
+                StartAttackAnimation(ActiveAttack);
+            }
+            else if (ActiveAttack.DamageAppliedThisStep)
+            {
+                StartDamageAnimation(ActiveAttack);
+            }
+
+            PhasesChoice = PhasesChoices.AttackAnimation;
+        }
+
+        private void StartAttackAnimation(SimulatedBattleAttack StartedAttack)
+        {
+            BattleCreatureInfo FirstAttacker = StartedAttack.Attacker;
+            BattleCreatureInfo Defender = StartedAttack.Defender;
+
+            int Damage = Defender.DamageReceived;
+            DicPreviousAttackAnimation[FirstAttacker] = new PreviousAttackAnimation(FirstAttacker.Animation, FirstAttacker.Animation.Position);
+            DicPreviousAttackAnimation[Defender] = new PreviousAttackAnimation(Defender.Animation, Defender.Animation.Position);
+            if (FirstAttacker.Creature.UseCardAnimation)
+            {
+                foreach (BattleAttackAnimation AttackAnimationToPlay in BattleAttackAnimation.GetAttackAnimations(FirstAttacker, Defender, Context))
+                {
+                    bool TargetDefends = AttackAnimationToPlay.TargetCreature == Context.DefenderCreature;
+                    ListAttackAnimation.Add(LoadCardAttackAnimation(TargetDefends, AttackAnimationToPlay.AnimationPath, AttackAnimationToPlay.TargetCreature, AttackAnimationToPlay.DeathAnimationPath));
+                }
             }
             else
             {
-                StartBattleResults();
+                if (FirstAttacker.DamageWasCritical)
+                {
+                    ListAttackAnimation.Add(LoadAttackAnimation(FirstAttacker == Context.DefenderCreature, BattleAttackResultAnimation.CriticalHitAnimationPath, FirstAttacker));
+                }
+
+                if (FirstAttacker.DamageWasPenetrating)
+                {
+                    ListAttackAnimation.Add(LoadAttackAnimation(Defender == Context.DefenderCreature, BattleAttackResultAnimation.GetPenetrationAnimationPath(Defender, Context), Defender));
+                }
+
+                if (FirstAttacker.DamageNeutralizedByOpponent > 0)
+                {
+                    ListAttackAnimation.Add(LoadAttackAnimation(Defender == Context.DefenderCreature, BattleAttackResultAnimation.DefenseAnimationPath, Defender));
+                }
+
+                if (Damage > 0)
+                {
+                    ListAttackAnimation.Add(LoadAttackAnimation(Defender == Context.OpponentCreature, FirstAttacker.Creature.AttackStartAnimationPath, FirstAttacker));
+                    FirstAttacker.Animation.Position = new Vector2(1750, 190);
+                    string DeathAnimationPath = FirstAttacker.Creature.InvaderDeathAnimationPath;
+                    if (Defender == Context.DefenderCreature)
+                    {
+                        DeathAnimationPath = FirstAttacker.Creature.DefenderDeathAnimationPath;
+                    }
+                    ListAttackAnimation.Add(LoadCardAttackAnimation(Defender == Context.OpponentCreature, FirstAttacker.Creature.AttackEndAnimationPath, Defender, DeathAnimationPath));
+                    Defender.Animation.Position = new Vector2(573, 90);
+                    FirstAttacker.Animation = null;
+                    Defender.Animation = null;
+                    Defender.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
+                    Defender.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
+                    Defender.Animation.Scale = new Vector2(1f);
+                }
+                else if (FirstAttacker.DamageNeutralizedByOpponent == 0)
+                {
+                    ListAttackAnimation.Add(LoadAttackAnimation(Defender == Context.DefenderCreature, "Sorcerer Street/Default", Defender));
+                }
+            }
+
+            ShowAttackAnimation(ListAttackAnimation[0]);
+        }
+
+        // Once the damage is taken: the reflection and the reflected hit, then the attacker's confusion.
+        private void StartDamageAnimation(SimulatedBattleAttack StartedAttack)
+        {
+            BattleCreatureInfo FirstAttacker = StartedAttack.Attacker;
+            BattleCreatureInfo Defender = StartedAttack.Defender;
+
+            BattleAttackAnimation.MarkDefenderDeath(FirstAttacker, Defender, Context);
+            foreach (BattleAttackAnimation DamageAnimationToPlay in BattleAttackAnimation.GetDamageAnimations(FirstAttacker, Defender, Context))
+            {
+                if (!DicPreviousAttackAnimation.ContainsKey(DamageAnimationToPlay.TargetCreature))
+                {
+                    DicPreviousAttackAnimation.Add(DamageAnimationToPlay.TargetCreature, new PreviousAttackAnimation(DamageAnimationToPlay.TargetCreature.Animation, DamageAnimationToPlay.TargetCreature.Animation.Position));
+                }
+
+                bool TargetDefends = DamageAnimationToPlay.TargetCreature == Context.DefenderCreature;
+                ListAttackAnimation.Add(LoadCardAttackAnimation(TargetDefends, DamageAnimationToPlay.AnimationPath, DamageAnimationToPlay.TargetCreature, DamageAnimationToPlay.DeathAnimationPath));
+            }
+
+            if (ListAttackAnimation.Count > 0)
+            {
+                ShowAttackAnimation(ListAttackAnimation[0]);
             }
         }
 
-        private bool StartAttackAnimation(BattleCreatureInfo FirstAttacker, BattleCreatureInfo Defender)
+        private BattleCardAnimation LoadAttackAnimation(bool AnimationOnRight, string AnimationPath, BattleCreatureInfo AnimatedCreature)
         {
-            if (!BattleAttackRules.ApplyAttack(FirstAttacker, Defender, Context))
+            BattleCardAnimation AttackAnimation = new BattleCardAnimation(AnimationPath, AnimatedCreature, AnimationOnRight, false, false, Content);
+            AttackAnimation.LoadOnBattleCard();
+            return AttackAnimation;
+        }
+
+        private BattleCardAnimation LoadCardAttackAnimation(bool AnimationOnRight, string AnimationPath, BattleCreatureInfo AnimatedCreature, string DeathAnimationPath)
+        {
+            BattleCardAnimation AttackAnimation = LoadAttackAnimation(AnimationOnRight, AnimationPath, AnimatedCreature);
+            if (AnimatedCreature.FinalHP <= 0 && DeathAnimationPath != null)
             {
-                return false;
+                AnimatedCreature.PendingCardDeathAnimationPath = DeathAnimationPath;
             }
 
-            int ReflectedDamage = FirstAttacker.DamageReflectedByOpponent;
-            int Damage = Defender.DamageReceived;
-            PreviousAttackAnimations[FirstAttacker] = (FirstAttacker.Animation, FirstAttacker.Animation.Position);
-            PreviousAttackAnimations[Defender] = (Defender.Animation, Defender.Animation.Position);
-            try
+            return AttackAnimation;
+        }
+
+        private static void ShowAttackAnimation(SimpleAnimation AttackAnimation)
+        {
+            BattleCreatureInfo AnimatedCreature = ((AnimationScreen)AttackAnimation.ActiveAnimation).AnimatedCreature;
+            if (AnimatedCreature.Creature.UseCardAnimation)
             {
-                if (FirstAttacker.Creature.UseCardAnimation)
-                {
-                    foreach (ActionPanelBattleAttackPhase.AttackPresentation ActivePresentation in ActionPanelBattleAttackPhase.GetAttackPresentation(FirstAttacker, Defender, Context))
-                    {
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(ActivePresentation.TargetCreature == Context.DefenderCreature, ActivePresentation.AnimationPath, ActivePresentation.TargetCreature, true, false, Content));
-                    }
-                }
-                else
-                {
-                    if (FirstAttacker.DamageWasCritical)
-                    {
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(FirstAttacker == Context.DefenderCreature, "Sorcerer Street/Critical Hit Ability 3D", FirstAttacker, true, false, Content));
-                    }
-
-                    if (FirstAttacker.DamageWasPenetrating)
-                    {
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(Defender == Context.DefenderCreature, ActionPanelBattleAttackPhase.GetPenetrationAnimationPath(Defender, Context), Defender, true, false, Content));
-                    }
-
-                    if (FirstAttacker.DamageNeutralizedByOpponent > 0 || ReflectedDamage > 0)
-                    {
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(Defender == Context.DefenderCreature, "Sorcerer Street/Defense Ability 3D", Defender, true, false, Content));
-                    }
-
-                    if (Damage > 0)
-                    {
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(Defender == Context.OpponentCreature, FirstAttacker.Creature.AttackStartAnimationPath, FirstAttacker, true, false, Content));
-                        FirstAttacker.Animation.Position = new Vector2(1750, 190);
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(Defender == Context.OpponentCreature, FirstAttacker.Creature.AttackEndAnimationPath, Defender, true, false, Content));
-                        Defender.Animation.Position = new Vector2(573, 90);
-                        FirstAttacker.Animation = null;
-                        Defender.Animation = null;
-                        Defender.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
-                        Defender.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
-                        Defender.Animation.Scale = new Vector2(1f);
-                    }
-                    else if (FirstAttacker.DamageNeutralizedByOpponent == 0 && ReflectedDamage == 0)
-                    {
-                        ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(Defender == Context.DefenderCreature, "Sorcerer Street/Default", Defender, true, false, Content));
-                    }
-
-                    if (ReflectedDamage > 0)
-                    {
-                        foreach (string ActiveAnimationPath in FirstAttacker.GetAttackAnimationPaths())
-                        {
-                            ListAttackAnimation.Add(ActionPanelBattleAttackAnimationPhase.InitAnimation(FirstAttacker == Context.DefenderCreature, ActiveAnimationPath, FirstAttacker, true, false, Content));
-                        }
-                    }
-                }
-
-                AnimationScreen ActiveAnimation = (AnimationScreen)ListAttackAnimation[0].ActiveAnimation;
-                ActiveAnimation.Defender.Animation = ListAttackAnimation[0];
-                return true;
+                AnimatedCreature.EffectAnimation = AttackAnimation;
             }
-            catch
+            else
             {
-                foreach (SimpleAnimation Animation in ListAttackAnimation)
-                {
-                    Animation.ActiveAnimation.Unload();
-                }
-
-                ListAttackAnimation.Clear();
-                RestoreAttackCards();
-                PreviousAttackAnimations.Clear();
-                throw;
+                AnimatedCreature.Animation = AttackAnimation;
             }
         }
 
         private void RestoreAttackCards()
         {
-            foreach (KeyValuePair<BattleCreatureInfo, (SimpleAnimation Animation, Microsoft.Xna.Framework.Vector2 Position)> Previous in PreviousAttackAnimations)
+            foreach (KeyValuePair<BattleCreatureInfo, PreviousAttackAnimation> PreviousAttack in DicPreviousAttackAnimation)
             {
-                Previous.Key.Animation = Previous.Value.Animation;
-                Previous.Value.Animation.Position = Previous.Value.Position;
+                PreviousAttack.Key.Animation = PreviousAttack.Value.Animation;
+                PreviousAttack.Key.EffectAnimation = null;
+                PreviousAttack.Value.Animation.Position = PreviousAttack.Value.Position;
             }
         }
 
@@ -721,7 +801,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (ListAttackAnimation.Count == 0)
             {
-                return !Context.AbilityPlayback.Update(gameTime, Content);
+                return !Context.AbilitySequence.Update(gameTime, Content);
             }
 
             ActionPanelBattle.UpdateCards(gameTime, Context);
@@ -735,25 +815,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListAttackAnimation.RemoveAt(0);
             if (ListAttackAnimation.Count > 0)
             {
-                ((AnimationScreen)ListAttackAnimation[0].ActiveAnimation).Defender.Animation = ListAttackAnimation[0];
+                ShowAttackAnimation(ListAttackAnimation[0]);
                 return false;
             }
 
-            PreviousAttackAnimations.Clear();
-            return !Context.AbilityPlayback.Update(gameTime, Content);
+            DicPreviousAttackAnimation.Clear();
+            return !Context.AbilitySequence.Update(gameTime, Content);
         }
 
         public override void Unload()
         {
-            Context?.ClearAbilityAnimations();
-            foreach (SimpleAnimation Animation in ListAttackAnimation)
+            if (Context != null)
             {
-                Animation.ActiveAnimation.Unload();
+                Context.AbilityPlayback.ClearAnimations();
+            }
+            foreach (SimpleAnimation AttackAnimation in ListAttackAnimation)
+            {
+                AttackAnimation.ActiveAnimation.Unload();
             }
 
             ListAttackAnimation.Clear();
             RestoreAttackCards();
-            PreviousAttackAnimations.Clear();
+            DicPreviousAttackAnimation.Clear();
             base.Unload();
         }
 
@@ -846,7 +929,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void SetDefenderTerrainHPBonusInput(TextInput Sender, string InputValue)
         {
-            int.TryParse(DefenderTerrainHPBonusInput.Text, out Context.ActiveTerrain.LandLevel);
+            int.TryParse(DefenderTerrainHPBonusInput.Text, out Context.BattleTerritory.LandLevel);
         }
 
         private void SetDefenderSupportSTBonusInput(TextInput Sender, string InputValue)
@@ -913,23 +996,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             switch (SelectedItem)
             {
                 case TerrainSorcererStreet.FireElement:
-                    Context.ActiveTerrain.TerrainTypeIndex = 2;
+                    Context.BattleTerritory.TerrainTypeIndex = 2;
                     break;
 
                 case TerrainSorcererStreet.WaterElement:
-                    Context.ActiveTerrain.TerrainTypeIndex = 3;
+                    Context.BattleTerritory.TerrainTypeIndex = 3;
                     break;
 
                 case TerrainSorcererStreet.EarthElement:
-                    Context.ActiveTerrain.TerrainTypeIndex = 4;
+                    Context.BattleTerritory.TerrainTypeIndex = 4;
                     break;
 
                 case TerrainSorcererStreet.AirElement:
-                    Context.ActiveTerrain.TerrainTypeIndex = 5;
+                    Context.BattleTerritory.TerrainTypeIndex = 5;
                     break;
 
                 case TerrainSorcererStreet.NeutralElement:
-                    Context.ActiveTerrain.TerrainTypeIndex = 6;
+                    Context.BattleTerritory.TerrainTypeIndex = 6;
                     break;
             }
         }
@@ -1101,9 +1184,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PhasesChoice = PhasesChoices.IntroPhase;
 
             Context.SetBeforeBattle(InvaderCreature, DefenderCreature);
-            Context.ActiveTerrain.DefendingCreature = DefenderCreature.Creature;
-            Context.ActiveTerrain.PlayerOwner = DefenderCreature.Owner;
-            Context.ActiveTerrain.LandLevel = int.Parse(DefenderTerrainHPBonusInput.Text);
+            Context.BattleTerritory.DefendingCreature = DefenderCreature.Creature;
+            Context.BattleTerritory.PlayerOwner = DefenderCreature.Owner;
+            Context.BattleTerritory.LandLevel = int.Parse(DefenderTerrainHPBonusInput.Text);
 
             Context.SelfCreature.Animation = new SimpleAnimation("Invader", "Invader", Context.SelfCreature.Creature.sprCard);
             Context.SelfCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
@@ -1135,67 +1218,88 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleIntroTime = 0;
             if (!Context.SelfCreature.Creature.UseCardAnimation)
             {
-                ActionPanelBattleAttackAnimationPhase.InitAnimation(true, Context.SelfCreature.Creature.MoveInAnimationPath, Context.SelfCreature, true);
+                BattleCardAnimation UnusedMoveInAnimation = new BattleCardAnimation(Context.SelfCreature.Creature.MoveInAnimationPath, Context.SelfCreature, true, true, false, null);
+                UnusedMoveInAnimation.LoadOnBattleCard();
                 Context.SelfCreature.Animation.Position = new Vector2(1750, 190);
             }
 
             sndButtonClick.Play();
         }
 
-        private void BeginBattlePreparation(BattlePreparationSequence.Steps PreparationStopStep)
+        private void BeginBattlePreparation(PreparationStops PreparationStop)
         {
             IntroPhaseSelection();
             Context.OpponentCreature.LandHP = int.Parse(DefenderTerrainHPBonusInput.Text) * 10;
             Context.OpponentCreature.BonusST = int.Parse(DefenderSupportSTBonusInput.Text) * 10;
             Context.SelfCreature.BonusST = int.Parse(InvaderSupportSTBonusInput.Text) * 10;
-            StartBattlePreparation(PreparationStopStep);
+            StartBattlePreparation(PreparationStop);
         }
 
-        private void StartBattlePreparation(BattlePreparationSequence.Steps PreparationStopStep)
+        private bool HasReachedPreparationStop()
+        {
+            switch (PreparationStop)
+            {
+                case PreparationStops.TerrainBonuses:
+                    return true;
+
+                case PreparationStops.DefenderCreatureModifiers:
+                    return Preparation.StartedStep == SimulatedBattlePreparation.PreparationSteps.CreatureModifier && !Preparation.StartedStepIsInvaderTurn;
+
+                case PreparationStops.DefenderEnchantModifiers:
+                    return Preparation.StartedStep == SimulatedBattlePreparation.PreparationSteps.CreatureEnchantModifier && !Preparation.StartedStepIsInvaderTurn;
+
+                case PreparationStops.DefenderItemModifiers:
+                    return Preparation.StartedStep == SimulatedBattlePreparation.PreparationSteps.ItemModifier && !Preparation.StartedStepIsInvaderTurn;
+
+                default:
+                    return false;
+            }
+        }
+
+        private void StartBattlePreparation(PreparationStops PreparationStop)
         {
             bool FirstCommit = !Context.BattleItemsCommitted;
-            PreparationSequence = new BattlePreparationSequence(Context);
-            PreparationSequence.StartPreparation(true);
+            Preparation = new SimulatedBattlePreparation(Context);
             if (FirstCommit && Content != null)
             {
-                Context.AbilityPlayback.DrawMessage.ShowSuppression(Context.BattleSuppression, Context.CanUseEndBattleEffects);
+                Context.DrawMessage.ShowSuppression(Context.BattleSuppression, Context.CanUseEndBattleEffects);
             }
-            this.PreparationStopStep = PreparationStopStep;
+            this.PreparationStop = PreparationStop;
             PhasesChoice = PhasesChoices.Preparation;
             PhasesEnd = PhasesChoices.Preparation;
         }
 
         private void TerrainBonusesSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.InvaderProtection);
+            BeginBattlePreparation(PreparationStops.TerrainBonuses);
         }
 
         private void DefenderCreatureModifiersSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.DefenderPlayerEnchantModifiers);
+            BeginBattlePreparation(PreparationStops.DefenderCreatureModifiers);
         }
 
         private void DefenderEnchantModifiersSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.DefenderItemModifiers);
+            BeginBattlePreparation(PreparationStops.DefenderEnchantModifiers);
         }
 
         private void DefenderItemModifiersSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.InvaderBoosts);
+            BeginBattlePreparation(PreparationStops.DefenderItemModifiers);
         }
 
         private void BoardBoostsSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.Complete);
+            BeginBattlePreparation(PreparationStops.None);
         }
 
         private void AttackPhaseSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.Complete);
-            foreach (SimpleAnimation ActiveAnimation in ListAttackAnimation)
+            BeginBattlePreparation(PreparationStops.None);
+            foreach (SimpleAnimation AttackAnimation in ListAttackAnimation)
             {
-                ActiveAnimation.ActiveAnimation.Unload();
+                AttackAnimation.ActiveAnimation.Unload();
             }
             ListAttackAnimation.Clear();
             Context.ListActivatedEffect.Clear();
@@ -1204,7 +1308,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void CounterPhaseSelection()
         {
-            BeginBattlePreparation(BattlePreparationSequence.Steps.Complete);
+            BeginBattlePreparation(PreparationStops.None);
             PhasesEnd = PhasesChoices.AttackAnimation;
         }
 
@@ -1254,7 +1358,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case PhasesChoices.IntroPhase:
-                    ActionPanelBattleStartPhase.DrawIntro(g, BattleAssets, Context, BattleIntroTime);
+                    ActionPanelBattleIntroPhase.DrawIntro(g, BattleAssets, Context, BattleIntroTime);
                     break;
 
                 case PhasesChoices.Preparation:
@@ -1262,7 +1366,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case PhasesChoices.BattleResults:
                     ActionPanelBattle.DrawInvaderBattle(g, BattleAssets, Context);
                     ActionPanelBattle.DrawDefenderBattle(g, BattleAssets, Context);
-                    Context.AbilityPlayback.Draw(g, fntMenuText);
+                    Context.AbilityActivationDisplay.Draw(g, fntMenuText);
                     break;
 
                 case PhasesChoices.AttackAnimation:
@@ -1277,7 +1381,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Context.AbilityPlayback.DrawAnimation(g);
-            BattleDrawMessage Message = Context.AbilityPlayback.DrawMessage;
+            BattleDrawMessage Message = Context.DrawMessage;
             if (!Message.OnBothSides)
             {
                 Message.Draw(g, fntMenuText, Content);

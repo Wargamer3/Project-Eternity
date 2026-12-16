@@ -4,25 +4,25 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
+    /// <summary>Opens the preparation: the chosen items are paid for and revealed, then the protection abilities play.</summary>
     public sealed class ActionPanelBattlePreparationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattlePreparationPhase";
-        private readonly BattlePreparationSequence Preparation;
 
         public ActionPanelBattlePreparationPhase(SorcererStreetMap Map, BattleContent BattleAssets)
             : base(Map, PanelName, BattleAssets)
         {
-            Preparation = new BattlePreparationSequence(Map.GlobalSorcererStreetBattleContext);
         }
 
         public override void OnSelect()
         {
             SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
             bool FirstCommit = !Battle.BattleItemsCommitted;
-            Preparation.StartPreparation(false);
+            Battle.Items.CommitBattleItems();
+
             if (FirstCommit && !Map.IsServer && Map.Content != null)
             {
-                Battle.AbilityPlayback.DrawMessage.ShowSuppression(Battle.BattleSuppression, Battle.CanUseEndBattleEffects);
+                Battle.DrawMessage.ShowSuppression(Battle.BattleSuppression, Battle.CanUseEndBattleEffects);
             }
 
             Map.UpdateTotalMagic();
@@ -31,22 +31,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void DoUpdate(GameTime gameTime)
         {
             SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
-            if (!HasFinishedUpdatingBars(gameTime, Battle) || Battle.AbilityPlayback.DrawMessage.HoldsBattleEntry)
+            if (Battle.DrawMessage.HoldsBattleEntry)
             {
                 return;
             }
 
-            if (Battle.AbilityPlayback.Update(gameTime, Map.Content))
+            RemoveFromPanelList(this);
+            if (Battle.HasDisplacedCreature())
             {
-                return;
-            }
-
-            Preparation.AdvancePreparation();
-            if (Preparation.IsComplete)
-            {
-                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelBattleAttackPhase(Map, BattleAssets));
+                return;
             }
+
+            AddToPanelListAndSelect(new ActionPanelBattleProtectionPhase(Map, BattleAssets, true));
         }
 
         protected override void OnCancelPanel()
@@ -56,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void DoRead(ByteReader BR)
         {
             ReadPlayerInfo(BR, Map);
-            Map.GlobalSorcererStreetBattleContext.RestoreBattleItemQuotes(BR.ReadInt32(), BR.ReadInt32());
+            Map.GlobalSorcererStreetBattleContext.Items.RestoreBattleItemQuotes(BR.ReadInt32(), BR.ReadInt32());
             OnSelect();
         }
 

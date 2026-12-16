@@ -14,11 +14,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private const string PanelName = "AutoMove";
 
-        private const double AnimationLengthInSeconds = 2;
+        private const double AnimationTime = 2;
         private const float Friction = 2;
         private const float Gravity = 1;
 
-        private double TimeElapsed;
+        private double ElapsedSeconds;
         private int LastSquadIndex;
 
         private List<UnitAutoMovement> ListSquadAutoMovement;
@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Map.CursorPositionVisible = Map.CursorPosition;
                 }
 
-                float FrameProgress = (float)(gameTime.ElapsedGameTime.TotalSeconds / AnimationLengthInSeconds);
+                float ElapsedAnimationRatio = (float)(gameTime.ElapsedGameTime.TotalSeconds / AnimationTime);
                 for (int S = LastSquadIndex - 1; S >= 0; --S)
                 {
                     LastSquadIndex = S;
@@ -102,7 +102,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         return;
                     }
 
-                    Vector3 NextPosition = ListSquadAutoMovement[S].LastPosition + ListSquadAutoMovement[S].Owner.Speed * FrameProgress;
+                    Vector3 NextPosition = ListSquadAutoMovement[S].LastPosition + ListSquadAutoMovement[S].Owner.Speed * ElapsedAnimationRatio;
                     if (ListSquadAutoMovement[S].Owner.IsOnGround)
                     {
                         NextPosition.Z = ListSquadAutoMovement[S].LastPosition.Z;
@@ -124,26 +124,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         float NewSpeedZ = ListSquadAutoMovement[S].Owner.Speed.Z;
                         if (ListSquadAutoMovement[S].Owner.IsStunned)
                         {
-                            if (NewSpeedX > FrameProgress * Friction)
+                            if (NewSpeedX > ElapsedAnimationRatio * Friction)
                             {
-                                NewSpeedX -= FrameProgress * Friction;
+                                NewSpeedX -= ElapsedAnimationRatio * Friction;
                             }
-                            else if (NewSpeedX < FrameProgress * -Friction)
+                            else if (NewSpeedX < ElapsedAnimationRatio * -Friction)
                             {
-                                NewSpeedX += FrameProgress * Friction;
+                                NewSpeedX += ElapsedAnimationRatio * Friction;
                             }
                             else
                             {
                                 NewSpeedX = 0;
                             }
 
-                            if (NewSpeedY > FrameProgress * Friction)
+                            if (NewSpeedY > ElapsedAnimationRatio * Friction)
                             {
-                                NewSpeedY -= FrameProgress * Friction;
+                                NewSpeedY -= ElapsedAnimationRatio * Friction;
                             }
-                            else if (NewSpeedY < FrameProgress * -Friction)
+                            else if (NewSpeedY < ElapsedAnimationRatio * -Friction)
                             {
-                                NewSpeedY += FrameProgress * Friction;
+                                NewSpeedY += ElapsedAnimationRatio * Friction;
                             }
                             else
                             {
@@ -152,26 +152,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         }
                         else
                         {
-                            if (NewSpeedX > FrameProgress * Friction * 10)
+                            if (NewSpeedX > ElapsedAnimationRatio * Friction * 10)
                             {
-                                NewSpeedX -= FrameProgress * Friction * 10;
+                                NewSpeedX -= ElapsedAnimationRatio * Friction * 10;
                             }
-                            else if (NewSpeedX < FrameProgress * -Friction * 10)
+                            else if (NewSpeedX < ElapsedAnimationRatio * -Friction * 10)
                             {
-                                NewSpeedX += FrameProgress * Friction * 10;
+                                NewSpeedX += ElapsedAnimationRatio * Friction * 10;
                             }
                             else
                             {
                                 NewSpeedX = 0;
                             }
 
-                            if (NewSpeedY > FrameProgress * Friction * 10)
+                            if (NewSpeedY > ElapsedAnimationRatio * Friction * 10)
                             {
-                                NewSpeedY -= FrameProgress * Friction * 10;
+                                NewSpeedY -= ElapsedAnimationRatio * Friction * 10;
                             }
-                            else if (NewSpeedY < FrameProgress * -Friction * 10)
+                            else if (NewSpeedY < ElapsedAnimationRatio * -Friction * 10)
                             {
-                                NewSpeedY += FrameProgress * Friction * 10;
+                                NewSpeedY += ElapsedAnimationRatio * Friction * 10;
                             }
                             else
                             {
@@ -186,6 +186,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                         ListSquadAutoMovement[S].Owner.Speed = new Vector3(NewSpeedX, NewSpeedY, NewSpeedZ);
                         ListSquadAutoMovement[S].Owner.IsOnGround = true;
+
                         if (NewSpeedX == 0 && NewSpeedY == 0 && NewSpeedZ == 0)
                         {
                             ListSquadAutoMovement[S].Owner.SetPosition(new Vector3((int)ListSquadAutoMovement[S].LastPosition.X, (int)ListSquadAutoMovement[S].LastPosition.Y, (int)ListSquadAutoMovement[S].LastPosition.Z));
@@ -196,10 +197,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                     else
                     {
-                        ListSquadAutoMovement[S].Owner.Speed = new Vector3(ListSquadAutoMovement[S].Owner.Speed.X, ListSquadAutoMovement[S].Owner.Speed.Y, ListSquadAutoMovement[S].Owner.Speed.Z - FrameProgress * Gravity * 32);
+                        ListSquadAutoMovement[S].Owner.Speed = new Vector3(ListSquadAutoMovement[S].Owner.Speed.X, ListSquadAutoMovement[S].Owner.Speed.Y, ListSquadAutoMovement[S].Owner.Speed.Z - ElapsedAnimationRatio * Gravity * 32);
                         if (ListSquadAutoMovement[S].Owner.Speed.Z < 0)
                         {
-                            int LandedLayer = CheckLanding(ListSquadAutoMovement[S], FrameProgress);
+                            int LandedLayer = CheckLanding(ListSquadAutoMovement[S], ElapsedAnimationRatio);
                             if (LandedLayer >= 0)
                             {
                                 if (ListSquadAutoMovement[S].Owner.IsStunned)
@@ -218,14 +219,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             }
                         }
 
-                        if (TimeElapsed > AnimationLengthInSeconds)
+                        if (ElapsedSeconds > AnimationTime)
                         {
                             ListSquadAutoMovement.RemoveAt(S);
                             return;
                         }
                     }
 
-                    if (CheckForCollisions(ListSquadAutoMovement[S], FrameProgress))
+                    if (CheckForCollisions(ListSquadAutoMovement[S], ElapsedAnimationRatio))
                     {
                         ListSquadAutoMovement[S].Owner.SetPosition(new Vector3((int)ListSquadAutoMovement[S].LastPosition.X, (int)ListSquadAutoMovement[S].LastPosition.Y, (int)ListSquadAutoMovement[S].LastPosition.Z));
                         Map.LayerManager.UnitMoved(ListSquadAutoMovement[S].PlayerIndex);
@@ -239,7 +240,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 LastSquadIndex = ListSquadAutoMovement.Count;
-                TimeElapsed += gameTime.ElapsedGameTime.TotalSeconds;
+                ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
             }
             else
             {
@@ -247,7 +248,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private bool CheckForCollisions(UnitAutoMovement ActiveSquad, float FrameProgress)
+        private bool CheckForCollisions(UnitAutoMovement ActiveSquad, float ElapsedAnimationRatio)
         {
             Vector3 NextPosition = ActiveSquad.Owner.Position;
 
@@ -284,7 +285,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
-        private int CheckLanding(UnitAutoMovement ActiveSquad, float FrameProgress)
+        private int CheckLanding(UnitAutoMovement ActiveSquad, float ElapsedAnimationRatio)
         {
             Vector3 NextPosition = ActiveSquad.Owner.Position;
             float LastZ = ActiveSquad.LastPosition.Z;

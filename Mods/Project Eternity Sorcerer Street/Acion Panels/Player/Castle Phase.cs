@@ -17,7 +17,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private int MovementRemaining;
 
-        private double ItemAnimationTime;
+        private CheckpointAnimation LapIntro;
+        private bool LapRewardAnnounced;
 
         private int BasicBonus;
         private int TerritoryBonus;
@@ -25,7 +26,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int Fluctuation;
         private int Total;
 
-        private enum Commands { Territory, Map, Info, Options, Help, End }
 
         public ActionPanelCastlePhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -41,13 +41,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
-        internal static int GetLapBonus(SorcererStreetMap Map, Player Player, int Lap, out int BasicBonus, out int TerritoryBonus, out int SymbolBonus)
+        public static int GetLapBonus(SorcererStreetMap Map, Player Player, int Lap, out int BasicBonus, out int TerritoryBonus, out int SymbolBonus)
         {
-            BasicBonus = Map.MagicGainPerLap + Map.MagicGainPerLap / 10 * Lap;
+            BasicBonus = Map.MagicGainPerLap + Map.MagicGainPerLap / 10 * (Lap - 1);
             int NumberOfLandPossessed = 0;
-            foreach (byte NumberOfLand in Map.DicTeam[Player.TeamIndex].DicCreatureCountByElementType.Values)
+            foreach (byte LandCountForElement in Map.DicTeam[Player.TeamIndex].DicCreatureCountByElementType.Values)
             {
-                NumberOfLandPossessed += NumberOfLand;
+                NumberOfLandPossessed += LandCountForElement;
             }
 
             TerritoryBonus = NumberOfLandPossessed * 20;
@@ -64,53 +64,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Total = GetLapBonus(Map, ActivePlayer, ActivePlayer.CompletedLaps, out BasicBonus, out TerritoryBonus, out SymbolBonus);
             Fluctuation = 0;
             ActivePlayer.Gold += Total;
-            EnchantHelper.ActivateLapBonusEnchants(Map, ActivePlayer, Total);
+            Map.ActivateLapBonusEnchants(ActivePlayer, Total);
             ActivePlayer.ListPassedCheckpoint.Clear();
             Map.UpdateTotalMagic();
 
-            foreach (TerrainSorcererStreet CreatureToHeal in Map.ListSummonedCreature)
+            foreach (TerrainSorcererStreet OccupiedTerritory in Map.ListSummonedCreature)
             {
-                if (!CreatureToHeal.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LapRegenerationLimit
-                    && CreatureToHeal.PlayerOwner == ActivePlayer)
+                if (!OccupiedTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LapRegenerationLimit
+                    && OccupiedTerritory.PlayerOwner == ActivePlayer)
                 {
-                    CreatureToHeal.DefendingCreature.CurrentHP = Math.Min(CreatureToHeal.DefendingCreature.MaxHP, (int)(CreatureToHeal.DefendingCreature.CurrentHP + CreatureToHeal.DefendingCreature.MaxHP * 0.10f));
+                    OccupiedTerritory.DefendingCreature.CurrentHP = Math.Min(OccupiedTerritory.DefendingCreature.MaxHP, (int)(OccupiedTerritory.DefendingCreature.CurrentHP + OccupiedTerritory.DefendingCreature.MaxHP * 0.10f));
                 }
             }
 
-            bool GoalReached = Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic > Map.MagicGoal;
-            SorcererStreetAudio.PlayCastlePass(Map, true, GoalReached);
-            if (GoalReached)
-            {
-                Map.RemoveScreen(Map);
-            }
+            LapIntro = new CheckpointAnimation(Map, "Castle Lap Complete");
+            LapRewardAnnounced = CastleTerrain.CompleteCastleArrival(Map, ActivePlayer, true);
         }
 
-        public override void DoUpdate(GameTime gameTime)
+        public override void DoUpdate(GameTime GameTime)
         {
-            if (ItemAnimationTime < 1)
+            LapIntro.Update(GameTime);
+            bool Confirmed = InputHelper.InputConfirmPressed();
+            if (!LapRewardAnnounced && (!LapIntro.IsIntro || Confirmed))
             {
-                ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
-            }
-            else if (ItemAnimationTime < 5)
-            {
-                ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
-            }
-            else
-            {
-                RemoveFromPanelList(this);
-
-                if (MovementRemaining <= 0)
-                {
-                    AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
-                    AddToPanelListAndSelect(new ActionPanelAllTerritoryAvailalblePopup(Map, ActivePlayerIndex));
-                }
+                SorcererStreetAudio.PlayCastlePass(Map, true, false);
+                LapRewardAnnounced = true;
             }
 
-            if (InputHelper.InputConfirmPressed())
+            if (Confirmed)
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
-                RemoveFromPanelList(this);
+            }
 
+            if (Confirmed || LapIntro.PopupSeconds >= 4)
+            {
+                LapIntro.Unload();
+                RemoveFromPanelList(this);
                 if (MovementRemaining <= 0)
                 {
                     AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
@@ -143,11 +132,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MenuHelper.DrawDiceHolder(g, new Vector2(Constants.Width / 8, Constants.Height / 4), MovementRemaining);
 
-            if (ItemAnimationTime < 1)
+            if (LapIntro.IsIntro)
             {
-                int Size = Constants.Width / 4;
-                int PosX = Constants.Width / 2 - Size / 2;
-                int PosY = Constants.Height / 2 - Size / 2;
+                Color BannerColor = Color.White * (LapIntro.IntroAlpha / 255f);
+                g.DrawStringCentered(Map.fntMenuText, "Lap " + ActivePlayer.CompletedLaps + " Complete", new Vector2(Constants.Width / 2f, Constants.Height / 2f), BannerColor);
             }
             else
             {
@@ -190,7 +178,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 g.DrawString(Map.fntMenuText, ActivePlayer.Name + "'s creatures", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
                 CurrentY += (int)(30 * Ratio);
-                g.DrawString(Map.fntMenuText, "recovered 20% of MHP.", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
+                g.DrawString(Map.fntMenuText, "recovered 10% of MHP.", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
 
                 MenuHelper.DrawConfirmIcon(g, new Vector2((int)(InfoBoxX + BoxWidth - 40 * Ratio), (int)(InfoBoxY + BoxHeight - 50 * Ratio)));
             }

@@ -9,23 +9,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class ActionPanelSpellChoice : ActionPanelSorcererStreet
     {
-        private readonly string Prompt;
-        private readonly int ChoiceCount;
+        protected readonly string[] ArrayPromptLine;
+        protected readonly int ChoiceCount;
         private readonly Player SpellUser;
         private double AITimer;
-        internal SpellCastFollowUp SpellFollowUp;
         public bool HoldsForConfirm { get; protected set; }
 
         protected ActionPanelSpellChoice(SorcererStreetMap Map, Player SpellUser, string Prompt, int ChoiceCount, bool CanCancel = true)
             : base("Spell Choice", Map, CanCancel)
         {
             this.SpellUser = SpellUser;
-            this.Prompt = Prompt;
+            ArrayPromptLine = Prompt.Split('\n');
             this.ChoiceCount = ChoiceCount;
-            if (ChoiceCount <= 0)
-            {
-                throw new ArgumentException("A spell choice requires at least one option.", nameof(ChoiceCount));
-            }
         }
 
         public override void OnSelect()
@@ -90,29 +85,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Confirm(int ChoiceIndex)
         {
-            if (ChoiceIndex < 0 || ChoiceIndex >= ChoiceCount)
-            {
-                throw new ArgumentOutOfRangeException(nameof(ChoiceIndex));
-            }
             RemoveFromPanelList(this);
-            if (SpellFollowUp == null)
-            {
-                Choose(ChoiceIndex);
-                return;
-            }
-
-            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            SpellCastFollowUp PreviousFollowUp = Params.ActiveSpellFollowUp;
-            Params.ActiveSpellFollowUp = SpellFollowUp;
-            try
-            {
-                Choose(ChoiceIndex);
-            }
-            finally
-            {
-                Params.ActiveSpellFollowUp = PreviousFollowUp;
-            }
-            SpellFollowUp.ContinueAfterEffectChoice();
+            Choose(ChoiceIndex);
         }
 
         protected virtual int GetPreferredChoiceIndex()
@@ -149,11 +123,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int VisibleChoiceCount = Math.Min(8, ChoiceCount);
             int FirstVisibleChoice = Math.Max(0, Math.Min(ActionMenuCursor - VisibleChoiceCount / 2, ChoiceCount - VisibleChoiceCount));
             int Width = Math.Min(Constants.Width - 32, 800);
-            int Height = (int)(LineHeight * (VisibleChoiceCount + 2));
+            float PromptHeight = LineHeight * ArrayPromptLine.Length;
+            int Height = Convert.ToInt32(PromptHeight + LineHeight * (VisibleChoiceCount + 1));
             int X = (Constants.Width - Width) / 2;
             int Y = Constants.Height - Height - 24;
             MenuHelper.DrawBorderlessBox(g, new Vector2(X, Y), Width, Height);
-            g.DrawStringMiddleAligned(Map.fntMenuText, Prompt, new Vector2(Constants.Width / 2, Y + LineHeight / 2), Color.White);
+            for (int L = 0; L < ArrayPromptLine.Length; L++)
+            {
+                g.DrawStringMiddleAligned(Map.fntMenuText, ArrayPromptLine[L], new Vector2(Constants.Width / 2, Y + LineHeight * (L + 0.5f)), Color.White);
+            }
             for (int C = FirstVisibleChoice; C < FirstVisibleChoice + VisibleChoiceCount; C++)
             {
                 string Cursor = "  ";
@@ -162,7 +140,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Cursor = "> ";
                 }
 
-                g.DrawString(Map.fntMenuText, Cursor + GetChoiceLabel(C), new Vector2(X + 16, Y + LineHeight * (C - FirstVisibleChoice + 1)), Color.White);
+                g.DrawString(Map.fntMenuText, Cursor + GetChoiceLabel(C), new Vector2(X + 16, Y + PromptHeight + LineHeight * (C - FirstVisibleChoice)), Color.White);
             }
         }
     }

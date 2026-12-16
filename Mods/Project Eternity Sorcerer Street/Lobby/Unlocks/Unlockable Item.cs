@@ -26,32 +26,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.IsInShop = IsInShop;
         }
 
-        public void Load(Dictionary<string, string> ActiveHeaderValues)
+        public void Load(Dictionary<string, string> DicHeaderValue)
         {
             string ShopOrderValue;
-            if (ActiveHeaderValues.TryGetValue("Order", out ShopOrderValue))
+            if (DicHeaderValue.TryGetValue("Order", out ShopOrderValue))
             {
                 ShopOrder = int.Parse(ShopOrderValue);
                 IsInShop = true;
             }
 
             string UnlockQuantityValue;
-            if (ActiveHeaderValues.TryGetValue("UnlockQuantity", out UnlockQuantityValue))
+            if (DicHeaderValue.TryGetValue("UnlockQuantity", out UnlockQuantityValue))
             {
                 UnlockQuantity = byte.Parse(UnlockQuantityValue);
             }
 
-            ReadHeaders(ActiveHeaderValues);
+            ReadHeaders(DicHeaderValue);
         }
 
-        public void ReadHeaders(Dictionary<string, string> ActiveHeaderValues)
+        public void ReadHeaders(Dictionary<string, string> DicHeaderValue)
         {
-            UnlockConditions = new ItemUnlockConditions(ActiveHeaderValues);
+            UnlockConditions = new ItemUnlockConditions(DicHeaderValue);
 
             if (UnlockConditions.ListUnlockConditions.Count > 0)
             {
                 string HiddenValue;
-                if (ActiveHeaderValues.TryGetValue("Hidden", out HiddenValue))
+                if (DicHeaderValue.TryGetValue("Hidden", out HiddenValue))
                 {
                     HiddenUntilUnlocked = bool.Parse(HiddenValue);
                 }

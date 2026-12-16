@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 int MouseIndex = (int)Math.Floor((MouseHelper.MouseStateCurrent.Y - (float)DrawY) / EntryHeight);
 
-                if (MouseIndex >= 0 && MouseIndex <= 6)
+                if (MouseIndex >= 0 && MouseIndex <= 7)
                 {
                     CursorIndex = MouseIndex;
                 }
@@ -99,6 +99,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
 
                     case 6:
+                        PushScreen(new SorcererStreetCinematics(ActivePlayer));
+                        break;
+
+                    case 7:
                         RemoveScreen(this);
                         break;
                 }
@@ -111,12 +115,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (--CursorIndex < 0)
                 {
-                    CursorIndex = 6;
+                    CursorIndex = 7;
                 }
             }
             else if(InputHelper.InputDownPressed())
             {
-                if (++CursorIndex > 6)
+                if (++CursorIndex > 7)
                 {
                     CursorIndex = 0;
                 }
@@ -162,6 +166,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(fntOxanimumRegular, "Battle Tester", new Vector2(DrawX, DrawY), ColorText);
             DrawY += EntryHeight;
             g.DrawString(fntOxanimumRegular, "Save", new Vector2(DrawX, DrawY), ColorText);
+            DrawY += EntryHeight;
+            g.DrawString(fntOxanimumRegular, "Cutscene Preview", new Vector2(DrawX, DrawY), ColorText);
             DrawY += EntryHeight;
             g.DrawString(fntOxanimumRegular, "Return", new Vector2(DrawX, DrawY), ColorText);
 

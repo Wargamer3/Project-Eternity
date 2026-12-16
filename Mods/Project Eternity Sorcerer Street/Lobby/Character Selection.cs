@@ -7,7 +7,6 @@ using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Item;
 using ProjectEternity.GameScreens.BattleMapScreen;
 using ProjectEternity.GameScreens.UI;
-using SharpGLTF.Transforms;
 using System;
 using System.Collections.Generic;
 
@@ -29,7 +28,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SpriteFont fntMenuText;
 
         private TextButton ReturnToLobbyButton;
-        private EmptyBoxScrollbar InventoryScrollbar;
+        private Texture2D sprScrollbarBackground;
+        private Texture2D sprScrollbar;
         private DropDownButton PlayerControlDropDown;
 
         private CubeBackgroundSmall CubeBackground;
@@ -46,6 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int LineHeight = 155;
         private int BoxPerLine;
 
+        private const int CharacterModelBoxWidth = 450;
         private int RightSectionCenterX = 1500;
         private int SkinSpriteWidth = 75;
         private int SkinSpriteHeight = 64;
@@ -56,8 +57,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private readonly bool CanChangePlayer;
 
-        private int SelectionIndex;
-        private int InventoryScrollbarValue;
+        private const int ScrollbarWidth = 20;
+        private int FirstPortraitRow;
+        private int VisiblePortraitRows;
+        private int ScrollbarDragOffset = -1;
+        private Rectangle ScrollbarTrack;
 
         private CharacterInventoryContainer CurrentContainer;
         private List<CharacterInventoryContainer> ListLastContainer;
@@ -79,12 +83,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");
             float Ratio = Constants.Height / 2160f;
             CharacterMenuX = (int)(70 * Ratio);
-            BoxPerLine = (Constants.Width - Constants.Width / 3 - CharacterMenuX) / BoxWidth;
+            int PortraitSectionRight = Math.Min(Constants.Width - Constants.Width / 3, RightSectionCenterX - CharacterModelBoxWidth / 2);
+            BoxPerLine = Math.Max(1, (PortraitSectionRight - CharacterMenuX - ScrollbarWidth - 6) / BoxWidth);
+            VisiblePortraitRows = Math.Max(1, (Constants.Height - CharacterMenuY - 15) / LineHeight);
+            ScrollbarTrack = new Rectangle(CharacterMenuX + BoxPerLine * BoxWidth + 4, CharacterMenuY, ScrollbarWidth, (VisiblePortraitRows - 1) * LineHeight + BoxHeight);
+            ScrollToSelectedCharacter();
             int DrawX = (int)(Constants.Width - 502 * Ratio);
             int DrawY = (int)(100 * Ratio);
             ReturnToLobbyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Big}{Centered}{Color:65,70,65,255}Return To Lobby}}", "Deathmatch/Lobby Menu/Interactive/Button Back To Lobby", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, SelectBackToLobbyButton);
-            InventoryScrollbar = new EmptyBoxScrollbar(new Vector2(Constants.Width - 23, BattleMapInventoryScreen.MiddleSectionY + 3), BattleMapInventoryScreen.MiddleSectionHeight - 5, 10, OnInventoryScrollbarChange);
-            InventoryScrollbar.ChangeMaxValue(CurrentContainer.ListCharacter.Count * BoxHeight - BattleMapInventoryScreen.MiddleSectionHeight);
+            sprScrollbarBackground = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Background");
+            sprScrollbar = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Bar");
             string[] ArrayPlayerName = new string[PlayerManager.ListLocalPlayer.Count];
             for (int P = 0; P < PlayerManager.ListLocalPlayer.Count; P++)
             {
@@ -93,7 +101,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (CanChangePlayer)
             {
-                PlayerControlDropDown = new DropDownButton(Content, "{{Text:{Font:Oxanium Light Bigger}{Centered}{Color:243, 243, 243, 255}" + ActivePlayer.Name + "}}", ArrayPlayerName, "Deathmatch/Lobby Menu/Interactive/Button Grey", new Vector2((int)(2400 * Ratio), (int)(120 * Ratio)), 4, 1, Ratio, OnButtonOver, (SelectedIndex, SelectedItem) =>
+                PlayerControlDropDown = new DropDownButton(Content, "{{Text:{Font:Oxanium Light Bigger}{Centered}{Color:243, 243, 243, 255}" + ActivePlayer.Name + "}}", ArrayPlayerName, "Deathmatch/Lobby Menu/Interactive/Button Grey", new Vector2((int)(2400 * Ratio), (int)(120 * Ratio)), 4,
+                    1, Ratio, OnButtonOver, (SelectedIndex, SelectedItem) =>
                 {
                     OnPlayerControlChange(SelectedIndex, SelectedItem);
                 });
@@ -125,22 +134,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActiveButton.Update(gameTime);
             }
 
+            UpdatePortraitScrollbar();
             UpdateCharacterSelection();
             UpdateCharacterSkinSelection();
 
-            PlayerCharacterInfo CharacterToDraw = ActivePlayer.Inventory.Character;
-            CharacterToDraw.Character.EnsureGltf(Content);
-#if !WINDOWS_UAP
-            if (CharacterToDraw.Character.FbxModel != null)
+            int HoveredPortrait = GetCharacterUnderMouse(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);
+            PlayerCharacterInfo PreviewCharacter = ActivePlayer.Inventory.Character;
+            if (HoveredPortrait >= GetFirstCharacterIndex())
             {
-                CharacterToDraw.Character.FbxModel.Update(gameTime);
+                PreviewCharacter = CurrentContainer.ListCharacter[HoveredPortrait - GetFirstCharacterIndex()];
+            }
+            PreviewCharacter.Character.LoadCharacterModel(Content);
+            foreach (PlayerCharacterSkin OwnedSkin in PreviewCharacter.ListOwnedUnitSkin)
+            {
+                if (OwnedSkin.CharacterSkin == null)
+                {
+                    OwnedSkin.CharacterSkin = new PlayerCharacter(OwnedSkin.SkinRelativePath, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+                }
+            }
+
+#if !WINDOWS_UAP
+            if (PreviewCharacter.Character.FbxModel != null)
+            {
+                PreviewCharacter.Character.FbxModel.Update(gameTime);
             }
             else
 #endif
-            if (CharacterToDraw.Character.GLTFModel != null)
+            if (PreviewCharacter.Character.GLTFModel != null)
             {
-                CharacterToDraw.Character.GLTFModel.PlayAnimation(0);
-                CharacterToDraw.Character.GLTFModel.Update(gameTime);
+                PreviewCharacter.Character.GLTFModel.PlayAnimation(0);
+                PreviewCharacter.Character.GLTFModel.Update(gameTime);
             }
 
             if (KeyboardHelper.KeyPressed(Microsoft.Xna.Framework.Input.Keys.Escape))
@@ -155,10 +178,91 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CurrentContainer = ActivePlayer.Inventory.RootCharacterContainer;
             ListLastContainer.Clear();
 
-            int ActiveIndex = CurrentContainer.ListCharacter.IndexOf(ActivePlayer.Inventory.Character);
-            if (ActiveIndex >= 0)
+            FirstPortraitRow = 0;
+            ScrollbarDragOffset = -1;
+            if (BoxPerLine > 0)
             {
-                this.SelectionIndex = ActiveIndex;
+                ScrollToSelectedCharacter();
+            }
+        }
+
+        private int GetFirstCharacterIndex()
+        {
+            int FirstCharacterIndex = CurrentContainer.ListFolder.Count;
+            if (ListLastContainer.Count > 0)
+            {
+                ++FirstCharacterIndex;
+            }
+            return FirstCharacterIndex;
+        }
+
+        private int GetLastScrollRow()
+        {
+            int PortraitCount = GetFirstCharacterIndex() + CurrentContainer.ListCharacter.Count;
+            return Math.Max(0, (PortraitCount + BoxPerLine - 1) / BoxPerLine - VisiblePortraitRows);
+        }
+
+        private void ScrollToSelectedCharacter()
+        {
+            int CharacterIndex = CurrentContainer.ListCharacter.IndexOf(ActivePlayer.Inventory.Character);
+            if (CharacterIndex >= 0)
+            {
+                int SelectedRow = (GetFirstCharacterIndex() + CharacterIndex) / BoxPerLine;
+                FirstPortraitRow = Math.Max(0, SelectedRow - VisiblePortraitRows + 1);
+            }
+        }
+
+        private Rectangle GetScrollbarThumb(int LastRow)
+        {
+            int Height = Math.Max(ScrollbarWidth, ScrollbarTrack.Height * VisiblePortraitRows / (VisiblePortraitRows + LastRow));
+            int Top = ScrollbarTrack.Y;
+            if (LastRow > 0)
+            {
+                Top += FirstPortraitRow * (ScrollbarTrack.Height - Height) / LastRow;
+            }
+            return new Rectangle(ScrollbarTrack.X, Top, ScrollbarWidth, Height);
+        }
+
+        private void UpdatePortraitScrollbar()
+        {
+            int LastRow = GetLastScrollRow();
+            if (LastRow == 0)
+            {
+                FirstPortraitRow = 0;
+                ScrollbarDragOffset = -1;
+                return;
+            }
+
+            int MouseX = MouseHelper.MouseStateCurrent.X;
+            int MouseY = MouseHelper.MouseStateCurrent.Y;
+            Rectangle Thumb = GetScrollbarThumb(LastRow);
+            if (MouseHelper.InputLeftButtonPressed() && ScrollbarTrack.Contains(MouseX, MouseY))
+            {
+                ScrollbarDragOffset = Thumb.Height / 2;
+                if (Thumb.Contains(MouseX, MouseY))
+                {
+                    ScrollbarDragOffset = MouseY - Thumb.Y;
+                }
+            }
+
+            if (ScrollbarDragOffset >= 0 && MouseHelper.InputLeftButtonHold())
+            {
+                int Travel = ScrollbarTrack.Height - Thumb.Height;
+                int Position = Math.Max(0, Math.Min(Travel, MouseY - ScrollbarTrack.Y - ScrollbarDragOffset));
+                FirstPortraitRow = (Position * LastRow + Travel / 2) / Travel;
+            }
+            else
+            {
+                ScrollbarDragOffset = -1;
+                if (MouseX >= CharacterMenuX && MouseX < ScrollbarTrack.Right && MouseY >= CharacterMenuY && MouseY < ScrollbarTrack.Bottom)
+                {
+                    int Wheel = MouseHelper.InputMouseWheelValue();
+                    if (Wheel != 0)
+                    {
+                        int Rows = Math.Max(1, Math.Abs(Wheel) / 120);
+                        FirstPortraitRow = Math.Max(0, Math.Min(LastRow, FirstPortraitRow - Math.Sign(Wheel) * Rows));
+                    }
+                }
             }
         }
 
@@ -201,24 +305,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (SelectedCharacterIndex == -1)
                 {
                     CurrentContainer = ListLastContainer[ListLastContainer.Count - 1];
-                    ListLastContainer.Remove(CurrentContainer);
+                    ListLastContainer.RemoveAt(ListLastContainer.Count - 1);
+                    FirstPortraitRow = 0;
                 }
-                else if (SelectedCharacterIndex >= CurrentContainer.DicFolder.Count)
+                else if (SelectedCharacterIndex >= CurrentContainer.ListFolder.Count)
                 {
-                    this.SelectionIndex = SelectedCharacterIndex - CurrentContainer.DicFolder.Count;
                     ActivePlayer.Inventory.Character = CurrentContainer.ListCharacter[SelectedCharacterIndex - CurrentContainer.ListFolder.Count];
                 }
                 else
                 {
                     ListLastContainer.Add(CurrentContainer);
-                    if (ListLastContainer.Count > 1)
-                    {
-                        CurrentContainer = CurrentContainer.ListFolder[SelectedCharacterIndex];
-                    }
-                    else
-                    {
-                        CurrentContainer = CurrentContainer.ListFolder[SelectedCharacterIndex];
-                    }
+                    CurrentContainer = CurrentContainer.ListFolder[SelectedCharacterIndex];
+                    FirstPortraitRow = 0;
                 }
             }
         }
@@ -240,37 +338,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private int GetCharacterUnderMouse(int MouseX, int MouseY)
         {
-            int DrawY = CharacterMenuY - InventoryScrollbarValue % BoxHeight;
-            int SpriteOffset = BoxWidth / 2 - SpriteBoxWidth / 2;
-
-            int MouseIndex = (MouseX - CharacterMenuX) / BoxWidth + ((MouseY - DrawY) / LineHeight) * BoxPerLine;
-            int MouseXFinal = (MouseX - CharacterMenuX) % BoxWidth;
-            int MouseYFinal = (MouseY - DrawY) % LineHeight;
-
-            int ItemCount = CurrentContainer.ListCharacter.Count + CurrentContainer.ListFolder.Count;
-            if (ListLastContainer.Count > 0)
+            if (MouseX < CharacterMenuX || MouseX >= CharacterMenuX + BoxPerLine * BoxWidth || MouseY < CharacterMenuY || MouseY >= ScrollbarTrack.Bottom)
             {
-                ItemCount += 1;
+                return -1;
             }
 
-            if (MouseIndex >= 0 && MouseIndex < ItemCount && MouseXFinal >= SpriteOffset && MouseXFinal < SpriteOffset + BoxWidth && MouseX >= CharacterMenuX
-                && MouseX < CharacterMenuX + BoxPerLine * BoxWidth && MouseYFinal >= 4 && MouseYFinal < 4 + BoxHeight)
+            int PortraitX = MouseX - CharacterMenuX;
+            int PortraitY = MouseY - CharacterMenuY;
+            int SpriteOffset = (BoxWidth - SpriteBoxWidth) / 2;
+            int ColumnX = PortraitX % BoxWidth;
+            int RowY = PortraitY % LineHeight;
+            int PortraitIndex = (FirstPortraitRow + PortraitY / LineHeight) * BoxPerLine + PortraitX / BoxWidth;
+            if (ColumnX < SpriteOffset || RowY < 4 || RowY >= BoxHeight || PortraitIndex >= GetFirstCharacterIndex() + CurrentContainer.ListCharacter.Count)
             {
-                if (MouseIndex >= CurrentContainer.ListFolder.Count)
-                {
-                    foreach (PlayerCharacterSkin ActiveSkin in CurrentContainer.ListCharacter[MouseIndex - CurrentContainer.ListFolder.Count].ListOwnedUnitSkin)
-                    {
-                        if (ActiveSkin.CharacterSkin == null)
-                        {
-                            ActiveSkin.CharacterSkin = new PlayerCharacter(ActiveSkin.SkinRelativePath, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
-                        }
-                    }
-                }
-
-                return MouseIndex;
+                return -1;
             }
-
-            return -1;
+            return PortraitIndex;
         }
 
         private int GetCharacterSkinUnderMouse(int MouseX, int MouseY)
@@ -299,11 +382,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return -1;
         }
 
-        private void OnInventoryScrollbarChange(float ScrollbarValue)
-        {
-            InventoryScrollbarValue = (int)ScrollbarValue;
-        }
-
         public override void BeginDraw(CustomSpriteBatch g)
         {
             CubeBackground.BeginDraw(g);
@@ -313,126 +391,79 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             CubeBackground.Draw(g, true);
 
-            bool ShowCheckbox = false;
-
-            int X = -10;
+            int X = CharacterMenuX;
             int Y = Constants.Height / 20;
 
             Color TextColor = Color.FromNonPremultiplied(65, 70, 65, 255);
             float Ratio = Constants.Height / 2160f;
-            X = Constants.Width / 18;
             g.DrawString(fntOxanimumBoldTitle, "CHARACTER", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), TextColor);
             g.DrawStringMiddleAligned(fntMenuText, ActivePlayer.Name, new Vector2(Constants.Width / 2, Y), Color.White);
 
-            X = CharacterMenuX;
             Y = CharacterMenuY;
 
-            int DrawY = CharacterMenuY;
-            int SpriteOffset = BoxWidth / 2 - SpriteBoxWidth / 2;
-
-            int StartIndex = (int)Math.Floor(InventoryScrollbarValue / (double)BoxHeight);
-            int BoxPerLine = (Constants.Width - Constants.Width / 3 - X) / BoxWidth;
-
-            int TotalItem = CurrentContainer.ListCharacter.Count + CurrentContainer.ListFolder.Count;
-            TotalItem = 35;
-
-            if (ListLastContainer.Count > 0)
-            {
-                TotalItem += 1;
-            }
-
-            int XPos = 0;
-
-            if (ListLastContainer.Count > 0)
-            {
-                int FinalX = X + XPos * BoxWidth;
-                DrawBox(g, new Vector2(FinalX + 8, DrawY + 12), BoxWidth - 16, BoxHeight - 24, Color.FromNonPremultiplied(255, 255, 255, 0));
-                g.Draw(GameScreen.sprPixel, new Rectangle(FinalX + 8, DrawY + 12, BoxWidth - 16, BoxHeight - 24), Lobby.BackgroundColor);
-                g.DrawStringCenteredBackground(fntMenuText, "Last Folder", new Vector2(FinalX + BoxWidth / 2, DrawY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
-
-                ++XPos;
-            }
-
-            for (int R = StartIndex; R < TotalItem; R += BoxPerLine)
-            {
-                while (XPos < BoxPerLine && XPos + R < TotalItem)
-                {
-                    int FinalX = X + XPos * BoxWidth;
-                    int CurrentIndex = XPos + R;
-
-                    DrawEmptyBox(g, new Vector2(FinalX, DrawY), BoxWidth, BoxHeight);
-
-                    if (ListLastContainer.Count > 0)
-                    {
-                        CurrentIndex -= 1;
-                    }
-
-                    if (CurrentIndex < CurrentContainer.ListFolder.Count)
-                    {
-                        DrawBox(g, new Vector2(FinalX + 8, DrawY + 12), BoxWidth - 16, BoxHeight - 24, Color.FromNonPremultiplied(255, 255, 255, 0));
-                        g.Draw(GameScreen.sprPixel, new Rectangle(FinalX + 8, DrawY + 12, BoxWidth - 16, BoxHeight - 24), Lobby.BackgroundColor);
-                        g.DrawStringCenteredBackground(fntMenuText, CurrentContainer.ListFolder[CurrentIndex].Name, new Vector2(FinalX + BoxWidth / 2, DrawY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
-                    }
-                    else
-                    {
-                        CurrentIndex -= CurrentContainer.ListFolder.Count;
-
-                        if (ShowCheckbox)
-                        {
-                            DrawBox(g, new Vector2(FinalX + 6, DrawY + BoxHeight - 20), 15, 15, Color.White);
-                        }
-
-                        g.Draw(CurrentContainer.ListCharacter[CurrentIndex].Character.SpriteShop, new Vector2(FinalX + SpriteOffset + 3, DrawY + 7), Color.White);
-                    }
-
-                    ++XPos;
-                }
-                XPos = 0;
-
-                DrawY += LineHeight;
-            }
-
-            DrawY = CharacterMenuY;
-
-            int SelectedCharacterIndex = GetCharacterUnderMouse(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);
-
-            if (ListLastContainer.Count > 0)
-            {
-                SelectedCharacterIndex -= 1;
-            }
-
+            int FirstPortrait = FirstPortraitRow * BoxPerLine;
+            int FirstCharacter = GetFirstCharacterIndex();
+            int PortraitCount = FirstCharacter + CurrentContainer.ListCharacter.Count;
+            int PortraitEnd = Math.Min(PortraitCount, FirstPortrait + VisiblePortraitRows * BoxPerLine);
+            int HoveredPortrait = GetCharacterUnderMouse(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);
             PlayerCharacterInfo CharacterToDraw = ActivePlayer.Inventory.Character;
 
-            //Hover
-            if (SelectedCharacterIndex >= 0)
+            for (int P = FirstPortrait; P < PortraitEnd; ++P)
             {
-                int FinalX = X + ((MouseHelper.MouseStateCurrent.X - X) / BoxWidth) * BoxWidth;
-                int FinalY = DrawY + ((MouseHelper.MouseStateCurrent.Y - DrawY) / LineHeight) * LineHeight;
+                int FinalX = X + P % BoxPerLine * BoxWidth;
+                int FinalY = Y + (P / BoxPerLine - FirstPortraitRow) * LineHeight;
+                DrawEmptyBox(g, new Vector2(FinalX, FinalY), BoxWidth, BoxHeight);
 
-                if (SelectedCharacterIndex >= CurrentContainer.ListFolder.Count)
+                if (P < FirstCharacter)
                 {
-                    PlayerCharacterInfo SelectedCharacter = CurrentContainer.ListCharacter[SelectedCharacterIndex - CurrentContainer.ListFolder.Count];
-
-                    CharacterToDraw = SelectedCharacter;
-
-                    g.Draw(sprPixel, new Rectangle(FinalX, FinalY, BoxWidth, BoxHeight), Color.FromNonPremultiplied(255, 255, 255, 127));
-                    DrawBox(g, new Vector2(FinalX - 10, FinalY + BoxHeight), BoxWidth + 30, 25, Color.Black);
-                    g.DrawStringMiddleAligned(fntMenuText, SelectedCharacter.Character.Name, new Vector2(FinalX + 5 + BoxWidth / 2, FinalY + BoxHeight), Color.White);
+                    string FolderName = "Last Folder";
+                    int FolderIndex = P;
+                    if (ListLastContainer.Count > 0)
+                    {
+                        --FolderIndex;
+                    }
+                    if (FolderIndex >= 0)
+                    {
+                        FolderName = CurrentContainer.ListFolder[FolderIndex].Name;
+                    }
+                    Rectangle FolderBox = new Rectangle(FinalX + 8, FinalY + 12, BoxWidth - 16, BoxHeight - 24);
+                    DrawBox(g, new Vector2(FolderBox.X, FolderBox.Y), FolderBox.Width, FolderBox.Height, Color.Transparent);
+                    g.Draw(sprPixel, FolderBox, Lobby.BackgroundColor);
+                    g.DrawStringCenteredBackground(fntMenuText, FolderName, new Vector2(FinalX + BoxWidth / 2, FinalY + BoxHeight / 2), Color.White, sprPixel, Lobby.BackgroundColor);
+                    if (P == HoveredPortrait)
+                    {
+                        g.Draw(sprPixel, FolderBox, Color.FromNonPremultiplied(255, 255, 255, 127));
+                    }
+                    continue;
                 }
-                else
+
+                PlayerCharacterInfo PortraitCharacter = CurrentContainer.ListCharacter[P - FirstCharacter];
+                g.Draw(PortraitCharacter.Character.SpriteShop, new Vector2(FinalX + (BoxWidth - SpriteBoxWidth) / 2 + 3, FinalY + 7), Color.White);
+                if (PortraitCharacter == ActivePlayer.Inventory.Character)
                 {
-                    g.Draw(sprPixel, new Rectangle(FinalX + 8, DrawY + 12, BoxWidth - 16, BoxHeight - 24), Color.FromNonPremultiplied(255, 255, 255, 127));
+                    MenuHelper.DrawFingerIcon(g, new Vector2(FinalX - 100 * Ratio, FinalY + 160 * Ratio));
+                }
+                if (P == HoveredPortrait)
+                {
+                    CharacterToDraw = PortraitCharacter;
+                    g.Draw(sprPixel, new Rectangle(FinalX, FinalY, BoxWidth, BoxHeight), Color.FromNonPremultiplied(255, 255, 255, 127));
                 }
             }
 
-            int CursorX = SelectionIndex % BoxPerLine;
-            int CursorY = SelectionIndex / BoxPerLine;
-            MenuHelper.DrawFingerIcon(g, new Vector2(CharacterMenuX + CursorX * BoxWidth - 100 * Ratio, DrawY + CursorY * LineHeight + 160 * Ratio));
+            if (HoveredPortrait >= FirstCharacter)
+            {
+                int HoverX = X + HoveredPortrait % BoxPerLine * BoxWidth;
+                int HoverY = Y + (HoveredPortrait / BoxPerLine - FirstPortraitRow) * LineHeight + BoxHeight;
+                DrawBox(g, new Vector2(HoverX - 10, HoverY), BoxWidth + 30, 25, Color.Black);
+                g.DrawStringMiddleAligned(fntMenuText, CharacterToDraw.Character.Name, new Vector2(HoverX + 5 + BoxWidth / 2, HoverY), Color.White);
+            }
+
+            g.Draw(sprScrollbarBackground, ScrollbarTrack, Color.White);
+            g.Draw(sprScrollbar, GetScrollbarThumb(GetLastScrollRow()), Color.White);
 
             //Right Side
 
             X = RightSectionCenterX;
-            int CharacterModelBoxWidth = 450;
             g.Draw(GameScreen.sprPixel, new Rectangle(X - CharacterModelBoxWidth / 2, 200, CharacterModelBoxWidth, 550), Color.FromNonPremultiplied(Lobby.BackgroundColor.R, Lobby.BackgroundColor.G, Lobby.BackgroundColor.B, 50));
             DrawEmptyBox(g, new Vector2(X - CharacterModelBoxWidth / 2, 200), CharacterModelBoxWidth, 550);
 
@@ -484,7 +515,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-            CharacterToDraw.Character.EnsureGltf(Content);
 #if !WINDOWS_UAP
             if (CharacterToDraw.Character.FbxModel != null)
             {

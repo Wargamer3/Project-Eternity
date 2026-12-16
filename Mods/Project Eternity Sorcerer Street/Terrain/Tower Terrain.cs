@@ -1,4 +1,6 @@
-﻿namespace ProjectEternity.GameScreens.SorcererStreetScreen
+﻿using System;
+
+namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class TowerTerrain : TerrainSorcererStreet
     {
@@ -8,7 +10,7 @@
 
         }
 
-        internal static bool TryGetCheckpoint(string TerrainType, out SorcererStreetMap.Checkpoints Checkpoint)
+        public static bool TryGetCheckpoint(string TerrainType, out SorcererStreetMap.Checkpoints Checkpoint)
         {
             switch (TerrainType)
             {
@@ -33,9 +35,24 @@
             return false;
         }
 
+        public static int GetCheckpointBonus(SorcererStreetMap Map, Player Visitor)
+        {
+            float Multiplier = Visitor.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CheckpointValueMultiplier;
+            return Convert.ToInt32(Math.Truncate(Map.TowerMagicGain * Multiplier));
+        }
+
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
-            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTowerCommands(Map, ActivePlayerIndex, TerrainTypeIndex, MovementRemaining));
+            Player Visitor = Map.ListPlayer[ActivePlayerIndex];
+            string TerrainType = Map.TerrainHolder.ListTerrainType[TerrainTypeIndex];
+            if (TryGetCheckpoint(TerrainType, out SorcererStreetMap.Checkpoints Checkpoint) && !Visitor.ListPassedCheckpoint.Contains(Checkpoint))
+            {
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTowerCommands(Map, ActivePlayerIndex, TerrainTypeIndex, MovementRemaining));
+            }
+            else if (MovementRemaining <= 0)
+            {
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
+            }
         }
     }
 }

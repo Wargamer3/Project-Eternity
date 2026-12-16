@@ -8,6 +8,7 @@ using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.Core.Item;
+using ProjectEternity.GameScreens.BattleMapScreen;
 using Microsoft.Xna.Framework.Content.Builder;
 using System.Threading;
 using FMOD;
@@ -34,7 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Player ActivePlayer;
         private CardInfo ActiveCard;
         private AnimatedModelTransparent Map3DModel;
-        private ProjectEternity.Core.Rendering.Animated3DModel MapGltf;
+        private SorcererStreetUnit PreviewCreaturePiece;
 
         protected TextButton CancelButton;
         protected TextButton OKButton;
@@ -97,17 +98,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowCreature(CreatureCard Card)
         {
-            Card.GamePiece.EnsureGltf(Content);
-            MapGltf = Card.GamePiece.UnitGltfModel;
-            Map3DModel = Card.GamePiece.Unit3DModel == null ? null : new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
+            PreviewCreaturePiece = Card.GamePiece;
+            Map3DModel = null;
+            if (Card.GamePiece.Unit3DModel != null)
+            {
+                Map3DModel = new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
+            }
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
-            if (MapGltf != null)
+            if (PreviewCreaturePiece != null && PreviewCreaturePiece.BoardAnimation != null)
             {
-                MapGltf.Update(gameTime);
+                PreviewCreaturePiece.BoardAnimation.Update(gameTime);
             }
 
             if (IsChangingName)
@@ -227,7 +231,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void CreateNewSkin()
         {
-            Card NewSkinCard = new CreatureCard((CreatureCard)ActiveCard.Card, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget);
+            Card NewSkinCard = new CreatureCard((CreatureCard)ActiveCard.Card, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget);
             ActiveCard.ListOwnedCardSkin.Add(new CardSkinInfo(ActiveCard.Card.Name, ActiveCard.Card.Name, ActiveCard.Card.Name, NewSkinCard, true));
             ActiveCard.SelectedSkinIndex = ActiveCard.ListOwnedCardSkin.Count - 1;
             ActiveCard.CardSkin = NewSkinCard;
@@ -306,7 +310,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Builder.CopyBuildOutput(FinalFolder);
                 }
 
-                ((CreatureCard)ActiveCard.CardSkin).GamePiece.UnitGltfModel = null;
+                ((CreatureCard)ActiveCard.CardSkin).GamePiece.SetCreatureBoardModel(null);
                 ((CreatureCard)ActiveCard.CardSkin).GamePiece.GltfPath = null;
                 ((CreatureCard)ActiveCard.CardSkin).GamePiece.Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Creatures/" + NewSkinFileFolder + "/" + ModelFileName);
                 ShowCreature((CreatureCard)ActiveCard.CardSkin);
@@ -412,10 +416,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameScreen.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             GameScreen.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.White, 1f, 0);
 
-            if (MapGltf != null)
+            if (PreviewCreaturePiece != null && PreviewCreaturePiece.UnitGltfModel != null)
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                SorcererStreetGltf.Draw(MapGltf, SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+                PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
             }
             else if (Map3DModel != null)
             {

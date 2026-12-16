@@ -7,10 +7,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class CardLoader
         {
-            public static readonly Dictionary<string, UnlockableCard> Database;
+            public static readonly Dictionary<string, UnlockableCard> DicUnlockableCard = new Dictionary<string, UnlockableCard>();
 
-            private static readonly List<string> ListPrioritizedCard;
-            private static readonly List<string> ListCardToLoad;
+            private static readonly List<string> ListPrioritizedCard = new List<string>();
+            private static readonly List<string> ListCardToLoad = new List<string>();
 
             public static bool HasPending
             {
@@ -20,29 +20,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            static CardLoader()
-            {
-                Database = new Dictionary<string, UnlockableCard>();
-                ListPrioritizedCard = new List<string>();
-                ListCardToLoad = new List<string>();
-            }
-
-
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
-                if (!Database.ContainsKey(ItemPath))
+                if (!DicUnlockableCard.ContainsKey(ItemPath))
                 {
-                    Database.Add(ItemPath, new UnlockableCard(ItemPath, DicHeaderValues));
+                    DicUnlockableCard.Add(ItemPath, new UnlockableCard(ItemPath, DicHeaderValues));
                 }
                 else
                 {
-                    Database[ItemPath].ReadHeaders(DicHeaderValues);
+                    DicUnlockableCard[ItemPath].ReadHeaders(DicHeaderValues);
                 }
             }
 
             public static void EnqueueAll()
             {
-                foreach (string ItemPath in Database.Keys)
+                foreach (string ItemPath in DicUnlockableCard.Keys)
                 {
                     Enqueue(ItemPath, false);
                 }
@@ -53,10 +45,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockableCard Found;
-                    if (!Database.TryGetValue(ItemPath, out Found))
+                    if (!DicUnlockableCard.TryGetValue(ItemPath, out Found))
                     {
                         Found = new UnlockableCard(ItemPath);
-                        Database.Add(ItemPath, Found);
+                        DicUnlockableCard.Add(ItemPath, Found);
                         if (IsContentFileRead)
                         {
                             Enqueue(ItemPath, false);
@@ -76,7 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         string Path = ListPrioritizedCard[C];
                         UnlockableCard FoundCard;
-                        if (Database.TryGetValue(Path, out FoundCard) && FoundCard.CardToBuy != null)
+                        if (DicUnlockableCard.TryGetValue(Path, out FoundCard) && FoundCard.CardToBuy != null)
                         {
                             continue;
                         }
@@ -104,7 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockableCard Found;
-                    if (!Database.TryGetValue(Path, out Found))
+                    if (!DicUnlockableCard.TryGetValue(Path, out Found))
                     {
                         return;
                     }
@@ -157,7 +149,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private static void Enqueue(string Path, bool Priority)
             {
                 UnlockableCard Found;
-                if (Database.TryGetValue(Path, out Found) && Found.CardToBuy != null)
+                if (DicUnlockableCard.TryGetValue(Path, out Found) && Found.CardToBuy != null)
                 {
                     return;
                 }
@@ -193,7 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockableCard CardToLoad;
                 lock (LockObject)
                 {
-                    CardToLoad = Database[Path];
+                    CardToLoad = DicUnlockableCard[Path];
                 }
 
                 Card LoadedCard = Card.LoadCard(CardToLoad.Path, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);

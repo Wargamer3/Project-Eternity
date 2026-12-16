@@ -42,8 +42,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public string BookName;
         public string BookModel;
-        // Optional borrowed atlas textures for this owner's book effect. Default artwork is embedded in PEFX.
-        public readonly Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D> EffectTextures;
         public DateTime LastModification;
         public string Tags;
         public string Category;//null for any category, otherwise limit card selection to only the card from that category
@@ -100,7 +98,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public CardBook(string BookName)
         {
-            EffectTextures = new Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D>();
             this.BookName = BookName;
             BookModel = string.Empty;
             Tags = string.Empty;
@@ -111,7 +108,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public CardBook(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
-            EffectTextures = new Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D>();
             Tags = string.Empty;
             DicCardsByType = new Dictionary<string, Dictionary<string, CardInfo>>();
 
@@ -132,7 +128,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public CardBook(BinaryReader BR, CardBook GlobalBook, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
-            EffectTextures = new Dictionary<string, Microsoft.Xna.Framework.Graphics.Texture2D>();
             Tags = string.Empty;
             DicCardsByType = new Dictionary<string, Dictionary<string, CardInfo>>();
             BookName = BR.ReadString();

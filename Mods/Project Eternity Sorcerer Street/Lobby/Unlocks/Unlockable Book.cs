@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             get
             {
                 UnlockableBook ShopBook;
-                if (SorcererStreetPlayerUnlockInventory.BookLoader.Database.TryGetValue(Path, out ShopBook) && ShopBook != this)
+                if (SorcererStreetPlayerUnlockInventory.BookLoader.DicUnlockableBook.TryGetValue(Path, out ShopBook) && ShopBook != this)
                 {
                     return ShopBook.BookToBuy;
                 }
@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 UnlockableBook ShopBook;
-                if (SorcererStreetPlayerUnlockInventory.BookLoader.Database.TryGetValue(Path, out ShopBook) && ShopBook != this)
+                if (SorcererStreetPlayerUnlockInventory.BookLoader.DicUnlockableBook.TryGetValue(Path, out ShopBook) && ShopBook != this)
                 {
                     ShopBook.BookToBuy = value;
                 }
@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IsInShop = false;
         }
 
-        public UnlockableBook(string Path, Dictionary<string, string> ActiveHeaderValues)
+        public UnlockableBook(string Path, Dictionary<string, string> DicHeaderValue)
             : base(UnitType)
         {
             ListUnlockedSkin = new List<UnlockableBookSkin>();
@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListUnlockedAlt = new List<UnlockableBookAlt>();
             ListLockedAlt = new List<UnlockableBookAlt>();
             this.Path = Path;
-            Load(ActiveHeaderValues);
+            Load(DicHeaderValue);
         }
 
         public UnlockableBook(string Path, byte UnlockQuantity, bool IsInShop)

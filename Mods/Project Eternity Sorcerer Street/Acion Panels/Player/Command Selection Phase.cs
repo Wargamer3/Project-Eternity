@@ -71,6 +71,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
             }
+            else if (Map.ListActiveMutator.Count > 0 && InputHelper.InputDownPressed())
+            {
+                SorcererStreetAudio.PlayMenuCursor(Map);
+                RemoveFromPanelList(this);
+                AddToPanelListAndSelect(new ActionPanelMutatorCommands(Map, ActivePlayerIndex));
+            }
             else if (InputHelper.InputConfirmPressed())
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
@@ -104,6 +110,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int DistanceBetweenCard = 234;
 
             MenuHelper.DrawUpArrow(g);
+            if (Map.ListActiveMutator.Count > 0)
+            {
+                MenuHelper.DrawDownArrow(g);
+            }
 
             float X = DistanceBetweenCard + 27;
             Color CardColor = Color.FromNonPremultiplied(255, 255, 255, 200);
@@ -126,7 +136,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TextHelper.DrawTextMultiline(g, Map.fntMenuText, TextHelper.FitToWidth(Map.fntMenuText, ListNextChoice[ActionMenuCursor].ToString(), TextWidth), TextHelper.TextAligns.Left, InfoBoxX + BoxWidth / 2, InfoBoxY + 5, TextWidth, SorcererStreetMap.TextColor);
         }
 
-        private static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTime, float ExtraAnimationScale)
+        internal static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTime, float ExtraAnimationScale)
         {
             float Y = 870;
 

@@ -13,21 +13,5 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListTerrainInArea = new List<TerrainSorcererStreet>();
             this.Name = Name;
         }
-
-        public TerrainSorcererStreet FindExistingTerrain(int GridX, int GridY, int LayerHeight)
-        {
-            TerrainSorcererStreet FoundTerrain = null;
-
-            foreach (TerrainSorcererStreet ActiveTerrain in ListTerrainInArea)
-            {
-                if (ActiveTerrain.GridPosition.X == GridX && ActiveTerrain.GridPosition.Y == GridY && ActiveTerrain.LayerIndex == LayerHeight)
-                {
-                    FoundTerrain = ActiveTerrain;
-                    break;
-                }
-            }
-
-            return FoundTerrain;
-        }
     }
 }

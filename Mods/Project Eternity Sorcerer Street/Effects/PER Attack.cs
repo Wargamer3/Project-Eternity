@@ -68,13 +68,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             bool IsAttackingSelf = NextPosition == Position;
 
-            Stack<Tuple<int, int>> ListAttackTarget = new Stack<Tuple<int, int>>();
+            Stack<MapAttackTarget> ListAttackTarget = new Stack<MapAttackTarget>();
 
-            Tuple<int, int> ActiveTarget = Map.CheckForEnemies(PlayerIndex, new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex), true);
+            MapAttackTarget ActiveTarget = Map.CheckForEnemies(PlayerIndex, new Vector3(ActiveTerrain.WorldPosition.X, ActiveTerrain.WorldPosition.Y, ActiveTerrain.LayerIndex), true);
 
             if (ActiveTarget != null)
             {
-                if (Map.ListPlayer[ActiveTarget.Item1].ListSummonedCreature[ActiveTarget.Item2] == Owner && !IsAttackingSelf)
+                if (Map.ListPlayer[ActiveTarget.PlayerIndex].ListSummonedCreature[ActiveTarget.TerritoryIndex] == Owner && !IsAttackingSelf)
                 {
                     return false;
                 }
@@ -192,7 +192,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
                     }
 
-                    Tuple<int, int> ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextCornerPosition, true);
+                    MapAttackTarget ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextCornerPosition, true);
 
                     if (ActiveCornerTarget != null)
                     {
@@ -215,7 +215,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
                 }
 
-                Tuple<int, int> ActiveTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextPosition, true);
+                MapAttackTarget ActiveTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, NextPosition, true);
 
                 if (ActiveTarget != null)
                 {
@@ -313,7 +313,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
                     }
 
-                    Tuple<int, int> ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, CornerNextPosition, true);
+                    MapAttackTarget ActiveCornerTarget = Map.CheckForEnemies(Map.ActivePlayerIndex, CornerNextPosition, true);
 
                     if (ActiveCornerTarget != null)
                     {

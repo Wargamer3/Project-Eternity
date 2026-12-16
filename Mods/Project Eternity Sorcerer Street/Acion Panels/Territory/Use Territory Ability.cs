@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (AbilityStarted)
             {
-                Map.CancelTerritoryAbility();
+                CancelTerritoryAbility(Map);
                 AbilityStarted = false;
                 if (ActiveTerrain.DefendingCreature == AbilityCreature && ActiveTerrain.PlayerOwner == ActivePlayer)
                 {
@@ -46,40 +46,74 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
             AbilityCreature = ActiveTerrain.DefendingCreature;
-            if (!CanUseTerritoryAbility())
+            if (!CanConfirmAbility())
             {
                 RemoveFromPanelList(this);
             }
         }
 
-        private bool CanUseTerritoryAbility()
+        private bool CanConfirmAbility()
         {
-            return !AbilityStarted && ActiveTerrain.DefendingCreature == AbilityCreature && Map.CanUseTerritoryAbility(ActivePlayer, ActiveTerrain);
+            return !AbilityStarted && ActiveTerrain.DefendingCreature == AbilityCreature && CanUseTerritoryAbility(Map, ActivePlayer, ActiveTerrain);
+        }
+
+        public static bool HasTerritoryAbility(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory)
+        {
+            return CreatureOwner != null && Map.ListPlayer.Contains(CreatureOwner) && SourceTerritory != null && SourceTerritory.DefendingCreature != null
+                && SourceTerritory.DefendingCreature.TerritoryAbility != null;
+        }
+
+        public static int GetTerritoryAbilityCost(TerrainSorcererStreet SourceTerritory)
+        {
+            return SourceTerritory.DefendingCreature.TerritoryAbility.ActivationCost;
+        }
+
+        public static bool CanUseTerritoryAbility(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory)
+        {
+            if (CreatureOwner == null || !Map.ListPlayer.Contains(CreatureOwner) || SourceTerritory == null || SourceTerritory.PlayerOwner != CreatureOwner
+                || SourceTerritory.DefendingCreature == null || !CreatureOwner.ListSummonedCreature.Contains(SourceTerritory) || !Map.ListSummonedCreature.Contains(SourceTerritory)
+                || !Map.GlobalSorcererStreetBattleContext.SkillActivation.CanCreatureUseEffect(SourceTerritory.DefendingCreature, SorcererStreetBattleContext.EffectActivationPhases.Enchant)
+                || Map.GetGlobalCreatureAbilities().DisableTerritoryAbilities)
+            {
+                return false;
+            }
+
+            if (!HasTerritoryAbility(Map, CreatureOwner, SourceTerritory))
+            {
+                return false;
+            }
+
+            int AbilityCost = GetTerritoryAbilityCost(SourceTerritory);
+            return AbilityCost >= 0 && CreatureOwner.Gold >= AbilityCost;
+        }
+
+        public static TerritoryAbilitySource BeginTerritoryAbility(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory, ManualSkill Spell)
+        {
+            Map.PendingTerritoryAbility = new TerritoryAbilitySource(CreatureOwner, SourceTerritory, Spell);
+            Map.GlobalPlayerContext.SetPlayer(Map.ListPlayer.IndexOf(CreatureOwner), CreatureOwner);
+            return Map.PendingTerritoryAbility;
+        }
+
+        public static void CancelTerritoryAbility(SorcererStreetMap Map)
+        {
+            Map.PendingTerritoryAbility = null;
         }
 
         public bool Confirm()
         {
-            if (!CanUseTerritoryAbility())
+            if (!CanConfirmAbility())
             {
                 return false;
             }
 
             ManualSkill Spell = new ManualSkill(AbilityCreature.TerritoryAbility);
-            TerritoryAbilityCast TerritoryAbility = Map.BeginTerritoryAbility(ActivePlayer, ActiveTerrain, Spell);
+            TerritoryAbilitySource TerritoryAbility = BeginTerritoryAbility(Map, ActivePlayer, ActiveTerrain, Spell);
             TerritoryAbility.AITargetTerritory = AITargetTerritory;
             AbilityStarted = true;
 
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            SpellActivationContext PreviousSpell = Params.GlobalSpellContext;
             Params.GlobalSpellContext = new SpellActivationContext(TerritoryAbility);
-            try
-            {
-                Spell.ActiveSkillFromMenu();
-            }
-            finally
-            {
-                Params.GlobalSpellContext = PreviousSpell;
-            }
+            Spell.ActiveSkillFromMenu();
             return true;
         }
 
@@ -130,7 +164,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void OnCancelPanel()
         {
-            Map.CancelTerritoryAbility();
+            CancelTerritoryAbility(Map);
             AbilityStarted = false;
         }
 
@@ -138,15 +172,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            ActiveTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            ActiveTerrain = Map.ReadTerritory(BR);
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
-            BW.AppendFloat(ActiveTerrain.WorldPosition.X);
-            BW.AppendFloat(ActiveTerrain.WorldPosition.Y);
-            BW.AppendFloat(ActiveTerrain.LayerIndex);
+            Map.WriteTerritory(BW, ActiveTerrain);
         }
 
         protected override ActionPanel Copy()
@@ -163,7 +195,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, AbilityCreature.Name + ": use territory ability?", TextPosition, SorcererStreetMap.TextColor);
             TextPosition.Y += Map.fntMenuText.LineSpacing;
             Color UseAbilityColor = Color.Gray;
-            if (CanUseTerritoryAbility())
+            if (CanConfirmAbility())
             {
                 UseAbilityColor = SorcererStreetMap.TextColor;
             }

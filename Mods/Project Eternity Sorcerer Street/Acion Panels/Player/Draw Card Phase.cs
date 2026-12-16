@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelDrawCardPhase : ActionPanelSorcererStreet
     {
+        private enum AnimationPhases { IntroAnimation, CardSummary, Outro }
+
         private const string PanelName = "DrawCard";
 
         private int ActivePlayerIndex;
@@ -21,7 +23,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private float RotationTimer;
         private const float AnimationTime = 2 * MathHelper.TwoPi - MathHelper.PiOver2;
 
-        private enum AnimationPhases { IntroAnimation, CardSummary, Outro }
 
         public ActionPanelDrawCardPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -203,10 +204,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendString(DrawnCard.Path);
 
             BW.AppendByte((byte)ActivePlayer.ListCardInHand.Count);
-            foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+            foreach (Card HandCard in ActivePlayer.ListCardInHand)
             {
-                BW.AppendString(ActiveCard.CardType);
-                BW.AppendString(ActiveCard.Path);
+                BW.AppendString(HandCard.CardType);
+                BW.AppendString(HandCard.Path);
             }
         }
 

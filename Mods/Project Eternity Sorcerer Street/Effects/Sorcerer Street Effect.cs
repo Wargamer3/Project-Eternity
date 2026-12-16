@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class SorcererStreetEffect : BaseEffect
     {
-        protected internal SorcererStreetBattleParams Params;
+        public SorcererStreetBattleParams Params;
         protected SorcererStreetBattleContext LocalContext { get; private set; }
 
         protected SorcererStreetEffect(string EffectTypeName, bool IsPassive)
@@ -24,22 +24,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override void ExecuteEffect()
+        // Lets an effect make a choice the spell animation shows, after the spell is confirmed and before any effect executes.
+        public virtual void MakeChoiceBeforeSpellAnimation()
         {
-            if (!IsPassive && HasExecuted)
-            {
-                return;
-            }
+        }
 
+        // Runs once per execution, after the base class has checked that the effect was not already used and before it starts the following skills.
+        protected sealed override string DoExecuteEffect()
+        {
             LocalContext = new SorcererStreetBattleContext(Params.GlobalContext);
 
-            base.ExecuteEffect();
+            string EffectActivationInfo = DoExecuteSorcererStreetEffect();
 
-            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && Params.RememberEffects && !string.IsNullOrEmpty(ActivationInfo))
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && Params.RememberEffects && !string.IsNullOrEmpty(EffectActivationInfo))
             {
                 Params.GlobalContext.ListActivatedEffect.Add(this);
             }
+
+            return EffectActivationInfo;
         }
+
+        /// <returns>Activation info used for logs and shown as the ability's text in battle.</returns>
+        protected abstract string DoExecuteSorcererStreetEffect();
 
         protected override void DoQuickLoad(BinaryReader BR, FormulaParser ActiveParser)
         {
@@ -57,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void ReactivateEffect()
         {
             LocalContext = new SorcererStreetBattleContext(Params.GlobalContext);
-            ActivationInfo = DoExecuteEffect();
+            ActivationInfo = DoExecuteSorcererStreetEffect();
         }
     }
 }

@@ -20,14 +20,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private int Movement;
         private readonly Dictionary<float, TerrainSorcererStreet> DicNextTerrain;
-        private readonly List<List<MovementAlgorithmTile>> ListPath;
 
         private double AITimer;
         public TerrainSorcererStreet ChosenTerrain
         {
             get
             {
-                return ActivePlayer.GamePiece.Direction == DirectionNone ? null : DicNextTerrain[ActivePlayer.GamePiece.Direction];
+                if (ActivePlayer.GamePiece.Direction == DirectionNone)
+            {
+                return null;
+            }
+            return DicNextTerrain[ActivePlayer.GamePiece.Direction];
             }
         }
 
@@ -35,7 +38,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(PanelName, Map, false)
         {
             DicNextTerrain = new Dictionary<float, TerrainSorcererStreet>();
-            ListPath = new List<List<MovementAlgorithmTile>>();
         }
 
         public ActionPanelChooseDirection(SorcererStreetMap Map, int ActivePlayerIndex, int Movement, Dictionary<float, TerrainSorcererStreet> DicNextTerrain)
@@ -45,17 +47,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Movement = Movement;
             this.DicNextTerrain = DicNextTerrain;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            ListPath = new List<List<MovementAlgorithmTile>>();
-
-            foreach (TerrainSorcererStreet ActiveTerrain in DicNextTerrain.Values)
-            {
-                List<MovementAlgorithmTile> ListArrow = new List<MovementAlgorithmTile>();
-
-                ListArrow.Add(Map.GetTerrain(ActivePlayer.GamePiece.Position));
-                ListArrow.Add(ActiveTerrain);
-
-                ListPath.Add(ListArrow);
-            }
         }
 
         public override void OnSelect()
@@ -76,15 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            foreach (List<MovementAlgorithmTile> ListArrow in ListPath)
-            {
-                Map.LayerManager.AddDrawablePath(ListArrow);
-            }
-
-            if (ActivePlayer.GamePiece.Direction != DirectionNone)
-            {
-                Map.LayerManager.AddDrawablePoints(new List<MovementAlgorithmTile>() { DicNextTerrain[ActivePlayer.GamePiece.Direction] }, Color.White);
-            }
+            Map.DirectionArrows.ShowArrows(DicNextTerrain, ActivePlayer.GamePiece.Direction);
 
             if (!ActivePlayer.IsPlayerControlled)
             {
@@ -146,15 +129,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void UpdatePassive(GameTime gameTime)
         {
-            foreach (List<MovementAlgorithmTile> ListArrow in ListPath)
-            {
-                Map.LayerManager.AddDrawablePath(ListArrow);
-            }
-
-            if (ActivePlayer.GamePiece.Direction != DirectionNone)
-            {
-                Map.LayerManager.AddDrawablePoints(new List<MovementAlgorithmTile>() { DicNextTerrain[ActivePlayer.GamePiece.Direction] }, Color.White);
-            }
+            Map.DirectionArrows.ShowArrows(DicNextTerrain, ActivePlayer.GamePiece.Direction);
         }
 
         public override void DoRead(ByteReader BR)
@@ -167,18 +142,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicNextTerrain.Clear();
             for (int T = 0; T < DicNextTerrainCount; ++T)
             {
-                DicNextTerrain.Add(BR.ReadFloat(), Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat())));
-            }
-
-            ListPath.Clear();
-
-            foreach (TerrainSorcererStreet ActiveTerrain in DicNextTerrain.Values)
-            {
-                List<MovementAlgorithmTile> ListArrow = new List<MovementAlgorithmTile>();
-                ListArrow.Add(Map.GetTerrain(ActivePlayer.GamePiece.Position));
-
-                ListArrow.Add(ActiveTerrain);
-                ListPath.Add(ListArrow);
+                DicNextTerrain.Add(BR.ReadFloat(), Map.ReadTerritory(BR));
             }
         }
 
@@ -195,12 +159,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendInt32(Movement);
 
             BW.AppendInt32(DicNextTerrain.Count);
-            foreach (KeyValuePair<float, TerrainSorcererStreet> NextTerrain in DicNextTerrain)
+            foreach (KeyValuePair<float, TerrainSorcererStreet> NextTerrainEntry in DicNextTerrain)
             {
-                BW.AppendFloat(NextTerrain.Key);
-                BW.AppendFloat(NextTerrain.Value.GridPosition.X);
-                BW.AppendFloat(NextTerrain.Value.GridPosition.Y);
-                BW.AppendFloat(NextTerrain.Value.LayerIndex);
+                BW.AppendFloat(NextTerrainEntry.Key);
+                Map.WriteTerritory(BW, NextTerrainEntry.Value);
             }
         }
 
@@ -223,6 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void FinalizeChoice()
         {
+            Map.DirectionArrows.HideArrows();
             RemoveFromPanelList(this);
         }
 

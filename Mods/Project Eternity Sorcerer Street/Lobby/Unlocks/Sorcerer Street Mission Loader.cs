@@ -7,10 +7,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class MissionLoader
         {
-            public static readonly Dictionary<string, UnlockableMission> Database;
+            public static readonly Dictionary<string, UnlockableMission> DicUnlockableMission = new Dictionary<string, UnlockableMission>();
 
-            private static readonly List<string> ListPrioritizedMission;
-            private static readonly List<string> ListMissionToLoad;
+            private static readonly List<string> ListPrioritizedMission = new List<string>();
+            private static readonly List<string> ListMissionToLoad = new List<string>();
 
             public static bool HasPending
             {
@@ -20,29 +20,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            static MissionLoader()
-            {
-                Database = new Dictionary<string, UnlockableMission>();
-                ListPrioritizedMission = new List<string>();
-                ListMissionToLoad = new List<string>();
-            }
-
-
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
-                if (!Database.ContainsKey(ItemPath))
+                if (!DicUnlockableMission.ContainsKey(ItemPath))
                 {
-                    Database.Add(ItemPath, new UnlockableMission(ItemPath, DicHeaderValues));
+                    DicUnlockableMission.Add(ItemPath, new UnlockableMission(ItemPath, DicHeaderValues));
                 }
                 else
                 {
-                    Database[ItemPath].ReadHeaders(DicHeaderValues);
+                    DicUnlockableMission[ItemPath].ReadHeaders(DicHeaderValues);
                 }
             }
 
             public static void EnqueueAll()
             {
-                foreach (string ItemPath in Database.Keys)
+                foreach (string ItemPath in DicUnlockableMission.Keys)
                 {
                     Enqueue(ItemPath, false);
                 }
@@ -53,10 +45,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockableMission Found;
-                    if (!Database.TryGetValue(ItemPath, out Found))
+                    if (!DicUnlockableMission.TryGetValue(ItemPath, out Found))
                     {
                         Found = new UnlockableMission(ItemPath);
-                        Database.Add(ItemPath, Found);
+                        DicUnlockableMission.Add(ItemPath, Found);
                         if (IsContentFileRead)
                         {
                             Enqueue(ItemPath, false);
@@ -76,7 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         string Path = ListPrioritizedMission[M];
                         UnlockableMission FoundMission;
-                        if (Database.TryGetValue(Path, out FoundMission) && !string.IsNullOrEmpty(FoundMission.MissionToBuy.MapPath))
+                        if (DicUnlockableMission.TryGetValue(Path, out FoundMission) && !string.IsNullOrEmpty(FoundMission.MissionToBuy.MapPath))
                         {
                             continue;
                         }
@@ -130,7 +122,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private static void Enqueue(string Path, bool Priority)
             {
                 UnlockableMission Found;
-                if (Database.TryGetValue(Path, out Found) && !string.IsNullOrEmpty(Found.MissionToBuy.MapPath))
+                if (DicUnlockableMission.TryGetValue(Path, out Found) && !string.IsNullOrEmpty(Found.MissionToBuy.MapPath))
                 {
                     return;
                 }
@@ -166,7 +158,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockableMission MissionToLoad;
                 lock (LockObject)
                 {
-                    MissionToLoad = Database[Path];
+                    MissionToLoad = DicUnlockableMission[Path];
                 }
 
                 MissionToLoad.MissionToBuy = new MissionInfo(MissionToLoad.Path, 0);

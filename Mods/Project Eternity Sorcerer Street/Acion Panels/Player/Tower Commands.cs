@@ -17,10 +17,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private byte TerrainTypeIndex;
         private int MovementRemaining;
+        private int CheckpointBonus;
 
-        private double ItemAnimationTime;
-
-        private enum Commands { Territory, Map, Info, Options, Help, End }
+        private CheckpointAnimation CheckpointIntro;
+        private bool CheckpointAnnounced;
 
         public ActionPanelTowerCommands(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -44,37 +44,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ActivePlayer.ListPassedCheckpoint.Add(Checkpoint);
             }
-            ActivePlayer.Gold += Map.TowerMagicGain;
-            Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic += Map.TowerMagicGain;
+            CheckpointBonus = TowerTerrain.GetCheckpointBonus(Map, ActivePlayer);
+            ActivePlayer.Gold += CheckpointBonus;
+            Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic += CheckpointBonus;
             Map.UpdatePlayersRank();
-            SorcererStreetAudio.PlayCheckpoint(Map, ActivePlayer);
+            CheckpointIntro = new CheckpointAnimation(Map, "Fort Checkpoint");
         }
 
-        public override void DoUpdate(GameTime gameTime)
+        public override void DoUpdate(GameTime GameTime)
         {
-            if (ItemAnimationTime < 1)
+            CheckpointIntro.Update(GameTime);
+            bool Confirmed = InputHelper.InputConfirmPressed();
+            if (!CheckpointAnnounced && (CheckpointIntro.Seconds >= 20d / 60 || Confirmed))
             {
-                ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
-            }
-            else if (ItemAnimationTime < 4)
-            {
-                ItemAnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
-            }
-            else
-            {
-                RemoveFromPanelList(this);
-
-                if (MovementRemaining <= 0)
-                {
-                    AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
-                }
+                SorcererStreetAudio.PlayCheckpoint(Map, ActivePlayer);
+                CheckpointAnnounced = true;
             }
 
-            if (InputHelper.InputConfirmPressed())
+            if (Confirmed)
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
-                RemoveFromPanelList(this);
+            }
 
+            if (Confirmed || CheckpointIntro.PopupSeconds >= 3)
+            {
+                CheckpointIntro.Unload();
+                RemoveFromPanelList(this);
                 if (MovementRemaining <= 0)
                 {
                     AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
@@ -106,11 +101,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MenuHelper.DrawDiceHolder(g, new Vector2(Constants.Width / 8, Constants.Height / 4), MovementRemaining);
 
-            if (ItemAnimationTime < 1)
+            if (CheckpointIntro.IsIntro)
             {
                 DrawTowerSymbol(g);
             }
-            else if (ItemAnimationTime < 4)
+            else
             {
                 int IconWidth = (int)(32 * 1.5);
                 int IconHeight = (int)(32 * 1.5);
@@ -140,16 +135,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
                 }
 
-                g.DrawString(Map.fntMenuText, "Earned fort bonus of " + 100 + "G", new Vector2(BoxX + 60, BoxY + Map.fntMenuText.LineSpacing + 40), SorcererStreetMap.TextColor);
+                g.DrawString(Map.fntMenuText, "Earned fort bonus of " + CheckpointBonus + "G", new Vector2(BoxX + 60, BoxY + Map.fntMenuText.LineSpacing + 40), SorcererStreetMap.TextColor);
 
                 MenuHelper.DrawConfirmIcon(g, new Vector2(BoxX + BoxWidth - 70, BoxY + BoxHeight - 80));
-            }
-            else
-            {
-                for (int P = 0; P < ListNextChoice.Count; ++P)
-                {
-                    g.Draw(GameScreen.sprPixel, new Rectangle(P * 80 + 10, Constants.Height - 150, 70, 100), Color.Green);
-                }
             }
         }
 
@@ -163,7 +151,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin(SpriteSortMode.Deferred, BlendState.Additive);
 
-            Color FinalColor = Color.FromNonPremultiplied(255, 255, 255, (int)(Math.Sin(ItemAnimationTime * MathHelper.Pi) * 255));
+            Color FinalColor = Color.FromNonPremultiplied(255, 255, 255, CheckpointIntro.IntroAlpha);
 
             g.Draw(Map.sprTowerPopupRing, new Rectangle(PosX, PosY, RingSize, RingSize), null, FinalColor, 0f, new Vector2(Map.sprTowerPopupRing.Width, Map.sprTowerPopupRing.Height), SpriteEffects.None, 0f);
 
@@ -195,7 +183,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             g.End();
-            g.Begin(SpriteSortMode.Deferred, BlendState.Additive);
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
         }
     }
 }

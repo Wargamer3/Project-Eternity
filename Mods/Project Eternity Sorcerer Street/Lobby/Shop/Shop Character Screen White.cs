@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ShopCharacterWhiteScreen : GameScreen
     {
 
+        private enum MenuSelections { Nothing, Folders, Unit }
+
         private Scrollbar SquadListScrollbar;
 
         #region Ressources
@@ -74,7 +76,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer CurrentContainer;
         private SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer LastPrioritizedContainer;
         private List<SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer> ListLastContainer;
-        private enum MenuSelections { Nothing, Folders, Unit }
 
         public ShopCharacterWhiteScreen(ShopScreen Owner, SorcererStreetPlayerUnlockInventory UnlockInventory, SorcererStreetInventory Inventory)
         {
@@ -374,7 +375,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 DrawY += UnitHeight;
 
                             }
-                            foreach (UnlockableCharacterAlt a in ActiveCharacter.ListUnlockedAlt)
+                            foreach (UnlockableCharacterAlt UnlockedAlt in ActiveCharacter.ListUnlockedAlt)
                             {
                                 DrawY += UnitHeight;
                             }
@@ -386,7 +387,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                                 DrawY += UnitHeight;
                             }
-                            foreach (UnlockableCharacterAlt a in ActiveCharacter.ListLockedAlt)
+                            foreach (UnlockableCharacterAlt LockedAlt in ActiveCharacter.ListLockedAlt)
                             {
                                 DrawY += UnitHeight;
                             }
@@ -511,7 +512,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                     }
                                 }
                             }
-                            foreach (UnlockableCharacterAlt a in ActiveUnit.ListUnlockedAlt)
+                            foreach (UnlockableCharacterAlt UnlockedAlt in ActiveUnit.ListUnlockedAlt)
                             {
                                 DrawY += UnitHeight;
                             }
@@ -525,7 +526,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                                 DrawY += UnitHeight;
                             }
-                            foreach (UnlockableCharacterAlt a in ActiveUnit.ListLockedAlt)
+                            foreach (UnlockableCharacterAlt LockedAlt in ActiveUnit.ListLockedAlt)
                             {
                                 DrawY += UnitHeight;
                             }

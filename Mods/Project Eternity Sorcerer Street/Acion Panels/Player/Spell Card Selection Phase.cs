@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                long SpellScore = Forecast.GetSpellValue(ActiveCard, out SpellActivationContext SpellContext);
+                long SpellScore = Forecast.GetSpellValueForAI(ActiveCard, out SpellActivationContext SpellContext);
                 if (SpellContext != null && SpellScore > BestScore)
                 {
                     BestScore = SpellScore;

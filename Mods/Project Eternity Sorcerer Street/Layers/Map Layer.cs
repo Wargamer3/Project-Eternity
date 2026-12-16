@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -115,6 +115,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         case TerrainSorcererStreet.WaterElement:
                         case TerrainSorcererStreet.EarthElement:
                         case TerrainSorcererStreet.AirElement:
+                        case TerrainSorcererStreet.NeutralElement:
+                        case TerrainSorcererStreet.MorphElement:
+                        case TerrainSorcererStreet.MultiElement:
                             ArrayTerrain[X, Y] = new ElementalTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             break;
 
@@ -142,7 +145,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             ArrayTerrain[X, Y] = new TempleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             break;
 
+                        case TerrainSorcererStreet.FortuneTeller:
+                            ArrayTerrain[X, Y] = new FortuneTellerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
+                        case TerrainSorcererStreet.Fountain:
+                            ArrayTerrain[X, Y] = new FountainTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
+                        case TerrainSorcererStreet.Warp:
+                        case TerrainSorcererStreet.ForcedWarpCircle:
+                            bool WarpWhilePassing = Map.TerrainHolder.ListTerrainType[TerrainTypeIndex] == TerrainSorcererStreet.ForcedWarpCircle;
+                            ArrayTerrain[X, Y] = new WarpCircleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex, WarpWhilePassing);
+                            break;
+
+                        case TerrainSorcererStreet.Bridge:
+                            ArrayTerrain[X, Y] = new BridgeTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
+                        case TerrainSorcererStreet.MapChangeSwitch:
+                            ArrayTerrain[X, Y] = new MapChangeSwitchTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
                         case TerrainSorcererStreet.Shrine:
+                        case TerrainSorcererStreet.LightShrine:
+                        case TerrainSorcererStreet.DarkShrine:
                             ArrayTerrain[X, Y] = new ShrineTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             break;
 

@@ -43,7 +43,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
             
             for (int I = 0; I < Items.Count; I++)
             {

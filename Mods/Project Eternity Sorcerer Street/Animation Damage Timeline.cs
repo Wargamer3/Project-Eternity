@@ -20,11 +20,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public SorcererStreetDamageTimeline()
-            : this(null, "New Damage", null)
-        {
-        }
-
         private SorcererStreetDamageTimeline(AnimationScreen Owner, string Name, SpriteFont fntDamage)
             : base(Name, fntDamage)
         {
@@ -60,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 #if !WINDOWS_UAP
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
-            List<VisibleTimeline> ReturnValue = new List<VisibleTimeline>();
+            List<VisibleTimeline> ListDamageTimeline = new List<VisibleTimeline>();
 
             SorcererStreetDamageTimeline NewDamageTimeline = new SorcererStreetDamageTimeline(Owner, ActiveAnimation.Content);
             NewDamageTimeline.Position = new Vector2(535, 170);
@@ -69,20 +64,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewDamageTimeline.IsUsed = true;//Disable the spawner as we spawn the Marker manually.
             NewDamageTimeline.Add(KeyFrame, new DamageKeyFrame(new Vector2(NewDamageTimeline.Position.X, NewDamageTimeline.Position.Y), true, -1));
 
-            ReturnValue.Add(NewDamageTimeline);
+            ListDamageTimeline.Add(NewDamageTimeline);
 
-            return ReturnValue;
+            return ListDamageTimeline;
         }
 
 #endif
-
-        protected override void DoDamage(int Damage)
-        {
-            if (Owner != null)
-            {
-                Owner.DamageEnemyCreature(Damage);
-            }
-        }
 
         protected override int GetDamageFromText(string Text)
         {
@@ -96,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 switch (Text.ToLower())
                 {
                     case "damage":
-                        return Owner.Defender.DamageReceived;
+                        return Owner.AnimatedCreature.DamageReceived;
                 }
             }
 

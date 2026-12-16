@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
+using ProjectEternity.Core.Units;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -46,19 +47,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            foreach (TerrainSorcererStreet LegalDestination in Map.GetTerritoryCreatureDestinations(ActivePlayer, SourceTerrain))
+            foreach (TerrainSorcererStreet LegalDestination in GetTerritoryCreatureDestinations(Map, ActivePlayer, SourceTerrain))
             {
                 if (LegalDestination == Destination)
                 {
-                    bool Invading = Destination.DefendingCreature != null;
-                    Map.MoveTerritoryCreature(ActivePlayer, SourceTerrain, Destination);
                     Confirmed = true;
                     RemoveFromPanelList(this);
                     RestoreCamera();
-                    if (!Invading)
-                    {
-                        Map.EndPlayerPhase();
-                    }
+                    AddToPanelListAndSelect(new ActionPanelCreatureMoveAnimation(Map, ActivePlayerIndex, SourceTerrain, Destination));
                     return true;
                 }
             }
@@ -111,6 +107,141 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public static IReadOnlyList<TerrainSorcererStreet> GetTerritoryCreatureDestinations(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory)
+        {
+            if (!CanMoveTerritoryCreature(Map, CreatureOwner, SourceTerritory))
+            {
+                return Array.Empty<TerrainSorcererStreet>();
+            }
+
+            CardAbilities Abilities = SourceTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            List<TerrainSorcererStreet> ListMovementDestination = new List<TerrainSorcererStreet>();
+            AddAdjacentTerritoryDestinations(Map, SourceTerritory, ListMovementDestination);
+            AddFreeTravelDestinations(Map, SourceTerritory, Abilities, ListMovementDestination);
+
+            bool CanInvade = !Map.IsOnlineClient && Map.OnlineServer == null;
+            List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
+            foreach (TerrainSorcererStreet ReachableTerritory in ListMovementDestination)
+            {
+                if (IsLegalTerritoryDestination(CreatureOwner, SourceTerritory, ReachableTerritory, CanInvade))
+                {
+                    ListDestination.Add(ReachableTerritory);
+                }
+            }
+
+            return ListDestination;
+        }
+
+        private static bool CanMoveTerritoryCreature(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory)
+        {
+            if (CreatureOwner == null || SourceTerritory == null || SourceTerritory.DefendingCreature == null || SourceTerritory.PlayerOwner != CreatureOwner)
+            {
+                return false;
+            }
+
+            if (!CreatureOwner.ListSummonedCreature.Contains(SourceTerritory) || !Map.ListSummonedCreature.Contains(SourceTerritory))
+            {
+                return false;
+            }
+
+            CardAbilities Abilities = SourceTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            if (Abilities.IsDefensive)
+            {
+                return false;
+            }
+
+            if (SourceTerritory.DefendingCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
+            {
+                return false;
+            }
+
+            if (Map.GetGlobalCreatureAbilities().DisableMoveAndExchange)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void AddAdjacentTerritoryDestinations(SorcererStreetMap Map, TerrainSorcererStreet SourceTerritory, List<TerrainSorcererStreet> ListDestination)
+        {
+            Dictionary<float, TerrainSorcererStreet> DicNeighbor = ActionPanelMovementPhase.GetNextTerrains(Map, SourceTerritory.WorldPosition, UnitMapComponent.DirectionNone, false);
+            foreach (TerrainSorcererStreet AdjacentTerritory in DicNeighbor.Values)
+            {
+                if (!ListDestination.Contains(AdjacentTerritory))
+                {
+                    ListDestination.Add(AdjacentTerritory);
+                }
+            }
+        }
+
+        private static void AddFreeTravelDestinations(SorcererStreetMap Map, TerrainSorcererStreet SourceTerritory, CardAbilities Abilities, List<TerrainSorcererStreet> ListDestination)
+        {
+            if (!Abilities.FreeTravel && Abilities.ListFreeTravelTerrainType.Count == 0)
+            {
+                return;
+            }
+
+            Area ActiveArea = Map.GetTerrainArea(SourceTerritory);
+            if (ActiveArea == null)
+            {
+                return;
+            }
+
+            foreach (TerrainSorcererStreet AreaTerritory in ActiveArea.ListTerrainInArea)
+            {
+                if (AreaTerritory.DefendingCreature != null || AreaTerritory.PlayerOwner != null)
+                {
+                    continue;
+                }
+
+                string TerrainType = Map.TerrainHolder.ListTerrainType[AreaTerritory.TerrainTypeIndex];
+                if (!Abilities.FreeTravel && !Abilities.ListFreeTravelTerrainType.Contains(TerrainType))
+                {
+                    continue;
+                }
+
+                if (!ListDestination.Contains(AreaTerritory))
+                {
+                    ListDestination.Add(AreaTerritory);
+                }
+            }
+        }
+
+        private static bool IsLegalTerritoryDestination(Player CreatureOwner, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory, bool CanInvade)
+        {
+            if (DestinationTerritory == SourceTerritory || !(DestinationTerritory is ElementalTerrain))
+            {
+                return false;
+            }
+
+            if (DestinationTerritory.DefendingCreature == null)
+            {
+                return true;
+            }
+
+            return CanInvade && DestinationTerritory.CanBeInvadedBy(CreatureOwner);
+        }
+
+        public static void MoveTerritoryCreature(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)
+        {
+            CreatureCard MovingCreature = SourceTerritory.DefendingCreature;
+
+            if (DestinationTerritory.DefendingCreature != null)
+            {
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellInvasionArrival(Map, new SpellInvasion(CreatureOwner, MovingCreature, SourceTerritory, DestinationTerritory, true)));
+            }
+            else
+            {
+                Map.RemoveSummonedCreature(SourceTerritory);
+                Map.PlaceSpellCreature(DestinationTerritory, CreatureOwner, MovingCreature);
+                Map.ActivateCreatureMoved(SourceTerritory, DestinationTerritory);
+                Map.LandEffects.StartEffect(DestinationTerritory, LandEffectHelper.CreatureRelocationLandingAsset);
+                Map.CreatureActions.StartAction(MovingCreature, new CreatureAction(CreatureAction.Animations.FallFromSky));
+                SorcererStreetAudio.PlayCreatureLanding(Map);
+            }
+        }
+
         public static long GetSpellMoveValue(SorcererStreetMap Map, SpellActivationContext SpellContext, int SpellCost)
         {
             int OwnerIndex = Map.ListPlayer.IndexOf(SpellContext.Terrain.PlayerOwner);
@@ -122,7 +253,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MoveValue;
         }
 
-        internal static double GetMoveValue(SorcererStreetMap Map, int OwnerIndex, TerrainSorcererStreet Source, TerrainSorcererStreet Destination, SpellActivationContext SpellContext = null,
+        public static double GetMoveValue(SorcererStreetMap Map, int OwnerIndex, TerrainSorcererStreet Source, TerrainSorcererStreet Destination, SpellActivationContext SpellContext = null,
             int SpellCost = 0)
         {
             long LandGain = GetLandValueChange(Map, Source, Destination);
@@ -134,14 +265,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Player Owner = Source.PlayerOwner;
             Player Defender = Destination.PlayerOwner;
             CreatureCard Invader = Source.DefendingCreature;
-            BattleForecast Trial = new BattleForecast(Map, Destination, OwnerIndex, Invader, SpellContext, SpellCost);
+            AIBattleForecast Trial = new AIBattleForecast(Map, Destination, OwnerIndex, Invader, SpellContext, SpellCost);
             List<Card> ListInvaderItem = Trial.GetItemChoices(Owner, Invader);
             List<Card> ListDefenderItem = Trial.GetItemChoices(Defender, Destination.DefendingCreature);
             long CaptureGain = LandGain - GetLandValueChange(Map, Destination, null);
             long DefeatValue = GetLandValueChange(Map, Source, null) - Invader.MagicCost;
-            BattleForecast.ItemForecast Equipment = Trial.ChooseItem(ListInvaderItem, ListDefenderItem, true);
+            AIBattleForecast.ItemForecast Equipment = Trial.ChooseItem(ListInvaderItem, ListDefenderItem, true);
             double TotalGain = Convert.ToDouble(Equipment.InvaderLeavesBoard) * DefeatValue + Convert.ToDouble(Equipment.Captures) * CaptureGain;
-            return TotalGain / BattleForecast.ItemSampleCount - Equipment.Cost;
+            return TotalGain / AIBattleForecast.ItemSampleCount - Equipment.Cost;
         }
 
         private static long GetLandValueChange(SorcererStreetMap Map, TerrainSorcererStreet Source, TerrainSorcererStreet Destination)
@@ -199,16 +330,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            SourceTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            SourceTerrain = Map.ReadTerritory(BR);
             SourceCreature = SourceTerrain.DefendingCreature;
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
-            BW.AppendFloat(SourceTerrain.WorldPosition.X);
-            BW.AppendFloat(SourceTerrain.WorldPosition.Y);
-            BW.AppendFloat(SourceTerrain.LayerIndex);
+            Map.WriteTerritory(BW, SourceTerrain);
         }
 
         protected override ActionPanel Copy()

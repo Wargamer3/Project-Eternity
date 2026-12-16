@@ -19,13 +19,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IsInShop = false;
         }
 
-        public UnlockableCardSkin(string UnitPath, Dictionary<string, string> ActiveHeaderValues)
+        public UnlockableCardSkin(string UnitPath, Dictionary<string, string> DicHeaderValue)
             : base(UnitSkinType)
         {
             this.Path = UnitPath;
-            Load(ActiveHeaderValues);
-            SkinTypeAndPath = ActiveHeaderValues["SkinPath"];
-            ModelPath = ActiveHeaderValues["ModelPath"];
+            Load(DicHeaderValue);
+            SkinTypeAndPath = DicHeaderValue["SkinPath"];
+            ModelPath = DicHeaderValue["ModelPath"];
         }
 
         public UnlockableCardSkin(string UnitPath, byte UnlockQuantity, bool IsInShop)

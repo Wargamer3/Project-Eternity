@@ -130,7 +130,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UpdateAvailableBooksTask()
         {
-            foreach (UnlockableBook ActiveBookUnlock in SorcererStreetPlayerUnlockInventory.BookLoader.Database.Values)
+            foreach (UnlockableBook ActiveBookUnlock in SorcererStreetPlayerUnlockInventory.BookLoader.DicUnlockableBook.Values)
             {
                 UnlockableBook PlayerBook = ConditionsOwner.UnlockInventory.FindPlayerBook(ActiveBookUnlock.Path);
                 if (PlayerBook == null)
@@ -149,12 +149,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Root.AddToLocked(PlayerBook);
                 }
 
-                string[] Tags = PlayerBook.BookToBuy.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveTag in Tags)
+                string[] ArrayTag = PlayerBook.BookToBuy.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string ActiveTag in ArrayTag)
                 {
                     SorcererStreetPlayerUnlockInventory.BookUnlockContainer CurrentFolder = Root;
-                    string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (string ActiveFolder in SubFolders)
+                    string[] ArraySubfolder = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string ActiveFolder in ArraySubfolder)
                     {
                         CurrentFolder = CurrentFolder.GetOrAddFolder(ActiveFolder);
                         if (IsUnlocked)
@@ -172,7 +172,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UpdateAvailableCardsTask()
         {
-            foreach (UnlockableCard ActiveCardUnlock in SorcererStreetPlayerUnlockInventory.CardLoader.Database.Values)
+            foreach (UnlockableCard ActiveCardUnlock in SorcererStreetPlayerUnlockInventory.CardLoader.DicUnlockableCard.Values)
             {
                 UnlockableCard PlayerCard = ConditionsOwner.UnlockInventory.FindPlayerCard(ActiveCardUnlock.Path);
                 if (PlayerCard == null)
@@ -191,12 +191,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Root.AddToLocked(PlayerCard);
                 }
 
-                string[] Tags = PlayerCard.CardToBuy.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveTag in Tags)
+                string[] ArrayTag = PlayerCard.CardToBuy.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string ActiveTag in ArrayTag)
                 {
                     SorcererStreetPlayerUnlockInventory.CardUnlockContainer CurrentFolder = Root;
-                    string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (string ActiveFolder in SubFolders)
+                    string[] ArraySubfolder = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string ActiveFolder in ArraySubfolder)
                     {
                         CurrentFolder = CurrentFolder.GetOrAddFolder(ActiveFolder);
                         if (IsUnlocked)
@@ -214,7 +214,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UpdateAvailableCharactersTask()
         {
-            foreach (UnlockablePlayerCharacter ActiveCharacterUnlock in SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.Values)
+            foreach (UnlockablePlayerCharacter ActiveCharacterUnlock in SorcererStreetPlayerUnlockInventory.CharacterLoader.DicUnlockableCharacter.Values)
             {
                 UnlockablePlayerCharacter PlayerCharacter = ConditionsOwner.UnlockInventory.FindPlayerCharacter(ActiveCharacterUnlock.Path);
                 if (PlayerCharacter == null)
@@ -233,12 +233,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Root.AddToLocked(PlayerCharacter);
                 }
 
-                string[] Tags = PlayerCharacter.CharacterToBuy.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveTag in Tags)
+                string[] ArrayTag = PlayerCharacter.CharacterToBuy.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string ActiveTag in ArrayTag)
                 {
                     SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer CurrentFolder = Root;
-                    string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (string ActiveFolder in SubFolders)
+                    string[] ArraySubfolder = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string ActiveFolder in ArraySubfolder)
                     {
                         CurrentFolder = CurrentFolder.GetOrAddFolder(ActiveFolder);
                         if (IsUnlocked)
@@ -256,7 +256,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UpdateAvailableMissionsTask()
         {
-            foreach (UnlockableMission ActiveMissionUnlock in SorcererStreetPlayerUnlockInventory.MissionLoader.Database.Values)
+            foreach (UnlockableMission ActiveMissionUnlock in SorcererStreetPlayerUnlockInventory.MissionLoader.DicUnlockableMission.Values)
             {
                 bool Valid = IsValid(ActiveMissionUnlock.UnlockConditions, ConditionsOwner);
                 if (Valid)
@@ -282,11 +282,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static bool IsValid(ItemUnlockConditions ConditionsToCheck, Player ConditionsOwner)
         {
-            foreach (List<Tuple<string, string>> ActiveRootCondition in ConditionsToCheck.ListUnlockConditions)
+            foreach (List<Tuple<string, string>> ListActiveRootCondition in ConditionsToCheck.ListUnlockConditions)
             {
                 bool AllConditionsValid = true;
 
-                foreach (Tuple<string, string> ActiveCondition in ActiveRootCondition)
+                foreach (Tuple<string, string> ActiveCondition in ListActiveRootCondition)
                 {
                     switch (ActiveCondition.Item1)
                     {

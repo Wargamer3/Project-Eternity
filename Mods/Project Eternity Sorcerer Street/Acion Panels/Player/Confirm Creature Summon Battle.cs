@@ -101,7 +101,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void FinishPhase()
         {
-            int SacrificeCost = Map.GetSummonDiscardCount(SelectedCard);
+            int SacrificeCost = ActionPanelCreatureSummon.GetSummonDiscardCount(Map, SelectedCard);
             if (ListSacrifice.Count < SacrificeCost)
             {
                 WaitingForSacrifices = true;
@@ -109,9 +109,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            Map.PayCreatureSummon(ActivePlayer, SelectedCard, Map.GetTerrain(ActivePlayer.GamePiece.Position), ListSacrifice);
+            ActionPanelCreatureSummon.PayCreatureSummon(Map, ActivePlayer, SelectedCard, Map.GetTerrain(ActivePlayer.GamePiece.Position), ListSacrifice);
             Map.ListActionMenuChoice.RemoveAllActionPanels();
-            AddToPanelListAndSelect(new ActionPanelBattleStartPhase(Map, ActivePlayerIndex, SelectedCard));
+            AddToPanelListAndSelect(new ActionPanelBattleIntroPhase(Map, ActivePlayerIndex, SelectedCard));
         }
 
         protected override void OnCancelPanel()
@@ -124,11 +124,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             string CardType = BR.ReadString();
             string CardPath = BR.ReadString();
-            foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+            foreach (Card HandCard in ActivePlayer.ListCardInHand)
             {
-                if (ActiveCard.CardType == CardType && ActiveCard.Path == CardPath)
+                if (HandCard.CardType == CardType && HandCard.Path == CardPath)
                 {
-                    SelectedCard = (CreatureCard)ActiveCard;
+                    SelectedCard = (CreatureCard)HandCard;
                     break;
                 }
             }

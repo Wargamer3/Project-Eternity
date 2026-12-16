@@ -7,10 +7,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class CharacterLoader
         {
-            public static readonly Dictionary<string, UnlockablePlayerCharacter> Database;
+            public static readonly Dictionary<string, UnlockablePlayerCharacter> DicUnlockableCharacter = new Dictionary<string, UnlockablePlayerCharacter>();
 
-            private static readonly List<string> ListPrioritizedCharacter;
-            private static readonly List<string> ListCharacterToLoad;
+            private static readonly List<string> ListPrioritizedCharacter = new List<string>();
+            private static readonly List<string> ListCharacterToLoad = new List<string>();
 
             public static bool HasPending
             {
@@ -20,29 +20,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            static CharacterLoader()
-            {
-                Database = new Dictionary<string, UnlockablePlayerCharacter>();
-                ListPrioritizedCharacter = new List<string>();
-                ListCharacterToLoad = new List<string>();
-            }
-
-
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
-                if (!Database.ContainsKey(ItemPath))
+                if (!DicUnlockableCharacter.ContainsKey(ItemPath))
                 {
-                    Database.Add(ItemPath, new UnlockablePlayerCharacter(ItemPath, DicHeaderValues));
+                    DicUnlockableCharacter.Add(ItemPath, new UnlockablePlayerCharacter(ItemPath, DicHeaderValues));
                 }
                 else
                 {
-                    Database[ItemPath].ReadHeaders(DicHeaderValues);
+                    DicUnlockableCharacter[ItemPath].ReadHeaders(DicHeaderValues);
                 }
             }
 
             public static void EnqueueAll()
             {
-                foreach (string ItemPath in Database.Keys)
+                foreach (string ItemPath in DicUnlockableCharacter.Keys)
                 {
                     Enqueue(ItemPath, false);
                 }
@@ -53,10 +45,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockablePlayerCharacter Found;
-                    if (!Database.TryGetValue(ItemPath, out Found))
+                    if (!DicUnlockableCharacter.TryGetValue(ItemPath, out Found))
                     {
                         Found = new UnlockablePlayerCharacter(ItemPath);
-                        Database.Add(ItemPath, Found);
+                        DicUnlockableCharacter.Add(ItemPath, Found);
                         if (IsContentFileRead)
                         {
                             Enqueue(ItemPath, false);
@@ -76,7 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         string Path = ListPrioritizedCharacter[C];
                         UnlockablePlayerCharacter FoundCharacter;
-                        if (Database.TryGetValue(Path, out FoundCharacter) && FoundCharacter.CharacterToBuy != null)
+                        if (DicUnlockableCharacter.TryGetValue(Path, out FoundCharacter) && FoundCharacter.CharacterToBuy != null)
                         {
                             continue;
                         }
@@ -104,7 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockablePlayerCharacter Found;
-                    if (!Database.TryGetValue(Path, out Found))
+                    if (!DicUnlockableCharacter.TryGetValue(Path, out Found))
                     {
                         return;
                     }
@@ -157,7 +149,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private static void Enqueue(string Path, bool Priority)
             {
                 UnlockablePlayerCharacter Found;
-                if (Database.TryGetValue(Path, out Found) && Found.CharacterToBuy != null)
+                if (DicUnlockableCharacter.TryGetValue(Path, out Found) && Found.CharacterToBuy != null)
                 {
                     return;
                 }
@@ -193,7 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockablePlayerCharacter CharacterToLoad;
                 lock (LockObject)
                 {
-                    CharacterToLoad = Database[Path];
+                    CharacterToLoad = DicUnlockableCharacter[Path];
                 }
 
                 PlayerCharacter LoadedCharacter = new PlayerCharacter(CharacterToLoad.Path, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);

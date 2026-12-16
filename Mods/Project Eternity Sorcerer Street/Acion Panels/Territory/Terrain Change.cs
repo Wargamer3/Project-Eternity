@@ -12,7 +12,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ActionPanelTerrainChange : ActionPanelSorcererStreet
     {
         private const string PanelName = "Terrain Change";
-        private static readonly List<string> ListElement;
+        private static readonly List<string> ListElement = new List<string>
+        {
+            TerrainSorcererStreet.FireElement,
+            TerrainSorcererStreet.WaterElement,
+            TerrainSorcererStreet.EarthElement,
+            TerrainSorcererStreet.AirElement
+        };
 
         private int OwnerIndex;
         private Player Owner;
@@ -34,19 +40,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.AIElement = AIElement;
         }
 
-        static ActionPanelTerrainChange()
+        public static void ChangeTerrainElement(SorcererStreetMap Map, TerrainSorcererStreet TargetTerritory, string NewTerrainType)
         {
-            ListElement = new List<string>
+            byte TerrainTypeIndex = Convert.ToByte(Map.TerrainHolder.ListTerrainType.IndexOf(NewTerrainType));
+
+            if (TargetTerritory.DefendingCreature != null && TargetTerritory.PlayerOwner != null)
             {
-                TerrainSorcererStreet.FireElement,
-                TerrainSorcererStreet.WaterElement,
-                TerrainSorcererStreet.EarthElement,
-                TerrainSorcererStreet.AirElement
-            };
+                Team OwnerTeam = Map.DicTeam[TargetTerritory.PlayerOwner.TeamIndex];
+                OwnerTeam.DecreaseChainLevels(TargetTerritory.TerrainTypeIndex);
+                OwnerTeam.IncreaseChainLevels(TerrainTypeIndex);
+            }
+
+            TargetTerritory.TerrainTypeIndex = TerrainTypeIndex;
+            if (!Map.IsServer)
+            {
+                Map.Reset();
+            }
+
+            Map.UpdateTotalMagic();
         }
 
+        /// <summary>A morph land takes the element of the creature placed on it.</summary>
+        public static void ChangeMorphLandElement(SorcererStreetMap Map, TerrainSorcererStreet PlacementTerritory, CreatureCard PlacedCreature)
+        {
+            if (Map.TerrainHolder.ListTerrainType[PlacementTerritory.TerrainTypeIndex] != TerrainSorcererStreet.MorphElement)
+            {
+                return;
+            }
 
-        internal static int GetChangePrice(string CurrentElement, int LandLevel)
+            ChangeTerrainElement(Map, PlacementTerritory, TerrainSorcererStreet.GetMorphLandElement(PlacedCreature));
+            Map.RelocationLandChanges.StartLandChange(PlacementTerritory);
+        }
+
+        public static int GetChangePrice(string CurrentElement, int LandLevel)
         {
             int Price = LandLevel * 100;
             if (ListElement.Contains(CurrentElement))
@@ -56,7 +82,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Price;
         }
 
-        internal static bool CanChangeTerrain(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
+        public static bool CanChangeTerrain(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
             string CurrentElement;
             if (!LandAllowsTerrainChange(Map, Owner, Territory, out CurrentElement))
@@ -67,7 +93,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Owner.Gold >= GetChangePrice(CurrentElement, Territory.LandLevel);
         }
 
-        internal static bool ChangeBlockedByMagic(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
+        public static bool ChangeBlockedByMagic(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
             string CurrentElement;
             if (!LandAllowsTerrainChange(Map, Owner, Territory, out CurrentElement))
@@ -117,12 +143,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Owner.Gold -= GetChangePrice(CurrentElement, Territory.LandLevel);
-            Map.ChangeTerrainElement(Territory, NewElement);
+            ChangeTerrainElement(Map, Territory, NewElement);
             Map.EndPlayerPhase();
             return true;
         }
 
-        internal static string GetBestElementForAI(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, out long BestGain)
+        public static string GetBestElementForAI(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, out long BestGain)
         {
             BestGain = 0;
             if (!CanChangeTerrain(Map, Owner, Territory))
@@ -155,7 +181,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return BestElement;
         }
 
-        internal static long GetElementChangeValue(SorcererStreetMap Map, TerrainSorcererStreet Territory, string NewElement, int LandLevel)
+        public static long GetElementChangeValue(SorcererStreetMap Map, TerrainSorcererStreet Territory, string NewElement, int LandLevel)
         {
             int NewElementIndex = Map.TerrainHolder.ListTerrainType.IndexOf(NewElement);
             if (NewElementIndex < 0 || NewElementIndex == Territory.TerrainTypeIndex)
@@ -178,8 +204,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CardAbilities DefenderAbilities = Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            int CurrentLandHP = BattlePreparationSequence.GetLandBonus(DefenderAbilities, CurrentElement, LandLevel);
-            int NewLandHP = BattlePreparationSequence.GetLandBonus(DefenderAbilities, NewElement, LandLevel);
+            int CurrentLandHP = BattleTerrainBonuses.GetLandBonus(DefenderAbilities, CurrentElement, LandLevel);
+            int NewLandHP = BattleTerrainBonuses.GetLandBonus(DefenderAbilities, NewElement, LandLevel);
             int NewLandValue = Territory.CalculateValue(NewChain, LandLevel);
             long Gain = Convert.ToInt64(NewLandValue) - Territory.CalculateValue(CurrentChain, LandLevel) + Convert.ToInt64(NewLandHP - CurrentLandHP) * NewLandValue / 100;
             foreach (TerrainSorcererStreet OtherTerritory in Map.ListSummonedCreature)
@@ -288,16 +314,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             OwnerIndex = BR.ReadInt32();
             Owner = Map.ListPlayer[OwnerIndex];
-            Territory = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            Territory = Map.ReadTerritory(BR);
             AIElement = BR.ReadString();
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(OwnerIndex);
-            BW.AppendFloat(Territory.WorldPosition.X);
-            BW.AppendFloat(Territory.WorldPosition.Y);
-            BW.AppendFloat(Territory.LayerIndex);
+            Map.WriteTerritory(BW, Territory);
             BW.AppendString(AIElement);
         }
 

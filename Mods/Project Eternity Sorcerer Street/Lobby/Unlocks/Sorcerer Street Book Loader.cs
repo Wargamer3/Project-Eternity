@@ -7,10 +7,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static class BookLoader
         {
-            public static readonly Dictionary<string, UnlockableBook> Database;
+            public static readonly Dictionary<string, UnlockableBook> DicUnlockableBook = new Dictionary<string, UnlockableBook>();
 
-            private static readonly List<string> ListPrioritizedBook;
-            private static readonly List<string> ListBookToLoad;
+            private static readonly List<string> ListPrioritizedBook = new List<string>();
+            private static readonly List<string> ListBookToLoad = new List<string>();
 
             public static bool HasPending
             {
@@ -20,29 +20,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            static BookLoader()
-            {
-                Database = new Dictionary<string, UnlockableBook>();
-                ListPrioritizedBook = new List<string>();
-                ListBookToLoad = new List<string>();
-            }
-
-
             public static void ReadUnlockHeader(string ItemPath, Dictionary<string, string> DicHeaderValues)
             {
-                if (!Database.ContainsKey(ItemPath))
+                if (!DicUnlockableBook.ContainsKey(ItemPath))
                 {
-                    Database.Add(ItemPath, new UnlockableBook(ItemPath, DicHeaderValues));
+                    DicUnlockableBook.Add(ItemPath, new UnlockableBook(ItemPath, DicHeaderValues));
                 }
                 else
                 {
-                    Database[ItemPath].ReadHeaders(DicHeaderValues);
+                    DicUnlockableBook[ItemPath].ReadHeaders(DicHeaderValues);
                 }
             }
 
             public static void EnqueueAll()
             {
-                foreach (string ItemPath in Database.Keys)
+                foreach (string ItemPath in DicUnlockableBook.Keys)
                 {
                     Enqueue(ItemPath, false);
                 }
@@ -53,10 +45,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockableBook Found;
-                    if (!Database.TryGetValue(ItemPath, out Found))
+                    if (!DicUnlockableBook.TryGetValue(ItemPath, out Found))
                     {
                         Found = new UnlockableBook(ItemPath);
-                        Database.Add(ItemPath, Found);
+                        DicUnlockableBook.Add(ItemPath, Found);
                         if (IsContentFileRead)
                         {
                             Enqueue(ItemPath, false);
@@ -76,7 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         string Path = ListPrioritizedBook[B];
                         UnlockableBook FoundBook;
-                        if (Database.TryGetValue(Path, out FoundBook) && FoundBook.BookToBuy != null)
+                        if (DicUnlockableBook.TryGetValue(Path, out FoundBook) && FoundBook.BookToBuy != null)
                         {
                             continue;
                         }
@@ -104,7 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 lock (LockObject)
                 {
                     UnlockableBook Found;
-                    if (!Database.TryGetValue(Path, out Found))
+                    if (!DicUnlockableBook.TryGetValue(Path, out Found))
                     {
                         return;
                     }
@@ -157,7 +149,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private static void Enqueue(string Path, bool Priority)
             {
                 UnlockableBook Found;
-                if (Database.TryGetValue(Path, out Found) && Found.BookToBuy != null)
+                if (DicUnlockableBook.TryGetValue(Path, out Found) && Found.BookToBuy != null)
                 {
                     return;
                 }
@@ -193,7 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockableBook BookToLoad;
                 lock (LockObject)
                 {
-                    BookToLoad = Database[Path];
+                    BookToLoad = DicUnlockableBook[Path];
                 }
 
                 CardBook LoadedBook = CardBook.GetCardBook(BookToLoad.Path, GlobalBook, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);

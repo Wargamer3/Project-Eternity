@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -19,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Params = Params;
         }
 
-        internal SorcererStreetFormulaParser(SorcererStreetBattleParams Params, SpellActivationContext ForecastSpellContext, int SpellUserGold, int TargetGold, int CardsPaid)
+        public SorcererStreetFormulaParser(SorcererStreetBattleParams Params, SpellActivationContext ForecastSpellContext, int SpellUserGold, int TargetGold, int CardsPaid)
             : this(Params)
         {
             this.ForecastSpellContext = ForecastSpellContext;
@@ -58,43 +57,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string ValueFromVariable(string Input)
         {
-            while (Input.Last() == ' ') //Remove the spaces at the end of the buffer.
-            {
-                Input = Input.Remove(Input.Length - 1, 1);
-            }
+            Input = Input.Trim(' ');
 
-            while (Input.First() == ' ') //Remove the spaces at the start of the buffer.
-            {
-                Input = Input.Remove(0, 1);
-            }
-
-            string[] Expression = Input.Split('.');
+            string[] ArrayExpressionPart = Input.Split('.');
             string ReturnExpression = null;
-            if (Expression.Length >= 3)
+            if (ArrayExpressionPart.Length >= 3)
             {
                 List<Player> ListPlayer = new List<Player>();
-                if (Expression[0] == "player")
+                if (ArrayExpressionPart[0] == "player")
                 {
-                    int PlayerIndex = Convert.ToInt32(Expression[1]) - 1;
+                    int PlayerIndex = Convert.ToInt32(ArrayExpressionPart[1]) - 1;
                     if (PlayerIndex < Params.Map.ListPlayer.Count)
                     {
                         ListPlayer.Add(Params.Map.ListPlayer[PlayerIndex]);
                     }
 
-                    Expression = Expression.Skip(2).ToArray();
+                    string[] ArrayPlayerExpressionPart = new string[ArrayExpressionPart.Length - 2];
+                    Array.Copy(ArrayExpressionPart, 2, ArrayPlayerExpressionPart, 0, ArrayPlayerExpressionPart.Length);
+                    ArrayExpressionPart = ArrayPlayerExpressionPart;
                 }
 
-                switch (Expression[0])
+                switch (ArrayExpressionPart[0])
                 {
                     case "unit":
-                        ReturnExpression = CreatureValueFromVariable(ListPlayer, Expression);
+                        ReturnExpression = CreatureValueFromVariable(ListPlayer, ArrayExpressionPart);
                         break;
 
                     case "self":
-                        switch (Expression[1])
+                        switch (ArrayExpressionPart[1])
                         {
                             case "item":
-                                switch (Expression[2])
+                                switch (ArrayExpressionPart[2])
                                 {
                                     case "mhp":
                                         if (Params.GlobalContext.SelfCreature.Item != null && Params.GlobalContext.SelfCreature.Item is CreatureCard)
@@ -122,13 +115,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     throw new Exception(Input + " is invalid");
                 }
             }
-            else if (Expression.Length == 2)
+            else if (ArrayExpressionPart.Length == 2)
             {
-                switch (Expression[0])
+                switch (ArrayExpressionPart[0])
                 {
                     case "map":
                     case "game":
-                        switch (Expression[1])
+                        switch (ArrayExpressionPart[1])
                         {
                             case "turn":
                             case "turns":
@@ -143,19 +136,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 return GameTurn().ToString();
 
                             default:
-                                return Params.Map.DicMapVariables[Expression[1]].ToString();
+                                return Params.Map.DicMapVariables[ArrayExpressionPart[1]].ToString();
                         }
 
                     case "creatures":
-                        return StatsFromCreatures(Expression[1]);
+                        return StatsFromCreatures(ArrayExpressionPart[1]);
 
                     case "battle":
-                        if (Expression[1] == "firecreatures")
+                        if (ArrayExpressionPart[1] == "firecreatures")
                         {
                             return BattleFireCreatureCount().ToString();
                         }
 
-                        throw new InvalidOperationException("Unknown battle value: " + Expression[1]);
+                        throw new InvalidOperationException("Unknown battle value: " + ArrayExpressionPart[1]);
 
                     case "atk":
                     case "invader":
@@ -164,7 +157,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             throw new Exception(Input + " is invalid");
                         }
 
-                        return StatsFromCreature(Params.GlobalContext.SelfCreature, Expression[1]);
+                        return StatsFromCreature(Params.GlobalContext.SelfCreature, ArrayExpressionPart[1]);
 
                     case "def":
                     case "defender":
@@ -173,42 +166,48 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             throw new Exception(Input + " is invalid");
                         }
 
-                        return StatsFromCreature(Params.GlobalContext.OpponentCreature, Expression[1]);
+                        return StatsFromCreature(Params.GlobalContext.OpponentCreature, ArrayExpressionPart[1]);
 
                     case "owner":
                     case "ownercreature":
                     case "selfcreature":
-                        return StatsFromCreature(Params.GlobalContext.SelfCreature, Expression[1]);
+                        return StatsFromCreature(Params.GlobalContext.SelfCreature, ArrayExpressionPart[1]);
 
                     case "opponent":
                     case "opponentcreature":
-                        return StatsFromCreature(Params.GlobalContext.OpponentCreature, Expression[1]);
+                        return StatsFromCreature(Params.GlobalContext.OpponentCreature, ArrayExpressionPart[1]);
 
                     case "self":
-                        if (Expression[1] == "mhp" || Expression[1] == "terrainlevel" || Expression[1] == "damagereceived")
+                        if (ArrayExpressionPart[1] == "mhp" || ArrayExpressionPart[1] == "terrainlevel" || ArrayExpressionPart[1] == "damagereceived")
                         {
-                            return StatsFromCreature(Params.GlobalContext.SelfCreature, Expression[1]);
+                            return StatsFromCreature(Params.GlobalContext.SelfCreature, ArrayExpressionPart[1]);
                         }
 
-                        return PlayerStatsFromPlayer(Params.GlobalContext.SelfCreature.Owner, Expression[1]);
+                        return PlayerStatsFromPlayer(Params.GlobalContext.SelfCreature.Owner, ArrayExpressionPart[1]);
 
                     case "selfplayer":
                     case "ownerplayer":
-                        return PlayerStatsFromPlayer(Params.GlobalContext.SelfCreature.Owner, Expression[1]);
+                        return PlayerStatsFromPlayer(Params.GlobalContext.SelfCreature.Owner, ArrayExpressionPart[1]);
 
                     case "opponentplayer":
-                        return PlayerStatsFromPlayer(Params.GlobalContext.OpponentCreature.Owner, Expression[1]);
+                        return PlayerStatsFromPlayer(Params.GlobalContext.OpponentCreature.Owner, ArrayExpressionPart[1]);
 
                     case "caster":
-                        return PlayerStatsFromPlayer(Params.GlobalContext.Selection?.SpellUser ?? Params.Map.GlobalPlayerContext.ActivePlayer, Expression[1]);
+                        Player SpellUser = Params.Map.GlobalPlayerContext.ActivePlayer;
+                        SpellActivationContext SpellContext = Params.GlobalContext.SpellContext;
+                        if (SpellContext != null && SpellContext.SpellUser != null)
+                        {
+                            SpellUser = SpellContext.SpellUser;
+                        }
+                        return PlayerStatsFromPlayer(SpellUser, ArrayExpressionPart[1]);
 
                     case "targetplayer":
-                        return PlayerStatsFromPlayer(Params.GlobalContext.RequireSelection().Target, Expression[1]);
+                        return PlayerStatsFromPlayer(Params.GlobalContext.SpellContext.Target, ArrayExpressionPart[1]);
 
                     default:
-                        if (Expression[0].Contains("player"))
+                        if (ArrayExpressionPart[0].Contains("player"))
                         {
-                            string[] ArrayPlayerValue = Expression[0].Split(new[] { "player" }, StringSplitOptions.RemoveEmptyEntries);
+                            string[] ArrayPlayerValue = ArrayExpressionPart[0].Split(new[] { "player" }, StringSplitOptions.RemoveEmptyEntries);
                             if (ArrayPlayerValue.Length == 1)
                             {
                                 int PlayerIndex = Convert.ToInt32(ArrayPlayerValue[0]) - 1;
@@ -218,7 +217,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                 }
 
                                 Player ActivePlayer = Params.Map.ListPlayer[PlayerIndex];
-                                switch (Expression[1])
+                                switch (ArrayExpressionPart[1])
                                 {
                                     case "exist":
                                     case "exists":
@@ -236,7 +235,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                                     case "creaturecountalive":
                                     case "creature count":
                                     case "creature count alive":
-                                        int CreatureCountAlive = Params.Map.ListSummonedCreature.Count(Terrain => Terrain.PlayerOwner == ActivePlayer && Terrain.DefendingCreature != null);
+                                        int CreatureCountAlive = 0;
+                                        foreach (TerrainSorcererStreet OccupiedTerritory in Params.Map.ListSummonedCreature)
+                                        {
+                                            if (OccupiedTerritory.PlayerOwner == ActivePlayer && OccupiedTerritory.DefendingCreature != null)
+                                            {
+                                                CreatureCountAlive++;
+                                            }
+                                        }
                                         return CreatureCountAlive.ToString();
                                 }
                             }
@@ -245,9 +251,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         throw new Exception(Input + " is invalid");
                 }
             }
-            else if (Expression.Length == 1)
+            else if (ArrayExpressionPart.Length == 1)
             {
-                switch (Expression[0])
+                switch (ArrayExpressionPart[0])
                 {
                     case "lapbonus":
                         return Params.GlobalContext.LapBonusAmount.ToString();
@@ -259,7 +265,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         return CreaturesDestroyed().ToString();
                 }
 
-                return Expression[0];
+                return ArrayExpressionPart[0];
             }
             else
             {
@@ -267,14 +273,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public string CreatureValueFromVariable(List<Player> ListPlayer, string[] Expression)
+        public string CreatureValueFromVariable(List<Player> ListPlayer, string[] ArrayExpressionPart)
         {
             string ReturnExpression = null;
             Player ActivePlayer = null;
             CreatureCard ActiveCreature = null;
             int UnitNumber = 0;
             bool UnitCount = false;
-            switch (Expression[1])
+            switch (ArrayExpressionPart[1])
             {
                 case "name":
                     ReturnExpression = "0";
@@ -284,7 +290,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             TerrainSorcererStreet Terrain = Params.Map.GetTerrain(new Microsoft.Xna.Framework.Vector3(X, Y, 0));
                             CreatureCard DefendingCreature = Terrain.DefendingCreature;
-                            if (DefendingCreature != null && ListPlayer.Contains(Terrain.PlayerOwner) && DefendingCreature.Name.ToLower().Replace(" ", "") == Expression[2])
+                            if (DefendingCreature != null && ListPlayer.Contains(Terrain.PlayerOwner) && DefendingCreature.Name.ToLower().Replace(" ", "") == ArrayExpressionPart[2])
                             {
                                 if (UnitCount)
                                 {
@@ -316,9 +322,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return ReturnExpression;
             }
 
-            if (Expression.Length >= 4)
+            if (ArrayExpressionPart.Length >= 4)
             {
-                ReturnExpression = StatsFromCreature(new BattleCreatureInfo(ActiveCreature, ActivePlayer, Params.Map.DicTeam[ActivePlayer.TeamIndex]), Expression[3]);
+                ReturnExpression = StatsFromCreature(new BattleCreatureInfo(ActiveCreature, ActivePlayer, Params.Map.DicTeam[ActivePlayer.TeamIndex]), ArrayExpressionPart[3]);
             }
 
             return ReturnExpression;
@@ -395,7 +401,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case "spellanditemcardsinhand":
-                    ReturnExpression = ActiveCreature.Owner.ListCardInHand.Count(Card => Card is SpellCard || Card is ItemCard).ToString();
+                    int SpellAndItemCardCount = 0;
+                    foreach (Card HandCard in ActiveCreature.Owner.ListCardInHand)
+                    {
+                        if (HandCard is SpellCard || HandCard is ItemCard)
+                        {
+                            SpellAndItemCardCount++;
+                        }
+                    }
+                    ReturnExpression = SpellAndItemCardCount.ToString();
                     break;
             }
 
@@ -446,7 +460,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return ActivePlayer.ListSummonedCreature.Count.ToString();
 
                 case "magicrank":
-                    return (Params.Map.DicTeam.Values.OrderByDescending(Team => Team.TotalMagic).ThenBy(Team => Team.TeamIndex).ToList().IndexOf(Params.Map.DicTeam[ActivePlayer.TeamIndex]) + 1).ToString();
+                    Team ActiveTeam = Params.Map.DicTeam[ActivePlayer.TeamIndex];
+                    int MagicRank = 1;
+                    foreach (Team OtherTeam in Params.Map.DicTeam.Values)
+                    {
+                        if (OtherTeam.TotalMagic > ActiveTeam.TotalMagic || (OtherTeam.TotalMagic == ActiveTeam.TotalMagic && OtherTeam.TeamIndex < ActiveTeam.TeamIndex))
+                        {
+                            MagicRank++;
+                        }
+                    }
+                    return MagicRank.ToString();
 
                 case "lowestcreaturemaxhp":
                     int LowestCreatureMaxHP = int.MaxValue;
@@ -457,7 +480,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return LowestCreatureMaxHP.ToString();
 
                 case "highestterritorylevel":
-                    return ActivePlayer.ListSummonedCreature.Select(Terrain => Terrain.LandLevel).DefaultIfEmpty(0).Max().ToString();
+                    int HighestTerritoryLevel = 0;
+                    foreach (TerrainSorcererStreet OwnedTerritory in ActivePlayer.ListSummonedCreature)
+                    {
+                        HighestTerritoryLevel = Math.Max(HighestTerritoryLevel, OwnedTerritory.LandLevel);
+                    }
+                    return HighestTerritoryLevel.ToString();
 
                 case "symbolvalue":
                     return Params.Map.SymbolEconomy.GetHoldingValue(ActivePlayer).ToString();
@@ -470,9 +498,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case "territories":
                     int TerritoryCount = 0;
-                    foreach (byte ActiveElement in Params.Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType.Values)
+                    foreach (byte TerritoryCountForElement in Params.Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType.Values)
                     {
-                        TerritoryCount += ActiveElement;
+                        TerritoryCount += TerritoryCountForElement;
                     }
                     ReturnExpression = TerritoryCount.ToString();
                     break;
@@ -534,9 +562,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case "items":
                     int TotalItemCards = 0;
-                    foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+                    foreach (Card HandCard in ActivePlayer.ListCardInHand)
                     {
-                        if (ActiveCard.CardType == ItemCard.ItemCardType)
+                        if (HandCard.CardType == ItemCard.ItemCardType)
                         {
                             ++TotalItemCards;
                         }
@@ -546,9 +574,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case "spells":
                     int TotalSpellCards = 0;
-                    foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+                    foreach (Card HandCard in ActivePlayer.ListCardInHand)
                     {
-                        if (ActiveCard.CardType == SpellCard.SpellCardType)
+                        if (HandCard.CardType == SpellCard.SpellCardType)
                         {
                             ++TotalSpellCards;
                         }

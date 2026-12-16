@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private float TravelDirection;
         private float RotationValue;
         private TerrainSorcererStreet NextTerrain;
+        private bool WaitingForTerrainTransport;
+        private bool WaitingForTransportArrival;
         private ActionPanelChooseDirection DirectionPicker;
 
         public ActionPanelMovementPhase(SorcererStreetMap Map)
@@ -39,6 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
+            Map.PlayerMovements.StartPlayerWalk(ActivePlayer);
             TravelDirection = ActivePlayer.GamePiece.Direction;
             if (Backward && TravelDirection != DirectionNone)
             {
@@ -63,6 +66,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ContinueMovement()
         {
+            if (WaitingForTransportArrival)
+            {
+                if (Map.ActiveTransportAnimation == null)
+                {
+                    WaitingForTransportArrival = false;
+                    ContinueAfterTerrainArrival(true);
+                }
+                return;
+            }
+
+            if (WaitingForTerrainTransport)
+            {
+                if (Map.MovementAnimation.Count == 0)
+                {
+                    WaitingForTerrainTransport = false;
+                    ReachTerrain();
+                }
+                return;
+            }
+
             if (DirectionPicker != null && DirectionPicker.ChosenTerrain != null)
             {
                 NextTerrain = DirectionPicker.ChosenTerrain;
@@ -87,7 +110,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.GamePiece.Direction = BR.ReadFloat();
             TravelDirection = ActivePlayer.GamePiece.Direction;
             ActivePlayer.GamePiece.SetPosition(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
-            NextTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            NextTerrain = Map.ReadTerritory(BR);
             Movement = BR.ReadInt32();
         }
 
@@ -97,7 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.GamePiece.Direction = BR.ReadFloat();
             TravelDirection = ActivePlayer.GamePiece.Direction;
             ActivePlayer.GamePiece.SetPosition(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
-            NextTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            NextTerrain = Map.ReadTerritory(BR);
             Movement = BR.ReadInt32();
             BR.Clear();
         }
@@ -109,17 +132,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendFloat(ActivePlayer.GamePiece.Position.X);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Y);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Z);
+            // Without a next land, the copy reads the land the piece stands on, as it did from the piece position.
             if (NextTerrain == null)
             {
-                BW.AppendFloat(ActivePlayer.GamePiece.Position.X);
-                BW.AppendFloat(ActivePlayer.GamePiece.Position.Y);
-                BW.AppendFloat(ActivePlayer.GamePiece.Position.Z);
+                Map.WriteTerritory(BW, Map.GetTerrain(ActivePlayer.GamePiece.Position));
             }
             else
             {
-                BW.AppendFloat(NextTerrain.GridPosition.X);
-                BW.AppendFloat(NextTerrain.GridPosition.Y);
-                BW.AppendFloat(NextTerrain.LayerIndex);
+                Map.WriteTerritory(BW, NextTerrain);
             }
             BW.AppendInt32(Movement);
         }
@@ -132,17 +152,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendFloat(ActivePlayer.GamePiece.Position.X);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Y);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Z);
+            // Without a next land, the copy reads the land the piece stands on, as it did from the piece position.
             if (NextTerrain == null)
             {
-                BW.AppendFloat(ActivePlayer.GamePiece.Position.X);
-                BW.AppendFloat(ActivePlayer.GamePiece.Position.Y);
-                BW.AppendFloat(ActivePlayer.GamePiece.Position.Z);
+                Map.WriteTerritory(BW, Map.GetTerrain(ActivePlayer.GamePiece.Position));
             }
             else
             {
-                BW.AppendFloat(NextTerrain.GridPosition.X);
-                BW.AppendFloat(NextTerrain.GridPosition.Y);
-                BW.AppendFloat(NextTerrain.LayerIndex);
+                Map.WriteTerritory(BW, NextTerrain);
             }
             BW.AppendInt32(Movement);
 
@@ -180,7 +197,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.ListHighlightedTerrain.Add(NextTerrain);
             }
 
-            if (EnchantHelper.ActivateCreatureWalkedOver(Map, NextTerrain, ActivePlayer))
+            if (Map.ActivateCreatureWalkedOver(NextTerrain, ActivePlayer))
             {
                 Movement = 0;
             }
@@ -196,15 +213,57 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             --Movement;
-            if (Movement > 0 && GetNextTerrains(Map, ActivePlayer.GamePiece.Position, TravelDirection, false).Count == 0)
+            TerrainSorcererStreet TransportDestination = NextTerrain.GetTransportDestination(Map, Movement, out _);
+            if (Movement > 0 && TransportDestination == null && GetNextTerrains(Map, ActivePlayer.GamePiece.Position, TravelDirection, false).Count == 0)
             {
                 Movement = 0;
+                TransportDestination = NextTerrain.GetTransportDestination(Map, Movement, out _);
             }
 
+            if (TransportDestination != null)
+            {
+                WaitingForTerrainTransport = true;
+                return;
+            }
+
+            ReachTerrain();
+        }
+
+        private void ReachTerrain()
+        {
+            Vector3 ArrivalPosition = ActivePlayer.GamePiece.Position;
             NextTerrain.OnReached(Map, ActivePlayerIndex, Movement);
+            if (Map.ActiveTransportAnimation != null)
+            {
+                WaitingForTransportArrival = true;
+                return;
+            }
+
+            ContinueAfterTerrainArrival(ActivePlayer.GamePiece.Position != ArrivalPosition);
+        }
+
+        private void ContinueAfterTerrainArrival(bool ChangedPosition)
+        {
+            if (ChangedPosition)
+            {
+                TravelDirection = ActivePlayer.GamePiece.Direction;
+                if (Movement > 0 && GetNextTerrains(Map, ActivePlayer.GamePiece.Position, TravelDirection, false).Count == 0)
+                {
+                    Movement = 0;
+                }
+            }
+
             if (Movement <= 0 && ListActionMenuChoice.HasMainPanel)
             {
                 RemoveFromPanelList(this);
+
+                // A transport that closes the move leaves the player on the destination with the territory commands.
+                if (ChangedPosition)
+                {
+                    AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
+                }
+
+                UpdatePlayerStoppedEvent();
             }
 
             if (Map.OnlineClient != null)
@@ -228,6 +287,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 RemoveFromPanelList(this);
                 Map.GetTerrain(PlayerPosition).OnReached(Map, ActivePlayerIndex, 0);
+                UpdatePlayerStoppedEvent();
                 return;
             }
 
@@ -241,10 +301,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!DicNextTerrain.TryGetValue(TravelDirection, out NextTerrain))
             {
-                foreach (KeyValuePair<float, TerrainSorcererStreet> Terrain in DicNextTerrain)
+                foreach (KeyValuePair<float, TerrainSorcererStreet> NextTerrainEntry in DicNextTerrain)
                 {
-                    TravelDirection = Terrain.Key;
-                    NextTerrain = Terrain.Value;
+                    TravelDirection = NextTerrainEntry.Key;
+                    NextTerrain = NextTerrainEntry.Value;
                     break;
                 }
             }
@@ -252,7 +312,65 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MoveToNextTerrain();
         }
 
-        internal static bool HasForcedStop(TerrainSorcererStreet Terrain)
+        // Runs after the terrain opened its commands, so a dialogue the map scripts open shows before them.
+        private void UpdatePlayerStoppedEvent()
+        {
+            if (!Map.Alive)
+            {
+                return;
+            }
+
+            TerrainSorcererStreet StopTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            List<int> ListStopOutput = new List<int>();
+            if (TowerTerrain.TryGetCheckpoint(Map.TerrainHolder.ListTerrainType[StopTerrain.TerrainTypeIndex], out _))
+            {
+                ListStopOutput.Add(SorcererStreetMap.StoppedOnFortOutput);
+            }
+            else if (ActivePlayer.ListPassedCheckpoint.Count > 0)
+            {
+                ListStopOutput.Add(SorcererStreetMap.StoppedHasPassedFortOutput);
+            }
+
+            if (StopTerrain is ElementalTerrain && StopTerrain.TerrainTypeIndex != 0)
+            {
+                bool OwnLand = StopTerrain.DefendingCreature != null && StopTerrain.PlayerOwner.TeamIndex == ActivePlayer.TeamIndex;
+                if (OwnLand)
+                {
+                    ListStopOutput.Add(SorcererStreetMap.StoppedOnOwnLandOutput);
+                }
+
+                if (HasPassedOtherOwnLand(StopTerrain))
+                {
+                    ListStopOutput.Add(SorcererStreetMap.StoppedPassedOwnLandOutput);
+                }
+
+                if (StopTerrain.DefendingCreature == null)
+                {
+                    ListStopOutput.Add(SorcererStreetMap.StoppedOnVacantLandOutput);
+                }
+                else if (!OwnLand)
+                {
+                    ListStopOutput.Add(SorcererStreetMap.StoppedOnEnemyLandOutput);
+                }
+            }
+
+            Map.UpdateMapEventUntilPanelOpens(SorcererStreetMap.EventTypePlayerStopped, ListStopOutput);
+        }
+
+        private bool HasPassedOtherOwnLand(TerrainSorcererStreet StopTerrain)
+        {
+            foreach (TerrainSorcererStreet PassedTerrain in Map.ListPassedTerrain)
+            {
+                if (PassedTerrain != StopTerrain)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool HasForcedStop(TerrainSorcererStreet Terrain)
         {
             return Terrain.DefendingCreature != null && Terrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ForceStop;
         }

@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     else
                     {
                         RemoveFromPanelList(this);
-                        AddToPanelListAndSelect(new ActionPanelBattleItemSelectionPhase(Map, Map.GlobalSorcererStreetBattleContext.OpponentCreature.PlayerIndex, BattleAssets));
+                        AddToPanelListAndSelect(new ActionPanelBattleItemSelectionPhase(Map, Map.GlobalSorcererStreetBattleContext.DefenderCreature.PlayerIndex, BattleAssets));
                     }
                 }
                 else
@@ -113,7 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override bool CanSelectCard(Card HandCard, out bool InsufficientGold)
         {
-            return Map.GlobalSorcererStreetBattleContext.CanEquipBattleItem(GetItemUser(), HandCard, out InsufficientGold);
+            return Map.GlobalSorcererStreetBattleContext.Items.CanEquipBattleItem(GetItemUser(), HandCard, out InsufficientGold);
         }
 
         protected override void ChooseCardForAI()
@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
-            BattleForecast Forecast = new BattleForecast(Battle, Map.SorcererStreetParams);
+            AIBattleForecast Forecast = new AIBattleForecast(Battle, Map.SorcererStreetParams);
             bool ChoosingForInvader = ItemUser == Battle.InvaderCreature;
             if (ChoosingForInvader)
             {
@@ -149,7 +149,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Forecast.ChooseItem(ListInvaderItem, ListItem, false).Item;
         }
 
-        internal static List<Card> GetItemChoices(Player Owner, CreatureCard Creature, SorcererStreetBattleContext Battle)
+        public static List<Card> GetItemChoices(Player Owner, CreatureCard Creature, SorcererStreetBattleContext Battle)
         {
             List<Card> ListItem = new List<Card>
             {
@@ -168,7 +168,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnCardSelected(Card CardSelected)
         {
-            Map.GlobalSorcererStreetBattleContext.ConfirmBattleItem(GetItemUser(), CardSelected);
+            Map.GlobalSorcererStreetBattleContext.Items.ConfirmBattleItem(GetItemUser(), CardSelected);
             ItemSelected = true;
             if (Map.OnlineClient != null)
             {
@@ -178,7 +178,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnEndCardSelected()
         {
-            Map.GlobalSorcererStreetBattleContext.ConfirmBattleItem(GetItemUser(), null);
+            Map.GlobalSorcererStreetBattleContext.Items.ConfirmBattleItem(GetItemUser(), null);
             ItemSelected = true;
             if (Map.OnlineClient != null)
             {
@@ -224,8 +224,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
             ActionPanelBattle.DrawBattleBackground(g, Battle);
-            Battle.SelfCreature.Animation.Draw(g);
-            Battle.OpponentCreature.Animation.Draw(g);
+            Battle.InvaderCreature.Animation.Draw(g);
+            Battle.DefenderCreature.Animation.Draw(g);
             if (!ItemSelected)
             {
                 float Ratio = Constants.Height / 720f;
@@ -267,43 +267,43 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawLine(GameScreen.sprPixel, new Vector2(Constants.Width / 12, Y), new Vector2(Constants.Width - Constants.Width / 12, Y), Color.White);
                 //Invader
                 Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
-                g.DrawStringMiddleAligned(Map.fntMenuText, Battle.SelfCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+                g.DrawStringMiddleAligned(Map.fntMenuText, Battle.InvaderCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
                 int X = Constants.Width / 4;
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
                 g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Ability Values", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.SelfCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.SelfCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.InvaderCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.InvaderCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Support / Land", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((40 * Ratio)));
                 g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.SelfCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Total", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
                 Y = Convert.ToInt32(Math.Truncate((325 * Ratio)));
                 g.DrawLine(GameScreen.sprPixel, new Vector2(Constants.Width / 12, Y), new Vector2(Constants.Width - Constants.Width / 12, Y), Color.White);
                 //Defender
                 X = Constants.Width - Constants.Width / 4;
                 Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
-                g.DrawStringMiddleAligned(Map.fntMenuText, Battle.OpponentCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+                g.DrawStringMiddleAligned(Map.fntMenuText, Battle.DefenderCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
                 g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y, 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y, 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.OpponentCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.OpponentCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.DefenderCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.DefenderCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((40 * Ratio)));
                 g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, Battle.OpponentCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
             }
             else
             {
@@ -321,7 +321,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                     else
                     {
-                        if (Battle.SelfCreature.Item == null)
+                        if (Battle.InvaderCreature.Item == null)
                         {
                             DiscardInvaderItem(g);
                         }
@@ -330,7 +330,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             RevealInvaderItem(g);
                         }
 
-                        if (Battle.OpponentCreature.Item == null)
+                        if (Battle.DefenderCreature.Item == null)
                         {
                             DiscardDefenderItem(g);
                         }
@@ -433,11 +433,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float ScaleY = Convert.ToSingle(CardScaleY);
             if (ScaleX > 0)
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
             }
             else
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.SelfCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, false);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, false);
             }
         }
 
@@ -501,11 +501,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float ScaleY = Convert.ToSingle(CardScaleY);
             if (ScaleX > 0)
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, true);
             }
             else
             {
-                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, false);
+                Card.DrawCardMiniatureCentered(g, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Item.sprCard, MenuHelper.sprCardBack, Color.White, Convert.ToSingle(CardX), Convert.ToSingle(CardY), ScaleX, ScaleY, false);
             }
         }
 

@@ -14,13 +14,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ItemCard : Card
     {
+        public enum ItemTypes { Weapon, Armor, Tools, Scrolls }
+
         public const string ItemCardType = "Item";
 
         public ItemTypes ItemType;
 
         public string ItemActivationAnimationPath;
+        public string InvaderDeathAnimationPath;
+        public string DefenderDeathAnimationPath;
 
-        public enum ItemTypes { Weapon, Armor, Tools, Scrolls }
 
         public ItemCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
@@ -38,6 +41,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SkillChainName = BR.ReadString();
             ItemActivationAnimationPath = BR.ReadString();
+            InvaderDeathAnimationPath = BR.ReadString();
+            DefenderDeathAnimationPath = BR.ReadString();
 
             byte ListSpellCount = BR.ReadByte();
             ListSpell = new List<ManualSkill>(ListSpellCount);
@@ -97,6 +102,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Description = Clone.Description;
             ItemType = Clone.ItemType;
             ItemActivationAnimationPath = Clone.ItemActivationAnimationPath;
+            InvaderDeathAnimationPath = Clone.InvaderDeathAnimationPath;
+            DefenderDeathAnimationPath = Clone.DefenderDeathAnimationPath;
 
             SkillChainName = Clone.SkillChainName;
 
@@ -179,6 +186,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case ItemTypes.Scrolls:
                     g.Draw(Symbols.sprItemsArmor, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
                     break;
+            }
+        }
+
+        public override BoardCardReward.RewardCategories GetRewardCategory()
+        {
+            switch (ItemType)
+            {
+                case ItemTypes.Weapon:
+                    return BoardCardReward.RewardCategories.Weapon;
+
+                case ItemTypes.Armor:
+                    return BoardCardReward.RewardCategories.Armor;
+
+                case ItemTypes.Tools:
+                    return BoardCardReward.RewardCategories.Tool;
+
+                default:
+                    return BoardCardReward.RewardCategories.Scroll;
             }
         }
 

@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class EditBookScreen : GameScreen
     {
+        private enum MenuChoices { EditBook, ChangeBookCover, EditProfile, Copy, NameChange, ResetBook, Return}
+
         #region Ressources
 
         private CardSymbols Symbols;
@@ -28,7 +30,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #endregion
 
-        private enum MenuChoices { EditBook, ChangeBookCover, EditProfile, Copy, NameChange, ResetBook, Return}
 
         public EditBookScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook ActiveBook)
         {

@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private double AITimer;
         private int TollPaid;
+        private bool WaitingForBattleQuote;
+        private bool WaitingForTollQuotes;
 
         public ActionPanelBattleDefenderWinPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -23,25 +25,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            if (Map.ActiveSpellInvasion != null)
-            {
-                Map.GlobalSorcererStreetBattleContext.SetCreatures(Map.GlobalSorcererStreetBattleContext.InvaderCreature, Map.GlobalSorcererStreetBattleContext.DefenderCreature);
-            }
-
-            ActivePlayer = Map.ListPlayer[Map.GlobalSorcererStreetBattleContext.SelfCreature.PlayerIndex];
+            ActivePlayer = Map.ListPlayer[Map.GlobalSorcererStreetBattleContext.InvaderCreature.PlayerIndex];
             if (Map.ActiveSpellInvasion != null)
             {
                 Map.ActiveSpellInvasion.ApplyOutcome(Map);
             }
             else
             {
-                Map.ResolveBattleDisplacements();
-                TollPaid = ActionPanelPayTollPhase.PayToll(Map, ActivePlayer, Map.GlobalSorcererStreetBattleContext.ActiveTerrain);
+                BattleCreatureRelocation.RelocateDisplacedCreatures(Map);
+                WaitingForBattleQuote = ActionPanelBattleResultPhase.ShowBoardResultQuote(Map);
+                if (!WaitingForBattleQuote)
+                {
+                    ShowTollQuotesOrPay();
+                }
+            }
+        }
+
+        private void ShowTollQuotesOrPay()
+        {
+            TerrainSorcererStreet ActiveTerrain = Map.GlobalSorcererStreetBattleContext.BattleTerritory;
+            TollPaid = ActionPanelPayTollPhase.GetToll(ActivePlayer, ActiveTerrain);
+            WaitingForTollQuotes = ActionPanelPayTollPhase.ShowTollQuotes(Map, ActivePlayer, ActiveTerrain.PlayerOwner, TollPaid);
+            if (!WaitingForTollQuotes)
+            {
+                ActionPanelPayTollPhase.PayToll(Map, ActivePlayer, ActiveTerrain, TollPaid);
             }
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForBattleQuote)
+            {
+                WaitingForBattleQuote = false;
+                ShowTollQuotesOrPay();
+                return;
+            }
+
+            if (WaitingForTollQuotes)
+            {
+                WaitingForTollQuotes = false;
+                ActionPanelPayTollPhase.PayToll(Map, ActivePlayer, Map.GlobalSorcererStreetBattleContext.BattleTerritory, TollPaid);
+                return;
+            }
+
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
@@ -97,8 +123,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawStringMiddleAligned(Map.fntMenuText, ResultTitle, new Vector2(Constants.Width / 2, Y), Color.White);
             Y = Constants.Height - Constants.Height / 5;
             Y += 20;
-            g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.SelfCreature.Owner.Name, new Vector2(Constants.Width / 2 - 120, Y), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.OpponentCreature.Owner.Name, new Vector2(Constants.Width / 2 + 120, Y), Color.White);
+            g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 2 - 120, Y), Color.White);
+            g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(Constants.Width / 2 + 120, Y), Color.White);
             Y += 40;
             if (!IsSpellInvasion)
             {

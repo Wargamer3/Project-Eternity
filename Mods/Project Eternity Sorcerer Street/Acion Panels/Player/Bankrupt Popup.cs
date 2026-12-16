@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelAllTerritoryAvailalblePopup(Map);
+            return new ActionPanelBankruptPopup(Map);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoxY = Constants.Height - BoxHeight - (int)(74 * Ratio);
             MenuHelper.DrawBorderlessBox(g, new Vector2(BoxX, BoxY), BoxWidth, BoxHeight);
 
-            g.DrawStringMiddleAligned(Map.fntMenuText, "You are out of mana, sell territories to continue.", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
+            g.DrawStringMiddleAligned(Map.fntMenuText, "You are out of mana, give up territories or sell symbols to continue.", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
             MenuHelper.DrawConfirmIcon(g, new Vector2(BoxX + BoxWidth - 70, BoxY + BoxHeight - 80));
         }
     }

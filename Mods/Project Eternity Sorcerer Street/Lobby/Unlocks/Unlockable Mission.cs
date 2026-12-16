@@ -17,11 +17,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UnlockQuantity = 0;
         }
 
-        public UnlockableMission(string Path, Dictionary<string, string> ActiveHeaderValues)
+        public UnlockableMission(string Path, Dictionary<string, string> DicHeaderValue)
             : base(MissionType)
         {
             this.Path = Path;
-            Load(ActiveHeaderValues);
+            Load(DicHeaderValue);
         }
 
         public UnlockableMission(string Path, byte UnlockQuantity, bool IsInShop)

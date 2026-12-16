@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
         public const string ScriptName = "Player Inventory";
 
         private string PlayerID;
-        private byte[] PlayerInfo;
+        private byte[] ArrayPlayerInventory;
 
         public PlayerInventoryScriptClient()
             : base(ScriptName)
@@ -30,7 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
         protected override void Execute(IOnlineConnection Host)
         {
             Player NewPlayer = new Player(PlayerManager.OnlinePlayerID, PlayerManager.OnlinePlayerName, OnlinePlayerBase.PlayerTypes.Player, false, 0, true, Color.Blue);
-            NewPlayer.LoadOnlineInventory(PlayerInfo, GameScreen.ContentFallback, SorcererStreetBattleParams.DicParams[""].DicRequirement, SorcererStreetBattleParams.DicParams[""].DicEffect, SorcererStreetBattleParams.DicParams[""].DicAutomaticSkillTarget,
+            NewPlayer.LoadOnlineInventory(ArrayPlayerInventory, GameScreen.ContentFallback, SorcererStreetBattleParams.DicParams[""].DicRequirement, SorcererStreetBattleParams.DicParams[""].DicEffect, SorcererStreetBattleParams.DicParams[""].DicAutomaticSkillTarget,
                 SorcererStreetBattleParams.DicParams[""].DicManualSkillTarget);
             if (SorcererStreetPlayerUnlockInventory.GlobalBook == null)
             {
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Online
         protected override void Read(OnlineReader Sender)
         {
             PlayerID = Sender.ReadString();
-            PlayerInfo = Sender.ReadByteArray();
+            ArrayPlayerInventory = Sender.ReadByteArray();
         }
     }
 }

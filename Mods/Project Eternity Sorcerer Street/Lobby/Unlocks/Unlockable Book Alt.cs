@@ -18,12 +18,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IsInShop = false;
         }
 
-        public UnlockableBookAlt(string UnitPath, Dictionary<string, string> ActiveHeaderValues)
+        public UnlockableBookAlt(string UnitPath, Dictionary<string, string> DicHeaderValue)
             : base(BookAltType)
         {
             this.Path = UnitPath;
-            Load(ActiveHeaderValues);
-            AltTypeAndPath = ActiveHeaderValues["AltPath"];
+            Load(DicHeaderValue);
+            AltTypeAndPath = DicHeaderValue["AltPath"];
         }
 
         public UnlockableBookAlt(string UnitPath, byte UnlockQuantity, bool IsInShop)

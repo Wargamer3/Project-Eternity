@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             get
             {
                 UnlockablePlayerCharacter ShopCharacter;
-                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.TryGetValue(Path, out ShopCharacter) && ShopCharacter != this)
+                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.DicUnlockableCharacter.TryGetValue(Path, out ShopCharacter) && ShopCharacter != this)
                 {
                     return ShopCharacter.CharacterToBuy;
                 }
@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 UnlockablePlayerCharacter ShopCharacter;
-                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.TryGetValue(Path, out ShopCharacter) && ShopCharacter != this)
+                if (SorcererStreetPlayerUnlockInventory.CharacterLoader.DicUnlockableCharacter.TryGetValue(Path, out ShopCharacter) && ShopCharacter != this)
                 {
                     ShopCharacter.CharacterToBuy = value;
                 }
@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UnlockQuantity = 0;
         }
 
-        public UnlockablePlayerCharacter(string Path, Dictionary<string, string> ActiveHeaderValues)
+        public UnlockablePlayerCharacter(string Path, Dictionary<string, string> DicHeaderValue)
             : base(CharacterType)
         {
             ListUnlockedSkin = new List<UnlockableCharacterSkin>();
@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListUnlockedAlt = new List<UnlockableCharacterAlt>();
             ListLockedAlt = new List<UnlockableCharacterAlt>();
             this.Path = Path;
-            Load(ActiveHeaderValues);
+            Load(DicHeaderValue);
         }
 
         public UnlockablePlayerCharacter(string Path, byte UnlockQuantity, bool IsInShop)

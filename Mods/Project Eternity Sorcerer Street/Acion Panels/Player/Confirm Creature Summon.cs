@@ -111,7 +111,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UseCard()
         {
-            int SacrificeCost = Map.GetSummonDiscardCount(SelectedCard);
+            int SacrificeCost = ActionPanelCreatureSummon.GetSummonDiscardCount(Map, SelectedCard);
             if (ListSacrifice.Count < SacrificeCost)
             {
                 WaitingForSacrifices = true;
@@ -132,11 +132,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             string CardType = BR.ReadString();
             string CardPath = BR.ReadString();
-            foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+            foreach (Card HandCard in ActivePlayer.ListCardInHand)
             {
-                if (ActiveCard.CardType == CardType && ActiveCard.Path == CardPath)
+                if (HandCard.CardType == CardType && HandCard.Path == CardPath)
                 {
-                    SelectedCard = (CreatureCard)ActiveCard;
+                    SelectedCard = (CreatureCard)HandCard;
                     break;
                 }
             }

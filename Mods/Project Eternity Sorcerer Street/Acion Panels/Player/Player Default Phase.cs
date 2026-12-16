@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -17,6 +18,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int OriginalPlayerIndex;
         protected Player ActivePlayer;
         private double AITimer;
+        private bool WaitingForGoalQuote;
+        private bool WaitingForTurnDialogue;
 
         public ActionPanelPlayerDefault(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -26,6 +29,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public override void OnSelect()
+        {
+            WaitingForGoalQuote = ShowGoalQuote();
+            if (!WaitingForGoalQuote)
+            {
+                StartNextTurn();
+            }
+        }
+
+        private bool ShowGoalQuote()
+        {
+            if (!ActionPanelDialogPhase.CanShowQuotes(Map) || !ActionPanelDialogPhase.CanSpeak(ActivePlayer) || ActivePlayer.TeamIndex < 0 || Map.MagicGoal <= 0)
+            {
+                return false;
+            }
+
+            PlayerCharacter Character = ActivePlayer.Inventory.Character.Character;
+            if (Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic >= Map.MagicGoal)
+            {
+                return RandomHelper.Next(100) < 60 && ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.AchieveObjective);
+            }
+
+            foreach (Player Opponent in Map.ListPlayer)
+            {
+                if (Opponent.TeamIndex >= 0 && Opponent.TeamIndex != ActivePlayer.TeamIndex && Map.DicTeam[Opponent.TeamIndex].TotalMagic >= Map.MagicGoal)
+                {
+                    return RandomHelper.Next(100) < 40 && ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.OpponentAchieveObjective, Opponent);
+                }
+            }
+
+            return false;
+        }
+
+        private void StartNextTurn()
         {
             //Reset the cursor.
             SorcererStreetAudio.PlayBoardMusic(Map);
@@ -61,54 +97,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 UpdateTurnEnchants(Map);
             }
-            while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0);
+            while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0 || ShrinePlayerEnchantment.IsImprisoned(Map.ListPlayer[Map.ActivePlayerIndex]));
 
+            ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             Map.ListPassedTerrain.Clear();
             Map.ListHighlightedTerrain.Clear();
             DeleteBattleInformation();
+            foreach (SorcererStreetMutator ActiveMutator in Map.ListActiveMutator)
+            {
+                ActiveMutator.StartPlayerTurn(Map.ActivePlayerIndex);
+            }
             SorcererStreetAudio.PlayTurnStart(Map);
         }
 
         public static void UpdateTurnEnchants(SorcererStreetMap Map)
         {
             SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
-            SorcererStreetBattleContext PreviousContext = new SorcererStreetBattleContext(Context);
-            int PreviousPlayerIndex = Map.GlobalPlayerContext.ActivePlayerIndex;
-            Player PreviousPlayer = Map.GlobalPlayerContext.ActivePlayer;
-            try
+            string TurnLifetime = SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex;
+            EnchantHelper.UpdateCreaturesLifetime(Map.ListSummonedCreature, TurnLifetime);
+            foreach (Player EnchantOwner in Map.ListPlayer)
             {
-                string TurnLifetime = SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex;
-                EnchantHelper.UpdateCreaturesLifetime(Map.ListSummonedCreature, TurnLifetime);
-                foreach (Player Player in Map.ListPlayer)
+                if (EnchantOwner.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
                 {
-                    if (Player.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
-                    {
-                        continue;
-                    }
-
-                    EnchantHelper.UpdateLifetime(Player, TurnLifetime);
-                    Player.ClearAbilities();
-                    EnchantHelper.ReapplyPlayerEnchant(Map, Player);
+                    continue;
                 }
 
-                EnchantHelper.ActivateOnCreatures(Map, Context, Map.ListSummonedCreature);
-                Player TurnPlayer = Map.ListPlayer[Map.ActivePlayerIndex];
-                if (TurnPlayer.Enchant == null)
-                {
-                    return;
-                }
-
-                Context.InitializeForMapEffects(Map, null, Map.ActivePlayerIndex, null, null, Map.ActivePlayerIndex);
-                Map.GlobalPlayerContext.SetPlayer(Map.ActivePlayerIndex, TurnPlayer);
-                foreach (BaseSkillActivation Activation in TurnPlayer.Enchant.Skill.GetAvailableActivation("Sorcerer Street On Turn Start"))
-                {
-                    Activation.Activate(TurnPlayer.Enchant.Skill.Name);
-                }
+                EnchantHelper.UpdateLifetime(EnchantOwner, TurnLifetime);
+                EnchantOwner.ClearAbilities();
+                EnchantHelper.ReapplyPlayerEnchant(Map, EnchantOwner);
             }
-            finally
+
+            EnchantHelper.ActivateOnCreatures(Map, Context, Map.ListSummonedCreature);
+            Player ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
+            if (ActivePlayer.Enchant != null)
             {
-                Context.RestoreActivation(PreviousContext);
-                Map.GlobalPlayerContext.SetPlayer(PreviousPlayerIndex, PreviousPlayer);
+                Context.InitializeForMapEffects(Map, null, Map.ActivePlayerIndex, null, null, Map.ActivePlayerIndex);
+                Map.GlobalPlayerContext.SetPlayer(Map.ActivePlayerIndex, ActivePlayer);
+                foreach (BaseSkillActivation Activation in ActivePlayer.Enchant.Skill.GetAvailableActivation("Sorcerer Street On Turn Start"))
+                {
+                    Activation.Activate(ActivePlayer.Enchant.Skill.Name);
+                }
             }
         }
 
@@ -120,15 +148,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Map.UpdateMapEvent(SorcererStreetMap.EventTypeTurn, 0);
 
-            foreach (Player ActivePlayer in Map.ListPlayer)
+            foreach (Player BoardPlayer in Map.ListPlayer)
             {
-                if (ActivePlayer.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
+                if (BoardPlayer.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
                 {
                     continue;
                 }
 
-                ActivePlayer.GamePiece.StartTurn();
-                ActivePlayer.GamePiece.EndTurn();
+                BoardPlayer.GamePiece.StartTurn();
+                BoardPlayer.GamePiece.EndTurn();
             }
         }
 
@@ -197,9 +225,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
             {
-                foreach (HoldableItem ActiveProp in ActiveLayer.ListHoldableItem)
+                foreach (HoldableItem ActiveHoldableItem in ActiveLayer.ListHoldableItem)
                 {
-                    ActiveProp.OnTurnEnd(null, ActivePlayerIndex);
+                    ActiveHoldableItem.OnTurnEnd(null, ActivePlayerIndex);
                 }
             }
         }
@@ -211,6 +239,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForGoalQuote)
+            {
+                WaitingForGoalQuote = false;
+                StartNextTurn();
+                return;
+            }
+
+            if (WaitingForTurnDialogue)
+            {
+                DrawTurnCard();
+                return;
+            }
+
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
@@ -231,8 +272,93 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void ConfirmStartOfTurn()
         {
+            // A map script's dialogue takes the place of the character's quote for this turn.
+            WaitingForTurnDialogue = UpdateTurnStartEvent();
+            if (!WaitingForTurnDialogue)
+            {
+                WaitingForTurnDialogue = ShowTurnQuote();
+            }
+
+            if (!WaitingForTurnDialogue)
+            {
+                DrawTurnCard();
+            }
+        }
+
+        private bool UpdateTurnStartEvent()
+        {
+            List<int> ListTurnStartOutput = new List<int>();
+            ListTurnStartOutput.Add(SorcererStreetMap.TurnStartOutput);
+            if (Map.HasTeamReachedMagicGoal(ActivePlayer))
+            {
+                ListTurnStartOutput.Add(SorcererStreetMap.TurnStartMagicGoalOutput);
+            }
+
+            return Map.UpdateMapEventUntilPanelOpens(SorcererStreetMap.EventTypePlayerTurnStart, ListTurnStartOutput);
+        }
+
+        private void DrawTurnCard()
+        {
+            WaitingForTurnDialogue = false;
             RemoveFromPanelList(this);
             AddToPanelListAndSelect(new ActionPanelDrawCardPhase(Map, Map.ActivePlayerIndex));
+        }
+
+        private bool ShowTurnQuote()
+        {
+            if (!ActionPanelDialogPhase.CanShowQuotes(Map) || !ActionPanelDialogPhase.CanSpeak(ActivePlayer))
+            {
+                return false;
+            }
+
+            PlayerCharacter Character = ActivePlayer.Inventory.Character.Character;
+            if (Map.GameTurn <= 1)
+            {
+                return ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.Introduction);
+            }
+
+            return RandomHelper.Next(100) < 40 && ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, GetBanter(Character, ActivePlayer));
+        }
+
+        private QuoteSet GetBanter(PlayerCharacter Character, Player ActivePlayer)
+        {
+            int ActiveTeamGold = Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic;
+            int HighestOpponentGold = 0;
+            foreach (Player Opponent in Map.ListPlayer)
+            {
+                if (Opponent.TeamIndex >= 0 && Opponent.TeamIndex != ActivePlayer.TeamIndex)
+                {
+                    HighestOpponentGold = System.Math.Max(HighestOpponentGold, Map.DicTeam[Opponent.TeamIndex].TotalMagic);
+                }
+            }
+
+            bool FirstPlace = Map.DicTeam[ActivePlayer.TeamIndex].Rank == 1;
+            if (FirstPlace)
+            {
+                if (RandomHelper.Next(100) < 50)
+                {
+                    return Character.Introduction;
+                }
+
+                if (ActiveTeamGold - HighestOpponentGold >= 1000)
+                {
+                    return Character.WinningBanter;
+                }
+
+                return Character.Banter;
+            }
+
+            if (RandomHelper.Next(100) < 50)
+            {
+                return Character.Banter;
+            }
+
+            if (HighestOpponentGold - ActiveTeamGold >= 1000)
+            {
+                return Character.MajorLosingBanter;
+            }
+
+            return Character.LosingBanter;
         }
 
         protected override void OnCancelPanel()

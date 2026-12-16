@@ -1,4 +1,3 @@
-﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -6,270 +5,255 @@ using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.ControlHelper;
+using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
+    /// <summary>
+    /// A dialogue box over the board: a character's quote, or the pages a map script gives to a speaker who may not be a player.
+    /// Each page shows its text with its portrait animation and voice.
+    /// </summary>
     public class ActionPanelDialogPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "DialogPhase";
+        private const double AIRevealTime = 40d / 60d;
+        private const double AICloseTime = 80d / 60d;
 
-        private List<QuoteSetVersus> QuoteSet;
-        private Texture2D sprPortrait;
-
-        private static DynamicText Text;
-
-        private Player ActivePlayer;
-        private double AITimer;
-
-        public enum QuoteEventTypes { TerritoryCommand, BattleEnd, TerritoryClaim }
-        public enum QuoteTypes { Introduction, Banter, TerritoryClaim, Chain, TerritoryLevelUp, SuccessfulInvasion, FailedInvasion, Defense, MoneyGain, MoneyLoss, ObjectiveAchieved, Won }
+        private string SpeakerName;
+        // The player whose board model stands in for a page without a portrait. A speaker who is not a player has none.
+        private Player Speaker;
+        private List<CharacterQuote> ListPage;
+        // A character's quote closes by itself on a computer player's turn. A map script's dialogue waits for the human player.
+        private bool ClosesOnComputerTurn;
+        private int PageIndex;
+        private QuotePlayback PlayingQuote;
+        private DynamicText Text;
+        private double ElapsedSeconds;
+        private bool QuoteRevealed;
 
         public ActionPanelDialogPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
+            SpeakerName = string.Empty;
+            ListPage = new List<CharacterQuote>();
         }
 
-        public ActionPanelDialogPhase(SorcererStreetMap Map, List<QuoteSetVersus> ListQuoteSet)
-            : base(PanelName, Map, false)
+        private ActionPanelDialogPhase(SorcererStreetMap Map, Player Speaker, CharacterQuote SelectedQuote)
+            : this(Map)
         {
-            this.QuoteSet = ListQuoteSet;
-            ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
+            this.Speaker = Speaker;
+            SpeakerName = Speaker.Inventory.Character.Character.Name;
+            ListPage.Add(SelectedQuote);
+            ClosesOnComputerTurn = true;
+        }
 
-            if (Text == null)
+        public ActionPanelDialogPhase(SorcererStreetMap Map, string SpeakerName, List<CharacterQuote> ListPage)
+            : this(Map)
+        {
+            this.SpeakerName = SpeakerName;
+            this.ListPage.AddRange(ListPage);
+        }
+
+        public static bool CanShowQuotes(SorcererStreetMap Map)
+        {
+            return Map.Content != null && Map.fntDefaultText != null && !Map.IsServer && !Map.IsOnlineClient && Map.OnlineServer == null;
+        }
+
+        public static bool CanSpeak(Player Speaker)
+        {
+            return Speaker != null && Speaker.Inventory != null && Speaker.Inventory.Character != null && Speaker.Inventory.Character.Character != null;
+        }
+
+        public static bool ShowQuote(SorcererStreetMap Map, Player Speaker, QuoteSet Quotes, Player Opponent = null)
+        {
+            ActionPanelDialogPhase Dialog = GetQuotePanel(Map, Speaker, Quotes, Opponent);
+            if (Dialog == null)
             {
-                Text = new DynamicText();
-                Text.TextMaxWidthInPixel = Constants.Width;
-                Text.LineHeight = 20;
-                Text.ListProcessor.Add(new RegularTextProcessor(Text, Map.fntDefaultText));
-                Text.ListProcessor.Add(new IconProcessor(Text));
-                Text.ListProcessor.Add(new PlayerNameProcessor(Text, Map.fntDefaultText, Map));
-                Text.ListProcessor.Add(new DefaultTextProcessor(Text, Map.fntDefaultText));
-                Text.SetDefaultProcessor(new DefaultTextProcessor(Text, Map.fntDefaultText));
-                Text.Load(Map.Content);
+                return false;
             }
 
-            int TotalQuotes = 0;
-            foreach (QuoteSetVersus ActiveQuoteSet in ListQuoteSet)
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(Dialog);
+            return true;
+        }
+
+        public static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, QuoteSet Quotes, Player Opponent = null)
+        {
+            PlayerCharacter Character = Speaker.Inventory.Character.Character;
+            int MapQuoteIndex = Character.ListQuoteSetMapName.IndexOf(Map.MapName) + 1;
+            int OpponentQuoteIndex = 0;
+            if (CanSpeak(Opponent))
             {
-                TotalQuotes += ActiveQuoteSet.ListQuote.Count;
+                OpponentQuoteIndex = Character.ListQuoteSetVersusName.IndexOf(Opponent.Inventory.Character.Character.Name) + 1;
             }
 
-            if (TotalQuotes > 0)
+            if (MapQuoteIndex > 0 && MapQuoteIndex < Quotes.ListMapQuote.Count)
             {
-                int RandomIndex = RandomHelper.Next(TotalQuotes);
-
-                foreach (QuoteSetVersus ActiveQuoteSet in ListQuoteSet)
+                ActionPanelDialogPhase MapDialog = GetQuotePanel(Map, Speaker, Quotes.ListMapQuote[MapQuoteIndex], OpponentQuoteIndex);
+                if (MapDialog != null)
                 {
-                    if (RandomIndex >= ActiveQuoteSet.ListQuote.Count)
-                    {
-                        RandomIndex -= ActiveQuoteSet.ListQuote.Count;
-                        continue;
-                    }
-
-                    Text.ParseText(ActiveQuoteSet.ListQuote[RandomIndex]);
-                }
-            }
-        }
-
-        public static void AddIntrodctionIfAvailable(SorcererStreetMap Map)
-        {
-            if (Map.GameTurn == 0)
-            {
-                Player ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
-                TerrainSorcererStreet HoverTerrain = Map.GetTerrain(new Vector3(ActivePlayer.GamePiece.X, ActivePlayer.GamePiece.Y / Map.TileSize.Y, ActivePlayer.GamePiece.Z));
-
-                List<QuoteSetVersus> ListQuoteSet = ExtractQuote(Map, GetQuote(Map, ActivePlayer, HoverTerrain, QuoteTypes.Introduction), ActivePlayer);
-
-                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelDialogPhase(Map, ListQuoteSet));
-            }
-        }
-
-        //Battle End/Territory Claim/Territory Command end rather.
-        public static QuoteSet GetQuote(SorcererStreetMap Map, Player ActivePlayer, TerrainSorcererStreet ActiveTerrain, QuoteTypes QuoteType)
-        {
-            switch (QuoteType)
-            {
-                case QuoteTypes.Introduction:
-                    if (Map.DicTeam[ActivePlayer.TeamIndex].ListPlayer.Count > 1)
-                    {
-                        return ActivePlayer.Inventory.Character.Character.AllianceIntroduction;
-                    }
-                    else
-                    {
-                        return ActivePlayer.Inventory.Character.Character.Introduction;
-                    }
-
-                case QuoteTypes.Banter:
-                    if (Map.DicTeam[ActivePlayer.TeamIndex].ListPlayer.Count > 1)
-                    {
-                        if (Map.DicTeam[ActivePlayer.TeamIndex].Rank == 1)
-                        {
-                            return ActivePlayer.Inventory.Character.Character.WinningAllianceBanter;
-                        }
-                        else if (Map.DicTeam[ActivePlayer.TeamIndex].Rank < 1)
-                        {
-                            return ActivePlayer.Inventory.Character.Character.LosingAllianceBanter;
-                        }
-                        else if (Map.DicTeam[ActivePlayer.TeamIndex].Rank == Map.DicTeam.Count)
-                        {
-                            return ActivePlayer.Inventory.Character.Character.MajorLosingBanter;
-                        }
-                        return ActivePlayer.Inventory.Character.Character.AllianceBanter;
-                    }
-                    else
-                    {
-                        if (Map.DicTeam[ActivePlayer.TeamIndex].Rank == 1)
-                        {
-                            return ActivePlayer.Inventory.Character.Character.WinningBanter;
-                        }
-                        else if (Map.DicTeam[ActivePlayer.TeamIndex].Rank < 1)
-                        {
-                            return ActivePlayer.Inventory.Character.Character.LosingBanter;
-                        }
-                        return ActivePlayer.Inventory.Character.Character.Banter;
-                    }
-
-                case QuoteTypes.TerritoryClaim:
-                    return ActivePlayer.Inventory.Character.Character.TerritoryClaim;
-
-                case QuoteTypes.Chain:
-                    if (Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType[ActiveTerrain.TerrainTypeIndex] > 2)
-                    {
-                        return ActivePlayer.Inventory.Character.Character.ChainBig;
-                    }
-                    else
-                    {
-                        return ActivePlayer.Inventory.Character.Character.ChainSmall;
-                    }
-
-                case QuoteTypes.TerritoryLevelUp:
-                    if (ActiveTerrain.LandLevel > 3)
-                    {
-                        return ActivePlayer.Inventory.Character.Character.TerritoryLevelUpBig;
-                    }
-                    else
-                    {
-                        return ActivePlayer.Inventory.Character.Character.TerritoryLevelUp;
-                    }
-
-                case QuoteTypes.SuccessfulInvasion:
-                    return ActivePlayer.Inventory.Character.Character.SuccessfulInvasion;
-
-                case QuoteTypes.FailedInvasion:
-                    return ActivePlayer.Inventory.Character.Character.FailedInvasion;
-
-                case QuoteTypes.MoneyGain:
-                    return ActivePlayer.Inventory.Character.Character.SmallMoneyGains;
-            }
-
-            return null;
-        }
-
-        public static QuoteSet GetMoneyQuote(Player ActivePlayer, int MoneyChange)
-        {
-            if (MoneyChange < -1000)
-            {
-                return ActivePlayer.Inventory.Character.Character.LargeMoneyLoss;
-            }
-            else if (MoneyChange < -500)
-            {
-                return ActivePlayer.Inventory.Character.Character.MediumMoneyLoss;
-            }
-            else if (MoneyChange < -100)
-            {
-                return ActivePlayer.Inventory.Character.Character.SmallMoneyLoss;
-            }
-            else if (MoneyChange > 100)
-            {
-                return ActivePlayer.Inventory.Character.Character.BigMoneyGains;
-            }
-            else if (MoneyChange > 0)
-            {
-                return ActivePlayer.Inventory.Character.Character.SmallMoneyGains;
-            }
-            return null;
-        }
-
-        private static List<QuoteSetVersus> ExtractQuote(SorcererStreetMap Map, QuoteSet ActiveQuoteSet, Player ActivePlayer)
-        {
-            List<QuoteSetMap> ListQuoteSetVersus = new List<QuoteSetMap>();
-            ListQuoteSetVersus.Add(ActiveQuoteSet.ListMapQuote[0]);
-            List<QuoteSetVersus> ListReturnQuote = new List<QuoteSetVersus>();
-
-            for (int M = 1; M < ActiveQuoteSet.ListMapQuote.Count; ++M)
-            {
-                if (ActivePlayer.Inventory.Character.Character.ListQuoteSetMapName[M - 1] == Map.MapName)
-                {
-                    ListQuoteSetVersus.Add(ActiveQuoteSet.ListMapQuote[M]);
-                    break;
+                    return MapDialog;
                 }
             }
 
-            foreach (QuoteSetMap ActiveQuoteSetVersus in ListQuoteSetVersus)
-            {
-                ListReturnQuote.AddRange(ExtractText(Map, ActiveQuoteSetVersus, ActivePlayer));
-            }
-
-            return ListReturnQuote;
+            return GetQuotePanel(Map, Speaker, Quotes.ListMapQuote[0], OpponentQuoteIndex);
         }
 
-        private static List<QuoteSetVersus> ExtractText(SorcererStreetMap Map, QuoteSetMap ActiveQuoteSet, Player ActivePlayer)
+        private static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, QuoteSetMap MapQuotes, int OpponentQuoteIndex)
         {
-            List<QuoteSetVersus> ListReturnQuote = new List<QuoteSetVersus>();
-            ListReturnQuote.Add(ActiveQuoteSet.ListQuoteVersus[0]);
-
-            if (Map.GlobalSorcererStreetBattleContext.OpponentCreature != null && Map.GlobalSorcererStreetBattleContext.OpponentCreature.Owner != null)
+            if (OpponentQuoteIndex > 0 && OpponentQuoteIndex < MapQuotes.ListQuoteVersus.Count)
             {
-                for (int P = 1; P < ActiveQuoteSet.ListQuoteVersus.Count; ++P)
+                ActionPanelDialogPhase OpponentDialog = GetQuotePanel(Map, Speaker, MapQuotes.ListQuoteVersus[OpponentQuoteIndex]);
+                if (OpponentDialog != null)
                 {
-                    if (ActivePlayer.Inventory.Character.Character.ListQuoteSetVersusName[P - 1] == Map.GlobalSorcererStreetBattleContext.OpponentCreature.Owner.Inventory.Character.Character.Name)
-                    {
-                        ListReturnQuote.Add(ActiveQuoteSet.ListQuoteVersus[P]);
-                        break;
-                    }
+                    return OpponentDialog;
                 }
             }
 
-            return ListReturnQuote;
+            return GetQuotePanel(Map, Speaker, MapQuotes.ListQuoteVersus[0]);
+        }
+
+        private static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, QuoteSetVersus OpponentQuotes)
+        {
+            List<int> ListQuoteIndex = new List<int>();
+            for (int Q = 0; Q < OpponentQuotes.ListQuote.Count; Q++)
+            {
+                if (!string.IsNullOrWhiteSpace(OpponentQuotes.ListQuote[Q].Text))
+                {
+                    ListQuoteIndex.Add(Q);
+                }
+            }
+
+            if (ListQuoteIndex.Count == 0)
+            {
+                return null;
+            }
+
+            int QuoteIndex = ListQuoteIndex[0];
+            if (ListQuoteIndex.Count > 1)
+            {
+                QuoteIndex = ListQuoteIndex[RandomHelper.Next(ListQuoteIndex.Count)];
+            }
+
+            return new ActionPanelDialogPhase(Map, Speaker, OpponentQuotes.ListQuote[QuoteIndex]);
         }
 
         public override void OnSelect()
         {
+            Text = new DynamicText();
+            Text.TextMaxWidthInPixel = 740;
+            Text.LineHeight = Map.fntDefaultText.LineSpacing;
+            Text.ListProcessor.Add(new RegularTextProcessor(Text, Map.fntDefaultText));
+            IconProcessor IconParser = new IconProcessor(Text);
+            Text.ListProcessor.Add(IconParser);
+            Text.ListProcessor.Add(new PlayerNameProcessor(Text, Map.fntDefaultText, Map));
+            Text.SetDefaultProcessor(new DefaultTextProcessor(Text, Map.fntDefaultText));
+            Text.Load(Map.Content);
+            if (Map.Symbols != null)
+            {
+                Card.PreloadIcons(IconParser, Map.Symbols);
+            }
+            ShowPage(0);
         }
 
-        public override void DoUpdate(GameTime gameTime)
+        private void ShowPage(int NewPageIndex)
         {
-            Text.Update(gameTime);
+            PageIndex = NewPageIndex;
+            CharacterQuote ActivePage = ListPage[PageIndex];
+            Text.ParseText(ActivePage.Text);
+            PlayingQuote = new QuotePlayback(Map.Content, ActivePage.PortraitPath, ActivePage.VoicePath, ActivePage.AnimationPath);
+            ElapsedSeconds = 0;
+            QuoteRevealed = false;
+        }
 
-            if (!ActivePlayer.IsPlayerControlled)
+        public override void DoUpdate(GameTime GameTime)
+        {
+            Text.Update(GameTime);
+            PlayingQuote.Update(GameTime);
+            ElapsedSeconds += GameTime.ElapsedGameTime.TotalSeconds;
+            bool ComputerTurn = !Map.ListPlayer[Map.ActivePlayerIndex].IsPlayerControlled;
+            if (ClosesOnComputerTurn && ComputerTurn)
             {
-                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-
-                if (AITimer >= 1)
+                QuoteRevealed = ElapsedSeconds >= AIRevealTime;
+                if (ElapsedSeconds >= AICloseTime && !PlayingQuote.IsPlaying)
                 {
-                    RemoveFromPanelList(this);
+                    CloseActivePage();
                 }
-
                 return;
             }
 
-            if (ActiveInputManager.InputConfirmPressed())
+            if (GetConfirmPressed(ComputerTurn))
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
-                RemoveFromPanelList(this);
+                if (QuoteRevealed)
+                {
+                    CloseActivePage();
+                }
+                else
+                {
+                    QuoteRevealed = true;
+                }
             }
         }
 
-        protected override void OnCancelPanel()
+        // On a computer player's turn, the local player reads and confirms a map script's dialogue.
+        private bool GetConfirmPressed(bool ComputerTurn)
         {
+            if (ComputerTurn)
+            {
+                return InputHelper.InputConfirmPressed();
+            }
+
+            return ActiveInputManager.InputConfirmPressed();
+        }
+
+        // Shows the next page, or closes the dialogue after its last page.
+        private void CloseActivePage()
+        {
+            PlayingQuote.Unload();
+            if (PageIndex + 1 < ListPage.Count)
+            {
+                ShowPage(PageIndex + 1);
+                return;
+            }
+
+            RemoveFromPanelList(this);
         }
 
         public override void DoRead(ByteReader BR)
         {
+            int SpeakerIndex = BR.ReadInt32();
+            if (SpeakerIndex >= 0)
+            {
+                Speaker = Map.ListPlayer[SpeakerIndex];
+            }
+
+            SpeakerName = BR.ReadString();
+            ClosesOnComputerTurn = BR.ReadBoolean();
+            int PageCount = BR.ReadInt32();
+            for (int P = 0; P < PageCount; ++P)
+            {
+                CharacterQuote NewPage = new CharacterQuote(BR.ReadString());
+                NewPage.PortraitPath = BR.ReadString();
+                NewPage.VoicePath = BR.ReadString();
+                NewPage.AnimationPath = BR.ReadString();
+                ListPage.Add(NewPage);
+            }
         }
 
         public override void DoWrite(ByteWriter BW)
         {
+            BW.AppendInt32(Map.ListPlayer.IndexOf(Speaker));
+            BW.AppendString(SpeakerName);
+            BW.AppendBoolean(ClosesOnComputerTurn);
+            BW.AppendInt32(ListPage.Count);
+            foreach (CharacterQuote ActivePage in ListPage)
+            {
+                BW.AppendString(ActivePage.Text);
+                BW.AppendString(ActivePage.PortraitPath);
+                BW.AppendString(ActivePage.VoicePath);
+                BW.AppendString(ActivePage.AnimationPath);
+            }
         }
 
         protected override ActionPanel Copy()
@@ -285,8 +269,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Draw(Map.sprPortraitMiddle, new Rectangle((int)(Map.sprPortraitStart.Width * Scale - Scale), (int)(Constants.Height - Map.sprPortraitMiddle.Height * Scale), (int)(TextboxWidth * Scale), (int)(Map.sprPortraitMiddle.Height * Scale)), null, Color.White, 0f, Vector2.Zero,
                 SpriteEffects.None, 1f);
             g.Draw(Map.sprPortraitEnd, new Vector2((Map.sprPortraitStart.Width + TextboxWidth) * Scale - 3 * Scale, (int)(Constants.Height - Map.sprPortraitEnd.Height * Scale)), null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 1f);
-            g.DrawString(Map.fntFinlanderFont, "Zeneth", new Vector2(370 * Scale, Constants.Height - 230 * Scale), Color.White);
-            Text.Draw(g, new Vector2(350 * Scale, Constants.Height - 170 * Scale));
+            g.DrawString(Map.fntFinlanderFont, SpeakerName, new Vector2(370 * Scale, Constants.Height - 230 * Scale), Color.White);
+            if (QuoteRevealed)
+            {
+                Text.Draw(g, new Vector2(350 * Scale, Constants.Height - 170 * Scale));
+            }
+
+            if (PlayingQuote.HasPortrait)
+            {
+                PlayingQuote.DrawPortrait(g, new Rectangle(24, Constants.Height - 264, 228, 256), SpriteEffects.None);
+                return;
+            }
+
+            if (Speaker == null)
+            {
+                return;
+            }
 
             g.End();
             g.Begin();
@@ -301,15 +299,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-            Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.EnsureGltf(Map.Content);
-            ProjectEternity.Core.Rendering.Animated3DModel ActiveGltf = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.UnitGltfModel;
+            ProjectEternity.Core.Rendering.Animated3DModel ActiveGltf = Speaker.GamePiece.UnitGltfModel;
             if (ActiveGltf != null)
             {
-                SorcererStreetGltf.Draw(ActiveGltf, SorcererStreetGltf.Portrait(7f, 150, 2000), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.Identity);
+                SorcererStreetGltf.Draw(ActiveGltf, SorcererStreetGltf.Portrait(7f, 150, 2000), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.CreateScale(1f, 1f, -1f));
             }
             else
             {
-                AnimatedModelTransparent ActiveModel = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.Unit3DModel;
+                AnimatedModelTransparent ActiveModel = Speaker.GamePiece.Unit3DModel;
                 if (ActiveModel != null)
                 {
                     ActiveModel.Draw3D(g.GraphicsDevice, Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(7f) * Matrix.CreateTranslation(150, 2000, 0), Projection, Matrix.Identity);

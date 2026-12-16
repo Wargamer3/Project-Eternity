@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -10,6 +10,7 @@ using ProjectEternity.Core.Graphics;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
+using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -87,35 +88,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public class QuoteSetVersus
     {
-        public List<string> ListQuote;
-        public List<string> ListPortraitPath;
+        public readonly List<CharacterQuote> ListQuote;
 
         public QuoteSetVersus()
         {
-            ListQuote = new List<string>();
-            ListPortraitPath = new List<string>();
+            ListQuote = new List<CharacterQuote>();
         }
 
         public QuoteSetVersus(BinaryReader BR)
         {
-            int ListQuoteCount = BR.ReadByte();
-            ListQuote = new List<string>(ListQuoteCount);
-            ListPortraitPath = new List<string>(ListQuoteCount);
-
-            for (int I = 0; I < ListQuoteCount; I++)
+            int QuoteCount = BR.ReadByte();
+            ListQuote = new List<CharacterQuote>(QuoteCount);
+            for (int Q = 0; Q < QuoteCount; Q++)
             {
-                ListQuote.Add(BR.ReadString());
-                ListPortraitPath.Add(BR.ReadString());
+                ListQuote.Add(new CharacterQuote(BR));
             }
         }
 
         internal void Write(BinaryWriter BW)
         {
-            BW.Write((byte)ListQuote.Count);
-            for (int I = 0; I < ListQuote.Count; I++)
+            BW.Write(Convert.ToByte(ListQuote.Count));
+            foreach (CharacterQuote SavedQuote in ListQuote)
             {
-                BW.Write(ListQuote[I]);
-                BW.Write(ListPortraitPath[I]);
+                SavedQuote.Write(BW);
             }
         }
     }
@@ -215,7 +210,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayerAlliances = BR.ReadByte();
         }
 
-        internal int GetGoldReserve()
+        public int GetGoldReserve()
         {
             return Math.Clamp(RemainingMagic - 1, 0, 8) * 25;
         }
@@ -269,6 +264,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D SpriteShop;
         public string Model3DPath;
         public string GltfPath;
+        public readonly float BoardScale;//Size of the model standing on a square, relative to its battle size
+        // The portrait animation, Content relative, that dialogue shows for the character's lines in cinematics; empty for none.
+        public string PortraitAnimationPath;
         public AnimatedModelTransparent Unit3DModel;
         public Animated3DModel GLTFModel;
 #if !WINDOWS_UAP
@@ -308,6 +306,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.SpriteShop = Clone.SpriteShop;
             this.Model3DPath = Clone.Model3DPath;
             this.GltfPath = Clone.GltfPath;
+            this.BoardScale = Clone.BoardScale;
+            this.PortraitAnimationPath = Clone.PortraitAnimationPath;
             this.Unit3DModel = Clone.Unit3DModel;
             this.GLTFModel = Clone.GLTFModel;
 #if !WINDOWS_UAP
@@ -336,6 +336,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public PlayerCharacter(string CharacterPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+            : this(CharacterPath, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget, true)
+        {
+        }
+
+        internal PlayerCharacter(string CharacterPath, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget, bool LoadModel)
         {
             this.CharacterPath = CharacterPath;
             FileStream FS = new FileStream(ContentPaths.GetReadPath("Content/Sorcerer Street/Characters/" + CharacterPath + ".pec"), FileMode.Open, FileAccess.Read);
@@ -426,6 +432,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
         #endregion
+            BoardScale = BR.ReadSingle();
+            PortraitAnimationPath = BR.ReadString();
             FS.Close();
             BR.Close();
             if (Content != null)
@@ -462,54 +470,65 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     SpriteShop = Content.Load<Texture2D>("Deathmatch/Units/Default");
                 }
 
-                if (!string.IsNullOrEmpty(Model3DPath))
+                if (LoadModel)
                 {
-                    string[] ArrayModelFolder = Model3DPath.Split(new string[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                    string ModelFolder = Model3DPath.Substring(0, Model3DPath.Length - ArrayModelFolder[ArrayModelFolder.Length - 1].Length);
-                    string FolderName = new DirectoryInfo(Path.GetDirectoryName("Sorcerer Street/Models/Characters/" + Model3DPath)).Name;
-                    string ModelDirectory = Path.Combine("Content/Sorcerer Street/Models/Characters/", ModelFolder);
-                    string GlbPath = ContentPaths.GetReadPath(Path.Combine(ModelDirectory, FolderName) + ".glb");
-                    if (File.Exists(GlbPath))
-                    {
-                        GltfPath = GlbPath;
-                    }
-                    else
-                    {
-                        Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Characters/" + Model3DPath);
-                        Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Walking", "Walking", Content);
-                        Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Idle", "Idle", Content);
-                        Unit3DModel.DisableLights();
-#if !WINDOWS_UAP
-                        string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
-                        if (RuntimeFbx != null)
-                        {
-                            FbxModel = new FbxModel(GameScreen.GraphicsDevice, Content, RuntimeFbx);
-                            FbxModel.Light = new ModelLight
-                            {
-                                Ambient = new Microsoft.Xna.Framework.Vector3(.45f, .47f, .5f),
-                                Direction = new Microsoft.Xna.Framework.Vector4(.3f, .9f, .3f, 0),
-                                Color = new Microsoft.Xna.Framework.Vector3(1.05f, 1.02f, .94f),
-                                FillDirection = new Microsoft.Xna.Framework.Vector3(-.7f, .15f, -.55f),
-                                FillColor = new Microsoft.Xna.Framework.Vector3(.38f, .4f, .45f),
-                                Emissive = new Microsoft.Xna.Framework.Vector3(.06f),
-                            };
-                        }
-#endif
-                    }
+                    LoadCharacterModel(Content);
                 }
             }
         }
 
-        public void EnsureGltf(ContentManager Content)
+        internal void LoadCharacterModel(ContentManager Content)
         {
-            if (GLTFModel != null || string.IsNullOrEmpty(GltfPath) || GameScreen.GraphicsDevice == null)
+            if (GLTFModel != null || Unit3DModel != null || string.IsNullOrEmpty(Model3DPath))
             {
                 return;
             }
 
-            GLTFModel = new Animated3DModel(GameScreen.GraphicsDevice, Content, GltfPath, null, SagaSceneLighting.Default) { Lighting = SagaSceneLighting.CharacterSelection };
-            GLTFModel.IsLooping = true;
-            GLTFModel.PlayAnimation(0);
+            string[] ArrayModelFolder = Model3DPath.Split(new string[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+            string ModelFolder = Model3DPath.Substring(0, Model3DPath.Length - ArrayModelFolder[ArrayModelFolder.Length - 1].Length);
+            string FolderName = new DirectoryInfo(Path.GetDirectoryName("Sorcerer Street/Models/Characters/" + Model3DPath)).Name;
+            string ModelDirectory = Path.Combine("Content/Sorcerer Street/Models/Characters/", ModelFolder);
+            string GlbPath = ContentPaths.GetReadPath(Path.Combine(ModelDirectory, FolderName) + ".glb");
+            if (File.Exists(GlbPath))
+            {
+                GltfPath = GlbPath;
+                GLTFModel = new Animated3DModel(SpriteMap.GraphicsDevice, Content, GlbPath, null, SorcererStreetModelLighting.Default);
+                GLTFModel.Lighting = SorcererStreetModelLighting.CharacterSelection;
+                SpriteMap.Disposing += UnloadCharacterModel;
+                GLTFModel.IsLooping = true;
+                if (GLTFModel.AnimationNames.Count > 0)
+                {
+                    GLTFModel.PlayAnimation(0);
+                }
+            }
+            else
+            {
+                Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Characters/" + Model3DPath);
+                Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Walking", "Walking", Content);
+                Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Idle", "Idle", Content);
+                Unit3DModel.DisableLights();
+#if !WINDOWS_UAP
+                string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
+                if (RuntimeFbx != null)
+                {
+                    FbxModel = new FbxModel(GameScreen.GraphicsDevice, Content, RuntimeFbx);
+                    FbxModel.Light = new ModelLight
+                    {
+                        Ambient = new Microsoft.Xna.Framework.Vector3(.45f, .47f, .5f),
+                        Direction = new Microsoft.Xna.Framework.Vector4(.3f, .9f, .3f, 0),
+                        Color = new Microsoft.Xna.Framework.Vector3(1.05f, 1.02f, .94f),
+                        FillDirection = new Microsoft.Xna.Framework.Vector3(-.7f, .15f, -.55f),
+                        FillColor = new Microsoft.Xna.Framework.Vector3(.38f, .4f, .45f),
+                        Emissive = new Microsoft.Xna.Framework.Vector3(.06f),
+                    };
+                }
+#endif
+            }
+        }
+
+        private void UnloadCharacterModel(object Sender, EventArgs e)
+        {
+            GLTFModel.Dispose();
         }
 
         public QuoteSet Introduction => ArrayBaseQuoteSet[0];
@@ -541,6 +560,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public QuoteSet AchieveObjectiveAlliance => ArrayBaseQuoteSet[26];
         public QuoteSet WonMatch => ArrayBaseQuoteSet[27];
         public QuoteSet WonAllianceMatch => ArrayBaseQuoteSet[28];
+        public QuoteSet MediumMoneyGains => ArrayBaseQuoteSet[29];
 
 #if !WINDOWS_UAP
         private static string FindRuntimeFbx(string ModelDirectory)

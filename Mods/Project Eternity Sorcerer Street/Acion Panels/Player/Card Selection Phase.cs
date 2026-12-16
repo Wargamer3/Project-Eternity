@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class ActionPanelCardSelectionPhase : BattleMapActionPanel
     {
+        protected enum AnimationPhases { IntroAnimation, CardSelection }
+
         public const float HandCardScale = 0.545f;
 
         protected readonly SorcererStreetMap Map;
@@ -32,7 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected readonly List<Card> ListRejectedCard;
         protected override PlayerInput ActiveInputManager => throw new NotImplementedException();
 
-        protected enum AnimationPhases { IntroAnimation, CardSelection }
 
         public ActionPanelCardSelectionPhase(string Name, SorcererStreetMap Map, string CardType, string EndCardText = "")
             : base(Name, Map.ListActionMenuChoice, false)
@@ -328,7 +329,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (CardType == CreatureCard.CreatureCardType)
             {
                 CreatureCard HandCreature = ActivePlayer.GetCreatureInHand(ActivePlayer.ListCardInHand.IndexOf(HandCard));
-                return Map.CanSummonCreature(ActivePlayer, HandCreature, Map.GetTerrain(ActivePlayer.GamePiece.Position), out InsufficientGold);
+                return ActionPanelCreatureSummon.CanSummonCreature(Map, ActivePlayer, HandCreature, Map.GetTerrain(ActivePlayer.GamePiece.Position), out InsufficientGold);
             }
             return ActivePlayer.CanUseCard(HandCard, Map, null, out InsufficientGold);
         }
@@ -348,9 +349,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void AbandonCard(SorcererStreetMap Map, Card CastingCard)
         {
-            if (Map.PendingTerritoryAbility != null && Map.PendingTerritoryAbility.Source == CastingCard)
+            if (Map.PendingTerritoryAbility != null && Map.PendingTerritoryAbility.AbilityCreature == CastingCard)
             {
-                Map.CancelTerritoryAbility();
+                ActionPanelUseTerritoryAbility.CancelTerritoryAbility(Map);
                 return;
             }
             foreach (ActionPanel Panel in Map.ListActionMenuChoice.GetActionPanels())
@@ -549,7 +550,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        private static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTimer, float ExtraAnimationScale)
+        public static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTimer, float ExtraAnimationScale)
         {
             float Y = GetHandCardCenter(0).Y;
 

@@ -27,7 +27,15 @@
 
   <ItemGroup>
     <Compile Include="DeckSelector.cs" />
-    <Compile Include="Cutscene Scripts\Script Spawn Player.cs" />
+    <Compile Include="Cutscene Scripts\Play Cinematic.cs" />
+    <Compile Include="Map Triggers\Add Player.cs" />
+    <Compile Include="Map Triggers\Map Dialogue Page.cs" />
+    <Compile Include="Map Triggers\Show Dialogue.cs" />
+    <Compile Include="Map Triggers\Play Closing Cinematic.cs" />
+    <Compile Include="Map Triggers\Play Opening Cinematic.cs" />
+    <Compile Include="Map Triggers\Board Rotation Angles.cs" />
+    <Compile Include="Map Triggers\Rotate Platform.cs" />
+    <Compile Include="Map Triggers\Rotate Model.cs" />
     <Compile Include="Deck Editor.cs" />
     <Compile Include="Deck Editor.Designer.cs" DependentUpon="Deck Editor.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

@@ -3,38 +3,44 @@ using static ProjectEternity.GameScreens.SorcererStreetScreen.SorcererStreetBatt
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     /// <summary>Walks one battle's attacks: the first attacker, a second swing when Attack Twice applies, then the other creature's counterattack.</summary>
-    internal sealed class BattleAttackSequence
+    public sealed class BattleAttackSequence
     {
+        private readonly SorcererStreetBattleContext Battle;
         private BattleCreatureInfo Attacker;
         private BattleCreatureInfo Defender;
         private int AttacksMade;
         private bool Counterattack;
 
-        internal readonly BattleCreatureInfo FirstAttacker;
-        internal readonly BattleCreatureInfo SecondAttacker;
+        public readonly BattleCreatureInfo FirstAttacker;
+        public readonly BattleCreatureInfo SecondAttacker;
 
-        internal BattleAttackSequence(SorcererStreetBattleContext Battle)
+        public BattleAttackSequence(SorcererStreetBattleContext Battle)
         {
-            FirstAttacker = Battle.GetCreatureInInitialAttackOrder(0);
-            SecondAttacker = Battle.GetCreatureInInitialAttackOrder(1);
+            this.Battle = Battle;
+            FirstAttacker = Battle.GetCreatureInAttackOrder(0);
+            SecondAttacker = Battle.GetCreatureInAttackOrder(1);
             Attacker = FirstAttacker;
             Defender = SecondAttacker;
         }
 
-        internal bool TryGetNextAttack(out BattleCreatureInfo AttackingCreature, out BattleCreatureInfo DefendingCreature)
+        public static bool CanAttack(BattleCreatureInfo Attacker, BattleCreatureInfo Defender)
         {
-            AttackingCreature = null;
-            DefendingCreature = null;
-            if (!BattleAttackRules.CanAttack(Attacker, Defender))
+            return Attacker.FinalHP > 0 && Defender.FinalHP > 0 && !Attacker.DisplacedFromBattle && !Defender.DisplacedFromBattle;
+        }
+
+        /// <summary>The next attack of the battle, or null when no creature attacks any more.</summary>
+        public SimulatedBattleAttack GetNextAttack()
+        {
+            if (!CanAttack(Attacker, Defender))
             {
-                return false;
+                return null;
             }
 
             if (AttacksMade > 0 && (AttacksMade == 2 || !Attacker.Creature.GetCurrentAbilities(EffectActivationPhases.Battle).AttackTwice))
             {
                 if (Counterattack)
                 {
-                    return false;
+                    return null;
                 }
 
                 Attacker = SecondAttacker;
@@ -44,9 +50,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             AttacksMade++;
-            AttackingCreature = Attacker;
-            DefendingCreature = Defender;
-            return true;
+            Battle.AttackerStrikeNumber = AttacksMade;
+            return new SimulatedBattleAttack(Battle, Attacker, Defender);
         }
     }
 }

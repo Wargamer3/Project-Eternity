@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public abstract class ActionPanelSpellDiscards : ActionPanelSpellChoice
+    public abstract class ActionPanelSpellDiscards : ActionPanelSpellCardChoice
     {
         private readonly Card[] ArrayDiscardChoice;
         private readonly List<Card> ListDiscardedCard;
@@ -11,8 +11,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly int DiscardCost;
         private readonly Player SpellUser;
         private readonly Card CastingCard;
+        private readonly SpellSource Source;
 
-        protected ActionPanelSpellDiscards(SorcererStreetMap Map, Player SpellUser, Card CastingCard, int DiscardCost, Card[] ArrayDiscardChoice, List<Card> ListDiscardedCard, Card ExcludedCard)
+        protected ActionPanelSpellDiscards(SorcererStreetMap Map, Player SpellUser, Card CastingCard, SpellSource Source, int DiscardCost, Card[] ArrayDiscardChoice, List<Card> ListDiscardedCard, Card ExcludedCard)
             : base(Map, SpellUser, "Choose discard " + (ListDiscardedCard.Count + 1) + " of " + DiscardCost, ArrayDiscardChoice.Length)
         {
             this.ArrayDiscardChoice = ArrayDiscardChoice;
@@ -21,6 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.DiscardCost = DiscardCost;
             this.SpellUser = SpellUser;
             this.CastingCard = CastingCard;
+            this.Source = Source;
         }
 
         protected override void Choose(int ChoiceIndex)
@@ -35,7 +37,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card[] ArrayNextDiscardChoice = GetDiscardChoices(SpellUser, CastingCard, ListDiscardedCard, ExcludedCard);
             if (ArrayNextDiscardChoice.Length < DiscardCost - ListDiscardedCard.Count)
             {
-                ActionPanelSpellChoiceMessage.ShowCastFailure(Map, SpellUser, CastingCard, null, "Not enough cards to pay the discard cost.");
+                ActionPanelSpellChoiceMessage.ShowCastFailure(Map, SpellUser, CastingCard, Source, "Not enough cards to pay the discard cost.");
                 return;
             }
 
@@ -73,10 +75,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListDiscardChoice.ToArray();
         }
 
-        protected override string GetChoiceLabel(int ChoiceIndex)
+        protected override Card GetChoiceCard(int ChoiceIndex)
         {
-            Card ChoiceCard = ArrayDiscardChoice[ChoiceIndex];
-            return ChoiceCard.Name + " [" + ChoiceCard.CardType + "]";
+            return ArrayDiscardChoice[ChoiceIndex];
         }
     }
 }

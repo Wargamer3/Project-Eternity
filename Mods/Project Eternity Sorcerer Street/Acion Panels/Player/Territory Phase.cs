@@ -92,25 +92,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BestUpgradePrice = 0;
             long BestUpgradeGain = 0;
 
-            foreach (TerrainSorcererStreet Territory in ListAccessibleTerritory)
+            foreach (TerrainSorcererStreet UpgradeTerritory in ListAccessibleTerritory)
             {
-                if (!ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, Territory))
+                if (!ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, UpgradeTerritory))
                 {
                     continue;
                 }
 
-                for (int L = Territory.LandLevel + 1; L <= 5; L++)
+                for (int L = UpgradeTerritory.LandLevel + 1; L <= 5; L++)
                 {
-                    int UpgradePrice = ActionPanelTerrainLevelUpCommands.GetFinalUpgradePrice(Territory, L);
+                    int UpgradePrice = ActionPanelTerrainLevelUpCommands.GetFinalUpgradePrice(UpgradeTerritory, L);
                     if (!PlayerAIParameter.IsWillingToPurchase(ActivePlayer.Gold, UpgradePrice))
                     {
                         continue;
                     }
 
-                    long UpgradeGain = GetUpgradeGain(Map, Territory, L, UpgradePrice);
+                    long UpgradeGain = GetUpgradeGain(Map, UpgradeTerritory, L, UpgradePrice);
                     if (UpgradeGain > BestUpgradeGain || (UpgradeGain > 0 && UpgradeGain == BestUpgradeGain && UpgradePrice < BestUpgradePrice))
                     {
-                        BestTerritory = Territory;
+                        BestTerritory = UpgradeTerritory;
                         BestUpgradeLevel = L;
                         BestUpgradePrice = UpgradePrice;
                         BestUpgradeGain = UpgradeGain;
@@ -121,14 +121,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet TerrainToChange = null;
             string BestElement = "";
             long BestChangeGain = BestUpgradeGain;
-            foreach (TerrainSorcererStreet Territory in ListAccessibleTerritory)
+            foreach (TerrainSorcererStreet ElementChangeTerritory in ListAccessibleTerritory)
             {
-                string Element = ActionPanelTerrainChange.GetBestElementForAI(Map, ActivePlayer, Territory, out long Gain);
+                string Element = ActionPanelTerrainChange.GetBestElementForAI(Map, ActivePlayer, ElementChangeTerritory, out long Gain);
                 if (Gain > BestChangeGain)
                 {
                     BestChangeGain = Gain;
                     BestElement = Element;
-                    TerrainToChange = Territory;
+                    TerrainToChange = ElementChangeTerritory;
                 }
             }
 
@@ -161,16 +161,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet MoveSource = null;
             TerrainSorcererStreet MoveDestination = null;
             double BestMoveValue = 0;
-            foreach (TerrainSorcererStreet Territory in ListAccessibleTerritory)
+            foreach (TerrainSorcererStreet SourceTerritory in ListAccessibleTerritory)
             {
-                foreach (TerrainSorcererStreet Destination in Map.GetTerritoryCreatureDestinations(ActivePlayer, Territory))
+                foreach (TerrainSorcererStreet DestinationTerritory in ActionPanelCreatureMovement.GetTerritoryCreatureDestinations(Map, ActivePlayer, SourceTerritory))
                 {
-                    double MoveValue = ActionPanelCreatureMovement.GetMoveValue(Map, ActivePlayerIndex, Territory, Destination);
+                    double MoveValue = ActionPanelCreatureMovement.GetMoveValue(Map, ActivePlayerIndex, SourceTerritory, DestinationTerritory);
                     if (MoveValue > BestMoveValue)
                     {
                         BestMoveValue = MoveValue;
-                        MoveSource = Territory;
-                        MoveDestination = Destination;
+                        MoveSource = SourceTerritory;
+                        MoveDestination = DestinationTerritory;
                     }
                 }
             }
@@ -197,14 +197,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet BestAbilityTarget = null;
             long BestAbilityValue = 0;
             AISpellForecast Forecast = new AISpellForecast(Map, ActivePlayer, ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter.GetGoldReserve());
-            foreach (TerrainSorcererStreet Territory in ListAccessibleTerritory)
+            foreach (TerrainSorcererStreet AbilitySourceTerritory in ListAccessibleTerritory)
             {
-                TerrainSorcererStreet Target = Forecast.GetTerritoryAbilityTarget(Territory, out long AbilityValue);
+                TerrainSorcererStreet AbilityTargetTerritory = Forecast.GetTerritoryAbilityTargetForAI(AbilitySourceTerritory, out long AbilityValue);
                 if (AbilityValue > BestAbilityValue)
                 {
                     BestAbilityValue = AbilityValue;
-                    BestAbilitySource = Territory;
-                    BestAbilityTarget = Target;
+                    BestAbilitySource = AbilitySourceTerritory;
+                    BestAbilityTarget = AbilityTargetTerritory;
                 }
             }
 
@@ -228,21 +228,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet ExchangeTerritory = null;
             CreatureCard BestReplacement = null;
             double BestExchangeValue = 0;
-            foreach (TerrainSorcererStreet Territory in ListAccessibleTerritory)
+            foreach (TerrainSorcererStreet ExchangeSourceTerritory in ListAccessibleTerritory)
             {
-                foreach (CreatureCard Replacement in ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, Territory))
+                foreach (CreatureCard ReplacementCreature in ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ExchangeSourceTerritory))
                 {
-                    int Price = ActivePlayer.GetFinalCardCost(Replacement, Map);
+                    int Price = ActivePlayer.GetFinalCardCost(ReplacementCreature, Map);
                     if (!PlayerAIParameter.IsWillingToPurchase(ActivePlayer.Gold, Price))
                     {
                         continue;
                     }
 
-                    double ExchangeValue = ActionPanelCreatureExchange.GetExchangeValue(Map, ActivePlayer, Territory, Replacement);
+                    double ExchangeValue = ActionPanelCreatureExchange.GetExchangeValue(Map, ActivePlayer, ExchangeSourceTerritory, ReplacementCreature);
                     if (ExchangeValue > BestExchangeValue)
                     {
-                        ExchangeTerritory = Territory;
-                        BestReplacement = Replacement;
+                        ExchangeTerritory = ExchangeSourceTerritory;
+                        BestReplacement = ReplacementCreature;
                         BestExchangeValue = ExchangeValue;
                     }
                 }
@@ -256,7 +256,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        internal static long GetUpgradeGain(SorcererStreetMap Map, TerrainSorcererStreet Territory, int UpgradeLevel, int UpgradePrice)
+        public static long GetUpgradeGain(SorcererStreetMap Map, TerrainSorcererStreet Territory, int UpgradeLevel, int UpgradePrice)
         {
             int ChainLevel = Map.GetTerrainChainLevel(Territory);
             int CurrentLandValue = Territory.CalculateValue(ChainLevel);

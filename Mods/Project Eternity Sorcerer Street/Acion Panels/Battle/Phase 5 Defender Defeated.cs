@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -24,7 +25,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             Map.GlobalSorcererStreetBattleContext.SetCreatures(Map.GlobalSorcererStreetBattleContext.InvaderCreature, Map.GlobalSorcererStreetBattleContext.DefenderCreature);
+            bool IsBoardInvasion = Map.ActiveSpellInvasion == null;
             ReplaceDeadCreature(Map);
+            if (IsBoardInvasion)
+            {
+                ActionPanelBattleResultPhase.ShowBoardResultQuote(Map);
+            }
         }
 
         public static void ReplaceDeadCreature(SorcererStreetMap Map)
@@ -35,7 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            TerrainSorcererStreet ActiveTerrain = Map.GlobalSorcererStreetBattleContext.ActiveTerrain;
+            TerrainSorcererStreet ActiveTerrain = Map.GlobalSorcererStreetBattleContext.BattleTerritory;
             if (ActiveTerrain.DefendingCreature != null)
             {
                 if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.DisplacedFromBattle)
@@ -44,80 +50,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else
                 {
-                    KillCreature(Map, ActiveTerrain);
+                    Map.KillCreature(ActiveTerrain);
                 }
             }
 
-            if (Map.GlobalSorcererStreetBattleContext.SelfCreature.FinalHP <= 0 || Map.GlobalSorcererStreetBattleContext.SelfCreature.DisplacedFromBattle)
+            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.FinalHP <= 0 || Map.GlobalSorcererStreetBattleContext.InvaderCreature.DisplacedFromBattle)
             {
-                Map.ResolveBattleDisplacements();
+                BattleCreatureRelocation.RelocateDisplacedCreatures(Map);
                 Map.UpdateTotalMagic();
                 return;
             }
 
-            Map.GlobalSorcererStreetBattleContext.SelfCreature.Owner.ListSummonedCreature.Add(ActiveTerrain);
+            Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.ListSummonedCreature.Add(ActiveTerrain);
             Map.ListSummonedCreature.Add(ActiveTerrain);
-            ActiveTerrain.DefendingCreature = Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature;
-            ActiveTerrain.PlayerOwner = Map.GlobalSorcererStreetBattleContext.SelfCreature.Owner;
-            Map.GlobalSorcererStreetBattleContext.SelfCreature.OwnerTeam.IncreaseChainLevels(ActiveTerrain.TerrainTypeIndex);
-            Map.OnCreatureSummon(Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature, ActiveTerrain);
+            ActiveTerrain.DefendingCreature = Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature;
+            ActiveTerrain.PlayerOwner = Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner;
+            Map.GlobalSorcererStreetBattleContext.InvaderCreature.OwnerTeam.IncreaseChainLevels(ActiveTerrain.TerrainTypeIndex);
+            Map.OnCreatureSummon(Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature, ActiveTerrain);
             Map.RefreshLandBorders();
-            Map.ResolveBattleDisplacements();
+            CreaturePlacementAnimation.Start(Map, ActiveTerrain, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature);
+            ActionPanelTerrainChange.ChangeMorphLandElement(Map, ActiveTerrain, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature);
+            BattleCreatureRelocation.RelocateDisplacedCreatures(Map);
             Map.UpdateTotalMagic();
-        }
-
-        public static void DestroyDeadCreatures(SorcererStreetMap Map)
-        {
-            if (Map == null)
-            {
-                return;
-            }
-
-            if (
-                Map.GlobalSorcererStreetBattleContext.SelfCreature.FinalHP <= 0 && Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature !=
-                Map.GlobalSorcererStreetBattleContext.DeferredDeathCreature)
-            {
-                TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.GamePiece.Position);
-                if (ActiveTerrain != null && ActiveTerrain.DefendingCreature == Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature)
-                {
-                    KillCreature(Map, ActiveTerrain);
-                }
-            }
-
-            if (
-                Map.GlobalSorcererStreetBattleContext.OpponentCreature.FinalHP <= 0 && Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature !=
-                Map.GlobalSorcererStreetBattleContext.DeferredDeathCreature)
-            {
-                TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.GamePiece.Position);
-                if (ActiveTerrain != null && ActiveTerrain.DefendingCreature == Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature)
-                {
-                    KillCreature(Map, ActiveTerrain);
-                }
-            }
-
-            Map.UpdateTotalMagic();
-        }
-
-        public static void KillCreature(SorcererStreetMap Map, TerrainSorcererStreet ActiveTerrain, SpellActivationContext SpellContext = null)
-        {
-            CreatureCard KilledCreature = ActiveTerrain.DefendingCreature;
-            EnchantHelper.ActivateCreatureDestroyedOutsideBattle(Map, ActiveTerrain, SpellContext);
-            if (ActiveTerrain.DefendingCreature != KilledCreature)
-            {
-                return;
-            }
-
-            Map.ListSummonedCreature.Remove(ActiveTerrain);
-            ActiveTerrain.PlayerOwner.ListSummonedCreature.Remove(ActiveTerrain);
-            Map.DicTeam[ActiveTerrain.PlayerOwner.TeamIndex].DecreaseChainLevels(ActiveTerrain.TerrainTypeIndex);
-            Map.OnCreatureDeath(ActiveTerrain.DefendingCreature);
-            ActiveTerrain.DefendingCreature = null;
-            ActiveTerrain.PlayerOwner = null;
-            Map.RefreshLandBorders();
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (CreaturePlacementAnimation.IsPlaying(Map, Map.GlobalSorcererStreetBattleContext.BattleTerritory))
+            {
+                return;
+            }
+
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;

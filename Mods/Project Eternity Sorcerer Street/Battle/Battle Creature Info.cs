@@ -10,26 +10,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public CreatureCard Creature;
         public SimpleAnimation Animation;
+        // Attack or ability animation drawn over the creature's card.
+        public SimpleAnimation EffectAnimation;
         public int PlayerIndex;
         public Player Owner;
         public Team OwnerTeam;
         public Card Item;
+        // Set when an ability transformed this creature for the battle only. OriginalCreature is the card it gets back once the battle is over.
+        public bool TemporarilyTransformed;
+        public CreatureCard OriginalCreature;
+        // Set when the card leaves the battle screen or its death animation starts. Stays set until the next battle.
         public bool HideBattleCard;
+        public string PendingCardDeathAnimationPath;
         public bool DisplacedFromBattle;
         public bool DisplacementResolved;
         public BattleExitDestinations ExitDestination;
-        internal bool PendingReturnToHand;
-        internal bool EarlyBattleEffectsApplied;
-        internal bool CreatureDefeatRewardsApplied;
-        internal bool ItemDefeatRewardsApplied;
-        internal bool AfterBattleRewardsApplied;
-        internal bool Regenerated;
-        internal bool RegenerationEligible;
-        internal bool DefeatReturnAttempted;
-        internal bool DefeatReturnSucceeded;
-        internal bool DefeatTransformResolved;
-        internal bool ItemDefeatTransformResolved;
-        internal PendingRegenerationDeath RegenerationDeath;
+        public bool PendingReturnToHand;
+        public bool Regenerated;
+        public bool RegenerationEligible;
+        public bool DefeatReturnAttempted;
+        public bool DefeatReturnSucceeded;
+        public bool DefeatTransformResolved;
+        public bool ItemDefeatTransformResolved;
         private List<BaseSkillActivation> ListCompletedBattleResultActivations;
         public bool DamageReceivedIgnoreLandBonus;
         public int DamageReceived;
@@ -40,7 +42,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool DamageWasCritical;
         public bool DamageWasPenetrating;
         public int ConfusionDamage;
-        public bool AttackCancelledByConfusion;
         public int LandHP;
         public int BonusHP;
         public int BonusST;
@@ -60,9 +61,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Reset()
         {
-            Animation?.ActiveAnimation?.Unload();
+            if (Animation != null && Animation.ActiveAnimation != null)
+            {
+                Animation.ActiveAnimation.Unload();
+            }
+            if (EffectAnimation != null)
+            {
+                EffectAnimation.ActiveAnimation.Unload();
+            }
             Creature = null;
             Animation = null;
+            EffectAnimation = null;
             PlayerIndex = -1;
             Owner = null;
             OwnerTeam = null;
@@ -81,33 +90,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DamageWasCritical = false;
             DamageWasPenetrating = false;
             ConfusionDamage = 0;
-            AttackCancelledByConfusion = false;
             LandHP = 0;
             BonusHP = 0;
             BonusST = 0;
         }
 
-        internal void ResetBattleResults()
+        public void ResetBattleResults()
         {
+            PendingCardDeathAnimationPath = null;
             PendingReturnToHand = false;
-            EarlyBattleEffectsApplied = false;
-            CreatureDefeatRewardsApplied = false;
-            ItemDefeatRewardsApplied = false;
-            AfterBattleRewardsApplied = false;
+            TemporarilyTransformed = false;
+            OriginalCreature = null;
             Regenerated = false;
             RegenerationEligible = false;
             DefeatReturnAttempted = false;
             DefeatReturnSucceeded = false;
             DefeatTransformResolved = false;
             ItemDefeatTransformResolved = false;
-            RegenerationDeath = null;
             if (ListCompletedBattleResultActivations != null)
             {
                 ListCompletedBattleResultActivations.Clear();
             }
         }
 
-        internal bool StartBattleResultActivation(BaseSkillActivation Activation)
+        public bool StartBattleResultActivation(BaseSkillActivation Activation)
         {
             if (ListCompletedBattleResultActivations == null)
             {
@@ -174,34 +180,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public List<string> GetAttackAnimationPaths()
         {
-            List<string> ListAttackAnimationPath = new List<string>();
-            if (Item == null)
-            {
-                ListAttackAnimationPath.Add(Creature.AttackAnimationPath);
-            }
-            else if (Item is CreatureCard)
-            {
-                ListAttackAnimationPath.Add(((CreatureCard)Item).AttackAnimationPath);
-            }
-            else
-            {
-                string ItemAnimationPath = ((ItemCard)Item).ItemActivationAnimationPath;
-                ListAttackAnimationPath.Add(string.IsNullOrEmpty(ItemAnimationPath) ? Creature.AttackAnimationPath : ItemAnimationPath);
-            }
-
-            return ListAttackAnimationPath;
+            return new List<string> { GetAttackAnimationPath(false, out _) };
         }
-    }
 
-    internal sealed class PendingRegenerationDeath
-    {
-        public BattleCreatureInfo SelfCreature;
-        public CreatureCard OriginalSelfCreature;
-        public Card Item;
-        public BaseAutomaticSkill Source;
-        public BaseSkillActivation Activation;
-        public string AnimationPath;
-        public bool RequiresLivingSelfCreature;
-        public bool Resolved;
+        public string GetAttackAnimationPath(bool TargetDefends, out string DeathAnimationPath)
+        {
+            CreatureCard AttackingCreature = Creature;
+            if (Item is CreatureCard)
+            {
+                AttackingCreature = (CreatureCard)Item;
+            }
+            else if (Item != null)
+            {
+                ItemCard AttackItem = (ItemCard)Item;
+                if (!string.IsNullOrEmpty(AttackItem.ItemActivationAnimationPath))
+                {
+                    DeathAnimationPath = AttackItem.InvaderDeathAnimationPath;
+                    if (TargetDefends)
+                    {
+                        DeathAnimationPath = AttackItem.DefenderDeathAnimationPath;
+                    }
+                    return AttackItem.ItemActivationAnimationPath;
+                }
+            }
+
+            DeathAnimationPath = AttackingCreature.InvaderDeathAnimationPath;
+            if (TargetDefends)
+            {
+                DeathAnimationPath = AttackingCreature.DefenderDeathAnimationPath;
+            }
+            return AttackingCreature.AttackAnimationPath;
+        }
     }
 }

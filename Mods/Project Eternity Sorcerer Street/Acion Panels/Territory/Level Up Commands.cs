@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -17,6 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private TerrainSorcererStreet ActiveTerrain;
         private double AITimer;
+        private bool WaitingForLevelUpDialogue;
         private readonly int AIUpgradeLevel;
         private int SelectedUpgradeLevel => ActiveTerrain.LandLevel + ActionMenuCursor + 1;
 
@@ -34,7 +36,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.AIUpgradeLevel = AIUpgradeLevel;
         }
 
-        internal static bool CanUpgrade(Player Owner, TerrainSorcererStreet Territory)
+        public static bool CanUpgrade(Player Owner, TerrainSorcererStreet Territory)
         {
             return Territory.PlayerOwner == Owner && Territory.DefendingCreature != null && Territory.TerrainTypeIndex != 0 && Territory.LandLevel < 5
                 && !Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock
@@ -49,6 +51,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForLevelUpDialogue)
+            {
+                WaitingForLevelUpDialogue = false;
+                Map.EndPlayerPhase();
+                return;
+            }
+
             if (!ActivePlayer.IsPlayerControlled)
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
@@ -140,8 +149,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActiveTerrain.LandLevel = UpgradeLevel;
             Map.RefreshLandBorders();
             Map.UpdateTotalMagic();
-            Map.EndPlayerPhase();
+            // A map script's dialogue takes the place of the character's level up quote.
+            WaitingForLevelUpDialogue = UpdateActionDoneEvent();
+            if (!WaitingForLevelUpDialogue && ActionPanelDialogPhase.CanShowQuotes(Map) && ActionPanelDialogPhase.CanSpeak(ActivePlayer) && RandomHelper.Next(100) < 40)
+            {
+                PlayerCharacter Character = ActivePlayer.Inventory.Character.Character;
+                QuoteSet LevelUpQuotes = Character.TerritoryLevelUp;
+                if (UpgradeLevel >= 4)
+                {
+                    LevelUpQuotes = Character.TerritoryLevelUpBig;
+                }
+
+                WaitingForLevelUpDialogue = ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, LevelUpQuotes);
+            }
+
+            if (!WaitingForLevelUpDialogue)
+            {
+                Map.EndPlayerPhase();
+            }
+
             return true;
+        }
+
+        private bool UpdateActionDoneEvent()
+        {
+            List<int> ListActionOutput = new List<int>();
+            ListActionOutput.Add(SorcererStreetMap.ActionLandLevelRaisedOutput);
+            if (Map.HasTeamReachedMagicGoal(ActivePlayer))
+            {
+                ListActionOutput.Add(SorcererStreetMap.ActionMagicGoalOutput);
+            }
+
+            return Map.UpdateMapEventUntilPanelOpens(SorcererStreetMap.EventTypePlayerActionDone, ListActionOutput);
         }
 
         protected override void OnCancelPanel()
@@ -152,15 +191,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            ActiveTerrain = Map.GetTerrain(new Vector3(BR.ReadFloat(), BR.ReadFloat(), BR.ReadFloat()));
+            ActiveTerrain = Map.ReadTerritory(BR);
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(ActivePlayerIndex);
-            BW.AppendInt32(ActiveTerrain.GridPosition.X);
-            BW.AppendInt32(ActiveTerrain.GridPosition.Y);
-            BW.AppendInt32(ActiveTerrain.LayerIndex);
+            Map.WriteTerritory(BW, ActiveTerrain);
         }
 
         protected override ActionPanel Copy()

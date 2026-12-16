@@ -9,11 +9,11 @@ using Roslyn;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    internal sealed class SorcererStreetEffectCatalog
+    public sealed class SorcererStreetEffectCatalog
     {
         private const string EffectDirectory = "Effects/Sorcerer Street";
 
-        internal readonly Type[] ArrayType;
+        public readonly Type[] ArrayType;
 
         public SorcererStreetEffectCatalog()
         {

@@ -169,7 +169,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListAttackTerrain = new List<MovementAlgorithmTile>(AttackChoiceCount);
             for (int A = 0; A < AttackChoiceCount; ++A)
             {
-                ListAttackTerrain.Add(Map.GetTerrain(new Vector3(BR.ReadInt32(), BR.ReadInt32(), BR.ReadInt32())));
+                ListAttackTerrain.Add(Map.ReadTerritory(BR));
             }
 
             bool IsBattlePreviewOpen = BR.ReadBoolean();
@@ -190,9 +190,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             for (int A = 0; A < ListAttackTerrain.Count; ++A)
             {
-                BW.AppendInt32(ListAttackTerrain[A].GridPosition.X);
-                BW.AppendInt32(ListAttackTerrain[A].GridPosition.Y);
-                BW.AppendInt32(ListAttackTerrain[A].LayerIndex);
+                Map.WriteTerritory(BW, ListAttackTerrain[A]);
             }
 
             BW.AppendInt32((int)Map.CursorPosition.X);

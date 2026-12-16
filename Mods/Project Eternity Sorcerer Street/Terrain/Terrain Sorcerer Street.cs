@@ -79,16 +79,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string AirElement = "Air";
         public const string NeutralElement = "Neutral";
         public const string MorphElement = "Morph";
-        public const string MultiElement = "Multi";
+        public const string MultiElement = "Multi-Element";
         public const string EastTower = "East Tower";
         public const string WestTower = "West Tower";
         public const string SouthTower = "South Tower";
         public const string NorthTower = "North Tower";
         public const string Shrine = "Shrine";
+        public const string LightShrine = "Light Shrine";
+        public const string DarkShrine = "Dark Shrine";
         public const string Temple = "Temple";
         public const string FortuneTeller = "Fortune Teller";
         public const string Fountain = "Fountain";
         public const string Warp = "Warp";
+        public const string ForcedWarpCircle = "Forced Warp Circle";
+        public const string Bridge = "Bridge";
+        public const string MapChangeSwitch = "Map Change Switch";
 
         public CreatureCard DefendingCreature;
         public Player PlayerOwner;
@@ -140,6 +145,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(Height);
         }
 
+        public static bool IsCreatureLand(string Type)
+        {
+            return Type == NeutralElement || Type == FireElement || Type == WaterElement || Type == EarthElement || Type == AirElement || Type == MultiElement || Type == MorphElement;
+        }
+
+        /// <summary>A morph land takes the element of the creature placed on it.</summary>
+        public static string GetMorphLandElement(CreatureCard ArrivingCreature)
+        {
+            CreatureCard.ElementalAffinity[] ArrayCreatureAffinity = ArrivingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;
+            if (ArrayCreatureAffinity.Length > 1)
+            {
+                return MultiElement;
+            }
+
+            if (ArrayCreatureAffinity.Length == 1)
+            {
+                return ArrayCreatureAffinity[0].ToString();
+            }
+
+            return NeutralElement;
+        }
+
         public bool CanBeInvadedBy(Player Invader)
         {
             return DefendingCreature != null && PlayerOwner.TeamIndex != Invader.TeamIndex && !Invader.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).InvasionLimit
@@ -152,7 +179,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CurrentValue = CalculateValue(ChainLevel);
         }
 
-        internal int CalculateToll(int ChainLevel, int Level, CreatureCard Defender)
+        public int CalculateToll(int ChainLevel, int Level, CreatureCard Defender)
         {
             return (int)(BaseValue / 5 * Math.Pow(2, Level - 1) * GetChainMultiplier(ChainLevel) * TollMultiplier * Defender.TollMultiplier) + ValueModifier;
         }
@@ -162,7 +189,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CalculateValue(ChainLevel, LandLevel);
         }
 
-        internal int CalculateValue(int ChainLevel, int Level)
+        public int CalculateValue(int ChainLevel, int Level)
         {
             int ChainMultiplier = 10;
             switch (ChainLevel)
@@ -210,18 +237,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return 1;
         }
 
+        public virtual TerrainSorcererStreet GetTransportDestination(SorcererStreetMap Map, int MovementRemaining, out float Direction)
+        {
+            Direction = ProjectEternity.Core.Units.UnitMapComponent.DirectionNone;
+            return null;
+        }
+
         public virtual void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
-            if (TerrainTypeIndex >= Map.TerrainHolder.ListTerrainType.Count)
-            {
-                return;
-            }
-
-            string Type = Map.TerrainHolder.ListTerrainType[TerrainTypeIndex];
-            if (Type == FortuneTeller || Type == Fountain || Type == Warp)
-            {
-                SorcererStreetAudio.PlayLandStop(Map, Map.ListPlayer[ActivePlayerIndex], this, MovementRemaining, false);
-            }
         }
     }
 }

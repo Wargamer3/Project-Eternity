@@ -35,19 +35,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             int EnemiesInReach = 0;
             Player Owner = Territory.PlayerOwner;
-            foreach (Player Enemy in Map.ListPlayer)
+            foreach (Player OpposingPlayer in Map.ListPlayer)
             {
-                if (Enemy.Inventory == null || Enemy.TeamIndex == Owner.TeamIndex)
+                if (OpposingPlayer.Inventory == null || OpposingPlayer.TeamIndex == Owner.TeamIndex)
                 {
                     continue;
                 }
 
-                TerrainSorcererStreet Position = Map.GetTerrain(Enemy.GamePiece.Position);
-                if (Position != null && SpellBoardValue.GetDistance(Position, Territory) <= 7 && SpellBoardValue.GetHandCost(Enemy, null, CreatureCard.CreatureCardType) > 0)
+                TerrainSorcererStreet Position = Map.GetTerrain(OpposingPlayer.GamePiece.Position);
+                if (Position != null && SpellBoardValue.GetDistance(Position, Territory) <= 7 && SpellBoardValue.GetHandCost(OpposingPlayer, null, CreatureCard.CreatureCardType) > 0)
                 {
                     EnemiesInReach++;
                 }
-                foreach (TerrainSorcererStreet EnemyLand in Enemy.ListSummonedCreature)
+                foreach (TerrainSorcererStreet EnemyLand in OpposingPlayer.ListSummonedCreature)
                 {
                     if (SpellBoardValue.GetDistance(EnemyLand,
                         Territory) == 1 && !EnemyLand.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
@@ -67,23 +67,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public long GetTollValue(SorcererStreetMap Map)
         {
             long Toll = 0;
-            foreach (Player Enemy in Map.ListPlayer)
+            foreach (Player OpposingPlayer in Map.ListPlayer)
             {
-                if (Enemy.Inventory == null || Enemy.TeamIndex == Territory.PlayerOwner.TeamIndex)
+                if (OpposingPlayer.Inventory == null || OpposingPlayer.TeamIndex == Territory.PlayerOwner.TeamIndex)
                 {
                     continue;
                 }
 
-                TerrainSorcererStreet Position = Map.GetTerrain(Enemy.GamePiece.Position);
+                TerrainSorcererStreet Position = Map.GetTerrain(OpposingPlayer.GamePiece.Position);
                 if (Position == null)
                 {
                     continue;
                 }
-                Player.PlayerAbilities Abilities = Enemy.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+                Player.PlayerAbilities Abilities = OpposingPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
                 ActionPanelRollDicePhase.GetDiceRange(Map, Abilities, out int Minimum, out int Maximum);
                 if (SpellBoardValue.GetDistance(Position, Territory) <= Maximum)
                 {
-                    Toll += ActionPanelPayTollPhase.GetToll(Enemy, Territory) / Math.Max(1, Maximum - Minimum + 1);
+                    Toll += ActionPanelPayTollPhase.GetToll(OpposingPlayer, Territory) / Math.Max(1, Maximum - Minimum + 1);
                 }
             }
 
@@ -104,25 +104,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             CreatureCard Defender = Territory.DefendingCreature;
             string Element = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
-            int PreviousLandHP = BattlePreparationSequence.GetLandBonus(Defender.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), Element, Territory.LandLevel);
-            int NewLandHP = BattlePreparationSequence.GetLandBonus(Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None), Element, Territory.LandLevel);
+            int PreviousLandHP = BattleTerrainBonuses.GetLandBonus(Defender.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), Element, Territory.LandLevel);
+            int NewLandHP = BattleTerrainBonuses.GetLandBonus(Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None), Element, Territory.LandLevel);
             long LandValue = Territory.CalculateValue(Map.GetTerrainChainLevel(Territory));
             return (NewLandHP - PreviousLandHP + Replacement.CurrentHP - Defender.CurrentHP + Replacement.CurrentST - Defender.CurrentST) * LandValue / 100;
         }
 
         // Score the spell's changes from the caster's perspective.
         // Value defeat and return to hand separately from changes to a creature that stays on the territory.
-        internal long GetValue(SorcererStreetMap Map, Player SpellUser)
+        public long GetValue(SorcererStreetMap Map, Player SpellUser)
         {
             bool FriendlyTerritory = SpellUser.TeamIndex == Territory.PlayerOwner.TeamIndex;
-            long Value = (HP - Convert.ToInt64(Creature.CurrentHP)) * 2;
+            long CreatureHPChangeGoldEstimate = (HP - Convert.ToInt64(Creature.CurrentHP)) * 2;
             if (HP == 0)
             {
-                Value -= Math.Max(Territory.BaseValue, Territory.CurrentValue);
+                CreatureHPChangeGoldEstimate -= Math.Max(Territory.BaseValue, Territory.CurrentValue);
             }
             if (!FriendlyTerritory)
             {
-                Value = -Value;
+                CreatureHPChangeGoldEstimate = -CreatureHPChangeGoldEstimate;
             }
             if (ReturnsToHand)
             {
@@ -138,7 +138,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (HP == 0)
             {
-                return Value;
+                return CreatureHPChangeGoldEstimate;
             }
 
             long TerritoryValueChange = 0;
@@ -163,9 +163,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long CreatureValueChange = 2L * (ST - Creature.CurrentST) + MaxHP - Creature.MaxHP + EnchantmentGoldEstimate;
             if (FriendlyTerritory)
             {
-                return Value + TerritoryValueChange + CreatureValueChange + SpellUserGoldEstimate;
+                return CreatureHPChangeGoldEstimate + TerritoryValueChange + CreatureValueChange + SpellUserGoldEstimate;
             }
-            return Value - TerritoryValueChange - CreatureValueChange + SpellUserGoldEstimate;
+            return CreatureHPChangeGoldEstimate - TerritoryValueChange - CreatureValueChange + SpellUserGoldEstimate;
         }
     }
 }

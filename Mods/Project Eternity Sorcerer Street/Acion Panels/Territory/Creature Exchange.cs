@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly List<CreatureCard> ListReplacement;
         private readonly CreatureCard AIReplacement;
 
-        internal ActionPanelCreatureExchange(SorcererStreetMap Map, int OwnerIndex, TerrainSorcererStreet Territory, List<CreatureCard> ListReplacement, CreatureCard AIReplacement = null)
+        public ActionPanelCreatureExchange(SorcererStreetMap Map, int OwnerIndex, TerrainSorcererStreet Territory, List<CreatureCard> ListReplacement, CreatureCard AIReplacement = null)
             : base(Map, Map.ListPlayer[OwnerIndex], "Exchange " + Territory.DefendingCreature.Name + " for which creature?", ListReplacement.Count)
         {
             this.OwnerIndex = OwnerIndex;
@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.AIReplacement = AIReplacement;
         }
 
-        internal static List<CreatureCard> GetReplacements(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
+        public static List<CreatureCard> GetReplacements(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
             List<CreatureCard> ListReplacement = new List<CreatureCard>();
             if (!CanExchange(Map, Owner, Territory))
@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int C = 0; C < Owner.ListCardInHand.Count; C++)
             {
                 CreatureCard Replacement = Owner.GetCreatureInHand(C);
-                if (Replacement != null && Map.CanSummonCreature(Owner, Replacement, Territory))
+                if (Replacement != null && ActionPanelCreatureSummon.CanSummonCreature(Map, Owner, Replacement, Territory))
                 {
                     ListReplacement.Add(Replacement);
                 }
@@ -85,25 +85,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool CanReplace(CreatureCard Replacement)
         {
-            return Territory.DefendingCreature == OutgoingCreature && CanExchange(Map, Owner, Territory) && Map.CanSummonCreature(Owner, Replacement, Territory);
+            return Territory.DefendingCreature == OutgoingCreature && CanExchange(Map, Owner, Territory) && ActionPanelCreatureSummon.CanSummonCreature(Map, Owner, Replacement, Territory);
         }
 
-        private void ChooseSacrifices(CreatureCard Replacement, List<Card> ListSacrifice)
+        public void ChooseSacrifices(CreatureCard Replacement, List<Card> ListSacrifice)
         {
             if (!CanReplace(Replacement))
             {
                 return;
             }
 
-            int SacrificeCount = Map.GetSummonDiscardCount(Replacement);
+            int SacrificeCount = ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Replacement);
             if (ListSacrifice.Count > SacrificeCount)
             {
                 return;
             }
 
-            foreach (Card Sacrifice in ListSacrifice)
+            foreach (Card CardToSacrifice in ListSacrifice)
             {
-                if (!Owner.ListCardInHand.Contains(Sacrifice))
+                if (!Owner.ListCardInHand.Contains(CardToSacrifice))
                 {
                     return;
                 }
@@ -120,12 +120,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                AddToPanelListAndSelect(new ExchangeSacrifice(this, Replacement, SacrificeCount, ListSacrificeChoice, ListSacrifice));
+                AddToPanelListAndSelect(new ActionPanelCreatureExchangeSacrifice(Map, Owner, this, Replacement, SacrificeCount, ListSacrificeChoice, ListSacrifice));
                 return;
             }
 
             CreatureCard ReturnedCreature = OutgoingCreature.CopyForHand(Map.SorcererStreetParams);
-            Map.PayCreatureSummon(Owner, Replacement, Territory, ListSacrifice);
+            ActionPanelCreatureSummon.PayCreatureSummon(Map, Owner, Replacement, Territory, ListSacrifice);
             Map.RemoveSummonedCreature(Territory);
             Owner.ListCardInHand.Add(ReturnedCreature);
             Replacement.ClearEnchant();
@@ -143,10 +143,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        internal static double GetExchangeValue(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, CreatureCard Replacement)
+        public static double GetExchangeValue(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, CreatureCard Replacement)
         {
             int Price = Owner.GetFinalCardCost(Replacement, Map);
-            int SacrificeCount = Map.GetSummonDiscardCount(Replacement);
+            int SacrificeCount = ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Replacement);
             foreach (Card Sacrifice in ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Owner, Replacement, SacrificeCount))
             {
                 Price += Sacrifice.MagicCost;
@@ -156,56 +156,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard Defender = Territory.DefendingCreature;
             CardAbilities DefenderAbilities = Defender.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
             CardAbilities ReplacementAbilities = Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
-            int OldLandHP = BattlePreparationSequence.GetLandBonus(DefenderAbilities, TerrainType, Territory.LandLevel);
-            int NewLandHP = BattlePreparationSequence.GetLandBonus(ReplacementAbilities, TerrainType, Territory.LandLevel);
+            int OldLandHP = BattleTerrainBonuses.GetLandBonus(DefenderAbilities, TerrainType, Territory.LandLevel);
+            int NewLandHP = BattleTerrainBonuses.GetLandBonus(ReplacementAbilities, TerrainType, Territory.LandLevel);
             int DefenseGain = 2 * (Replacement.CurrentHP + NewLandHP - Defender.CurrentHP - OldLandHP) + Replacement.CurrentST - Defender.CurrentST;
             int LandValue = Territory.CalculateValue(Map.GetTerrainChainLevel(Territory));
             return Convert.ToDouble(DefenseGain) * LandValue / 200 - Price;
-        }
-
-        private sealed class ExchangeSacrifice : ActionPanelSpellChoice
-        {
-            private readonly ActionPanelCreatureExchange Exchange;
-            private readonly CreatureCard Replacement;
-            private readonly List<Card> ListSacrificeChoice;
-            private readonly List<Card> ListSacrifice;
-
-            public ExchangeSacrifice(ActionPanelCreatureExchange Exchange, CreatureCard Replacement, int SacrificeCount, List<Card> ListSacrificeChoice, List<Card> ListSacrifice)
-                : base(Exchange.Map, Exchange.Owner, "Choose sacrifice " + (ListSacrifice.Count + 1) + " of " + SacrificeCount, ListSacrificeChoice.Count)
-            {
-                this.Exchange = Exchange;
-                this.Replacement = Replacement;
-                this.ListSacrificeChoice = ListSacrificeChoice;
-                this.ListSacrifice = ListSacrifice;
-            }
-
-            protected override int GetPreferredChoiceIndex()
-            {
-                int BestIndex = 0;
-                int BestCost = int.MaxValue;
-                for (int C = 0; C < ListSacrificeChoice.Count; C++)
-                {
-                    int Cost = ListSacrificeChoice[C].MagicCost;
-                    if (Cost < BestCost)
-                    {
-                        BestCost = Cost;
-                        BestIndex = C;
-                    }
-                }
-                return BestIndex;
-            }
-
-            protected override string GetChoiceLabel(int ChoiceIndex)
-            {
-                Card Sacrifice = ListSacrificeChoice[ChoiceIndex];
-                return Sacrifice.Name + " [" + Sacrifice.CardType + "]";
-            }
-
-            protected override void Choose(int ChoiceIndex)
-            {
-                ListSacrifice.Add(ListSacrificeChoice[ChoiceIndex]);
-                Exchange.ChooseSacrifices(Replacement, ListSacrifice);
-            }
         }
     }
 }

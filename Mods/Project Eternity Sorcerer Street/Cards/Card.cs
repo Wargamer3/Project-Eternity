@@ -10,7 +10,7 @@ using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Graphics;
 using static ProjectEternity.Core.Operators;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.BattleAttackRules;
+using static ProjectEternity.GameScreens.SorcererStreetScreen.ActionPanelBattleAttackDamagePhase;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -23,8 +23,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool CriticalHit;
         public float DamageMultiplier;
         public int DamageModifier;
-        public int SelfDamageBeforeAttackPercent;
-        public Enchant SelfDamageBeforeAttackSource;
+        public int SelfDamageAfterHitPercent;
+        public Enchant SelfDamageAfterHitSource;
 
         public bool IsDefensive;//Can't move
         public bool FreeTravel;
@@ -134,8 +134,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CriticalHit = Other.CriticalHit;
             DamageMultiplier = Other.DamageMultiplier;
             DamageModifier = Other.DamageModifier;
-            SelfDamageBeforeAttackPercent = Other.SelfDamageBeforeAttackPercent;
-            SelfDamageBeforeAttackSource = Other.SelfDamageBeforeAttackSource;
+            SelfDamageAfterHitPercent = Other.SelfDamageAfterHitPercent;
+            SelfDamageAfterHitSource = Other.SelfDamageAfterHitSource;
 
             IsDefensive = Other.IsDefensive;
             FreeTravel = Other.FreeTravel;
@@ -382,8 +382,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public abstract class Card
     {
-        private static readonly Dictionary<string, Dictionary<string, Card>> DicCardsByType;
+        public enum CardRarities { Normal, Strange, Rare, Extra }
 
+        private static readonly Dictionary<string, Dictionary<string, Card>> DicCardsByType = new Dictionary<string, Dictionary<string, Card>>();
+
+        private static readonly Dictionary<string, CreatureCard> DicCreatureByPath = new Dictionary<string, CreatureCard>();
         public Texture2D sprCard;
 
         public readonly string Path;
@@ -409,8 +412,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public const int BoxWidth = 620;
 
-        public enum CardRarities { Normal, Strange, Rare, Extra }
-
         public Card()
             : this("None", "None")
         {
@@ -428,15 +429,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListSpellActivationAnimationPath = new List<string>();
         }
 
-        static Card()
-        {
-            DicCardsByType = new Dictionary<string, Dictionary<string, Card>>();
-        }
-
-
         public static void Init()
         {
-            DicCardsByType.Add(CreatureCard.CreatureCardType, new Dictionary<string, Card>());
             DicCardsByType.Add(ItemCard.ItemCardType, new Dictionary<string, Card>());
             DicCardsByType.Add(SpellCard.SpellCardType, new Dictionary<string, Card>());
         }
@@ -449,9 +443,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static Card LoadCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
-            string[] UnitInfo = Path.Split(new[] { "/", "\\" }, StringSplitOptions.None);
+            string[] ArrayCardPathSection = Path.Split(new[] { "/", "\\" }, StringSplitOptions.None);
 
-            return FromType(UnitInfo[0], Path.Remove(0, UnitInfo[0].Length + 1), Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            return FromType(ArrayCardPathSection[0], Path.Remove(0, ArrayCardPathSection[0].Length + 1), Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
         }
 
         public static Card FromType(string CardType, string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects,
@@ -465,11 +459,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 case "Creature":
                 case "Creature Cards":
-                    if (!DicCardsByType[CreatureCard.CreatureCardType].TryGetValue(Path, out LoadedCard))
+                    CreatureCard CreatureTemplate;
+                    if (!DicCreatureByPath.TryGetValue(Path, out CreatureTemplate))
                     {
-                        LoadedCard = new CreatureCard(Path, Content, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
-                        DicCardsByType[CreatureCard.CreatureCardType].Add(Path, LoadedCard);
+                        CreatureTemplate = new CreatureCard(Path, Content, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+                        DicCreatureByPath.Add(Path, CreatureTemplate);
                     }
+                    else if (Content != null)
+                    {
+                        CreatureTemplate.ReloadCardAssets(Content);
+                    }
+                    LoadedCard = CreatureTemplate;
                     break;
 
                 case "Item":
@@ -531,7 +531,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card.TextParser.ListProcessor.Add(new DefaultTextProcessor(Card.TextParser, fntMenuText));
             Card.TextParser.SetDefaultProcessor(new DefaultTextProcessor(Card.TextParser, fntMenuText));
             Card.TextParser.Load(Content);
+            PreloadIcons(IconParser, Symbols);
+        }
 
+        /// <summary>
+        /// Gives a text the icons a card description can show, such as the elements: {{Icon:fire}}.
+        /// </summary>
+        public static void PreloadIcons(IconProcessor IconParser, CardSymbols Symbols)
+        {
             IconParser.PreloadImage("rarityE", Symbols.sprRarityE);
             IconParser.PreloadImage("rarityN", Symbols.sprRarityN);
             IconParser.PreloadImage("rarityR", Symbols.sprRarityR);
@@ -608,6 +615,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public abstract List<Texture2D> GetIcons(CardSymbols Symbols);
+
+        /// <summary>The category the end of match card reward draws this card from.</summary>
+        public abstract BoardCardReward.RewardCategories GetRewardCategory();
 
         public virtual void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {

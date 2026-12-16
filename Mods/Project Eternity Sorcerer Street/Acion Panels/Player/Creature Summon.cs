@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
@@ -13,6 +15,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private CreatureCard SelectedCard;
+        private TerrainSorcererStreet SummonedTerritory;
+        private bool CreaturePlaced;
+        private bool SummonDialogueChecked;
         private List<Card> ListCardToSacrifice;
 
         public ActionPanelCreatureSummon(SorcererStreetMap Map)
@@ -30,6 +35,94 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
+        public static int GetSummonDiscardCount(SorcererStreetMap Map, CreatureCard SummonedCreature)
+        {
+            if (Map.GetGlobalCreatureAbilities().IgnoreSummoningRequirements)
+            {
+                return 0;
+            }
+
+            return SummonedCreature.DiscardCardRequired;
+        }
+
+        public static bool CanSummonCreature(SorcererStreetMap Map, Player SummoningPlayer, CreatureCard SummonedCreature, TerrainSorcererStreet DestinationTerritory)
+        {
+            return CanSummonCreature(Map, SummoningPlayer, SummonedCreature, DestinationTerritory, out _);
+        }
+
+        public static bool CanSummonCreature(SorcererStreetMap Map, Player SummoningPlayer, CreatureCard SummonedCreature, TerrainSorcererStreet DestinationTerritory, out bool InsufficientGold)
+        {
+            InsufficientGold = false;
+            if (SummoningPlayer == null || SummonedCreature == null || DestinationTerritory == null || !SummoningPlayer.ListCardInHand.Contains(SummonedCreature))
+            {
+                return false;
+            }
+
+            GlobalCreatureAbilities GlobalAbilities = Map.GetGlobalCreatureAbilities();
+            if (GlobalAbilities.PreventDuplicateSummoning)
+            {
+                foreach (TerrainSorcererStreet OccupiedTerritory in Map.ListSummonedCreature)
+                {
+                    if (OccupiedTerritory.DefendingCreature != null && string.Equals(OccupiedTerritory.DefendingCreature.Path, SummonedCreature.Path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            string TerrainType = Map.TerrainHolder.ListTerrainType[DestinationTerritory.TerrainTypeIndex];
+            foreach (CreatureCard.ElementalAffinity ForbiddenElement in SummonedCreature.ArrayLandLimit)
+            {
+                if (string.Equals(ForbiddenElement.ToString(), TerrainType, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            if (!GlobalAbilities.IgnoreSummoningRequirements)
+            {
+                if (SummoningPlayer.ListCardInHand.Count - 1 < SummonedCreature.DiscardCardRequired)
+                {
+                    return false;
+                }
+
+                foreach (KeyValuePair<CreatureCard.ElementalAffinity, int> TerrainRequirement in SummonedCreature.DicTerrainRequiement)
+                {
+                    int OwnedElementCount = 0;
+                    foreach (TerrainSorcererStreet OwnedTerritory in SummoningPlayer.ListSummonedCreature)
+                    {
+                        if (string.Equals(Map.TerrainHolder.ListTerrainType[OwnedTerritory.TerrainTypeIndex], TerrainRequirement.Key.ToString(), StringComparison.OrdinalIgnoreCase))
+                        {
+                            OwnedElementCount++;
+                        }
+                    }
+
+                    if (OwnedElementCount < TerrainRequirement.Value)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return SummoningPlayer.CanUseCard(SummonedCreature, Map, null, out InsufficientGold);
+        }
+
+        public static void PayCreatureSummon(SorcererStreetMap Map, Player SummoningPlayer, CreatureCard SummonedCreature, TerrainSorcererStreet DestinationTerritory, IReadOnlyList<Card> ListSacrifice)
+        {
+            if (ListSacrifice == null)
+            {
+                ListSacrifice = Array.Empty<Card>();
+            }
+
+            int Cost = SummoningPlayer.GetFinalCardCost(SummonedCreature, Map);
+            SummoningPlayer.Gold -= Cost;
+            SummoningPlayer.ListCardInHand.Remove(SummonedCreature);
+            foreach (Card CardToSacrifice in ListSacrifice)
+            {
+                SummoningPlayer.ListCardInHand.Remove(CardToSacrifice);
+            }
+        }
+
         public override void OnSelect()
         {
             SorcererStreetAudio.PlaySummon(Map, SelectedCard);
@@ -37,7 +130,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            PlaceCreature();
+            if (!CreaturePlaced)
+            {
+                CreaturePlaced = true;
+                PlaceCreature();
+                return;
+            }
+
+            if (CreaturePlacementAnimation.IsPlaying(Map, SummonedTerritory))
+            {
+                return;
+            }
+
+            if (SummonedTerritory.DefendingCreature == null)
+            {
+                Map.EndPlayerPhase();
+                return;
+            }
+
+            if (!SummonDialogueChecked)
+            {
+                SummonDialogueChecked = true;
+                // A map script's dialogue takes the place of the character's chain quote.
+                if (UpdateActionDoneEvent() || ShowChainQuote())
+                {
+                    return;
+                }
+            }
 
             if (SelectedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Immediate)
             {
@@ -50,11 +169,51 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private bool UpdateActionDoneEvent()
+        {
+            List<int> ListActionOutput = new List<int>();
+            if (Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType[SummonedTerritory.TerrainTypeIndex] >= 2)
+            {
+                ListActionOutput.Add(SorcererStreetMap.ActionChainFormedOutput);
+            }
+
+            if (Map.HasTeamReachedMagicGoal(ActivePlayer))
+            {
+                ListActionOutput.Add(SorcererStreetMap.ActionMagicGoalOutput);
+            }
+
+            return Map.UpdateMapEventUntilPanelOpens(SorcererStreetMap.EventTypePlayerActionDone, ListActionOutput);
+        }
+
+        private bool ShowChainQuote()
+        {
+            if (!ActionPanelDialogPhase.CanShowQuotes(Map) || !ActionPanelDialogPhase.CanSpeak(ActivePlayer))
+            {
+                return false;
+            }
+
+            TerrainSorcererStreet SummonedTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            int ChainLength = Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType[SummonedTerritory.TerrainTypeIndex];
+            if (ChainLength < 2 || RandomHelper.Next(100) >= 40)
+            {
+                return false;
+            }
+
+            PlayerCharacter Character = ActivePlayer.Inventory.Character.Character;
+            if (ChainLength >= 4)
+            {
+                return ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.ChainBig);
+            }
+
+            return ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.ChainSmall);
+        }
+
         private void PlaceCreature()
         {
             TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            SummonedTerritory = ActiveTerrain;
 
-            Map.PayCreatureSummon(ActivePlayer, SelectedCard, ActiveTerrain, ListCardToSacrifice);
+            PayCreatureSummon(Map, ActivePlayer, SelectedCard, ActiveTerrain, ListCardToSacrifice);
             ActiveTerrain.DefendingCreature = SelectedCard;
             ActiveTerrain.PlayerOwner = ActivePlayer;
 
@@ -68,7 +227,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.RefreshLandBorders();
 
             Map.UpdateTotalMagic();
-            Map.LayerManager.TogglePreview(true);
+            CreaturePlacementAnimation.Start(Map, ActiveTerrain, SelectedCard);
+            ActionPanelTerrainChange.ChangeMorphLandElement(Map, ActiveTerrain, SelectedCard);
         }
 
         protected override void OnCancelPanel()
@@ -81,16 +241,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             string CardType = BR.ReadString();
             string CardPath = BR.ReadString();
-            foreach (Card ActiveCard in ActivePlayer.ListCardInHand)
+            foreach (Card HandCard in ActivePlayer.ListCardInHand)
             {
-                if (ActiveCard.CardType == CardType && ActiveCard.Path == CardPath)
+                if (HandCard.CardType == CardType && HandCard.Path == CardPath)
                 {
-                    SelectedCard = (CreatureCard)ActiveCard;
+                    SelectedCard = (CreatureCard)HandCard;
                     break;
                 }
             }
 
+            // The received copy places the creature here, so its update only plays the presentation and ends the phase.
             PlaceCreature();
+            CreaturePlaced = true;
         }
 
         public override void DoWrite(ByteWriter BW)

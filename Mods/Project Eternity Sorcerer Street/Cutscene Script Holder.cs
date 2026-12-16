@@ -8,8 +8,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             protected SorcererStreetMap Map;
 
-            protected SorcererStreetMapScript(SorcererStreetMap Map, int ScriptWidth, int ScriptHeight, string Name, string[] NameTriggers, string[] NameEvents)
-                : base(ScriptWidth, ScriptHeight, Name, NameTriggers, NameEvents)
+            protected SorcererStreetMapScript(SorcererStreetMap Map, int ScriptWidth, int ScriptHeight, string Name, string[] ArrayTriggerName, string[] ArrayEventName)
+                : base(ScriptWidth, ScriptHeight, Name, ArrayTriggerName, ArrayEventName)
             {
                 this.Map = Map;
             }

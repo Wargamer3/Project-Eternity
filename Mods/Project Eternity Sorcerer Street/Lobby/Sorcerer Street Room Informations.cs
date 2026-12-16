@@ -90,10 +90,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetRoomInformations(string RoomID, string RoomName, string RoomType, string RoomSubtype, string CurrentDifficulty, string MapName, List<string> ListLocalPlayerID,
-            ContentManager Content, byte[] RoomData)
+            ContentManager Content, byte[] ArrayRoomData)
             : base(RoomID, RoomName, RoomType, RoomSubtype, CurrentDifficulty, MapName, ListLocalPlayerID)
         {
-            using (MemoryStream MS = new MemoryStream(RoomData))
+            using (MemoryStream MS = new MemoryStream(ArrayRoomData))
             {
                 using (BinaryReader BR = new BinaryReader(MS))
                 {

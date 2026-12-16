@@ -81,7 +81,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (ActivePlayer != null && ActivePlayer.OnlinePlayerType != null && ActivePlayer.Inventory != null && ActivePlayer.Inventory.Character != null)
                 {
-                    ActivePlayer.Inventory.Character.Character.EnsureGltf(Content);
                     if (ActivePlayer.Inventory.Character.Character.GLTFModel != null)
                     {
                         ActivePlayer.Inventory.Character.Character.GLTFModel.PlayAnimation(1);
@@ -245,7 +244,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float Ratio = Constants.Height / 2160f;
 
-            ActivePlayer.Inventory.Character.Character.EnsureGltf(Content);
             if (ActivePlayer.Inventory.Character.Character.GLTFModel != null)
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;

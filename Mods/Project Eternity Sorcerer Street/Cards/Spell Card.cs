@@ -14,13 +14,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class SpellCard : Card
     {
 
-        public const string SpellCardType = "Spell";
-
-        public SpellTypes SpellType;
-
-        public bool Doublecast;
-        public int DiscardCost;
-        public SpellPresentation Presentation;
         public enum SpellTypes
         {
             SingleFlash,//Offsensive attack for a single target
@@ -30,6 +23,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             World,//??
             Secret//??
         }
+
+        public const string SpellCardType = "Spell";
+
+        public SpellTypes SpellType;
+
+        public bool Doublecast;
+        public int DiscardCost;
+        public SpellAnimationSettings AnimationSettings;
 
         public SpellCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
@@ -63,15 +64,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             ListActiveSkill = new List<BaseAutomaticSkill>();
-            if (FS.Position < FS.Length)
+            string SpellVisual = null;
+            if (ListSpell.Count != 0)
             {
-                Presentation = SpellPresentation.ReadCardData(BR, ListSpell.Count == 0 ? null : ListSpellActivationAnimationPath[0]);
-                if (FS.Position != FS.Length)
-                {
-                    throw new InvalidDataException("Unexpected spell card presentation data: " + Path);
-                }
+                SpellVisual = ListSpellActivationAnimationPath[0];
             }
-
+            AnimationSettings = SpellAnimationSettings.ReadCardData(BR, SpellVisual);
             BR.Close();
             FS.Close();
             if (Content != null)
@@ -90,7 +88,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellType = Clone.SpellType;
             Doublecast = Clone.Doublecast;
             DiscardCost = Clone.DiscardCost;
-            Presentation = Clone.Presentation?.Copy();
+            if (Clone.AnimationSettings != null)
+            {
+                AnimationSettings = Clone.AnimationSettings.Copy();
+            }
 
             SkillChainName = Clone.SkillChainName;
             ListSpell = new List<ManualSkill>(Clone.ListSpell.Count);
@@ -108,11 +109,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             sprCard = Clone.sprCard;
-        }
-
-        public static void WritePresentation(BinaryWriter BW, SpellPresentation Presentation)
-        {
-            SpellPresentation.WriteCardData(BW, Presentation);
         }
 
         public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
@@ -162,25 +158,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ManualSkill Spell = ListSpell[0];
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            SpellActivationContext SpellTargets = new SpellActivationContext(new SpellActivationContext(SpellUser, this), null, null, SpellActivationContext.CardLocations.Hand);
-            return Params.CanActivateSpellOnTarget(Spell, Spell.Target, SpellTargets);
+            SpellActivationContext UntargetedSpellContext = new SpellActivationContext(SpellUser, this);
+            UntargetedSpellContext.Target = null;
+            Params.GlobalSpellContext = UntargetedSpellContext;
+
+            return Spell.Target.CanActivateOnTarget(Spell);
         }
 
         public override ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            SpellActivationContext PreviousSpell = Params.GlobalSpellContext;
             Params.GlobalSpellContext = new SpellActivationContext(ActivePlayer, this);
-            try
-            {
-                ListSpell[0].ActiveSkillFromMenu();
-            }
-            finally
-            {
-                Params.GlobalSpellContext = PreviousSpell;
-            }
+            ListSpell[0].ActiveSkillFromMenu();
             return null;
+        }
+
+        public override BoardCardReward.RewardCategories GetRewardCategory()
+        {
+            switch (SpellType)
+            {
+                case SpellTypes.SingleFlash:
+                    return BoardCardReward.RewardCategories.SingleFlash;
+
+                case SpellTypes.MultiFlash:
+                    return BoardCardReward.RewardCategories.MultiFlash;
+
+                case SpellTypes.SingleEnchant:
+                    return BoardCardReward.RewardCategories.SingleEnchant;
+
+                case SpellTypes.MultiEnchant:
+                    return BoardCardReward.RewardCategories.MultiEnchant;
+
+                default:
+                    return BoardCardReward.RewardCategories.None;
+            }
         }
 
         public override List<Texture2D> GetIcons(CardSymbols Symbols)

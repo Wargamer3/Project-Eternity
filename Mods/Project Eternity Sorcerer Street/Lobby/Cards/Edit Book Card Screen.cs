@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CardInfo ActiveCard;
         private CardInfo GlobalBookActiveCard;
         private AnimatedModelTransparent Map3DModel;
-        private ProjectEternity.Core.Rendering.Animated3DModel MapGltf;
+        private SorcererStreetUnit PreviewCreaturePiece;
 
         byte OriginalCardQuantityOwned;
         int OriginalTotalCardQuantityOwned;
@@ -68,17 +68,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowCreature(CreatureCard Card)
         {
-            Card.GamePiece.EnsureGltf(Content);
-            MapGltf = Card.GamePiece.UnitGltfModel;
-            Map3DModel = Card.GamePiece.Unit3DModel == null ? null : new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
+            PreviewCreaturePiece = Card.GamePiece;
+            Map3DModel = null;
+            if (Card.GamePiece.Unit3DModel != null)
+            {
+                Map3DModel = new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
+            }
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
-            if (MapGltf != null)
+            if (PreviewCreaturePiece != null && PreviewCreaturePiece.BoardAnimation != null)
             {
-                MapGltf.Update(gameTime);
+                PreviewCreaturePiece.BoardAnimation.Update(gameTime);
             }
 
             if (InputHelper.InputLeftPressed() && ActiveCard.QuantityOwned  < GlobalBookActiveCard.QuantityOwned)
@@ -226,10 +229,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameScreen.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             GameScreen.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.White, 1f, 0);
 
-            if (MapGltf != null)
+            if (PreviewCreaturePiece != null && PreviewCreaturePiece.UnitGltfModel != null)
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                SorcererStreetGltf.Draw(MapGltf, SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+                PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
             }
             else if (Map3DModel != null)
             {

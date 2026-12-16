@@ -14,7 +14,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class CreatureCard : Card
     {
+        public enum ElementalAffinity { Neutral, Fire, Water, Earth, Air }
+
         public const string CreatureCardType = "Creature";
+        public const float DefaultBoardScale = 0.8f;
 
         public readonly int OriginalMaxHP;
         public readonly int OriginalST;
@@ -24,6 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int CurrentST;
         public string Subtype;
         public readonly byte DiscardCardRequired;
+        public readonly float BoardScale;//Size of the model standing on a square, relative to its battle size
 
         public ElementalAffinity[] ArrayLandLimit;
         public ItemCard.ItemTypes[] ArrayItemLimit;
@@ -34,6 +38,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public float TollMultiplier = 1;
 
         public string AttackAnimationPath;
+        public string InvaderDeathAnimationPath = string.Empty;
+        public string DefenderDeathAnimationPath = string.Empty;
+        public string DeathSoundPath = string.Empty;
         public string IdleAnimationPath = "Default";
         public string MoveInAnimationPath = "Move In";
         public string AttackStartAnimationPath = "Start";
@@ -50,10 +57,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Enchant _Enchant;
         public readonly int TerritoryAbilityCost;
         public ManualSkill TerritoryAbility;
-        public SpellPresentation TerritoryPresentation;
+        public SpellAnimationSettings TerritoryAnimationSettings;
         public bool SacrificeAfterSpell;
+        private readonly ContentManager TemplateModelContent;
+        private ContentManager CardAssetContent;
 
-        public enum ElementalAffinity { Neutral, Fire, Water, Earth, Air }
 
         public CreatureCard(string Path)
             : base(Path, CreatureCardType)
@@ -63,6 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Description = string.Empty;
             AttackAnimationPath = "Sorcerer Street/New Item";
             GamePiece = new SorcererStreetUnit();
+            BoardScale = DefaultBoardScale;
             Abilities = new CardAbilities();
             ArrayLandLimit = Array.Empty<ElementalAffinity>();
             ArrayItemLimit = Array.Empty<ItemCard.ItemTypes>();
@@ -71,6 +80,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public CreatureCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
+            : this(Path, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget, true)
+        {
+        }
+
+        public CreatureCard(string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
+            AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget, bool LoadBoardModel)
             : this(Path)
         {
             using (BinaryReader BR = new BinaryReader(File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/Creature Cards/" + Path + ".pec")), Encoding.UTF8))
@@ -81,6 +96,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DiscardCardRequired = BR.ReadByte();
                 Rarity = (CardRarities)BR.ReadByte();
                 AttackAnimationPath = BR.ReadString();
+                InvaderDeathAnimationPath = BR.ReadString();
+                DefenderDeathAnimationPath = BR.ReadString();
+                DeathSoundPath = BR.ReadString();
                 OriginalMaxHP = BR.ReadInt32();
                 OriginalST = BR.ReadInt32();
                 Subtype = BR.ReadString();
@@ -90,15 +108,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LoadSpells(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
                 LoadAffinitiesAndRestrictions(BR);
 
-                if (BR.BaseStream.Position < BR.BaseStream.Length)
+                string TerritoryAnimationPath = null;
+                if (TerritoryAbility != null)
                 {
-                    string TerritoryAnimationPath = null;
-                    if (TerritoryAbility != null)
-                    {
-                        TerritoryAnimationPath = ListSpellActivationAnimationPath[0];
-                    }
-                    TerritoryPresentation = SpellPresentation.ReadCardData(BR, TerritoryAnimationPath);
+                    TerritoryAnimationPath = ListSpellActivationAnimationPath[0];
                 }
+                TerritoryAnimationSettings = SpellAnimationSettings.ReadCardData(BR, TerritoryAnimationPath);
+                BoardScale = BR.ReadSingle();
             }
 
             MaxHP = OriginalMaxHP;
@@ -112,7 +128,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Content != null)
             {
-                LoadCardAssets(Content);
+                LoadCardAssets(Content, LoadBoardModel);
+                if (!LoadBoardModel && !string.IsNullOrEmpty(GamePiece.GltfPath))
+                {
+                    TemplateModelContent = Content;
+                }
             }
             ActivateOnCreatedSkills();
         }
@@ -141,13 +161,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CurrentHP = OriginalMaxHP;
             CurrentST = OriginalST;
             DiscardCardRequired = Clone.DiscardCardRequired;
+            BoardScale = Clone.BoardScale;
             Subtype = Clone.Subtype;
             TerritoryAbilityCost = Clone.TerritoryAbilityCost;
 
             AttackAnimationPath = Clone.AttackAnimationPath;
-            if (Clone.TerritoryPresentation != null)
+            InvaderDeathAnimationPath = Clone.InvaderDeathAnimationPath;
+            DefenderDeathAnimationPath = Clone.DefenderDeathAnimationPath;
+            DeathSoundPath = Clone.DeathSoundPath;
+            if (Clone.TerritoryAnimationSettings != null)
             {
-                TerritoryPresentation = Clone.TerritoryPresentation.Copy();
+                TerritoryAnimationSettings = Clone.TerritoryAnimationSettings.Copy();
             }
 
             SkillChainName = Clone.SkillChainName;
@@ -186,6 +210,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GamePiece = new SorcererStreetUnit();
             sprCard = Clone.sprCard;
             GamePiece.GltfPath = Clone.GamePiece.GltfPath;
+            if (Clone.TemplateModelContent != null)
+            {
+                GamePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Clone.TemplateModelContent, sprCard, GamePiece.GltfPath));
+            }
+            else
+            {
+                GamePiece.SetCreatureBoardModel(Clone.GamePiece.UnitGltfModel);
+            }
             if (string.IsNullOrEmpty(GamePiece.GltfPath) && Clone.GamePiece.Unit3DModel != null)
             {
                 GamePiece.Unit3DModel = new AnimatedModelTransparent(Clone.GamePiece.Unit3DModel);
@@ -197,6 +229,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             ActivateOnCreatedSkills();
+        }
+
+        public string GetDeathSoundPath()
+        {
+            if (DeathSoundPath.Length == 0)
+            {
+                return null;
+            }
+
+            return ProjectEternity.Core.ContentPaths.GetReadPath(System.IO.Path.Combine("Content", DeathSoundPath));
         }
 
         private void LoadSpells(BinaryReader BR, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
@@ -273,26 +315,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void LoadCardAssets(ContentManager Content)
+        internal void ReloadCardAssets(ContentManager Content)
         {
-            sprCard = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
+            if (CardAssetContent != Content || sprCard.IsDisposed)
+            {
+                LoadCardAssets(Content, true);
+            }
+        }
 
+        private void LoadCardAssets(ContentManager Content, bool LoadBoardModel)
+        {
+            Texture2D CardTexture = Content.Load<Texture2D>("Sorcerer Street/Creature Cards/" + Path);
             string ModelPath = "Sorcerer Street/Models/Creatures/" + Path + "/" + Name;
             string GlbPath = ContentPaths.GetReadPath(System.IO.Path.Combine("Content", ModelPath + ".glb"));
             if (File.Exists(GlbPath))
             {
+                ProjectEternity.Core.Rendering.Animated3DModel BoardModel = null;
+                if (LoadBoardModel)
+                {
+                    BoardModel = SorcererStreetGltf.LoadBoardModel(Content, CardTexture, GlbPath);
+                }
+                GamePiece.SetCreatureBoardModel(BoardModel);
                 GamePiece.GltfPath = GlbPath;
-                return;
+                GamePiece.Unit3DModel = null;
+            }
+            else
+            {
+                AnimatedModelTransparent BoardModel = AnimatedModelTransparent.Load(Content, ModelPath);
+                BoardModel.DisableLights();
+                GamePiece.Unit3DModel = BoardModel;
+                GamePiece.GltfPath = null;
+                GamePiece.SetCreatureBoardModel(null);
             }
 
-            GamePiece.Unit3DModel = AnimatedModelTransparent.Load(Content, ModelPath);
-            GamePiece.Unit3DModel.DisableLights();
+            sprCard = CardTexture;
+            CardAssetContent = Content;
         }
 
         private void ActivateOnCreatedSkills()
         {
             string OnCreated = BaseSkillRequirement.OnCreatedRequirementName;
-            SorcererStreetBattleContext CreationContext = null;
+            BattleCreatureInfo CreatedCreature = null;
             foreach (BaseAutomaticSkill Skill in ListActiveSkill)
             {
                 if (Skill.CurrentSkillLevel.ActivationsCount == 0)
@@ -316,25 +379,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         continue;
                     }
 
-                    if (CreationContext == null)
+                    if (CreatedCreature == null)
                     {
-                        CreationContext = new SorcererStreetBattleContext();
-                        CreationContext.SelfCreature.Creature = this;
+                        CreatedCreature = new BattleCreatureInfo();
+                        CreatedCreature.Creature = this;
                     }
 
-                    foreach (BaseEffect Effect in Activation.ListEffect)
+                    foreach (BaseEffect SourceEffect in Activation.ListEffect)
                     {
-                        if (Effect is SorcererStreetEffect)
+                        if (SourceEffect is SorcererStreetEffect)
                         {
-                            SorcererStreetEffect CardEffect = (SorcererStreetEffect)Effect.Copy();
-                            ExecuteCreatedEffect(CardEffect, CreationContext);
+                            SorcererStreetEffect CardEffect = (SorcererStreetEffect)SourceEffect.Copy();
+                            ExecuteCreatedEffect(CardEffect, CreatedCreature);
                         }
                     }
                 }
             }
         }
 
-        private static void ExecuteCreatedEffect(SorcererStreetEffect Effect, SorcererStreetBattleContext CreationContext)
+        // An effect a card plays when it is created only knows that card: it has no opponent and belongs to no battle.
+        private static void ExecuteCreatedEffect(SorcererStreetEffect Effect, BattleCreatureInfo CreatedCreature)
         {
             if (Effect.Params == null)
             {
@@ -342,16 +406,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SorcererStreetBattleContext Context = Effect.Params.GlobalContext;
-            SorcererStreetBattleContext PreviousContext = new SorcererStreetBattleContext(Context);
-            try
-            {
-                Context.RestoreActivation(CreationContext);
-                Effect.ExecuteEffect();
-            }
-            finally
-            {
-                Context.RestoreActivation(PreviousContext);
-            }
+            Context.SelfCreature = CreatedCreature;
+            Context.OpponentCreature = new BattleCreatureInfo();
+            Context.EffectActivationPhase = SorcererStreetBattleContext.EffectActivationPhases.None;
+            Effect.ExecuteEffect();
         }
 
         public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
@@ -360,12 +418,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new CreatureCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
         }
 
-        internal CreatureCard CopyForHand(SorcererStreetBattleParams Params)
+        public CreatureCard CopyForHand(SorcererStreetBattleParams Params)
         {
             return (CreatureCard)Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
         }
 
-        internal CreatureCard CopyForBattle()
+        public CreatureCard CopyForBattle()
         {
             CreatureCard Copy = new CreatureCard(this, null, null, null);
             Copy.MagicCost = MagicCost;
@@ -382,12 +440,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Copy;
         }
 
-        internal void CopyBattleEnchant(Enchant BattleEnchant)
+        public void CopyBattleEnchant(Enchant BattleEnchant)
         {
             _Enchant = BattleEnchant;
-            if (EnchantAbilities != null && EnchantAbilities.SelfDamageBeforeAttackSource != null)
+            if (EnchantAbilities != null && EnchantAbilities.SelfDamageAfterHitSource != null)
             {
-                EnchantAbilities.SelfDamageBeforeAttackSource = BattleEnchant;
+                EnchantAbilities.SelfDamageAfterHitSource = BattleEnchant;
             }
         }
 
@@ -439,6 +497,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return Abilities;
+        }
+
+        public override BoardCardReward.RewardCategories GetRewardCategory()
+        {
+            ElementalAffinity[] ArrayElementAffinity = GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;
+            if (ArrayElementAffinity.Length > 1)
+            {
+                return BoardCardReward.RewardCategories.MultiElementCreature;
+            }
+
+            switch (ArrayElementAffinity[0])
+            {
+                case ElementalAffinity.Fire:
+                    return BoardCardReward.RewardCategories.FireCreature;
+
+                case ElementalAffinity.Water:
+                    return BoardCardReward.RewardCategories.WaterCreature;
+
+                case ElementalAffinity.Earth:
+                    return BoardCardReward.RewardCategories.EarthCreature;
+
+                case ElementalAffinity.Air:
+                    return BoardCardReward.RewardCategories.AirCreature;
+
+                default:
+                    return BoardCardReward.RewardCategories.NeutralCreature;
+            }
         }
 
         public override List<Texture2D> GetIcons(CardSymbols Symbols)

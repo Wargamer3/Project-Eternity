@@ -81,7 +81,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private readonly SorcererStreetMap Owner;
 
-        public string Name => "Deathmatch";
+        public string Name => DeathmatchGameInfo.ModeName;
 
         public DeathmatchGameRule(SorcererStreetMap Owner, DeathmatchGameInfo GameInfo)
         {
@@ -92,50 +92,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Owner.IsOfflineOrServer)
             {
-                for (int P = 0; P < Owner.ListPlayer.Count; P++)
+                foreach (Player StartingPlayer in Owner.ListPlayer)
                 {
-                    Player ActivePlayer = Owner.ListPlayer[P];
-                    if (ActivePlayer.Inventory == null)
+                    if (StartingPlayer.Inventory == null)
                     {
                         continue;
                     }
 
-                    if (!Owner.DicTeam.ContainsKey(ActivePlayer.TeamIndex))
-                    {
-                        Owner.DicTeam.Add(ActivePlayer.TeamIndex, new Team(ActivePlayer.TeamIndex));
-                        Owner.DicTeam[ActivePlayer.TeamIndex].TotalMagic = ActivePlayer.Gold = Owner.MagicAtStart;
-                    }
-
-                    List<Vector3> ListPossibleSpawnPoint = Owner.GetMultiplayerSpawnLocations(ActivePlayer.TeamIndex);
-                    if (ListPossibleSpawnPoint.Count == 0)
-                    {
-                        ListPossibleSpawnPoint = Owner.GetMultiplayerSpawnLocations(0);
-                    }
-
-                    int SpawnSquadIndex = 0;
-                    foreach (Vector3 ActiveSpawn in ListPossibleSpawnPoint)
-                    {
-                        TerrainSorcererStreet SpawnTerrain = Owner.GetTerrain(new Vector3(ActiveSpawn.X * Owner.TileSize.X, ActiveSpawn.Y * Owner.TileSize.Y, ActiveSpawn.Z * Owner.LayerHeight));
-                        Vector3 FinalPosition = SpawnTerrain.WorldPosition + new Vector3(Owner.TileSize.X / 2, Owner.TileSize.Y / 2, 0);
-                        ActivePlayer.GamePiece.SetPosition(Owner.GetFinalPosition(FinalPosition));
-                        ++SpawnSquadIndex;
-                        if (!ActivePlayer.IsPlayerControlled)
-                        {
-                        //ActivePlayer.GamePiece.AI = new SorcererStreetAIContainer(new SorcererStreetAIInfo(Owner, ActivePlayer));
-                        //ActivePlayer.GamePiece.AI.Load("Multiplayer/Easy");
-                        }
-
-                        for (int C = 0; C < 4 && ActivePlayer.ListRemainingCardInDeck.Count > 0; ++C)
-                        {
-                            int RandomCardIndex = RandomHelper.Next(ActivePlayer.ListRemainingCardInDeck.Count);
-                            Card DrawnCard = ActivePlayer.ListRemainingCardInDeck[RandomCardIndex];
-                            ActivePlayer.ListCardInHand.Add(DrawnCard);
-                            ActivePlayer.ListRemainingCardInDeck.RemoveAt(RandomCardIndex);
-                        }
-
-                        Owner.DicTeam[ActivePlayer.TeamIndex].ListPlayer.Add(ActivePlayer);
-                        break;
-                    }
+                    MatchStartPlacement.PlacePlayer(Owner, StartingPlayer);
                 }
 
                 Owner.UpdatePlayersRank();
@@ -149,91 +113,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void OnTurnEnd(int ActivePlayerIndex)
         {
-            if (Owner.DicTeam[Owner.ListPlayer[ActivePlayerIndex].TeamIndex].TotalMagic > Owner.MagicGoal)
-            {
-                string FullMapPath = Owner.GetMapType() + "/" + Owner.BattleMapPath;
-
-                List<LobbyVictoryScreen.PlayerGains> ListGains = new List<LobbyVictoryScreen.PlayerGains>();
-                foreach (Player ActivePlayer in Owner.ListAllPlayer)
-                {
-                    if (ActivePlayer.TeamIndex == -1)
-                    {
-                        continue;
-                    }
-
-                    LobbyVictoryScreen.PlayerGains NewGains = new LobbyVictoryScreen.PlayerGains();
-                    foreach (Player OtherPlayer in Owner.ListAllPlayer)
-                    {
-                        if (OtherPlayer.TeamIndex < 0)
-                        {
-                            continue;
-                        }
-
-                        if (OtherPlayer.TeamIndex  == ActivePlayer.TeamIndex)
-                        {
-                            NewGains.EXP += GetVictoryEXP(ActivePlayer, OtherPlayer);
-                            NewGains.Money += GetVictoryMoney(ActivePlayer);
-                        }
-                        else
-                        {
-                            NewGains.EXP += GetDefeatEXP(ActivePlayer, OtherPlayer);
-                            NewGains.Money += GetDefeatMoney(ActivePlayer);
-                        }
-
-                        if (!OtherPlayer.Records.DicCampaignLevelInformation.ContainsKey(FullMapPath))
-                        {
-                            OtherPlayer.Records.DicCampaignLevelInformation.Add(FullMapPath, new CampaignRecord(FullMapPath, 0));
-                        }
-                    }
-
-                    ActivePlayer.EXP += NewGains.EXP;
-                    ActivePlayer.Records.CurrentMoney += NewGains.Money;
-
-                    if (ActivePlayer.IsPlayerControlled)
-                    {
-                        if (Owner.IsServer)
-                        {
-                            Owner.OnlineServer.Database.SavePlayerInventory(ActivePlayer.ConnectionID, ActivePlayer);
-                        }
-                        else
-                        {
-                            ActivePlayer.SaveLocally();
-                        }
-                    }
-
-                    ListGains.Add(NewGains);
-                }
-
-                Owner.PushScreen(new LobbyVictoryScreen(Owner, ListGains));
-                Owner.RemoveScreen(Owner);
-            }
-        }
-
-        private int GetVictoryEXP(Player ActivePlayer, Player OtherPlayer)
-        {
-            return (int)Math.Ceiling(ActivePlayer.Level / 10d) * 10 + (ActivePlayer.Level - OtherPlayer.Level);
-        }
-
-        private int GetDefeatEXP(Player ActivePlayer, Player OtherPlayer)
-        {
-            if (OtherPlayer.Level > ActivePlayer.Level)
-            {
-                return (int)Math.Ceiling(ActivePlayer.Level / 10d) * 3 + (int)Math.Ceiling((ActivePlayer.Level - OtherPlayer.Level + 1) / 10d);
-            }
-            else
-            {
-                return Math.Max(0, (int)Math.Ceiling(ActivePlayer.Level / 10d) * 3 - ActivePlayer.Level - OtherPlayer.Level + 1);
-            }
-        }
-
-        private uint GetVictoryMoney(Player ActivePlayer)
-        {
-            return 100u + (uint)(ActivePlayer.Level - 1) * 10u;
-        }
-
-        private uint GetDefeatMoney(Player ActivePlayer)
-        {
-            return 50u + (uint)ActivePlayer.Level * 5u;
         }
 
         public void OnNewTurn(int ActivePlayerIndex)

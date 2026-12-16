@@ -96,6 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public PlayerCharacterInfo Character;
         public byte ActiveSkinIndex;
         public CardBook ActiveBook;
+        public byte MatchesWithoutNewCard;//Read by the end of match card reward.
 
         public SorcererStreetInventory()
         {
@@ -143,12 +144,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 string CharacterFullName = BR.ReadString();
 
-                PlayerCharacterInfo LoadedCharacter = new PlayerCharacterInfo(new PlayerCharacter(CharacterFullName, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget));
+                bool IsEquipped = CharacterPath == CharacterFullName;
+                PlayerCharacterInfo LoadedCharacter = new PlayerCharacterInfo(new PlayerCharacter(CharacterFullName, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget, IsEquipped));
 
                 DicOwnedCharacter.Add(CharacterFullName, LoadedCharacter);
                 AddCharacter(LoadedCharacter);
 
-                if (CharacterPath == CharacterFullName)
+                if (IsEquipped)
                 {
                     Character = LoadedCharacter;
                 }
@@ -191,6 +193,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 DicOwnedBot.Add(BotName, LoadedBot);
             }
+
+            MatchesWithoutNewCard = BR.ReadByte();
         }
 
         public void Save(BinaryWriter BW)
@@ -233,6 +237,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActiveBook.Save(BW);
                 }
             }
+
+            BW.Write(MatchesWithoutNewCard);
         }
 
         public void UseBook(CardBook NewCardBook)
@@ -252,15 +258,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CurrentCharacterContainer.AddBook(BookToAdd);
 
-            string[] Tags = BookToAdd.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
-            foreach (string ActiveTag in Tags)
+            string[] ArrayTag = BookToAdd.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string ActiveTag in ArrayTag)
             {
                 CurrentCharacterContainer = RootBookContainer;
 
                 CurrentCharacterContainer.AddBook(BookToAdd);
 
-                string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveFolder in SubFolders)
+                string[] ArraySubfolder = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string ActiveFolder in ArraySubfolder)
                 {
                     BookInventoryContainer NewContainer;
                     if (!CurrentCharacterContainer.DicFolder.TryGetValue(ActiveFolder, out NewContainer))
@@ -283,15 +289,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CurrentCharacterContainer.AddCharacter(CharacterToAdd);
 
-            string[] Tags = CharacterToAdd.Character.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
-            foreach (string ActiveTag in Tags)
+            string[] ArrayTag = CharacterToAdd.Character.Tags.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string ActiveTag in ArrayTag)
             {
                 CurrentCharacterContainer = RootCharacterContainer;
 
                 CurrentCharacterContainer.AddCharacter(CharacterToAdd);
 
-                string[] SubFolders = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (string ActiveFolder in SubFolders)
+                string[] ArraySubfolder = ActiveTag.Split(new[] { "/" }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string ActiveFolder in ArraySubfolder)
                 {
                     CharacterInventoryContainer NewContainer;
                     if (!CurrentCharacterContainer.DicFolder.TryGetValue(ActiveFolder, out NewContainer))

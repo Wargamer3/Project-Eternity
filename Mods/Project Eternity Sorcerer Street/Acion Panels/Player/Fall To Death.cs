@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (!IsDead)
                 {
                     TerrainSorcererStreet Territory = Map.ListPlayer[PlayerIndex].ListSummonedCreature[SquadIndex];
-                    ActionPanelBattleDefenderDefeatedPhase.KillCreature(Map, Territory);
+                    Map.KillCreature(Territory);
                     Map.UpdateTotalMagic();
                     IsDead = true;
                 }
