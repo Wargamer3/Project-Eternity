@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature's HP and MHP cannot be altered by spells or territory abilities. / Territory level cannot be lowered.
-    public sealed class EnchantHolyAsylumEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantHolyAsylumEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Holy Asylum";
 
@@ -32,10 +32,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Territory.PlayerOwner);
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Owner);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, HighestAffordableEnemySpellValue * 2);
             return true;
         }

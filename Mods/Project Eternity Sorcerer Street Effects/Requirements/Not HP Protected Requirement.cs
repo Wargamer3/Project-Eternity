@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //The creature's HP and MHP can be changed: it has no HP protection.
     public sealed class SorcererStreetNotHPProtectedRequirement : SorcererStreetRequirement
     {
         public SorcererStreetNotHPProtectedRequirement()

@@ -1,29 +1,24 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using FMOD;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.Rendering;
 using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class AnimationScreen : AnimationLooped
     {
-        public const string CardDrawnEvent = "Card Drawn";
         private const string BattleCardLeavesEvent = "Battle Card Leaves";
         public bool HorizontalMirror;
         public BattleCreatureInfo AnimatedCreature;
         public int OriginalHP;
         public bool PlaysOnce;
         private int CardArtworkChangeFrame = -1;
-        public BattleAnimationItem AnimationItem;
+        public PresentedCard PresentedCard;
         public CardBook DisplayedBook;
 
-        public readonly List<string> ListReachedEvent;
         private readonly BattleAnimationLayers Layers;
         private BookCoverBinding BookCoverBinding;
 
@@ -39,7 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.HorizontalMirror = HorizontalMirror;
 
             OriginalHP = AnimatedCreature.FinalHP;
-            ListReachedEvent = new List<string>();
             Layers = new BattleAnimationLayers(this);
         }
 
@@ -52,9 +46,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AssignCreatureCardToMarkers();
             CreateLayerTargets();
 
-            if (AnimationItem != null)
+            if (PresentedCard != null)
             {
-                AnimationItem.BindToAnimation(this);
+                PresentedCard.BindToAnimation(this);
             }
         }
 
@@ -100,14 +94,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActiveEvent.EventName == BattleCardLeavesEvent)
             {
                 AnimatedCreature.HideBattleCard = true;
-                return;
             }
-
-            ListReachedEvent.Add(ActiveEvent.EventName);
         }
 
-        // A sound without an authored length plays to its end. Unload stops every sound still listed here,
-        // so these are handed to the caller, who lets them finish after the animation is unloaded.
         public List<FMODSound> DetachFullLengthSounds()
         {
             List<FMODSound> ListDetachedSound = new List<FMODSound>();
@@ -134,11 +123,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Unload()
         {
             base.Unload();
-            if (BookCoverBinding != null)
-            {
-                BookCoverBinding.Dispose();
-            }
-
             BookCoverBinding = null;
 
             HashSet<FMODSound> SetSoundToRelease = new HashSet<FMODSound>();
@@ -163,9 +147,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             ListActiveSFX.Clear();
 
-            if (AnimationItem != null)
+            if (PresentedCard != null)
             {
-                AnimationItem.Unload();
+                PresentedCard.Unload();
             }
 
             if (ListAnimationLayer != null)
@@ -206,7 +190,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DicTimeline.Add(TimelineEntry.Key, TimelineEntry.Value);
             }
 
-            // The Xbox build answers every timeline request from all its plugins, so the Core pass above may already hold these types without an owner.
             foreach (KeyValuePair<string, Timeline> TimelineEntry in LoadTimelines("Sorcerer Street", this, Content))
             {
                 DicTimeline[TimelineEntry.Key] = TimelineEntry.Value;
@@ -215,12 +198,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicTimeline["Damage"] = new SorcererStreetDamageTimeline(this, Content);
         }
 
-        /// <summary>Loads the cover of the presentation book the first time a timeline shows it. The screen keeps and releases its textures.</summary>
         public BookCoverBinding LoadBookCover()
         {
             if (BookCoverBinding == null)
             {
-                BookCoverBinding = new BookCoverBinding(GraphicsDevice, DisplayedBook, Content.RootDirectory);
+                BookCoverBinding = new BookCoverBinding(Content, DisplayedBook);
             }
 
             return BookCoverBinding;
@@ -239,7 +221,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             continue;
                         }
                         MarkerTimeline Marker = (MarkerTimeline)ListTimeline[T];
-                        if (Marker.MarkerType != BattleAnimationItem.ItemMarkerType)
+                        if (Marker.MarkerType != PresentedCard.PresentedCardMarkerType)
                         {
                             Marker.Sprite = AnimatedCreature.Creature.sprCard;
                         }

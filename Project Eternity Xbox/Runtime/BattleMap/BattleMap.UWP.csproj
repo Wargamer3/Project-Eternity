@@ -20,6 +20,7 @@
     <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Online\Online.UWP.csproj"><Name>Online.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
     <ProjectReference Include="..\VisualNovel\VisualNovel.UWP.csproj"><Name>VisualNovel.UWP</Name></ProjectReference>
     <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
@@ -173,6 +174,7 @@
     <Compile Include="$(RuntimeSource)Online\Battle Map Client Group.cs"><Link>Shared\Online\Battle Map Client Group.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Props\Interactive Prop.cs"><Link>Shared\Props\Interactive Prop.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Props\Platform.cs"><Link>Shared\Props\Platform.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Props\Rotating Model.cs"><Link>Shared\Props\Rotating Model.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Team Lists\Commander.cs"><Link>Shared\Team Lists\Commander.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Team Lists\Roster Unit.cs"><Link>Shared\Team Lists\Roster Unit.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Team Lists\Roster Character.cs"><Link>Shared\Team Lists\Roster Character.cs</Link></Compile>

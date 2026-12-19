@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell that sends a creature from the spell user's hand to invade an enemy territory: the spell user picks the territory, then the creature.</summary>
     public sealed class SorcererStreetTerritoryInvasionTarget : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street TerritoryInvasion Target";
@@ -55,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             List<Card> ListInvadingCreature = GetInvadingCreatures(SpellContext.SpellUser);
             foreach (TerrainSorcererStreet TargetTerritory in GetTargetTerritories(Spell, SpellContext))
@@ -74,7 +73,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // The creatures in the invading player's hand that can be sent: those that ask for no discard and no owned territory.
         public List<Card> GetInvadingCreatures(Player InvadingPlayer)
         {
             List<Card> ListInvadingCreature = new List<Card>();
@@ -104,7 +102,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListInvadingCreature;
         }
 
-        // Every enemy territory the spell user can invade.
         public List<TerrainSorcererStreet> GetTargetTerritories(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
@@ -122,14 +119,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetTerritory;
         }
 
-        // Whether the spell user can invade the territory TargetSpellContext aims at.
         public bool CanInvadeTerritory(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
             Player SpellUser = TargetSpellContext.SpellUser;
             TerrainSorcererStreet TargetTerritory = TargetSpellContext.Terrain;
 
-            // The hand must hold the spell, its discards and one creature to send.
             if (TargetSpellContext.HandSpell != null && SpellUser.ListCardInHand.Count < TargetSpellContext.HandSpell.DiscardCost + 2)
             {
                 return false;
@@ -145,7 +140,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // The spell's requirements are asked about the territory's owner.
             SpellActivationContext TerritoryOwnerSpellContext = new SpellActivationContext(TargetSpellContext);
             TerritoryOwnerSpellContext.Target = TargetTerritory.PlayerOwner;
             TerritoryOwnerSpellContext.Terrain = TargetTerritory;
@@ -153,7 +147,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, true) && MapSpellCast.MeetsSpellRequirements(Map, Spell, TerritoryOwnerSpellContext);
         }
 
-        // The player confirmed the invasion: the discards are chosen first when the spell costs any. The creature sent cannot be discarded.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;

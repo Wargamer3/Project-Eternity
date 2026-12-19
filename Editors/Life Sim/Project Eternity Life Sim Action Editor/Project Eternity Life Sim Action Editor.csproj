@@ -29,7 +29,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="AI Profile Editor.cs" />
+    <Compile Include="AI Profile Editor.cs" SubType="Form" />
+    <Compile Include="AI Profile Editor.Designer.cs" DependentUpon="AI Profile Editor.cs" />
     <Compile Include="Behavior Set Editor.cs" />
     <Compile Include="Behavior Set Editor.Designer.cs" DependentUpon="Behavior Set Editor.cs" />
     <Compile Include="Character Heritage Editor.cs" />
@@ -52,6 +53,8 @@
     <Compile Include="Shield Editor.Designer.cs" DependentUpon="Shield Editor.cs" />
     <Compile Include="Armor Editor.cs" />
     <Compile Include="Armor Editor.Designer.cs" DependentUpon="Armor Editor.cs" />
+    <Compile Include="Affliction Editor.cs" />
+    <Compile Include="Affliction Editor.Designer.cs" DependentUpon="Affliction Editor.cs" />
     <Compile Include="Language Editor.cs" />
     <Compile Include="Language Editor.Designer.cs" DependentUpon="Language Editor.cs" />
     <Compile Include="Character Background Editor.cs" />
@@ -60,10 +63,24 @@
     <Compile Include="Skill Editor.Designer.cs" DependentUpon="Skill Editor.cs" />
     <Compile Include="Condition Editor.cs" />
     <Compile Include="Condition Editor.Designer.cs" DependentUpon="Condition Editor.cs" />
+    <Compile Include="Arena Class Editor.cs" />
+    <Compile Include="Arena Class Editor.Designer.cs" DependentUpon="Arena Class Editor.cs" />
+    <Compile Include="Arena Creature Editor.cs" />
+    <Compile Include="Arena Creature Editor.Designer.cs" DependentUpon="Arena Creature Editor.cs" />
+    <Compile Include="Arena Deployable Editor.cs" />
+    <Compile Include="Arena Deployable Editor.Designer.cs" DependentUpon="Arena Deployable Editor.cs" />
+    <Compile Include="Arena Weapon Editor.cs" />
+    <Compile Include="Arena Weapon Editor.Designer.cs" DependentUpon="Arena Weapon Editor.cs" />
     <Compile Include="Weapon Editor.cs" />
     <Compile Include="Weapon Editor.Designer.cs" DependentUpon="Weapon Editor.cs" />
+    <Compile Include="Weapon Model Editor.cs" SubType="Form" />
+    <Compile Include="Weapon Model Editor.Designer.cs" DependentUpon="Weapon Model Editor.cs" />
     <Compile Include="Trait Editor.cs" />
     <Compile Include="Trait Editor.Designer.cs" DependentUpon="Trait Editor.cs" />
+    <Compile Include="Feat Editor.cs" />
+    <Compile Include="Feat Editor.Designer.cs" DependentUpon="Feat Editor.cs" />
+    <Compile Include="Spell Editor.cs" />
+    <Compile Include="Spell Editor.Designer.cs" DependentUpon="Spell Editor.cs" />
     <Compile Include="Character Ancestry Editor.cs" />
     <Compile Include="Character Ancestry Editor.Designer.cs" DependentUpon="Character Ancestry Editor.cs" />
     <Compile Include="Effect Chain Editor.cs" />
@@ -89,6 +106,8 @@
     <EmbeddedResource Include="Condition Editor.resx" DependentUpon="Condition Editor.cs" />
     <EmbeddedResource Include="Weapon Editor.resx" DependentUpon="Weapon Editor.cs" />
     <EmbeddedResource Include="Trait Editor.resx" DependentUpon="Trait Editor.cs" />
+    <EmbeddedResource Include="Feat Editor.resx" DependentUpon="Feat Editor.cs" />
+    <EmbeddedResource Include="Spell Editor.resx" DependentUpon="Spell Editor.cs" />
     <EmbeddedResource Include="Character Ancestry Editor.resx" DependentUpon="Character Ancestry Editor.cs" />
     <EmbeddedResource Include="Effect Chain Editor.resx" DependentUpon="Effect Chain Editor.cs" />
   </ItemGroup>

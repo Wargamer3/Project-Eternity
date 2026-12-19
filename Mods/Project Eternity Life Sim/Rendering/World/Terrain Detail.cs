@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const int MaximumCells = 64;
         public static void Build(HeightField Field, HeightVertex[] Source, Vector2 Eye, Vector2 Origin, out HeightVertex[] Vertices, out int[] Indices)
         {
-            Build(Field, Source, Eye, Origin, GroundFootprints.Nearby(Origin, Eye), out Vertices, out Indices);
+            Build(Field, Source, Eye, Origin, GroundFootprints.NewestOnGround(Origin, (Field.SamplesX - 1) * Field.Spacing, (Field.SamplesZ - 1) * Field.Spacing), out Vertices, out Indices);
         }
 
         internal static void Build(HeightField Field, HeightVertex[] Source, Vector2 Eye, Vector2 Origin, List<GroundFootprints.Impression> ListFootprints, out HeightVertex[] Vertices,

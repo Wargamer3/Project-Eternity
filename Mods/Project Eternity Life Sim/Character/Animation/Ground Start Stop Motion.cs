@@ -1,3 +1,5 @@
+using ProjectEternity.Core.Graphics.Importing;
+using ProjectEternity.Core.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -61,6 +63,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             };
         }
 
+        // Starts reading the start and stop clips in the background.
+        internal void PrepareClips(GltfModel Body)
+        {
+            foreach (TransitionClip StartClip in ListStarts)
+            {
+                Body.PrepareAnimation(StartClip.Name);
+            }
+            foreach (TransitionClip StopClip in ListStops)
+            {
+                Body.PrepareAnimation(StopClip.Name);
+            }
+        }
+
 
         public void PoseBody(PlayerCharacter Owner, float Seconds)
         {
@@ -109,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Save(ListBase, ListNodes);
                 Elapsed = MathF.Min(Elapsed + Seconds, Clip.Duration);
                 float Weight = SeatMotion.Smooth(Elapsed / .07f) * (1f - SeatMotion.Smooth((Elapsed - Clip.Duration + .14f) / .14f));
-                Armature.SetAnimationFrame(Clip.Track, Elapsed, false);
+                Armature.SampleMotionFrame(Clip.Track, Elapsed, false);
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
                     string Name = ListNodes[N].Name;
@@ -160,9 +175,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void Save(List<Matrix4x4> ListPose, IReadOnlyList<NodeInstance> ListNodes)
         {
             ListPose.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PoseNode in ListNodes)
             {
-                ListPose.Add(Node.LocalMatrix);
+                ListPose.Add(PoseNode.LocalMatrix);
             }
         }
 

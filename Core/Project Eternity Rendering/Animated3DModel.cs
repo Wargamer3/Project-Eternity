@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using ProjectEternity.Core.Graphics;
 using System.Collections.Generic;
@@ -15,6 +15,20 @@ namespace ProjectEternity.Core.Rendering
 {
     public partial class Animated3DModel : IDisposable
     {
+        public readonly struct AnimationPoseSample
+        {
+            public readonly string Clip;
+            public readonly double Seconds;
+            public readonly float Weight;
+
+            public AnimationPoseSample(string Clip, double Seconds, float Weight)
+            {
+                this.Clip = Clip;
+                this.Seconds = Seconds;
+                this.Weight = Weight;
+            }
+        }
+
         [StructLayout(LayoutKind.Explicit)]
         private struct TriangleDepthBits
         {
@@ -47,18 +61,26 @@ namespace ProjectEternity.Core.Rendering
         private readonly ContentManager Content;
         private IEffectGltfMetadata Metadata;
         // Render modes 2 and 3 (bit 1) use the source-alpha + one pass: flames and glows.
-        private const int RenderModeAdditive = 2;
-        private const int RenderModeAdditiveWithAlpha = 3;
+        internal const int RenderModeAdditive = 2;
+        internal const int RenderModeAdditiveWithAlpha = 3;
 
-        private List<MeshPart> ListPart;
+        internal List<MeshPart> ListPart;
         private Vector3 Center;
         private float Radius = 1;
-        private readonly List<ModelTexture> ListTexture;
+        internal readonly List<ModelTexture> ListTexture;
 
-        private readonly List<string> ListAnimationName;
+        internal readonly List<string> ListAnimationName;
         private SceneInstance AnimatedScene;
-        private EffectModelPlayback EffectPlayback;
-        private readonly List<AnimatedPart> ListAnimatedPart;
+        internal IReadOnlyDictionary<int, ModelNodePose> DicNodePose;
+
+        /// <summary>
+        /// The turns put on nodes in their own space after the animation sets them (SetNodeTurns), or null.
+        /// </summary>
+        private IReadOnlyDictionary<int, System.Numerics.Matrix4x4> DicNodeTurn;
+        private bool HasKeyedBillboards;
+        private IReadOnlyDictionary<int, ModelMaterialSample> DicMaterialSample;
+        private IReadOnlyDictionary<int, Texture2D> DicMaterialTextureOverride;
+        internal readonly List<AnimatedPart> ListAnimatedPart;
         private readonly Dictionary<IDrawableTemplate, IGeometryTransform> DrawableTransforms;
         private readonly Dictionary<int, IMeshDecoder<Material>> MeshDecoders;
         private readonly Dictionary<string, Node> BillboardNodes;
@@ -66,25 +88,27 @@ namespace ProjectEternity.Core.Rendering
         private double AppliedAnimationTime = double.NaN;
         private int AppliedAnimationIndex = -1;
         private bool AppliedBillboards;
-        private float[] AnimationDurations;
+        internal float[] AnimationDurations;
         private double AnimationTime;
+        private List<AnimationPoseSample> ListAnimationPoseSample;
+        private AffineTransform[] ArrayPreviousLocalPose;
         private readonly List<GltfUvAnimation> ListGltfUvAnimation;
         private bool[] IsUVOnlyAnimation;
         private double UVAnimationTime;
-        private bool IsEffectAsset;
-        private Texture2D[] ImageTextures;
+        internal bool IsEffectAsset;
+        internal Texture2D[] ImageTextures;
         private readonly Dictionary<string, string> BillboardModes;
-        public VisualEffectAnimation Definition { get; private set; }
-        private readonly List<MaterialColorTrack> ListMaterialColorTrack;
-        private readonly Dictionary<int, RawOpacityTrack> RawOpacityTracks;
+        public VisualEffectAnimation Definition { get; internal set; }
+        internal readonly List<MaterialColorTrack> ListMaterialColorTrack;
+        internal readonly Dictionary<int, RawOpacityTrack> RawOpacityTracks;
         private Effect MaterialEffect;
         // Standard opaque materials need original RGB even under zero alpha. Keep a model's shared images in one convention.
-        private bool PremultipliedTextures;
-        private int DefaultAnimationIndex;
+        internal bool PremultipliedTextures;
+        internal int DefaultAnimationIndex;
         public bool IsPaused { get; set; }
         public bool IsLooping { get; set; } = true;
 
-        private Texture2D WhiteTexture;
+        internal Texture2D WhiteTexture;
         private readonly List<AnimatedPart> ListTranslucentPart;
         private readonly List<TranslucentClusterDepth> ListTranslucentClusterDepth;
         private readonly List<AnimatedPart> ListAdditivePart;
@@ -92,9 +116,11 @@ namespace ProjectEternity.Core.Rendering
         // Created per model: a custom blend state binds to the first device that uses it.
         private BlendState AdditivePremultiplied;
         // Shadow decals (black texels with alpha) overlap themselves; each pixel is darkened once per part.
-        private readonly HashSet<int> ShadowTextureIndices;
+        internal readonly HashSet<int> ShadowTextureIndices;
         private readonly Dictionary<int, DepthStencilState> ShadowDepthStencilStates;
         private SceneLighting CurrentLighting;
+        private Matrix PointLightWorld;
+        private Matrix PointLightNormalTransform;
 
         public SceneLighting Lighting
         {
@@ -110,35 +136,19 @@ namespace ProjectEternity.Core.Rendering
                 {
                     CurrentLighting = SceneLighting.Unlit;
                 }
-                if (UsesGpuMesh && (CurrentLighting.LightDirections.Length > 8 || CurrentLighting.LightColors.Length > 8))
-                {
-                    DisposeGpuGeometry();
-                    GpuFallbackReason = "More than eight lights requires the CPU renderer.";
-                    ApplyAnimationFrame();
-                    return;
-                }
 
                 if (UsesGpuMesh)
                 {
                     return;
                 }
 
-                foreach (AnimatedPart Part in ListAnimatedPart)
-                {
-                    IGeometryTransform Transform = GetPartTransform(Part);
-                    if (Transform == null)
-                    {
-                        continue;
-                    }
-
-                    ApplyLighting(Part, Transform);
-                    Part.Buffer.SetData(Part.Vertices, 0, Part.Vertices.Length, SetDataOptions.Discard);
-                }
+                UpdateCpuLighting();
             }
         }
         public int SelectedAnimationIndex { get; private set; } = -1;
         public IReadOnlyList<string> AnimationNames => ListAnimationName;
         public double AnimationSeconds => AnimationTime;
+        public double TextureSeconds => UVAnimationTime;
         public bool IsEffectModel => IsEffectAsset;
         public ModelPreviewCamera Camera { get; private set; }
         private bool Disposed;
@@ -156,14 +166,15 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private sealed partial class AnimatedPart
+        internal sealed class AnimatedPart
         {
             public MeshPart Part;
+            public GpuGeometry Gpu;
+            public readonly SamplerState TextureSampler;
             public DynamicVertexBuffer Buffer;
             public IDrawableTemplate Drawable;
             public Node BillboardRoot;
             public IMeshPrimitiveDecoder Decoder;
-            public EffectModelPlayback.Drawable EffectDrawable;
             public int[] Indices;
             public VertexPositionColorTexture[] Vertices;
             public int MaterialIndex = -1;
@@ -181,8 +192,6 @@ namespace ProjectEternity.Core.Rendering
             // Unlit straight-alpha vertex colour, before material colour and opacity.
             public System.Numerics.Vector4[] SourceColors;
             public System.Numerics.Vector4 MaterialColor;
-            public EffectEmitter Emitter;
-            public EffectParticle Particle;
             public float MaterialOpacity;
             public RawOpacityTrack RawOpacity;
             public bool HasNormals;
@@ -201,6 +210,16 @@ namespace ProjectEternity.Core.Rendering
             public float TextureFramesPerSecond;
             public int[] EffectDataTextureFrameIndices;
             public float EffectDataTextureFramesPerSecond;
+
+            public AnimatedPart()
+            {
+                TextureSampler = SamplerState.LinearWrap;
+            }
+
+            public AnimatedPart(GltfMaterialData Material)
+            {
+                TextureSampler = Material.CreateTextureSampler();
+            }
         }
 
         private sealed class BillboardTrack
@@ -213,14 +232,14 @@ namespace ProjectEternity.Core.Rendering
             public System.Numerics.Vector3 BaseTranslation;
         }
 
-        private sealed class MaterialColorTrack
+        internal sealed class MaterialColorTrack
         {
             public int AnimationIndex;
             public int MaterialIndex;
             public ICurveSampler<System.Numerics.Vector4> Sampler;
         }
 
-        private sealed class RawOpacityTrack
+        internal sealed class RawOpacityTrack
         {
             public int AnimationIndex;
             public float[] Times;
@@ -279,8 +298,12 @@ namespace ProjectEternity.Core.Rendering
             ShadowTextureIndices = new HashSet<int>();
             ShadowDepthStencilStates = new Dictionary<int, DepthStencilState>();
             CurrentLighting = SceneLighting.Default;
+            PointLightWorld = Matrix.Identity;
+            PointLightNormalTransform = Matrix.Identity;
             LightDirections = new Vector4[8];
             LightColors = new Vector3[8];
+            ArrayPointLightPositionRadius = new Vector4[MaxGpuPointLights];
+            ArrayPointLightColor = new Vector3[MaxGpuPointLights];
         }
 
         public Animated3DModel(GraphicsDevice GraphicsDevice, ContentManager Content, string ModelPath, IEffectGltfMetadata Metadata = null, SceneLighting Lighting = null)
@@ -310,12 +333,6 @@ namespace ProjectEternity.Core.Rendering
                 CurrentLighting = Lighting;
             }
 
-            if (string.Equals(Path.GetExtension(ModelPath), ".pefx", StringComparison.OrdinalIgnoreCase))
-            {
-                InitNative(GraphicsDevice, VisualEffectAnimation.FromFile(ModelPath));
-                return;
-            }
-
             GltfSceneData LoadedModel = new GltfSceneData(ModelPath, new GltfModelImportOptions());
             Init(GraphicsDevice, LoadedModel);
         }
@@ -342,98 +359,7 @@ namespace ProjectEternity.Core.Rendering
             Init(GraphicsDevice, new GltfSceneData(GLTFModel));
         }
 
-        internal Animated3DModel(GraphicsDevice Device, ContentManager Content, VisualEffectAnimation Document, bool UseGpu = true)
-            : this(Device, Content)
-        {
-            EnableGpu = UseGpu;
-            InitNative(Device, Document);
-        }
-
-        private void InitNative(GraphicsDevice Device, VisualEffectAnimation Document)
-        {
-            Document.Model.Validate(Document);
-            Definition = Document;
-            IsEffectAsset = Definition.IsEffect;
-            DefaultAnimationIndex = Definition.DefaultAnimationIndex;
-            AnimationDurations = new float[Definition.Animations.Count];
-            foreach (VisualEffectAnimation.EffectAnimation Clip in Definition.Animations)
-            {
-                string Name = Clip.Name;
-                if (string.IsNullOrWhiteSpace(Name))
-                {
-                    Name = $"Animation {Clip.Index}";
-                }
-                ListAnimationName.Add(Name);
-                AnimationDurations[Clip.Index] = Math.Max(Clip.Duration, 0.000001f);
-            }
-
-            Vector3 Minimum = new Vector3(float.MaxValue);
-            Vector3 Maximum = new Vector3(float.MinValue);
-            try
-            {
-                WhiteTexture = new Texture2D(Device, 1, 1);
-                WhiteTexture.SetData(new Color[] { Color.White });
-                PremultipliedTextures = !UsesStraightImages();
-                ImageTextures = new Texture2D[Document.ImageBytes.Count];
-                for (int I = 0; I < ImageTextures.Length; I++)
-                {
-                    string ImageName = Definition.Images[I].Name;
-                    Texture2D Texture = LoadImage(Device, Document.ImageBytes[I], ImageName, PremultipliedTextures, out bool HasTransparency, out bool IsBlack);
-                    ImageTextures[I] = Texture;
-                    ListTexture.Add(new ModelTexture(I, ImageName, Texture, HasTransparency));
-                    if (HasTransparency && IsBlack)
-                    {
-                        ShadowTextureIndices.Add(I);
-                    }
-                }
-
-                ApplyEffectTracks(Device);
-                EffectPlayback = new EffectModelPlayback(Document.Model, Definition);
-                EffectPlayback.SetFrame(-1, 0, false, System.Numerics.Quaternion.Identity);
-                Dictionary<EffectPrimitive, EffectPrimitiveDecoder> DicDecoder = new Dictionary<EffectPrimitive, EffectPrimitiveDecoder>();
-                foreach (EffectModelPlayback.Drawable Drawable in EffectPlayback.ListDrawable)
-                {
-                    foreach (EffectPrimitive Primitive in Drawable.Mesh.Primitives)
-                    {
-                        if (Primitive.Indices.Length == 0)
-                        {
-                            continue;
-                        }
-                        if (!DicDecoder.TryGetValue(Primitive, out EffectPrimitiveDecoder Decoder))
-                        {
-                            Decoder = new EffectPrimitiveDecoder(Primitive);
-                            DicDecoder.Add(Primitive, Decoder);
-                        }
-                        BuildEffectPart(Device, Drawable, Primitive, Decoder);
-                    }
-                }
-
-                if (ListAnimatedPart.Count == 0)
-                {
-                    Minimum = -Vector3.One;
-                    Maximum = Vector3.One;
-                }
-                else
-                {
-                    IncludeNativeEffectBounds(ref Minimum, ref Maximum);
-                }
-                Center = Minimum * 0.5f + Maximum * 0.5f;
-                Radius = Math.Max(Vector3.Distance(Center, Maximum), 0.001f);
-                Camera = new ModelPreviewCamera(Center, Radius);
-                BuildGpuGeometry(Device);
-                if (ListAnimationName.Count > 0)
-                {
-                    PlayAnimation(DefaultAnimationIndex);
-                }
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
-
-        private bool UsesStraightImages()
+        internal bool UsesStraightImages()
         {
             foreach (VisualEffectAnimation.EffectMaterial Material in Definition.Materials)
             {
@@ -445,182 +371,21 @@ namespace ProjectEternity.Core.Rendering
             return false;
         }
 
-        private static Texture2D LoadImage(GraphicsDevice Device, byte[] ArrayImage, string Name, bool PremultiplyAlpha, out bool HasTransparency, out bool IsBlack)
+        internal static Texture2D LoadImage(GraphicsDevice Device, byte[] ArrayImage, string Name, bool PremultiplyAlpha, out bool HasTransparency, out bool IsBlack)
         {
             GltfImage.ColorProcessings ColorProcessing = GltfImage.ColorProcessings.Straight;
             if (PremultiplyAlpha)
             {
                 ColorProcessing = GltfImage.ColorProcessings.Premultiplied;
             }
-            GltfImage Image = new GltfImage(Device, ArrayImage, Name, ColorProcessing);
+            GltfImage Image = new GltfImage(Device, ArrayImage, Name, ColorProcessing, 0f);
             HasTransparency = Image.HasTransparency;
             IsBlack = Image.IsBlack;
             return Image.Texture;
         }
 
-        private void IncludeNativeEffectBounds(ref Vector3 Minimum, ref Vector3 Maximum)
+        internal virtual IGeometryTransform GetPartTransform(AnimatedPart Part)
         {
-            foreach (AnimatedPart Part in ListAnimatedPart)
-            {
-                foreach (VertexPositionColorTexture Vertex in Part.Vertices)
-                {
-                    Minimum = Vector3.Min(Minimum, Vertex.Position);
-                    Maximum = Vector3.Max(Maximum, Vertex.Position);
-                }
-            }
-
-            if (AnimationDurations.Length == 0 || DefaultAnimationIndex < 0)
-            {
-                return;
-            }
-            bool HasAnimatedBounds = EffectPlayback.HasBillboards;
-            foreach (AnimatedPart Part in ListAnimatedPart)
-            {
-                HasAnimatedBounds |= Part.Particle != null || Part.Decoder.MorphTargetsCount > 0;
-            }
-            if (!HasAnimatedBounds)
-            {
-                return;
-            }
-
-            float Rate = Definition.FramesPerSecond;
-            if (Rate <= 0)
-            {
-                Rate = 60;
-            }
-            int FrameCount = Math.Max(1, Convert.ToInt32(Math.Round(AnimationDurations[DefaultAnimationIndex] * Rate)));
-            for (int F = 0; F < FrameCount; F++)
-            {
-                EffectPlayback.SetFrame(DefaultAnimationIndex, F / Rate, false, System.Numerics.Quaternion.Identity);
-                foreach (AnimatedPart Part in ListAnimatedPart)
-                {
-                    Vector3 Origin = Vector3.Zero;
-                    if (Part.EffectDrawable.HasBillboard)
-                    {
-                        Origin = ToXna(Part.EffectDrawable.BillboardOrigin);
-                    }
-                    foreach (int Vertex in Part.Indices)
-                    {
-                        Vector3 Position = ToXna(Part.Decoder.GetPosition(Vertex, Part.EffectDrawable.Transform));
-                        if (Part.EffectDrawable.HasBillboard)
-                        {
-                            Vector3 Extent = new Vector3(Vector3.Distance(Origin, Position));
-                            Minimum = Vector3.Min(Minimum, Origin - Extent);
-                            Maximum = Vector3.Max(Maximum, Origin + Extent);
-                        }
-                        else
-                        {
-                            Minimum = Vector3.Min(Minimum, Position);
-                            Maximum = Vector3.Max(Maximum, Position);
-                        }
-                    }
-                }
-            }
-            EffectPlayback.SetFrame(DefaultAnimationIndex, 0, false, System.Numerics.Quaternion.Identity);
-        }
-
-        private void BuildEffectPart(GraphicsDevice Device, EffectModelPlayback.Drawable Drawable, EffectPrimitive Primitive, EffectPrimitiveDecoder Decoder)
-        {
-            AnimatedPart Part = new AnimatedPart
-            {
-                EffectDrawable = Drawable,
-                Decoder = Decoder,
-                Indices = Primitive.Indices,
-                Vertices = new VertexPositionColorTexture[Primitive.Indices.Length],
-                SourceColors = new System.Numerics.Vector4[Primitive.Indices.Length],
-                MaterialIndex = Primitive.Material,
-                MaterialColor = System.Numerics.Vector4.One,
-                MaterialOpacity = 1,
-                Emitter = Drawable.Emitter,
-                Particle = Drawable.Particle,
-                HasNormals = Decoder.HasNormals,
-                DrawOrder = ListAnimatedPart.Count
-            };
-            int Image = -1;
-            VisualEffectAnimation.EffectMaterial Material = Definition.FindMaterial(Primitive.Material);
-            if (Material != null)
-            {
-                Image = Material.Image;
-                Part.MaterialAlphaMode = Material.AlphaMode;
-                Part.AlphaCutoff = Material.AlphaCutoff;
-                Part.DoubleSided = Material.DoubleSided;
-                Part.MaterialColor = Material.BaseColor;
-                Part.MaterialOpacity = Material.Opacity;
-                Part.RenderMode = Material.RenderMode;
-                Part.IsAdditive = Material.RenderMode == RenderModeAdditive || Material.RenderMode == RenderModeAdditiveWithAlpha;
-                Part.SelfIllumination = Math.Clamp(Material.SelfIllumination, 0, 1);
-                RawOpacityTracks.TryGetValue(Primitive.Material, out Part.RawOpacity);
-                if (Image >= 0)
-                {
-                    Part.SourceUV = new Vector2[Primitive.Indices.Length];
-                    Part.UVOffset = Material.UvOffset;
-                    Part.UVScale = Material.UvScale;
-                    Part.UVRotation = Material.UvRotation;
-                    Part.IsShadowDecal = Material.AlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend && ShadowTextureIndices.Contains(Image);
-                    if (Material.Playlist != null)
-                    {
-                        Part.TextureFrames = new Texture2D[Material.Playlist.Frames.Length];
-                        for (int T = 0; T < Part.TextureFrames.Length; T++)
-                        {
-                            Part.TextureFrames[T] = ImageTextures[Material.Playlist.Frames[T]];
-                        }
-                        Part.TextureFramesPerSecond = Material.Playlist.FramesPerSecond;
-                        Part.EffectDataTextureFrameIndices = Material.Playlist.SceneFrameIndices;
-                        Part.EffectDataTextureFramesPerSecond = Material.Playlist.SceneFramesPerSecond;
-                    }
-                }
-            }
-            for (int I = 0; I < Part.Indices.Length; I++)
-            {
-                int Vertex = Part.Indices[I];
-                Vector2 Uv = Vector2.Zero;
-                if (Part.SourceUV != null)
-                {
-                    System.Numerics.Vector2 Coordinate = Decoder.GetTextureCoord(0, Vertex);
-                    Uv = new Vector2(Coordinate.X, Coordinate.Y);
-                    Part.SourceUV[I] = Uv;
-                }
-                Part.SourceColors[I] = Decoder.GetColor(0, Vertex);
-                Part.Vertices[I] = new VertexPositionColorTexture(ToXna(Decoder.GetPosition(Vertex, Drawable.Transform)), Color.White, Uv);
-            }
-            bool HasTransparency = Image >= 0 && ListTexture[Image].HasTransparency;
-            Part.IsTranslucent = Part.Emitter != null || Part.MaterialColor.W < 1 || IsBlended(Part.RenderMode, Part.MaterialOpacity, HasTransparency, Part.SourceColors);
-            foreach (MaterialColorTrack Track in ListMaterialColorTrack)
-            {
-                if (Track.MaterialIndex == Part.MaterialIndex)
-                {
-                    Part.IsTranslucent = true;
-                    break;
-                }
-            }
-
-            Part.Part = new MeshPart { TriangleCount = Part.Indices.Length / 3, OwnsTexture = false };
-            ListPart.Add(Part.Part);
-            if (Image >= 0)
-            {
-                Part.Part.Texture = ImageTextures[Image];
-            }
-            Part.Buffer = new DynamicVertexBuffer(Device, typeof(VertexPositionColorTexture), Part.Vertices.Length, BufferUsage.WriteOnly);
-            Part.Part.Vertices = Part.Buffer;
-            ApplyLighting(Part, Drawable.Transform);
-            if (Part.SourceUV != null)
-            {
-                ApplyUVTransform(Part);
-            }
-            if (Part.IsTranslucent || Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
-            {
-                ComputeBounds(Part);
-            }
-            Part.Buffer.SetData(Part.Vertices);
-            ListAnimatedPart.Add(Part);
-        }
-
-        private IGeometryTransform GetPartTransform(AnimatedPart Part)
-        {
-            if (Part.EffectDrawable != null)
-            {
-                return Part.EffectDrawable.Transform;
-            }
             DrawableTransforms.TryGetValue(Part.Drawable, out IGeometryTransform Transform);
             return Transform;
         }
@@ -783,15 +548,6 @@ namespace ProjectEternity.Core.Rendering
 
 
                 IncludeEffectAnimationBounds(GLTFModel, ref MinimumPosition, ref MaximumPosition);
-                Center = MinimumPosition * 0.5f + MaximumPosition * 0.5f;
-                float Radius = Vector3.Distance(Center, MaximumPosition);
-
-                if (!FloatingPoint.IsFinite(Radius))
-                {
-                    throw new InvalidDataException("The model bounds exceed the preview's supported range.");
-                }
-
-
                 foreach (MeshPart ActivePart in ListPart)
                 {
                     ActivePart.Dispose();
@@ -799,19 +555,32 @@ namespace ProjectEternity.Core.Rendering
 
 
                 ListPart = ListPartTemp;
-                this.Radius = Math.Max(Radius, 0.001f);
-                Camera = new ModelPreviewCamera(Center, this.Radius);
-                BuildGpuGeometry(GraphicsDevice);
-                if (ListAnimationName.Count > 0)
-                {
-                    PlayAnimation(DefaultAnimationIndex);
-                }
+                FinishLoading(GraphicsDevice, MinimumPosition, MaximumPosition);
             }
             catch
             {
                 ListPart = ListPartTemp;
                 Dispose();
                 throw;
+            }
+        }
+
+        internal void FinishLoading(GraphicsDevice Device, Vector3 Minimum, Vector3 Maximum)
+        {
+            Center = Minimum * 0.5f + Maximum * 0.5f;
+            float Radius = Vector3.Distance(Center, Maximum);
+
+            if (!FloatingPoint.IsFinite(Radius))
+            {
+                throw new InvalidDataException("The model bounds exceed the preview's supported range.");
+            }
+
+            this.Radius = Math.Max(Radius, 0.001f);
+            Camera = new ModelPreviewCamera(Center, this.Radius);
+            BuildGpuGeometry(Device);
+            if (ListAnimationName.Count > 0)
+            {
+                PlayAnimation(DefaultAnimationIndex);
             }
         }
 
@@ -981,11 +750,11 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        public bool DrawsMaterial(int MaterialIndex)
+        public bool HasDrawableMaterial(string MaterialName)
         {
             foreach (AnimatedPart Part in ListAnimatedPart)
             {
-                if (Part.MaterialIndex == MaterialIndex)
+                if (Part.MaterialIndex >= 0 && Definition.Materials[Part.MaterialIndex].Name == MaterialName)
                 {
                     return true;
                 }
@@ -1019,63 +788,6 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        public string DrawnTextureName(int MaterialIndex)
-        {
-            foreach (AnimatedPart Part in ListAnimatedPart)
-            {
-                if (Part.MaterialIndex == MaterialIndex && Part.Part != null && Part.Part.Texture != null)
-                {
-                    return Part.Part.Texture.Name;
-                }
-            }
-
-            return null;
-        }
-
-        public Vector4 DrawnColor(int MaterialIndex)
-        {
-            foreach (AnimatedPart Part in ListAnimatedPart)
-            {
-                if (Part.MaterialIndex != MaterialIndex)
-                {
-                    continue;
-                }
-
-                System.Numerics.Vector4 Value = SampleMaterialColor(Part);
-                return new Vector4(Value.X, Value.Y, Value.Z, Value.W);
-            }
-
-            return Vector4.One;
-        }
-
-        public Vector2 DrawnUv(int MaterialIndex)
-        {
-            if (TryGetAnimatedUVOffset(MaterialIndex, out Vector2 Offset))
-            {
-                return Offset;
-            }
-
-            foreach (AnimatedPart Part in ListAnimatedPart)
-            {
-                if (Part.MaterialIndex == MaterialIndex)
-                {
-                    return Part.UVOffset;
-                }
-            }
-
-            return Vector2.Zero;
-        }
-
-        public float? DrawnRawOpacity(int MaterialIndex)
-        {
-            if (!RawOpacityTracks.TryGetValue(MaterialIndex, out RawOpacityTrack Track) || Track.AnimationIndex != SelectedAnimationIndex)
-            {
-                return null;
-            }
-
-            return Track.Sample((float)AnimationTime);
-        }
-
         public double AnimationDuration(string Name)
         {
             int Index = ListAnimationName.IndexOf(Name);
@@ -1087,8 +799,175 @@ namespace ProjectEternity.Core.Rendering
             return AnimationDurations[Index];
         }
 
+        private bool PartTextureIsPremultiplied(AnimatedPart Part)
+        {
+            return PremultipliedTextures || HasPartTextureOverride(Part);
+        }
+
+        public void SetMaterialTextures(IReadOnlyDictionary<int, Texture2D> DicTexture)
+        {
+            DicMaterialTextureOverride = DicTexture;
+        }
+
+        public void SetMaterialSamples(IReadOnlyDictionary<int, ModelMaterialSample> DicSample)
+        {
+            DicMaterialSample = DicSample;
+            AppliedAnimationIndex = int.MinValue;
+        }
+
+        private Texture2D GetPartTexture(AnimatedPart Part)
+        {
+            if (DicMaterialTextureOverride != null && DicMaterialTextureOverride.TryGetValue(Part.MaterialIndex, out Texture2D ReplacementTexture))
+            {
+                return ReplacementTexture;
+            }
+
+            if (DicMaterialSample != null && DicMaterialSample.TryGetValue(Part.MaterialIndex, out ModelMaterialSample Sample) && Sample.Texture != null)
+            {
+                return Sample.Texture;
+            }
+            if (Part.Part.Texture != null)
+            {
+                return Part.Part.Texture;
+            }
+            return WhiteTexture;
+        }
+
+        private bool HasPartTextureOverride(AnimatedPart Part)
+        {
+            return DicMaterialTextureOverride != null && DicMaterialTextureOverride.ContainsKey(Part.MaterialIndex)
+                || DicMaterialSample != null && DicMaterialSample.TryGetValue(Part.MaterialIndex, out ModelMaterialSample Sample) && Sample.Texture != null;
+        }
+
+        private bool HasTranslucentOpacityOverride(AnimatedPart ModelPart)
+        {
+            return DicMaterialSample != null && DicMaterialSample.TryGetValue(ModelPart.MaterialIndex, out ModelMaterialSample MaterialSample)
+                && MaterialSample.ReplaceOpacity && MaterialSample.Opacity < 1;
+        }
+
+        private bool WritesOpaqueDepth(AnimatedPart Part)
+        {
+            return Part.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend && DicMaterialSample != null
+                && DicMaterialSample.TryGetValue(Part.MaterialIndex, out ModelMaterialSample Sample) && Sample.WriteOpaqueDepth && !Sample.Additive;
+        }
+
+        internal float GetPartOpacity(AnimatedPart Part, float SceneOpacity)
+        {
+            if (DicMaterialSample != null && DicMaterialSample.TryGetValue(Part.MaterialIndex, out ModelMaterialSample Sample))
+            {
+                if (Sample.ReplaceOpacity && Sample.Opacity == 0)
+                {
+                    return 0;
+                }
+
+                // Blended materials use material alpha. Opaque and masked materials fade after coverage testing.
+                if (Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.Blend
+                    && (!Sample.ReplaceOpacity || Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend))
+                {
+                    return Sample.Opacity * SceneOpacity;
+                }
+            }
+            return SceneOpacity;
+        }
+
+        internal void SetNodePoses(IReadOnlyDictionary<int, ModelNodePose> DicPose)
+        {
+            DicNodePose = DicPose;
+            HasKeyedBillboards = false;
+            foreach (ModelNodePose Pose in DicPose.Values)
+            {
+                if (Pose.UseTransform && Pose.BillboardMode != ModelBillboardModes.None)
+                {
+                    HasKeyedBillboards = true;
+                    break;
+                }
+            }
+            AppliedAnimationIndex = int.MinValue;
+        }
+
+        public Matrix GetNodeModelTransform(int NodeIndex)
+        {
+            ApplyAnimationFrame();
+            if (NodeIndex < 0 || NodeIndex >= AnimatedScene.Armature.LogicalNodes.Count)
+            {
+                return Matrix.Identity;
+            }
+            return ToXna(AnimatedScene.Armature.LogicalNodes[NodeIndex].ModelMatrix);
+        }
+
+        /// <summary>
+        /// Turns nodes in their own space on top of their animated pose, as a game bends a bone toward a target: each node's local matrix
+        /// becomes its turn times the one the animation (or the node poses) gave it. The dictionary is read at each pose, keyed by node
+        /// index; null removes the turns. The pose is built again at the next read or draw.
+        /// </summary>
+        public void SetNodeTurns(IReadOnlyDictionary<int, System.Numerics.Matrix4x4> DicTurn)
+        {
+            DicNodeTurn = DicTurn;
+            AppliedAnimationIndex = int.MinValue;
+        }
+
+        public void SetAnimationPoseSequence(List<AnimationPoseSample> ListPoseSample)
+        {
+            AnimationPoseSample LastSample = ListPoseSample[ListPoseSample.Count - 1];
+            SelectedAnimationIndex = ListAnimationName.IndexOf(LastSample.Clip);
+            AnimationTime = LastSample.Seconds;
+            ListAnimationPoseSample = ListPoseSample;
+            AppliedAnimationIndex = int.MinValue;
+            ApplyAnimationFrame();
+        }
+
+        private void ApplyAnimationPoseSequence()
+        {
+            IReadOnlyList<NodeInstance> ListNode = AnimatedScene.Armature.LogicalNodes;
+            if (ArrayPreviousLocalPose == null)
+            {
+                ArrayPreviousLocalPose = new AffineTransform[ListNode.Count];
+            }
+
+            foreach (AnimationPoseSample PoseSample in ListAnimationPoseSample)
+            {
+                if (PoseSample.Weight < 1)
+                {
+                    for (int N = 0; N < ListNode.Count; N++)
+                    {
+                        ArrayPreviousLocalPose[N] = ListNode[N].LocalTransform.GetDecomposed();
+                    }
+                }
+
+                int AnimationIndex = ListAnimationName.IndexOf(PoseSample.Clip);
+                AnimatedScene.Armature.SetAnimationFrame(AnimationIndex, Convert.ToSingle(PoseSample.Seconds), false);
+                if (PoseSample.Weight < 1)
+                {
+                    for (int N = 0; N < ListNode.Count; N++)
+                    {
+                        AffineTransform PreviousPose = ArrayPreviousLocalPose[N];
+                        AffineTransform ClipPose = ListNode[N].LocalTransform.GetDecomposed();
+                        ListNode[N].LocalTransform = new AffineTransform(
+                            System.Numerics.Vector3.Lerp(PreviousPose.Scale, ClipPose.Scale, PoseSample.Weight),
+                            System.Numerics.Quaternion.Slerp(PreviousPose.Rotation, ClipPose.Rotation, PoseSample.Weight),
+                            System.Numerics.Vector3.Lerp(PreviousPose.Translation, ClipPose.Translation, PoseSample.Weight));
+                    }
+                }
+            }
+        }
+
+        public void SetTextureSeconds(double Seconds)
+        {
+            UVAnimationTime = Seconds;
+            if (!IsEffectAsset)
+            {
+                ApplyTextureFrames();
+            }
+        }
+
         public void SetAnimationSeconds(double Seconds, bool IncludeTextureClock = false)
         {
+            if (ListAnimationPoseSample != null)
+            {
+                ListAnimationPoseSample = null;
+                AppliedAnimationIndex = int.MinValue;
+            }
+
             if (!FloatingPoint.IsFinite(Seconds) || Seconds < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(Seconds));
@@ -1096,15 +975,15 @@ namespace ProjectEternity.Core.Rendering
 
             if (IncludeTextureClock)
             {
-                UVAnimationTime = Seconds;
-                if (!IsEffectAsset)
-                {
-                    ApplyTextureFrames();
-                }
+                SetTextureSeconds(Seconds);
             }
 
             if (SelectedAnimationIndex < 0)
             {
+                if (DicNodePose != null || DicMaterialSample != null)
+                {
+                    ApplyAnimationFrame();
+                }
                 return;
             }
 
@@ -1152,6 +1031,7 @@ namespace ProjectEternity.Core.Rendering
 
 
             SelectedAnimationIndex = Index;
+            ListAnimationPoseSample = null;
             AnimationTime = 0;
             if (IsEffectAsset)
             {
@@ -1168,6 +1048,24 @@ namespace ProjectEternity.Core.Rendering
             ApplyAnimationFrame();
         }
 
+        public void StopAnimation()
+        {
+            if (SelectedAnimationIndex < 0)
+            {
+                return;
+            }
+
+            SelectedAnimationIndex = -1;
+            ListAnimationPoseSample = null;
+            AnimationTime = 0;
+            if (IsEffectAsset)
+            {
+                ApplyTextureFrames();
+            }
+
+            ApplyAnimationFrame();
+        }
+
         public void RestartAnimation()
         {
             if (SelectedAnimationIndex >= 0)
@@ -1179,7 +1077,7 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private void ApplyEffectTracks(GraphicsDevice Device)
+        internal void ApplyEffectTracks(GraphicsDevice Device)
         {
             IsUVOnlyAnimation = new bool[Definition.Animations.Count];
             for (int A = 0; A < Definition.Animations.Count; A++)
@@ -1272,7 +1170,7 @@ namespace ProjectEternity.Core.Rendering
 
 
 
-        private System.Numerics.Vector4 SampleMaterialColor(AnimatedPart Part)
+        internal System.Numerics.Vector4 SampleMaterialColor(AnimatedPart Part)
         {
             foreach (MaterialColorTrack Track in ListMaterialColorTrack)
             {
@@ -1295,28 +1193,33 @@ namespace ProjectEternity.Core.Rendering
                     Value.W = Part.RawOpacity.Sample((float)AnimationTime);
                 }
 
-                return ApplyParticleOpacity(Part, Value);
+                return ApplyPartOpacity(Part, Value);
             }
 
             System.Numerics.Vector4 Color = Part.MaterialColor;
             Color.W *= Part.MaterialOpacity;
-            return ApplyParticleOpacity(Part, Color);
+            return ApplyPartOpacity(Part, Color);
         }
 
-        private System.Numerics.Vector4 ApplyParticleOpacity(AnimatedPart Part, System.Numerics.Vector4 Color)
+        internal virtual System.Numerics.Vector4 ApplyPartOpacity(AnimatedPart Part, System.Numerics.Vector4 Color)
         {
-            if (Part.Emitter != null)
+            if (DicMaterialSample != null && DicMaterialSample.TryGetValue(Part.MaterialIndex, out ModelMaterialSample Sample))
             {
-                if (Part.Particle == null)
+                // The sample's tint, which unlit parts take too (it multiplies the colour before any light).
+                Color.X *= Sample.Color.X;
+                Color.Y *= Sample.Color.Y;
+                Color.Z *= Sample.Color.Z;
+
+                if (Sample.ReplaceOpacity && (Part.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend
+                    || Part.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend))
                 {
-                    Color.W = 0;
+                    Color.W = Sample.Opacity;
                 }
-                else
+                else if (Part.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend)
                 {
-                    Color.W *= Part.Emitter.GetOpacity(Part.Particle, (float)AnimationTime);
+                    Color.W *= Sample.Opacity;
                 }
             }
-
             return Color;
         }
 
@@ -1325,7 +1228,7 @@ namespace ProjectEternity.Core.Rendering
 
 
         // Explicit continuous UV-only clips use their own timer. Ordinary material tracks follow the selected clip clock.
-        private bool TryGetAnimatedUVOffset(int MaterialIndex, out Vector2 Offset)
+        internal bool TryGetAnimatedUVOffset(int MaterialIndex, out Vector2 Offset)
         {
             Vector2? AmbientOffset = null;
             foreach (GltfUvAnimation Track in ListGltfUvAnimation)
@@ -1343,6 +1246,10 @@ namespace ProjectEternity.Core.Rendering
                         TrackTime = UVAnimationTime;
                     }
                     Offset = Track.Sample(TrackTime);
+                    if (DicMaterialSample != null && DicMaterialSample.TryGetValue(MaterialIndex, out ModelMaterialSample AnimatedSample))
+                    {
+                        Offset += AnimatedSample.TextureOffset;
+                    }
                     return true;
                 }
                 if (AmbientOffset == null && IsUVOnly && Track.AccumulateLoops)
@@ -1350,13 +1257,27 @@ namespace ProjectEternity.Core.Rendering
                     AmbientOffset = Track.Sample(UVAnimationTime);
                 }
             }
-            Offset = AmbientOffset.GetValueOrDefault();
-            return AmbientOffset.HasValue;
+            if (AmbientOffset.HasValue)
+            {
+                Offset = AmbientOffset.Value;
+                if (DicMaterialSample != null && DicMaterialSample.TryGetValue(MaterialIndex, out ModelMaterialSample AmbientSample))
+                {
+                    Offset += AmbientSample.TextureOffset;
+                }
+                return true;
+            }
+            if (DicMaterialSample != null && DicMaterialSample.TryGetValue(MaterialIndex, out ModelMaterialSample StaticSample))
+            {
+                Offset = Definition.Materials[MaterialIndex].UvOffset + StaticSample.TextureOffset;
+                return true;
+            }
+            Offset = Vector2.Zero;
+            return false;
         }
 
         // Each completed loop adds the clip's end-start offset, so scrolling continues instead of
         // snapping back to the first key. The result is wrapped to [0, 1) to keep float precision.
-        private void ApplyUVTransform(AnimatedPart Part)
+        internal void ApplyUVTransform(AnimatedPart Part)
         {
             Vector2 Offset;
             if (TryGetAnimatedUVOffset(Part.MaterialIndex, out Vector2 AnimatedOffset))
@@ -1515,6 +1436,100 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
+        private void ApplyKeyedBillboards(Matrix BillboardView)
+        {
+            BillboardView.Decompose(out _, out Quaternion ViewRotation, out _);
+            System.Numerics.Quaternion Facing = new System.Numerics.Quaternion(-ViewRotation.X, -ViewRotation.Y, -ViewRotation.Z, ViewRotation.W);
+            System.Numerics.Matrix4x4 CameraFacing = System.Numerics.Matrix4x4.CreateFromQuaternion(Facing);
+            System.Numerics.Matrix4x4 VerticalFacing = CameraFacing;
+            VerticalFacing.M12 = VerticalFacing.M21 = VerticalFacing.M23 = VerticalFacing.M32 = 0;
+            VerticalFacing.M22 = 1;
+            foreach (KeyValuePair<int, ModelNodePose> Entry in DicNodePose)
+            {
+                ModelNodePose Pose = Entry.Value;
+                if (!Pose.UseTransform || Pose.BillboardMode == ModelBillboardModes.None)
+                {
+                    continue;
+                }
+
+                System.Numerics.Matrix4x4 Local = Pose.LocalTransform;
+                System.Numerics.Vector3 Position = Local.Translation;
+                Local.Translation = System.Numerics.Vector3.Zero;
+                if (Pose.BillboardMode == ModelBillboardModes.ProjectedVertical)
+                {
+                    Local *= VerticalFacing;
+                }
+                else
+                {
+                    Local *= CameraFacing;
+                }
+                Local.Translation = Position;
+                AnimatedScene.Armature.LogicalNodes[Entry.Key].LocalMatrix = Local;
+            }
+        }
+
+        internal virtual void ApplyScenePose(bool TimeChanged, bool FaceCamera, Matrix BillboardView)
+        {
+            if (TimeChanged)
+            {
+                if (ListAnimationPoseSample != null)
+                {
+                    ApplyAnimationPoseSequence();
+                }
+                else
+                {
+                    AnimatedScene.Armature.SetAnimationFrame(SelectedAnimationIndex, Convert.ToSingle(AnimationTime), false);
+                }
+
+                if (DicNodePose != null)
+                {
+                    foreach (KeyValuePair<int, ModelNodePose> Entry in DicNodePose)
+                    {
+                        NodeInstance Node = AnimatedScene.Armature.LogicalNodes[Entry.Key];
+                        ModelNodePose Pose = Entry.Value;
+                        if (Pose.UseTransform)
+                        {
+                            Node.LocalMatrix = Pose.LocalTransform;
+                        }
+                        if (Pose.ArrayMorphWeight != null)
+                        {
+                            Node.MorphWeights = SparseWeight8.Create(Pose.ArrayMorphWeight);
+                        }
+                    }
+                }
+
+                if (DicNodeTurn != null)
+                {
+                    foreach (KeyValuePair<int, System.Numerics.Matrix4x4> Entry in DicNodeTurn)
+                    {
+                        NodeInstance Node = AnimatedScene.Armature.LogicalNodes[Entry.Key];
+                        Node.LocalMatrix = Entry.Value * Node.LocalMatrix;
+                    }
+                }
+            }
+
+            if (FaceCamera)
+            {
+                ApplyBillboardPose(BillboardView);
+                if (HasKeyedBillboards)
+                {
+                    ApplyKeyedBillboards(BillboardView);
+                }
+            }
+
+            RefreshDrawableTransforms();
+        }
+
+        internal virtual bool HasCameraFacingParts()
+        {
+            return HasKeyedBillboards || BillboardNodes.Count > 0;
+        }
+
+        internal virtual bool IsCameraFacingPart(AnimatedPart Part)
+        {
+            return Part.BillboardRoot != null;
+        }
+
         private void ApplyAnimationFrame(Matrix? BillboardView = null)
         {
             bool TimeChanged = AppliedAnimationIndex != SelectedAnimationIndex || AppliedAnimationTime != AnimationTime;
@@ -1526,30 +1541,7 @@ namespace ProjectEternity.Core.Rendering
             }
 
 
-            if (EffectPlayback != null)
-            {
-                System.Numerics.Quaternion Rotation = System.Numerics.Quaternion.Identity;
-                if (FaceCamera && BillboardView.Value.Decompose(out _, out Quaternion ViewRotation, out _))
-                {
-                    Rotation = new System.Numerics.Quaternion(ViewRotation.X, ViewRotation.Y, ViewRotation.Z, ViewRotation.W);
-                }
-
-                EffectPlayback.SetFrame(SelectedAnimationIndex, (float)AnimationTime, FaceCamera, Rotation);
-            }
-            else
-            {
-                if (TimeChanged)
-                {
-                    AnimatedScene.Armature.SetAnimationFrame(SelectedAnimationIndex, (float)AnimationTime, false);
-                }
-
-                if (FaceCamera)
-                {
-                    ApplyBillboardPose(BillboardView.Value);
-                }
-
-                RefreshDrawableTransforms();
-            }
+            ApplyScenePose(TimeChanged, FaceCamera, BillboardView.GetValueOrDefault());
 
             AppliedAnimationIndex = SelectedAnimationIndex;
             AppliedAnimationTime = AnimationTime;
@@ -1562,10 +1554,10 @@ namespace ProjectEternity.Core.Rendering
 
             // The spell panel samples the pose, then draws it. Camera-facing cards are the only
             // vertices that still change between those two calls.
-            bool OnlyBillboards = !TimeChanged && BillboardView.HasValue;
+            bool OnlyBillboards = !TimeChanged && BillboardView.HasValue && !HasKeyedBillboards;
             foreach (AnimatedPart Part in ListAnimatedPart)
             {
-                if (OnlyBillboards && Part.BillboardRoot == null && (Part.EffectDrawable == null || !Part.EffectDrawable.HasBillboard))
+                if (OnlyBillboards && !IsCameraFacingPart(Part))
                 {
                     continue;
                 }
@@ -1588,7 +1580,7 @@ namespace ProjectEternity.Core.Rendering
                 }
 
                 ApplyLighting(Part, Transform);
-                if (Part.IsTranslucent || Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
+                if (KeepsPosedPositions(Part))
                 {
                     ComputeBounds(Part);
                 }
@@ -1737,7 +1729,7 @@ namespace ProjectEternity.Core.Rendering
                     {
                         TextureHasTransparency = ListTexture[MaterialTexture.LogicalIndex].HasTransparency;
                     }
-                    AnimatedPart NewAnimatedPart = new AnimatedPart
+                    AnimatedPart NewAnimatedPart = new AnimatedPart(MaterialData)
                     {
                         Part = NewMeshPart,
                         Buffer = VertexBuffer,
@@ -1772,7 +1764,7 @@ namespace ProjectEternity.Core.Rendering
                     }
                     ApplyLighting(NewAnimatedPart, Transform);
                     VertexBuffer.SetData(ArrayVertex);
-                    if (NewAnimatedPart.IsTranslucent || NewAnimatedPart.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
+                    if (KeepsPosedPositions(NewAnimatedPart))
                     {
                         ComputeBounds(NewAnimatedPart);
                     }
@@ -1843,8 +1835,21 @@ namespace ProjectEternity.Core.Rendering
             ArrayVertex[CurrentVertexID++] = new VertexPositionColorTexture(new Vector3(VertexPosition.X, VertexPosition.Y, VertexPosition.Z), Color.White, new Vector2(UV.X, UV.Y));
         }
 
+        private void UpdateCpuLighting()
+        {
+            foreach (AnimatedPart LitPart in ListAnimatedPart)
+            {
+                IGeometryTransform Transform = GetPartTransform(LitPart);
+                if (Transform != null)
+                {
+                    ApplyLighting(LitPart, Transform);
+                    LitPart.Buffer.SetData(LitPart.Vertices, 0, LitPart.Vertices.Length, SetDataOptions.Discard);
+                }
+            }
+        }
+
         // Normals follow skinning and morphing, so this runs again for every animation frame.
-        private void ApplyLighting(AnimatedPart Part, IGeometryTransform Transform)
+        internal void ApplyLighting(AnimatedPart Part, IGeometryTransform Transform)
         {
             System.Numerics.Vector4 MaterialColor = SampleMaterialColor(Part);
             if (Part.RawOpacity != null)
@@ -1852,6 +1857,7 @@ namespace ProjectEternity.Core.Rendering
                 MaterialColor.W = 1;
             }
 
+            bool PreserveVertexAlpha = Part.IsTranslucent || HasTranslucentOpacityOverride(Part);
             for (int V = 0; V < Part.Vertices.Length; V++)
             {
                 System.Numerics.Vector4 Source = Part.SourceColors[V] * MaterialColor;
@@ -1862,14 +1868,10 @@ namespace ProjectEternity.Core.Rendering
                 {
                     System.Numerics.Vector3 Normal = Part.Decoder.GetNormal(Part.Indices[V], Transform);
 
-                    Vector3 WorldNormal;
+                    Vector3 ModelNormal = Vector3.Zero;
                     if (FloatingPoint.IsFinite(Normal.X) && FloatingPoint.IsFinite(Normal.Y) && FloatingPoint.IsFinite(Normal.Z))
                     {
-                        WorldNormal = new Vector3(Normal.X, Normal.Y, Normal.Z);
-                    }
-                    else
-                    {
-                        WorldNormal = Vector3.Zero;
+                        ModelNormal = new Vector3(Normal.X, Normal.Y, Normal.Z);
                     }
 
                     bool TwoSidedLight = Part.IsTranslucent || Part.IsAdditive;
@@ -1877,7 +1879,15 @@ namespace ProjectEternity.Core.Rendering
                     {
                         TwoSidedLight = Part.DoubleSided;
                     }
-                    VertexColor = CurrentLighting.Apply(VertexColor, WorldNormal, Part.SelfIllumination, TwoSidedLight);
+                    Vector3 WorldPosition = Vector3.Zero;
+                    Vector3 WorldNormal = Vector3.Zero;
+                    if (CurrentLighting.ListPointLight.Count != 0)
+                    {
+                        WorldPosition = Vector3.Transform(Part.Vertices[V].Position, PointLightWorld);
+                        WorldNormal = Vector3.TransformNormal(ModelNormal, PointLightNormalTransform);
+                    }
+
+                    VertexColor = CurrentLighting.Apply(VertexColor, ModelNormal, Part.SelfIllumination, TwoSidedLight, WorldPosition, WorldNormal);
                 }
 
                 VertexColor = Vector3.Clamp(VertexColor, Vector3.Zero, Vector3.One);
@@ -1887,7 +1897,7 @@ namespace ProjectEternity.Core.Rendering
                     continue;
                 }
 
-                if (!Part.IsTranslucent)
+                if (!PreserveVertexAlpha)
                 {
                     // The opaque pass keeps only alpha 255, so a zero vertex alpha is discarded.
                     // Writing it as opaque black covers whatever is behind the triangle.
@@ -1925,7 +1935,7 @@ namespace ProjectEternity.Core.Rendering
         // The opaque pass still blends: source alpha, one minus source alpha. Vertex alpha below 1
         // therefore fades the triangle, including render mode 0. Render mode 1 always blends.
         // Files without source material data fall back to texture or vertex alpha.
-        private static bool IsBlended(int Mode, float Opacity, bool? TextureHasTransparency, System.Numerics.Vector4[] VertexColors)
+        internal static bool IsBlended(int Mode, float Opacity, bool? TextureHasTransparency, System.Numerics.Vector4[] VertexColors)
         {
             if (Mode == 1)
             {
@@ -1956,7 +1966,7 @@ namespace ProjectEternity.Core.Rendering
             return Metadata.RenderMode(GltfMaterial);
         }
 
-        private static void ComputeBounds(AnimatedPart Part)
+        internal static void ComputeBounds(AnimatedPart Part)
         {
             Vector3 Sum = Vector3.Zero;
             Vector3 Min = new Vector3(float.MaxValue), Max = new Vector3(float.MinValue);
@@ -2101,15 +2111,6 @@ namespace ProjectEternity.Core.Rendering
             {
                 PreviousVertexSampler0 = null;
             }
-            SamplerState PreviousVertexSampler1;
-            if (GpuDraw)
-            {
-                PreviousVertexSampler1 = GraphicsDevice.VertexSamplerStates[1];
-            }
-            else
-            {
-                PreviousVertexSampler1 = null;
-            }
             Microsoft.Xna.Framework.Graphics.Texture PreviousVertexTexture0;
             if (GpuDraw)
             {
@@ -2119,37 +2120,13 @@ namespace ProjectEternity.Core.Rendering
             {
                 PreviousVertexTexture0 = null;
             }
-            Microsoft.Xna.Framework.Graphics.Texture PreviousVertexTexture1;
-            if (GpuDraw)
-            {
-                PreviousVertexTexture1 = GraphicsDevice.VertexTextures[1];
-            }
-            else
-            {
-                PreviousVertexTexture1 = null;
-            }
             try
             {
                 Matrix ModelView = World * View;
-                if (UsesGpuMesh)
-                {
-                    GpuWorldViewProjection = ModelView * Projection;
-                    UpdateGpuLighting();
-                }
-                if (BillboardNodes.Count > 0 || EffectPlayback != null && EffectPlayback.HasBillboards)
-                {
-                    ApplyAnimationFrame(ModelView);
-                }
-
-                ModelEffect.World = World;
-                ModelEffect.View = View;
-                ModelEffect.Projection = Projection;
-                ModelEffect.VertexColorEnabled = true;
-                ModelEffect.DiffuseColor = Vector3.One;
+                PrepareModelDraw(ModelEffect, World, ModelView, Projection);
+                SetModelDrawMatrices(ModelEffect, View, Projection, World);
                 ModelEffect.Alpha = Opacity;
                 ModelEffect.ReferenceAlpha = 255;
-
-                GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
 
                 GraphicsDevice.BlendState = BlendState.Opaque;
                 GraphicsDevice.DepthStencilState = DepthStencilState.Default;
@@ -2158,16 +2135,31 @@ namespace ProjectEternity.Core.Rendering
                 ListAdditivePart.Clear();
                 foreach (AnimatedPart Binding in ListAnimatedPart)
                 {
-                    IGeometryTransform Transform = GetPartTransform(Binding);
-                    if (Transform == null || !Transform.Visible)
+                    if (!IsPartVisible(Binding))
                     {
+                        continue;
+                    }
+
+                    float PartOpacity = GetPartOpacity(Binding, Opacity);
+                    if (PartOpacity <= 0)
+                    {
+                        continue;
+                    }
+                    ModelEffect.Alpha = PartOpacity;
+                    if (DicMaterialSample != null && DicMaterialSample.TryGetValue(Binding.MaterialIndex, out ModelMaterialSample Sample) && Sample.Additive)
+                    {
+                        ListAdditivePart.Add(Binding);
                         continue;
                     }
 
                     if (Binding.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
                     {
-                        if (Binding.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend || Opacity < 1)
+                        if (Binding.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend || PartOpacity < 1)
                         {
+                            if (WritesOpaqueDepth(Binding))
+                            {
+                                DrawPart(GraphicsDevice, ModelEffect, Binding);
+                            }
                             ListTranslucentPart.Add(Binding);
                         }
                         else
@@ -2185,12 +2177,12 @@ namespace ProjectEternity.Core.Rendering
                         continue;
                     }
 
-                    if (Opacity == 1)
+                    if (PartOpacity == 1)
                     {
                         DrawPart(GraphicsDevice, ModelEffect, Binding);
                     }
 
-                    if (Binding.IsTranslucent || Opacity < 1)
+                    if (IsPartTranslucent(Binding, PartOpacity))
                     {
                         ListTranslucentPart.Add(Binding);
                     }
@@ -2202,16 +2194,17 @@ namespace ProjectEternity.Core.Rendering
                 {
                     SortTranslucentParts(ModelView);
                     GraphicsDevice.BlendState = BlendState.AlphaBlend;
-                    if (Opacity < 1)
-                    {
-                        ModelEffect.AlphaFunction = CompareFunction.Always;
-                    }
-                    else
-                    {
-                        ModelEffect.AlphaFunction = CompareFunction.Less;
-                    }
                     foreach (AnimatedPart Binding in ListTranslucentPart)
                     {
+                        ModelEffect.Alpha = GetPartOpacity(Binding, Opacity);
+                        if (ModelEffect.Alpha < 1 && !WritesOpaqueDepth(Binding))
+                        {
+                            ModelEffect.AlphaFunction = CompareFunction.Always;
+                        }
+                        else
+                        {
+                            ModelEffect.AlphaFunction = CompareFunction.Less;
+                        }
                         if (Binding.IsShadowDecal)
                         {
                             GraphicsDevice.DepthStencilState = GetShadowDepthStencilState(GraphicsDevice, Binding.DrawOrder % 255 + 1);
@@ -2240,27 +2233,11 @@ namespace ProjectEternity.Core.Rendering
                     return;
                 }
 
-                // Addition is order independent, so no sorting is needed.
-                if (AdditivePremultiplied == null || AdditivePremultiplied.GraphicsDevice != GraphicsDevice)
-                {
-                    if (AdditivePremultiplied != null)
-                    {
-                        AdditivePremultiplied.Dispose();
-                    }
-                    AdditivePremultiplied = new BlendState
-                    {
-                        Name = "AdditivePremultiplied",
-                        ColorSourceBlend = Blend.One,
-                        ColorDestinationBlend = Blend.One,
-                        AlphaSourceBlend = Blend.Zero,
-                        AlphaDestinationBlend = Blend.One,
-                    };
-                }
-
-                GraphicsDevice.BlendState = AdditivePremultiplied;
+                GraphicsDevice.BlendState = GetAdditiveBlend(GraphicsDevice);
                 ModelEffect.AlphaFunction = CompareFunction.Always;
                 foreach (AnimatedPart Binding in ListAdditivePart)
                 {
+                    ModelEffect.Alpha = GetPartOpacity(Binding, Opacity);
                     DrawPart(GraphicsDevice, ModelEffect, Binding);
                 }
             }
@@ -2273,11 +2250,91 @@ namespace ProjectEternity.Core.Rendering
                 if (GpuDraw)
                 {
                     GraphicsDevice.VertexSamplerStates[0] = PreviousVertexSampler0;
-                    GraphicsDevice.VertexSamplerStates[1] = PreviousVertexSampler1;
                     GraphicsDevice.VertexTextures[0] = PreviousVertexTexture0;
-                    GraphicsDevice.VertexTextures[1] = PreviousVertexTexture1;
                 }
             }
+        }
+
+        internal BlendState GetAdditiveBlend(GraphicsDevice GraphicsDevice)
+        {
+            if (AdditivePremultiplied == null || AdditivePremultiplied.GraphicsDevice != GraphicsDevice)
+            {
+                if (AdditivePremultiplied != null)
+                {
+                    AdditivePremultiplied.Dispose();
+                }
+                AdditivePremultiplied = new BlendState
+                {
+                    Name = "AdditivePremultiplied",
+                    ColorSourceBlend = Blend.One,
+                    ColorDestinationBlend = Blend.One,
+                    AlphaSourceBlend = Blend.Zero,
+                    AlphaDestinationBlend = Blend.One,
+                };
+            }
+
+            return AdditivePremultiplied;
+        }
+
+        internal void PrepareModelDraw(AlphaTestEffect ModelEffect, Matrix World, Matrix ModelView, Matrix Projection)
+        {
+            if (CurrentLighting.ListPointLight.Count != 0 && PointLightWorld != World)
+            {
+                PointLightWorld = World;
+                PointLightNormalTransform = Matrix.Transpose(Matrix.Invert(World));
+                if (!UsesGpuMesh)
+                {
+                    UpdateCpuLighting();
+                }
+            }
+
+            if (UsesGpuMesh)
+            {
+                GpuWorldViewProjection = ModelView * Projection;
+                GpuFogVector = GetFogVector(ModelEffect, ModelView);
+                UpdateGpuLighting();
+            }
+
+            if (HasCameraFacingParts())
+            {
+                ApplyAnimationFrame(ModelView);
+            }
+        }
+
+        internal static void SetModelDrawMatrices(AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World)
+        {
+            ModelEffect.World = World;
+            ModelEffect.View = View;
+            ModelEffect.Projection = Projection;
+            ModelEffect.VertexColorEnabled = true;
+            ModelEffect.DiffuseColor = Vector3.One;
+        }
+
+        internal bool IsPartVisible(AnimatedPart ModelPart)
+        {
+            IGeometryTransform Transform = GetPartTransform(ModelPart);
+            return Transform != null && Transform.Visible;
+        }
+
+        internal bool IsPartAdditive(AnimatedPart ModelPart)
+        {
+            return ModelPart.IsAdditive || DicMaterialSample != null
+                && DicMaterialSample.TryGetValue(ModelPart.MaterialIndex, out ModelMaterialSample MaterialSample) && MaterialSample.Additive;
+        }
+
+        internal bool IsPartTranslucent(AnimatedPart ModelPart, float PartOpacity)
+        {
+            if (ModelPart.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
+            {
+                return ModelPart.IsTranslucent || PartOpacity < 1 || HasPartTextureOverride(ModelPart) || HasTranslucentOpacityOverride(ModelPart);
+            }
+
+            return ModelPart.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend || PartOpacity < 1;
+        }
+
+        internal bool HasOpaqueTexels(AnimatedPart ModelPart, float PartOpacity)
+        {
+            return WritesOpaqueDepth(ModelPart) || ModelPart.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend && PartOpacity == 1;
         }
 
         private DepthStencilState GetShadowDepthStencilState(GraphicsDevice GraphicsDevice, int Reference)
@@ -2343,7 +2400,7 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private void DrawPart(GraphicsDevice GraphicsDevice, AlphaTestEffect ModelEffect, AnimatedPart Binding)
+        internal void DrawPart(GraphicsDevice GraphicsDevice, AlphaTestEffect ModelEffect, AnimatedPart Binding)
         {
             if (UsesGpuMesh)
             {
@@ -2352,24 +2409,20 @@ namespace ProjectEternity.Core.Rendering
             }
             SetCull(GraphicsDevice, Binding, ModelEffect);
             MeshPart ActivePart = Binding.Part;
-            Texture2D PartTexture = ActivePart.Texture;
-            if (PartTexture == null)
-            {
-                PartTexture = WhiteTexture;
-            }
-            ModelEffect.Texture = PartTexture;
+            ModelEffect.Texture = GetPartTexture(Binding);
             GraphicsDevice.SetVertexBuffer(ActivePart.Vertices);
 
             foreach (EffectPass ActivePass in PreparePartEffect(ModelEffect, Binding).CurrentTechnique.Passes)
             {
                 ActivePass.Apply();
+                GraphicsDevice.SamplerStates[0] = Binding.TextureSampler;
                 GraphicsDevice.DrawPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, 0, ActivePart.TriangleCount);
             }
         }
 
         private Effect PreparePartEffect(AlphaTestEffect ModelEffect, AnimatedPart Binding)
         {
-            if (Binding.RawOpacity == null && Binding.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend && PremultipliedTextures)
+            if (Binding.RawOpacity == null && Binding.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend && PartTextureIsPremultiplied(Binding))
             {
                 return ModelEffect;
             }
@@ -2380,10 +2433,14 @@ namespace ProjectEternity.Core.Rendering
             }
             MaterialEffect.Parameters["MaterialAlphaMode"].SetValue(Convert.ToInt32(Binding.MaterialAlphaMode));
             MaterialEffect.Parameters["AlphaCutoff"].SetValue(Binding.AlphaCutoff);
+            MaterialEffect.Parameters["WriteOpaqueDepth"].SetValue(WritesOpaqueDepth(Binding));
             MaterialEffect.Parameters["GlobalOpacity"].SetValue(ModelEffect.Alpha);
-            MaterialEffect.Parameters["TexturePremultiplied"].SetValue(Convert.ToSingle(PremultipliedTextures));
+            MaterialEffect.Parameters["TexturePremultiplied"].SetValue(Convert.ToSingle(PartTextureIsPremultiplied(Binding)));
             MaterialEffect.Parameters["VertexPremultiplied"].SetValue(Convert.ToSingle(Binding.RawOpacity == null && Binding.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend));
-            MaterialEffect.Parameters["WorldViewProjection"].SetValue(ModelEffect.World * ModelEffect.View * ModelEffect.Projection);
+            Matrix ModelView = ModelEffect.World * ModelEffect.View;
+            MaterialEffect.Parameters["WorldViewProjection"].SetValue(ModelView * ModelEffect.Projection);
+            MaterialEffect.Parameters["FogVector"].SetValue(GetFogVector(ModelEffect, ModelView));
+            MaterialEffect.Parameters["FogColor"].SetValue(ModelEffect.FogColor);
             float ShaderOpacity = 1f;
             if (Binding.RawOpacity != null)
             {
@@ -2410,13 +2467,26 @@ namespace ProjectEternity.Core.Rendering
                     break;
             }
             MaterialEffect.Parameters["AlphaPass"].SetValue(AlphaPass);
-            Texture2D ModelTexture = Binding.Part.Texture;
-            if (ModelTexture == null)
-            {
-                ModelTexture = WhiteTexture;
-            }
-            MaterialEffect.Parameters["ModelTexture"].SetValue(ModelTexture);
+            MaterialEffect.Parameters["ModelTexture"].SetValue(GetPartTexture(Binding));
             return MaterialEffect;
+        }
+
+        // Use the same camera-depth fog factor as MonoGame's AlphaTestEffect.
+        private static Vector4 GetFogVector(AlphaTestEffect ModelEffect, Matrix ModelView)
+        {
+            if (!ModelEffect.FogEnabled)
+            {
+                return Vector4.Zero;
+            }
+
+            float FogSpan = ModelEffect.FogStart - ModelEffect.FogEnd;
+            if (FogSpan == 0)
+            {
+                return Vector4.UnitW;
+            }
+
+            float FogScale = 1 / FogSpan;
+            return new Vector4(ModelView.M13 * FogScale, ModelView.M23 * FogScale, ModelView.M33 * FogScale, (ModelView.M43 + ModelEffect.FogStart) * FogScale);
         }
 
         // Depth writes are off for blended parts, so a closed shell (e.g. a glass bulb) drawn in file order can paint
@@ -2488,17 +2558,13 @@ namespace ProjectEternity.Core.Rendering
                 return;
             }
 
-            Texture2D PartTexture = ActivePart.Texture;
-            if (PartTexture == null)
-            {
-                PartTexture = WhiteTexture;
-            }
-            ModelEffect.Texture = PartTexture;
+            ModelEffect.Texture = GetPartTexture(Binding);
             GraphicsDevice.SetVertexBuffer(ActivePart.Vertices);
             GraphicsDevice.Indices = ActivePart.Indices;
             foreach (EffectPass ActivePass in PreparePartEffect(ModelEffect, Binding).CurrentTechnique.Passes)
             {
                 ActivePass.Apply();
+                GraphicsDevice.SamplerStates[0] = Binding.TextureSampler;
                 GraphicsDevice.DrawIndexedPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, 0, 0, TriangleCount);
             }
 
@@ -2567,6 +2633,13 @@ namespace ProjectEternity.Core.Rendering
             ShadowDepthStencilStates.Clear();
             ShadowTextureIndices.Clear();
             ListAnimationName.Clear();
+            foreach (AnimatedPart Part in ListAnimatedPart)
+            {
+                if (Part.TextureSampler != SamplerState.LinearWrap)
+                {
+                    Part.TextureSampler.Dispose();
+                }
+            }
             ListAnimatedPart.Clear();
             DrawableTransforms.Clear();
             MeshDecoders.Clear();
@@ -2580,7 +2653,6 @@ namespace ProjectEternity.Core.Rendering
             MaterialEffect = null;
             IsUVOnlyAnimation = Array.Empty<bool>();
             AnimatedScene = null;
-            EffectPlayback = null;
             SelectedAnimationIndex = -1;
         }
     }

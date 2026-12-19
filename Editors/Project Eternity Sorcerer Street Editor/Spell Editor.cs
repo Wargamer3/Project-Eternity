@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -18,23 +17,50 @@ namespace ProjectEternity.Editors.SorcererStreetSpellEditor
         public SpellEditor()
         {
             InitializeComponent();
-            List<string> ListAllowedTargets = new List<string>() { "ManualSkillActivationSorcererStreet" };
-            List<string> ListAllowedRequirements = new List<string>() { "SorcererStreetRequirement" };
-            List<string> ListAllowedEffect = new List<string>() { "SorcererStreetEffect" };
 
-            ManualSkillTarget[] ArraySkillTargets = ManualSkillTarget.DicDefaultTarget.Values.Where(T => T is ManualSkillActivationSorcererStreet).OrderBy(T => T.ToString()).ToArray();
-            BaseSkillRequirement[] ArrayRequirement = BaseSkillRequirement.DicDefaultRequirement.Values.Where(R => R is SorcererStreetRequirement).OrderBy(R => R.ToString()).ToArray();
-            BaseEffect[] ArrayEffects = BaseEffect.DicDefaultEffect.Values.Where(E => E is SorcererStreetEffect).OrderBy(E => E.ToString()).ToArray();
+            List<ManualSkillTarget> ListTarget = new List<ManualSkillTarget>();
+            foreach (ManualSkillTarget AvailableTarget in ManualSkillTarget.DicDefaultTarget.Values)
+            {
+                if (AvailableTarget is ManualSkillActivationSorcererStreet)
+                {
+                    ListTarget.Add(AvailableTarget);
+                }
+            }
 
-            foreach (ManualSkillTarget ActiveTarget in ArraySkillTargets)
+            ListTarget.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
+
+            List<BaseSkillRequirement> ListRequirement = new List<BaseSkillRequirement>();
+            foreach (BaseSkillRequirement AvailableRequirement in BaseSkillRequirement.DicDefaultRequirement.Values)
+            {
+                if (AvailableRequirement is SorcererStreetRequirement)
+                {
+                    ListRequirement.Add(AvailableRequirement);
+                }
+            }
+
+            ListRequirement.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
+
+            List<BaseEffect> ListEffect = new List<BaseEffect>();
+            foreach (BaseEffect AvailableEffect in BaseEffect.DicDefaultEffect.Values)
+            {
+                if (AvailableEffect is SorcererStreetEffect)
+                {
+                    ListEffect.Add(AvailableEffect);
+                }
+            }
+
+            ListEffect.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
+
+
+            foreach (ManualSkillTarget ActiveTarget in ListTarget)
             {
                 cboTargetType.Items.Add(ActiveTarget.Copy());
             }
-            foreach (BaseSkillRequirement ActiveRequirement in ArrayRequirement)
+            foreach (BaseSkillRequirement ActiveRequirement in ListRequirement)
             {
                 cboRequirementType.Items.Add(ActiveRequirement.Copy());
             }
-            foreach (BaseEffect ActiveEffect in ArrayEffects)
+            foreach (BaseEffect ActiveEffect in ListEffect)
             {
                 cboEffectType.Items.Add(ActiveEffect.Copy());
             }

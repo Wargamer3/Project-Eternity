@@ -38,7 +38,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int CardHeight = 110;
         private int HeaderHeight = Constants.Height / 16;
 
-        private readonly Player ActivePlayer;
         private readonly string ActivePlayerName;
         private readonly CardBook ActiveBook;
         private readonly CardBook GlobalBook;
@@ -60,28 +59,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Dictionary<string, BaseEffect> DicEffect;
         public Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget;
         public Dictionary<string, ManualSkillTarget> DicManualSkillTarget;
-
-        public EditBookCardListFilterScreen(Player ActivePlayer, CardBook ActiveBook, Filters Filter)
-        {
-            RequireFocus = true;
-            RequireDrawFocus = true;
-            this.ActivePlayer = ActivePlayer;
-            this.ActiveBook = ActiveBook;
-            ActivePlayerName = ActivePlayer.Name;
-            DrawBackground = true;
-            GlobalBook = ActivePlayer.Inventory.GlobalBook;
-            ListFilteredCard = new List<CardInfo>();
-            FillCardList(Filter, null);
-
-            Symbols = CardSymbols.Symbols;
-            Icons = IconHolder.Icons;
-
-            DicUnitType = PlayerManager.DicUnitType;
-            DicRequirement = PlayerManager.DicRequirement;
-            DicEffect = PlayerManager.DicEffect;
-            DicAutomaticSkillTarget = PlayerManager.DicAutomaticSkillTarget;
-            DicManualSkillTarget = PlayerManager.DicManualSkillTarget;
-        }
 
         public EditBookCardListFilterScreen(CardBook GlobalBook, Filters Filter, Card LastCard, bool DrawBackground, Dictionary<string, Unit> DicUnitType, Dictionary<string,
             BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string,
@@ -357,9 +334,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         SpellCard ActiveSpellCard = ActiveCard.Card as SpellCard;
                         if (ActiveSpellCard != null)
                         {
-                            //if (ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.NoTarget
-                            //    || ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.Creature
-                            //    || ActiveSpellCard.SpellTarget == SpellCard.SpellTargets.Area)
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
@@ -405,25 +379,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputConfirmPressed() && ListFilteredCard.Count > 0)
             {
-                if (ActivePlayer == null)
-                {
-                    Card SelectedCard = ListFilteredCard[CursorIndex].Card;
-                    Card CopyCard = ActiveBook.DicCardsByType[SelectedCard.CardType][SelectedCard.Path].Card.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-                    ListSelectedCard.Add(CopyCard);
+                Card SelectedCard = ListFilteredCard[CursorIndex].Card;
+                Card CopyCard = ActiveBook.DicCardsByType[SelectedCard.CardType][SelectedCard.Path].Card.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                ListSelectedCard.Add(CopyCard);
 
-                    RemoveScreen(this);
-                }
-                else
-                {
-                    Card SelectedCard = ListFilteredCard[CursorIndex].Card;
-                    if (!ActiveBook.DicCardsByType.ContainsKey(SelectedCard.CardType) || !ActiveBook.DicCardsByType[SelectedCard.CardType].ContainsKey(SelectedCard.Path))
-                    {
-                        Card CopyCard = GlobalBook.DicCardsByType[SelectedCard.CardType][SelectedCard.Path].Card.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-                        ActiveBook.AddCard(new CardInfo(CopyCard, 0));
-                    }
-
-                    PushScreen(new EditBookCardScreen(ActivePlayer, ActiveBook, ActiveBook.DicCardsByType[SelectedCard.CardType][SelectedCard.Path]));
-                }
+                RemoveScreen(this);
             }
             else if (InputHelper.InputCancelPressed())
             {

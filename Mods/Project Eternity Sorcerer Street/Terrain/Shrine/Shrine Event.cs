@@ -6,7 +6,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A result a shrine can draw: the name and oracle it shows, and the skill chain it activates.</summary>
     public class ShrineEvent
     {
         public const string FolderPath = "Content/Sorcerer Street/Shrine Events/";
@@ -20,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly string SkillChainName;
         public readonly List<BaseAutomaticSkill> ListActiveSkill;
 
-        /// <summary>Loads the event. The skill chain is only loaded when the skill dictionaries are given.</summary>
         public ShrineEvent(string Path, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect,
             Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
@@ -54,7 +52,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // The chain editor leaves the targets empty: every effect starts from the player who visits the shrine.
         private void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
         {
             foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
@@ -78,7 +75,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>The visitor is already set in the map context: whether an ability of the chain can play at this shrine. The draw skips events that cannot.</summary>
         public bool CanActivateOnShrine()
         {
             foreach (BaseAutomaticSkill ActiveSkill in ListActiveSkill)
@@ -93,7 +89,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
-        /// <summary>The visitor is already set in the map context: plays every ability of the chain waiting for a shrine.</summary>
         public void ActivateOnShrine()
         {
             foreach (BaseAutomaticSkill ActiveSkill in ListActiveSkill)

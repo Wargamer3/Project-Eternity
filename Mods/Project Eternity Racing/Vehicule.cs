@@ -10,424 +10,232 @@ namespace ProjectEternity.GameScreens.RacingScreen
 {
     public abstract class Vehicule : Object3D
     {
-        public enum TunnelChangePredictionResults { Aligned, Turn, Overshoot, Undershoot }
-
-        public AITunnel CurrentAITunnel;
-        public AITunnel NextAITunnel;
-
         public Vector3 Speed;
-        public float Throttle;
-        public float Steer;
-        public bool Boosting;
-        public bool PoseCommanded;
-        public ShipWorld World;
-        public readonly float Acceleration;
-        public readonly float MaxSpeed;
-        public readonly float Friction;
-        public readonly float LateralFriction;
-        public readonly float BrakePower;
-        public readonly float RotationMaxSpeedPerSecond;
-        public double BoostPower;
+        public ShipSimulation Simulation;
+        /// <summary>
+        /// Where the ship goes if it holds its controls, made by the ship world each tick.
+        /// </summary>
+        public ShipBasePrediction BasePrediction;
+        /// <summary>
+        /// The weapon in the ship's only weapon slot, none until a depot gives one.
+        /// </summary>
+        public RacingWeapon Weapon;
+        /// <summary>
+        /// A vampire hunts the other ships with its vampire cable; a ship its spear holds long enough becomes one.
+        /// </summary>
+        public bool IsVampire;
+        /// <summary>
+        /// Set for the race's vampire from the start, as opposed to a ship converted during the race.
+        /// </summary>
+        public bool IsVampireBot;
+        /// <summary>
+        /// Inside a smoke screen, set each update by the race's smoke screens. A bot in the smoke takes no combat actions.
+        /// </summary>
+        public bool IsInSmoke;
+        public readonly VampireDrain Drain;
+        /// <summary>
+        /// How built the ship looks, from 0 to 1: a reset takes it apart, then builds it again.
+        /// </summary>
+        public float BuildProgress = 1f;
+        /// <summary>
+        /// The particle systems the ship plays, as its vehicle names them.
+        /// </summary>
+        public ShipEffectSettings EffectSettings;
+        /// <summary>
+        /// The sounds the ship plays, from its vehicle.
+        /// </summary>
+        public ShipSoundSettings SoundSettings;
+        public ShipImpactSettings ImpactSettings;
+        /// <summary>
+        /// Set as a blast or an EMP hits the ship, until its effects update plays the hit.
+        /// </summary>
+        protected bool HasNewWeaponHit;
+        protected bool HasNewEMPHit;
+        /// <summary>
+        /// The splashes and ripples the water volumes started for the ship, until its effects update plays them.
+        /// </summary>
+        protected readonly List<ShipWaterSplash> ListNewWaterSplash;
 
         public ActionPanelHolder ListActionMenuChoice;
 
-        protected readonly List<AITunnel> ListAITunnel;
-        protected readonly List<Object3D> ListCollisionBox;
-        internal AntiGravPropulsor[] ArrayAntiGravPropulsor;
-
-        public Vehicule(List<AITunnel> ListAITunnel, List<Object3D> ListCollisionBox)
+        public Vehicule()
             : base()
         {
             ListActionMenuChoice = new ActionPanelHolder();
-            Acceleration = 100f;
-            Friction = 1f;
-            LateralFriction = 0.07f;
-            RotationMaxSpeedPerSecond = MathHelper.ToRadians(35);
-            MaxSpeed = 200f;
-            BrakePower = 100f;
-            ArrayAntiGravPropulsor = new AntiGravPropulsor[0];
-
-            this.ListAITunnel = ListAITunnel;
-            this.ListCollisionBox = ListCollisionBox;
+            Drain = new VampireDrain();
+            ListNewWaterSplash = new List<ShipWaterSplash>();
         }
 
-        public Vehicule(GraphicsDevice g, Matrix Projection, List<AITunnel> ListAITunnel, List<Object3D> ListCollisionBox)
+        public Vehicule(GraphicsDevice g, Matrix Projection)
             : base(g, Projection)
         {
             ListActionMenuChoice = new ActionPanelHolder();
-            Acceleration = 100f;
-            Friction = 1f;
-            LateralFriction = 0.07f;
-            RotationMaxSpeedPerSecond = MathHelper.ToRadians(35);
-            MaxSpeed = 200f;
-            BrakePower = 100f;
-            ArrayAntiGravPropulsor = new AntiGravPropulsor[0];
-
-            this.ListAITunnel = ListAITunnel;
-            this.ListCollisionBox = ListCollisionBox;
+            Drain = new VampireDrain();
+            ListNewWaterSplash = new List<ShipWaterSplash>();
         }
 
         public abstract void Load(ContentManager Content, GraphicsDevice g);
 
+        /// <summary>
+        /// Draws the ship seen through a view's camera, whose projection follows the view's shape.
+        /// </summary>
+        public abstract void Draw(CustomSpriteBatch g, Matrix View, Matrix Projection);
+
+        /// <summary>
+        /// Draws the ship's opaque hull into the scene depth the drawer has bound.
+        /// </summary>
+        public abstract void DrawSceneDepth(ShipSceneDepthDrawer DepthDrawer);
+
+        /// <summary>
+        /// Lights the ship by the level's lights where it is, in linear colours.
+        /// </summary>
+        public abstract void SetLight(ModelLight ShipLight);
+
+        /// <summary>
+        /// The ship's paint reflects the cube of the map it races on; null keeps the paint's own.
+        /// </summary>
+        public abstract void SetLevelEnvironment(TextureCube MapEnvironment);
+
+        /// <summary>
+        /// Frees what the ship loaded itself and the content manager does not own, as the race unloads.
+        /// </summary>
+        public abstract void Unload();
+
+        /// <summary>
+        /// Plays and moves the ship's particle effects at its pose after the world's step.
+        /// </summary>
+        public abstract void UpdateEffects(RaceEffects Effects, float DeltaTime);
+
+        /// <summary>
+        /// Where the socket of the ship's parts is, in simulation units, or the ship's origin when its parts have no such socket.
+        /// </summary>
+        public abstract Vector3 GetSocketSimulationLocation(string SocketName);
+
+        /// <summary>
+        /// A cannon ball, air blast or mine blast first pushes the ship: its next effects update plays the weapon hit.
+        /// </summary>
+        public void ShowWeaponHit()
+        {
+            HasNewWeaponHit = true;
+        }
+
+        /// <summary>
+        /// An EMP hits the ship: its next effects update plays the EMP hit.
+        /// </summary>
+        public void ShowEMPHit()
+        {
+            HasNewEMPHit = true;
+        }
+
+        /// <summary>
+        /// A water volume splashes as the ship drops into it or leaves it, or ripples as its center enters it: its next effects update plays it.
+        /// </summary>
+        public void ShowWaterSplash(ShipWaterSplash NewSplash)
+        {
+            ListNewWaterSplash.Add(NewSplash);
+        }
+
         public void Update(GameTime gameTime)
         {
-            Throttle = 0f;
-            Steer = 0f;
-            Boosting = false;
+            Simulation.Input.Clear();
             ListActionMenuChoice.Last().Update(gameTime);
-            float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
-            if (World != null)
-            {
-                World.Drive(this, dt);
-            }
-            else
-            {
-                Speed += RacingMap.Gravity * dt;
-                ApplyFriction(dt);
-
-                foreach (AntiGravPropulsor AntiGravPropulsor in ArrayAntiGravPropulsor)
-                {
-                    Speed += AntiGravPropulsor.UpdatePropulsorTrust(gameTime, Speed, ListCollisionBox);
-                }
-
-                UpdatePosition(gameTime);
-                SnapPropulsors();
-            }
 
             DoUpdate(gameTime);
         }
 
-        private void UpdatePosition(GameTime gameTime)
-        {
-            Vector3 FinalSpeed = Speed * (float)gameTime.ElapsedGameTime.TotalSeconds;
-            TeleportRelative(FinalSpeed);
-            /*PolygonMesh.PolygonMeshCollisionResult Result = GetClosestObject(ListCollisionBox, FinalSpeed);
-            if (Result.Collided)
-            {
-                TeleportRelative(FinalSpeed + Result.Axis * Result.Distance);
-                float CollisionSpeed = Vector3.Dot(Result.Axis, Speed);
-                Speed -= Result.Axis * CollisionSpeed;
-            }
-            else
-            {
-                TeleportRelative(FinalSpeed);
-            }*/
-        }
-
         protected abstract void DoUpdate(GameTime gameTime);
 
-        protected AntiGravPropulsor CreateAntiGravPropulsor(GraphicsDevice g, Matrix Projection, float Length, Vector3 LocalOffset)
-        {
-            AntiGravPropulsor NewAntiGravPropulsor = new AntiGravPropulsor(g, Projection, Length);
-            NewAntiGravPropulsor.LocalOffset = LocalOffset;
-            NewAntiGravPropulsor.Teleport(Position + Vector3.Transform(LocalOffset, Rotation));
-
-            return NewAntiGravPropulsor;
-        }
-
-        protected void CreateCornerPropulsors(GraphicsDevice g, Matrix Projection)
-        {
-            Vector3[] Local =
-            {
-                new Vector3(0.7f, -1f, 0.7f),
-                new Vector3(-0.7f, -1f, 0.7f),
-                new Vector3(0.7f, -1f, -0.7f),
-                new Vector3(-0.7f, -1f, -0.7f),
-            };
-            ArrayAntiGravPropulsor = new AntiGravPropulsor[Local.Length];
-            for (int i = 0; i < Local.Length; i++)
-            {
-                ArrayAntiGravPropulsor[i] = CreateAntiGravPropulsor(g, Projection, 1f, Local[i]);
-            }
-        }
-
-        public void SnapPropulsors()
-        {
-            foreach (AntiGravPropulsor Propulsor in ArrayAntiGravPropulsor)
-            {
-                SnapPropulsorToVehicule(Propulsor, Propulsor.LocalOffset);
-            }
-        }
-        
-        public void ApplyFriction(double TotalSeconds)
-        {
-            Speed = ComputeSpeedAfterFriction(TotalSeconds);
-
-            Speed = ComputeSpeedAfterLateralFriction(Speed);
-        }
-
-        public Vector3 ComputeSpeedAfterFriction(double TotalSeconds)
-        {
-            double FinalSpeedX = Speed.X * Math.Pow(Friction, TotalSeconds);
-            double FinalSpeedY = Speed.Y * Math.Pow(Friction, TotalSeconds);
-            double FinalSpeedZ = Speed.Z * Math.Pow(Friction, TotalSeconds);
-
-            return new Vector3((float)FinalSpeedX, (float)FinalSpeedY, (float)FinalSpeedZ);
-        }
-
-        public Vector3 ComputeSpeedAfterFriction(Vector3 Speed, double TotalSeconds)
-        {
-            double FinalSpeedX = Speed.X * Math.Pow(Friction, TotalSeconds);
-            double FinalSpeedY = Speed.Y * Math.Pow(Friction, TotalSeconds);
-            double FinalSpeedZ = Speed.Z * Math.Pow(Friction, TotalSeconds);
-
-            return new Vector3((float)FinalSpeedX, (float)FinalSpeedY, (float)FinalSpeedZ);
-        }
-
-        public Vector3 ComputeSpeedAfterLateralFriction(Vector3 Speed)
-        {
-            if (Speed.Length() == 0)
-            {
-                return Speed;
-            }
-
-            Vector3 VerticalSpeed = Up * Speed;
-            Vector3 HorizontalSpeed = Speed - VerticalSpeed;
-            if (HorizontalSpeed.Length() == 0)
-            {
-                return Speed;
-            }
-
-            Vector3 NormalisedHorizontalSpeed = Vector3.Normalize(HorizontalSpeed);
-            Vector3 Difference = NormalisedHorizontalSpeed - Forward;
-            Vector3 SpeedDifference = Difference * HorizontalSpeed.Length();
-
-            float SinValue = Vector3.Dot(Forward, Vector3.Normalize(HorizontalSpeed));
-            Vector3 FinalSpeed = HorizontalSpeed - SpeedDifference * LateralFriction;
-
-            return VerticalSpeed + FinalSpeed;
-        }
-        
+        /// <summary>
+        /// Thrust. Released after PrepareBoost, it spends the charged brake boost.
+        /// </summary>
         public void Accelerate(GameTime gameTime)
         {
-            if (World != null)
-            {
-                float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (BoostPower > 0)
-                {
-                    Throttle = 1f;
-                    Boosting = true;
-                    BoostPower -= BrakePower * dt;
-                    if (BoostPower < 0)
-                    {
-                        BoostPower = 0;
-                    }
-                }
-                else if (Vector3.Dot(Forward, Speed) < MaxSpeed)
-                {
-                    Throttle = 1f;
-                }
-                return;
-            }
-
-            if (BoostPower > 0)
-            {
-                Speed += Forward * BrakePower * (float)gameTime.ElapsedGameTime.TotalSeconds;
-                BoostPower -= BrakePower * (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (BoostPower < 0)
-                {
-                    BoostPower = 0;
-                }
-            }
-            else
-            {
-                if (Vector3.Dot(Forward, Speed) < MaxSpeed)
-                    Speed += Forward * Acceleration * (float)gameTime.ElapsedGameTime.TotalSeconds;
-            }
+            Simulation.Input.ThrustAmount = 1f;
         }
 
+        /// <summary>
+        /// Brake, then reverse once slow.
+        /// </summary>
         public void Decelerate(GameTime gameTime)
         {
-            if (World != null)
-            {
-                Throttle = -1f;
-                return;
-            }
-
-            float CurrentSpeed = Speed.Length();
-            Vector3 NormalizedSpeed;
-            if (CurrentSpeed == 0)
-            {
-                NormalizedSpeed = Forward;
-            }
-            else
-            {
-                NormalizedSpeed = Vector3.Normalize(Speed);
-            }
-            Speed = NormalizedSpeed * (CurrentSpeed - BrakePower * (float)gameTime.ElapsedGameTime.TotalSeconds);
+            Simulation.Input.BrakeAmount = 1f;
         }
 
+        /// <summary>
+        /// Thrust and brake together: brakes while charging the brake boost. Charging too long stalls the engine.
+        /// </summary>
         public void PrepareBoost(GameTime gameTime)
         {
-            Decelerate(gameTime);
-            BoostPower += BrakePower * (float)gameTime.ElapsedGameTime.TotalSeconds;
-
-            if (BoostPower >= BrakePower)
-            {
-                BoostPower = BrakePower;
-            }
+            Simulation.Input.ThrustAmount = 1f;
+            Simulation.Input.BrakeAmount = 1f;
         }
-        
-        //-1 for left, 1 for right
+
+        /// <summary>
+        /// -1 for left, 1 for right on screen. The chase camera shows the simulation's right on the left, so the sign flips.
+        /// </summary>
         public void Turn(GameTime gameTime, float RotationSpeed)
         {
-            if (World != null)
+            Simulation.Input.TurnAmount = Math.Clamp(Simulation.Input.TurnAmount - RotationSpeed, -1f, 1f);
+        }
+
+        /// <summary>
+        /// -1 for left, 1 for right on screen, flipped like the turn. Rolling also slides the ship sideways.
+        /// </summary>
+        public void Roll(GameTime gameTime, float RollSpeed)
+        {
+            Simulation.Input.RollAmount = Math.Clamp(Simulation.Input.RollAmount - RollSpeed, -1f, 1f);
+        }
+
+        /// <summary>
+        /// 1 pushes the nose down, -1 pulls it up.
+        /// </summary>
+        public void Pitch(GameTime gameTime, float PitchSpeed)
+        {
+            Simulation.Input.PitchAmount = Math.Clamp(Simulation.Input.PitchAmount + PitchSpeed, -1f, 1f);
+        }
+
+        /// <summary>
+        /// Fires the weapon from the front, or from the back for the alternate fire.
+        /// </summary>
+        /// <summary>
+        /// A tumbling, EMPed or stalled ship cannot fire.
+        /// </summary>
+        public void StartFire(bool IsAltFire)
+        {
+            if (Weapon != null && !Simulation.IsTumbling() && !Simulation.IsBeingReset)
             {
-                Steer += RotationSpeed;
-                if (Steer > 1f)
-                {
-                    Steer = 1f;
-                }
-                if (Steer < -1f)
-                {
-                    Steer = -1f;
-                }
+                Weapon.StartFire(IsAltFire);
+            }
+        }
+
+        public void StopFire()
+        {
+            if (Weapon != null)
+            {
+                Weapon.StopFire();
+            }
+        }
+
+        /// <summary>
+        /// A vampire takes no projectile and magnets do not pull it, nor does a ship whose simulation refuses projectiles.
+        /// </summary>
+        public bool CanAttachProjectile()
+        {
+            return !IsVampire && Simulation.CanAttachProjectile();
+        }
+
+        /// <summary>
+        /// A weapon does its share of the ship's damage capacity and its owner becomes the ship's killer.
+        /// A vampire and a ship behind its barrier take no weapon damage.
+        /// </summary>
+        public void TakeWeaponDamage(float DamageShare, Vehicule AttackerShip)
+        {
+            if (IsVampire || Simulation.HasActiveBarrier)
+            {
                 return;
             }
 
-            Rotate(gameTime, RotationSpeed);
-        }
-
-        public bool IsWrongWay()
-        {
-            float a = Vector3.Dot(CurrentAITunnel.Forward, Forward);
-            return a < 0;
-        }
-
-        public List<AITunnel> GetTunnelsInCollision()
-        {
-            List<AITunnel> ListTunnelInCollision = new List<AITunnel>();
-            for (int T = ListAITunnel.Count - 1; T >= 0; --T)
-            {
-                if (CollideWith(ListAITunnel[T]))
-                {
-                    ListTunnelInCollision.Add(ListAITunnel[T]);
-                }
-            }
-            return ListTunnelInCollision;
-        }
-
-        public List<AITunnel> GetNextAITunnels()
-        {
-            List<AITunnel> ListTunnelInCollision = new List<AITunnel>();
-            for (int T = CurrentAITunnel.ListNextAITunnel.Count - 1; T >= 0; --T)
-            {
-                if (GetDistanceToEntryPointOfAITunnel(CurrentAITunnel.ListNextAITunnel[T]) > 0)
-                {
-                    ListTunnelInCollision.Add(CurrentAITunnel.ListNextAITunnel[T]);
-                }
-            }
-
-            if (ListTunnelInCollision.Count == 0)
-                return CurrentAITunnel.ListNextAITunnel;
-
-            return ListTunnelInCollision;
-        }
-
-        public float GetDistanceToEntryPointOfAITunnel(AITunnel ActiveTunnel)
-        {
-            float ActiveAITunnelPosition = ActiveTunnel.GetDistanceEntryPoint();
-            float FinalPosition = Vector3.Dot(ActiveTunnel.Forward, Position);
-
-            return ActiveAITunnelPosition - FinalPosition;
-        }
-
-        public float GetHorizontalDistanceToEntryPointOfAITunnel(AITunnel ActiveTunnel)
-        {
-            float Min, Max;
-            ActiveTunnel.GetEntryPoints(Right, out Min, out Max);
-            float FinalPosition = Vector3.Dot(Right, Position);
-
-            if (FinalPosition < Min && FinalPosition < Max)
-            {//Tunnel is at your left.
-                return -1;
-            }
-            else if (FinalPosition > Min && FinalPosition > Max)
-            {//Tunnel is at your right.
-                return 1;
-            }
-
-            return 0;
-        }
-
-        public float GetHorizontalDistanceToExitPointOfAITunnel(AITunnel ActiveTunnel)
-        {
-            float Min, Max;
-            ActiveTunnel.GetExitPoints(Right, out Min, out Max);
-            float FinalPosition = Vector3.Dot(Right, Position);
-
-            if (FinalPosition < Min && FinalPosition < Max)
-            {//Tunnel is at your left.
-                return -1;
-            }
-            else if (FinalPosition > Min && FinalPosition > Max)
-            {//Tunnel is at your right.
-                return 1;
-            }
-
-            return 0;
-        }
-
-        public float GetHorizontalDistanceToAITunnel(AITunnel ActiveTunnel)
-        {
-            if (IsMovingAway(ActiveTunnel))
-            {
-                return GetDirectionFromInsideTunnel(ActiveTunnel);
-            }
-
-            float Min, Max;
-            PolygonMesh.ProjectPolygon(Right, ActiveTunnel.CollisionBox, out Min, out Max);
-
-            float FinalPosition = Vector3.Dot(Right, Position);
-
-            if (FinalPosition < Min && FinalPosition < Max)
-            {
-                return -1;
-            }
-            else if (FinalPosition > Min && FinalPosition > Max)
-            {
-                return 1;
-            }
-            //Inside Tunnel
-            else if (FinalPosition > Min && FinalPosition < Max)
-            {
-                return GetHorizontalDistanceToExitPointOfAITunnel(ActiveTunnel);
-            }
-
-            //if perpendicular
-            float a = Vector3.Dot(ActiveTunnel.Forward, Right);
-            if (a == 0)
-                return -1;
-
-            return 0;
-        }
-
-        public bool IsMovingAway(AITunnel ActiveTunnel)
-        {
-            float Min, Max;
-            PolygonMesh.ProjectPolygon(ActiveTunnel.Right, ActiveTunnel.CollisionBox, out Min, out Max);
-
-            float FinalPosition = Vector3.Dot(ActiveTunnel.Right, Position);
-            float RelativePosition = 0;
-            //On the Right
-            if (FinalPosition < Min && FinalPosition < Max)
-            {
-                RelativePosition = 1;
-            }
-            //On the Left
-            else if (FinalPosition > Min && FinalPosition > Max)
-            {
-                RelativePosition = -1;
-            }
-
-            float DirectionFromTunnel = GetDirectionFromInsideTunnel(ActiveTunnel);
-            
-            if (RelativePosition != 0 && DirectionFromTunnel  != 0 && DirectionFromTunnel != RelativePosition)
-            {
-                return true;
-            }
-
-            return false;
+            Simulation.Damage.AddWeaponDamage(DamageShare, AttackerShip);
         }
 
         /// <summary>
@@ -446,177 +254,9 @@ namespace ProjectEternity.GameScreens.RacingScreen
             return (float)Math.Acos(Vector3.Dot(Target.Forward, PositionAngle));
         }
 
-        public float GetRandomEntryPointOfAITunnel(AITunnel ActiveTunnel)
-        {
-            float Min, Max;
-            ActiveTunnel.GetEntryPoints(Right, out Min, out Max);
-            float FinalPosition = Vector3.Dot(Right, Position);
-
-            if (FinalPosition < Min && FinalPosition < Max)
-            {
-                return Min - FinalPosition;
-            }
-            else if (FinalPosition > Min && FinalPosition > Max)
-            {
-                return FinalPosition - Max;
-            }
-
-            return 0;
-        }
-
-        public float GetDirectionFromInsideTunnel(AITunnel ActiveTunnel)
-        {
-            float PlayerPosition = Vector3.Dot(Right, Forward);
-            float TunnelPosition = Vector3.Dot(Right, ActiveTunnel.Forward);
-
-            if (TunnelPosition > 0)
-            {
-                return -1;
-            }
-            if (TunnelPosition < 0)
-            {
-                return 1;
-            }
-
-            return 0;
-        }
-
-        /// <summary>
-        /// Used for edge cases when moving from one tunnel to another and going out of bound when turning.
-        /// </summary>
-        /// <returns></returns>
-        public bool IsBehindTunnel()
-        {
-            float MinTunnel, MaxTunnel;
-            PolygonMesh.ProjectPolygon(CurrentAITunnel.Forward, CurrentAITunnel.CollisionBox, out MinTunnel, out MaxTunnel);
-            float MinPlayer, MaxPlayer;
-            PolygonMesh.ProjectPolygon(CurrentAITunnel.Forward, CollisionBox, out MinPlayer, out MaxPlayer);
-            
-            return MaxPlayer < MinTunnel;
-        }
-
-        /// <summary>
-        /// Used for edge cases when moving from one tunnel to another and going out of bound when turning.
-        /// </summary>
-        /// <returns></returns>
-        public bool IsInFrontOfTunnel()
-        {
-            float MinTunnel, MaxTunnel;
-            PolygonMesh.ProjectPolygon(CurrentAITunnel.Forward, CurrentAITunnel.CollisionBox, out MinTunnel, out MaxTunnel);
-            float MinPlayer, MaxPlayer;
-            PolygonMesh.ProjectPolygon(CurrentAITunnel.Forward, CollisionBox, out MinPlayer, out MaxPlayer);
-
-            return MinPlayer > MaxTunnel;
-        }
-
-        public float GetDirectionFromOutsideTunnel(AITunnel ActiveTunnel)
-        {
-            float MinTunnel, MaxTunnel;
-
-            PolygonMesh.ProjectPolygon(Right, ActiveTunnel.CollisionBox, out MinTunnel, out MaxTunnel);
-            float FinalPlayerPosition = Vector3.Dot(Right, Position);
-
-            if (MinTunnel < FinalPlayerPosition && MaxTunnel < FinalPlayerPosition)
-            {
-                return -1;
-            }
-            if (MinTunnel > FinalPlayerPosition && MaxTunnel > FinalPlayerPosition)
-            {
-                return 1;
-            }
-
-            return 0;
-        }
-
-        public void AlignWithTunnel(AITunnel CurrentAITunnel)
-        {
-            Rotate(CurrentAITunnel.Direction.X, Direction.Y, Direction.Z);
-            PoseCommanded = true;
-        }
-
-        /// <summary>
-        /// Rotate Vehicule left (-1) or right (1).
-        /// </summary>
-        /// <param name="RotationSpeed">Speed between -1 and 1 inclusively</param>
-        public void Rotate(GameTime gameTime, float RotationSpeed)
-        {
-            float FinalRotationSpeed = ComputeRotation(gameTime.ElapsedGameTime.TotalSeconds, RotationSpeed);
-            Rotate(Direction.X + FinalRotationSpeed, Direction.Y, Direction.Z);
-        }
-
-        public float ComputeRotation(double TotalSeconds, float RotationSpeed)
-        {
-            return RotationMaxSpeedPerSecond * RotationSpeed * (float)TotalSeconds;
-        }
-
-        public void SnapPropulsorToVehicule(Object3D ActivePropulsor, Vector3 RelativePosition)
-        {
-            ActivePropulsor.Position = Position + Vector3.Transform(RelativePosition, Rotation);
-            ActivePropulsor.Rotate(Direction.X, Direction.Y + (float)Math.PI, Direction.Z);
-        }
-        
         protected void TeleportRelative(Vector3 Movement)
         {
             Position += Movement;
-        }
-
-        public TunnelChangePredictionResults GetTunnelChangePrediction(AITunnel NextTunnel, out bool NeedToTurnRight)
-        {
-            if (Forward == NextTunnel.Forward)
-            {
-                NeedToTurnRight = false;
-                return TunnelChangePredictionResults.Aligned;
-            }
-
-            double VehiculeYaw = Math.Atan2(Forward.Z, Forward.X);
-            double TunnelYaw = Math.Atan2(NextTunnel.Forward.Z, NextTunnel.Forward.X);
-            double AngleDifference = VehiculeYaw - TunnelYaw;
-            double ExpectedSecondsToAlignWithNextTurn = Math.Abs(AngleDifference / RotationMaxSpeedPerSecond);
-
-            Vector3 ExpectedSpeedAfterAlignWithNextTurn = Forward * Acceleration * (float)ExpectedSecondsToAlignWithNextTurn;
-            ExpectedSpeedAfterAlignWithNextTurn += Speed;
-            ExpectedSpeedAfterAlignWithNextTurn = ComputeSpeedAfterFriction(ExpectedSpeedAfterAlignWithNextTurn, ExpectedSecondsToAlignWithNextTurn);
-            ExpectedSpeedAfterAlignWithNextTurn = ComputeSpeedAfterLateralFriction(ExpectedSpeedAfterAlignWithNextTurn);
-
-            Vector3 ExpectedPositionAfterAlignWithNextTurn = Position + ExpectedSpeedAfterAlignWithNextTurn;
-
-            float PlayerPosition = Vector3.Dot(NextTunnel.Right, ExpectedPositionAfterAlignWithNextTurn);
-            float TunnelPositionLeftEntryPoint;
-            float TunnelPositionRightEntryPoint;
-            NextTunnel.GetEntryPoints(NextTunnel.Right, out TunnelPositionLeftEntryPoint, out TunnelPositionRightEntryPoint);
-
-            float NextTunnelAngle = Vector3.Dot(Right, NextTunnel.Forward);
-
-            NeedToTurnRight = NextTunnelAngle > 0;
-
-            if (NeedToTurnRight)
-            {
-                //Entry would at the right of the player after turning, meaning you overshoot and need to brake.
-                if (TunnelPositionLeftEntryPoint > PlayerPosition && TunnelPositionRightEntryPoint > PlayerPosition)
-                {
-                    return TunnelChangePredictionResults.Overshoot;
-                }
-                //Entry would at the left of the player after turning, meaning you undershoot and will hit a wall if turning right now.
-                else if (TunnelPositionLeftEntryPoint < PlayerPosition && TunnelPositionRightEntryPoint < PlayerPosition)
-                {
-                    return TunnelChangePredictionResults.Undershoot;
-                }
-            }
-            else
-            {
-                //Entry would at the left of the player after turning, meaning you overshoot and need to brake.
-                if (TunnelPositionLeftEntryPoint < PlayerPosition && TunnelPositionRightEntryPoint < PlayerPosition)
-                {
-                    return TunnelChangePredictionResults.Overshoot;
-                }
-                //Entry would at the right of the player after turning, meaning you undershoot and will hit a wall if turning right now.
-                else if (TunnelPositionLeftEntryPoint > PlayerPosition && TunnelPositionRightEntryPoint > PlayerPosition)
-                {
-                    return TunnelChangePredictionResults.Undershoot;
-                }
-            }
-
-            return TunnelChangePredictionResults.Turn;
         }
     }
 }

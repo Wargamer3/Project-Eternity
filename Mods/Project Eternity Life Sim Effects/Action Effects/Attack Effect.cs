@@ -113,9 +113,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Params.Owner.Logs.AddLog("Cannot Strike outside the active encounter.");
                     }
-                    else if (!Encounter.TryStrike(Params.Owner, HoverCharacter))
+                    else
                     {
-                        Params.Owner.Logs.AddLog(Encounter.Fight.LastResult);
+                        // A refused Strike writes why in the fight's logs, the owner's among them.
+                        Encounter.TryStrike(Params.Owner, HoverCharacter);
                     }
 
                     RemoveAllSubActionPanels();
@@ -125,9 +126,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Params.Owner.Orders.ListCurrentAIObjectiveStep.Add(Params.Owner.Navigation.PlanPath(Params.CurrentMapInfo, HoverCharacter.Position, true));
 
-                foreach (ActionEffect ActiveAction in ActionToExecute.ListActionEffect)
+                foreach (ActionEffect ActionEffectToActivate in ActionToExecute.ListActionEffect)
                 {
-                    ActiveAction.ActivateAutomatedAction();
+                    ActionEffectToActivate.ActivateAutomatedAction();
                 }
 
                 RemoveAllSubActionPanels();

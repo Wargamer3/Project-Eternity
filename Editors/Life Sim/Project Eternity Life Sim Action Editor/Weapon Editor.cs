@@ -1,8 +1,8 @@
 ﻿using System;
 using System.IO;
+using System.Globalization;
 using System.Windows.Forms;
 using System.Collections.Generic;
-using System.Text.Json;
 using ProjectEternity.Core.Editor;
 using ProjectEternity.GameScreens.LifeSimScreen;
 
@@ -18,7 +18,6 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         public WeaponEditor()
         {
             InitializeComponent();
-            menuStrip1.Items.Add("Model", null, EditVisual);
         }
 
         public WeaponEditor(string FilePath, object[] Params)
@@ -51,7 +50,11 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
-            Visual?.Validate();
+            if (Visual != null)
+            {
+                Visual.Validate();
+            }
+
             this.Text = ItemName + " - Weapon Editor";
 
             using FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
@@ -74,7 +77,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             BW.Write((byte)cbCategory.SelectedIndex);
             BW.Write((byte)cbGroup.SelectedIndex);
 
-            BW.Write(txtRange.Text);
+            string Range = txtRange.Text;
+            if (float.TryParse(Range, NumberStyles.Float, CultureInfo.CurrentCulture, out float RangeMeters))
+            {
+                Range = RangeMeters.ToString(CultureInfo.InvariantCulture);
+            }
+            BW.Write(Range);
             BW.Write((byte)txtReload.Value);
 
             BW.Write((byte)lsCapabilities.Items.Count);
@@ -82,24 +90,30 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             {
                 BW.Write(ActiveCapability);
             }
-            BW.Write(JsonSerializer.Serialize(Visual));
+            BW.Write(Visual != null);
+            if (Visual != null)
+            {
+                Visual.Write(BW);
+            }
         }
 
         private void EditVisual(object Sender, EventArgs Args)
         {
-            WeaponVisual Edited = Visual == null ? new WeaponVisual() : WeaponVisual.FromJson(JsonSerializer.Serialize(Visual));
-            using (Form Dialog = new Form { Text = "Weapon model (FBX path relative to Assets/Models/Weapons)",
-                Width = 560, Height = 420, StartPosition = FormStartPosition.CenterParent })
+            WeaponVisual Edited = new WeaponVisual();
+            if (Visual != null)
             {
-                PropertyGrid Grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = Edited };
-                Button Accept = new Button { Dock = DockStyle.Bottom, Text = "Apply", DialogResult = DialogResult.OK };
-                Dialog.Controls.Add(Grid);
-                Dialog.Controls.Add(Accept);
-                Dialog.AcceptButton = Accept;
+                Edited = Visual.Copy();
+            }
+            using (WeaponModelEditor Dialog = new WeaponModelEditor(Edited))
+            {
                 if (Dialog.ShowDialog(this) == DialogResult.OK)
                 {
                     Edited.Validate();
-                    Visual = string.IsNullOrWhiteSpace(Edited.ModelPath) ? null : Edited;
+                    Visual = null;
+                    if (!string.IsNullOrWhiteSpace(Edited.ModelPath))
+                    {
+                        Visual = Edited;
+                    }
                 }
             }
         }
@@ -191,7 +205,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

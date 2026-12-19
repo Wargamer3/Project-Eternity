@@ -34,7 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.Room = (SorcererStreetRoomInformations)Room;
             Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 300, -300);
-            // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
             if (GameScreen.GraphicsDevice != null && GameScreen.GraphicsDevice.UseHalfPixelOffset)
             {
                 Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
@@ -42,17 +41,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ListAvailablePlayer = new List<Player>();
             ListActionMenuChoice = new ActionPanelHolder();
+            SorcererStreetInventoryScreen.CubeBackground = new CubeBackgroundSmall();
         }
 
         public override void Load()
         {
             base.Load();
+            SorcererStreetInventoryScreen.CubeBackground.Load(Content);
 
             sprArrowDown = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Arrow Down");
             sprIconHuman = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Icon Human");
             sprIconBot = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Icon Bot");
 
             ListActionMenuChoice.AddToPanelListAndSelect(new PlayerPreparationDefaultActionPanel(ListActionMenuChoice, fntText, Room, this));
+        }
+
+        public override void Unload()
+        {
+            base.Unload();
+            SorcererStreetInventoryScreen.CubeBackground.Unload();
         }
 
         public override GameOptionsScreen OpenRoomSettingsScreen()
@@ -85,10 +92,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         ActivePlayer.Inventory.Character.Character.GLTFModel.PlayAnimation(1);
                         ActivePlayer.Inventory.Character.Character.GLTFModel.Update(gameTime);
-                    }
-                    else if (ActivePlayer.Inventory.Character.Character.Unit3DModel != null)
-                    {
-                        ActivePlayer.Inventory.Character.Character.Unit3DModel.Update(gameTime);
                     }
                 }
             }
@@ -248,16 +251,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
                 g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                // Character select mirrors Z so the face is toward the camera. Without it this portrait shows the back.
                 SorcererStreetGltf.Draw(ActivePlayer.Inventory.Character.Character.GLTFModel, SorcererStreetGltf.Portrait(0.6f, X, Y), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.CreateScale(1f, 1f, -1f));
-            }
-            else if (ActivePlayer.Inventory.Character.Character.Unit3DModel != null)
-            {
-                Matrix View = Matrix.Identity;
-                Matrix World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateScale(0.6f) * Matrix.CreateTranslation(X, Y, 0);
-
-                ActivePlayer.Inventory.Character.Character.Unit3DModel.ModelToDraw.PlayAnimation("Walking");
-                ActivePlayer.Inventory.Character.Character.Unit3DModel.Draw3D(g.GraphicsDevice, View, Projection, World);
             }
             else if (ActivePlayer.Inventory.Character.Character.SpriteMap != null)
             {

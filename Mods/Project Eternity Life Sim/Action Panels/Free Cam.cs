@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string PanelName = "FreeCam";
 
         private readonly List<MapInfo> ListVisisbleMap;
-        private readonly Camera3D Camera;
+        private readonly LifeSimFreeCamera Camera;
 
         private PlayerCharacter HoverCharacter;
 
@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListVisisbleMap.Add(MapManager.RootMapContainer);
             Owner.Camera = Camera;
+            Camera.AimAtCursor();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -49,14 +50,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             
             if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.O))
             {
-                MapManager.PushScreen(new OptionMenu());
+                MapManager.PushScreen(new LifeSimOptionMenu());
             }
-            else if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.F1))
+            else if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.F1) || Owner.EditorPressed())
             {
                 Owner.Session.ApplyKey(Microsoft.Xna.Framework.Input.Keys.F1);
                 if (Owner.Session.AdminOpen)
                 {
-                    AddToPanelListAndSelect(new ActionPanelAdminMenu(Owner, MapManager, ListActionMenuChoice));
+                    AddToPanelListAndSelect(ActionPanelAdminMenu.Open(Owner, MapManager, ListActionMenuChoice));
                 }
             }
             else if (Owner.BuildPressed())
@@ -111,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Map.CursorPosition = new Vector3(Cursor.LocalPosition.X, Cursor.LocalPosition.Z, Cursor.LocalPosition.Y);
                     Map.CursorPositionVisible = Map.CursorPosition;
                 }
-            });
+            }, null, Owner.Session);
         }
     }
 }

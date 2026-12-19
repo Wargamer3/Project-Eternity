@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.Collidables;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -10,19 +12,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     internal struct ParkourHit : ISweepHitHandler
     {
         public BodyHandle Self;
+        public BodyHandle PassThrough;
+        public bool AllowsPassThrough;
         public bool StaticOnly;
+        public bool WallsOnly;
+        public bool LimitsCollider;
+        public CollidableReference RequiredCollider;
+        public List<CollidableReference> ListIgnoredCollider;
         public bool Hit;
         public bool Overlap;
         public float Fraction;
+        public Vector3 Contact;
         public Vector3 Normal;
+        public CollidableReference Collider;
 
         public bool AllowTest(CollidableReference Collidable)
         {
+            if (LimitsCollider && !Collidable.Equals(RequiredCollider) || ListIgnoredCollider != null && ListIgnoredCollider.Contains(Collidable))
+            {
+                return false;
+            }
             if (Collidable.Mobility == CollidableMobility.Static)
             {
                 return true;
             }
-            return !StaticOnly && Collidable.BodyHandle != Self;
+            return !StaticOnly && Collidable.BodyHandle != Self && (!AllowsPassThrough || Collidable.BodyHandle != PassThrough);
         }
 
         public bool AllowTest(CollidableReference Collidable, int ChildIndex)
@@ -32,26 +46,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void OnHit(ref float MaximumT, float T, in Vector3 Location, in Vector3 HitNormal, CollidableReference Collidable)
         {
-            if (T <= MaximumT)
+            if (T <= MaximumT && (!WallsOnly || MathF.Abs(HitNormal.Y) < .25f))
             {
                 Hit = true;
                 Fraction = T;
+                Contact = Location;
                 Normal = HitNormal;
+                Collider = Collidable;
                 MaximumT = T;
             }
         }
 
         public void OnHitAtZeroT(ref float MaximumT, CollidableReference Collidable)
         {
+            if (WallsOnly)
+            {
+                return;
+            }
             Hit = true;
             Overlap = true;
             Fraction = 0;
+            Collider = Collidable;
             MaximumT = 0;
         }
     }
 
     public sealed class ParkourMotion
     {
+        const string SideVaultClip = "Side Vault";
+        const string LeftHandVaultClip = "Side Vault Left Hand";
+        const string LowVaultClip = "Low Vault";
+        const string LedgeMantleClip = "Ledge Mantle";
         public Traversal Kind { get; private set; }
         public ParkourPhase Phase { get; private set; }
         public string StopReason { get; private set; }
@@ -59,7 +84,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool RunningVault { get; private set; }
         public bool FenceVault { get; private set; }
         public bool LeftHandVault { get; private set; }
-        internal FenceVaultPose FencePose;
+        internal bool WallCatch;
+        float CatchSeconds;
         internal float FenceHalfDepth;
         public string AnimationName
         {
@@ -69,23 +95,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (LeftHandVault)
                     {
-                        return "Side Vault Left Hand";
+                        return LeftHandVaultClip;
                     }
         
-                    return "Side Vault";
+                    return SideVaultClip;
                 }
         
                 if (Kind == Traversal.LeapOver)
                 {
                     if (RunningVault)
                     {
-                        return "Side Vault";
+                        return SideVaultClip;
                     }
         
-                    return "Low Vault";
+                    return LowVaultClip;
                 }
         
-                return "Ledge Mantle";
+                return LedgeMantleClip;
             }
         }
         public bool IsActive
@@ -110,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal Vector3 RightLedgeHipOffset;
         internal bool LedgeLegsPosed;
         internal ParkourLedgeFeet.RecoveryPose LedgeRecovery;
-        internal float HandSpread;
+        internal const float SupportHandSpacing = PhysicsManager.CharacterRadius * .75f;
         Vector3 TakeoffStart;
         readonly Vector3[] ArrayWaypoints;
         int Waypoint;
@@ -124,15 +150,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
-        internal static ParkourMotion Detect(PhysicsManager Physics, PlayerCharacter Owner, Vector3 Forward)
+        // Starts reading, in the background, the vault and mantle clips of the obstacles this body can cross.
+        internal static void PrepareClips(GltfModel Body, TraversalCapabilities Capabilities)
+        {
+            if (Capabilities.CanLeapOver)
+            {
+                Body.PrepareAnimation(SideVaultClip);
+                Body.PrepareAnimation(LeftHandVaultClip);
+                Body.PrepareAnimation(LowVaultClip);
+            }
+
+            if (Capabilities.CanLedgeClimb)
+            {
+                Body.PrepareAnimation(LedgeMantleClip);
+            }
+        }
+
+        internal static ParkourMotion Detect(PhysicsManager Physics, PlayerCharacter Owner, Vector3 Forward, bool WallCatch = false)
         {
             Vector3 Feet = Physics.GetParkourFeet(Owner);
             ParkourHit Front = Physics.ProbeParkour(Owner, Feet + Vector3.UnitY * 14f, Forward * 32f);
-            bool ThinFence;
-            ParkourMotion Fence = GetFenceVault(Physics, Owner, Feet, Forward, Front, out ThinFence);
-            if (ThinFence)
+            if (!WallCatch)
             {
-                return Fence;
+                ParkourMotion Fence = GetFenceVault(Physics, Owner, Feet, Forward, Front, out bool ThinFence);
+                if (ThinFence)
+                {
+                    return Fence;
+                }
             }
         
             if (!Front.Hit || Front.Overlap || Math.Abs(Front.Normal.Y) > 0.45f || Vector3.Dot(Front.Normal, Forward) > -0.5f)
@@ -149,6 +193,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Vector3 TopFeet = AboveTop - Vector3.UnitY * (Top.Fraction * 58f + 1f);
             float Rise = TopFeet.Y - Feet.Y;
+            if (WallCatch && (Rise < 16f || Rise > 30f || Front.Fraction * 32f > PhysicsManager.CharacterRadius + 3f))
+            {
+                return null;
+            }
             if (Rise <= 10f || Rise > 52f)
             {
                 return null;
@@ -157,7 +205,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Vector3 Destination = TopFeet + Forward * (PhysicsManager.CharacterRadius + 2f);
             Traversal Kind = Traversal.LedgeClimb;
-            if (Rise <= 28f && Owner.Movement.Body.CanLeapOver)
+            if (!WallCatch && Rise <= 28f && Owner.Movement.Body.CanLeapOver)
             {
                 for (int D = 16; D <= 48; D += 4)
                 {
@@ -196,6 +244,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Motion.LedgeNormal = Vector3.Normalize(new Vector3(Front.Normal.X, 0f, Front.Normal.Z));
             Motion.Phase = ParkourPhase.Takeoff;
             Motion.Landing = Destination + Vector3.UnitY;
+            if (WallCatch)
+            {
+                Motion.WallCatch = true;
+                Motion.SupportCenter = Motion.LedgeCenter + Forward * 1.5f;
+                if (!Motion.HasCatchSupport(Physics, Owner))
+                {
+                    return null;
+                }
+            }
             float Clearance = TopFeet.Y + 2f;
             Motion.ArrayWaypoints[0] = new Vector3(Feet.X, Clearance, Feet.Z);
             Motion.ArrayWaypoints[1] = new Vector3(Destination.X, Clearance, Destination.Z);
@@ -228,7 +285,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return null;
             }
-        
             return Motion;
         }
 
@@ -313,14 +369,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Motion.Kind = Traversal.LeapOver;
             Motion.FenceVault = true;
             Motion.RunningVault = Physics.HorizontalSpeed(Owner) > Owner.Movement.BaseMoveSpeed * Owner.Movement.GroundMovementMultiplier * 1.2f;
-            Motion.FencePose = new FenceVaultPose(Owner);
             Motion.Forward = Forward;
             Motion.TakeoffStart = Feet;
             Motion.SupportCenter = TopPoint;
             Motion.LedgeCenter = TopPoint;
             Motion.LedgeNormal = Vector3.Normalize(new Vector3(Front.Normal.X, 0f, Front.Normal.Z));
             Motion.FenceHalfDepth = Depth * .5f;
-            Motion.HandSpread = FenceVaultPose.GetHandSpread(Owner);
             Motion.Landing = GroundFeet + Vector3.UnitY;
             Motion.Phase = ParkourPhase.Takeoff;
             float Clearance = TopPoint.Y + 2f;
@@ -359,7 +413,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal Vector3 FenceHandPoint()
         {
-            Vector3 Across = Vector3.Cross(Vector3.UnitY, -LedgeNormal) * HandSpread;
+            Vector3 Across = Vector3.Cross(Vector3.UnitY, -LedgeNormal) * SupportHandSpacing;
             if (!LeftHandVault)
             {
                 Across = -Across;
@@ -398,6 +452,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Support.Hit && !Support.Overlap && Support.Normal.Y >= 0.7f && Support.Fraction * 5f >= 1f;
         }
 
+        bool HasCatchSupport(PhysicsManager Physics, PlayerCharacter Owner)
+        {
+            Vector3 Across = Vector3.Cross(Vector3.UnitY, Forward) * SupportHandSpacing;
+            return HasLedgeTop(Physics, Owner, SupportCenter + Across) && HasLedgeTop(Physics, Owner, SupportCenter - Across) && HasLedgeTop(Physics, Owner, Landing - Vector3.UnitY);
+        }
+
+        static bool HasLedgeTop(PhysicsManager Physics, PlayerCharacter Owner, Vector3 Point)
+        {
+            ParkourHit Top = Physics.ProbeParkour(Owner, Point + Vector3.UnitY * 3f, -Vector3.UnitY * 6f);
+            return Top.Hit && !Top.Overlap && Top.Normal.Y >= .7f && MathF.Abs(Top.Fraction * 6f - 2f) <= .8f;
+        }
+
         internal Vector3 Tick(PhysicsManager Physics, PlayerCharacter Owner, float DeltaTime)
         {
             if (Owner.Movement.CurrentPose == Pose.Incapacitated)
@@ -406,7 +472,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Vector3.Zero;
             }
         
-            if (!Owner.Movement.TraversalEquipment.Prepare(Owner, DeltaTime))
+            if (!Owner.Movement.TraversalEquipment.Prepare(Owner, DeltaTime) && !WallCatch)
             {
                 return Vector3.Zero;
             }
@@ -429,6 +495,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Vector3 Feet = Physics.GetParkourFeet(Owner);
+            if (WallCatch && AnimationProgress < .5f && !HasCatchSupport(Physics, Owner))
+            {
+                Cancel("Ledge support was lost");
+                return Vector3.Zero;
+            }
+            if (WallCatch && CatchSeconds < .28f)
+            {
+                CatchSeconds = MathF.Min(.28f, CatchSeconds + DeltaTime);
+                AnimationProgress = .17f * Microsoft.Xna.Framework.MathHelper.SmoothStep(0f, 1f, CatchSeconds / .16f);
+                // Rise into the grip, then let the body settle beneath the fixed hands.
+                float RiseWeight = Microsoft.Xna.Framework.MathHelper.SmoothStep(0f, 1f, CatchSeconds / .10f);
+                float SettleWeight = Microsoft.Xna.Framework.MathHelper.SmoothStep(0f, 1f, (CatchSeconds - .10f) / .18f);
+                float Height = 1.2f * RiseWeight - 2.4f * SettleWeight;
+                Vector3 Settle = Vector3.UnitY * (TakeoffStart.Y + Height - Feet.Y);
+                if (Physics.SweepParkour(Owner, Feet, Settle).Hit)
+                {
+                    Cancel("Ledge catch was blocked");
+                    return Vector3.Zero;
+                }
+                if (CatchSeconds >= .28f)
+                {
+                    TakeoffStart = Feet + Settle;
+                }
+                return Settle / DeltaTime;
+            }
             Vector3 Offset = ArrayWaypoints[Waypoint] - Feet;
             float Distance = Offset.Length();
             float ArrivalDistance = 0.35f;
@@ -462,6 +553,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 PhaseStart = TakeoffStart;
             float AnimationStart = 0f;
             float AnimationEnd = 0.32f;
+            if (WallCatch)
+            {
+                AnimationStart = .17f;
+            }
             if (Waypoint > 0)
             {
                 PhaseStart = ArrayWaypoints[Waypoint - 1];
@@ -527,6 +622,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Speed = PhaseLength / ((AnimationEnd - AnimationStart) * 2.4f);
                 if (Phase == ParkourPhase.Takeoff)
                 {
+                    if (WallCatch)
+                    {
+                        Speed = PhaseLength / .60f;
+                    }
                     // Give the pelvis time to reach for the ledge while the body rises.
                     float TakeoffBlend = Math.Clamp((AnimationProgress - .16f) / .07f, 0f, 1f);
                     float TakeoffEase = TakeoffBlend * TakeoffBlend * (3f - 2f * TakeoffBlend);

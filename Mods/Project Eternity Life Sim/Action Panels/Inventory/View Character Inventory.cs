@@ -11,11 +11,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string PanelName = "ViewCharacterInventory";
 
         private readonly PlayerCharacter ActiveCharacter;
+        private readonly List<Item> ListWearable;
+        private int WearableCursor;
 
         public ActionPanelViewCharacterInventory(PlayerOverseer Owner, PlayerCharacter ActiveCharacter, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, true)
         {
             this.ActiveCharacter = ActiveCharacter;
+            ListWearable = new List<Item>();
         }
 
         public override void OnSelect()
@@ -26,11 +29,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ActiveInputManager.InputLeftPressed())
             {
+                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterActions(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
             else if (ActiveInputManager.InputRightPressed())
             {
+                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterProficiencies(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
+            }
+            else
+            {
+                ActiveCharacter.Inventory.CopyWearableItems(ListWearable);
+                if (ListWearable.Count == 0)
+                {
+                    return;
+                }
+
+                WearableCursor = System.Math.Clamp(WearableCursor, 0, ListWearable.Count - 1);
+                if (ActiveInputManager.InputUpPressed())
+                {
+                    WearableCursor = System.Math.Max(0, WearableCursor - 1);
+                }
+                else if (ActiveInputManager.InputDownPressed())
+                {
+                    WearableCursor = System.Math.Min(ListWearable.Count - 1, WearableCursor + 1);
+                }
+                else if (ActiveInputManager.InputConfirmPressed())
+                {
+                    ActiveCharacter.Inventory.ToggleWornItem(ListWearable[WearableCursor]);
+                }
             }
         }
 
@@ -60,7 +87,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int MenuX = 200;
             int MenuY = 30;
             List<string> ListCoins = new List<string>();
-            ListCoins.Add(ActiveCharacter.Money.ToString());
+            ListCoins.Add("Carried coins: " + ActiveCharacter.Inventory.GetCarriedCoins());
+            if (MapManager != null)
+            {
+                ListCoins.Add("Household funds: " + MapManager.Home.Funds);
+            }
             List<string> ListWeapons = new List<string>();
             List<string> ListArmor = new List<string>();
             List<string> ListEquipment = new List<string>();
@@ -80,7 +111,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ActiveCharacter.Combat.HasShield)
             {
-                ListWeapons.Add("Shield");
+                if (ActiveCharacter.Combat.HeldShield != null)
+                {
+                    ListWeapons.Add(ActiveCharacter.Combat.HeldShield.Name);
+                }
+                else
+                {
+                    ListWeapons.Add("Shield");
+                }
             }
 
             if (ActiveCharacter.Combat.WornArmor != null && ActiveCharacter.Combat.WornArmor.Name != null && ActiveCharacter.Combat.WornArmor.Name.Length > 0)
@@ -95,7 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item Owned = ListCarried[C].OwnedItem;
                 if (Owned != null && !AlreadyWorn(Owned.Name))
                 {
-                    string Line = Owned.Name;
+                    string Line = Owned.GetDisplayName();
                     if (ListCarried[C].QuantityOwned > 1)
                     {
                         Line += " x" + ListCarried[C].QuantityOwned.ToString();
@@ -116,9 +154,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            List<string> ListBulk = new List<string>();
+            string Bulk = ActiveCharacter.Inventory.GetCarriedBulk() + " carried / " + ActiveCharacter.Inventory.GetMaximumBulk() + " max";
+            if (ActiveCharacter.Inventory.IsEncumbered())
+            {
+                Bulk += " (Encumbered, Clumsy 1)";
+            }
+            ListBulk.Add(Bulk + "  |  Unencumbered up to " + ActiveCharacter.Inventory.GetEncumbranceLimit());
+            MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Bulk", ListBulk);
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Coins", ListCoins);
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Weapons & Shields", ListWeapons);
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Armor", ListArmor);
+            ActiveCharacter.Inventory.CopyWearableItems(ListWearable);
+            if (ListWearable.Count > 0)
+            {
+                List<string> ListWearableLine = new List<string>();
+                for (int W = 0; W < ListWearable.Count; W++)
+                {
+                    Item Wearable = ListWearable[W];
+                    string Line = Wearable.Name;
+                    if (W == WearableCursor)
+                    {
+                        Line = "> " + Line;
+                    }
+                    if (ActiveCharacter.Inventory.IsWorn(Wearable))
+                    {
+                        Line += " (worn)";
+                    }
+                    ListWearableLine.Add(Line);
+                }
+                MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Wearables (Confirm to wear or remove)", ListWearableLine);
+            }
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Equipment", ListEquipment);
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Consumables", ListConsumables);
             ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Treasure", ListTreasure);

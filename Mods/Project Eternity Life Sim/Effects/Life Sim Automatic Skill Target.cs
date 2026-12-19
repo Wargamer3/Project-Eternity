@@ -4,11 +4,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public abstract class LifeSimAutomaticTargetType : AutomaticSkillTargetType
     {
-        protected LifeSimCharacterParams Params;
+        public const string SelfTargetName = "Life Sim Self";
 
-        public LifeSimAutomaticTargetType(string TargetType)
+        protected readonly LifeSimCharacterParams Params;
+
+        public LifeSimAutomaticTargetType(string TargetType, LifeSimCharacterParams Params)
             : base(TargetType)
         {
+            this.Params = Params;
         }
     }
 }

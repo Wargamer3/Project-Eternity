@@ -1,6 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell is cast on one target picked at random: it is worth the average of its targets.</summary>
     public sealed class AIRandomTargetScoring : AISpellTargetScoring
     {
         private readonly int TargetCount;

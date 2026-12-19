@@ -2,7 +2,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Collections.Generic;
 
 namespace ProjectEternity.Core.Online
@@ -23,14 +22,10 @@ namespace ProjectEternity.Core.Online
         private TcpListener MastersListener;
 
         private CancellationTokenSource CancelToken;
-        private readonly OnlineWriter SharedWriteBuffer;
 
         public ServerManager()
         {
             ListServer = new List<IOnlineConnection>();
-
-            SharedWriteBuffer = new OnlineWriter();
-            SharedWriteBuffer.ClearWriteBuffer();
 
             DicOnlineScripts = new Dictionary<string, OnlineScript>();
             //DicOnlineScripts.Add(MasterListScriptClient.ScriptName, new MasterListScriptClient(this));
@@ -40,15 +35,12 @@ namespace ProjectEternity.Core.Online
         {
             ListServer = new List<IOnlineConnection>();
 
-            SharedWriteBuffer = new OnlineWriter();
-            SharedWriteBuffer.ClearWriteBuffer();
-
             this.DicOnlineScripts = DicOnlineScripts;
         }
 
         public IOnlineConnection CreateNewConnection(TcpClient ActiveClient, NetworkStream ActiveStream)
         {
-            return new OnlineConnection(ActiveClient, ActiveStream, DicOnlineScripts, SharedWriteBuffer);
+            return new OnlineConnection(ActiveClient, ActiveStream, DicOnlineScripts);
         }
 
         public void ConnectToExistingServer(IOnlineConnection NewServer)
@@ -64,11 +56,11 @@ namespace ProjectEternity.Core.Online
 
                 if (Master != null)
                 {
-                    foreach (OnlineScript ActiveScript in Master.ReadScripts())
-                    {
-                        ActiveScript.Execute(Master);
-                    }
+                    Master.ExecuteReceivedScripts();
                 }
+
+                //Leave the core to other threads instead of spinning.
+                Thread.Sleep(1);
             }
 
             ClientsListener.Stop();
@@ -117,10 +109,10 @@ namespace ProjectEternity.Core.Online
                 MastersListener = new TcpListener(ListeningEndPointMaster);
                 MastersListener.Start();
 
-                Task.Run(() =>
-                {
-                    Update();
-                });
+                //A dedicated thread lets an exception stop the server visibly instead of being kept in an unobserved Task.
+                Thread UpdateThread = new Thread(Update);
+                UpdateThread.Name = "Update";
+                UpdateThread.Start();
             }
             catch (Exception)
             {

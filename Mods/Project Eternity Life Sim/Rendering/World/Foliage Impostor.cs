@@ -1,279 +1,205 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A shared, relightable crown atlas. Source geometry remains live until all
-    // views are captured; the cache belongs to the model, never to a tree instance.
+    // A whole tree's relightable views, shared by every tree of the model: the leaves and the bark seen from 8 directions at
+    // 3 elevations, captured once while the model loads.
     public sealed class FoliageImpostor : IDisposable
     {
         public const int Directions = 8;
         public const int Elevations = 3;
         public const int TileSize = 256;
         public const int Padding = 16;
-        public const int ViewCount = Directions * Elevations;
-        public Vector3 Center { get; private set; }
-        public float Radius { get; private set; }
-        public int CapturedViews { get; private set; }
+        // Each view is captured at this many times the atlas's resolution, so an atlas texel holds the share of it the tree covers.
+        public const int Supersample = 4;
+        public readonly Vector3 Center;
+        public readonly float Radius;
+        // The tree's reach from its upright axis, and its height above and below Center, in shares of Radius. The card is cut to the
+        // upright cylinder they make as the eye sees it, so it leaves out the empty corners of the views.
+        public readonly float CardReach;
+        public readonly float CardAbove;
+        public readonly float CardBelow;
         public bool Ready { get; private set; }
         public Texture2D ColorAtlas { get; private set; }
         public Texture2D NormalAtlas { get; private set; }
+        // How far each view's front surface stands out of the center toward the view, in radii, in x, and its share of bark in y,
+        // both weighted by coverage.
+        public Texture2D DepthAtlas { get; private set; }
 
         readonly GraphicsDevice Device;
-        readonly VertexBuffer SourceVertices;
-        readonly IndexBuffer SourceIndices;
-        readonly int PrimitiveCount;
-        readonly Matrix Node;
+        readonly float Height;
         readonly VertexBuffer Quad;
         readonly IndexBuffer QuadIndices;
-        Effect CaptureEffect;
-        RenderTarget2D CaptureColor;
-        RenderTarget2D CaptureNormal;
-        float LastCaptureTime = float.NegativeInfinity;
-        Color[] ArrayColorPixels;
-        Color[] ArrayNormalPixels;
-        Color[] ArrayNextColor;
-        Color[] ArrayNextNormal;
-        int MipWidth = Directions * TileSize;
-        int MipHeight = Elevations * TileSize;
-        int MipLevel = 1;
-        int MipTile;
-        int CopiedTiles;
-        Color[] ArrayTileColor;
-        Color[] ArrayTileNormal;
 
-        public FoliageImpostor(Effect Shader, VertexBuffer Vertices, IndexBuffer Indices, int Triangles, Vector3[] ArrayPositions, Matrix Node, Texture2D Texture)
+        // Center and Radius frame the whole tree in the model's space. Height is the tree's height in that space. Reach, Above and
+        // Below are the tree's reach from its upright axis through Center, and its extent above and below Center, in that space.
+        public FoliageImpostor(GraphicsDevice Device, Vector3 Center, float Radius, float Height, float Reach, float Above, float Below)
         {
-            Device = Shader.GraphicsDevice;
-            SourceVertices = Vertices;
-            SourceIndices = Indices;
-            PrimitiveCount = Triangles;
-            this.Node = Node;
-            Vector3 Minimum = new Vector3(float.MaxValue);
-            Vector3 Maximum = new Vector3(float.MinValue);
-            Vector3 LocalMinimum = new Vector3(float.MaxValue);
-            Vector3 LocalMaximum = new Vector3(float.MinValue);
-            foreach (Vector3 Position in ArrayPositions)
+            this.Device = Device;
+            this.Height = Height;
+            this.Center = Center;
+            this.Radius = Math.Max(0.01f, Radius * 1.02f);
+            CardReach = Math.Min(1f, Reach * 1.02f / this.Radius);
+            CardAbove = Math.Min(1f, Above * 1.02f / this.Radius);
+            CardBelow = Math.Min(1f, Below * 1.02f / this.Radius);
+            VertexPositionTexture[] ArrayCorners =
             {
-                LocalMinimum = Vector3.Min(LocalMinimum, Position);
-                LocalMaximum = Vector3.Max(LocalMaximum, Position);
-                Vector3 Transformed = Vector3.Transform(Position, Node);
-                Minimum = Vector3.Min(Minimum, Transformed);
-                Maximum = Vector3.Max(Maximum, Transformed);
-            }
-            Center = (Minimum + Maximum) * 0.5f;
-            foreach (Vector3 Position in ArrayPositions)
-            {
-                Radius = Math.Max(Radius, Vector3.Distance(Vector3.Transform(Position, Node), Center));
-            }
-            Radius = Math.Max(0.01f, Radius * 1.02f);
-            try
-            {
-                CaptureEffect = Shader.Clone();
-                CaptureEffect.CurrentTechnique = CaptureEffect.Techniques["ImpostorCapture"];
-                CaptureEffect.Parameters["World"].SetValue(Node);
-                CaptureEffect.Parameters["FoliageCenter"].SetValue((LocalMinimum + LocalMaximum) * 0.5f);
-                CaptureEffect.Parameters["ColorMap"].SetValue(Texture);
-                CaptureEffect.Parameters["AlphaCut"].SetValue(0.4f);
-                CaptureColor = new RenderTarget2D(Device, Directions * TileSize, Elevations * TileSize, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
-                CaptureNormal = new RenderTarget2D(Device, Directions * TileSize, Elevations * TileSize, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-                VertexPositionTexture[] ArrayCorners =
-                {
-                    new VertexPositionTexture(new Vector3(-1, 1, 0), new Vector2(0, 0)),
-                    new VertexPositionTexture(new Vector3(1, 1, 0), new Vector2(1, 0)),
-                    new VertexPositionTexture(new Vector3(-1, -1, 0), new Vector2(0, 1)),
-                    new VertexPositionTexture(new Vector3(1, -1, 0), new Vector2(1, 1))
-                };
-                Quad = new VertexBuffer(Device, VertexPositionTexture.VertexDeclaration, 4, BufferUsage.WriteOnly);
-                Quad.SetData(ArrayCorners);
-                QuadIndices = new IndexBuffer(Device, IndexElementSize.SixteenBits, 6, BufferUsage.WriteOnly);
-                QuadIndices.SetData(new short[] { 0, 1, 2, 1, 3, 2 });
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
+                new VertexPositionTexture(new Vector3(-1, 1, 0), new Vector2(0, 0)),
+                new VertexPositionTexture(new Vector3(1, 1, 0), new Vector2(1, 0)),
+                new VertexPositionTexture(new Vector3(-1, -1, 0), new Vector2(0, 1)),
+                new VertexPositionTexture(new Vector3(1, -1, 0), new Vector2(1, 1))
+            };
+            Quad = new VertexBuffer(Device, VertexPositionTexture.VertexDeclaration, 4, BufferUsage.WriteOnly);
+            Quad.SetData(ArrayCorners);
+            QuadIndices = new IndexBuffer(Device, IndexElementSize.SixteenBits, 6, BufferUsage.WriteOnly);
+            QuadIndices.SetData(new short[] { 0, 1, 2, 1, 3, 2 });
         }
 
-        public void PrepareDuringLoading()
+        // Renders every part into every view at Supersample times the atlas's resolution, then averages each block of the view into its
+        // atlas texel. All the parts share each view's depth, so the trunk hides behind the leaves in front of it.
+        public void Capture(Effect Shader, List<FoliageImpostorPart> ListParts)
         {
-            float Time = 0f;
-            if (!float.IsNegativeInfinity(LastCaptureTime))
-            {
-                Time = LastCaptureTime;
-            }
-            while (!Ready)
-            {
-                Time += 1f;
-                CaptureNextView(Time);
-            }
-        }
-
-        public void CaptureNextView(float Time)
-        {
-            if (Ready || Time - LastCaptureTime < 1f / 30f)
-            {
-                return;
-            }
-            LastCaptureTime = Time;
-            if (CapturedViews == ViewCount)
-            {
-                PrepareNextMipTile();
-                return;
-            }
+            Effect CaptureEffect = Shader.Clone();
+            CaptureEffect.Parameters["AlphaCut"].SetValue(0.4f);
+            int ViewTexels = (TileSize - Padding * 2) * Supersample;
+            CaptureEffect.Parameters["CaptureTexels"].SetValue(Convert.ToSingle(ViewTexels));
+            RenderTarget2D AtlasColor = new RenderTarget2D(Device, Directions * TileSize, Elevations * TileSize, true, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+            RenderTarget2D AtlasNormal = new RenderTarget2D(Device, Directions * TileSize, Elevations * TileSize, true, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+            RenderTarget2D AtlasDepth = new RenderTarget2D(Device, Directions * TileSize, Elevations * TileSize, true, SurfaceFormat.HalfVector2, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+            RenderTarget2D ViewColor = new RenderTarget2D(Device, ViewTexels, ViewTexels, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            RenderTarget2D ViewNormal = new RenderTarget2D(Device, ViewTexels, ViewTexels, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+            RenderTarget2D ViewDepth = new RenderTarget2D(Device, ViewTexels, ViewTexels, false, SurfaceFormat.HalfVector2, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
             RenderTargetBinding[] ArrayOutput = Device.GetRenderTargets();
             Viewport PreviousViewport = Device.Viewport;
             BlendState PreviousBlend = Device.BlendState;
             DepthStencilState PreviousDepth = Device.DepthStencilState;
             RasterizerState PreviousRasterizer = Device.RasterizerState;
-            try
+            Device.SetRenderTargets(AtlasColor, AtlasNormal, AtlasDepth);
+            Device.Clear(Color.Transparent);
+            Device.BlendState = BlendState.Opaque;
+            Device.RasterizerState = RasterizerState.CullNone;
+            for (int V = 0; V < Directions * Elevations; V++)
             {
-                Device.SetRenderTargets(CaptureColor, CaptureNormal);
-                if (CapturedViews == 0)
-                {
-                    Device.Clear(Color.Transparent);
-                }
-                else
-                {
-                    Device.Clear(ClearOptions.DepthBuffer, Color.Transparent, 1f, 0);
-                }
-                int Direction = CapturedViews % Directions;
-                int Elevation = CapturedViews / Directions;
+                int Direction = V % Directions;
+                int Elevation = V / Directions;
                 float Yaw = Direction * MathHelper.TwoPi / Directions;
                 float Pitch = Elevation * MathHelper.PiOver4;
                 Vector3 Facing = new Vector3(Convert.ToSingle(Math.Sin(Yaw) * Math.Cos(Pitch)), Convert.ToSingle(Math.Sin(Pitch)), Convert.ToSingle(Math.Cos(Yaw) * Math.Cos(Pitch)));
                 Vector3 Right = new Vector3(Convert.ToSingle(Math.Cos(Yaw)), 0, -Convert.ToSingle(Math.Sin(Yaw)));
                 Matrix View = Matrix.CreateLookAt(Center + Facing * Radius * 3f, Center, Vector3.Cross(Facing, Right));
                 Matrix Projection = Matrix.CreateOrthographic(Radius * 2f, Radius * 2f, Radius, Radius * 5f);
-                Device.Viewport = new Viewport(Direction * TileSize + Padding, Elevation * TileSize + Padding, TileSize - Padding * 2, TileSize - Padding * 2);
-                CaptureEffect.Parameters["ViewProj"].SetValue(View * Projection);
-                Device.BlendState = BlendState.Opaque;
+                Device.SetRenderTargets(ViewColor, ViewNormal, ViewDepth);
+                Device.Viewport = new Viewport(0, 0, ViewTexels, ViewTexels);
+                Device.Clear(Color.Transparent);
                 Device.DepthStencilState = DepthStencilState.Default;
-                Device.RasterizerState = RasterizerState.CullNone;
-                Device.SetVertexBuffer(SourceVertices);
-                Device.Indices = SourceIndices;
+                CaptureEffect.Parameters["ViewProj"].SetValue(View * Projection);
+                foreach (FoliageImpostorPart CapturedPart in ListParts)
+                {
+                    DrawCapturedPart(CaptureEffect, CapturedPart);
+                }
+
+                Device.SetRenderTargets(AtlasColor, AtlasNormal, AtlasDepth);
+                Device.Viewport = new Viewport(Direction * TileSize + Padding, Elevation * TileSize + Padding, TileSize - Padding * 2, TileSize - Padding * 2);
+                Device.DepthStencilState = DepthStencilState.None;
+                CaptureEffect.Parameters["CaptureColor"].SetValue(ViewColor);
+                CaptureEffect.Parameters["CaptureNormal"].SetValue(ViewNormal);
+                CaptureEffect.Parameters["CaptureDepth"].SetValue(ViewDepth);
+                CaptureEffect.CurrentTechnique = CaptureEffect.Techniques["ImpostorResolve"];
+                Device.SetVertexBuffer(Quad);
+                Device.Indices = QuadIndices;
                 CaptureEffect.CurrentTechnique.Passes[0].Apply();
-                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, PrimitiveCount);
-                CapturedViews++;
-                Device.SetRenderTargets(ArrayOutput);
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, 2);
             }
-            finally
-            {
-                Device.SetRenderTargets(ArrayOutput);
-                Device.Viewport = PreviousViewport;
-                Device.BlendState = PreviousBlend;
-                Device.DepthStencilState = PreviousDepth;
-                Device.RasterizerState = PreviousRasterizer;
-            }
+
+            // Unbinding the render targets generates their complete mip chains on the GPU.
+            Device.SetRenderTargets(ArrayOutput);
+            Device.Viewport = PreviousViewport;
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRasterizer;
+            CaptureEffect.Dispose();
+            ViewColor.Dispose();
+            ViewNormal.Dispose();
+            ViewDepth.Dispose();
+            ColorAtlas = AtlasColor;
+            NormalAtlas = AtlasNormal;
+            DepthAtlas = AtlasDepth;
+            Ready = true;
         }
 
-        void PrepareNextMipTile()
+        void DrawCapturedPart(Effect CaptureEffect, FoliageImpostorPart CapturedPart)
         {
-            if (ColorAtlas == null)
+            if (CapturedPart.IsLeaf)
             {
-                ArrayColorPixels = new Color[MipWidth * MipHeight];
-                ArrayNormalPixels = new Color[MipWidth * MipHeight];
-                ArrayTileColor = new Color[TileSize * TileSize];
-                ArrayTileNormal = new Color[TileSize * TileSize];
-                ColorAtlas = new Texture2D(Device, MipWidth, MipHeight, true, SurfaceFormat.Color);
-                NormalAtlas = new Texture2D(Device, MipWidth, MipHeight, true, SurfaceFormat.Color);
-                return;
+                CaptureEffect.CurrentTechnique = CaptureEffect.Techniques["ImpostorCapture"];
             }
-            if (CopiedTiles < ViewCount)
+            else
             {
-                Rectangle Tile = new Rectangle((CopiedTiles % Directions) * TileSize, (CopiedTiles / Directions) * TileSize, TileSize, TileSize);
-                CaptureColor.GetData(0, Tile, ArrayTileColor, 0, ArrayTileColor.Length);
-                CaptureNormal.GetData(0, Tile, ArrayTileNormal, 0, ArrayTileNormal.Length);
-                ColorAtlas.SetData(0, Tile, ArrayTileColor, 0, ArrayTileColor.Length);
-                NormalAtlas.SetData(0, Tile, ArrayTileNormal, 0, ArrayTileNormal.Length);
-                for (int R = 0; R < TileSize; R++)
-                {
-                    Array.Copy(ArrayTileColor, R * TileSize, ArrayColorPixels, (Tile.Y + R) * MipWidth + Tile.X, TileSize);
-                    Array.Copy(ArrayTileNormal, R * TileSize, ArrayNormalPixels, (Tile.Y + R) * MipWidth + Tile.X, TileSize);
-                }
-                CopiedTiles++;
-                if (CopiedTiles == ViewCount)
-                {
-                    CaptureColor.Dispose();
-                    CaptureNormal.Dispose();
-                    CaptureEffect.Dispose();
-                    CaptureColor = null;
-                    CaptureNormal = null;
-                    CaptureEffect = null;
-                    ArrayTileColor = null;
-                    ArrayTileNormal = null;
-                }
-                return;
+                CaptureEffect.CurrentTechnique = CaptureEffect.Techniques["ImpostorBarkCapture"];
             }
 
-            int NextWidth = Math.Max(1, MipWidth / 2);
-            int NextHeight = Math.Max(1, MipHeight / 2);
-            if (ArrayNextColor == null)
+            CaptureEffect.Parameters["World"].SetValue(CapturedPart.Node);
+            CaptureEffect.Parameters["FoliageCenter"].SetValue(CapturedPart.FoliageCenter);
+            CaptureEffect.Parameters["ColorMap"].SetValue(CapturedPart.Texture);
+            if (CapturedPart.NormalMap == null)
             {
-                ArrayNextColor = new Color[NextWidth * NextHeight];
-                ArrayNextNormal = new Color[NextWidth * NextHeight];
+                CaptureEffect.Parameters["NormalStrength"].SetValue(0f);
             }
-            Rectangle Region = new Rectangle(0, 0, NextWidth, NextHeight);
-            if (MipLevel <= 3)
+            else
             {
-                int CellSize = TileSize >> MipLevel;
-                Region = new Rectangle((MipTile % Directions) * CellSize, (MipTile / Directions) * CellSize, CellSize, CellSize);
+                CaptureEffect.Parameters["NormalMap"].SetValue(CapturedPart.NormalMap);
+                CaptureEffect.Parameters["NormalStrength"].SetValue(1f);
             }
-            Downsample(ArrayColorPixels, ArrayNextColor, NextWidth, Region);
-            Downsample(ArrayNormalPixels, ArrayNextNormal, NextWidth, Region);
-            if (MipLevel <= 3)
-            {
-                MipTile++;
-                if (MipTile < ViewCount)
-                {
-                    return;
-                }
-            }
-            ColorAtlas.SetData(MipLevel, null, ArrayNextColor, 0, ArrayNextColor.Length);
-            NormalAtlas.SetData(MipLevel, null, ArrayNextNormal, 0, ArrayNextNormal.Length);
-            ArrayColorPixels = ArrayNextColor;
-            ArrayNormalPixels = ArrayNextNormal;
-            ArrayNextColor = null;
-            ArrayNextNormal = null;
-            MipWidth = NextWidth;
-            MipHeight = NextHeight;
-            MipLevel++;
-            MipTile = 0;
-            if (MipLevel == ColorAtlas.LevelCount)
-            {
-                ArrayColorPixels = null;
-                ArrayNormalPixels = null;
-                Ready = true;
-            }
+            Device.SetVertexBuffer(CapturedPart.Vertices);
+            Device.Indices = CapturedPart.Indices;
+            CaptureEffect.CurrentTechnique.Passes[0].Apply();
+            Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, CapturedPart.Triangles);
         }
 
-        void Downsample(Color[] ArrayPixels, Color[] ArrayNext, int Width, Rectangle Region)
-        {
-            for (int Y = Region.Top; Y < Region.Bottom; Y++)
-            {
-                for (int X = Region.Left; X < Region.Right; X++)
-                {
-                    int Left = Math.Min(MipWidth - 1, X * 2);
-                    int Right = Math.Min(MipWidth - 1, Left + 1);
-                    int Top = Math.Min(MipHeight - 1, Y * 2);
-                    int Bottom = Math.Min(MipHeight - 1, Top + 1);
-                    ArrayNext[Y * Width + X] = new Color((ArrayPixels[Top * MipWidth + Left].ToVector4() + ArrayPixels[Top * MipWidth + Right].ToVector4() + ArrayPixels[Bottom * MipWidth + Left].ToVector4() + ArrayPixels[Bottom * MipWidth + Right].ToVector4()) * 0.25f);
-                }
-            }
-        }
-
-        public void Draw(Effect Shader, Matrix View, Matrix Projection, VertexBuffer Instances, ComputeBuffer Arguments, int Offset)
+        // Draws one card per visible tree. The caller binds the visible trees and sets VisibleStart to the far level's first tree.
+        public void Draw(Effect Shader, Matrix View, Matrix Projection, ComputeBuffer Arguments, int Offset)
         {
             Shader.Parameters["ViewProj"].SetValue(View * Projection);
             Shader.Parameters["SceneEye"].SetValue(Matrix.Invert(View).Translation);
             Shader.Parameters["ImpostorCenter"].SetValue(Center);
             Shader.Parameters["ImpostorRadius"].SetValue(Radius);
+            Shader.Parameters["ImpostorHeight"].SetValue(Height);
             Shader.Parameters["ImpostorColor"].SetValue(ColorAtlas);
             Shader.Parameters["ImpostorNormal"].SetValue(NormalAtlas);
-            Shader.CurrentTechnique = Shader.Techniques["ImpostorInst"];
-            Device.SetVertexBuffers(new VertexBufferBinding(Quad, 0, 0), new VertexBufferBinding(Instances, 0, 1));
+            Shader.Parameters["ImpostorDepth"].SetValue(DepthAtlas);
+            Shader.Parameters["ImpostorCard"].SetValue(new Vector3(CardReach, CardAbove, CardBelow));
+            Shader.CurrentTechnique = Shader.Techniques["ImpostorVisible"];
+            Device.SetVertexBuffer(Quad);
+            Device.Indices = QuadIndices;
+            Device.RasterizerState = RasterizerState.CullNone;
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.Default;
+            Shader.CurrentTechnique.Passes[0].Apply();
+            Device.DrawIndexedInstancedIndirect(PrimitiveType.TriangleList, Arguments, Offset);
+        }
+
+        // Draws one card per visible tree into a depth pass, facing the pass's eye, at the depth of the tree's front surface. An
+        // orthographic eye, such as the sun's, faces every card the same way.
+        public void DrawDepth(Effect Shader, Matrix View, Matrix Projection, ComputeBuffer Arguments, int Offset)
+        {
+            Matrix Camera = Matrix.Invert(View);
+            Vector4 SceneEye = new Vector4(Camera.Translation, 1f);
+            if (Projection.M44 != 0f)
+            {
+                SceneEye = new Vector4(Camera.Backward, 0f);
+            }
+
+            Shader.Parameters["ViewProj"].SetValue(View * Projection);
+            Shader.Parameters["SceneEye"].SetValue(SceneEye);
+            Shader.Parameters["ImpostorCenter"].SetValue(Center);
+            Shader.Parameters["ImpostorRadius"].SetValue(Radius);
+            Shader.Parameters["ImpostorColor"].SetValue(ColorAtlas);
+            Shader.Parameters["ImpostorDepth"].SetValue(DepthAtlas);
+            Shader.CurrentTechnique = Shader.Techniques["ImpostorDepth"];
+            Device.SetVertexBuffer(Quad);
             Device.Indices = QuadIndices;
             Device.RasterizerState = RasterizerState.CullNone;
             Device.BlendState = BlendState.Opaque;
@@ -284,41 +210,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Dispose()
         {
-            if (Quad != null)
-            {
-                Quad.Dispose();
-            }
-            if (QuadIndices != null)
-            {
-                QuadIndices.Dispose();
-            }
-            if (CaptureColor != null)
-            {
-                CaptureColor.Dispose();
-            }
-            if (CaptureNormal != null)
-            {
-                CaptureNormal.Dispose();
-            }
-            if (CaptureEffect != null)
-            {
-                CaptureEffect.Dispose();
-            }
+            Quad.Dispose();
+            QuadIndices.Dispose();
             if (ColorAtlas != null)
             {
                 ColorAtlas.Dispose();
             }
+
             if (NormalAtlas != null)
             {
                 NormalAtlas.Dispose();
             }
+
+            if (DepthAtlas != null)
+            {
+                DepthAtlas.Dispose();
+            }
             Ready = false;
-            ArrayColorPixels = null;
-            ArrayNormalPixels = null;
-            ArrayNextColor = null;
-            ArrayNextNormal = null;
-            ArrayTileColor = null;
-            ArrayTileNormal = null;
         }
     }
 }

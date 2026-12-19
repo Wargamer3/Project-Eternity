@@ -34,7 +34,6 @@ namespace ProjectEternity.Core.Online
         private DateTimeOffset NextRoomUpdateTime;
 
         public readonly IGameDataManager Database;
-        public readonly OnlineWriter SharedWriteBuffer;
         private readonly Dictionary<string, OnlineScript> DicOnlineScripts;
         private double DeltaTime = 1.0d / 60.0d;
         private double ElapsedTime = 0d;
@@ -56,8 +55,6 @@ namespace ProjectEternity.Core.Online
 
             DicAllRoom = new Dictionary<string, IRoomInformations>();
 
-            SharedWriteBuffer = new OnlineWriter();
-
             NextRoomUpdateTime = DateTimeOffset.Now;
 
             this.DicOnlineScripts = DicOnlineScripts;
@@ -74,7 +71,7 @@ namespace ProjectEternity.Core.Online
 
                 NetworkStream ClientStream = ConnectingClient.GetStream();
 
-                IOnlineConnection NewConnection = new OnlineConnection(ConnectingClient, ClientStream, new Dictionary<string, OnlineScript>(DicOnlineScripts), SharedWriteBuffer);
+                IOnlineConnection NewConnection = new OnlineConnection(ConnectingClient, ClientStream, new Dictionary<string, OnlineScript>(DicOnlineScripts));
                 OnClientConnected(NewConnection);
             }
         }
@@ -90,6 +87,10 @@ namespace ProjectEternity.Core.Online
                     UpdatePlayers();
                     ElapsedTime -= DeltaTime;
                 }
+
+                //Leave the core to other threads until the next tick instead of spinning.
+                Thread.Sleep(1);
+
                 gameTime.Stop();
                 ElapsedTime += gameTime.Elapsed.TotalSeconds;
             }
@@ -100,34 +101,30 @@ namespace ProjectEternity.Core.Online
 
         public void UpdatePlayers()
         {
-            Parallel.ForEach(ListPlayer, (ActivePlayer, loopState) =>
+            lock (ListPlayer)
             {
-                if (!ActivePlayer.IsConnected())
+                foreach (IOnlineConnection ActivePlayer in ListPlayer)
                 {
-                    if (ActivePlayer.HasLeftServer())
+                    if (!ActivePlayer.IsConnected())
                     {
-                        ListPlayerToRemove.Add(ActivePlayer);
-                        Database.RemovePlayer(ActivePlayer);
-                    }
-                }
-                else
-                {
-                    lock (ActivePlayer.ListAsyncOnlineScript)
-                    {
-                        foreach (OnlineScript ActiveScript in ActivePlayer.ListAsyncOnlineScript)
+                        if (ActivePlayer.HasLeftServer())
                         {
-                            ActiveScript.Execute(ActivePlayer);
+                            ListPlayerToRemove.Add(ActivePlayer);
+                            Database.RemovePlayer(ActivePlayer);
+                            ActivePlayer.Close();
                         }
-
-                        ActivePlayer.ListAsyncOnlineScript.Clear();
+                    }
+                    else
+                    {
+                        ActivePlayer.ExecuteReceivedScripts();
                     }
                 }
-            });
 
-            while (ListPlayerToRemove.Count > 0)
-            {
-                ListPlayer.Remove(ListPlayerToRemove[0]);
-                ListPlayerToRemove.RemoveAt(0);
+                while (ListPlayerToRemove.Count > 0)
+                {
+                    ListPlayer.Remove(ListPlayerToRemove[0]);
+                    ListPlayerToRemove.RemoveAt(0);
+                }
             }
 
             Parallel.ForEach(DicLocalRoom.Values, (ActiveGroup, loopState) =>
@@ -156,7 +153,10 @@ namespace ProjectEternity.Core.Online
 
                             if (ActiveGroup.Room.ListUniqueOnlineConnection.Count == 0)
                             {
-                                ListLocalRoomToRemove.Add(ActiveGroup.Room.RoomID);
+                                lock (ListLocalRoomToRemove)
+                                {
+                                    ListLocalRoomToRemove.Add(ActiveGroup.Room.RoomID);
+                                }
                             }
 
                             if (ActiveGroup.CurrentGame == null)
@@ -171,20 +171,12 @@ namespace ProjectEternity.Core.Online
                                 ActiveGroup.CurrentGame.RemoveOnlinePlayer(PlayerID, ActivePlayer);
                             }
 
-                            ActivePlayer.StopReadingScriptAsync();
+                            ActivePlayer.Close();
                         }
                     }
                     else
                     {
-                        lock (ActivePlayer.ListAsyncOnlineScript)
-                        {
-                            foreach (OnlineScript ActiveScript in ActivePlayer.ListAsyncOnlineScript)
-                            {
-                                ActiveScript.Execute(ActivePlayer);
-                            }
-
-                            ActivePlayer.ListAsyncOnlineScript.Clear();
-                        }
+                        ActivePlayer.ExecuteReceivedScripts();
                     }
                 }
             });
@@ -201,15 +193,7 @@ namespace ProjectEternity.Core.Online
             {
                 foreach (IOnlineConnection ActivePlayer in ActiveGroup.Room.ListUniqueOnlineConnection)
                 {
-                    lock (ActivePlayer.ListAsyncOnlineScript)
-                    {
-                        foreach (OnlineScript ActiveScript in ActivePlayer.ListAsyncOnlineScript)
-                        {
-                            ActiveScript.Execute(ActivePlayer);
-                        }
-
-                        ActivePlayer.ListAsyncOnlineScript.Clear();
-                    }
+                    ActivePlayer.ExecuteReceivedScripts();
                 }
 
                 if (ActiveGroup.Room.ListOnlinePlayer.Count == ActiveGroup.Room.CurrentPlayerCount && ActiveGroup.CurrentGame != null)
@@ -253,11 +237,11 @@ namespace ProjectEternity.Core.Online
                         }
                     }
 
-                    SharedWriteBuffer.ClearWriteBuffer();
-                    SharedWriteBuffer.WriteScript(new RoomListScriptServer(this, ListRoomUpdates));
+                    OnlineWriter RoomListWriteBuffer = new OnlineWriter();
+                    RoomListWriteBuffer.WriteScript(new RoomListScriptServer(this, ListRoomUpdates));
                     Parallel.ForEach(ListPlayer, (ActivePlayer, loopState) =>
                     {
-                        ActivePlayer.SendWriteBuffer();
+                        ActivePlayer.SendWriteBuffer(RoomListWriteBuffer);
                     });
                 }
             }
@@ -278,10 +262,10 @@ namespace ProjectEternity.Core.Online
 
                 Database.HandleOldData(IP, Port);
 
-                Task.Run(() =>
-                {
-                    Update();
-                });
+                //A dedicated thread lets an exception stop the server visibly instead of being kept in an unobserved Task.
+                Thread UpdateThread = new Thread(Update);
+                UpdateThread.Name = "Server update";
+                UpdateThread.Start();
             }
             catch (Exception)
             {
@@ -296,8 +280,11 @@ namespace ProjectEternity.Core.Online
 
         public void OnClientConnected(IOnlineConnection NewClient)
         {
-            ListPlayer.Add(NewClient);
-            NewClient.StartReadingScriptAsync();
+            lock (ListPlayer)
+            {
+                ListPlayer.Add(NewClient);
+            }
+
             NewClient.Send(new ConnectionSuccessScriptServer());
         }
 

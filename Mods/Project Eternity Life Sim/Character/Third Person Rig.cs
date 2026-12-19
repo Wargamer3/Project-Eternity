@@ -31,10 +31,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static readonly float PitchMin = MathHelper.ToRadians(5f);
         public static readonly float PitchMax = MathHelper.ToRadians(85f);
+        // How far the eyes look up or down in first person.
+        public static readonly float LookPitchLimit = MathHelper.ToRadians(80f);
 
         public float Yaw;
         public float Pitch = MathHelper.ToRadians(25f);
         public float Distance = 100f;
+        // The first-person look below the horizon, negative above it. It is kept apart from the orbit's pitch, which only looks down.
+        public float LookPitch;
         float? MovementYaw;
         double ManualRemaining;
 
@@ -60,6 +64,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Pitch = MathHelper.Clamp(Pitch + MouseY * MouseSensitivity, PitchMin, PitchMax);
             MovementYaw = null;
             ManualRemaining = 1.25d;
+        }
+
+        // Turns the eyes in first person: across like the orbit, up and down past the horizon.
+        public void Look(float MouseX, float MouseY)
+        {
+            Yaw -= MouseX * MouseSensitivity;
+            LookPitch = MathHelper.Clamp(LookPitch + MouseY * MouseSensitivity, -LookPitchLimit, LookPitchLimit);
+            MovementYaw = null;
+        }
+
+        // Where the eyes look, in the camera's space where Y is up.
+        public Vector3 GetLookDirection()
+        {
+            double Horizontal = Math.Cos(LookPitch);
+            return new Vector3((float)(Horizontal * Math.Sin(Yaw)), (float)-Math.Sin(LookPitch), (float)(Horizontal * Math.Cos(Yaw)));
         }
 
         public void FollowMovement(float BodyYaw, bool Moving, bool Manual, double Seconds)

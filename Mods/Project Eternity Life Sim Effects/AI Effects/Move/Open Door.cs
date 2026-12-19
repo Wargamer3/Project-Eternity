@@ -9,6 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class GoThroughDoorBehavior : LifeSimBehavior
     {
         public const string GoThroughDoorGoal = "GoThroughDoor";
+        public const string DoorGoal = "Door";
         private const string GoThroughDoorBehaviorName = "Go Through Door";
         private string _TargetName;
         private DoorOpenManner _Manner = DoorOpenManner.Normally;
@@ -58,11 +59,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Manner = (DoorOpenManner)MannerValue;
-        }
-
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            throw new NotImplementedException();
         }
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
@@ -135,7 +131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _TargetName;
 
         public BreakThroughDoorBehavior()
-            : base(MovementBehavior.MoveGoal, BreakThroughDoorBehaviorName)
+            : base(GoThroughDoorBehavior.DoorGoal, BreakThroughDoorBehaviorName)
         {
         }
 
@@ -170,11 +166,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             base.ReadConfiguration(BR);
             TargetName = BR.ReadString();
-        }
-
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            throw new NotImplementedException();
         }
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
@@ -232,7 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _TargetName;
 
         public LockDoorBehavior()
-            : base(MovementBehavior.MoveGoal, LockDoorBehaviorName)
+            : base(GoThroughDoorBehavior.DoorGoal, LockDoorBehaviorName)
         {
         }
 
@@ -267,11 +258,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             base.ReadConfiguration(BR);
             TargetName = BR.ReadString();
-        }
-
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            throw new NotImplementedException();
         }
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
@@ -329,7 +315,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _TargetName;
 
         public UnlockDoorBehavior()
-            : base(MovementBehavior.MoveGoal, UnlockDoorBehaviorName)
+            : base(GoThroughDoorBehavior.DoorGoal, UnlockDoorBehaviorName)
         {
         }
 
@@ -364,11 +350,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             base.ReadConfiguration(BR);
             TargetName = BR.ReadString();
-        }
-
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            throw new NotImplementedException();
         }
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)

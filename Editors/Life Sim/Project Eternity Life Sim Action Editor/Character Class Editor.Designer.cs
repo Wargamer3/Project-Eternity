@@ -31,6 +31,8 @@
             this.menuStrip1 = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.gbItemInformation = new System.Windows.Forms.GroupBox();
+            this.lblKeyAttributes = new System.Windows.Forms.Label();
+            this.lsKeyAttributes = new System.Windows.Forms.CheckedListBox();
             this.txtDescription = new System.Windows.Forms.TextBox();
             this.lblDescription = new System.Windows.Forms.Label();
             this.lblName = new System.Windows.Forms.Label();
@@ -94,6 +96,8 @@
             // 
             // gbItemInformation
             // 
+            this.gbItemInformation.Controls.Add(this.lblKeyAttributes);
+            this.gbItemInformation.Controls.Add(this.lsKeyAttributes);
             this.gbItemInformation.Controls.Add(this.txtBaseHP);
             this.gbItemInformation.Controls.Add(this.lblBaseHP);
             this.gbItemInformation.Controls.Add(this.txtDescription);
@@ -107,6 +111,27 @@
             this.gbItemInformation.TabStop = false;
             this.gbItemInformation.Text = "Basic Information";
             // 
+            // lblKeyAttributes
+            //
+            this.lblKeyAttributes.AutoSize = true;
+            this.lblKeyAttributes.Location = new System.Drawing.Point(128, 47);
+            this.lblKeyAttributes.Name = "lblKeyAttributes";
+            this.lblKeyAttributes.Size = new System.Drawing.Size(74, 13);
+            this.lblKeyAttributes.TabIndex = 69;
+            this.lblKeyAttributes.Text = "Key attributes:";
+            //
+            // lsKeyAttributes
+            //
+            this.lsKeyAttributes.CheckOnClick = true;
+            this.lsKeyAttributes.ColumnWidth = 56;
+            this.lsKeyAttributes.FormattingEnabled = true;
+            this.lsKeyAttributes.IntegralHeight = false;
+            this.lsKeyAttributes.Location = new System.Drawing.Point(208, 41);
+            this.lsKeyAttributes.MultiColumn = true;
+            this.lsKeyAttributes.Name = "lsKeyAttributes";
+            this.lsKeyAttributes.Size = new System.Drawing.Size(181, 36);
+            this.lsKeyAttributes.TabIndex = 70;
+            //
             // txtDescription
             // 
             this.txtDescription.Location = new System.Drawing.Point(6, 95);
@@ -486,6 +511,8 @@
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
         private System.Windows.Forms.GroupBox gbItemInformation;
+        private System.Windows.Forms.Label lblKeyAttributes;
+        private System.Windows.Forms.CheckedListBox lsKeyAttributes;
         private System.Windows.Forms.Label lblName;
         private System.Windows.Forms.TextBox txtName;
         private System.Windows.Forms.TextBox txtDescription;

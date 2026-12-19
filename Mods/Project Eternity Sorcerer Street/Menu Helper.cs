@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public static class MenuHelper
     {
+        public enum ButtonHints { Confirm, Cancel, Command, Option }
+
         private static Texture2D sprTopLeft;
         private static Texture2D sprTopMiddle;
         private static Texture2D sprTopRight;
@@ -31,6 +33,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static Texture2D sprMenu;
         private static Texture2D sprSpellCard;
         private static Texture2D sprSupport;
+        private static Texture2D sprGainTransition;
+
+        private static Texture2D sprInfoBand;
+        private static Texture2D sprConfirmButton;
+        private static Texture2D sprCancelButton;
+        private static Texture2D sprCommandButton;
+        private static Texture2D sprOptionButton;
+        private static Texture2D sprNewCardBadge;
 
         private static Texture2D sprConfirm1;
         private static Texture2D sprConfirm2;
@@ -82,6 +92,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprMenu = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Menu");
             sprSpellCard = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Spell Card");
             sprSupport = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Support");
+            sprGainTransition = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Gain Transition");
+
+            sprInfoBand = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Info Band");
+            sprConfirmButton = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/A");
+            sprCancelButton = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/B");
+            sprCommandButton = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/X");
+            sprOptionButton = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/RB");
+            sprNewCardBadge = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/New Card Badge");
 
             sprConfirm1 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Hand down 1");
             sprConfirm2 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Hand down 2");
@@ -217,6 +235,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     TopLeftWidth = sprSpellCard.Width;
                     break;
 
+                case "Gain Transition":
+                    g.Draw(sprGainTransition, new Rectangle((int)Position.X + 1, (int)Position.Y - sprGainTransition.Height, sprGainTransition.Width, sprGainTransition.Height), Color.White);
+                    TopLeftWidth = sprGainTransition.Width;
+                    break;
+
                 default:
                     g.Draw(sprTopLeft, new Rectangle((int)Position.X + 1, (int)Position.Y - sprTopLeft.Height, sprTopLeft.Width, sprTopLeft.Height), Color.White);
                     TopLeftWidth = sprTopLeft.Width;
@@ -233,6 +256,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Draw(sprBottomLeft, new Rectangle((int)Position.X + 1, (int)Position.Y + Height, sprBottomLeft.Width, sprBottomLeft.Height), Color.White);
             g.Draw(sprBottomMiddle, new Rectangle((int)Position.X + sprBottomLeft.Width, (int)Position.Y + Height, Width - sprBottomLeft.Width - sprBottomRight.Width, sprBottomMiddle.Height), Color.White);
             g.Draw(sprBottomRight, new Rectangle((int)Position.X + Width - sprBottomRight.Width - 1, (int)Position.Y + Height, sprBottomRight.Width, sprBottomRight.Height), Color.White);
+        }
+
+        public static void DrawInfoBand(CustomSpriteBatch g, int Y, int Height)
+        {
+            g.Draw(sprInfoBand, new Rectangle(0, Y, Constants.Width, Height), Color.White);
+        }
+
+        public static float DrawButtonHintRightAligned(CustomSpriteBatch g, SpriteFont Font, ButtonHints ButtonHint, string Text, float RightX, float Y)
+        {
+            return DrawButtonHintRightAligned(g, Font, ButtonHint, Text, RightX, Y, Color.White);
+        }
+
+        public static float DrawButtonHintRightAligned(CustomSpriteBatch g, SpriteFont Font, ButtonHints ButtonHint, string Text, float RightX, float Y, Color TextColor)
+        {
+            Texture2D sprButton = sprConfirmButton;
+            switch (ButtonHint)
+            {
+                case ButtonHints.Cancel:
+                    sprButton = sprCancelButton;
+                    break;
+
+                case ButtonHints.Command:
+                    sprButton = sprCommandButton;
+                    break;
+
+                case ButtonHints.Option:
+                    sprButton = sprOptionButton;
+                    break;
+            }
+
+            float TextX = RightX - Font.MeasureString(Text).X;
+            int ButtonSize = Font.LineSpacing;
+            float ButtonX = TextX - ButtonSize - 6;
+
+            g.Draw(sprButton, new Rectangle((int)ButtonX, (int)Y, ButtonSize, ButtonSize), Color.White);
+            g.DrawString(Font, Text, new Vector2(TextX, Y), TextColor);
+
+            return ButtonX;
+        }
+
+        public static void DrawNewCardBadge(CustomSpriteBatch g, Vector2 Position, float Ratio)
+        {
+            g.Draw(sprNewCardBadge, new Rectangle((int)Position.X, (int)Position.Y, (int)(sprNewCardBadge.Width * Ratio), (int)(sprNewCardBadge.Height * Ratio)), Color.White);
         }
 
         public static void DrawUpArrow(CustomSpriteBatch g)

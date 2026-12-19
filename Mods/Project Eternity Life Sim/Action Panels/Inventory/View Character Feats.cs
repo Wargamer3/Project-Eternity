@@ -26,11 +26,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ActiveInputManager.InputLeftPressed())
             {
+                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterProficiencies(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
             else if (ActiveInputManager.InputRightPressed())
             {
-                AddToPanelListAndSelect(new ActionPanelViewCharacterBiography(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
+                RemoveFromPanelList(this);
+                AddToPanelListAndSelect(new ActionPanelViewCharacterSpells(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
         }
 
@@ -77,7 +79,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddTraits(ListAncestryFeats, ActiveCharacter.Heritage.ListTraits);
             }
 
-            AddTraits(ListGeneralFeats, ActiveCharacter.Combat.Feats);
+            AddTraits(ListGeneralFeats, ActiveCharacter.Combat.ListCombatTrait);
+            AddFeats(ListGeneralFeats, ActiveCharacter.ListFeat);
             if (ActiveCharacter.Background != null)
             {
                 AddTraits(ListGeneralFeats, ActiveCharacter.Background.ListTraits);
@@ -88,6 +91,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Skill Feats", new List<string>());
             MenuY = ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "General Feats", ListGeneralFeats);
             ActionPanelViewCharacter.DrawLines(g, MenuX, MenuY, MenuWidth, "Bonus Feats", new List<string>());
+        }
+
+        static void AddFeats(List<string> Lines, List<Feat> ListFeat)
+        {
+            foreach (Feat OwnedFeat in ListFeat)
+            {
+                if (!Lines.Contains(OwnedFeat.Name))
+                {
+                    Lines.Add(OwnedFeat.Name);
+                }
+            }
         }
 
         static void AddTraits(List<string> Lines, List<Trait> Traits)

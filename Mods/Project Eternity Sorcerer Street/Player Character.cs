@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
 using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
@@ -150,13 +151,51 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public class PlayerCharacterAIParameters
     {
+        public enum Settings
+        {
+            InvasionAggressiveness,
+            InvasionElement,
+            DefenceElement,
+            SummonElement,
+            CreatureSummonCost,
+            RemainingMagic,
+            SpellEffectiveness,
+            SpellDamage,
+            CardsInHand,
+            SpellsOnCepters,
+            Symbols,
+            SymbolChainBuy,
+            SymbolBuy,
+            SymbolSell,
+            CreatureCardsImportance,
+            ItemCardsImportance,
+            SpellCardsImportance,
+            LevelingUpLand,
+            LandLevelUpCommand,
+            TerrainChangeCommand,
+            CreatureExchangeCommand,
+            CreatureMovement,
+            CreatureAbility,
+            ElementToStopOn,
+            AvoidExpensiveLand,
+            PlayerAlliances
+        }
+
+        private const int SmallHandSkipPercent = 50;
+        private const int MinimumHandForSpells = 3;
+        private const int SymbolSaleGoldReserveMultiplier = 20;
+        private static readonly int[] ArraySymbolPurchaseMinimumGold = new int[] { 1100, 1000, 900, 800, 700, 600, 500, 0 };
+        private static readonly int[] ArraySymbolPurchasePercent = new int[] { 25, 25, 50, 50, 75, 75, 100, 100 };
+        private static readonly int[] ArraySymbolPurchaseCount = new int[] { 10, 15, 20, 25, 30, 35, 40, 45, 50 };
+        private static readonly int[] ArraySymbolSaleCount = new int[] { 10, 25, 20, 25, 30, 35, 40, 45 };
+        private static readonly int[] ArrayTerritoryCommandPercent = new int[] { 20, 30, 40, 50, 60, 70, 80, 100 };
+
         public byte InvasionAggressiveness;//Aggressive 1 - 9 Careful
         public byte InvasionElement;//Anywhere 1 - 9 Elemental-focused
         public byte DefenceElement;//Anywhere 1 - 9 Elemental-focused
         public byte SummonElement;//Anywhere 1 - 9 Elemental-focused
         public byte CreatureSummonCost;//Anywhere 1 - 9 Elemental-focused
 
-        private int RiskTaker = RandomHelper.Next(10);
         public byte RemainingMagic;//Don't worry 1 - 9 Worry
         public byte SpellEffectiveness;//Don't worry 1 - 9 Worry
         public byte SpellDamage;//Don't worry 1 - 9 Worry
@@ -172,6 +211,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public byte SpellCardsImportance;//Unimportant 1 - 9 Important
         public byte LevelingUpLand;//Just a little 1 - 9 Lots | level up from skills
         public byte LandLevelUpCommand;//Just a little 1 - 9 Lots || level up from menu
+        public byte TerrainChangeCommand;//Sometimes 1 - 9 All the time
         public byte CreatureExchangeCommand;//Sometimes 1 - 9 All the time
         public byte CreatureMovement;//Sometimes 1 - 9 All the time
         public byte CreatureAbility;//Sometimes 1 - 9 All the time
@@ -202,6 +242,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellCardsImportance = BR.ReadByte();
             LevelingUpLand = BR.ReadByte();
             LandLevelUpCommand = BR.ReadByte();
+            TerrainChangeCommand = BR.ReadByte();
             CreatureExchangeCommand = BR.ReadByte();
             CreatureMovement = BR.ReadByte();
             CreatureAbility = BR.ReadByte();
@@ -210,49 +251,333 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayerAlliances = BR.ReadByte();
         }
 
+        public PlayerCharacterAIParameters(PlayerCharacterAIParameters Clone)
+        {
+            InvasionAggressiveness = Clone.InvasionAggressiveness;
+            InvasionElement = Clone.InvasionElement;
+            DefenceElement = Clone.DefenceElement;
+            SummonElement = Clone.SummonElement;
+            CreatureSummonCost = Clone.CreatureSummonCost;
+
+            RemainingMagic = Clone.RemainingMagic;
+            SpellEffectiveness = Clone.SpellEffectiveness;
+            SpellDamage = Clone.SpellDamage;
+            CardsInHand = Clone.CardsInHand;
+            SpellsOnCepters = Clone.SpellsOnCepters;
+            Symbols = Clone.Symbols;
+            SymbolChainBuy = Clone.SymbolChainBuy;
+            SymbolBuy = Clone.SymbolBuy;
+            SymbolSell = Clone.SymbolSell;
+
+            CreatureCardsImportance = Clone.CreatureCardsImportance;
+            ItemCardsImportance = Clone.ItemCardsImportance;
+            SpellCardsImportance = Clone.SpellCardsImportance;
+            LevelingUpLand = Clone.LevelingUpLand;
+            LandLevelUpCommand = Clone.LandLevelUpCommand;
+            TerrainChangeCommand = Clone.TerrainChangeCommand;
+            CreatureExchangeCommand = Clone.CreatureExchangeCommand;
+            CreatureMovement = Clone.CreatureMovement;
+            CreatureAbility = Clone.CreatureAbility;
+            ElementToStopOn = Clone.ElementToStopOn;
+            AvoidExpensiveLand = Clone.AvoidExpensiveLand;
+            PlayerAlliances = Clone.PlayerAlliances;
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(InvasionAggressiveness);
+            BW.Write(InvasionElement);
+            BW.Write(DefenceElement);
+            BW.Write(SummonElement);
+            BW.Write(CreatureSummonCost);
+
+            BW.Write(RemainingMagic);
+            BW.Write(SpellEffectiveness);
+            BW.Write(SpellDamage);
+            BW.Write(CardsInHand);
+            BW.Write(SpellsOnCepters);
+            BW.Write(Symbols);
+            BW.Write(SymbolChainBuy);
+            BW.Write(SymbolBuy);
+            BW.Write(SymbolSell);
+
+            BW.Write(CreatureCardsImportance);
+            BW.Write(ItemCardsImportance);
+            BW.Write(SpellCardsImportance);
+            BW.Write(LevelingUpLand);
+            BW.Write(LandLevelUpCommand);
+            BW.Write(TerrainChangeCommand);
+            BW.Write(CreatureExchangeCommand);
+            BW.Write(CreatureMovement);
+            BW.Write(CreatureAbility);
+            BW.Write(ElementToStopOn);
+            BW.Write(AvoidExpensiveLand);
+            BW.Write(PlayerAlliances);
+        }
+
+        public byte GetSetting(Settings Setting)
+        {
+            switch (Setting)
+            {
+                case Settings.InvasionAggressiveness:
+                    return InvasionAggressiveness;
+
+                case Settings.InvasionElement:
+                    return InvasionElement;
+
+                case Settings.DefenceElement:
+                    return DefenceElement;
+
+                case Settings.SummonElement:
+                    return SummonElement;
+
+                case Settings.CreatureSummonCost:
+                    return CreatureSummonCost;
+
+                case Settings.RemainingMagic:
+                    return RemainingMagic;
+
+                case Settings.SpellEffectiveness:
+                    return SpellEffectiveness;
+
+                case Settings.SpellDamage:
+                    return SpellDamage;
+
+                case Settings.CardsInHand:
+                    return CardsInHand;
+
+                case Settings.SpellsOnCepters:
+                    return SpellsOnCepters;
+
+                case Settings.Symbols:
+                    return Symbols;
+
+                case Settings.SymbolChainBuy:
+                    return SymbolChainBuy;
+
+                case Settings.SymbolBuy:
+                    return SymbolBuy;
+
+                case Settings.SymbolSell:
+                    return SymbolSell;
+
+                case Settings.CreatureCardsImportance:
+                    return CreatureCardsImportance;
+
+                case Settings.ItemCardsImportance:
+                    return ItemCardsImportance;
+
+                case Settings.SpellCardsImportance:
+                    return SpellCardsImportance;
+
+                case Settings.LevelingUpLand:
+                    return LevelingUpLand;
+
+                case Settings.LandLevelUpCommand:
+                    return LandLevelUpCommand;
+
+                case Settings.TerrainChangeCommand:
+                    return TerrainChangeCommand;
+
+                case Settings.CreatureExchangeCommand:
+                    return CreatureExchangeCommand;
+
+                case Settings.CreatureMovement:
+                    return CreatureMovement;
+
+                case Settings.CreatureAbility:
+                    return CreatureAbility;
+
+                case Settings.ElementToStopOn:
+                    return ElementToStopOn;
+
+                case Settings.AvoidExpensiveLand:
+                    return AvoidExpensiveLand;
+
+                default:
+                    return PlayerAlliances;
+            }
+        }
+
+        public void SetSetting(Settings Setting, byte Value)
+        {
+            switch (Setting)
+            {
+                case Settings.InvasionAggressiveness:
+                    InvasionAggressiveness = Value;
+                    break;
+
+                case Settings.InvasionElement:
+                    InvasionElement = Value;
+                    break;
+
+                case Settings.DefenceElement:
+                    DefenceElement = Value;
+                    break;
+
+                case Settings.SummonElement:
+                    SummonElement = Value;
+                    break;
+
+                case Settings.CreatureSummonCost:
+                    CreatureSummonCost = Value;
+                    break;
+
+                case Settings.RemainingMagic:
+                    RemainingMagic = Value;
+                    break;
+
+                case Settings.SpellEffectiveness:
+                    SpellEffectiveness = Value;
+                    break;
+
+                case Settings.SpellDamage:
+                    SpellDamage = Value;
+                    break;
+
+                case Settings.CardsInHand:
+                    CardsInHand = Value;
+                    break;
+
+                case Settings.SpellsOnCepters:
+                    SpellsOnCepters = Value;
+                    break;
+
+                case Settings.Symbols:
+                    Symbols = Value;
+                    break;
+
+                case Settings.SymbolChainBuy:
+                    SymbolChainBuy = Value;
+                    break;
+
+                case Settings.SymbolBuy:
+                    SymbolBuy = Value;
+                    break;
+
+                case Settings.SymbolSell:
+                    SymbolSell = Value;
+                    break;
+
+                case Settings.CreatureCardsImportance:
+                    CreatureCardsImportance = Value;
+                    break;
+
+                case Settings.ItemCardsImportance:
+                    ItemCardsImportance = Value;
+                    break;
+
+                case Settings.SpellCardsImportance:
+                    SpellCardsImportance = Value;
+                    break;
+
+                case Settings.LevelingUpLand:
+                    LevelingUpLand = Value;
+                    break;
+
+                case Settings.LandLevelUpCommand:
+                    LandLevelUpCommand = Value;
+                    break;
+
+                case Settings.TerrainChangeCommand:
+                    TerrainChangeCommand = Value;
+                    break;
+
+                case Settings.CreatureExchangeCommand:
+                    CreatureExchangeCommand = Value;
+                    break;
+
+                case Settings.CreatureMovement:
+                    CreatureMovement = Value;
+                    break;
+
+                case Settings.CreatureAbility:
+                    CreatureAbility = Value;
+                    break;
+
+                case Settings.ElementToStopOn:
+                    ElementToStopOn = Value;
+                    break;
+
+                case Settings.AvoidExpensiveLand:
+                    AvoidExpensiveLand = Value;
+                    break;
+
+                default:
+                    PlayerAlliances = Value;
+                    break;
+            }
+        }
+
         public int GetGoldReserve()
         {
             return Math.Clamp(RemainingMagic - 1, 0, 8) * 25;
         }
 
-        public bool IsWillingToPurchase(int CurrentMagic, int AskingPrice)
+        public bool IsWillingToCastSpell(int HandCount)
         {
-            if (CurrentMagic < AskingPrice)
+            switch (CardsInHand)
+            {
+                case 2:
+                    return HandCount > CardsInHand || RandomHelper.Next(100) >= SmallHandSkipPercent;
+
+                case 3:
+                case 4:
+                case 5:
+                    if (HandCount < MinimumHandForSpells)
+                    {
+                        return false;
+                    }
+
+                    return HandCount > CardsInHand || RandomHelper.Next(100) >= SmallHandSkipPercent;
+
+                case 6:
+                    return HandCount >= CardsInHand;
+
+                default:
+                    return true;
+            }
+        }
+
+        public bool IsWillingToBuySymbols(int Gold)
+        {
+            if (Symbols < 2)
             {
                 return false;
             }
 
-            if (RemainingMagic == 1)
+            int SettingIndex = Symbols - 2;
+            return Gold >= ArraySymbolPurchaseMinimumGold[SettingIndex] && Gold > GetGoldReserve() && RandomHelper.Next(100) < ArraySymbolPurchasePercent[SettingIndex];
+        }
+
+        public int GetSymbolPurchaseCount()
+        {
+            return ArraySymbolPurchaseCount[SymbolBuy - 1];
+        }
+
+        public bool IsWillingToSellSymbols(int Gold)
+        {
+            return SymbolSell >= 2 && Gold <= GetGoldReserve() * SymbolSaleGoldReserveMultiplier;
+        }
+
+        public int GetSymbolSaleCount()
+        {
+            return ArraySymbolSaleCount[SymbolSell - 2];
+        }
+
+        public int GetTerritoryCommandWeight(byte CommandSetting)
+        {
+            if (CommandSetting < 2)
             {
-                return true;
+                return 0;
             }
 
-            int ExpectedRemainingMagic = CurrentMagic - AskingPrice;
+            return CommandSetting - 1;
+        }
 
-            int Willingness = (ExpectedRemainingMagic / 100) - RemainingMagic; //100 magic = 1, 1000 magic = 10
-            if (Willingness > 2)//Rich
-            {
-                return true;
-            }
-            else if (Willingness >= 0)//Modestly rich, take a risk
-            {
-                int Roll = RandomHelper.Next(20) + RiskTaker;
-                return Roll > 8;
-            }
-            else if (Willingness > -1)//Modestly poor, take a risk
-            {
-                int Roll = RandomHelper.Next(20) + RiskTaker;
-                return Roll > 15;
-            }
-            else if (Willingness > -3)//Poor, take a huge risk
-            {
-                int Roll = RandomHelper.Next(20) + RiskTaker;
-                return Roll > 18;
-            }
-            else
-            {
-                return false;
-            }
+        public bool IsWillingToUseTerritoryCommand(byte CommandSetting)
+        {
+            return RandomHelper.Next(100) < ArrayTerritoryCommandPercent[CommandSetting - 2];
         }
     }
 
@@ -264,14 +589,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D SpriteShop;
         public string Model3DPath;
         public string GltfPath;
-        public readonly float BoardScale;//Size of the model standing on a square, relative to its battle size
-        // The portrait animation, Content relative, that dialogue shows for the character's lines in cinematics; empty for none.
+        public readonly float BoardScale;
         public string PortraitAnimationPath;
-        public AnimatedModelTransparent Unit3DModel;
         public Animated3DModel GLTFModel;
-#if !WINDOWS_UAP
-        public FbxModel FbxModel;
-#endif
 
         public string Tags;//Used to categorize Characters
 
@@ -308,11 +628,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.GltfPath = Clone.GltfPath;
             this.BoardScale = Clone.BoardScale;
             this.PortraitAnimationPath = Clone.PortraitAnimationPath;
-            this.Unit3DModel = Clone.Unit3DModel;
             this.GLTFModel = Clone.GLTFModel;
-#if !WINDOWS_UAP
-            this.FbxModel = Clone.FbxModel;
-#endif
 
             this.Tags = Clone.Tags;
 
@@ -324,6 +640,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListWhitelist = new List<string>(Clone.ListWhitelist);
             this.ListBlacklist = new List<string>(Clone.ListBlacklist);
             this.ListAIBook = new List<string>(Clone.ListAIBook);
+            this.PlayerCharacterAIParameter = new PlayerCharacterAIParameters(Clone.PlayerCharacterAIParameter);
 
             this.ArraySpell = (ManualSkill[])Clone.ArraySpell.Clone();
             this.ArraySkill = (BaseAutomaticSkill[])Clone.ArraySkill.Clone();
@@ -479,7 +796,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         internal void LoadCharacterModel(ContentManager Content)
         {
-            if (GLTFModel != null || Unit3DModel != null || string.IsNullOrEmpty(Model3DPath))
+            if (GLTFModel != null || string.IsNullOrEmpty(Model3DPath))
             {
                 return;
             }
@@ -488,41 +805,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string ModelFolder = Model3DPath.Substring(0, Model3DPath.Length - ArrayModelFolder[ArrayModelFolder.Length - 1].Length);
             string FolderName = new DirectoryInfo(Path.GetDirectoryName("Sorcerer Street/Models/Characters/" + Model3DPath)).Name;
             string ModelDirectory = Path.Combine("Content/Sorcerer Street/Models/Characters/", ModelFolder);
-            string GlbPath = ContentPaths.GetReadPath(Path.Combine(ModelDirectory, FolderName) + ".glb");
-            if (File.Exists(GlbPath))
+            GltfPath = ContentPaths.GetReadPath(Path.Combine(ModelDirectory, FolderName) + ".glb");
+            GLTFModel = new Animated3DModel(SpriteMap.GraphicsDevice, Content, GltfPath, null, SorcererStreetModelLighting.Default);
+            GLTFModel.Lighting = SorcererStreetModelLighting.CharacterSelection;
+            SpriteMap.Disposing += UnloadCharacterModel;
+            GLTFModel.IsLooping = true;
+            if (GLTFModel.AnimationNames.Count > 0)
             {
-                GltfPath = GlbPath;
-                GLTFModel = new Animated3DModel(SpriteMap.GraphicsDevice, Content, GlbPath, null, SorcererStreetModelLighting.Default);
-                GLTFModel.Lighting = SorcererStreetModelLighting.CharacterSelection;
-                SpriteMap.Disposing += UnloadCharacterModel;
-                GLTFModel.IsLooping = true;
-                if (GLTFModel.AnimationNames.Count > 0)
-                {
-                    GLTFModel.PlayAnimation(0);
-                }
-            }
-            else
-            {
-                Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Characters/" + Model3DPath);
-                Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Walking", "Walking", Content);
-                Unit3DModel.ModelToDraw.AddAnimation("Sorcerer Street/Models/Characters/" + ModelFolder + "Idle", "Idle", Content);
-                Unit3DModel.DisableLights();
-#if !WINDOWS_UAP
-                string RuntimeFbx = FindRuntimeFbx(ModelDirectory);
-                if (RuntimeFbx != null)
-                {
-                    FbxModel = new FbxModel(GameScreen.GraphicsDevice, Content, RuntimeFbx);
-                    FbxModel.Light = new ModelLight
-                    {
-                        Ambient = new Microsoft.Xna.Framework.Vector3(.45f, .47f, .5f),
-                        Direction = new Microsoft.Xna.Framework.Vector4(.3f, .9f, .3f, 0),
-                        Color = new Microsoft.Xna.Framework.Vector3(1.05f, 1.02f, .94f),
-                        FillDirection = new Microsoft.Xna.Framework.Vector3(-.7f, .15f, -.55f),
-                        FillColor = new Microsoft.Xna.Framework.Vector3(.38f, .4f, .45f),
-                        Emissive = new Microsoft.Xna.Framework.Vector3(.06f),
-                    };
-                }
-#endif
+                GLTFModel.PlayAnimation(0);
             }
         }
 
@@ -561,36 +851,5 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public QuoteSet WonMatch => ArrayBaseQuoteSet[27];
         public QuoteSet WonAllianceMatch => ArrayBaseQuoteSet[28];
         public QuoteSet MediumMoneyGains => ArrayBaseQuoteSet[29];
-
-#if !WINDOWS_UAP
-        private static string FindRuntimeFbx(string ModelDirectory)
-        {
-            if (!Directory.Exists(ModelDirectory))
-            {
-                return null;
-            }
-
-            string Chosen = null;
-            DateTime ChosenTime = DateTime.MinValue;
-            foreach (string FilePath in Directory.GetFiles(ModelDirectory, "*.fbx"))
-            {
-                string FileName = Path.GetFileName(FilePath);
-                if (FileName.Equals("Default.fbx", StringComparison.OrdinalIgnoreCase) || FileName.Equals("Idle.fbx", StringComparison.OrdinalIgnoreCase)
-                    || FileName.Equals("Walking.fbx", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                DateTime Written = File.GetLastWriteTimeUtc(FilePath);
-                if (Chosen == null || Written > ChosenTime)
-                {
-                    Chosen = FilePath;
-                    ChosenTime = Written;
-                }
-            }
-
-            return Chosen;
-        }
-#endif
     }
 }

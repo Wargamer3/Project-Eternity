@@ -149,6 +149,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     return true;
                 }
+
+                if (TerrainType == TerrainSorcererStreet.MultiElement && CreatureAffinity != ElementalAffinity.Neutral)
+                {
+                    return true;
+                }
             }
 
             return false;

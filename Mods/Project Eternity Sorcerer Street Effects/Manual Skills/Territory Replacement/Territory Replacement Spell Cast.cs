@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a replacement spell and applies its effects on the territory whose creature is replaced.</summary>
     public sealed class TerritoryReplacementSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;

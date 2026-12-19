@@ -27,7 +27,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                // A character without a reaction clip finishes the motion already playing on the board.
                 if (PlayerModel.ActiveAnimationName != null)
                 {
                     Duration = PlayerModel.AnimationDuration(PlayerModel.ActiveAnimationName) - PlayerModel.AnimationSeconds;

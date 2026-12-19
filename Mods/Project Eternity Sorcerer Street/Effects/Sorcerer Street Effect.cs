@@ -24,12 +24,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        // Lets an effect make a choice the spell animation shows, after the spell is confirmed and before any effect executes.
         public virtual void MakeChoiceBeforeSpellAnimation()
         {
         }
 
-        // Runs once per execution, after the base class has checked that the effect was not already used and before it starts the following skills.
         protected sealed override string DoExecuteEffect()
         {
             LocalContext = new SorcererStreetBattleContext(Params.GlobalContext);
@@ -44,7 +42,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return EffectActivationInfo;
         }
 
-        /// <returns>Activation info used for logs and shown as the ability's text in battle.</returns>
         protected abstract string DoExecuteSorcererStreetEffect();
 
         protected override void DoQuickLoad(BinaryReader BR, FormulaParser ActiveParser)

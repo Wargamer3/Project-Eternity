@@ -51,7 +51,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Clip = Owner.Animation.BodyModel.ActiveAnimationName;
             bool Resting = !string.IsNullOrEmpty(Clip) && (Clip.IndexOf("Sitting", StringComparison.OrdinalIgnoreCase) >= 0 || Clip.IndexOf("Laying", StringComparison.OrdinalIgnoreCase) >= 0
                 || Clip.IndexOf("Lying", StringComparison.OrdinalIgnoreCase) >= 0 || Clip.IndexOf("Sleeping", StringComparison.OrdinalIgnoreCase) >= 0);
-            if (!Resting || Owner.Movement.BedRest.Active || Owner.Movement.Seating.Chair != null || Owner.Movement.Seating.Transition || Owner.Movement.Swimming.Active || Owner.Movement.CurrentPose == Pose.MidAir)
+            if (!Resting || Owner.Movement.BedRest.Active || Owner.Movement.Seating.Chair != null || Owner.Movement.Seating.Transition || Owner.Movement.Swimming.Active
+                || Owner.Movement.CurrentPose == Pose.MidAir)
             {
                 State.Clip = null;
                 State.Seconds = 0f;

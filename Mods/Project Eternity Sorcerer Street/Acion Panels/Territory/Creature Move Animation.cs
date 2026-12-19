@@ -6,9 +6,6 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The territory command that moves a creature. The departure
-    /// plays ES_001 on the land, the departure sound and the vanish action together. Once it is over the creature moves and falls from the sky onto its destination,
-    /// with ES_002 under it, then the turn ends. A creature that invades arrives on the defender's land instead of landing, then its battle starts.</summary>
     public sealed class ActionPanelCreatureMoveAnimation : ActionPanelSorcererStreet
     {
         private int ActivePlayerIndex;
@@ -42,7 +39,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            // The turn waits until every track of the departure is over. The departed creature stays hidden meanwhile.
             if (Map.CreatureActions.IsPlayingAction(MovingCreature) || Map.LandEffects.HasEffect(SourceTerritory) || Map.LandEffects.HasEffect(DestinationTerritory))
             {
                 return;

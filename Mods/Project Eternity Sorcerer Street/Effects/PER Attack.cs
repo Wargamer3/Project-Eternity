@@ -17,7 +17,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int PlayerIndex;//Only decrement TurnsRemaining if the current player index correspond
         public Vector3 Position;
         public Attack3D Map3DComponent;
-        public AnimatedModel Unit3DModel;
         public bool IsOnGround = false;//Follow slopes if on ground
         public bool AllowRicochet = true;//Follow 45 degree walls
 
@@ -51,7 +50,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map3DComponent.SetPosition(Position.X * Map.TileSize.X + 16 + 0.5f, Position.Z * Map.LayerHeight, Position.Y * Map.TileSize.Y + 16 + 0.5f);
             }
 
-            Unit3DModel = PERAttributes.Projectile3DModel;
         }
 
         public void SetPosition(Vector3 NewPosition)
@@ -366,6 +364,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (ActiveLayer.ListProp[P].Position == Position)
                     {
+                        ActiveLayer.ListProp[P].Unload();
                         ActiveLayer.ListProp.RemoveAt(P);
                     }
                 }

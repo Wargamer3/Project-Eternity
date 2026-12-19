@@ -3,7 +3,6 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A turn of a rotating model, such as a gear, that the Map Change Switch plays with the platforms.</summary>
     public class ModelRotation
     {
         public readonly BattleMapRotatingModel TurningModel;

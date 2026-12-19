@@ -4,24 +4,26 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Ends a match won by a team: every player receives EXP and money, every human player receives cards for their rank and is saved, then the results screen replaces the board.</summary>
     public static class MatchResults
     {
-        public static void GiveGainsAndShowResults(SorcererStreetMap Owner, Player Winner)
+        private const int HighestRecordedMatchCount = 99999;
+
+        public static void GiveGainsAndShowResults(SorcererStreetMap Owner, Player Winner, List<BookCovers.Cover> ListAcquiredBookCover)
         {
+            DateTime MatchEndTime = DateTime.Now;
+            Owner.RecordRoundTotalMagic();
             Owner.UpdatePlayersRank();
             CardRewardPool RewardPool = new CardRewardPool();
 
-            List<LobbyVictoryScreen.PlayerGains> ListGains = new List<LobbyVictoryScreen.PlayerGains>();
+            List<ActionPanelCardPrizePhase> ListCardPrizePanel = new List<ActionPanelCardPrizePhase>();
             foreach (Player RewardedPlayer in Owner.ListAllPlayer)
             {
-                LobbyVictoryScreen.PlayerGains NewGains = new LobbyVictoryScreen.PlayerGains();
-                ListGains.Add(NewGains);
                 if (RewardedPlayer.TeamIndex < 0 || RewardedPlayer.TeamIndex >= 10)
                 {
                     continue;
                 }
 
+                int GainedEXP = 0;
                 foreach (Player OtherPlayer in Owner.ListAllPlayer)
                 {
                     if (OtherPlayer.TeamIndex < 0)
@@ -31,33 +33,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     if (RewardedPlayer.TeamIndex == Winner.TeamIndex && OtherPlayer.TeamIndex == RewardedPlayer.TeamIndex)
                     {
-                        NewGains.EXP += GetVictoryEXP(RewardedPlayer, OtherPlayer);
+                        GainedEXP += GetVictoryEXP(RewardedPlayer, OtherPlayer);
                     }
                     else if (RewardedPlayer.TeamIndex != Winner.TeamIndex && OtherPlayer.TeamIndex == Winner.TeamIndex)
                     {
-                        NewGains.EXP += GetDefeatEXP(RewardedPlayer, OtherPlayer);
+                        GainedEXP += GetDefeatEXP(RewardedPlayer, OtherPlayer);
                     }
                 }
 
+                RewardedPlayer.EXP += GainedEXP;
                 if (RewardedPlayer.TeamIndex == Winner.TeamIndex)
                 {
-                    NewGains.Money = GetVictoryMoney(RewardedPlayer);
+                    RewardedPlayer.Records.CurrentMoney += GetVictoryMoney(RewardedPlayer);
                 }
                 else
                 {
-                    NewGains.Money = GetDefeatMoney(RewardedPlayer);
+                    RewardedPlayer.Records.CurrentMoney += GetDefeatMoney(RewardedPlayer);
                 }
-
-                RewardedPlayer.EXP += NewGains.EXP;
-                RewardedPlayer.Records.CurrentMoney += NewGains.Money;
 
                 if (RewardedPlayer.IsPlayerControlled)
                 {
-                    //Every human player receives cards for their rank.
+                    CardBook PlayedBook = RewardedPlayer.Inventory.ActiveBook;
+                    PlayedBook.GamesPlayed = Math.Min(PlayedBook.GamesPlayed + 1, HighestRecordedMatchCount);
+                    if (RewardedPlayer.TeamIndex == Winner.TeamIndex)
+                    {
+                        PlayedBook.Wins = Math.Min(PlayedBook.Wins + 1, HighestRecordedMatchCount);
+                    }
+
                     MatchCardReward PlayerCardReward = new MatchCardReward(RewardedPlayer.Inventory, Owner.CardReward, RewardPool, Owner.DicTeam[RewardedPlayer.TeamIndex].Rank);
                     PlayerCardReward.GiveCards();
-                    NewGains.ListCard.AddRange(PlayerCardReward.ListGivenCard);
-                    NewGains.ListNewCard.AddRange(PlayerCardReward.ListNewCard);
+                    if (PlayerCardReward.ListGivenCard.Count > 0)
+                    {
+                        ListCardPrizePanel.Add(new ActionPanelCardPrizePhase(Owner, RewardedPlayer, PlayerCardReward.ListGivenCard, PlayerCardReward.ListNewCard));
+                    }
 
                     if (Owner.IsServer)
                     {
@@ -70,8 +78,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            Owner.PushScreen(new LobbyVictoryScreen(Owner, ListGains, Winner.Name));
-            Owner.RemoveScreen(Owner);
+            Owner.ListActionMenuChoice.Add(new ActionPanelMatchEndPhase(Owner, Winner));
+            for (int C = ListAcquiredBookCover.Count - 1; C >= 0; --C)
+            {
+                Owner.ListActionMenuChoice.Add(new ActionPanelBookCoverAcquisitionPhase(Owner, ListAcquiredBookCover[C]));
+            }
+
+            for (int P = ListCardPrizePanel.Count - 1; P >= 0; --P)
+            {
+                Owner.ListActionMenuChoice.Add(ListCardPrizePanel[P]);
+            }
+
+            Owner.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelMatchAnalysisPhase(Owner, Winner, MatchEndTime));
+        }
+
+        public static void EndResults(SorcererStreetMap Owner, Player Winner)
+        {
+            switch (Owner.GameRule.Name)
+            {
+                case CampaignGameInfo.ModeName:
+                    CampaignGameRule.PlayClosingScenes(Owner, Winner);
+                    break;
+
+                default:
+                    Owner.LeaveMatch();
+                    break;
+            }
         }
 
         private static int GetVictoryEXP(Player RewardedPlayer, Player OtherPlayer)

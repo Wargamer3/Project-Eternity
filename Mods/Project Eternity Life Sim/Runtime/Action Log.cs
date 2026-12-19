@@ -16,16 +16,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public DateTime TimeLogged;
             public string TextLogged;
+            // A line of a fight, colored for its reader; null for other entries.
+            public CombatLogLine CombatLine;
+            // How many steps in the entry is drawn: an outcome lies under the action that brought it about.
+            public int Indent;
 
             public ActionLog(string TextLogged)
             {
                 TimeLogged = DateTime.Now;
                 this.TextLogged = TextLogged;
+                CombatLine = null;
+                Indent = 0;
                 DescriptionText = null;
                 if (TextParser != null)
                 {
                     DescriptionText = TextParser.Copy();
                     DescriptionText.ParseText(TextLogged);
+                }
+            }
+
+            public ActionLog(CombatLogLine CombatLine, int Indent, SkirmishSide ReaderSide)
+            {
+                TimeLogged = DateTime.Now;
+                TextLogged = CombatLine.GetPlainText();
+                this.CombatLine = CombatLine;
+                this.Indent = Indent;
+                DescriptionText = null;
+                if (TextParser != null)
+                {
+                    DescriptionText = TextParser.Copy();
+                    DescriptionText.ParseText(CombatLine.GetColoredText(ReaderSide));
                 }
             }
         }
@@ -40,6 +60,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void AddLog(string NewLog)
         {
             ListLog.Add(new ActionLog(NewLog));
+        }
+
+        // A line of a fight, its combatants colored as allies or foes of a reader on ReaderSide.
+        public void AddLog(CombatLogLine NewLine, int Indent, SkirmishSide ReaderSide)
+        {
+            ListLog.Add(new ActionLog(NewLine, Indent, ReaderSide));
+        }
+
+        public void ReplaceLastLog(string NewLog)
+        {
+            ListLog[ListLog.Count - 1] = new ActionLog(NewLog);
+        }
+
+        public void RemoveOldestLog()
+        {
+            ListLog.RemoveAt(0);
         }
 
         public static void InitTextParser(ContentManager Content, SpriteFont fntMenuText, Color TextColor)

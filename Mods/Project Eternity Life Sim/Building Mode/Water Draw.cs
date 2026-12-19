@@ -1,7 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -10,28 +12,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public static float Time;
 
+        static GraphicsDevice WaterDevice;
         static Effect Effect;
-        static Texture2D Normal;
-        static Texture2D Black;
-        static Texture2D Caustics;
         static bool Failed;
         static DepthStencilState CoverDepth;
         static RasterizerState CoverRaster;
         static readonly Vector4[] RingUpload;
         static readonly Vector4[] WakeUpload;
-        static readonly Dictionary<object, WaterCache> MeshCache;
+        static readonly ConditionalWeakTable<object, WaterCache> MeshCache;
 
         class WaterCache
         {
             public int Stamp;
+            public HeightField Ground;
             public List<WaterSheet> Sheets;
+
+            public void ReleaseBuffers()
+            {
+                foreach (WaterSheet CachedSheet in Sheets)
+                {
+                    CachedSheet.ReleaseBuffers();
+                }
+            }
         }
 
         static WaterDraw()
         {
             RingUpload = new Vector4[8];
             WakeUpload = new Vector4[WaterTrails.SlotCount];
-            MeshCache = new Dictionary<object, WaterCache>();
+            MeshCache = new ConditionalWeakTable<object, WaterCache>();
         }
 
 
@@ -41,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WaterTrails.Age(Time);
         }
 
-        public static void All(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content, IList<WaterVolume> Volumes, WaterVolume Preview, WaterTracks Tracks, Matrix View,
+        public static void All(GraphicsDevice Device, ContentManager Content, IList<WaterVolume> Volumes, WaterVolume Preview, WaterTracks Tracks, Matrix View,
             Matrix Projection, Vector3 Shift, Vector3 Eye, HeightField Ground, MapInfo Chunk = null)
         {
             if (Device == null)
@@ -55,16 +64,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            DrawList(Device, SheetsFor(Volumes, Ground, Chunk), Tracks, View, Projection, Shift, Eye, false);
+            LifeSimRenderResources Resources;
+            if (Content == null)
+            {
+                Resources = LifeSimRenderResources.Get(Device);
+            }
+            else
+            {
+                Resources = LifeSimRenderResources.Get(Device, Content);
+            }
+            DrawList(Device, Resources, SheetsFor(Volumes, Ground, Chunk), Tracks, View, Projection, Shift, Eye, false);
             if (Preview != null)
             {
                 List<WaterVolume> ListGhost = new List<WaterVolume>();
                 ListGhost.Add(Preview);
-                DrawList(Device, WaterMesh.Build(ListGhost, Ground), null, View, Projection, Shift, Eye, true);
+                DrawList(Device, Resources, WaterMesh.Build(ListGhost, Ground), null, View, Projection, Shift, Eye, true);
             }
         }
 
-        static void DrawList(GraphicsDevice Device, List<WaterSheet> Sheets, WaterTracks Tracks, Matrix View, Matrix Projection, Vector3 Shift, Vector3 Eye, bool Ghost)
+        static void DrawList(GraphicsDevice Device, LifeSimRenderResources Resources, List<WaterSheet> Sheets, WaterTracks Tracks, Matrix View, Matrix Projection, Vector3 Shift, Vector3 Eye, bool Ghost)
         {
             if (Sheets == null || Sheets.Count == 0)
             {
@@ -92,27 +110,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Effect.Parameters["PatternOrigin"].SetValue(new Vector2(Shift.X + (float)WorldAnchor.X, Shift.Z + (float)WorldAnchor.Z));
             }
             SetColor("SunDir", SkyDraw.SunDirection);
+            SetColor("NightKey", SkyDraw.NightKeyDirection);
             SetColor("SunColor", SkyDraw.SunTint);
             SetColor("FogColor", SkyDraw.FogColor);
             SetColor("Zenith", SkyDraw.ZenithColor);
-            ApplyMaterials(Effect);
-            LifeSimRenderResources.Get(Effect.GraphicsDevice).Shadows.Apply(Effect);
+            SetColor("SkyLight", SkyDraw.SkyAmbient + SkyDraw.FillColor);
+            SetColor("SunLight", SkyDraw.KeyColor);
+            ApplyMaterials(Effect, Resources);
+            Resources.Shadows.Apply(Effect);
 
             LampGlow.Apply(Effect);
             WaterReflection.Apply(Effect);
 
             Effect.Parameters["Time"].SetValue(Time);
-            EffectParameter Clouds = Effect.Parameters["Cloud"];
-            if (Clouds != null)
-            {
-                Clouds.SetValue(SkyDraw.Cover);
-            }
-
-            EffectParameter CloudClock = Effect.Parameters["CloudTime"];
-            if (CloudClock != null)
-            {
-                CloudClock.SetValue(SkyDraw.CloudClock);
-            }
             float Selectedvalue;
 
             if (Ghost)
@@ -147,7 +157,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, Surface.Vertices, 0, Surface.Vertices.Length, Surface.Indices, 0, Surface.Indices.Length / 3, WaterVertex.Declaration);
+                    if (Ghost)
+                    {
+                        Device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, Surface.Vertices, 0, Surface.Vertices.Length, Surface.Indices, 0, Surface.Indices.Length / 3, WaterVertex.Declaration);
+                    }
+                    else
+                    {
+                        Surface.DrawBuffered(Device);
+                    }
                 }
             }
         }
@@ -156,94 +173,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Volumes == null || Volumes.Count == 0)
             {
-                return new List<WaterSheet>();
+                Forget(Volumes);
+                return null;
             }
 
-            int StampAdjustment;
-
-            if (Ground == null)
-            {
-                StampAdjustment = 0;
-            }
-            else
-            {
-                StampAdjustment = Ground.Revision * 17;
-            }
-
-            int Stamp = VolumeStamp(Volumes) ^ (StampAdjustment) ^ NeighborStamp(Chunk);
+            int Stamp = SurfaceStamp(Volumes, Ground);
             WaterCache Cached;
-            if (MeshCache.TryGetValue(Volumes, out Cached) && Cached.Stamp == Stamp)
+            if (MeshCache.TryGetValue(Volumes, out Cached) && Cached.Stamp == Stamp && Cached.Ground == Ground)
             {
                 return Cached.Sheets;
             }
 
-            List<WaterVolume> ListDrawn = new List<WaterVolume>(Volumes.Count);
-            for (int V = 0; V < Volumes.Count; V++)
-            {
-                if (Volumes[V] != null)
-                {
-                    ListDrawn.Add(Volumes[V]);
-                }
-            }
-
-            Cached = new WaterCache();
-            Cached.Stamp = Stamp;
-            Cached.Sheets = WaterMesh.Build(ListDrawn, Ground, Chunk);
-            MeshCache[Volumes] = Cached;
-            return Cached.Sheets;
+            List<WaterSheet> ListSheets = WaterMesh.Build(Volumes, Ground, Chunk);
+            StorePrepared(Volumes, Ground, ListSheets);
+            return ListSheets;
         }
 
-        static int NeighborStamp(MapInfo Chunk)
+        internal static void StorePrepared(IList<WaterVolume> Volumes, HeightField Ground, List<WaterSheet> ListSheets)
         {
-            if (Chunk == null)
+            Forget(Volumes);
+            if (Volumes.Count > 0)
             {
-                return 0;
-            }
-
-            unchecked
-            {
-                int Hash = 17;
-                Hash = MixNeighbor(Hash, Chunk, 1, 0);
-                Hash = MixNeighbor(Hash, Chunk, -1, 0);
-                Hash = MixNeighbor(Hash, Chunk, 0, 1);
-                Hash = MixNeighbor(Hash, Chunk, 0, -1);
-                return Hash;
+                WaterCache Prepared = new WaterCache();
+                Prepared.Ground = Ground;
+                Prepared.Stamp = SurfaceStamp(Volumes, Ground);
+                Prepared.Sheets = ListSheets;
+                MeshCache.Add(Volumes, Prepared);
             }
         }
 
-        static int MixNeighbor(int Hash, MapInfo Chunk, int DX, int DZ)
+        internal static void Forget(IList<WaterVolume> Volumes)
         {
-            MapInfo Other;
-            if (!WorldStream.ByCoord.TryGetValue(WorldStream.Key(Chunk.ChunkX + DX, Chunk.ChunkZ + DZ), out Other))
+            if (Volumes != null && MeshCache.TryGetValue(Volumes, out WaterCache CachedWater))
             {
-                return Hash * 31;
+                CachedWater.ReleaseBuffers();
+                MeshCache.Remove(Volumes);
             }
+        }
 
-            int HashAdjustment;
+        internal static void ClearMeshes()
+        {
+            ReleaseMeshBuffers();
+            MeshCache.Clear();
+        }
 
-            if (Other.Water == null)
+        static void ReleaseMeshBuffers()
+        {
+            foreach (KeyValuePair<object, WaterCache> CachedWater in MeshCache)
             {
-                HashAdjustment = 0;
+                CachedWater.Value.ReleaseBuffers();
             }
-            else
-            {
-                HashAdjustment = Other.Water.Count;
-            }
+        }
 
-            Hash = Hash * 31 + (HashAdjustment);
-            int HashAdjustment2;
-
-            if (Other.Heights == null)
+        static int SurfaceStamp(IList<WaterVolume> Volumes, HeightField Ground)
+        {
+            int Stamp = VolumeStamp(Volumes);
+            if (Ground != null)
             {
-                HashAdjustment2 = 0;
+                Stamp ^= Ground.SurfaceRevision * 17;
             }
-            else
-            {
-                HashAdjustment2 = Other.Heights.Revision;
-            }
-
-            Hash = Hash * 31 + (HashAdjustment2);
-            return Hash;
+            return Stamp;
         }
 
         static int VolumeStamp(IList<WaterVolume> Volumes)
@@ -259,27 +248,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Hash = Hash * 31 + (int)Volume.Kind;
-                    Hash = Hash * 31 + (int)(Volume.Start.X * 8f);
-                    Hash = Hash * 31 + (int)(Volume.Start.Y * 8f);
-                    Hash = Hash * 31 + (int)(Volume.Start.Z * 8f);
-                    Hash = Hash * 31 + (int)(Volume.End.X * 8f);
-                    Hash = Hash * 31 + (int)(Volume.End.Y * 8f);
-                    Hash = Hash * 31 + (int)(Volume.End.Z * 8f);
-                    Hash = Hash * 31 + (int)(Volume.Width * 8f);
-                    Hash = Hash * 31 + (int)(Volume.Radius * 8f);
-                    int HashAdjustment3;
-
-                    if (Volume.LakeCells == null)
+                    Hash = Hash * 31 + Volume.Kind.GetHashCode();
+                    Hash = Hash * 31 + Volume.Look.GetHashCode();
+                    Hash = Hash * 31 + Volume.Start.GetHashCode();
+                    Hash = Hash * 31 + Volume.End.GetHashCode();
+                    Hash = Hash * 31 + Volume.Width.GetHashCode();
+                    Hash = Hash * 31 + Volume.Radius.GetHashCode();
+                    Hash = Hash * 31 + Volume.Depth.GetHashCode();
+                    Hash = Hash * 31 + Volume.Speed.GetHashCode();
+                    Hash = Hash * 31 + Volume.Cell.GetHashCode();
+                    if (Volume.Course != null)
                     {
-                        HashAdjustment3 = 0;
+                        Hash = Hash * 31 + Volume.Course.Id.GetHashCode();
                     }
-                    else
+                    if (Volume.LakeCells != null)
                     {
-                        HashAdjustment3 = Volume.LakeCells.Length;
+                        Hash = Hash * 31 + RuntimeHelpers.GetHashCode(Volume.LakeCells);
                     }
-
-                    Hash = Hash * 31 + (HashAdjustment3);
                 }
 
                 return Hash;
@@ -315,20 +300,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void ApplyMaterials(Effect Shader)
         {
-            if (Normal != null)
+            ApplyMaterials(Shader, LifeSimRenderResources.Get(Shader.GraphicsDevice));
+        }
+
+        private static void ApplyMaterials(Effect Shader, LifeSimRenderResources Resources)
+        {
+            EffectParameter NormalMap = Shader.Parameters["WaterNormal"];
+            if (NormalMap != null)
             {
-                if (Shader.Parameters["WaterNormal"] != null)
-                {
-                    Shader.Parameters["WaterNormal"].SetValue(Normal);
-                }
+                NormalMap.SetValue(Resources.GetSurfaceTexture("Water0236normal", new Color(128, 128, 255)));
             }
-        
-            if (Caustics != null)
+
+            EffectParameter CausticMap = Shader.Parameters["CausticMap"];
+            if (CausticMap != null)
             {
-                if (Shader.Parameters["CausticMap"] != null)
-                {
-                    Shader.Parameters["CausticMap"].SetValue(Caustics);
-                }
+                CausticMap.SetValue(Resources.GetSurfaceTexture("Caustics/caustics_atlas_noalpha", Color.Black));
             }
         }
 
@@ -366,13 +352,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CoverRaster.DepthBias = -0.0002f;
         }
 
-        public static void Warm(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content)
+        public static void Warm(GraphicsDevice Device, ContentManager Content)
         {
             Ensure(Device, Content);
+            if (Content != null && Effect != null)
+            {
+                ApplyMaterials(Effect, LifeSimRenderResources.Get(Device, Content));
+                CoverStates();
+            }
         }
 
-        static void Ensure(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content)
+        static void ReleaseDevice(object Sender, EventArgs Arguments)
         {
+            WaterDevice.DeviceResetting -= ReleaseDevice;
+            WaterDevice.Disposing -= ReleaseDevice;
+            WaterDevice = null;
+            ReleaseMeshBuffers();
+            if (Effect != null)
+            {
+                Effect.Dispose();
+                Effect = null;
+            }
+            if (CoverDepth != null)
+            {
+                CoverDepth.Dispose();
+                CoverDepth = null;
+                CoverRaster.Dispose();
+                CoverRaster = null;
+            }
+            Failed = false;
+        }
+
+        static void Ensure(GraphicsDevice Device, ContentManager Content)
+        {
+            if (WaterDevice != Device)
+            {
+                if (WaterDevice != null)
+                {
+                    ReleaseDevice(WaterDevice, EventArgs.Empty);
+                }
+                WaterDevice = Device;
+                WaterDevice.Disposing += ReleaseDevice;
+                WaterDevice.DeviceResetting += ReleaseDevice;
+            }
             if (Failed || Effect != null)
             {
                 return;
@@ -389,24 +411,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 if (Content != null && Effect == null)
                 {
-                    Effect = Content.Load<Effect>("Shaders/Water Surface");
+                    Effect = Content.Load<Effect>("Shaders/Water Surface").Clone();
                 }
-        
-                Normal = TerrainMaterials.LoadTexture(Device, "Water0236normal");
-                Caustics = TerrainMaterials.LoadTexture(Device, "Caustics/caustics_atlas_noalpha");
-                if (Normal == null)
-                {
-                    Normal = new Texture2D(Device, 1, 1);
-                    Normal.SetData(new[] { new Color(128, 128, 255) });
-                }
-        
-                if (Caustics == null)
-                {
-                    Black = new Texture2D(Device, 1, 1);
-                    Black.SetData(new[] { Color.Black });
-                    Caustics = Black;
-                }
-        
         
                 if (Effect == null)
                 {
@@ -417,7 +423,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Failed = true;
                 System.Diagnostics.Trace.TraceError("Life Sim water materials: " + Error);
-                ProjectEternity.GameScreens.PictureOptions.RenderDiagnostic = "Water materials: " + Error.Message;
+                PictureOptions.RenderDiagnostic = "Water materials: " + Error.Message;
             }
         }
     }

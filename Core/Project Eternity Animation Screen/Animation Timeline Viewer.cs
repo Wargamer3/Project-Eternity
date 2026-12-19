@@ -107,24 +107,28 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
 
 
-            ActiveAnimation.Update(Interval);
-
-            //End of Animation, loop back at the beginning.
+            int StartFrame = 0;
+            int EndFrame = MaximumKeyFrame;
             if (PlaybackEndKeyFrame >= 0)
             {
-                if (ActiveKeyFrame > PlaybackEndKeyFrame)
-                {
-                    OnKeyFrameChange(PlaybackStartKeyFrame);
-                }
+                StartFrame = PlaybackStartKeyFrame;
+                EndFrame = PlaybackEndKeyFrame;
+            }
+            else if (ActiveAnimation.LoopEnd > ActiveAnimation.LoopStart)
+            {
+                StartFrame = ActiveAnimation.LoopStart;
+                EndFrame = ActiveAnimation.LoopEnd;
+            }
+
+            if (ActiveKeyFrame >= EndFrame)
+            {
+                OnKeyFrameChange(StartFrame);
+                ActiveKeyFrame++;
             }
             else
             {
-                if (ActiveKeyFrame > MaximumKeyFrame)
-                {
-                    OnKeyFrameChange(0);
-                }
+                ActiveAnimation.Update(Interval);
             }
-
 
             DrawTimeline();
         }

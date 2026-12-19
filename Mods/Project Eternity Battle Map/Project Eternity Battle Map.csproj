@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Online\Project Eternity Online.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Visual Novel\Project Eternity Visual Novel.csproj" />
     <ProjectReference Include="..\..\External\FMOD\FMOD.csproj" />
@@ -208,6 +209,7 @@
     <Compile Include="Online\Battle Map Client Group.cs" />
     <Compile Include="Props\Interactive Prop.cs" />
     <Compile Include="Props\Platform.cs" />
+    <Compile Include="Props\Rotating Model.cs" />
     <Compile Include="Team Lists\Commander.cs" />
     <Compile Include="Team Lists\Roster Unit.cs" />
     <Compile Include="Team Lists\Roster Character.cs" />

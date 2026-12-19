@@ -709,15 +709,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool Any = false;
             if (DicPile != null)
             {
-                foreach (KeyValuePair<string, int> Item in DicPile)
+                foreach (KeyValuePair<string, int> CargoStack in DicPile)
                 {
-                    if (Item.Value <= 0)
+                    if (CargoStack.Value <= 0)
                     {
                         continue;
                     }
 
                     Any = true;
-                    AddChoiceToCurrentPanel(new ActionPanelCityCarrySend(Owner, MapManager, ListActionMenuChoice, Id, Destination, Item.Key, Item.Value));
+                    AddChoiceToCurrentPanel(new ActionPanelCityCarrySend(Owner, MapManager, ListActionMenuChoice, Id, Destination, CargoStack.Key, CargoStack.Value));
                 }
             }
 
@@ -915,15 +915,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool Any = false;
             if (DicPile != null)
             {
-                foreach (KeyValuePair<string, int> Item in DicPile)
+                foreach (KeyValuePair<string, int> MailStack in DicPile)
                 {
-                    if (Item.Value <= 0)
+                    if (MailStack.Value <= 0)
                     {
                         continue;
                     }
 
                     Any = true;
-                    AddChoiceToCurrentPanel(new ActionPanelCityMailSend(Owner, MapManager, ListActionMenuChoice, From, Destination, Item.Key, Item.Value));
+                    AddChoiceToCurrentPanel(new ActionPanelCityMailSend(Owner, MapManager, ListActionMenuChoice, From, Destination, MailStack.Key, MailStack.Value));
                 }
             }
 

@@ -1,206 +1,79 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Reflection;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    /// <summary>
+    /// Finds what the interacting character can act on near the cursor, and the life capabilities it can activate on each target.
+    /// </summary>
     public static class LifeOrder
     {
         public const float Reach = 28f;
 
-        static Dictionary<string, LifeInteraction> DicInteractionByName;
-        static readonly HashSet<Assembly> SetScannedAssemblies;
-
-        public static IReadOnlyDictionary<string, LifeInteraction> Interactions
-        {
-            get
-            {
-                LoadInteractionsIfNeeded();
-                return DicInteractionByName;
-            }
-        }
-
-        static LifeOrder()
-        {
-            SetScannedAssemblies = new HashSet<Assembly>();
-        }
-
-        public static void Load(Assembly Source)
-        {
-            LoadInteractionsIfNeeded();
-            LoadInteractionsFromAssembly(Source);
-        }
-
-        static void LoadInteractionsIfNeeded()
-        {
-            if (DicInteractionByName != null)
-            {
-                return;
-            }
-
-            DicInteractionByName = new Dictionary<string, LifeInteraction>();
-            LoadInteractionsFromAssembly(typeof(LifeOrder).Assembly);
-            foreach (Assembly LoadedAssembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                LoadInteractionsFromAssembly(LoadedAssembly);
-            }
-
-            string Folder = null;
-            try
-            {
-                Folder = Path.GetDirectoryName(typeof(LifeOrder).Assembly.Location);
-            }
-            catch (System.Exception)
-            {
-                Folder = null;
-            }
-
-            if (string.IsNullOrEmpty(Folder) || !Directory.Exists(Folder))
-            {
-                return;
-            }
-
-            string[] ArrayFiles;
-            try
-            {
-                ArrayFiles = Directory.GetFiles(Folder, "*Interaction*.dll");
-            }
-            catch (System.Exception)
-            {
-                return;
-            }
-
-            for (int F = 0; F < ArrayFiles.Length; F++)
-            {
-                LoadInteractionsFromAssembly(ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]));
-            }
-        }
-
-        static void LoadInteractionsFromAssembly(Assembly Source)
-        {
-            if (Source == null || SetScannedAssemblies.Contains(Source))
-            {
-                return;
-            }
-
-            SetScannedAssemblies.Add(Source);
-            Type[] ArrayTypes;
-            try
-            {
-                ArrayTypes = Source.GetTypes();
-            }
-            catch (ReflectionTypeLoadException Broken)
-            {
-                ArrayTypes = Broken.Types;
-            }
-            catch (System.Exception)
-            {
-                return;
-            }
-
-            if (ArrayTypes == null)
-            {
-                return;
-            }
-
-            List<Type> ListConcrete = new List<Type>();
-            for (int T = 0; T < ArrayTypes.Length; T++)
-            {
-                if (ArrayTypes[T] != null)
-                {
-                    ListConcrete.Add(ArrayTypes[T]);
-                }
-            }
-
-            List<LifeInteraction> ListFound = ReflectionHelper.GetObjectsFromBaseTypes<LifeInteraction>(typeof(LifeInteraction), ListConcrete.ToArray());
-            for (int F = 0; F < ListFound.Count; F++)
-            {
-                LifeInteraction Item = ListFound[F];
-                if (Item != null && !string.IsNullOrEmpty(Item.Name))
-                {
-                    DicInteractionByName[Item.Name] = Item;
-                }
-            }
-        }
-
-        public static List<InteractionChoice> Choices(InteractionContext Context)
-        {
-            if (Context != null && Context.Area == null && Context.Actor != null)
-            {
-                Context.Area = Context.Actor.SharedMapContex.CurrentMapInfo;
-            }
-
-            LoadInteractionsIfNeeded();
-            List<InteractionChoice> ListFound = new List<InteractionChoice>();
-            foreach (LifeInteraction Item in DicInteractionByName.Values)
-            {
-                Item.Offer(Context, ListFound);
-            }
-
-            ListFound.Sort(CompareChoice);
-            return ListFound;
-        }
-
-        static int CompareChoice(InteractionChoice A, InteractionChoice B)
-        {
-            int Order = A.Order.CompareTo(B.Order);
-            if (Order != 0)
-            {
-                return Order;
-            }
-
-            return string.Compare(A.Label, B.Label, StringComparison.Ordinal);
-        }
-
-        public static List<InteractTarget> Nearby(PlayerCharacter InteractingCharacter, Vector3 Cursor, int Floor, IList<FurnitureItem> Room, IList<PlayerCharacter> People, InteractionContext Shared)
+        public static List<InteractTarget> Nearby(PlayerCharacter InteractingCharacter, Vector3 Cursor, int Floor, IList<FurnitureItem> Room, IList<PlayerCharacter> People, MapInfo Area,
+            PlaySession Session)
         {
             List<InteractTarget> ListFound = new List<InteractTarget>();
+            if (InteractingCharacter == null)
+            {
+                return ListFound;
+            }
+
+            if (Area == null)
+            {
+                Area = InteractingCharacter.SharedMapContex.CurrentMapInfo;
+            }
+
             if (Room != null)
             {
                 for (int R = 0; R < Room.Count; R++)
                 {
-                    AddTarget(InteractingCharacter, Room[R], Cursor, Floor, Room, People, Shared, ListFound);
+                    AddFurnitureTarget(InteractingCharacter, Session, Area, Room[R], Cursor, Floor, ListFound);
                 }
             }
 
-            IList<GatherNode> ListNodes;
+            if (Area != null && Area.Structures != null)
+            {
+                List<PieceGroup> ListGroups = new List<PieceGroup>();
+                StructureWorld.Near(Area, Cursor.X - Reach, Cursor.Y - Reach, Cursor.X + Reach, Cursor.Y + Reach, new List<Structure>(), ListGroups);
+                foreach (PieceGroup Group in ListGroups)
+                {
+                    if (Group.Furniture == Room)
+                    {
+                        continue;
+                    }
 
-            if (Shared != null)
-            {
-                if (Shared.Area != null)
-                {
-                    ListNodes = Shared.Area.ResourceNodes;
-                }
-                else
-                {
-                    ListNodes = null;
-                }
-            }
-            else
-            {
-                ListNodes = null;
-            }
-            if (ListNodes != null)
-            {
-                for (int N = 0; N < ListNodes.Count; N++)
-                {
-                    AddTarget(InteractingCharacter, ListNodes[N], Cursor, Floor, Room, People, Shared, ListFound);
+                    foreach (FurnitureItem Leaf in Group.Furniture)
+                    {
+                        if (Leaf.Kind == BoxKind.DoorLeaf)
+                        {
+                            AddFurnitureTarget(InteractingCharacter, Session, Area, Leaf, Cursor, Floor, ListFound);
+                        }
+                    }
                 }
             }
 
-            MapInfo Area;
-            if (Shared == null)
+            if (Area != null && Area.ResourceNodes != null)
             {
-                Area = null;
+                for (int N = 0; N < Area.ResourceNodes.Count; N++)
+                {
+                    AddGatherNodeTarget(InteractingCharacter, Session, Area, Area.ResourceNodes[N], Cursor, Floor, ListFound);
+                }
             }
-            else
+
+            if (Area != null && InteractingCharacter.Combat.CombatEncounter == null)
             {
-                Area = Shared.Area;
+                foreach (DroppedWeapon Drop in Area.ListDroppedWeapon)
+                {
+                    if (Near(Drop, Drop.Position, Cursor, Floor) && CanPickUpGroundWeapon(InteractingCharacter, Drop))
+                    {
+                        ListFound.Add(new InteractTarget { Label = Drop.Weapon.Name, Target = Drop, GroundWeapon = Drop, PickingCharacter = InteractingCharacter });
+                    }
+                }
             }
-            if (Area != null && InteractingCharacter != null && InteractingCharacter.AI.Belief != null)
+
+            if (Area != null && InteractingCharacter.AI.Belief != null)
             {
                 foreach (WorldMarker Marker in Area.ListMarker)
                 {
@@ -209,13 +82,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    BelievedObject Known = InteractingCharacter.AI.Belief.FindObject(Marker.Name);
-                    if (Known == null || Known.Kind != WorldMarkerKind.Door || Known.Chunk != Area)
+                    BelievedObject KnownDoor = InteractingCharacter.AI.Belief.FindObject(Marker.Name);
+                    if (KnownDoor == null || KnownDoor.Kind != WorldMarkerKind.Door || KnownDoor.Chunk != Area)
                     {
                         continue;
                     }
 
-                    AddTarget(InteractingCharacter, new PassageInteractable(Area, Marker), Cursor, Floor, Room, People, Shared, ListFound);
+                    AddPassageTarget(InteractingCharacter, Session, Area, new PassageInteractable(Area, Marker), KnownDoor, Cursor, Floor, ListFound);
                 }
             }
 
@@ -229,105 +102,142 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    InteractionContext One;
-                    if (Shared == null)
-                    {
-                        One = new InteractionContext();
-                    }
-                    else
-                    {
-                        One = Shared.Copy();
-                    }
-                    One.Actor = InteractingCharacter;
-                    One.Other = NearbyCharacter;
-                    One.Target = null;
-                    One.Room = Room;
-                    One.People = People;
-                    List<InteractionChoice> ListOffered = Choices(One);
-                    if (ListOffered.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    InteractTarget Target = new InteractTarget();
+                    InteractTarget Found = new InteractTarget();
                     if (string.IsNullOrEmpty(NearbyCharacter.Name))
                     {
-                        Target.Label = "Someone";
+                        Found.Label = "Someone";
                     }
                     else
                     {
-                        Target.Label = NearbyCharacter.Name;
+                        Found.Label = NearbyCharacter.Name;
                     }
-                    Target.Person = NearbyCharacter;
-                    Target.Choices = ListOffered;
-                    ListFound.Add(Target);
+
+                    Found.Person = NearbyCharacter;
+                    Found.InteractingCharacter = InteractingCharacter;
+                    Found.Session = Session;
+                    AddTargetWithCapabilities(Found, ListFound);
                 }
             }
 
             return ListFound;
         }
 
-        static void AddTarget(PlayerCharacter InteractingCharacter, ILifeInteractable Target, Vector3 Cursor, int Floor, IList<FurnitureItem> Room, IList<PlayerCharacter> People, InteractionContext Shared,
+        internal static bool PickUpGroundWeapon(PlayerCharacter Character, DroppedWeapon Drop)
+        {
+            return CanPickUpGroundWeapon(Character, Drop) && Character.SharedMapContex.CurrentMapInfo.PickUpDroppedWeapon(Character, Drop);
+        }
+
+        private static bool CanPickUpGroundWeapon(PlayerCharacter Character, DroppedWeapon Drop)
+        {
+            MapInfo Area = Character.SharedMapContex.CurrentMapInfo;
+            return Character.Combat.CombatEncounter == null && Area != null && Vector3.Distance(Character.Position, Drop.Position) <= Reach && Area.CanPickUpDroppedWeapon(Character, Drop);
+        }
+
+        static void AddFurnitureTarget(PlayerCharacter InteractingCharacter, PlaySession Session, MapInfo Area, FurnitureItem TargetFurniture, Vector3 Cursor, int Floor,
             List<InteractTarget> ListTargets)
         {
-            MapInfo InteractionArea = null;
-            if (Shared != null)
-            {
-                InteractionArea = Shared.Area;
-            }
-
-            if (InteractionArea == null && Target is PlacedPiece && InteractingCharacter != null)
-            {
-                InteractionArea = InteractingCharacter.SharedMapContex.CurrentMapInfo;
-            }
-
-            if (Target == null || !Target.TryGetInteractionPosition(InteractionArea, out Vector3 Position))
+            if (TargetFurniture == null || !TargetFurniture.TryGetInteractionPosition(Area, out Vector3 Position))
             {
                 return;
             }
 
-            if (!Near(Target, Position, Cursor, Floor))
+            if (TargetFurniture.Kind == BoxKind.DoorLeaf)
             {
-                return;
+                BoxVolume Volume = BuiltDoor.Visible(TargetFurniture);
+                Volume.Position = ChunkOrigin.PieceToChunk(Area, TargetFurniture, Volume.Position);
+                Volume.MapToLocal(Cursor.X, Cursor.Y, out float Across, out float Depth);
+                float GapX = Math.Max(0f, Math.Abs(Across) - Volume.Width * .5f);
+                float GapY = Math.Max(0f, Math.Abs(Depth) - Volume.Length * .5f);
+                if (TargetFurniture.Floor != Floor || GapX * GapX + GapY * GapY > Reach * Reach)
+                {
+                    return;
+                }
             }
-
-            InteractionContext Context;
-            if (Shared == null)
-            {
-                Context = new InteractionContext();
-            }
-            else
-            {
-                Context = Shared.Copy();
-            }
-            Context.Actor = InteractingCharacter;
-            Context.Other = null;
-            Context.Target = Target;
-            Context.Room = Room;
-            Context.People = People;
-            List<InteractionChoice> ListOffered = Choices(Context);
-            if (ListOffered.Count == 0)
+            else if (!Near(TargetFurniture, Position, Cursor, Floor))
             {
                 return;
             }
 
             InteractTarget Found = new InteractTarget();
+            Found.Label = GetTargetLabel(TargetFurniture);
+            Found.InteractingCharacter = InteractingCharacter;
+            Found.Session = Session;
+            Found.SetFurnitureTarget(Area, TargetFurniture);
+            AddTargetWithCapabilities(Found, ListTargets);
+        }
+
+        static void AddGatherNodeTarget(PlayerCharacter InteractingCharacter, PlaySession Session, MapInfo Area, GatherNode TargetNode, Vector3 Cursor, int Floor, List<InteractTarget> ListTargets)
+        {
+            if (TargetNode == null || !TargetNode.TryGetInteractionPosition(Area, out Vector3 Position) || !Near(TargetNode, Position, Cursor, Floor))
+            {
+                return;
+            }
+
+            InteractTarget Found = new InteractTarget();
+            Found.Label = GetTargetLabel(TargetNode);
+            Found.Target = TargetNode;
+            Found.TargetGatherNode = TargetNode;
+            Found.InteractingCharacter = InteractingCharacter;
+            Found.Session = Session;
+            AddTargetWithCapabilities(Found, ListTargets);
+        }
+
+        static void AddPassageTarget(PlayerCharacter InteractingCharacter, PlaySession Session, MapInfo Area, PassageInteractable Passage, BelievedObject KnownDoor, Vector3 Cursor, int Floor,
+            List<InteractTarget> ListTargets)
+        {
+            if (!Passage.TryGetInteractionPosition(Area, out Vector3 Position) || !Near(Passage, Position, Cursor, Floor))
+            {
+                return;
+            }
+
+            InteractTarget Found = new InteractTarget();
+            Found.Label = GetTargetLabel(Passage);
+            Found.Target = Passage;
+            Found.TargetObject = KnownDoor;
+            Found.TargetUsePosition = KnownDoor.LocalPosition;
+            Found.InteractingCharacter = InteractingCharacter;
+            Found.Session = Session;
+            AddTargetWithCapabilities(Found, ListTargets);
+        }
+
+        // Keeps the target when the interacting character can activate at least one life capability on it.
+        public static void AddTargetWithCapabilities(InteractTarget Found, List<InteractTarget> ListTargets)
+        {
+            foreach (CharacterCapability LifeCapability in LifeSimCharacterParams.ListLifeCapability)
+            {
+                Found.PrepareCapabilityActivation(LifeCapability);
+                if (LifeCapability.ListActionEffect[0].CanActivate(LifeCapability))
+                {
+                    Found.ListCapability.Add(LifeCapability);
+                }
+            }
+
+            if (Found.ListCapability.Count > 0)
+            {
+                ListTargets.Add(Found);
+            }
+        }
+
+        static string GetTargetLabel(ILifeInteractable Target)
+        {
             if (string.IsNullOrEmpty(Target.InteractionName))
             {
-                Found.Label = "Something";
+                return "Something";
             }
-            else
-            {
-                Found.Label = Target.InteractionName;
-            }
-            Found.Target = Target;
-            Found.Choices = ListOffered;
-            ListTargets.Add(Found);
+
+            return Target.InteractionName;
         }
 
         static bool Near(ILifeInteractable Target, Vector3 Position, Vector3 Cursor, int Floor)
         {
-            return Target != null && Target.InteractionFloor == Floor && System.Math.Abs(Cursor.X - Position.X) <= Target.InteractionWidth * 0.5f + Reach
+            if (Target == null)
+            {
+                return false;
+            }
+
+            bool SameFloor = Target.InteractionFloor == Floor;
+            bool UpperLadder = Target.InteractionName == BuiltLadder.Name && Target.InteractionFloor + 1 == Floor;
+            return (SameFloor || UpperLadder) && System.Math.Abs(Cursor.X - Position.X) <= Target.InteractionWidth * 0.5f + Reach
                 && System.Math.Abs(Cursor.Y - Position.Y) <= Target.InteractionLength * 0.5f + Reach;
         }
 

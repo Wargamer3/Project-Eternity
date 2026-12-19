@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public partial class DungeonRun
     {
         public int GenerationVersion = DungeonGenerator.Version;
+        internal Guid EntranceId;
         public int Seed = 1;
         readonly Dictionary<int, PreparedFloor> Prepared;
         public int FloorCount = 8;
@@ -62,6 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DungeonFloor Floor;
             if (Floors.TryGetValue(Index, out Floor) && Floor.Cells != null)
             {
+                Floor.EntranceId = EntranceId;
                 PrepareNext(Floor);
                 return Floor;
             }
@@ -92,6 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Floor = DungeonGenerator.Build(Seed, Index, FloorCount, Width, Height, LinkX, LinkY);
                 }
             }
+            Floor.EntranceId = EntranceId;
             DungeonDress.Fill(Floor, Seed + Index * 13, Wing);
             Floors[Index] = Floor;
             PrepareNext(Floor);
@@ -108,7 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             PreparedFloor P = new PreparedFloor
             { Seed = Seed, Width = Width, Height = Height, Count = FloorCount, Version = GenerationVersion, X = Floor.DownX, Y = Floor.DownY };
-            // Worker owns only a CPU layout snapshot. Actors, loot and GPU resources stay on the main thread.
+            // Worker owns only a CPU layout snapshot. Characters, loot and GPU resources stay on the main thread.
             P.Job = System.Threading.Tasks.Task.Run(() => DungeonGenerator.Build(P.Seed, Next, P.Count, P.Width, P.Height, P.X, P.Y));
             Prepared[Next] = P;
         }
@@ -132,6 +135,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Awake;
+        }
+
+        internal void Regenerate(int NewSeed)
+        {
+            List<string> ListOccupants = new List<string>(FloorOf.Keys);
+            ReleaseCharacters();
+            Prepared.Clear();
+            Floors.Clear();
+            Seed = NewSeed;
+            GenerationVersion = DungeonGenerator.Version;
+            DungeonFloor Entrance = Visit(0);
+            foreach (string Id in ListOccupants)
+            {
+                Place(Id, 0, Entrance.EntryX, Entrance.EntryY);
+            }
+        }
+
+        // Whether a floor is still this dungeon's, and not one a regeneration replaced.
+        public bool HoldsFloor(DungeonFloor Floor)
+        {
+            DungeonFloor Held;
+            return Floors.TryGetValue(Floor.Index, out Held) && Held == Floor;
+        }
+
+        // Puts a party member on a cell of a floor, with the followers who stood on the member's floor, as the editor's test placement.
+        public void MoveParty(string LeadId, int FloorIndex, int X, int Y)
+        {
+            int FromFloor;
+            if (!FloorOf.TryGetValue(LeadId, out FromFloor))
+            {
+                return;
+            }
+            Place(LeadId, FloorIndex, X, Y);
+            BringFollowers(LeadId, FromFloor, FloorIndex, CellX[LeadId], CellY[LeadId]);
+        }
+
+        internal void ReleaseCharacters()
+        {
+            foreach (DungeonCharacterMind PartyMind in Minds.Values)
+            {
+                PartyMind.Leave();
+            }
+            Minds.Clear();
+            foreach (DungeonCharacterMind CreatureMind in MonsterMinds.Values)
+            {
+                CreatureMind.Leave();
+            }
+            MonsterMinds.Clear();
+            FloorOf.Clear();
+            CellX.Clear();
+            CellY.Clear();
+            PosX.Clear();
+            PosY.Clear();
+            Altitude.Clear();
+            Facing.Clear();
+            Lift.Clear();
+            RescuedMembers.Clear();
         }
 
         public bool Enter(string Id)
@@ -260,12 +320,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Body = null;
             }
-            if ((Body != null && Body.DungeonMind != null && Body.DungeonMind.StationaryCasting == true))
-            {
-                Body.Logs.AddLog("Cannot move while casting this stationary spell.");
-                return false;
-            }
-
             Vector3 Destination = new Vector3((X + 0.5f) * DungeonView.Cell, (Y + 0.5f) * DungeonView.Cell, 0f);
             Destination.Z = GroundAt(Floor, Destination.X, Destination.Y);
             if (!BodySpaceFree(Floor, Body, Destination))
@@ -283,34 +337,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Nudge(string Id, float WishX, float WishY, float Seconds)
         {
-            PartyMember SelectedPartyMember2 = Party.Find(Id);
-
-            bool? StationaryCasting2 = null;
-
-            if (SelectedPartyMember2 != null)
-            {
-                PlayerCharacter Body2 = SelectedPartyMember2.Body;
-                bool? StationaryCasting3 = null;
-                if (Body2 != null)
-                {
-                    DungeonCharacterMind DungeonMind2 = Body2.DungeonMind;
-                    bool? StationaryCasting4 = null;
-                    if (DungeonMind2 != null)
-                    {
-                        StationaryCasting4 = DungeonMind2.StationaryCasting;
-                    }
-            
-                    StationaryCasting3 = StationaryCasting4;
-                }
-            
-                StationaryCasting2 = StationaryCasting3;
-            }
-
-            if (StationaryCasting2 == true)
-            {
-                return;
-            }
-
             Settle(Id);
             int FloorIndex;
             if (!FloorOf.TryGetValue(Id, out FloorIndex) || !PosX.ContainsKey(Id))
@@ -411,16 +437,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            bool Stationary = (Who.DungeonMind != null && Who.DungeonMind.StationaryCasting == true);
-            if (Stationary)
-            {
-                WishX = 0f;
-                WishY = 0f;
-                Jump = false;
-                Who.Movement.MovementSpeed = Vector3.Zero;
-                Who.Movement.ExternalSpeed = Vector3.Zero;
-            }
-
             if (Seconds < 0f)
             {
                 Seconds = 0f;
@@ -469,12 +485,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             float NextX = Who.Position.X;
             float NextY = Who.Position.Y;
-            if (Stationary)
+            Who.Position = Position;
+            bool WallAir = Who.Movement.CurrentPose == Pose.MidAir;
+            System.Numerics.Vector3 AirVelocity = new System.Numerics.Vector3(Who.Movement.MovementSpeed.X, Up, Who.Movement.MovementSpeed.Y);
+            if (Who.Movement.WallRun.Advance(Who, null, Floor, AirVelocity, BraceWish, WallAir, Jump && WallAir, Seconds, out System.Numerics.Vector3 WallVelocity))
             {
-                NextX = Position.X;
-                NextY = Position.Y;
-                Who.Movement.MovementSpeed = Vector3.Zero;
-                Who.Movement.ExternalSpeed = Vector3.Zero;
+                Vector2 Delta = new Vector2(WallVelocity.X, WallVelocity.Z) * Seconds;
+                if (Delta.Length() > MaximumDistance && Delta.LengthSquared() > 0f)
+                {
+                    Delta = Vector2.Normalize(Delta) * MaximumDistance;
+                }
+                NextX = Position.X + Delta.X;
+                NextY = Position.Y + Delta.Y;
+                Who.Movement.MovementSpeed = new Vector3(WallVelocity.X, WallVelocity.Z, 0f);
+                Up = WallVelocity.Y;
             }
 
             if (!ClearMove(Floor, Position.X, Position.Y, NextX, Position.Y))
@@ -538,10 +562,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Fraction < 1f)
             {
                 Who.Movement.MovementSpeed = Vector3.Zero;
-                if (!Who.Animation.LandingClipPlaying())
-                {
-                    Who.Animation.PlayClip("Idle");
-                }
             }
 
             Who.Movement.Jumping.Observe(Who, Who.Movement.CurrentPose != Pose.MidAir, Up, Seconds);
@@ -581,7 +601,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal float BodyMoveFraction(DungeonFloor Floor, PlayerCharacter Who, Vector3 From, Vector3 To)
+        public float BodyMoveFraction(DungeonFloor Floor, PlayerCharacter Who, Vector3 From, Vector3 To)
         {
             const float Separation = PhysicsManager.CharacterRadius * 2f;
             Vector3 Delta = To - From;
@@ -674,6 +694,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void PoseCharacter(PlayerCharacter Who, DungeonFloor Floor, GameTime Time)
         {
+            Who.Animation.PlayClipForBodyState(Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
             if (Who.Animation.BodyModel != null)
             {
                 MapInfo Here;
@@ -695,6 +716,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who.Movement.Locomotion.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 Who.Movement.Sneak.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds), ChunkOrigin.Shift(Here), (float X, float Y) => DungeonContact(Under, X, Y));
                 Who.Movement.Jumping.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
+                Who.Movement.WallRun.PoseBody(Who);
                 Who.Movement.OneHandedMovement.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 Who.Movement.TwoHandedMovement.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 Who.Movement.ShieldMovement.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
@@ -934,6 +956,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (Who.Body != null && Who.Body.DungeonMind != null && Who.Body.DungeonMind.Run != this)
+                {
+                    continue;
+                }
                 if (FromFloor >= 0 && (!FloorOf.TryGetValue(Who.Id, out Floor) || Floor != FromFloor))
                 {
                     continue;

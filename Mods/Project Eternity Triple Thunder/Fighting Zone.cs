@@ -697,13 +697,13 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
             if (--OnlinePlayerUpdateTimer <= 0)
             {
                 OnlinePlayerUpdateTimer = 2;
-                OnlineServer.SharedWriteBuffer.ClearWriteBuffer();
+                OnlineWriter PlayerUpdateWriteBuffer = new OnlineWriter();
 
                 for (int L = 0; L < ListLayer.Count; L++)
                 {
                     foreach (KeyValuePair<uint, RobotAnimation> ActiveRobot in ListLayer[L].DicRobot)
                     {
-                        OnlineServer.SharedWriteBuffer.WriteScript(new SendPlayerUpdateScriptServer(L, ActiveRobot.Value));
+                        PlayerUpdateWriteBuffer.WriteScript(new SendPlayerUpdateScriptServer(L, ActiveRobot.Value));
                     }
                 }
 
@@ -711,7 +711,7 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
                 {
                     if (ActivePlayer.IsGameReady)
                     {
-                        ActivePlayer.SendWriteBuffer();
+                        ActivePlayer.SendWriteBuffer(PlayerUpdateWriteBuffer);
                     }
                 }
             }

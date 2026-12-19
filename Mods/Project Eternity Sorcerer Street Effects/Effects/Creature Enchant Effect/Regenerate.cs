@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class RegenerateEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Regenerate";
+        private const int AITerrainChangeScore = 10;
+        private const int AIExchangeScore = 10;
 
         public RegenerateEffect()
             : base(Name, false)
@@ -28,6 +30,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.TerrainChangeScore += AITerrainChangeScore;
+            ExpectedCreatureState.ExchangeScore += AIExchangeScore;
             return true;
         }
 

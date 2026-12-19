@@ -7,6 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ItemCreatureEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Item Creature";
+        private const int AISummonScore = -20;
 
         public ItemCreatureEffect()
             : base(Name, false)
@@ -28,6 +29,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SummonScore += AISummonScore;
             return true;
         }
 

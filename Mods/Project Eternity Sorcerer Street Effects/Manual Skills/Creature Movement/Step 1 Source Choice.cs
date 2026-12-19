@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the territory of the creature to move. The destination choice comes next.</summary>
     public sealed class ActionPanelCreatureMovementSourceChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetCreatureMovementTarget MovementTarget;
@@ -20,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListMovableTerritory = ListMovableTerritory;
         }
 
-        // The AI goes to the territory its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

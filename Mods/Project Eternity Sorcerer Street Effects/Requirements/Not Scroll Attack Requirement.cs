@@ -31,7 +31,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // A creature can be equipped as an item, so the equipped card is not always an item card.
             ItemCard EquippedItem = Attacker.Item as ItemCard;
             return EquippedItem == null || EquippedItem.ItemType != ItemCard.ItemTypes.Scrolls;
         }

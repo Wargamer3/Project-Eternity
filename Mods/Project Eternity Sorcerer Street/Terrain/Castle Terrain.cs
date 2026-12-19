@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
-            if (!Map.Alive)
+            if (Map.IsMatchOver())
             {
                 return;
             }
@@ -46,16 +46,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static bool CompleteCastleArrival(SorcererStreetMap Map, Player Visitor, bool CompletedLap)
         {
-            if (!Map.Alive)
+            if (Map.IsMatchOver())
             {
                 return true;
             }
 
-            bool GoalReached = Map.DicTeam[Visitor.TeamIndex].TotalMagic >= Map.MagicGoal;
+            bool GoalReached = Map.HasTeamReachedMagicGoal(Visitor);
             if (GoalReached)
             {
                 SorcererStreetAudio.PlayCastlePass(Map, CompletedLap, true);
-                FinishMatch(Map, Visitor);
+                Map.FinishMatch(Visitor);
             }
             else if (!CompletedLap)
             {
@@ -63,20 +63,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return GoalReached;
-        }
-
-        private static void FinishMatch(SorcererStreetMap Map, Player Winner)
-        {
-            switch (Map.GameRule.Name)
-            {
-                case CampaignGameInfo.ModeName:
-                    CampaignGameRule.FinishMatch(Map, Winner);
-                    break;
-
-                default:
-                    MatchResults.GiveGainsAndShowResults(Map, Winner);
-                    break;
-            }
         }
 
         public static TerrainSorcererStreet FindCastle(SorcererStreetMap Map)

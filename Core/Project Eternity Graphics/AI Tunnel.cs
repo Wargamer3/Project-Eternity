@@ -1,16 +1,22 @@
 ﻿using System;
 using System.IO;
+using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.Core.Graphics
 {
+    /// <summary>
+    /// A stretch of the path the AI follows: a box along its Forward, linked to the tunnels it leads into.
+    /// A jump tunnel crosses a gap the ships fly over instead of a stretch of ground.
+    /// </summary>
     public class AITunnel : Object3D
     {
         public List<AITunnel> ListNextAITunnel;
         private VertexPositionNormalTexture[] ArrayVertexBound;
         private Lines3D VisibleDirection;
+        private bool _IsJump = false;
 
         public AITunnel()
         {
@@ -25,7 +31,14 @@ namespace ProjectEternity.Core.Graphics
         public AITunnel(BinaryReader BR, GraphicsDevice g, Matrix Projection)
             : base(BR, g, Projection)
         {
+            _IsJump = BR.ReadBoolean();
             Init(g, Projection);
+        }
+
+        public void SaveTunnel(BinaryWriter BW)
+        {
+            Save(BW);
+            BW.Write(_IsJump);
         }
 
         public void Select()
@@ -241,5 +254,24 @@ namespace ProjectEternity.Core.Graphics
 
             VisibleDirection.Draw(g, View);
         }
+
+        #region Properties
+
+        [Category("AI"),
+        Description("Whether the tunnel crosses a gap the AI must jump or fly over instead of a stretch of ground."),
+        DefaultValue(false)]
+        public bool IsJump
+        {
+            get
+            {
+                return _IsJump;
+            }
+            set
+            {
+                _IsJump = value;
+            }
+        }
+
+        #endregion
     }
 }

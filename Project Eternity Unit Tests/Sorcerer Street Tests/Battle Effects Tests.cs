@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.GameScreens.SorcererStreetScreen;
+using static ProjectEternity.Core.Operators;
 
 namespace ProjectEternity.UnitTests.SorcererStreetTests
 {
@@ -18,6 +19,39 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
         [TestInitialize()]
         public void Initialize()
         {
+        }
+
+        [DataTestMethod]
+        [DataRow(ChangeStatsEffect.Stats.FinalST, SignOperators.MinusEqual, "10", "ST-10")]
+        [DataRow(ChangeStatsEffect.Stats.FinalST, SignOperators.MultiplicatedEqual, "2", "ST+20")]
+        [DataRow(ChangeStatsEffect.Stats.BaseST, SignOperators.PlusEqual, "100", "ST+80")]
+        [DataRow(ChangeStatsEffect.Stats.FinalST, SignOperators.Equal, "40", "ST=40")]
+        [DataRow(ChangeStatsEffect.Stats.BaseST, SignOperators.Equal, "20", "ST=20")]
+        [DataRow(ChangeStatsEffect.Stats.BaseST, SignOperators.Equal, "120", "ST=100")]
+        [DataRow(ChangeStatsEffect.Stats.BaseST, SignOperators.PlusEqual, "0", "ST+0")]
+        [DataRow(ChangeStatsEffect.Stats.FinalHP, SignOperators.Equal, "50", "HP=50")]
+        [DataRow(ChangeStatsEffect.Stats.FinalHP, SignOperators.MinusEqual, "100", "HP-40")]
+        [DataRow(ChangeStatsEffect.Stats.BaseHP, SignOperators.PlusEqual, "100", "HP+10")]
+        [DataRow(ChangeStatsEffect.Stats.BaseHP, SignOperators.Equal, "30", "HP=30")]
+        [DataRow(ChangeStatsEffect.Stats.BaseHP, SignOperators.Equal, "100", "HP=40")]
+        [DataRow(ChangeStatsEffect.Stats.BaseHP, SignOperators.PlusEqual, "0", "HP+0")]
+        [DataRow(ChangeStatsEffect.Stats.MaxHP, SignOperators.PlusEqual, "10", "MHP+10 HP+10")]
+        [DataRow(ChangeStatsEffect.Stats.MaxHPWithoutHealing, SignOperators.PlusEqual, "10", "MHP+10")]
+        [DataRow(ChangeStatsEffect.Stats.MaxHPWithoutHealing, SignOperators.Equal, "20", "MHP-20 HP-10")]
+        public void ChangeStatsReportsTheAppliedChangeInBattle(ChangeStatsEffect.Stats Stat, SignOperators SignOperator, string Value, string ExpectedMessage)
+        {
+            SorcererStreetBattleContext Battle = new SorcererStreetBattleContext();
+            Battle.EffectActivationPhase = SorcererStreetBattleContext.EffectActivationPhases.Battle;
+            Battle.SelfCreature.Creature = new CreatureCard(40, 20) { CurrentHP = 30 };
+            Battle.SelfCreature.LandHP = 10;
+            SorcererStreetBattleParams BattleParams = new SorcererStreetBattleParams(Battle);
+            BattleParams.ActiveParser = new SorcererStreetFormulaParser(BattleParams);
+
+            ChangeStatsEffect Effect = new ChangeStatsEffect(BattleParams) { Stat = Stat, SignOperator = SignOperator, Value = Value };
+            Effect.ExecuteEffect();
+
+            Assert.AreEqual(1, Battle.ListActivatedEffect.Count);
+            Assert.AreEqual(ExpectedMessage, Battle.ListActivatedEffect[0].ActivationInfo);
         }
 
         [TestMethod]
@@ -90,10 +124,18 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             DummyTerrain.DefendingCreature = DummyDefenderCard;
             DummyTerrain.PlayerOwner = DummyPlayer2;
 
-            ActionPanelBattleStartPhase BattleStartPhase = new ActionPanelBattleStartPhase(DummyMap, 0, DummyInvaderCard);
-            BattleStartPhase.OnSelect();
+            var Context = DummyMap.GlobalSorcererStreetBattleContext;
+            Context.SetBattleTerritory(DummyTerrain);
+            Context.SetBeforeBattle(
+                new BattleCreatureInfo(DummyInvaderCard, DummyPlayer1, null) { PlayerIndex = 0 },
+                new BattleCreatureInfo(DummyDefenderCard, DummyPlayer2, null) { PlayerIndex = 1 });
 
-            BaseEffect SkillEffect = new ChangeStatsEffect(BattleParams);
+            BattleParams.ActiveParser = new SorcererStreetFormulaParser(BattleParams);
+            BaseEffect SkillEffect = new ChangeStatsEffect(BattleParams)
+            {
+                Stat = ChangeStatsEffect.Stats.FinalHP,
+                Value = "30"
+            };
             BaseSkillRequirement Requirement = new SorcererStreetCreaturePhaseRequirement(BattleParams);
             AutomaticSkillTargetType Target = new SorcererStreetSelfTargetType(BattleParams);
 
@@ -113,10 +155,15 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
 
             DummyInvaderCard.ListActiveSkill.Add(HPIncreaseSkill);
 
-            ActionPanelBattleCreatureModifierPhase CreaturePhase = new ActionPanelBattleCreatureModifierPhase(DummyMap, null);
-            CreaturePhase.OnSelect();
+            List<SkillActivationContext> ListActivation = Context.SkillActivation.GetAvailableActivation(ActionPanelBattleCreatureModifierPhase.RequirementName);
+            Assert.AreEqual(1, ListActivation.Count);
+            foreach (SkillActivationContext Activation in ListActivation)
+            {
+                Context.SkillActivation.ActivateSkill(Activation);
+            }
 
             Assert.AreEqual(DummyInvaderCard.CurrentHP + 30, DummyMap.GlobalSorcererStreetBattleContext.SelfCreature.FinalHP);
+            Assert.AreEqual(DummyDefenderCard.CurrentHP, Context.OpponentCreature.FinalHP);
         }
 
         private static SorcererStreetMap CreateDummyMap()

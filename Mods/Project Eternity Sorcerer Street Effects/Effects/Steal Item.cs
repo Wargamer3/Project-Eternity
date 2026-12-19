@@ -46,7 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card Item = LocalContext.OpponentCreature.Item;
             LocalContext.SelfCreature.Item = Item;
             LocalContext.OpponentCreature.Item = null;
-            BattleItemAnimationHelper.QueueItemAnimation(Params.GlobalContext, _BattleAnimation, Item, LocalContext.OpponentCreature, LocalContext.SelfCreature);
+            Params.GlobalContext.AbilityPlayback.QueueAnimation(new ItemTransferAnimation(LocalContext.OpponentCreature, _BattleAnimation, Item));
 
             return "Steal Item";
         }

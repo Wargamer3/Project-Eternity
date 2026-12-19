@@ -5,7 +5,6 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Holds the turn after a spell moved a creature until it has landed.</summary>
     public sealed class ActionPanelSpellCreatureLanding : ActionPanelSorcererStreet
     {
         private TerrainSorcererStreet LandingTerritory;

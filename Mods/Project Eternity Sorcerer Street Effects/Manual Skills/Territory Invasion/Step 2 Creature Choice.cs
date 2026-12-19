@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the creature of their hand that invades the chosen territory. The confirmation comes next.</summary>
     public sealed class ActionPanelTerritoryInvasionCreatureChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetTerritoryInvasionTarget InvasionTarget;
@@ -20,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListInvadingCreature = ListInvadingCreature;
         }
 
-        // The AI goes to the creature its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

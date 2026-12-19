@@ -7,6 +7,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class WaterMesh
     {
+        // The vertex opacity of water at a dry shore and over the depth that hides its bed; the shader reads it as the depth.
+        const float ShoreShare = 0.15f;
+        const float DeepShare = 0.85f;
+        // How deep the water must stand, in units, to hide its bed.
+        const float OpaqueDepth = 24f;
+        // Where two brushed bodies are equally deep, the earlier one keeps the water by this much.
+        const float OwnerMargin = 0.01f;
 
         public static List<WaterSheet> Build(IList<WaterVolume> Volumes, HeightField Ground, MapInfo Chunk = null)
         {
@@ -24,9 +31,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (Volume.Kind == WaterKind.Pool)
+                if (Volume.Kind == WaterKind.Basin || Volume.Course != null)
+                {
+                    if (Ground != null)
+                    {
+                        ListSheets.Add(BrushSurface(Volume, Ground, Volumes));
+                    }
+                }
+                else if (Volume.Kind == WaterKind.Pool)
                 {
                     ListSheets.Add(Disc(Volume, Volumes));
+                }
+                else if (Volume.Kind == WaterKind.Waterfall)
+                {
+                    ListSheets.Add(Waterfall(Volume, Volumes));
                 }
                 else if (Volume.Kind == WaterKind.River)
                 {
@@ -54,8 +72,115 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (WaterSheet BuiltSheet in ListSheets)
+            {
+                ShadeUnderRock(BuiltSheet, Ground);
+            }
+
             return ListSheets;
         }
+
+        // Each vertex under the ground's surface near the cuts keeps the share of the sky the rock hides from it, traced as the dug
+        // ground's vertices are.
+        static void ShadeUnderRock(WaterSheet Sheet, HeightField Ground)
+        {
+            if (Ground == null || Ground.Excavation == null || Ground.Excavation.ListCuts.Count == 0)
+            {
+                return;
+            }
+
+            for (int V = 0; V < Sheet.Vertices.Length; V++)
+            {
+                Vector3 Point = Sheet.Vertices[V].Position;
+                float Surface;
+                if (Ground.Excavation.Affects(Point.X, Point.Z, Point.X, Point.Z) && Ground.Sample(Point.X, Point.Z, out Surface, out _, out _) && Point.Y < Surface)
+                {
+                    Sheet.Vertices[V].UnderRock = RockCover.TraceHiddenSky(Ground, Point);
+                }
+            }
+        }
+
+        private static WaterSheet Waterfall(WaterVolume Volume, IList<WaterVolume> Volumes)
+        {
+            float Top = Math.Max(Volume.Start.Z, Volume.End.Z);
+            float Bottom = Math.Min(Volume.Start.Z, Volume.End.Z);
+            WaterSheet Sheet = new WaterSheet();
+            Sheet.Vertices = new WaterVertex[]
+            {
+                Fill(Volumes, Volume.Start.X, Volume.Start.Y, Top, .9f),
+                Fill(Volumes, Volume.End.X, Volume.End.Y, Top, .9f),
+                Fill(Volumes, Volume.End.X, Volume.End.Y, Bottom, .9f),
+                Fill(Volumes, Volume.Start.X, Volume.Start.Y, Bottom, .9f),
+            };
+            WaterLookStyle Style = WaterLookStyle.Of(Volume.Look);
+            for (int V = 0; V < Sheet.Vertices.Length; V++)
+            {
+                Sheet.Vertices[V].Shallow = Style.Shallow;
+                Sheet.Vertices[V].Shallow.W = .9f;
+                Sheet.Vertices[V].Deep = Style.Deep;
+                Sheet.Vertices[V].Deep.W = Style.Specular;
+                Sheet.Vertices[V].Strengths = Style.Strengths;
+            }
+            Sheet.Indices = new int[] { 0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0 };
+            return Sheet;
+        }
+
+static WaterSheet BrushSurface(WaterVolume Volume, HeightField Ground, IList<WaterVolume> Volumes)
+        {
+            Vector2 Low = new Vector2(Volume.Start.X - Volume.Radius, Volume.Start.Y - Volume.Radius);
+            Vector2 High = new Vector2(Volume.Start.X + Volume.Radius, Volume.Start.Y + Volume.Radius);
+            if (Volume.Course != null)
+            {
+                Low = Volume.Course.Minimum;
+                High = Volume.Course.Maximum;
+            }
+            float Step = Math.Min(4f, Ground.Spacing);
+            float SizeX = (Ground.SamplesX - 1) * Ground.Spacing;
+            float SizeY = (Ground.SamplesZ - 1) * Ground.Spacing;
+            Low = Vector2.Clamp(Low, Vector2.Zero, new Vector2(SizeX, SizeY));
+            High = Vector2.Clamp(High, Vector2.Zero, new Vector2(SizeX, SizeY));
+            int X0 = Convert.ToInt32(MathF.Floor(Low.X / Step));
+            int Y0 = Convert.ToInt32(MathF.Floor(Low.Y / Step));
+            int W = Convert.ToInt32(MathF.Ceiling(High.X / Step)) - X0 + 1;
+            int H = Convert.ToInt32(MathF.Ceiling(High.Y / Step)) - Y0 + 1;
+            WaterShoreSheet Sheet = new WaterShoreSheet(Volumes, Volume, Ground);
+            if (W < 2 || H < 2)
+            {
+                return Pack(Sheet.ListVertices, Sheet.ListIndices);
+            }
+            ShoreNode[] ArrayNodes = new ShoreNode[W * H];
+            int VolumeIndex = Volumes.IndexOf(Volume);
+            for (int Y = 0; Y < H; Y++)
+            {
+                for (int X = 0; X < W; X++)
+                {
+                    int Index = Y * W + X;
+                    float East = Math.Min(SizeX, (X0 + X) * Step);
+                    float North = Math.Min(SizeY, (Y0 + Y) * Step);
+                    float Depth = Volume.WetDepth(Ground, East, North);
+                    if (Depth > 0f)
+                    {
+                        Depth = GetOwnedDepth(Volumes, VolumeIndex, Ground, East, North, Depth);
+                    }
+                    ArrayNodes[Index] = new ShoreNode { X = East, Y = North, Depth = Depth, Wet = Depth > 0f };
+                    if (X == 0 || Y == 0)
+                    {
+                        continue;
+                    }
+                    ShoreNode A = ArrayNodes[Index - W - 1];
+                    ShoreNode B = ArrayNodes[Index - W];
+                    ShoreNode C = ArrayNodes[Index];
+                    ShoreNode D = ArrayNodes[Index - 1];
+                    int Mask = Convert.ToInt32(A.Wet) + 2 * Convert.ToInt32(B.Wet) + 4 * Convert.ToInt32(C.Wet) + 8 * Convert.ToInt32(D.Wet);
+                    if (Mask != 0)
+                    {
+                        EmitCell(Sheet, A, B, C, D, Mask);
+                    }
+                }
+            }
+            return Pack(Sheet.ListVertices, Sheet.ListIndices);
+        }
+
 
         static WaterSheet Lake(WaterVolume Volume, HeightField Ground, IList<WaterVolume> Volumes)
         {
@@ -82,8 +207,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<WaterVertex> ListVertices = new List<WaterVertex>();
-            List<int> ListIndices = new List<int>();
+            WaterShoreSheet Sheet = new WaterShoreSheet(Volumes, Volume, Ground);
             for (int Y = 0; Y < H - 1; Y++)
             {
                 for (int X = 0; X < W - 1; X++)
@@ -131,16 +255,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    EmitCell(ListVertices, ListIndices, Volumes, Volume, A, B, C, D, Mask);
+                    EmitCell(Sheet, A, B, C, D, Mask);
                 }
             }
 
-            if (ListVertices.Count < 3 || ListIndices.Count < 3)
+            if (Sheet.ListVertices.Count < 3 || Sheet.ListIndices.Count < 3)
             {
                 return null;
             }
 
-            return Pack(ListVertices, ListIndices);
+            return Pack(Sheet.ListVertices, Sheet.ListIndices);
         }
 
 
@@ -441,8 +565,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<WaterVertex> ListVertices = new List<WaterVertex>();
-            List<int> ListIndices = new List<int>();
+            WaterShoreSheet Sheet = new WaterShoreSheet(Volumes, Volume, Ground);
             for (int Y = 0; Y < H - 1; Y++)
             {
                 for (int X = 0; X < W - 1; X++)
@@ -490,16 +613,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    EmitCell(ListVertices, ListIndices, Volumes, Volume, A, B, C, D, Mask);
+                    EmitCell(Sheet, A, B, C, D, Mask);
                 }
             }
 
-            if (ListVertices.Count < 3 || ListIndices.Count < 3)
+            if (Sheet.ListVertices.Count < 3 || Sheet.ListIndices.Count < 3)
             {
                 return null;
             }
 
-            return Pack(ListVertices, ListIndices);
+            return Pack(Sheet.ListVertices, Sheet.ListIndices);
         }
 
 
@@ -585,7 +708,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        static void EmitCell(List<WaterVertex> Vertices, List<int> Indices, IList<WaterVolume> Volumes, WaterVolume Volume, ShoreNode A, ShoreNode B, ShoreNode C, ShoreNode D, int Mask)
+        static void EmitCell(WaterShoreSheet Sheet, ShoreNode A, ShoreNode B, ShoreNode C, ShoreNode D, int Mask)
         {
             Vector2 P0 = new Vector2(A.X, A.Y);
             Vector2 P1 = new Vector2(B.X, B.Y);
@@ -598,78 +721,78 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Mask)
             {
                 case 1:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Bottom, Left, false, true, true);
+                    Sheet.AddTriangle(P0, Bottom, Left);
                     break;
 
                 case 2:
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P1, Right, true, false, true);
+                    Sheet.AddTriangle(Bottom, P1, Right);
                     break;
 
                 case 4:
-                    Tri(Vertices, Indices, Volumes, Volume, Right, P2, Top, true, false, true);
+                    Sheet.AddTriangle(Right, P2, Top);
                     break;
 
                 case 8:
-                    Tri(Vertices, Indices, Volumes, Volume, Left, Top, P3, true, true, false);
+                    Sheet.AddTriangle(Left, Top, P3);
                     break;
 
                 case 3:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P1, Right, false, false, true);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Right, Left, false, true, true);
+                    Sheet.AddTriangle(P0, P1, Right);
+                    Sheet.AddTriangle(P0, Right, Left);
                     break;
 
                 case 5:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Bottom, Left, false, true, true);
-                    Tri(Vertices, Indices, Volumes, Volume, Right, P2, Top, true, false, true);
+                    Sheet.AddTriangle(P0, Bottom, Left);
+                    Sheet.AddTriangle(Right, P2, Top);
                     break;
 
                 case 6:
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P1, P2, true, false, false);
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P2, Top, true, false, true);
+                    Sheet.AddTriangle(Bottom, P1, P2);
+                    Sheet.AddTriangle(Bottom, P2, Top);
                     break;
 
                 case 7:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P1, P2, false, false, false);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P2, Top, false, false, true);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Top, Left, false, true, true);
+                    Sheet.AddTriangle(P0, P1, P2);
+                    Sheet.AddTriangle(P0, P2, Top);
+                    Sheet.AddTriangle(P0, Top, Left);
                     break;
 
                 case 9:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Bottom, P3, false, true, false);
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, Top, P3, true, true, false);
+                    Sheet.AddTriangle(P0, Bottom, P3);
+                    Sheet.AddTriangle(Bottom, Top, P3);
                     break;
 
                 case 10:
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P1, Right, true, false, true);
-                    Tri(Vertices, Indices, Volumes, Volume, Left, Top, P3, true, true, false);
+                    Sheet.AddTriangle(Bottom, P1, Right);
+                    Sheet.AddTriangle(Left, Top, P3);
                     break;
 
                 case 11:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P1, Right, false, false, true);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Right, Top, false, true, true);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Top, P3, false, true, false);
+                    Sheet.AddTriangle(P0, P1, Right);
+                    Sheet.AddTriangle(P0, Right, Top);
+                    Sheet.AddTriangle(P0, Top, P3);
                     break;
 
                 case 12:
-                    Tri(Vertices, Indices, Volumes, Volume, Left, Right, P2, true, true, false);
-                    Tri(Vertices, Indices, Volumes, Volume, Left, P2, P3, true, false, false);
+                    Sheet.AddTriangle(Left, Right, P2);
+                    Sheet.AddTriangle(Left, P2, P3);
                     break;
 
                 case 13:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Bottom, Right, false, true, true);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, Right, P2, false, true, false);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P2, P3, false, false, false);
+                    Sheet.AddTriangle(P0, Bottom, Right);
+                    Sheet.AddTriangle(P0, Right, P2);
+                    Sheet.AddTriangle(P0, P2, P3);
                     break;
 
                 case 14:
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P1, P2, true, false, false);
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P2, P3, true, false, false);
-                    Tri(Vertices, Indices, Volumes, Volume, Bottom, P3, Left, true, false, true);
+                    Sheet.AddTriangle(Bottom, P1, P2);
+                    Sheet.AddTriangle(Bottom, P2, P3);
+                    Sheet.AddTriangle(Bottom, P3, Left);
                     break;
 
                 case 15:
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P1, P2, false, false, false);
-                    Tri(Vertices, Indices, Volumes, Volume, P0, P2, P3, false, false, false);
+                    Sheet.AddTriangle(P0, P1, P2);
+                    Sheet.AddTriangle(P0, P2, P3);
                     break;
             }
         }
@@ -689,50 +812,84 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Vector2.Lerp(A, B, MathHelper.Clamp(T, 0f, 1f));
         }
 
-        static void Tri(List<WaterVertex> Vertices, List<int> Indices, IList<WaterVolume> Volumes, WaterVolume Volume, Vector2 A, Vector2 B, Vector2 C, bool EdgeA, bool EdgeB, bool EdgeC)
+        // Each corner's opacity follows the water standing over it, so the bed shows through the shallows and fades as the water deepens.
+        // A corner of a sheet that follows its body's wet ground, at the body's surface.
+        internal static WaterVertex CreateShoreVertex(IList<WaterVolume> Volumes, WaterVolume Volume, HeightField Ground, Vector2 Position)
         {
-            int Base = Vertices.Count;
-            float SelectedAlpha;
-
-            if (EdgeA)
-            {
-                SelectedAlpha = 0.15f;
-            }
-            else
-            {
-                SelectedAlpha = 0.85f;
-            }
-
-            Vertices.Add(Fill(Volumes, A.X, A.Y, Volume.SurfaceAt(A.X, A.Y), SelectedAlpha));
-            float SelectedAlpha2;
-
-            if (EdgeB)
-            {
-                SelectedAlpha2 = 0.15f;
-            }
-            else
-            {
-                SelectedAlpha2 = 0.85f;
-            }
-
-            Vertices.Add(Fill(Volumes, B.X, B.Y, Volume.SurfaceAt(B.X, B.Y), SelectedAlpha2));
-            float SelectedAlpha3;
-
-            if (EdgeC)
-            {
-                SelectedAlpha3 = 0.15f;
-            }
-            else
-            {
-                SelectedAlpha3 = 0.85f;
-            }
-
-            Vertices.Add(Fill(Volumes, C.X, C.Y, Volume.SurfaceAt(C.X, C.Y), SelectedAlpha3));
-            Indices.Add(Base);
-            Indices.Add(Base + 1);
-            Indices.Add(Base + 2);
+            return Fill(Volumes, Position.X, Position.Y, Volume.SurfaceAt(Position.X, Position.Y), GetDepthShare(Volumes, Volume, Ground, Position.X, Position.Y));
         }
 
+        // The opacity a vertex keeps for the water standing over it: its own body's, or deeper brushed water overlapping it,
+        // so where two bodies meet neither edge reads as a shore.
+        static float GetDepthShare(IList<WaterVolume> Volumes, WaterVolume Volume, HeightField Ground, float X, float Y)
+        {
+            float Depth = 0f;
+            if (IsBrushed(Volume))
+            {
+                Depth = Volume.WetDepth(Ground, X, Y);
+            }
+            else
+            {
+                float Height;
+                float SlopeX;
+                float SlopeY;
+                if (Ground.Sample(X, Y, out Height, out SlopeX, out SlopeY))
+                {
+                    Depth = Volume.SurfaceAt(X, Y) - Height;
+                }
+            }
+
+            foreach (WaterVolume OtherVolume in Volumes)
+            {
+                if (OtherVolume != null && OtherVolume != Volume && IsBrushed(OtherVolume))
+                {
+                    Depth = Math.Max(Depth, OtherVolume.WetDepth(Ground, X, Y));
+                }
+            }
+
+            return MathHelper.Lerp(ShoreShare, DeepShare, MathHelper.Clamp(Depth / OpaqueDepth, 0f, 1f));
+        }
+
+        // The depth a brushed body keeps at a point other brushed water overlaps: the point belongs to the deepest water, the earlier body on a tie,
+        // so each overlap is drawn once and the two sheets meet where their depths cross.
+        static float GetOwnedDepth(IList<WaterVolume> Volumes, int VolumeIndex, HeightField Ground, float X, float Y, float Depth)
+        {
+            float OwnedDepth = Depth;
+            for (int V = 0; V < Volumes.Count; V++)
+            {
+                WaterVolume OtherVolume = Volumes[V];
+                if (V == VolumeIndex || OtherVolume == null || !IsBrushed(OtherVolume))
+                {
+                    continue;
+                }
+
+                float OtherDepth = OtherVolume.WetDepth(Ground, X, Y);
+                if (OtherDepth <= 0f)
+                {
+                    continue;
+                }
+
+                float Lead = Depth - OtherDepth;
+                if (V < VolumeIndex)
+                {
+                    Lead -= OwnerMargin;
+                }
+                else
+                {
+                    Lead += OwnerMargin;
+                }
+
+                OwnedDepth = Math.Min(OwnedDepth, Lead);
+            }
+
+            return OwnedDepth;
+        }
+
+        // A basin, or a river drawn along a course: its water follows the dug ground rather than a level of its own.
+        static bool IsBrushed(WaterVolume Volume)
+        {
+            return Volume.Kind == WaterKind.Basin || Volume.Course != null;
+        }
 
         static WaterVertex Fill(IList<WaterVolume> Volumes, float X, float Y, float Height, float Alpha)
         {

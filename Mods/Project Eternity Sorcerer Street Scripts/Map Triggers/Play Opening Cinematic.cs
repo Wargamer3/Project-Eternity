@@ -8,11 +8,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class PlayOpeningCinematicTrigger : BattleTrigger
     {
+        private const int EndedOutput = 0;
+
         private readonly SorcererStreetMap CinematicMap;
         private string _SceneFile = "";
+        private SorcererStreetCinematicScreen PlayingCinematic;
 
         public PlayOpeningCinematicTrigger(SorcererStreetMap Map)
-            : base(Map, 180, 70, "Play Opening Cinematic", new string[] { "Play" }, Array.Empty<string>())
+            : base(Map, 180, 70, "Play Opening Cinematic", new string[] { "Play" }, new string[] { "Ended" })
         {
             CinematicMap = Map;
         }
@@ -29,10 +32,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Update(int Index)
         {
-            if (!string.IsNullOrEmpty(_SceneFile))
+            if (!string.IsNullOrEmpty(_SceneFile) && CinematicMap.CanPlayOpeningCinematic())
             {
-                CinematicMap.PlayOpeningCinematic(_SceneFile);
+                PlayingCinematic = CinematicMap.PlayOpeningCinematic(_SceneFile);
+                PlayingCinematic.SceneEnded += OnSceneEnded;
             }
+        }
+
+        private void OnSceneEnded(object sender, EventArgs e)
+        {
+            PlayingCinematic.SceneEnded -= OnSceneEnded;
+            PlayingCinematic = null;
+            CinematicMap.ExecuteFollowingScripts(this, EndedOutput);
         }
 
         public override MapScript CopyScript()

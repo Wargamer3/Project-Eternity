@@ -6,7 +6,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Shows each target's HP change in order and waits for confirmation.</summary>
     public sealed class ActionPanelSpellCreatureHPChangePhase : ActionPanelSpellAnimation
     {
         private const double AIAcknowledgeSeconds = 1.5;

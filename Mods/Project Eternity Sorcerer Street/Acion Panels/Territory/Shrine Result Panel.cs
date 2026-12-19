@@ -48,11 +48,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
             if (RumbleStep < BoardRumble.EndStep)
             {
-                RumbleSeconds += GameTime.ElapsedGameTime.TotalSeconds;
+                RumbleSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 int Step = BoardRumble.GetStep(RumbleSeconds);
                 if (Step != RumbleStep)
                 {
@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return;
                 }
             }
-            base.DoUpdate(GameTime);
+            base.DoUpdate(gameTime);
         }
 
         protected override string GetChoiceLabel(int ChoiceIndex)
@@ -92,7 +92,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ListActionMenuChoice.HasMainPanel)
+            if (Map.HasPendingArrival)
+            {
+                AddToPanelListAndSelect(ActionPanelSpellLanding.CreateArrival(Map));
+            }
+            else if (!ListActionMenuChoice.HasMainPanel)
             {
                 AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
             }

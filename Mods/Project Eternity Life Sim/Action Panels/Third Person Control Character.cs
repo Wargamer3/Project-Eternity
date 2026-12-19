@@ -12,6 +12,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class ActionPanelThirdPersonControlCharacter : ActionPanelLifeSimPlayer
     {
         private const string PanelName = "ThirdPersonControlCharacter";
+        // How far short of the ground in its way the camera stops, so its near plane does not cut into the rock.
+        private const float GroundMargin = 6f;
+        private const float EyeHeightMeters = 1.6f;
+        private const float CrouchedEyeHeightMeters = 1.05f;
 
         private readonly ThirdPersonRig Rig;
         private Vector3 CameraOffset;
@@ -22,6 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<MapInfo> ListVisisbleMap;
 
         private PlayerCharacter HoverCharacter;
+        // Whether the arena's first-person look held the mouse at the middle of the window last frame.
+        private bool MouseCaptured;
 
         public ActionPanelThirdPersonControlCharacter(PlayerOverseer Owner, PlayerCharacter ControlledCharacter, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, false)
@@ -41,6 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListVisisbleMap.Add(MapManager.RootMapContainer);
             Owner.Camera = Camera;
+            FrameCharacter();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -100,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             SelectedTile = 8f;
                         }
 
-                        BattleSight.Apply(Owner.Session.Controlled, ListSeen, ListWalls, SelectedTile, Facing(ControlledCharacter));
+                        BattleSight.Apply(Owner.Session.Controlled, ListSeen, ListWalls, SelectedTile);
                     }
                 }
             }
@@ -110,12 +117,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (Owner.Session != null && Owner.Session.InDungeon)
             {
-                if (OpenDungeonSpells())
-                {
-                    return;
-                }
-        
-        
                 CameraControl();
                 float DX = 0f;
                 float DY = 0f;
@@ -139,7 +140,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
         
-                DungeonRun Run = MapManager.Home.Run();
+                DungeonRun Run = MapManager.Home.RunFor(Owner.Session);
                 PartyMember Member = Run.Party.Find(Owner.Session.PartyId);
                 PlayerCharacter Who;
                 if (Member != null && Member.Body != null)
@@ -158,7 +159,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Owner.Session.DungeonAimTarget = DungeonCombatPresentation.AimEnemy(Who.DungeonMind, Camera);
                 }
-                ReadDungeonSpellHotkeys(Who, Held);
                 bool Crouching = Held.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftControl) || Held.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightControl);
                 bool ShiftHeld = Held.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftShift) || Held.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightShift);
                 bool AltHeld = Held.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftAlt) || Held.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightAlt);
@@ -213,6 +213,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             CameraControl();
         
+            if (MapManager.Arena != null && MapManager.Arena.Match.Fight.IsFighting(ControlledCharacter))
+            {
+                if (Owner.AttackPressed())
+                {
+                    MapManager.Arena.Match.Fight.StartSwing(ControlledCharacter);
+                }
+
+                ArenaFighter ControlledFighter = MapManager.Arena.Match.Fight.GetFighter(ControlledCharacter);
+                for (int A = 0; A < ControlledFighter.ListAbility.Count; A++)
+                {
+                    if (Owner.AbilityPressed(A, Held))
+                    {
+                        MapManager.Arena.Match.UseAbility(ControlledFighter, A);
+                    }
+                }
+
+                ControlledCharacter.Movement.Flight.Rising = Owner.JumpHeld(Held);
+                if (MapManager.Arena.HasDeployables())
+                {
+                    if (Owner.NextDeployablePressed(Held))
+                    {
+                        MapManager.Arena.SelectNextDeployable(ControlledFighter);
+                    }
+
+                    if (Owner.DeployPressed(Held))
+                    {
+                        MapManager.Arena.Match.PlaceDeployable(ControlledFighter, MapManager.Arena.GetSelectedDeployable(ControlledFighter));
+                    }
+                }
+            }
+
             if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.Enter, Held) || ActiveInputManager.InputConfirmPressed())
             {
                 OpenInteractions();
@@ -339,56 +370,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.EndKeys(Held);
         }
 
-        void ReadDungeonSpellHotkeys(PlayerCharacter Character, Microsoft.Xna.Framework.Input.KeyboardState Held)
-        {
-            if (Character.DungeonMind == null)
-            {
-                return;
-            }
-        
-            for (int C = 0; C < 10; C++)
-            {
-                Microsoft.Xna.Framework.Input.Keys Key;
-                if (C == 9)
-                {
-                    Key = Microsoft.Xna.Framework.Input.Keys.D0;
-                }
-                else
-                {
-                    Key = Microsoft.Xna.Framework.Input.Keys.D1 + C;
-                }
-                if (!Owner.KeyPressed(Key, Held))
-                {
-                    continue;
-                }
-        
-                if (C >= Character.Combat.CombatSpellLoadout.Count)
-                {
-                    Owner.Session.PracticeNote = "No spell assigned to this hotbar slot.";
-                    Character.Logs.AddLog(Owner.Session.PracticeNote);
-                }
-                else
-                {
-                    DungeonCombatPresentation.QuickCast(Character.DungeonMind, Character.Combat.CombatSpellLoadout[C], Camera, out string Feedback);
-                    Owner.Session.PracticeNote = Feedback;
-                }
-        
-                break;
-            }
-        }
-
         void ReadPlayKeys(Microsoft.Xna.Framework.Input.KeyboardState Held)
         {
             if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.O, Held))
             {
-                MapManager.PushScreen(new OptionMenu());
+                MapManager.PushScreen(new LifeSimOptionMenu());
             }
-            else if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.F1, Held))
+            else if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.F1, Held) || Owner.EditorPressed())
             {
                 Owner.Session.ApplyKey(Microsoft.Xna.Framework.Input.Keys.F1);
                 if (Owner.Session.AdminOpen)
                 {
-                    AddToPanelListAndSelect(new ActionPanelAdminMenu(Owner, MapManager, ListActionMenuChoice));
+                    AddToPanelListAndSelect(ActionPanelAdminMenu.Open(Owner, MapManager, ListActionMenuChoice));
                 }
             }
             else if (Owner.BuildPressed())
@@ -415,13 +408,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ControlledCharacterField(Owner.Session.Controlled);
                 }
             }
-            else if (Owner.JumpPressed())
+            else if (Owner.JumpPressed(Held))
             {
                 Owner.Session.Jump();
             }
             else if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.V, Held))
             {
-                Owner.CyclePlayPanel(this);
+                // An arena body is never let go: V only moves the camera between the eyes and behind the body.
+                if (MapManager.Arena != null)
+                {
+                    Owner.Session.ToggleFirstPerson();
+                }
+                else
+                {
+                    Owner.CyclePlayPanel(this);
+                }
+            }
+            else if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.L, Held))
+            {
+                Owner.OpenControlledLog();
+            }
+            else if (Owner.SheetPressed(Held))
+            {
+                Owner.OpenControlledSheet();
             }
             else if (!Owner.Session.InDungeon && Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.M, Held))
             {
@@ -443,7 +452,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 };
                 for (int N = 0; N < ArrayNumbers.Length; N++)
                 {
-                    if (Owner.KeyPressed(ArrayNumbers[N], Held))
+                    if (Owner.KeyPressed(ArrayNumbers[N], Held) || Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.NumPad1 + N, Held))
                     {
                         Owner.Session.SelectSlot(N + 1);
                         if (Owner.Session.Controlled != null)
@@ -480,13 +489,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Selection = null;
             }
-            InteractionContext Context = new InteractionContext
-            {
-                Area = Area,
-                Home = MapManager.Home,
-                Session = Owner.Session,
-                EnterDungeon = () => DungeonOrders.Enter(MapManager.Home, Owner.Session, ControlledCharacter, Area),
-            };
             int Floor = ActionPanelLifeCursor.FloorUnder(Area, ControlledCharacter.Position);
             MapInfo.PieceSelection Selection2 = Selection;
 
@@ -506,7 +508,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListPeople2 = Area2.People;
             }
 
-            List<InteractTarget> ListTargets = LifeOrder.Nearby(ControlledCharacter, ControlledCharacter.Position, Floor, ListFurniture2, ListPeople2, Context);
+            List<InteractTarget> ListTargets = LifeOrder.Nearby(ControlledCharacter, ControlledCharacter.Position, Floor, ListFurniture2, ListPeople2, Area, Owner.Session);
             if (ListTargets.Count == 1)
             {
                 AddToPanelListAndSelect(new ActionPanelInteract(Owner, MapManager, ListActionMenuChoice, ListTargets[0]));
@@ -530,6 +532,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RemoveFromPanelList(this);
+            Owner.ActiveControlledCharacter = Next;
             AddToPanelListAndSelect(new ActionPanelThirdPersonControlCharacter(Owner, Next, MapManager, ListActionMenuChoice));
         }
 
@@ -583,11 +586,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListWalls;
         }
 
-        static Vector3 Facing(PlayerCharacter Who)
-        {
-            return new Vector3(Who.RotationMatrix.M31, Who.RotationMatrix.M33, 0f);
-        }
-
         private void UpdateCamera(GameTime gameTime)
         {
             double CameraFollowSpeed = 12;
@@ -596,7 +594,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Character;
             if ((Owner.Session != null && Owner.Session.InDungeon == true))
             {
-                PartyMember SelectedPartyMember = MapManager.Home.Run().Party.Find(Owner.Session.PartyId);
+                PartyMember SelectedPartyMember = MapManager.Home.RunFor(Owner.Session).Party.Find(Owner.Session.PartyId);
 
                 PlayerCharacter Body2 = null;
 
@@ -645,20 +643,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Style == CameraStyle.Eyes)
             {
-                CameraOffset = Rig.Offset(0f, 2f);
-                TargetOffset = new Vector3(0f, 8f, 0f);
+                // First person: the camera stands at the eyes, without lag or a boom to pull in, and looks where the rig looks.
+                Vector3 EyePosition = TarterPosition + new Vector3(0f, GetEyeHeight(Character), 0f);
+                Camera.CameraPosition3D = EyePosition;
+                Camera.LookAtTarget = EyePosition + Rig.GetLookDirection() * PracticeMath.UnitsPerMeter * 2f;
+                WorldAnchor.Look(Camera);
+                Camera.CameraRotation = Camera.View;
+                return;
             }
             else if (Style == CameraStyle.TopDown)
             {
-                Camera.CameraPosition3D = TarterPosition + new Vector3(0f, 80f, 40f);
-                Camera.LookAtTarget = TarterPosition;
-                WorldAnchor.Look(Camera);
-                Camera.CameraRotation = Camera.View;
+                // The overseer's fight camera owns the view during a turn-based fight.
                 return;
             }
 
             Vector3 CameraPosition = TarterPosition + CameraOffset;
             Vector3 TarterPositionFinal = TarterPosition + TargetOffset;
+            if (Style == CameraStyle.Orbit && (Owner.Session == null || !Owner.Session.InDungeon) && Character.Animation.BodyModel != null)
+            {
+                // Frame the standing roster model at waist height, including when switching back from first person.
+                TarterPositionFinal.Y = TarterPosition.Y + 0.85f * PracticeMath.UnitsPerMeter;
+            }
 
             if (Camera.CameraPosition3D == Vector3.Zero)
             {
@@ -672,8 +677,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Camera.LookAtTarget = Vector3.Lerp(Camera.LookAtTarget, TarterPositionFinal, CameraTransition);
             }
 
+            if (Owner.Session == null || Owner.Session.InDungeon != true)
+            {
+                Camera.CameraPosition3D = GetUnblockedCameraPosition(Camera.LookAtTarget, Camera.CameraPosition3D);
+            }
+
             WorldAnchor.Look(Camera);
             Camera.CameraRotation = Camera.View;
+        }
+
+        // The height of the eyes above the feet, lower when crouched, scaled with the body.
+        private static float GetEyeHeight(PlayerCharacter Character)
+        {
+            float EyeMeters = EyeHeightMeters;
+            if (Character.Movement.CurrentPose == Pose.Crouch)
+            {
+                EyeMeters = CrouchedEyeHeightMeters;
+            }
+
+            if (Character.Animation.BodyScale > 0.01f)
+            {
+                EyeMeters *= Character.Animation.BodyScale;
+            }
+
+            return EyeMeters * PracticeMath.UnitsPerMeter;
+        }
+
+        // The camera comes in front of the ground between it and the character it looks at, so the walls and ceiling of a tunnel, or a
+        // hill behind the character, do not hide the character.
+        private Vector3 GetUnblockedCameraPosition(Vector3 LookTarget, Vector3 WantedPosition)
+        {
+            Vector3 Boom = WantedPosition - LookTarget;
+            float BoomLength = Boom.Length();
+            if (BoomLength <= GroundMargin)
+            {
+                return WantedPosition;
+            }
+
+            Vector3 Direction = Boom / BoomLength;
+            ChunkSurfaceHit GroundHit;
+            if (!ChunkSurfaceQuery.TryRay(MapManager.UpdatedMaps, new Ray(LookTarget, Direction), BoomLength + GroundMargin, out GroundHit))
+            {
+                return WantedPosition;
+            }
+
+            return LookTarget + Direction * Math.Max(GroundHit.Distance - GroundMargin, 0f);
         }
 
         internal void FrameCharacter()
@@ -685,6 +733,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void CameraControl()
         {
+            if (Owner.Session != null && Owner.Session.View == CameraStyle.Eyes)
+            {
+                LookThroughEyes();
+                return;
+            }
+
+            MouseCaptured = false;
             if (MouseHelper.InputRightButtonHold())
             {
                 float MouseX = MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X;
@@ -697,6 +752,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Rig.Zoom(ScrollValue / 120f);
             }
+        }
+
+        // In the arena the mouse always aims, held at the middle of the window; elsewhere the eyes turn only while the right button is held.
+        private void LookThroughEyes()
+        {
+            if (MapManager.Arena == null || !MouseHelper.WindowActive)
+            {
+                MouseCaptured = false;
+                if (MouseHelper.InputRightButtonHold())
+                {
+                    Rig.Look(MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X, MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y);
+                }
+
+                return;
+            }
+
+            int CenterX = GameScreen.GraphicsDevice.PresentationParameters.BackBufferWidth / 2;
+            int CenterY = GameScreen.GraphicsDevice.PresentationParameters.BackBufferHeight / 2;
+            Microsoft.Xna.Framework.Input.MouseState Pointer = Microsoft.Xna.Framework.Input.Mouse.GetState();
+
+            // The first captured frame only brings the pointer to the middle, so where it was does not turn the eyes.
+            if (MouseCaptured)
+            {
+                Rig.Look(Pointer.X - CenterX, Pointer.Y - CenterY);
+            }
+
+            Microsoft.Xna.Framework.Input.Mouse.SetPosition(CenterX, CenterY);
+            MouseCaptured = true;
         }
 
         protected override void OnCancelPanel()
@@ -753,7 +836,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MapManager.BeginOverlay(g);
                 PlayerCharacter Character;
 
-                PartyMember SelectedPartyMember2 = MapManager.Home.Run().Party.Find(Owner.Session.PartyId);
+                PartyMember SelectedPartyMember2 = MapManager.Home.RunFor(Owner.Session).Party.Find(Owner.Session.PartyId);
 
                 if (SelectedPartyMember2 != null)
                 {
@@ -763,39 +846,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Character = null;
                 }
-                TextHelper.DrawText(g, "1-0 spells | C/Y list | F aimed attack | X/Enter interact | V view | Hold Tab / D-pad Up needs", new Vector2(40, 20), Color.LightGray);
+                TextHelper.DrawText(g, "F aimed attack | X/Enter interact | V view | L log | Hold Tab / D-pad Up needs", new Vector2(40, 20), Color.LightGray);
                 string MovementHelp = "WASD move | Shift run | Shift+Alt sprint | Hold RMB look/strafe | Space jump/parkour/release | Ctrl crouch | Wheel zoom";
                 TextHelper.DrawText(g, MovementHelp, new Vector2(40, 48), Color.LightGray);
                 PlayerCharacter Character2 = Character;
 
-                string CastingStatus2 = null;
+                string RecoveryStatus2 = null;
 
                 if (Character2 != null)
                 {
                     DungeonCharacterMind DungeonMind2 = Character2.DungeonMind;
-                    string CastingStatus3 = null;
+                    string RecoveryStatus3 = null;
                     if (DungeonMind2 != null)
                     {
-                        CastingStatus3 = DungeonMind2.CastingStatus;
+                        RecoveryStatus3 = DungeonMind2.RecoveryStatus;
                     }
                 
-                    CastingStatus2 = CastingStatus3;
+                    RecoveryStatus2 = RecoveryStatus3;
                 }
 
-                string CastingStatus4 = CastingStatus2;
+                string RecoveryStatus4 = RecoveryStatus2;
 
-                string CastingStatusOrDefault;
+                string RecoveryStatusOrDefault;
 
-                if (CastingStatus4 != null)
+                if (RecoveryStatus4 != null)
                 {
-                    CastingStatusOrDefault = CastingStatus4;
+                    RecoveryStatusOrDefault = RecoveryStatus4;
                 }
                 else
                 {
-                    CastingStatusOrDefault = "";
+                    RecoveryStatusOrDefault = "";
                 }
 
-                TextHelper.DrawText(g, CastingStatusOrDefault, new Vector2(40, 72), Color.Gold);
+                TextHelper.DrawText(g, RecoveryStatusOrDefault, new Vector2(40, 72), Color.Gold);
                 TextHelper.DrawText(g, DungeonView.HealthText(Character), new Vector2(40, 96), Color.White);
                 TextHelper.DrawText(g, Owner.Session.PracticeNote, new Vector2(40, 120), Color.Gold);
                 PlayerCharacter Character3 = Character;
@@ -828,7 +911,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 TextHelper.DrawText(g, CombatResultOrDefault, new Vector2(40, 144), Color.White);
-                DungeonCombatPresentation.DrawHotbar(g, Character);
                 if (GameScreen.sprPixel != null)
                 {
                     int X = g.GraphicsDevice.Viewport.Width / 2;
@@ -837,7 +919,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     g.Draw(GameScreen.sprPixel, new Rectangle(X, Y - 5, 1, 11), Color.White);
                 }
             }
-            else if (Owner.Session != null)
+            else if (MapManager.Arena != null && ListActionMenuChoice.Last() == this)
+            {
+                MapManager.BeginOverlay(g);
+                ArenaHud.Draw(g, MapManager.Arena, ControlledCharacter);
+            }
+            // A panel opened over this one, such as an encounter turn, writes its own lines at the same place.
+            else if (Owner.Session != null && ListActionMenuChoice.Last() == this)
             {
                 MapManager.BeginOverlay(g);
                 string MovementHelp = "Enter interacts | Hold RMB + A/D strafe, S backpedal | Shift run | Shift+Alt forward sprint";

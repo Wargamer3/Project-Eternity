@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Asks the spell user to confirm the pair of creatures a spell is cast on. Yes goes on to pay and cast. No goes back to the choice of the first creature.</summary>
     public sealed class ActionPanelCreaturePairConfirm : ActionPanelSpellChoice
     {
         private readonly SorcererStreetCreaturePairTarget CreaturePairTarget;

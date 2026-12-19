@@ -5,9 +5,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// Spoken card names and board lines. Card names sit beside the card file. Board lines live under Content/SFX/Sorcerer Street/Narrator.
-    /// </summary>
     public sealed class Narrator
     {
         public const string YourTurnPath = "Content/SFX/Sorcerer Street/Narrator/It's your turn.wav";
@@ -77,22 +74,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Stop()
         {
-            if (CurrentSound != null)
-            {
-                CurrentSound.Stop();
-                CurrentSound = null;
-            }
+            ReleaseCurrentSound();
             ListPath.Clear();
             NextIndex = 0;
         }
 
-        public void Play(List<string> ListCue)
+        private void ReleaseCurrentSound()
         {
             if (CurrentSound != null)
             {
                 CurrentSound.Stop();
+                FMOD.SoundSystem.ReleaseSound(CurrentSound);
                 CurrentSound = null;
             }
+        }
+
+        public void Play(List<string> ListCue)
+        {
+            ReleaseCurrentSound();
             ListPath.Clear();
             List<string> ListExisting = KeepExisting(ListCue);
             for (int C = 0; C < ListExisting.Count; C++)
@@ -373,9 +372,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 NextIndex = ListPath.Count;
                 return;
             }
+            ReleaseCurrentSound();
             if (NextIndex >= ListPath.Count)
             {
-                CurrentSound = null;
                 return;
             }
             string Path = ListPath[NextIndex];

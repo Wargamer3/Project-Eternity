@@ -1,3 +1,5 @@
+using ProjectEternity.Core.Graphics.Importing;
+using ProjectEternity.Core.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -6,8 +8,11 @@ using Xna = Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(Advance))]
     public sealed class BedMotion
     {
+        const string SleepingClip = "Laying Sleeping";
+        const string SittingClip = "Sitting Idle";
         public bool Active { get; private set; }
         public bool Waking { get; private set; }
         public bool Interrupted { get; private set; }
@@ -93,6 +98,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Point;
         }
 
+        // Starts reading the sitting and sleeping clips in the background.
+        internal void PrepareClips(GltfModel Body)
+        {
+            Body.PrepareAnimation(SittingClip);
+            Body.PrepareAnimation(SleepingClip);
+        }
+
         public bool Owns(AutomatedAction Step)
         {
             return Step == SourceAction;
@@ -133,7 +145,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Progress = 0f;
             IdleTime = 0f;
             Owner.Movement.MovementSpeed = Xna.Vector3.Zero;
-            Owner.Animation.PlayMotion("Idle", true);
         }
 
         public void Wake(bool Interrupt)
@@ -189,7 +200,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Waking = false;
             Furniture = null;
             Owner.Movement.CurrentPose = Pose.Stand;
-            Owner.Animation.PlayMotion("Idle", true);
         }
 
         Matrix4x4 BedWorld(PlayerCharacter Owner)
@@ -281,7 +291,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Lie = SeatMotion.Smooth((Progress - .52f) / .45f);
             float Across = SeatMotion.Smooth((Progress - .50f) / .34f);
             IdleTime += Seconds;
-            Armature.SetAnimationFrame(SleepTrack, IdleTime, true);
+            Armature.SampleMotionFrame(SleepTrack, IdleTime, true);
             for (int S = 0; S < ListSupportBones.Count; S++)
             {
                 NodeInstance Node = ListNodes[ListSupportBones[S]];
@@ -289,9 +299,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rest.Translation = Node.LocalMatrix.Translation;
                 Armature.SetLocalMatrix(Node.Name, Rest);
             }
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PoseNode in ListNodes)
             {
-                Armature.SetLocalMatrix(Node.Name, Node.LocalMatrix);
+                Armature.SetLocalMatrix(PoseNode.Name, PoseNode.LocalMatrix);
             }
             int Hips = SeatMotion.Find(ListNodes, "Hips");
             Vector3 ClipHip = ListNodes[Hips].ModelMatrix.Translation;
@@ -478,9 +488,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSeatedFeet.Clear();
             ListFootRotations.Clear();
             ListSeatedFootRotations.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance StandingPoseNode in ListNodes)
             {
-                ListStanding.Add(Node.LocalMatrix);
+                ListStanding.Add(StandingPoseNode.LocalMatrix);
             }
             StandingHip = Vector3.Transform(ListNodes[SeatMotion.Find(ListNodes, "Hips")].ModelMatrix.Translation, World);
             Matrix4x4 BedInverse;
@@ -503,11 +513,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListSeatedFeet.Add(LocalFoot);
             }
             List<string> ListClips = new List<string>(Owner.Animation.BodyModel.AnimationNames);
-            SleepTrack = ListClips.IndexOf("Laying Sleeping");
-            Armature.SetAnimationFrame(ListClips.IndexOf("Sitting Idle"), 0f, false);
-            foreach (NodeInstance Node in ListNodes)
+            SleepTrack = ListClips.IndexOf(SleepingClip);
+            Armature.SampleMotionFrame(ListClips.IndexOf(SittingClip), 0f, false);
+            foreach (NodeInstance SittingPoseNode in ListNodes)
             {
-                ListSitting.Add(Node.LocalMatrix);
+                ListSitting.Add(SittingPoseNode.LocalMatrix);
             }
             SeatHip = new Vector3(SideSign * Furniture.Width * .43f, SurfaceHeight(Furniture) + 1.4f, Furniture.Length * .08f);
             Vector3 StandingFootCenter = (ListStandingFeet[0] + ListStandingFeet[1]) * .5f;
@@ -521,13 +531,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SleepHip.X = SideSign * Furniture.Width * .22f;
             }
-            Armature.SetAnimationFrame(SleepTrack, 0f, false);
+            Armature.SampleMotionFrame(SleepTrack, 0f, false);
             SupportSleepingBody(Owner, Armature, ListNodes);
             ListSupportBones.Clear();
             ListSupportRotations.Clear();
-            foreach (string Name in new List<string> { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head" })
+            foreach (string SupportBoneName in new List<string> { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head" })
             {
-                int Index = SeatMotion.Find(ListNodes, Name);
+                int Index = SeatMotion.Find(ListNodes, SupportBoneName);
                 ListSupportBones.Add(Index);
                 ListSupportRotations.Add(ListNodes[Index].LocalMatrix);
             }

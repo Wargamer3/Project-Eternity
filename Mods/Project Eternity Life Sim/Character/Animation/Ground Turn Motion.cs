@@ -1,3 +1,5 @@
+using ProjectEternity.Core.Graphics.Importing;
+using ProjectEternity.Core.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -8,6 +10,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class GroundTurnMotion
     {
+        const string TurnLeftClip = "Locomotion Turn Left";
+        const string TurnRightClip = "Locomotion Turn Right";
+        const string PivotLeftClip = "Locomotion Pivot Left";
+        const string PivotRightClip = "Locomotion Pivot Right";
+        const string AroundLeftClip = "Locomotion Turn Around Left";
+        const string AroundRightClip = "Locomotion Turn Around Right";
         public bool Active { get; private set; }
         public int SwingingFoot { get; private set; } = -1;
         public float PivotBlend { get; private set; }
@@ -269,15 +277,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PoseAround(Armature, ListNodes);
                 Matrix4x4 Inverse;
                 Matrix4x4.Invert(World, out Inverse);
-                foreach (Foot Foot in ListFeet)
+                foreach (Foot TurningFoot in ListFeet)
                 {
-                    Quaternion Rotation = RotationOf(Matrix4x4.CreateFromQuaternion(Foot.Rotation) * Inverse);
+                    Quaternion Rotation = RotationOf(Matrix4x4.CreateFromQuaternion(TurningFoot.Rotation) * Inverse);
                     Vector3 Guide = new Vector3(-.12f, -.2f, 1f);
-                    if (Foot.Side == "Left")
+                    if (TurningFoot.Side == "Left")
                     {
                         Guide.X = .12f;
                     }
-                    SeatMotion.PlaceLimb(Armature, ListNodes, Foot.Side + "UpLeg", Foot.Side + "Leg", Foot.Side + "Foot", Vector3.Transform(Foot.Point, Inverse), Rotation, Guide);
+                    SeatMotion.PlaceLimb(Armature, ListNodes, TurningFoot.Side + "UpLeg", TurningFoot.Side + "Leg", TurningFoot.Side + "Foot", Vector3.Transform(TurningFoot.Point, Inverse), Rotation, Guide);
                 }
                 SaveLast(ListNodes);
                 return true;
@@ -333,22 +341,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void CaptureFeet(IReadOnlyList<NodeInstance> ListNodes, Matrix4x4 World)
         {
-            foreach (Foot Foot in ListFeet)
+            foreach (Foot FootToCapture in ListFeet)
             {
-                Matrix4x4 Pose = ListNodes[SeatMotion.Find(ListNodes, Foot.Side + "Foot")].ModelMatrix * World;
-                Foot.Point = Pose.Translation;
-                Foot.Rotation = RotationOf(Pose);
+                Matrix4x4 Pose = ListNodes[SeatMotion.Find(ListNodes, FootToCapture.Side + "Foot")].ModelMatrix * World;
+                FootToCapture.Point = Pose.Translation;
+                FootToCapture.Rotation = RotationOf(Pose);
             }
         }
 
         void BlendClip(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, int Track, float Seconds, float Weight, bool KeepLegs)
         {
             ListBase.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance BasePoseNode in ListNodes)
             {
-                ListBase.Add(Node.LocalMatrix);
+                ListBase.Add(BasePoseNode.LocalMatrix);
             }
-            Armature.SetAnimationFrame(Track, Seconds, false);
+            Armature.SampleMotionFrame(Track, Seconds, false);
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 string Name = ListNodes[N].Name;
@@ -364,10 +372,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void SaveLast(IReadOnlyList<NodeInstance> ListNodes)
         {
             ListLast.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PreviousPoseNode in ListNodes)
             {
-                ListLast.Add(Node.LocalMatrix);
+                ListLast.Add(PreviousPoseNode.LocalMatrix);
             }
+        }
+
+        // Starts reading the turn, pivot and turn-around clips in the background.
+        internal void PrepareClips(GltfModel Body)
+        {
+            Body.PrepareAnimation(TurnLeftClip);
+            Body.PrepareAnimation(TurnRightClip);
+            Body.PrepareAnimation(PivotLeftClip);
+            Body.PrepareAnimation(PivotRightClip);
+            Body.PrepareAnimation(AroundLeftClip);
+            Body.PrepareAnimation(AroundRightClip);
         }
 
         void Prepare(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes)
@@ -375,17 +394,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Reset();
             Rig = Armature;
             List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
-            TurnLeft = ListNames.IndexOf("Locomotion Turn Left");
-            TurnRight = ListNames.IndexOf("Locomotion Turn Right");
-            PivotLeft = ListNames.IndexOf("Locomotion Pivot Left");
-            PivotRight = ListNames.IndexOf("Locomotion Pivot Right");
-            AroundLeft = ListNames.IndexOf("Locomotion Turn Around Left");
-            AroundRight = ListNames.IndexOf("Locomotion Turn Around Right");
+            TurnLeft = ListNames.IndexOf(TurnLeftClip);
+            TurnRight = ListNames.IndexOf(TurnRightClip);
+            PivotLeft = ListNames.IndexOf(PivotLeftClip);
+            PivotRight = ListNames.IndexOf(PivotRightClip);
+            AroundLeft = ListNames.IndexOf(AroundLeftClip);
+            AroundRight = ListNames.IndexOf(AroundRightClip);
             SaveLast(ListNodes);
-            Armature.SetAnimationFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Idle")), 0f, false);
-            foreach (Foot Foot in ListFeet)
+            Armature.SampleMotionFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Idle")), 0f, false);
+            foreach (Foot FootToReset in ListFeet)
             {
-                Foot.Neutral = ListNodes[SeatMotion.Find(ListNodes, Foot.Side + "Foot")].ModelMatrix;
+                FootToReset.Neutral = ListNodes[SeatMotion.Find(ListNodes, FootToReset.Side + "Foot")].ModelMatrix;
             }
             for (int N = 0; N < ListNodes.Count; N++)
             {

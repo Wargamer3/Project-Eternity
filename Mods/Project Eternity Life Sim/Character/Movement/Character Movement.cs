@@ -60,13 +60,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly GroundLocomotion Locomotion;
         public readonly GroundTurnMotion Turning;
         public readonly WallBraceMotion WallBrace;
+        public readonly WallRunMotion WallRun;
         public readonly JumpMotion Jumping;
+        public readonly DashMotion Dash;
+        public readonly FlightMotion Flight;
         public readonly WeaponLocomotion OneHandedMovement;
         public readonly ArmedTraversal TraversalEquipment;
         public readonly WeaponLocomotion ShieldMovement;
         public readonly WeaponLocomotion TwoHandedMovement;
         public ItemHandover Handover;
         public float WallRunPace = 1f;
+        // Jumps the character can still make in the air before landing again.
+        public int AirJumps;
+        // The pace given by what the body stands on, such as an arena speed strip. The match sets it again every update.
+        public float ZoneSpeedMultiplier = 1f;
         public TraversalCapabilities Body;
         public ParkourMotion Parkour;
         public Pose CurrentPose;
@@ -92,7 +99,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal bool PhysicsDriven => !IgnoreTownSolids && Physics != null && Physics.Drives(Character);
+        public bool PhysicsDriven => !IgnoreTownSolids && Physics != null && Physics.Drives(Character);
 
         internal float GroundMovementMultiplier
         {
@@ -100,11 +107,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (DungeonPose)
                 {
-                    return MovePace;
+                    return MovePace * Locomotion.StairPace;
                 }
                 else
                 {
-                    return MovePace * SpeedStripBoost() * RoadTravel.MovementMultiplier(Character);
+                    return MovePace * ZoneSpeedMultiplier * RoadTravel.MovementMultiplier(Character) * Locomotion.StairPace;
                 }
             }
         }
@@ -128,7 +135,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Locomotion = new GroundLocomotion();
             Turning = new GroundTurnMotion();
             WallBrace = new WallBraceMotion();
+            WallRun = new WallRunMotion();
             Jumping = new JumpMotion();
+            Dash = new DashMotion();
+            Flight = new FlightMotion();
             OneHandedMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "One Handed ", CarryArms.Right);
             TraversalEquipment = new ArmedTraversal();
             ShieldMovement = new WeaponLocomotion(Weapon.HandTypes.OneHand, "Shield ", CarryArms.Left);
@@ -140,6 +150,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.CanSwim = true;
         }
 
+        public bool IsGroundedForCombat()
+        {
+            if (CurrentPose == Pose.MidAir || CurrentPose == Pose.Climb || Jumping.Airborne || Swimming.Active)
+            {
+                return false;
+            }
+
+            if (PhysicsDriven)
+            {
+                return Physics.HasGroundSupport(Character);
+            }
+            return true;
+        }
+
         internal static bool HasMovementStep(List<AutomatedAction> Steps)
         {
             if (Steps == null || Steps.Count == 0)
@@ -147,7 +171,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Steps[0] is FollowPath || Steps[0] is DriveLegAction;
+            return Steps[0] is FollowPath || Steps[0] is DriveLegAction || Steps[0] is EncounterJumpStep || Steps[0] is EncounterWallRunStep
+                || Steps[0] is EncounterSurfaceStride || Steps[0] is EncounterFlyStep;
         }
 
         internal void SuspendDungeonTownBody()
@@ -279,14 +304,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     break;
             }
 
-            float Pace;
+            int BaseSpeedFeet = Math.Max(1, Character.Combat.SpeedFeet);
+            float EncumbrancePace = Character.Inventory.AdjustSpeedForEncumbrance(BaseSpeedFeet) / Convert.ToSingle(BaseSpeedFeet);
+            float Pace = Character.Inventory.AdjustSpeedForEncumbrance(BaseSpeedFeet + Character.ActiveSpells.GetStatusSpeedBonusFeet()) / Convert.ToSingle(BaseSpeedFeet);
             if (OnBike && !DungeonPose)
             {
                 Pace = RideBike.UnitsPerSecond / Math.Max(BaseMoveSpeed, 1f);
-            }
-            else
-            {
-                Pace = 1f;
             }
             Vector3 Movement = new Vector3(TargetDirection.X, TargetDirection.Y, 0f) * BaseMoveSpeed * (float)Strength * GroundMovementMultiplier * Pace;
             if (!DungeonPose)
@@ -308,7 +331,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Swimming.Active)
             {
-                Movement = new Vector3(TargetDirection.X, TargetDirection.Y, 0f) * BaseMoveSpeed * .65f * SwimPace * Convert.ToSingle(Math.Min(1d, Strength));
+                Movement = new Vector3(TargetDirection.X, TargetDirection.Y, 0f) * BaseMoveSpeed * .65f * SwimPace * EncumbrancePace * Convert.ToSingle(Math.Min(1d, Strength));
                 if (!Body.CanSwim)
                 {
                     Movement = Vector3.Zero;
@@ -328,7 +351,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Turning.CancelTurnaround();
             }
 
-            if (Aim.HasValue)
+            if (Aim.HasValue && !WallRun.TurningFromWall)
             {
                 if (CurrentPose == Pose.Stand && !Sneak.Active && (!OnBike || DungeonPose) && !Swimming.Active)
                 {
@@ -369,7 +392,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Physics.Steer(Character, Direction, Speed);
                 float Sliding = Physics.HorizontalSpeed(Character);
-                Character.Animation.PlayPace(Sliding > .5f, Sliding / MathF.Max(1f, BaseMoveSpeed * GroundMovementMultiplier));
                 ProjectEternity.GameScreens.LifeSimScreen.Noise.Stamp(Character, Sliding);
                 return;
             }
@@ -402,7 +424,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                Gust = Climate.Now.Wind * 0.12f;
+                Gust = WindPush.GetSlideVelocity(Climate.Now.Wind);
             }
             ExternalSpeed = Vector3.Lerp(ExternalSpeed, new Vector3(Gust.X, Gust.Y, 0f), SmoothedFriction);
 
@@ -414,7 +436,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Displacement *= MaximumDistance / Distance;
             }
 
+            MapInfo PreviousChunk = Character.SharedMapContex.CurrentMapInfo;
             StepBody(Displacement);
+            MapInfo CurrentChunk = Character.SharedMapContex.CurrentMapInfo;
+            if (CurrentChunk != PreviousChunk)
+            {
+                Before = ChunkOrigin.Rebase(Before, PreviousChunk, CurrentChunk);
+            }
+
             Vector3 Advanced = Character.Position - Before;
             Advanced.Z = 0f;
             float FlatSpeed = 0f;
@@ -423,33 +452,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FlatSpeed = Advanced.Length() / Convert.ToSingle(DeltaTime);
             }
 
-            Character.Animation.PlayPace(FlatSpeed > .5f, FlatSpeed / MathF.Max(1f, BaseMoveSpeed * GroundMovementMultiplier));
             ProjectEternity.GameScreens.LifeSimScreen.Noise.Stamp(Character, FlatSpeed);
         }
 
-        float SpeedStripBoost()
+        // Back to the movement of a character without passive bonuses, before its traits apply theirs.
+        public void ResetPassiveMovement()
         {
-            if (Character.AI.Belief == null)
-            {
-                return 1f;
-            }
-
-            foreach (BelievedObject Object in Character.AI.Belief.ListObject)
-            {
-                if (Object.Tag != "Speed Strip")
-                {
-                    continue;
-                }
-
-                float DX = Character.Position.X - Object.LocalPosition.X;
-                float DY = Character.Position.Y - Object.LocalPosition.Y;
-                if (DX * DX + DY * DY <= 16f * 16f)
-                {
-                    return 1.5f;
-                }
-            }
-
-            return 1f;
+            SwimPace = 1f;
+            WallRunPace = 1f;
+            AirJumps = 0;
         }
 
         public bool Jump()
@@ -499,7 +510,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Next = new Vector3(Next.X, Next.Y, StairHeight(Next));
-            Character.Position = Next;
+            MapInfo Chunk = Character.SharedMapContex.CurrentMapInfo;
+            if (!DungeonPose && !IgnoreTownSolids && Chunk != null && Chunk.Kind == GroundKind.Heightmap && ChunkCross.Outside(Chunk, Next.X, Next.Y))
+            {
+                Vector3 Origin = ChunkOrigin.Shift(Chunk);
+                ChunkCross.Settle(Character, Origin.X + Next.X, Origin.Z + Next.Y, Next.Z);
+            }
+            else
+            {
+                Character.Position = Next;
+            }
             Character.WorldMatrix = Character.RotationMatrix * Matrix.CreateTranslation(Character.Position);
         }
 
@@ -530,8 +550,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PiecesNear(Here, Math.Min(From.X, To.X), Math.Min(From.Y, To.Y), Math.Max(From.X, To.X), Math.Max(From.Y, To.Y));
             foreach (PieceGroup ActiveGroup in Character.Orders.ListNearPieces)
             {
-                Vector3 GroupFrom = From + ActiveGroup.Shift;
-                Vector3 GroupTo = To + ActiveGroup.Shift;
+                Vector3 GroupFrom = From - ActiveGroup.Shift;
+                Vector3 GroupTo = To - ActiveGroup.Shift;
                 if (CharacterOrders.PieceHits(ActiveGroup, GroupFrom, GroupTo))
                 {
                     return true;
@@ -564,7 +584,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (BuildingItem ActiveBuilding in ActiveGroup.Buildings)
                 {
-                    if (ActiveBuilding == null || ActiveBuilding.Kind != BuildingKind.Stairs || !ActiveBuilding.FootprintContains(MapX + ActiveGroup.Shift.X, MapY + ActiveGroup.Shift.Y))
+                    if (ActiveBuilding == null || ActiveBuilding.Kind != BuildingKind.Stairs || !ActiveBuilding.FootprintContains(MapX - ActiveGroup.Shift.X, MapY - ActiveGroup.Shift.Y))
                     {
                         continue;
                     }
@@ -624,31 +644,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 StairShift;
             BuildingItem Box = StairsUnder(Here, MapX, MapY, Character.Position.Z, out StairShift);
-            if (Box != null)
+            if (Box != null && (!Physical || !Box.HasModelCollision()))
             {
-                Height = Box.Tread(new Vector3(MapX, MapY, Character.Position.Z) + StairShift);
-                float Span = Box.Length;
-                if (Box.Width >= Box.Length)
-                {
-                    Span = Box.Width;
-                }
-
-                float Grade = 0f;
-                if (Span > .01f)
-                {
-                    Grade = Box.Height / Span;
-                }
-
+                Height = Box.Tread(new Vector3(MapX, MapY, Character.Position.Z) - StairShift);
+                // A stair model's treads are flat; only a stair without a model is a ramp up its long side.
                 SlopeX = 0f;
-                SlopeY = Grade;
-                if (Box.Width >= Box.Length)
+                SlopeY = 0f;
+                if (!Box.HasModelCollision())
                 {
-                    SlopeX = Grade;
-                    SlopeY = 0f;
+                    float Span = Box.Length;
+                    if (Box.Width >= Box.Length)
+                    {
+                        Span = Box.Width;
+                    }
+
+                    float Grade = 0f;
+                    if (Span > .01f)
+                    {
+                        Grade = Box.Height / Span;
+                    }
+
+                    SlopeY = Grade;
+                    if (Box.Width >= Box.Length)
+                    {
+                        SlopeX = Grade;
+                        SlopeY = 0f;
+                    }
                 }
             }
 
             return new GroundContact(Height, SlopeX, SlopeY);
+        }
+
+        internal bool ReachedStairWaypoint(Vector3 Point)
+        {
+            MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
+            if (IgnoreTownSolids || Here == null)
+            {
+                return false;
+            }
+            Vector3 Feet = Character.Position;
+            BuildingItem Stair = StairsUnder(Here, Feet.X, Feet.Y, Feet.Z, out Vector3 Shift);
+            if (Stair == null || !Stair.FootprintContains(Point.X - Shift.X, Point.Y - Shift.Y))
+            {
+                return false;
+            }
+            // The rasterized route can lie above the tread that supports the walker's feet.
+            return Math.Abs(Feet.Z - Stair.Tread(Feet - Shift)) <= 1f
+                && Math.Abs(Point.Z - Stair.Tread(Point - Shift)) <= PhysicsManager.CharacterStepHeight;
         }
 
         float StairHeight(Vector3 Point)
@@ -672,8 +715,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                return Box.Tread(Point + StairShift);
+                return Box.Tread(Point - StairShift);
             }
+        }
+
+        // Moves the character to the point, through walls no thicker than ThicknessFeet. False, without moving, when a wall is
+        // thicker or the point is inside a solid.
+        public bool TeleportThroughSolids(Vector3 Destination, float ThicknessFeet)
+        {
+            if (!PhysicsDriven)
+            {
+                SetPosition(Destination);
+                return true;
+            }
+
+            Vector3 Point;
+            if (!Physics.GetTraversalPointThroughSolids(Character, Destination, ThicknessFeet, 1f, out Point))
+            {
+                return false;
+            }
+
+            SetPosition(Point);
+            return true;
         }
 
         public void SetPosition(Vector3 Position)

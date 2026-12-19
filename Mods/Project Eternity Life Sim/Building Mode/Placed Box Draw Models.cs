@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,9 +9,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static partial class PlacedBoxDraw
     {
+        // How much of a new building model's textures goes to the GPU per frame: 8 MB, 512 rows of a 4096 wide texture, a few milliseconds.
+        const int ImageUploadBytesPerFrame = 8 * 1024 * 1024;
+
         public static void Update(GraphicsDevice GraphicsDevice, GameTime GameTime)
         {
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(GraphicsDevice);
+            Resources.TavernEffects.Seconds += GameTime.ElapsedGameTime.TotalSeconds;
             foreach (GltfModel Model in Resources.DicPlacedModel.Values)
             {
                 Model.Update(GameTime);
@@ -57,6 +61,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Resources.DicPlacedFbxModel.Add(ModelPath, Model);
             }
 
+            Model.Light = LifeSimModelLighting.FbxWorld;
+            bool Wet = Soak > 0.04f;
+            if (Wet)
+            {
+                Vector3 Dim = Vector3.Lerp(Vector3.One, new Vector3(0.42f, 0.48f, 0.52f), Soak);
+                ModelLight WetLight = Model.Light;
+                WetLight.Ambient *= Dim;
+                WetLight.Color *= Dim;
+                WetLight.FillColor *= Dim;
+                Model.Light = WetLight;
+            }
+
+            Model.Light = LifeSimModelLighting.UnderRock(Model.Light, PieceHiddenSky);
+
+            Matrix Pose = PropPose(ModelPath, ModelMeters, ModelShift, Box, Shift);
+            Model.Draw(View, Projection, Pose);
+            if (LodCounts != null)
+            {
+                LodCounts.AddModel(0, Pose.Translation);
+            }
+
+            return true;
+        }
+
+        static Matrix PropPose(string ModelPath, float ModelMeters, Vector3 ModelShift, BoxVolume Box, Vector3 Shift)
+        {
             Vector3 Fit = new Vector3(Box.Height / ModelMeters);
             if (ModelPath.IndexOf("Path_Straight", System.StringComparison.OrdinalIgnoreCase) >= 0)
             {
@@ -89,168 +119,341 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Feet = new Vector3(Box.Position.X, Box.Position.Z, Box.Position.Y) + Shift;
-            Matrix World = Matrix.CreateTranslation(ModelShift) * Matrix.CreateRotationX(-MathHelper.PiOver2) * Matrix.CreateScale(Fit) * Matrix.CreateRotationY(-Box.Angle) * Matrix.CreateTranslation(
-                Feet);
-            Model.Light = LifeSimModelLighting.FbxWorld;
-            bool Wet = Soak > 0.04f;
-            if (Wet)
+            if (Box.HasTilt())
             {
-                Vector3 Dim = Vector3.Lerp(Vector3.One, new Vector3(0.42f, 0.48f, 0.52f), Soak);
-                ModelLight WetLight = Model.Light;
-                WetLight.Ambient *= Dim;
-                WetLight.Color *= Dim;
-                WetLight.FillColor *= Dim;
-                Model.Light = WetLight;
+                Matrix LocalPose = Matrix.CreateTranslation(ModelShift) * Matrix.CreateRotationX(-MathHelper.PiOver2) * Matrix.CreateScale(Fit);
+                return LocalPose * Box.GetModelTilt() * Matrix.CreateRotationY(-Box.Angle) * Matrix.CreateTranslation(Feet);
             }
 
-            Model.Draw(View, Projection, World);
-
-            return true;
+            return Matrix.CreateTranslation(ModelShift) * Matrix.CreateRotationX(-MathHelper.PiOver2) * Matrix.CreateScale(Fit) * Matrix.CreateRotationY(-Box.Angle) * Matrix.CreateTranslation(Feet);
         }
 
-        static bool Mesh(string ModelPath, float ModelMeters, Vector3 ModelShift, BoxVolume Box, Matrix View, Matrix Projection, Vector3 Shift)
+        static int HangingLod(FurnitureItem Piece, Vector3 Shift, Matrix View, Matrix Projection, int ViewportHeight)
+        {
+            if (Piece == null || Piece.Kind != BoxKind.Passable || Piece.ModelMeters <= 0f)
+            {
+                return GltfModel.AutomaticLod;
+            }
+
+            CatalogItem Card = BuildCatalog.Find(Piece.Interaction);
+            if (Card == null || Card.Hanging == null || Card.Hanging.Kind == HangingKinds.Sign)
+            {
+                return GltfModel.AutomaticLod;
+            }
+
+            // Sample the size of one link, or the lantern hanger omitted by its lower meshes.
+            float FeatureMeters = System.MathF.Min(Piece.ModelMeters, .173316f);
+            float VisiblePixels = 12f;
+            if (Card.Hanging.Kind == HangingKinds.Lantern)
+            {
+                FeatureMeters = .18f;
+                VisiblePixels = 2f;
+            }
+            float Pixels = FeatureMeters * (Piece.Height / Piece.ModelMeters) * System.MathF.Abs(Projection.M22) * (.5f * ViewportHeight);
+            if (System.MathF.Abs(Projection.M34) > .5f)
+            {
+                Vector3 Middle = new Vector3(Piece.Position.X, Piece.Position.Z + Piece.Height * .5f, Piece.Position.Y) + Shift;
+                Pixels /= System.MathF.Max(.01f, -Vector3.Transform(Middle, View).Z);
+            }
+            if (Pixels >= VisiblePixels)
+            {
+                return 0;
+            }
+            return GltfModel.AutomaticLod;
+        }
+
+        static int CounterEndLod(FurnitureItem End, IList<FurnitureItem> Furniture, Vector3 Shift, in PieceSight Sight)
+        {
+            int JoinSide = BuildCatalog.CounterEndJoinSide(End.Model);
+            if (JoinSide == 0 || (Sight.HideAbove && End.Floor > Sight.ShownFloor))
+            {
+                return GltfModel.AutomaticLod;
+            }
+
+            FurnitureItem Middle = BuildPlan.CounterNeighbor(End, Furniture, JoinSide);
+            if (Middle == null || Middle.ModelMeters <= 0f || string.IsNullOrEmpty(Middle.Model))
+            {
+                return GltfModel.AutomaticLod;
+            }
+
+            GltfModel Reference = GetPlacedModel(LifeSimRenderResources.Get(Device), Middle.Model, false);
+            if (Reference == null)
+            {
+                return GltfModel.AutomaticLod;
+            }
+
+            Matrix World = ModelPose(Middle.Model, Middle.ModelMeters, Middle.ModelShift, Middle.VisibleBody(), Shift, false);
+            return Reference.AuthoredLodForView(Sight.View, Sight.Projection, World);
+        }
+
+        static bool Mesh(string ModelPath, float ModelMeters, Vector3 ModelShift, BoxVolume Box, Matrix View, Matrix Projection, Vector3 Shift, bool Overhead = false, float FurnitureOpening = -1f,
+            int AuthoredLod = GltfModel.AutomaticLod)
         {
             if (string.IsNullOrEmpty(ModelPath) || ModelMeters <= 0f || Device == null || ModelPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
-            if (Resources.UnreadablePlacedModels.Contains(ModelPath))
+            SurfaceItem Surface = WallCatalog.FittedModel(ModelPath);
+            return Mesh(ModelPath, ModelPose(ModelPath, ModelMeters, ModelShift, Box, Shift, Overhead), View, Projection, Surface != null && Surface.HasGlazing, FurnitureOpening, AuthoredLod);
+        }
+
+        internal static Matrix ModelPose(string ModelPath, float ModelMeters, Vector3 ModelShift, BoxVolume Box, Vector3 Shift, bool Overhead)
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(ModelPath);
+            Vector3 Scale = new Vector3(Box.Height / ModelMeters);
+            if (Surface != null)
             {
-                return false;
+                Scale = Surface.ModelScale(Box, Overhead);
             }
-
-            GltfModel Model;
-            if (!Resources.DicPlacedModel.TryGetValue(ModelPath, out Model))
-            {
-                if (!File.Exists(ModelPath))
-                {
-                    Resources.UnreadablePlacedModels.Add(ModelPath);
-                    return false;
-                }
-
-                try
-                {
-                    Model = new LifeSimModel(Device, LifeSimRenderResources.Get(Device).Content, ModelPath, false);
-                    Model.CharacterDraw = true;
-                    Model.Light = LifeSimModelLighting.Environment;
-                    if (ModelPath.IndexOf("House Parts", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        Model.LightBothFaces();
-                    }
-                }
-                catch (System.Exception)
-                {
-                    Resources.UnreadablePlacedModels.Add(ModelPath);
-                    return false;
-                }
-
-                Resources.DicPlacedModel.Add(ModelPath, Model);
-            }
-
-            float Scale = Box.Height / ModelMeters;
             Vector3 Feet = new Vector3(Box.Position.X, Box.Position.Z, Box.Position.Y) + Shift;
-            return Drawn(Model, new Vector3(Scale), ModelShift, Feet, Box.Angle, View, Projection);
-        }
-
-        static bool Kit(string ModelPath, Vector3 Scale, Vector3 ModelShift, Vector3 Feet, float Angle, Matrix View, Matrix Projection)
-        {
-            return Kit(ModelPath, Scale, ModelShift, Feet, Angle, 0f, View, Projection);
-        }
-
-        static bool Kit(string ModelPath, Vector3 Scale, Vector3 ModelShift, Vector3 Feet, float Angle, float Pitch, Matrix View, Matrix Projection)
-        {
-            if (string.IsNullOrEmpty(ModelPath) || Scale.X <= 0f || Device == null)
+            if (Surface != null && Surface.ModelOriginAtFloorTop)
             {
-                return false;
+                // Place the authored walking plane at the top of the floor.
+                Scale.Y = Scale.X;
+                Feet.Y += Box.Height - Surface.FloorModelTop * Scale.Y;
             }
 
+            float Pitch = 0f;
+            if (Overhead && Surface != null)
+            {
+                Feet.Y += Box.Height * 0.5f;
+                ModelShift.Y -= Surface.ModelSize.Y * 0.5f;
+                Pitch = MathHelper.PiOver2;
+            }
+            if (Box.HasTilt())
+            {
+                return Pose(Scale, ModelShift, Vector3.Zero, 0f, Pitch) * Box.GetModelTilt() * Pose(Vector3.One, Vector3.Zero, Feet, Box.Angle, 0f);
+            }
+
+            return Pose(Scale, ModelShift, Feet, Box.Angle, Pitch);
+        }
+
+        static bool Mesh(string ModelPath, Matrix World, Matrix View, Matrix Projection, bool Layered, float FurnitureOpening = -1f, int AuthoredLod = GltfModel.AutomaticLod)
+        {
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
-            if (Resources.UnreadablePlacedModels.Contains(ModelPath))
+            bool Translucent = Layered || BuildCatalog.IsFogModel(ModelPath);
+            GltfModel Model = GetPlacedModel(Resources, ModelPath, Translucent);
+            if (Model == null)
             {
                 return false;
             }
 
-            GltfModel Model;
-            if (!Resources.DicPlacedModel.TryGetValue(ModelPath, out Model))
+            if (FurnitureOpening >= 0f && Model.AnimationDuration(SecretaryDeskInteraction.MotionName) > 0d)
             {
-                if (!File.Exists(ModelPath))
+                if (Model.ActiveAnimationName != SecretaryDeskInteraction.MotionName)
                 {
-                    Resources.UnreadablePlacedModels.Add(ModelPath);
-                    return false;
+                    Model.PlayAnimation(SecretaryDeskInteraction.MotionName);
+                    Model.IsLooping = false;
                 }
-
-                try
-                {
-                    Model = new LifeSimModel(Device, LifeSimRenderResources.Get(Device).Content, ModelPath, new GltfModelImportOptions { UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset });
-                    Model.CharacterDraw = true;
-                    Model.BothSides = true;
-                    Model.Light = LifeSimModelLighting.Environment;
-                    bool Bracket = ModelPath.IndexOf("Candle", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    bool Shell = Bracket || ModelPath.IndexOf("Wall", System.StringComparison.OrdinalIgnoreCase) >= 0 || ModelPath.IndexOf("Doorway", System.StringComparison.OrdinalIgnoreCase) >= 0
-                        || ModelPath.IndexOf("Ceiling", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (Shell)
-                    {
-                        Model.LightBothFaces();
-                    }
-
-                    if (Bracket)
-                    {
-                        Model.Glow(0.55f);
-                    }
-                }
-                catch (System.Exception)
-                {
-                    Resources.UnreadablePlacedModels.Add(ModelPath);
-                    return false;
-                }
-
-                Resources.DicPlacedModel.Add(ModelPath, Model);
+                Model.SetAnimationSeconds(Model.AnimationDuration(SecretaryDeskInteraction.MotionName) * FurnitureOpening);
             }
+            return Drawn(Model, World, View, Projection, Translucent || BuildCatalog.HasGlazedFurniture(ModelPath), AuthoredLod);
+        }
 
-            if (ShadowPass)
+        internal static bool ExteriorModelsReady(GraphicsDevice GraphicsDevice, Structure House)
+        {
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(GraphicsDevice);
+            foreach (BuildingItem BuildingPiece in House.Buildings)
             {
-                // The flame's own mesh, and the lid above the room, would fill the map and turn the candle off.
-                if (PassKind == CellPass.Shadow && (ModelPath.IndexOf("Candle", System.StringComparison.OrdinalIgnoreCase) >= 0
-                    || ModelPath.IndexOf("Ceiling", System.StringComparison.OrdinalIgnoreCase) >= 0))
+                if (!PlacedModelReady(Resources, BuildingPiece.Model))
                 {
-                    return true;
+                    return false;
                 }
+            }
+            return true;
+        }
 
-                Model.DrawDepth(ShadowEffect, ShadowView, ShadowProjection, Pose(Scale, ModelShift, Feet, Angle, Pitch));
+        internal static string GetPendingFurnishing(LifeSimRenderResources Resources, Structure House)
+        {
+            foreach (FurnitureItem Furnishing in House.Furniture)
+            {
+                if (!PlacedModelAvailable(Resources, Furnishing.Model))
+                {
+                    return Furnishing.Model;
+                }
+            }
+            return null;
+        }
+
+        static bool PlacedModelAvailable(LifeSimRenderResources Resources, string ModelPath)
+        {
+            return string.IsNullOrEmpty(ModelPath) || !ModelPath.EndsWith(".glb", System.StringComparison.OrdinalIgnoreCase)
+                || Resources.DicPlacedModel.ContainsKey(ModelPath) || Resources.UnreadablePlacedModels.Contains(ModelPath);
+        }
+
+        internal static bool PlacedModelReady(LifeSimRenderResources Resources, string ModelPath)
+        {
+            if (PlacedModelAvailable(Resources, ModelPath))
+            {
                 return true;
             }
+            if (Resources.LoadedBuildingModelThisFrame)
+            {
+                return false;
+            }
+            if (Resources.PendingBuilding == null)
+            {
+                HashSet<string> SetResidentImages = Resources.PlacedModelOptions.SharedImages.GetResidentKeys();
+                Resources.PendingBuildingPath = ModelPath;
+                Resources.PendingBuilding = System.Threading.Tasks.Task.Run(() => new GltfPreparedModel(ModelPath, Resources.PlacedModelOptions, SetResidentImages));
+                return false;
+            }
+            if (!Resources.PendingBuilding.IsCompleted)
+            {
+                return false;
+            }
+            string CompletedPath = Resources.PendingBuildingPath;
+            if (Resources.PendingBuilding.IsCompletedSuccessfully)
+            {
+                Resources.LoadedBuildingModelThisFrame = true;
+                // The textures go up over the next frames, and the model is created in a frame that uploads none.
+                GltfImageCache SharedImages = Resources.PlacedModelOptions.SharedImages;
+                if (!SharedImages.HoldsImages(Resources.PendingBuilding.Result))
+                {
+                    SharedImages.UploadImages(Resources.PendingBuilding.Result, ImageUploadBytesPerFrame);
+                    return false;
+                }
 
-            return Drawn(Model, Scale, ModelShift, Feet, Angle, Pitch, View, Projection);
+                SurfaceItem Surface = WallCatalog.FittedModel(CompletedPath);
+                bool Translucent = BuildCatalog.IsFogModel(CompletedPath) || (Surface != null && Surface.HasGlazing);
+                GetPlacedModel(Resources, CompletedPath, Translucent, Resources.PendingBuilding.Result);
+            }
+            else
+            {
+                Resources.UnreadablePlacedModels.Add(CompletedPath);
+                System.Diagnostics.Trace.TraceError("Building model " + CompletedPath + ": " + Resources.PendingBuilding.Exception);
+            }
+            Resources.PendingBuilding = null;
+            Resources.PendingBuildingPath = null;
+            return Resources.DicPlacedModel.ContainsKey(ModelPath) || Resources.UnreadablePlacedModels.Contains(ModelPath);
         }
 
-        static Matrix Pose(Vector3 Scale, Vector3 ModelShift, Vector3 Feet, float Angle, float Pitch)
+        static GltfModel GetPlacedModel(LifeSimRenderResources Resources, string ModelPath, bool Translucent, GltfPreparedModel PreparedModel = null)
+        {
+            if (Resources.UnreadablePlacedModels.Contains(ModelPath))
+            {
+                return null;
+            }
+
+            bool Fog = BuildCatalog.IsFogModel(ModelPath);
+            GltfModel Model;
+            if (!Resources.DicPlacedModel.TryGetValue(ModelPath, out Model))
+            {
+                if (!File.Exists(ModelPath))
+                {
+                    Resources.UnreadablePlacedModels.Add(ModelPath);
+                    return null;
+                }
+
+                GltfModelImportOptions Options = Resources.PlacedModelOptions;
+                if (PreparedModel != null)
+                {
+                    Options = new GltfModelImportOptions { UseRigidLighting = true, UseAuthoredLods = Options.UseAuthoredLods, SkinnedEffectAsset = Options.SkinnedEffectAsset, SharedImages = Options.SharedImages, ColorProcessing = Options.ColorProcessing, PreparedModel = PreparedModel };
+                }
+                LifeSimModel Placed = new LifeSimModel(Resources.Device, Resources.Content, ModelPath, Options);
+                Placed.PlayCandleFlames();
+                if (BuildCatalog.HasGlazedFurniture(ModelPath))
+                {
+                    Placed.UseMaterialSidedness();
+                }
+                Model = Placed;
+                Model.CharacterDraw = true;
+                Model.BothSides = Translucent;
+                if (Fog)
+                {
+                    Model.Glow(1f);
+                }
+                Model.Light = LifeSimModelLighting.Environment;
+
+                Resources.DicPlacedModel.Add(ModelPath, Model);
+            }
+
+            return Model;
+        }
+
+        static bool DrawRoadTile(BuildingItem Tile, Vector3 Shift, HeightField Ground, Structure Owner, in PieceSight Sight)
+        {
+              if (!RoadTile.GetGroundPose(Tile, Shift, Ground, Owner, out Matrix World))
+            {
+                return true;
+            }
+          Soak = Climate.Now.WetGround;
+            PieceHiddenSky = 0f;
+            return Mesh(Tile.Model, World, Sight.View, Sight.Projection, false);
+        }
+
+        internal static Matrix Pose(Vector3 Scale, Vector3 ModelShift, Vector3 Feet, float Angle, float Pitch)
         {
             return Matrix.CreateTranslation(ModelShift) * Matrix.CreateScale(Scale) * Matrix.CreateRotationX(Pitch) * Matrix.CreateRotationY(-Angle) * Matrix.CreateTranslation(Feet);
         }
 
-        static bool Drawn(GltfModel Model, Vector3 Scale, Vector3 ModelShift, Vector3 Feet, float Angle, Matrix View, Matrix Projection)
+        static bool Drawn(GltfModel Model, Matrix World, Matrix View, Matrix Projection, bool Translucent, int AuthoredLod = GltfModel.AutomaticLod)
         {
-            return Drawn(Model, Scale, ModelShift, Feet, Angle, 0f, View, Projection);
-        }
-
-        static bool Drawn(GltfModel Model, Vector3 Scale, Vector3 ModelShift, Vector3 Feet, float Angle, float Pitch, Matrix View, Matrix Projection)
-        {
-            Matrix World = Pose(Scale, ModelShift, Feet, Angle, Pitch);
-            ModelLight Light = SkyDraw.CharacterLight(World);
-
+            if (PlacedFrustum == null || View != PlacedView || Projection != PlacedProjection)
+            {
+                PlacedView = View;
+                PlacedProjection = Projection;
+                if (PlacedFrustum == null)
+                {
+                    PlacedFrustum = new BoundingFrustum(View * Projection);
+                }
+                else
+                {
+                    PlacedFrustum.Matrix = View * Projection;
+                }
+            }
+            if (!Model.IsPlacedModelVisible(PlacedFrustum, World))
+            {
+                return true;
+            }
+            ModelLight Light = LifeSimModelLighting.World;
+            if (DungeonGlow.Indoor)
+            {
+                Light = SkyDraw.CharacterLight(World);
+            }
 
             if (Soak > 0.04f)
             {
                 Vector3 Dim = Vector3.Lerp(Vector3.One, new Vector3(0.42f, 0.48f, 0.52f), Soak);
                 Light.Ambient *= Dim;
                 Light.Color *= Dim;
+                Light.FillColor *= Dim;
             }
 
+            Light = LifeSimModelLighting.UnderRock(Light, PieceHiddenSky);
             Model.Light = Light;
-            Model.Draw(View, Projection, World);
+            Model.Tint = PaintTint;
+            if (Translucent && LifeSimRenderResources.Get(Device).TavernEffects.QueueGlazing(Model, World, View, Projection, Light))
+            {
+                Model.DrawPass(View, Projection, World, false);
+            }
+            else
+            {
+                Model.Draw(View, Projection, World, AuthoredLod);
+            }
+            Model.Tint = Vector3.One;
+            if (LodCounts != null)
+            {
+                CountDrawnLod(Model, World, View, Projection, AuthoredLod);
+            }
             return true;
+        }
+
+        // Counts the detail level the model drew at: the given one, or the finest its groups chose for the view. A model without
+        // authored detail levels draws at full detail.
+        static void CountDrawnLod(GltfModel Model, Matrix World, Matrix View, Matrix Projection, int AuthoredLod)
+        {
+            int Level = AuthoredLod;
+            if (Level == GltfModel.AutomaticLod)
+            {
+                Level = Model.AuthoredLodForView(View, Projection, World);
+            }
+            if (Level == GltfModel.AutomaticLod)
+            {
+                Level = 0;
+            }
+            LodCounts.AddModel(Level, World.Translation);
         }
 
         static void Solid(Vector3 Center, float Width, float Height, float Length, Vector3 Tint, float Angle, float Alpha, Matrix View, Matrix Projection)
@@ -398,6 +601,220 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Resources.PlacedBoxVertices = Vertices;
             Resources.PlacedBoxIndices = Indices;
             Resources.PlacedBoxEffect = Effect;
+        }
+
+        // Draws the pieces of a structure that stop light into a depth map, in the structure's render frame.
+        // Windows, glazing, and fog are left out so light passes them. Lamps are left out so a shade does not hide its own bulb.
+        // An effect with an Albedo parameter, as for the traced bakes' voxel slices, gets the color of each piece without a glTF model;
+        // glTF parts send their own texture.
+        // FloorsOnly is for a horizontal voxel slice: walls show it only their edges, so they are left out.
+        public static void StructureDepth(GraphicsDevice GraphicsDevice, Effect Depth, Structure House, Matrix View, Matrix Projection, bool FloorsOnly)
+        {
+            PiecesDepth(GraphicsDevice, Depth, House.Buildings, House.Furniture, View, Projection, FloorsOnly, false);
+        }
+
+        // StructureDepth for any piece lists, such as a chunk's loose pieces, in the frame View starts from. With LoadedModelsOnly, a piece
+        // whose glTF model is not loaded yet is drawn as its box instead of loading the model on the spot.
+        public static void PiecesDepth(GraphicsDevice GraphicsDevice, Effect Depth, IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture, Matrix View, Matrix Projection,
+            bool FloorsOnly, bool LoadedModelsOnly)
+        {
+            Ensure(GraphicsDevice);
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(GraphicsDevice);
+            foreach (BuildingItem ActiveBuilding in Buildings)
+            {
+                bool Upright = ActiveBuilding.Kind == BuildingKind.Wall || ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.FlimsyWall
+                    || ActiveBuilding.Kind == BuildingKind.Railing;
+                if (ActiveBuilding.Kind != BuildingKind.Window && !(FloorsOnly && Upright))
+                {
+                    PieceDepth(Resources, Depth, ActiveBuilding.Body, ActiveBuilding.Model, ActiveBuilding.ModelMeters, ActiveBuilding.ModelShift, ActiveBuilding.Kind == BuildingKind.OverheadBeam, LoadedModelsOnly, Tint(ActiveBuilding), View, Projection);
+                }
+            }
+
+            foreach (FurnitureItem ActiveFurniture in Furniture)
+            {
+                Vector4 Bulb;
+                if (!LampGlow.HasLampLight(ActiveFurniture, Vector3.Zero, out Bulb) && (ActiveFurniture.Brushes == null || ActiveFurniture.Brushes.Count == 0))
+                {
+                    PieceDepth(Resources, Depth, ActiveFurniture.VisibleBody(), ActiveFurniture.Model, ActiveFurniture.ModelMeters, ActiveFurniture.ModelShift, false, LoadedModelsOnly,
+                        Tint(ActiveFurniture), View, Projection);
+                }
+            }
+        }
+
+        // The pieces of a structure that get lightmaps in a Max bake, with their poses in the structure's frame: the glTF models the color
+        // pass draws with the model shader. Windows, glazing, fog, and road tiles keep the light volume. Lamps are fixtures, which let the
+        // rays toward the lamps through, so a shade does not hide its own bulb from the paths; ListFixture tells them apart.
+        public static void CopyLightmapPieces(IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture, List<PlacedPiece> ListPiece, List<Matrix> ListWorld, List<bool> ListFixture)
+        {
+            foreach (BuildingItem ActiveBuilding in Buildings)
+            {
+                if (ActiveBuilding.Kind != BuildingKind.Window && !RoadTile.IsTile(ActiveBuilding) && IsLightmapModel(ActiveBuilding.Model, ActiveBuilding.ModelMeters))
+                {
+                    ListPiece.Add(ActiveBuilding);
+                    ListWorld.Add(ModelPose(ActiveBuilding.Model, ActiveBuilding.ModelMeters, ActiveBuilding.ModelShift, ActiveBuilding.Body, Vector3.Zero, ActiveBuilding.Kind == BuildingKind.OverheadBeam));
+                    ListFixture.Add(false);
+                }
+            }
+
+            foreach (FurnitureItem ActiveFurniture in Furniture)
+            {
+                if ((ActiveFurniture.Brushes == null || ActiveFurniture.Brushes.Count == 0) && IsLightmapModel(ActiveFurniture.Model, ActiveFurniture.ModelMeters))
+                {
+                    Vector4 Bulb;
+                    ListPiece.Add(ActiveFurniture);
+                    ListWorld.Add(ModelPose(ActiveFurniture.Model, ActiveFurniture.ModelMeters, ActiveFurniture.ModelShift, ActiveFurniture.VisibleBody(), Vector3.Zero, false));
+                    ListFixture.Add(LampGlow.HasLampLight(ActiveFurniture, Vector3.Zero, out Bulb));
+                }
+            }
+        }
+
+        // The pieces of a structure drawn as plain boxes, without a model: in a Max bake they stop the paths as they stop the light volumes'
+        // rays, with their tint as albedo. Each gives twelve triangles, three corners each, and one albedo per triangle.
+        public static void CopyLightmapBlockers(IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture, List<Vector3> ListCorner, List<Vector3> ListAlbedo)
+        {
+            foreach (BuildingItem ActiveBuilding in Buildings)
+            {
+                if (ActiveBuilding.Kind != BuildingKind.Window && !HasModelFile(ActiveBuilding.Model, ActiveBuilding.ModelMeters))
+                {
+                    CopyBoxTriangles(BoxPose(ActiveBuilding.Body), LinearAlbedo(Tint(ActiveBuilding)), ListCorner, ListAlbedo);
+                }
+            }
+
+            foreach (FurnitureItem ActiveFurniture in Furniture)
+            {
+                Vector4 Bulb;
+                if (!LampGlow.HasLampLight(ActiveFurniture, Vector3.Zero, out Bulb) && (ActiveFurniture.Brushes == null || ActiveFurniture.Brushes.Count == 0)
+                    && !HasModelFile(ActiveFurniture.Model, ActiveFurniture.ModelMeters))
+                {
+                    CopyBoxTriangles(BoxPose(ActiveFurniture.VisibleBody()), LinearAlbedo(Tint(ActiveFurniture)), ListCorner, ListAlbedo);
+                }
+            }
+        }
+
+        static bool HasModelFile(string ModelPath, float ModelMeters)
+        {
+            return !string.IsNullOrEmpty(ModelPath) && ModelMeters > 0f && File.Exists(ModelPath);
+        }
+
+        static void CopyBoxTriangles(Matrix World, Vector3 Albedo, List<Vector3> ListCorner, List<Vector3> ListAlbedo)
+        {
+            Vector3[] ArrayBoxCorner = new Vector3[8];
+            for (int C = 0; C < 8; C++)
+            {
+                Vector3 UnitCorner = new Vector3((C & 1) - 0.5f, ((C >> 1) & 1) - 0.5f, ((C >> 2) & 1) - 0.5f);
+                ArrayBoxCorner[C] = Vector3.Transform(UnitCorner, World);
+            }
+
+            // Two triangles per face, by corner bits: x is 1, y is 2, z is 4.
+            int[] ArrayFaceCorner = new int[]
+            {
+                0, 2, 3, 0, 3, 1,
+                4, 5, 7, 4, 7, 6,
+                0, 4, 6, 0, 6, 2,
+                1, 3, 7, 1, 7, 5,
+                0, 1, 5, 0, 5, 4,
+                2, 6, 7, 2, 7, 3,
+            };
+            foreach (int FaceCorner in ArrayFaceCorner)
+            {
+                ListCorner.Add(ArrayBoxCorner[FaceCorner]);
+            }
+
+            for (int T = 0; T < 12; T++)
+            {
+                ListAlbedo.Add(Albedo);
+            }
+        }
+
+        // A piece's box as the color pass draws it, in the structure's frame.
+        static Matrix BoxPose(BoxVolume Box)
+        {
+            Vector3 Center = new Vector3(Box.Position.X, Box.Position.Z + Box.Height * 0.5f, Box.Position.Y);
+            Matrix Scale = Matrix.CreateScale(System.Math.Max(Box.Width, 0.5f), System.Math.Max(Box.Height, 0.5f), System.Math.Max(Box.Length, 0.5f));
+            if (Box.HasTilt())
+            {
+                Vector3 Feet = new Vector3(Box.Position.X, Box.Position.Z, Box.Position.Y);
+                Matrix Lift = Matrix.CreateTranslation(0f, Box.Height * 0.5f, 0f);
+                return Scale * Lift * Box.GetModelTilt() * Matrix.CreateRotationY(-Box.Angle) * Matrix.CreateTranslation(Feet);
+            }
+
+            return Scale * Matrix.CreateRotationY(-Box.Angle) * Matrix.CreateTranslation(Center);
+        }
+
+        static bool IsLightmapModel(string ModelPath, float ModelMeters)
+        {
+            if (string.IsNullOrEmpty(ModelPath) || ModelMeters <= 0f || ModelPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase) || !File.Exists(ModelPath))
+            {
+                return false;
+            }
+
+            SurfaceItem Surface = WallCatalog.FittedModel(ModelPath);
+            return (Surface == null || !Surface.HasGlazing) && !BuildCatalog.IsFogModel(ModelPath) && !BuildCatalog.HasGlazedFurniture(ModelPath);
+        }
+
+        static void PieceDepth(LifeSimRenderResources Resources, Effect Depth, BoxVolume Box, string ModelPath, float ModelMeters, Vector3 ModelShift, bool Overhead, bool LoadedModelsOnly,
+            Vector3 BoxTint, Matrix View, Matrix Projection)
+        {
+            EffectParameter AlbedoParameter = Depth.Parameters["Albedo"];
+            if (!string.IsNullOrEmpty(ModelPath) && ModelMeters > 0f)
+            {
+                if (ModelPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    FbxModel Prop;
+                    if (Resources.DicPlacedFbxModel.TryGetValue(ModelPath, out Prop))
+                    {
+                        if (AlbedoParameter != null)
+                        {
+                            AlbedoParameter.SetValue(LinearAlbedo(BoxTint));
+                        }
+
+                        Prop.DrawDepth(Depth, View, Projection, PropPose(ModelPath, ModelMeters, ModelShift, Box, Vector3.Zero));
+                        return;
+                    }
+                }
+                else
+                {
+                    SurfaceItem Surface = WallCatalog.FittedModel(ModelPath);
+                    if ((Surface != null && Surface.HasGlazing) || BuildCatalog.IsFogModel(ModelPath))
+                    {
+                        return;
+                    }
+
+                    GltfModel Model = null;
+                    if (!LoadedModelsOnly || Resources.DicPlacedModel.ContainsKey(ModelPath))
+                    {
+                        Model = GetPlacedModel(Resources, ModelPath, false);
+                    }
+
+                    if (Model != null)
+                    {
+                        Model.DrawDepth(Depth, View, Projection, ModelPose(ModelPath, ModelMeters, ModelShift, Box, Vector3.Zero, Overhead));
+                        return;
+                    }
+                }
+            }
+
+            // A piece without a model is its box, as in the color pass.
+            if (AlbedoParameter != null)
+            {
+                AlbedoParameter.SetValue(LinearAlbedo(BoxTint));
+            }
+
+            Matrix World = BoxPose(Box);
+            Depth.CurrentTechnique = Depth.Techniques["Depth"];
+            Depth.Parameters["WorldViewProj"].SetValue(World * View * Projection);
+            Device.SetVertexBuffer(Vertices);
+            Device.Indices = Indices;
+            foreach (EffectPass Pass in Depth.CurrentTechnique.Passes)
+            {
+                Pass.Apply();
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, 12);
+            }
+        }
+
+        static Vector3 LinearAlbedo(Vector3 Tint)
+        {
+            return new Vector3(System.MathF.Pow(Tint.X, 2.2f), System.MathF.Pow(Tint.Y, 2.2f), System.MathF.Pow(Tint.Z, 2.2f));
         }
 
         static void Brighten()

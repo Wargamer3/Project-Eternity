@@ -64,6 +64,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             txtSpellCardsImportance.Value = LoadedCharacter.PlayerCharacterAIParameter.SpellCardsImportance;
             txtLevelingUpLand.Value = LoadedCharacter.PlayerCharacterAIParameter.LevelingUpLand;
             txtLandLevelUpCommand.Value = LoadedCharacter.PlayerCharacterAIParameter.LandLevelUpCommand;
+            txtTerrainChangeCommand.Value = LoadedCharacter.PlayerCharacterAIParameter.TerrainChangeCommand;
             txtCreatureExchangeCommand.Value = LoadedCharacter.PlayerCharacterAIParameter.CreatureExchangeCommand;
             txtCreatureMovement.Value = LoadedCharacter.PlayerCharacterAIParameter.CreatureMovement;
             txtCreatureAbility.Value = LoadedCharacter.PlayerCharacterAIParameter.CreatureAbility;
@@ -95,6 +96,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             BW.Write((byte)txtSpellCardsImportance.Value);
             BW.Write((byte)txtLevelingUpLand.Value);
             BW.Write((byte)txtLandLevelUpCommand.Value);
+            BW.Write((byte)txtTerrainChangeCommand.Value);
             BW.Write((byte)txtCreatureExchangeCommand.Value);
             BW.Write((byte)txtCreatureMovement.Value);
             BW.Write((byte)txtCreatureAbility.Value);

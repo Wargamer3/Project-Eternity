@@ -13,21 +13,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static string Name = "Sorcerer Street Choose Effect";
 
-        private List<Option> _ListOption;
+        private List<EffectChoiceOption> _ListOption;
 
         private sealed class EffectChoice : ActionPanelSpellChoice
         {
             private readonly SorcererStreetBattleParams Params;
             private readonly SpellActivationContext TargetSpellContext;
-            private readonly List<Option> ListEffectChoice;
+            private readonly List<EffectChoiceOption> ListEffectChoice;
             private bool AlreadyChose;
+            private int AIChoiceIndex;
 
-            public EffectChoice(SorcererStreetMap Map, SorcererStreetBattleParams Params, List<Option> ListOption, SpellActivationContext TargetSpellContext)
+            public EffectChoice(SorcererStreetMap Map, SorcererStreetBattleParams Params, List<EffectChoiceOption> ListOption, SpellActivationContext TargetSpellContext)
                 : base(Map, TargetSpellContext.SpellUser, "Choose an effect", ListOption.Count, false)
             {
                 this.Params = Params;
                 this.TargetSpellContext = TargetSpellContext;
-                ListEffectChoice = new List<Option>(ListOption);
+                ListEffectChoice = new List<EffectChoiceOption>(ListOption);
+            }
+
+            public override void OnSelect()
+            {
+                if (!TargetSpellContext.SpellUser.IsPlayerControlled)
+                {
+                    AIChoiceIndex = EffectChoiceOption.GetBestOptionIndexAI(Params, ListEffectChoice, TargetSpellContext, out _);
+                }
+            }
+
+            protected override int GetPreferredChoiceIndex()
+            {
+                return AIChoiceIndex;
             }
 
             protected override void Choose(int ChoiceIndex)
@@ -41,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Apply(ListEffectChoice[ChoiceIndex]);
             }
 
-            private void Apply(Option ChosenOption)
+            private void Apply(EffectChoiceOption ChosenOption)
             {
                 SorcererStreetPlayerContext PlayerContext = Params.GlobalPlayerContext;
                 int SpellUserIndex = Map.ListPlayer.IndexOf(TargetSpellContext.SpellUser);
@@ -105,104 +119,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [TypeConverter(typeof(ExpandableObjectConverter))]
-        public sealed class Option
-        {
-            private string _Label = "";
-            private Scopes _Scope;
-            private int _Turns;
-            private List<BaseEffect> _ListEffect;
-
-            public Option()
-            {
-                _ListEffect = new List<BaseEffect>();
-            }
-
-
-
-            public override string ToString()
-            {
-                return Label;
-            }
-
-            #region Properties
-
-            [Category("Effects")]
-            [Description("The text shown for this choice.")]
-            [DefaultValue("")]
-            public string Label
-            {
-                get
-                {
-                    return _Label;
-                }
-                set
-                {
-                    _Label = value;
-                }
-            }
-
-            [Category("Effects")]
-            [Description("The creatures this choice can affect.")]
-            [DefaultValue(Scopes.SpellUser)]
-            public Scopes Scope
-            {
-                get
-                {
-                    return _Scope;
-                }
-                set
-                {
-                    _Scope = value;
-                }
-            }
-
-            [Category("Effects")]
-            [Description("The number of turns the chosen effect lasts.")]
-            [DefaultValue(0)]
-            public int Turns
-            {
-                get
-                {
-                    return _Turns;
-                }
-                set
-                {
-                    _Turns = value;
-                }
-            }
-
-            [Category("Effects")]
-            [Description("The effects applied when this option is chosen.")]
-            public List<BaseEffect> ListEffect
-            {
-                get
-                {
-                    return _ListEffect;
-                }
-                set
-                {
-                    _ListEffect = value;
-                }
-            }
-
-            #endregion
-        }
-
         public OpenEffectChoiceMenu()
             : base(Name, false)
         {
-            _ListOption = new List<Option>();
+            _ListOption = new List<EffectChoiceOption>();
         }
 
         public OpenEffectChoiceMenu(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
-            _ListOption = new List<Option>();
+            _ListOption = new List<EffectChoiceOption>();
         }
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext == null)
+            {
+                return false;
+            }
+
+            EffectChoiceOption.GetBestOptionIndexAI(Params, ListOption, Preview.SpellContext, out long BestOptionGoldValue);
+            Preview.ResourceEstimates.AddBoardGoldEstimate(BestOptionGoldValue);
             return true;
         }
 
@@ -213,7 +156,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListOption.Clear();
             for (int O = 0; O < OptionCount; O++)
             {
-                Option EffectChoice = new Option { Label = BR.ReadString(), Scope = (Scopes)BR.ReadByte(), Turns = BR.ReadInt32() };
+                EffectChoiceOption EffectChoice = new EffectChoiceOption { Label = BR.ReadString(), Scope = (Scopes)BR.ReadByte(), Turns = BR.ReadInt32() };
                 int EffectCount = BR.ReadInt32();
 
                 for (int E = 0; E < EffectCount; E++)
@@ -228,7 +171,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(ListOption.Count);
-            foreach (Option EffectChoice in ListOption)
+            foreach (EffectChoiceOption EffectChoice in ListOption)
             {
                 BW.Write(EffectChoice.Label);
                 BW.Write((byte)EffectChoice.Scope);
@@ -265,10 +208,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void DoCopyMembers(BaseEffect Copy)
         {
             OpenEffectChoiceMenu Source = (OpenEffectChoiceMenu)Copy;
-            ListOption = new List<Option>(Source.ListOption.Count);
-            foreach (Option SourceChoice in Source.ListOption)
+            ListOption = new List<EffectChoiceOption>(Source.ListOption.Count);
+            foreach (EffectChoiceOption SourceChoice in Source.ListOption)
             {
-                ListOption.Add(new Option
+                ListOption.Add(new EffectChoiceOption
                 {
                     Label = SourceChoice.Label,
                     Scope = SourceChoice.Scope,
@@ -292,7 +235,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         [Category("Effects"),
         Description("Choices supported in local games only; network choice synchronization is not implemented.")]
-        public List<Option> ListOption
+        public List<EffectChoiceOption> ListOption
         {
             get
             {

@@ -58,13 +58,11 @@
             "Fortune Teller",
             "Warp",
             "Bridge",
-            "Spell Circle",
+            "Temple",
             "Fountain",
-            "Path Switch",
-            "Card Shop",
-            "Magic Trap",
-            "Siege Tower",
-            "Gem Store"});
+            "Forced Warp Circle",
+            "Light Shrine",
+            "Dark Shrine"});
             this.cboTerrainType.Location = new System.Drawing.Point(12, 47);
             this.cboTerrainType.Name = "cboTerrainType";
             this.cboTerrainType.Size = new System.Drawing.Size(121, 21);

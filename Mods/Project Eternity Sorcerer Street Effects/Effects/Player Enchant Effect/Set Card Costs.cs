@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Set Card Costs";
 
+        private static readonly string[] ArrayAffectedCardType = new string[] { CreatureCard.CreatureCardType, SpellCard.SpellCardType, ItemCard.ItemCardType };
+
         private float _Multiplier = 1;
 
         public SetCardCostsEffect()
@@ -35,6 +37,52 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool CanActivate()
         {
             return ProjectEternity.Core.Graphics.FloatingPoint.IsFinite(Multiplier) && Multiplier >= 0;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Preview.SpellContext;
+            Player CardOwner = SpellContext.Target;
+            long CostSavingPerRound = 0;
+            foreach (string AffectedCardType in ArrayAffectedCardType)
+            {
+                Card MostExpensiveCard = GetMostExpensiveCardAI(CardOwner, AffectedCardType, SpellContext.CastingCard);
+                if (MostExpensiveCard != null)
+                {
+                    CostSavingPerRound += CardOwner.GetFinalCardCost(MostExpensiveCard, Params.Map) - Convert.ToInt32(Math.Truncate(MostExpensiveCard.MagicCost * _Multiplier));
+                }
+            }
+
+            Preview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, CostSavingPerRound));
+            return true;
+        }
+
+        private Card GetMostExpensiveCardAI(Player CardOwner, string CardType, Card CastingCard)
+        {
+            Card MostExpensiveCard = null;
+            int HighestCost = -1;
+            foreach (Card HandCard in CardOwner.ListCardInHand)
+            {
+                if (HandCard == CastingCard || HandCard.CardType != CardType)
+                {
+                    continue;
+                }
+
+                int CardCost = CardOwner.GetFinalCardCost(HandCard, Params.Map);
+                if (CardCost > HighestCost)
+                {
+                    HighestCost = CardCost;
+                    MostExpensiveCard = HandCard;
+                }
+            }
+
+            return MostExpensiveCard;
         }
 
         protected override string DoExecuteSorcererStreetEffect()

@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -34,9 +35,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ArmatureInstance Armature = Owner.Animation.BodyModel.Armature;
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
-            if (Owner.Movement.Parkour.LedgeRecovery == null)
+            int LeftFoot = Find(ListNodes, "LeftFoot");
+            int RightFoot = Find(ListNodes, "RightFoot");
+            if (LeftFoot < 0 || RightFoot < 0)
             {
-                Owner.Movement.Parkour.LedgeRecovery = new RecoveryPose(Owner);
+                return;
+            }
+
+            if (Owner.Movement.Parkour.LedgeRecovery == null || Owner.Movement.Parkour.LedgeRecovery.Armature != Armature)
+            {
+                Owner.Movement.Parkour.LedgeRecovery = new RecoveryPose(Owner.Animation.BodyModel, LeftFoot, RightFoot);
             }
             float RecoveryWeight = Smooth((Owner.Movement.Parkour.AnimationProgress - .90f) / .10f);
             // Run the leg solve on the blended pose so recovery cannot put a boot back through the ledge.
@@ -79,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Plant = .20f;
                 float Release = .32f;
                 float Drop = (UpperLength + LowerLength) * .95f;
-                float Spread = Owner.Movement.Parkour.HandSpread * .55f;
+                float Spread = ParkourMotion.SupportHandSpacing * .55f;
                 if (Side == "Right")
                 {
                     Plant = .28f;
@@ -138,7 +146,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     PreviousAngles = Owner.Movement.Parkour.RightLedgeLegAngles;
                     PreviousHipOffset = Owner.Movement.Parkour.RightLedgeHipOffset;
                 }
-                LedgeLegPose Pose = GetLegPose(Hip, Knee, Target, Toe - Foot, Owner.Movement.Parkour.Forward, Ledge, Normal, UpperLength, LowerLength, PreviousAngles, PreviousHipOffset, Owner.Movement.Parkour.LedgeLegsPosed, Seconds, KneePreference, OriginalShin, OriginalWorldNormal, Contact, ToeExtension);
+                LedgeLegPose Pose = GetLegPose(Hip, Knee, Target, Toe - Foot, Owner.Movement.Parkour.Forward, Ledge, Normal, UpperLength, LowerLength, PreviousAngles, PreviousHipOffset, Owner.Movement.Parkour.LedgeLegsPosed, Seconds, KneePreference, OriginalShin, OriginalWorldNormal, Contact,
+                    ToeExtension);
                 Vector3 ModelKnee = Vector3.Transform(Pose.Knee, Inverse);
                 Vector3 ModelFoot = Vector3.Transform(Pose.Foot, Inverse);
                 if (Side == "Left")
@@ -265,31 +274,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal sealed class RecoveryPose
         {
+            public readonly ArmatureInstance Armature;
             readonly List<Matrix4x4> ListIdleLocals;
             readonly List<Matrix4x4> ListLandingLocals;
             float StandingSeconds;
             public readonly Matrix4x4 LeftFoot;
             public readonly Matrix4x4 RightFoot;
 
-            public RecoveryPose(PlayerCharacter Owner)
+            public RecoveryPose(LifeSimModel Model, int LeftFootIndex, int RightFootIndex)
             {
                 ListIdleLocals = new List<Matrix4x4>();
                 ListLandingLocals = new List<Matrix4x4>();
-                ArmatureInstance Armature = Owner.Animation.BodyModel.Armature;
+                Armature = Model.Armature;
                 IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
                 List<Matrix4x4> ListCurrent = new List<Matrix4x4>();
-                foreach (NodeInstance Node in ListNodes)
+                foreach (NodeInstance CurrentPoseNode in ListNodes)
                 {
-                    ListCurrent.Add(Node.LocalMatrix);
+                    ListCurrent.Add(CurrentPoseNode.LocalMatrix);
                 }
-                string Idle = CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Idle");
-                int IdleTrack = new List<string>(Owner.Animation.BodyModel.AnimationNames).IndexOf(Idle);
-                Armature.SetAnimationFrame(IdleTrack, 0f, false);
-                LeftFoot = ListNodes[Find(ListNodes, "LeftFoot")].ModelMatrix;
-                RightFoot = ListNodes[Find(ListNodes, "RightFoot")].ModelMatrix;
-                foreach (NodeInstance Node in ListNodes)
+                string Idle = CharacterAnimation.FindClip(Model, "Idle");
+                int IdleTrack = new List<string>(Model.AnimationNames).IndexOf(Idle);
+                if (IdleTrack >= 0)
                 {
-                    ListIdleLocals.Add(Node.LocalMatrix);
+                    Armature.SampleMotionFrame(IdleTrack, 0f, false);
+                }
+                LeftFoot = ListNodes[LeftFootIndex].ModelMatrix;
+                RightFoot = ListNodes[RightFootIndex].ModelMatrix;
+                foreach (NodeInstance IdlePoseNode in ListNodes)
+                {
+                    ListIdleLocals.Add(IdlePoseNode.LocalMatrix);
                 }
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
@@ -305,9 +318,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public void SaveLandingPose(IReadOnlyList<NodeInstance> ListNodes)
             {
                 ListLandingLocals.Clear();
-                foreach (NodeInstance Node in ListNodes)
+                foreach (NodeInstance LandingPoseNode in ListNodes)
                 {
-                    ListLandingLocals.Add(Node.LocalMatrix);
+                    ListLandingLocals.Add(LandingPoseNode.LocalMatrix);
                 }
             }
 
@@ -315,7 +328,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 // Carry the last collision-corrected pose into the standing animation.
                 StandingSeconds += Seconds;
-                if (StandingSeconds >= .20f || ListLandingLocals.Count == 0)
+                if (Armature != this.Armature || StandingSeconds >= .20f || ListLandingLocals.Count == 0)
                 {
                     return true;
                 }
@@ -333,17 +346,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
-                    Vector3 Scale;
-                    Quaternion Rotation;
-                    Vector3 Position;
-                    Vector3 TargetScale;
-                    Quaternion TargetRotation;
-                    Vector3 TargetPosition;
-                    Matrix4x4.Decompose(ListNodes[N].LocalMatrix, out Scale, out Rotation, out Position);
-                    Matrix4x4.Decompose(ListPoseLocals[N], out TargetScale, out TargetRotation, out TargetPosition);
-                    Matrix4x4 Blended = Matrix4x4.CreateScale(Vector3.Lerp(Scale, TargetScale, Weight)) * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Rotation, TargetRotation,
-                        Weight)) * Matrix4x4.CreateTranslation(Vector3.Lerp(Position, TargetPosition, Weight));
-                    Armature.SetLocalMatrix(ListNodes[N].Name, Blended);
+                    NodeInstance Bone = ListNodes[N];
+                    Armature.SetLocalMatrix(Bone.Name, FootPlant.BlendPose(Bone.LocalMatrix, ListPoseLocals[N], Weight));
                 }
             }
         }

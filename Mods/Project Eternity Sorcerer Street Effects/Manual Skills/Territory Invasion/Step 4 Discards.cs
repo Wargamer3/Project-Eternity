@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the cards discarded to pay for an invasion spell. The creature sent to invade is not offered.</summary>
     public sealed class ActionPanelTerritoryInvasionDiscards : ActionPanelSpellDiscards
     {
         private readonly SorcererStreetTerritoryInvasionTarget InvasionTarget;

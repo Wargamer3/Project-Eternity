@@ -3,12 +3,10 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The camera of the Map Change Switch: it moves onto the turning part of the board, then back to the board's camera.</summary>
     public sealed class MapChangeSwitchCamera
     {
         private readonly SorcererStreetMap Map;
         private readonly Camera3D Camera;
-        // Where the board's camera was looking when the switch started.
         public readonly Vector3 StartTarget;
         private readonly Vector3 Offset;
 

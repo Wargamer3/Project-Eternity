@@ -3,8 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell cast on two creatures. Its effects are applied on the target player when the first creature is the spell user's,
-    /// otherwise on the first creature's territory.</summary>
     public sealed class CreaturePairSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;

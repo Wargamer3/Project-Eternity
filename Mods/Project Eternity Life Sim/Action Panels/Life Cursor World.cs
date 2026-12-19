@@ -91,10 +91,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Map.ShowCursor = true;
             }
 
-            TurnCamera();
+            // The overseer's fight camera turns and aims the view during a turn-based fight.
+            bool WatchingFight = Owner.Session != null && Owner.Session.Fighting;
+            if (!WatchingFight)
+            {
+                TurnCamera();
+            }
             Vector3 Target = new Vector3(WorldX, Height, WorldY);
             LifeSimFreeCamera Life = Owner.Camera as LifeSimFreeCamera;
-            if (!PointerAiming || Mouse.GetState().RightButton == ButtonState.Pressed)
+            if (!WatchingFight && (!PointerAiming || Mouse.GetState().RightButton == ButtonState.Pressed))
             {
                 if (Life != null)
                 {

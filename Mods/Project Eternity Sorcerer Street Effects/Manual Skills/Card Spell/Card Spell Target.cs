@@ -6,7 +6,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on a player's cards: the spell user picks the player, then a card or a card type from that player's hand or book.</summary>
     public sealed class SorcererStreetCardSpellTarget : ManualSkillActivationSorcererStreet
     {
         public enum PlayerTargets { Self, Any, Enemy }
@@ -103,7 +102,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (Player TargetPlayer in GetTargetPlayers(Spell, SpellContext))
             {
@@ -140,7 +139,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // The player is chosen: opens the choice the spell asks for, a card, a card type, or directly the confirmation.
         public void OpenCardChoice(ManualSkill Spell, SpellActivationContext PlayerSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -162,7 +160,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // Every player the spell can be cast on.
         public List<Player> GetTargetPlayers(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<Player> ListTargetPlayer = new List<Player>();
@@ -180,7 +177,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetPlayer;
         }
 
-        // Whether the spell can be cast on the player TargetSpellContext aims at. Aims the spell at that player to ask its requirements and effects.
         public bool CanCastOnPlayer(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -201,7 +197,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // A creature on the board can protect every player from single flash spells. A spell that removes enchantments gets through.
             if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
             {
                 return false;
@@ -215,14 +210,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return _Choice == CardChoices.None || GetEligibleCards(TargetSpellContext).Count > 0;
         }
 
-        // The cards of the target player the spell can pick: from the hand, or from the top of the book.
         public List<Card> GetEligibleCards(SpellActivationContext TargetSpellContext)
         {
             Player TargetPlayer = TargetSpellContext.Target;
             SpellCard HandSpell = TargetSpellContext.HandSpell;
             List<Card> ListEligibleCard = new List<Card>();
 
-            // When the spell is cast on its own hand, that hand must hold the spell, its discards and one card to pick.
             if (_Location == SpellActivationContext.CardLocations.Hand && HandSpell != null && TargetPlayer.ListCardInHand.Contains(HandSpell)
                 && TargetPlayer.ListCardInHand.Count - 2 < HandSpell.DiscardCost)
             {
@@ -275,7 +268,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListEligibleCard;
         }
 
-        // The card types found among the eligible cards, each listed once.
         public List<string> GetCardTypes(SpellActivationContext TargetSpellContext)
         {
             List<string> ListCardType = new List<string>();
@@ -290,7 +282,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListCardType;
         }
 
-        // A card-type choice carries the type until the cast needs a specific card: the first eligible card of that type. Null when none is left.
         public Card GetCardOfSelectedType(SpellActivationContext TargetSpellContext)
         {
             foreach (Card EligibleCard in GetEligibleCards(TargetSpellContext))
@@ -304,7 +295,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
-        // Whether the spell can still be cast on the player and on the card or card type the spell user chose.
         public bool CanCastOnChosenCard(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             if (!CanCastOnPlayer(Spell, TargetSpellContext))
@@ -325,7 +315,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GetEligibleCards(TargetSpellContext).Contains(TargetSpellContext.SelectedCard);
         }
 
-        // The player confirmed the choice: the discards are chosen first when the spell costs any. The chosen card cannot be discarded.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;

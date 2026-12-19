@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Sacrifice choice for a creature exchange. Each chosen card goes back to the exchange, which asks for the next one or completes the exchange.</summary>
     public sealed class ActionPanelCreatureExchangeSacrifice : ActionPanelSpellChoice
     {
         private readonly ActionPanelCreatureExchange Exchange;

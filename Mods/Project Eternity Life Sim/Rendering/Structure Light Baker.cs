@@ -1,0 +1,483 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // Bakes a structure's light volume on the GPU from depth maps of its own models.
+    // Sky maps look down on the structure from directions spread over the sky; each indoor lamp gets six cube faces.
+    // The maps are drawn a few per frame so a bake never stalls the game; LightVolumeFill then fills every voxel in one dispatch.
+    // A quality bake instead hands the same volume and lamps to LightVolumeTracer, which adds soft shadows and bounced light.
+    // A Max bake then hands the structure's models, its plain boxes, its lamps, and what stands around it to LightmapBaker for lightmaps
+    // of the models. Each lamp lights with its own color times intensity; night lamps are never baked, so they can switch on and off.
+    // A quality bake times its volume trace and its lightmaps, which HouseLightAtlas uses to estimate the next bakes.
+    public sealed class StructureLightBaker : IDisposable
+    {
+        public const int MaxLamps = 16;
+        const int SkyRayCount = 32;
+        const int SkyColumns = 8;
+        const int LampColumns = 12;
+        const int TilesPerFrame = 12;
+        // The smallest voxel. Larger structures use larger voxels to fit in a slot.
+        const float FinestStep = 8f;
+        // Room around the walls for light leaving through doors and windows, and for the ground below the first floor.
+        const float SidePad = 64f;
+        const float BelowPad = 16f;
+        const float AbovePad = 32f;
+        const float LampNear = 1f;
+        const float LampFar = 16f * PracticeMath.UnitsPerMeter;
+
+        static readonly Vector3[] ArraySkyRay;
+        static readonly Vector3[] ArrayFaceAxis;
+        static readonly Vector3[] ArrayFaceUp;
+
+        readonly GraphicsDevice Device;
+        readonly RenderTarget2D SkyMaps;
+        readonly RenderTarget2D LampMaps;
+        readonly LightVolumeFill Fill;
+        readonly LightVolumeTracer Tracer;
+        readonly LightmapBaker LightmapBaker;
+        readonly LightmapSurroundings Surroundings;
+        readonly Matrix[] ArrayView;
+        readonly Vector4[] ArrayLamp;
+        readonly Vector3[] ArrayLampColor;
+        readonly Vector4[] ArrayResultLight;
+        readonly Vector4[] ArrayResultAim;
+        readonly Matrix LampProjection;
+        readonly Stopwatch BakeTime;
+
+        Structure BakingStructure;
+        bool Quality;
+        int Level;
+        int LightmapPaths;
+        bool VolumeTraced;
+        Vector4[] ArrayResultSun;
+        int BakingRevision;
+        List<BakedLamp> ListBakedLamp;
+        Vector3 Origin;
+        float Step;
+        int SizeX;
+        int SizeY;
+        int SizeZ;
+        int LampCount;
+        int NextTile;
+        float SkyBias;
+        // How long the last quality bake took to trace its volume, then its lightmaps, in seconds.
+        double VolumeSeconds;
+        double LightmapSeconds;
+
+        // Cosine-weighted directions over the upper half of the sky, so each map counts the same.
+        static StructureLightBaker()
+        {
+            ArraySkyRay = new Vector3[SkyRayCount];
+            float GoldenAngle = MathHelper.Pi * (3f - MathF.Sqrt(5f));
+            for (int R = 0; R < SkyRayCount; R++)
+            {
+                float Share = (R + 0.5f) / SkyRayCount;
+                float Spread = MathF.Sqrt(Share);
+                float Turn = R * GoldenAngle;
+                ArraySkyRay[R] = new Vector3(Spread * MathF.Cos(Turn), MathF.Sqrt(1f - Share), Spread * MathF.Sin(Turn));
+            }
+
+            ArrayFaceAxis = new Vector3[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ };
+            ArrayFaceUp = new Vector3[] { Vector3.UnitY, Vector3.UnitY, Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitY, Vector3.UnitY };
+        }
+
+        public StructureLightBaker(GraphicsDevice Device)
+        {
+            this.Device = Device;
+            int LampRows = (MaxLamps * 6 + LampColumns - 1) / LampColumns;
+            int TileSize = LightVolumeFill.TileSize;
+            SkyMaps = new RenderTarget2D(Device, SkyColumns * TileSize, (SkyRayCount / SkyColumns) * TileSize, false, SurfaceFormat.Single, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            LampMaps = new RenderTarget2D(Device, LampColumns * TileSize, LampRows * TileSize, false, SurfaceFormat.Single, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            Fill = new LightVolumeFill(Device, SkyRayCount + MaxLamps * 6, MaxLamps);
+            Tracer = new LightVolumeTracer(Device, LifeSimRenderResources.Get(Device).Content);
+            LightmapBaker = new LightmapBaker(Device);
+            Surroundings = new LightmapSurroundings();
+            int VoxelCount = StructureLightBake.SlotX * StructureLightBake.SlotY * StructureLightBake.SlotZ;
+            ArrayView = new Matrix[SkyRayCount + MaxLamps * 6];
+            ArrayLamp = new Vector4[MaxLamps];
+            ArrayLampColor = new Vector3[MaxLamps];
+            ArrayResultLight = new Vector4[VoxelCount];
+            ArrayResultAim = new Vector4[VoxelCount];
+            LampProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver2, 1f, LampNear, LampFar);
+            BakeTime = new Stopwatch();
+        }
+
+        public bool IsBaking()
+        {
+            return BakingStructure != null;
+        }
+
+        public Structure BakedStructure()
+        {
+            return BakingStructure;
+        }
+
+        internal string TraceStatus()
+        {
+            if (VolumeTraced)
+            {
+                return "Lightmaps " + LightmapBaker.Progress().ToString("P0");
+            }
+            return Tracer.Status();
+        }
+
+        public bool IsQuality()
+        {
+            return Quality;
+        }
+
+        public double LastVolumeSeconds()
+        {
+            return VolumeSeconds;
+        }
+
+        public double LastLightmapSeconds()
+        {
+            return LightmapSeconds;
+        }
+
+        // Settings is null for the fast bake. A Max bake reads the ground, pieces, and trees around the house from the loaded chunks in Maps.
+        public void Start(Structure House, LightTraceSettings Settings, IList<MapInfo> Maps)
+        {
+            BakingStructure = House;
+            BakingRevision = House.Revision;
+            Quality = Settings != null;
+            Level = 0;
+            LightmapPaths = 0;
+            VolumeTraced = false;
+            BakeTime.Restart();
+            if (Quality)
+            {
+                Level = Settings.Level;
+                LightmapPaths = Settings.LightmapPaths;
+            }
+
+            Surroundings.Clear();
+            if (LightmapPaths > 0)
+            {
+                Surroundings.Gather(Device, House, Maps);
+            }
+
+            NextTile = 0;
+            FitVolume(House);
+            PlaceSkyMaps();
+            PlaceLamps(House);
+            if (Quality)
+            {
+                // Cells finer than a voxel keep thin walls solid for the rays.
+                Tracer.Start(new StructureTraceScene(House), Origin, Step, SizeX, SizeY, SizeZ, Step / Settings.CellsPerVoxel, ArrayLamp, ArrayLampColor, LampCount, 1f, 0.3f,
+                    Settings);
+                return;
+            }
+
+            RenderTargetBinding[] ArrayPrevious = Device.GetRenderTargets();
+            Viewport PreviousViewport = Device.Viewport;
+            Device.SetRenderTarget(SkyMaps);
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.White, 1f, 0);
+            Device.SetRenderTarget(LampMaps);
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.White, 1f, 0);
+            Device.SetRenderTargets(ArrayPrevious);
+            Device.Viewport = PreviousViewport;
+        }
+
+        // Draws the next maps. Returns the bake once every map is drawn and the volume is filled, null before that.
+        public StructureLightBake Advance(CharacterShadow Shadows)
+        {
+            if (Quality)
+            {
+                if (!VolumeTraced)
+                {
+                    if (!Tracer.Advance())
+                    {
+                        return null;
+                    }
+
+                    if (ArrayResultSun == null)
+                    {
+                        ArrayResultSun = new Vector4[ArrayResultLight.Length];
+                    }
+
+                    Tracer.Read(ArrayResultLight, ArrayResultAim, ArrayResultSun);
+                    VolumeTraced = true;
+                    VolumeSeconds = BakeTime.Elapsed.TotalSeconds;
+                    LightmapSeconds = 0d;
+                    if (LightmapPaths > 0)
+                    {
+                        StartLightmaps();
+                        return null;
+                    }
+
+                    BakingStructure = null;
+                    return CopyResult(null);
+                }
+
+                BakedLightmap Lightmap = LightmapBaker.Advance();
+                if (Lightmap == null)
+                {
+                    return null;
+                }
+
+                BakingStructure = null;
+                Surroundings.Clear();
+                LightmapSeconds = BakeTime.Elapsed.TotalSeconds - VolumeSeconds;
+                return CopyResult(Lightmap);
+            }
+
+            int TileCount = SkyRayCount + LampCount * 6;
+            int LastTile = Math.Min(TileCount, NextTile + TilesPerFrame);
+            RenderTargetBinding[] ArrayPrevious = Device.GetRenderTargets();
+            Viewport PreviousViewport = Device.Viewport;
+            Shadows.DrawSceneDepth(Device, Depth =>
+            {
+                DrawTiles(Depth, LastTile);
+            });
+            Device.SetRenderTargets(ArrayPrevious);
+            Device.Viewport = PreviousViewport;
+            if (NextTile < TileCount)
+            {
+                return null;
+            }
+
+            StructureLightBake Bake = FillVolume();
+            BakingStructure = null;
+            return Bake;
+        }
+
+        void FitVolume(Structure House)
+        {
+            MeasureVolume(House, out Origin, out Step, out SizeX, out SizeY, out SizeZ);
+        }
+
+        // The volume a bake of the structure fills: its corner, its voxel size, and its voxel counts.
+        public static void MeasureVolume(Structure House, out Vector3 Origin, out float Step, out int SizeX, out int SizeY, out int SizeZ)
+        {
+            Vector3 Low = new Vector3(float.MaxValue);
+            Vector3 High = new Vector3(float.MinValue);
+            foreach (BuildingItem ActiveBuilding in House.Buildings)
+            {
+                BoxVolume Box = ActiveBuilding.Body;
+                Vector3 Center = new Vector3(Box.Position.X, Box.Position.Z + Box.Height * 0.5f, Box.Position.Y);
+                Matrix Turn = Matrix.CreateRotationY(-Box.Angle);
+                for (int C = 0; C < 8; C++)
+                {
+                    Vector3 Corner = new Vector3(Box.Width * Side(C, 1), Box.Height * Side(C, 2), Box.Length * Side(C, 4)) * 0.5f;
+                    Vector3 Placed = Center + Vector3.Transform(Corner, Turn);
+                    Low = Vector3.Min(Low, Placed);
+                    High = Vector3.Max(High, Placed);
+                }
+            }
+
+            Low -= new Vector3(SidePad, BelowPad, SidePad);
+            High += new Vector3(SidePad, AbovePad, SidePad);
+            Vector3 Span = High - Low;
+            Step = Math.Max(FinestStep, Math.Max(Span.X / StructureLightBake.SlotX, Math.Max(Span.Y / StructureLightBake.SlotY, Span.Z / StructureLightBake.SlotZ)));
+            Origin = Low;
+            SizeX = Math.Min(StructureLightBake.SlotX, Convert.ToInt32(MathF.Ceiling(Span.X / Step)));
+            SizeY = Math.Min(StructureLightBake.SlotY, Convert.ToInt32(MathF.Ceiling(Span.Y / Step)));
+            SizeZ = Math.Min(StructureLightBake.SlotZ, Convert.ToInt32(MathF.Ceiling(Span.Z / Step)));
+        }
+
+        static float Side(int Corner, int Bit)
+        {
+            if ((Corner & Bit) == 0)
+            {
+                return -1f;
+            }
+
+            return 1f;
+        }
+
+        // Each sky map is an orthographic view down one sky direction, framing the whole volume.
+        void PlaceSkyMaps()
+        {
+            Vector3 Extent = new Vector3(SizeX, SizeY, SizeZ) * Step;
+            Vector3 Center = Origin + Extent * 0.5f;
+            float Radius = Extent.Length() * 0.5f;
+            Matrix Projection = Matrix.CreateOrthographic(Radius * 2f, Radius * 2f, 1f, Radius * 4f);
+            for (int S = 0; S < SkyRayCount; S++)
+            {
+                Vector3 SkyRay = ArraySkyRay[S];
+                Vector3 Up = Vector3.Up;
+                if (Math.Abs(SkyRay.Y) > 0.99f)
+                {
+                    Up = Vector3.Forward;
+                }
+
+                ArrayView[S] = Matrix.CreateLookAt(Center + SkyRay * Radius * 2f, Center, Up) * Projection;
+            }
+
+            // One voxel of slack, in the maps' depth range.
+            SkyBias = Step / (Radius * 4f - 1f);
+        }
+
+        // A lamp counts as indoors when a floor or roof stands above it. Lamps in the open keep their real-time light.
+        void PlaceLamps(Structure House)
+        {
+            ListBakedLamp = BakedLamps(House);
+            LampCount = ListBakedLamp.Count;
+            for (int L = 0; L < LampCount; L++)
+            {
+                Vector4 Bulb = ListBakedLamp[L].Bulb;
+                Vector3 Position = new Vector3(Bulb.X, Bulb.Y, Bulb.Z);
+                ArrayLamp[L] = new Vector4(Position, Math.Min(Bulb.W, LampFar));
+                ArrayLampColor[L] = ListBakedLamp[L].LightColor;
+                for (int F = 0; F < 6; F++)
+                {
+                    ArrayView[SkyRayCount + L * 6 + F] = Matrix.CreateLookAt(Position, Position + ArrayFaceAxis[F], ArrayFaceUp[F]) * LampProjection;
+                }
+            }
+        }
+
+        // The lamps a bake holds, as they are now: the first MaxLamps lit at every hour whose bulb stands under a floor or roof. A saved bake
+        // gets the same list back, since its fingerprint guarantees the same furniture and lamp settings.
+        public static List<BakedLamp> BakedLamps(Structure House)
+        {
+            List<BakedLamp> ListLamp = new List<BakedLamp>();
+            foreach (FurnitureItem ActiveFurniture in House.Furniture)
+            {
+                Vector4 Bulb;
+                if (ListLamp.Count < MaxLamps && LampGlow.IsAlwaysOn(ActiveFurniture) && LampGlow.HasLampLight(ActiveFurniture, Vector3.Zero, out Bulb) && IsUnderCover(House, Bulb))
+                {
+                    ListLamp.Add(new BakedLamp(ActiveFurniture));
+                }
+            }
+
+            return ListLamp;
+        }
+
+        static bool IsUnderCover(Structure House, Vector4 Bulb)
+        {
+            foreach (BuildingItem ActiveBuilding in House.Buildings)
+            {
+                if (ActiveBuilding.Kind != BuildingKind.Roof && ActiveBuilding.Kind != BuildingKind.Floor && ActiveBuilding.Kind != BuildingKind.FlimsyFloor)
+                {
+                    continue;
+                }
+
+                BoxVolume Box = ActiveBuilding.Body;
+                if (Box.Position.Z < Bulb.Y)
+                {
+                    continue;
+                }
+
+                Vector2 Offset = new Vector2(Bulb.X - Box.Position.X, Bulb.Z - Box.Position.Y);
+                float Cos = MathF.Cos(Box.Angle);
+                float Sin = MathF.Sin(Box.Angle);
+                // Undoes the piece's turn, the inverse of its RotationY(-Angle).
+                Vector2 Along = new Vector2(Offset.X * Cos + Offset.Y * Sin, Offset.Y * Cos - Offset.X * Sin);
+                if (Math.Abs(Along.X) <= Box.Width * 0.5f && Math.Abs(Along.Y) <= Box.Length * 0.5f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        void DrawTiles(Effect Depth, int LastTile)
+        {
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.Default;
+            Device.RasterizerState = RasterizerState.CullNone;
+            for (; NextTile < LastTile; NextTile++)
+            {
+                if (NextTile < SkyRayCount)
+                {
+                    Device.SetRenderTarget(SkyMaps);
+                    Device.Viewport = TileViewport(NextTile, SkyColumns);
+                }
+                else
+                {
+                    Device.SetRenderTarget(LampMaps);
+                    Device.Viewport = TileViewport(NextTile - SkyRayCount, LampColumns);
+                }
+
+                PlacedBoxDraw.StructureDepth(Device, Depth, BakingStructure, ArrayView[NextTile], Matrix.Identity, false);
+            }
+        }
+
+        static Viewport TileViewport(int Tile, int Columns)
+        {
+            int TileSize = LightVolumeFill.TileSize;
+            return new Viewport((Tile % Columns) * TileSize, (Tile / Columns) * TileSize, TileSize, TileSize);
+        }
+
+        StructureLightBake FillVolume()
+        {
+            int VoxelCount = SizeX * SizeY * SizeZ;
+            float LampBias = Math.Min(Step, BuildFloor.Thickness * 0.5f);
+            Fill.Fill(Origin, Step, SizeX, SizeY, SizeZ, SkyMaps, SkyRayCount, SkyColumns, SkyBias, LampMaps, LampCount, LampColumns, LampBias, ArrayView, ArrayLamp, ArrayLampColor, LampProjection, false);
+            Fill.Read(VoxelCount, ArrayResultLight, ArrayResultAim);
+            return CopyResult(null);
+        }
+
+        void StartLightmaps()
+        {
+            List<PlacedPiece> ListPiece = new List<PlacedPiece>();
+            List<Matrix> ListWorld = new List<Matrix>();
+            List<bool> ListFixture = new List<bool>();
+            PlacedBoxDraw.CopyLightmapPieces(BakingStructure.Buildings, BakingStructure.Furniture, ListPiece, ListWorld, ListFixture);
+            List<string> ListModelPath = new List<string>();
+            foreach (PlacedPiece LightmapPiece in ListPiece)
+            {
+                ListModelPath.Add(LightmapPiece.Model);
+            }
+
+            List<Vector3> ListBlockerCorner = new List<Vector3>();
+            List<Vector3> ListBlockerAlbedo = new List<Vector3>();
+            PlacedBoxDraw.CopyLightmapBlockers(BakingStructure.Buildings, BakingStructure.Furniture, ListBlockerCorner, ListBlockerAlbedo);
+            LightmapBaker.Start(ListModelPath, ListWorld, ListFixture, ListBlockerCorner, ListBlockerAlbedo, Surroundings, ArrayLamp, ArrayLampColor, LampCount, false, LightmapPaths);
+        }
+
+        StructureLightBake CopyResult(BakedLightmap Lightmap)
+        {
+            int VoxelCount = SizeX * SizeY * SizeZ;
+            StructureLightBake Bake = new StructureLightBake(BakingRevision, Origin, Step, SizeX, SizeY, SizeZ, ListBakedLamp, Level, Lightmap);
+            for (int V = 0; V < VoxelCount; V++)
+            {
+                Bake.ArrayLight[V] = new HalfVector4(ArrayResultLight[V]);
+                Bake.ArrayAim[V] = new HalfVector4(ArrayResultAim[V]);
+            }
+
+            if (Quality)
+            {
+                for (int V = 0; V < VoxelCount; V++)
+                {
+                    Bake.ArraySun[V] = new HalfVector4(ArrayResultSun[V]);
+                }
+            }
+
+            return Bake;
+        }
+
+        public void Dispose()
+        {
+            SkyMaps.Dispose();
+            LampMaps.Dispose();
+            Fill.Dispose();
+            Tracer.Dispose();
+            LightmapBaker.Dispose();
+        }
+    }
+
+    // The structure's pieces, for the quality bake's voxel slices.
+    public class StructureTraceScene : LightTraceScene
+    {
+        readonly Structure House;
+
+        public StructureTraceScene(Structure House)
+        {
+            this.House = House;
+        }
+
+        public override void DrawGeometry(GraphicsDevice Device, Effect Voxel, Matrix ViewProjection, bool FloorsOnly)
+        {
+            PlacedBoxDraw.StructureDepth(Device, Voxel, House, ViewProjection, Matrix.Identity, FloorsOnly);
+        }
+    }
+}

@@ -22,12 +22,23 @@
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Racing\Project Eternity Racing.csproj" />
     <ProjectReference Include="..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
+    <ProjectReference Include="..\Project Eternity Image Viewer\Project Eternity Image Viewer.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="Racing Map Viewer.cs" />
+    <Compile Include="Track Editor Space.cs" />
+    <Compile Include="Track Layout Drawer.cs" />
+    <Compile Include="Track Marker Cube.cs" />
+    <Compile Include="Track Object Marker.cs" />
+    <Compile Include="Track Width Marker.cs" />
     <Compile Include="Project Eternity Racing Map Editor.cs" />
     <Compile Include="Project Eternity Racing Map Editor.Designer.cs" DependentUpon="Project Eternity Racing Map Editor.cs" />
+    <Compile Include="Racing Craft Editor.cs" />
+    <Compile Include="Racing Craft Editor.Designer.cs" DependentUpon="Racing Craft Editor.cs" />
+    <Compile Include="Racing Vehicle Editor.cs" />
+    <Compile Include="Racing Vehicle Editor.Designer.cs" DependentUpon="Racing Vehicle Editor.cs" />
+    <Compile Include="Racing Vehicle Viewer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
 

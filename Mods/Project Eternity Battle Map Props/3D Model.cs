@@ -9,12 +9,14 @@ using System.Windows.Forms.Design;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
 #if !WINDOWS_UAP
 using ProjectEternity.Core.Editor;
 #endif
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.BattleMapScreen
 {
@@ -49,6 +51,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private readonly BattleMap Map;
 
         private Model ModelToDraw;
+        private Animated3DModel GltfModelToDraw;
+        private AlphaTestEffect GltfEffect;
+        private GameTime GltfDrawTime;
 
         private string _ModelPath;
         private Vector3 _Offset;
@@ -61,12 +66,26 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.Map = Map;
 
             _ModelPath = string.Empty;
+            GltfDrawTime = new GameTime();
 
             Scale = Vector3.One;
         }
 
         public override void LoadPreset(ContentManager Content)
         {
+        }
+
+        public override void Unload()
+        {
+            if (GltfModelToDraw != null)
+            {
+                GltfModelToDraw.Dispose();
+            }
+
+            if (GltfEffect != null)
+            {
+                GltfEffect.Dispose();
+            }
         }
 
         public override void DoLoad(BinaryReader BR)
@@ -77,18 +96,46 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             _Scale = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
             _Rotation = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
 
-            if (!string.IsNullOrEmpty(_ModelPath))
-            {
-                ModelToDraw = Map.Content.Load<Model>("Assets/Models/" + _ModelPath);
+            LoadModel();
+        }
 
-                foreach (ModelMesh mesh in ModelToDraw.Meshes)
+        /// <summary>A path ending in .glb is a file inside the Content folder. Any other path is a compiled model in Assets/Models.</summary>
+        private void LoadModel()
+        {
+            if (GltfModelToDraw != null)
+            {
+                GltfModelToDraw.Dispose();
+            }
+
+            ModelToDraw = null;
+            GltfModelToDraw = null;
+
+            if (string.IsNullOrEmpty(_ModelPath))
+            {
+                return;
+            }
+
+            if (_ModelPath.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+            {
+                GltfModelToDraw = new Animated3DModel(GameScreen.GraphicsDevice, Map.Content, ContentPaths.GetReadPath("Content/" + _ModelPath), null, Map.GetModelLighting());
+                GltfModelToDraw.IsLooping = true;
+                if (GltfModelToDraw.AnimationNames.Count > 0)
                 {
-                    foreach (ModelMeshPart part in mesh.MeshParts)
-                    {
-                        Effect NewEffect = Map.Content.Load<Effect>("Shaders/Default Shader 3D").Clone();
-                        NewEffect.Parameters["ModelTexture"].SetValue(((BasicEffect)part.Effect).Texture);
-                        part.Effect = NewEffect;
-                    }
+                    GltfModelToDraw.PlayAnimation(0);
+                }
+
+                return;
+            }
+
+            ModelToDraw = Map.Content.Load<Model>("Assets/Models/" + _ModelPath);
+
+            foreach (ModelMesh mesh in ModelToDraw.Meshes)
+            {
+                foreach (ModelMeshPart part in mesh.MeshParts)
+                {
+                    Effect NewEffect = Map.Content.Load<Effect>("Shaders/Default Shader 3D").Clone();
+                    NewEffect.Parameters["ModelTexture"].SetValue(((BasicEffect)part.Effect).Texture);
+                    part.Effect = NewEffect;
                 }
             }
         }
@@ -112,6 +159,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Update(GameTime gameTime)
         {
+            if (GltfModelToDraw != null)
+            {
+                GltfModelToDraw.Update(gameTime);
+            }
         }
 
         public override void OnUnitSelected(ActionPanel PanelOwner, Squad SelectedUnit)
@@ -155,10 +206,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public override void Draw3D(GraphicsDevice GraphicsDevice, Matrix View, CustomSpriteBatch g)
         {
-            float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4,
-                                                                    aspectRatio,
-                                                                    1, 10000);
+            if (GltfModelToDraw != null && Map.Show3DObjects)
+            {
+                if (GltfEffect == null || GltfEffect.IsDisposed || GltfEffect.GraphicsDevice != GraphicsDevice)
+                {
+                    GltfEffect = new AlphaTestEffect(GraphicsDevice);
+                }
+
+                GltfModelToDraw.Draw(GraphicsDevice, GltfDrawTime, GltfEffect, View, Projection, GetWorld());
+            }
 
             if (ModelToDraw != null && Map.Show3DObjects)
             {
@@ -171,12 +227,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 }
                 
-                DrawModel2(ModelToDraw, View, Projection,
-                    Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.X))
-                    * Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.Y))
-                    * Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.Z))
-                    * Matrix.CreateScale(Scale.X, Scale.Y, Scale.Z)
-                    * Matrix.CreateTranslation((Position.X + Offset.X) * Map.TileSize.X, (Position.Z + Offset.Z) * Map.LayerHeight, (Position.Y + Offset.Y) * Map.TileSize.Y));
+                DrawModel2(ModelToDraw, View, Projection, GetWorld());
                 
                 foreach (ModelMesh mesh in ModelToDraw.Meshes)
                 {
@@ -189,17 +240,26 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 GraphicsDevice.DepthStencilState = DepthStencilState.DepthRead;
                 GraphicsDevice.BlendState = BlendState.AlphaBlend;
 
-                DrawModel2(ModelToDraw, View, Projection,
-                    Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.X))
-                    * Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.Y))
-                    * Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.Z))
-                    * Matrix.CreateScale(Scale.X, Scale.Y, Scale.Z)
-                    * Matrix.CreateTranslation((Position.X + Offset.X) * Map.TileSize.X, (Position.Z + Offset.Z) * Map.LayerHeight, (Position.Y + Offset.Y) * Map.TileSize.Y));
+                DrawModel2(ModelToDraw, View, Projection, GetWorld());
 
                 GraphicsDevice.DepthStencilState = DepthStencilState.Default;
 
                 GraphicsDevice.BlendState = BlendState.AlphaBlend;
             }
+        }
+
+        /// <summary>
+        /// Rotation is in degrees around the render axes. Offset is in squares, and its Z is in layers.
+        /// The map's world matrix places the model of a platform map with it, and is the identity on other maps.
+        /// </summary>
+        private Matrix GetWorld()
+        {
+            return Matrix.CreateRotationX(MathHelper.ToRadians(Rotation.X))
+                * Matrix.CreateRotationY(MathHelper.ToRadians(Rotation.Y))
+                * Matrix.CreateRotationZ(MathHelper.ToRadians(Rotation.Z))
+                * Matrix.CreateScale(Scale.X, Scale.Y, Scale.Z)
+                * Matrix.CreateTranslation((Position.X + Offset.X) * Map.TileSize.X, (Position.Z + Offset.Z) * Map.LayerHeight, (Position.Y + Offset.Y) * Map.TileSize.Y)
+                * Map.World;
         }
 
         private void DrawModel(Model model, Matrix view, Matrix projection, Matrix world)
@@ -256,7 +316,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         [Editor(typeof(ModelSelector), typeof(UITypeEditor))]
 #endif
         [CategoryAttribute("Model")]
-        [DescriptionAttribute("The model path.")]
+        [DescriptionAttribute("The model path. A .glb path is read from the Content folder, any other path from the compiled models in Assets/Models.")]
         [DefaultValueAttribute(0)]
         public string ModelPath
         {
@@ -267,7 +327,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             set
             {
                 _ModelPath = value;
-                ModelToDraw = Map.Content.Load<Model>("Maps/Models/" + _ModelPath);
+                LoadModel();
             }
         }
 

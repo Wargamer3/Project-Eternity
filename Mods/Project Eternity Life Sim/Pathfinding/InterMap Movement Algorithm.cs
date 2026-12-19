@@ -44,10 +44,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     break;
                 }
 
-                foreach (MapInfo Next in Successors(Current))
+                foreach (MapInfo NextChunk in Successors(Current))
                 {
-                    ChunkHop Door = Belief.RouteLink(Current, Next);
-                    if (Door == null || ListClosed.Contains(Next))
+                    ChunkHop Door = Belief.RouteLink(Current, NextChunk);
+                    if (Door == null || ListClosed.Contains(NextChunk))
                     {
                         continue;
                     }
@@ -65,17 +65,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     float NextCost = DicCost[Current] + (NextCostAdjustment);
                     float KnownCost;
-                    if (DicCost.TryGetValue(Next, out KnownCost) && NextCost >= KnownCost)
+                    if (DicCost.TryGetValue(NextChunk, out KnownCost) && NextCost >= KnownCost)
                     {
                         continue;
                     }
 
-                    DicCost[Next] = NextCost;
-                    DicParent[Next] = Current;
-                    DicEnteredBy[Next] = Door;
-                    if (!ListOpen.Contains(Next))
+                    DicCost[NextChunk] = NextCost;
+                    DicParent[NextChunk] = Current;
+                    DicEnteredBy[NextChunk] = Door;
+                    if (!ListOpen.Contains(NextChunk))
                     {
-                        ListOpen.Add(Next);
+                        ListOpen.Add(NextChunk);
                     }
                 }
             }
@@ -210,9 +210,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static List<MapInfo> Successors(MapInfo Node)
         {
             List<MapInfo> ListNext = new List<MapInfo>();
-            foreach (MapInfo Child in Node.DicNestedMapByName.Values)
+            foreach (MapInfo NestedChunk in Node.DicNestedMapByName.Values)
             {
-                ListNext.Add(Child);
+                ListNext.Add(NestedChunk);
             }
 
             foreach (MapInfo Neighbour in Node.DicNeighbourByName.Values)

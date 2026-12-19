@@ -5,10 +5,10 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Rehearses battles on copied state for invasion previews and AI decisions.</summary>
     public sealed class AIBattleForecast
     {
         private const int SampleCount = 3;
+        private const int DamagingHitThreshold = 10;
         public const int ItemSampleCount = SampleCount * 2;
 
         private readonly SorcererStreetBattleContext Original;
@@ -22,30 +22,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Dictionary<Player, Player> DicPlayerCopy;
         private readonly Dictionary<Card, Card> DicCardCopy;
 
-        public AIBattleForecast(SorcererStreetBattleContext Original, SorcererStreetBattleParams CatalogOwner)
-            : this(Original, Original.InvaderCreature, Original.DefenderCreature, Original.BattleNumber, CatalogOwner)
+        public AIBattleForecast(SorcererStreetBattleContext Original, AIBattleSimulation Simulation)
+            : this(Original, Original.InvaderCreature, Original.DefenderCreature, Original.BattleNumber, Simulation)
         {
         }
 
         public AIBattleForecast(SorcererStreetMap Map, TerrainSorcererStreet Destination, int InvaderIndex, CreatureCard Invader = null, SpellActivationContext SpellContext = null, int SpellCost = 0)
-            : this(new SorcererStreetBattleContext(), GetCombatant(Map, Map.ListPlayer[InvaderIndex], Invader), GetCombatant(Map, Destination.PlayerOwner, Destination.DefendingCreature), Map.GlobalSorcererStreetBattleContext.BattleNumber + 1, Map.SorcererStreetParams)
+            : this(new SorcererStreetBattleContext(), GetCombatant(Map, Map.ListPlayer[InvaderIndex], Invader), GetCombatant(Map, Destination.PlayerOwner, Destination.DefendingCreature), Map.GlobalSorcererStreetBattleContext.BattleNumber + 1, Map.GetAIBattleSimulation())
         {
             Original.SetBattlefield(Map, Destination);
             this.SpellContext = SpellContext;
             this.SpellCost = SpellCost;
         }
 
-        private AIBattleForecast(SorcererStreetBattleContext Original, BattleCreatureInfo Invader, BattleCreatureInfo Defender, int BattleNumber, SorcererStreetBattleParams CatalogOwner)
+        private AIBattleForecast(SorcererStreetBattleContext Original, BattleCreatureInfo Invader, BattleCreatureInfo Defender, int BattleNumber, AIBattleSimulation Simulation)
         {
-            Battle = new SorcererStreetBattleContext();
+            Battle = Simulation.Battle;
+            Params = Simulation.Params;
             DicPlayerCopy = new Dictionary<Player, Player>();
             DicCardCopy = new Dictionary<Card, Card>();
             this.Original = Original;
             OriginalInvader = Invader;
             OriginalDefender = Defender;
             this.BattleNumber = BattleNumber;
-            Params = new SorcererStreetBattleParams(Battle, CatalogOwner);
-            Params.ActiveParser = new BattleTesterFormulaParser(Params);
         }
 
         private static BattleCreatureInfo GetCombatant(SorcererStreetMap Map, Player Owner, CreatureCard Creature)
@@ -72,6 +71,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public ItemForecast ChooseItem(List<Card> ListInvaderItem, List<Card> ListDefenderItem, bool ChoosingForInvader)
         {
             return ChooseItem(OriginalInvader, ListInvaderItem, ListDefenderItem, ChoosingForInvader, 0, null);
+        }
+
+        public bool IsLandLostWithoutDefenseItemAI(List<Card> ListInvaderItem)
+        {
+            foreach (Card InvaderItem in ListInvaderItem)
+            {
+                for (int S = 0; S < SampleCount; S++)
+                {
+                    Play(OriginalInvader, InvaderItem, null, S, 0, null);
+                    if (!DefenderHoldsLand)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public ItemForecast ChooseInvasionItem(CreatureCard Creature, int SummonCost, List<Card> ListSacrifice)
@@ -145,7 +161,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                // Items are chosen blind. Account for passing and the strongest useful reply.
                 ItemForecast CombinedOutcome = new ItemForecast(ItemChoice, ItemCost);
                 CombinedOutcome.AddOutcome(OpponentPasses);
                 CombinedOutcome.AddOutcome(BestResponse);
@@ -157,6 +172,70 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return BestChoice;
         }
 
+        public AIInvasionTrials RunInvasionTrialsAI(CreatureCard Creature, int HandIndex, int SummonCost, List<Card> ListSacrifice)
+        {
+            Player InvadingPlayer = OriginalInvader.Owner;
+            BattleCreatureInfo Invader = new BattleCreatureInfo(Creature, OriginalInvader.Owner, OriginalInvader.OwnerTeam)
+            {
+                PlayerIndex = OriginalInvader.PlayerIndex
+            };
+
+            AIInvasionTrials Trials = new AIInvasionTrials(Creature, HandIndex, SummonCost);
+            List<Card> ListDefenderItem = GetItemChoices(OriginalDefender.Owner, OriginalDefender.Creature);
+            int DefenderStartingHP = OriginalDefender.Creature.CurrentHP;
+            foreach (Card InvaderItem in GetItemChoices(InvadingPlayer, Creature))
+            {
+                int ItemCost = GetItemCost(InvadingPlayer, InvaderItem, Original);
+                if (ListSacrifice.Contains(InvaderItem) || SummonCost + ItemCost > InvadingPlayer.Gold)
+                {
+                    continue;
+                }
+
+                AIInvasionTrialColumn ItemColumn = new AIInvasionTrialColumn(InvaderItem, ItemCost);
+                foreach (Card DefenderItem in ListDefenderItem)
+                {
+                    for (int S = 0; S < SampleCount; S++)
+                    {
+                        Play(Invader, InvaderItem, DefenderItem, S, SummonCost, ListSacrifice);
+                        RecordInvasionTrial(Trials, ItemColumn, DefenderStartingHP);
+                    }
+                }
+
+                Trials.ListColumn.Add(ItemColumn);
+            }
+
+            Trials.ClearUndamagingStalemates();
+            return Trials;
+        }
+
+        private void RecordInvasionTrial(AIInvasionTrials Trials, AIInvasionTrialColumn ItemColumn, int DefenderStartingHP)
+        {
+            if (!DefenderHoldsLand)
+            {
+                ItemColumn.Wins++;
+                Trials.Wins++;
+                Trials.GoodOutcomes++;
+                return;
+            }
+
+            if (InvaderRemainsOnBoard)
+            {
+                ItemColumn.Stalemates++;
+                Trials.Stalemates++;
+            }
+            else
+            {
+                ItemColumn.Deaths++;
+                Trials.Deaths++;
+            }
+
+            if (Battle.DefenderCreature.Creature.CurrentHP + DamagingHitThreshold <= DefenderStartingHP)
+            {
+                ItemColumn.DamagingTrials++;
+                Trials.GoodOutcomes++;
+            }
+        }
+
         private static int GetItemCost(Player Owner, Card Item, SorcererStreetBattleContext Battle)
         {
             if (Item == null)
@@ -166,7 +245,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Owner.GetFinalCardCost(Item, null, Battle);
         }
 
-        /// <summary>One item the rehearsal tried, with the sampled scores for captures, losing the land, and leaving the board.</summary>
         public sealed class ItemForecast
         {
             public readonly Card Item;

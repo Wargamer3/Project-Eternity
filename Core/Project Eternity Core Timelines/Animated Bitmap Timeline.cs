@@ -248,6 +248,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
         }
 
+        public override void ResetAnimationLayer()
+        {
+            base.ResetAnimationLayer();
+            if (ActiveSprite != null)
+            {
+                ActiveSprite.SetFrame(0);
+            }
+        }
+
         public override void Draw(CustomSpriteBatch g, bool IsInEditMode)
         {
             SpriteEffects ActiveEffect = SpriteEffects.None;

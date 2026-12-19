@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Editor;
+using ProjectEternity.Core.Scripts;
 using ProjectEternity.Editors.MapEditor;
 using ProjectEternity.GameScreens.BattleMapScreen;
 using ProjectEternity.GameScreens.SorcererStreetScreen;
@@ -15,6 +16,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
     {
 
         private static SorcererStreetBattleParams Params;
+        private SorcererStreetMap ActiveSorcererStreetMap;
         class SorcererStreetMapHelper : IMapHelper
         {
             private SorcererStreetMap ActiveMap;
@@ -52,7 +54,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 
             public Terrain GetTerrain(int GridX, int GridY, int LayerIndex)
             {
-                return ActiveMap.GetTerrain(new Vector3(GridX, GridY, LayerIndex));
+                return ActiveMap.LayerManager.ListLayer[LayerIndex].ArrayTerrain[GridX, GridY];
             }
 
             public DrawableTile GetTile(int GridX, int GridY, int LayerIndex)
@@ -131,12 +133,31 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 
                 if (UpdateTerrain)
                 {
-                    TerrainSorcererStreet NewTerrain = new TerrainSorcererStreet(TerrainPreset, new Point(GridX, GridY), LayerIndex);
-                    NewTerrain.Owner = ActiveMap;
-                    NewTerrain.WorldPosition = new Vector3(GridX * ActiveMap.TileSize.X, GridY * ActiveMap.TileSize.Y, (LayerIndex + NewTerrain.Height) * ActiveMap.LayerHeight);
+                    TerrainSorcererStreet PaintedTerrain = ActiveLayer.ArrayTerrain[GridX, GridY];
+                    PaintedTerrain.TerrainTypeIndex = TerrainPreset.TerrainTypeIndex;
+                    UpdateTerrainArea(PaintedTerrain);
                 }
 
                 ActiveMap.Reset();
+            }
+
+            private void UpdateTerrainArea(TerrainSorcererStreet PaintedTerrain)
+            {
+                Area TerrainArea = ActiveMap.GetTerrainArea(PaintedTerrain);
+                if (ActiveMap.TerrainHolder.ListTerrainType[PaintedTerrain.TerrainTypeIndex] == TerrainSorcererStreet.NotAssigned)
+                {
+                    if (TerrainArea != null)
+                    {
+                        TerrainArea.ListTerrainInArea.Remove(PaintedTerrain);
+                    }
+
+                    return;
+                }
+
+                if (TerrainArea == null)
+                {
+                    ActiveMap.ListArea[0].ListTerrainInArea.Add(PaintedTerrain);
+                }
             }
 
             public void RemoveTileset(int TilesetIndex)
@@ -167,11 +188,11 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 
                     ++RealIndex;
 
-                    for (int L2 = 0; L2 < ActiveMap.LayerManager.ListLayer[L].ListSubLayer.Count; ++L2)
+                    for (int S = 0; S < ActiveMap.LayerManager.ListLayer[L].ListSubLayer.Count; ++S)
                     {
                         if (LayerIndex == RealIndex)
                         {
-                            return ActiveMap.LayerManager.ListLayer[L].ListSubLayer[L2];
+                            return ActiveMap.LayerManager.ListLayer[L].ListSubLayer[S];
                         }
 
                         ++RealIndex;
@@ -334,6 +355,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
                 SorcererStreetMap NewMap = new SorcererStreetMap(FilePath, new GameModeInfo(), ProjectEternitySorcererStreetEditor.Params);
                 BattleMapViewer.ActiveMap = NewMap;
                 NewMap.LayerManager.ListLayer.Add(new MapLayer(NewMap, 0));
+                NewMap.ListArea.Add(new Area("Center Area"));
 
                 SaveItem(FilePath, FilePath);
             }
@@ -357,10 +379,47 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 
             BattleMapViewer.Preload();
             SorcererStreetMap ActiveMap = new SorcererStreetMap(MapLogicName, new GameModeInfo(), ProjectEternitySorcererStreetEditor.Params);
+            ActiveSorcererStreetMap = ActiveMap;
             Helper = new SorcererStreetMapHelper(ActiveMap);
             InitMap(ActiveMap);
 
             this.Text = BattleMapViewer.ActiveMap.MapName + " - Project Eternity Sorcerer Street Map Editor";
+        }
+
+        private void tsmImportBoard_Click(object sender, EventArgs e)
+        {
+            using OpenFileDialog ImageDialog = new OpenFileDialog
+            {
+                Title = "Decompressed executable image",
+                Filter = "Executable image (*.bin)|*.bin|All files (*.*)|*.*",
+            };
+            if (ImageDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            BoardTableImporter Importer = new BoardTableImporter(ImageDialog.FileName);
+            using BoardImportDialog BoardDialog = new BoardImportDialog(Importer.ListBoardName);
+            if (BoardDialog.ShowDialog(this) != DialogResult.OK || BoardDialog.GetSelectedBoardIndex() < 0)
+            {
+                return;
+            }
+
+            int BoardIndex = BoardDialog.GetSelectedBoardIndex();
+            Importer.ImportBoard(BoardIndex, ActiveSorcererStreetMap);
+            ActiveSorcererStreetMap.Reset();
+            BattleMapViewer.RefreshScrollbars();
+
+            foreach (MapScript ImportedScript in ActiveSorcererStreetMap.ListMapScript)
+            {
+                BattleMapViewer.ScriptHelper.InitScript(ImportedScript);
+            }
+
+            int UnsupportedSquareCount = Importer.GetUnsupportedSquareCount(BoardIndex);
+            if (UnsupportedSquareCount > 0)
+            {
+                MessageBox.Show(this, UnsupportedSquareCount + " squares have a type the game does not have yet and were left unassigned.", "Import Board", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
 
         protected override MapStatistics OpenMapProperties()
@@ -380,6 +439,8 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             ActiveSorcererStreetMap.MagicGoal = (int)PropertiesEditor.txtMagicGoal.Value;
             ActiveSorcererStreetMap.LowestDieRoll = (int)PropertiesEditor.txtLowestDieRoll.Value;
             ActiveSorcererStreetMap.HighestDieRoll = (int)PropertiesEditor.txtHighestDieRoll.Value;
+            ActiveSorcererStreetMap.Lighting = PropertiesEditor.Lighting;
+            ActiveSorcererStreetMap.UpdateModelLighting();
         }
     }
 }

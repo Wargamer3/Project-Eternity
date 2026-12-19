@@ -204,9 +204,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Selection.Structure != null)
             {
-                if (Selection.Chunk != null)
+                if (Selection.Chunk != null && Selection.Chunk.LooseFurniture.Remove(Box))
                 {
-                    Selection.Chunk.LooseFurniture.Remove(Box);
+                    WorldStream.QueueChunkSave(Selection.Chunk);
                 }
 
                 Selection.Structure.World.Add(Selection.Structure, Box);
@@ -222,6 +222,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Selection.Furniture.Add(Box);
                 }
+                WorldStream.QueueChunkSave(Selection.Chunk);
             }
 
             BuildingZones.Refresh(Selection.Chunk);
@@ -284,9 +285,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Selection.Structure != null)
             {
-                if (Selection.Chunk != null)
+                if (Selection.Chunk != null && Selection.Chunk.LooseBuildings.Remove(Box))
                 {
-                    Selection.Chunk.LooseBuildings.Remove(Box);
+                    WorldStream.QueueChunkSave(Selection.Chunk);
                 }
 
                 Selection.Structure.World.Add(Selection.Structure, Box);
@@ -302,6 +303,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Selection.Buildings.Add(Box);
                 }
+                WorldStream.QueueChunkSave(Selection.Chunk);
             }
 
             BuildingZones.Refresh(Selection.Chunk);
@@ -314,6 +316,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            IList<FurnitureItem> Furniture = null;
+            if (Box.Structure != null)
+            {
+                Furniture = Box.Structure.Furniture;
+            }
+            else if (Here != null)
+            {
+                Furniture = Here.LooseFurniture;
+            }
+            FurnitureItem Note = NoticeboardNotes.Attached(Box, Furniture);
+            while (Note != null)
+            {
+                Drop(Here, Note);
+                Note = NoticeboardNotes.Attached(Box, Furniture);
+            }
+            FurnitureItem Hanging = HangingChains.UnsupportedAfterRemoving(Box, Furniture);
+            while (Hanging != null)
+            {
+                Drop(Here, Hanging);
+                Hanging = HangingChains.UnsupportedAfterRemoving(Box, Furniture);
+            }
+
             if (Box.Structure != null)
             {
                 if (Here != null && Here.MapMapContainer != null)
@@ -323,9 +347,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Box.Structure.World.Remove(Box);
             }
-            else if (Here != null)
+            else if (Here != null && Here.LooseFurniture.Remove(Box))
             {
-                Here.LooseFurniture.Remove(Box);
+                WorldStream.QueueChunkSave(Here);
             }
 
             BuildingZones.Refresh(Here);
@@ -338,6 +362,84 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            IList<FurnitureItem> Furniture = null;
+            if (Box.Structure != null)
+            {
+                Furniture = Box.Structure.Furniture;
+            }
+            else if (Here != null)
+            {
+                Furniture = Here.LooseFurniture;
+            }
+
+            if (Furniture != null && (Box.Kind == BuildingKind.OverheadBeam || Box.Kind == BuildingKind.Floor))
+            {
+                IList<BuildingItem> Buildings;
+                if (Box.Structure != null)
+                {
+                    Buildings = Box.Structure.Buildings;
+                }
+                else
+                {
+                    Buildings = Here.LooseBuildings;
+                }
+
+                FurnitureItem Hanging = HangingChains.UnsupportedAfterRemoving(Box, Furniture, Buildings);
+                while (Hanging != null)
+                {
+                    Drop(Here, Hanging);
+                    Hanging = HangingChains.UnsupportedAfterRemoving(Box, Furniture, Buildings);
+                }
+            }
+
+            if (Furniture != null && WallPlan.IsBarBeam(Box))
+            {
+                IList<BuildingItem> Buildings;
+                if (Box.Structure != null)
+                {
+                    Buildings = Box.Structure.Buildings;
+                }
+                else
+                {
+                    Buildings = Here.LooseBuildings;
+                }
+
+                for (int F = Furniture.Count - 1; F >= 0; F--)
+                {
+                    FurnitureItem Corner = Furniture[F];
+                    if (!BuildPlan.BeamCornerOn(Corner, Box))
+                    {
+                        continue;
+                    }
+
+                    bool Supported = false;
+                    foreach (BuildingItem Beam in Buildings)
+                    {
+                        if (Beam != Box && WallPlan.IsBarBeam(Beam) && BuildPlan.BeamCornerOn(Corner, Beam))
+                        {
+                            Supported = true;
+                            break;
+                        }
+                    }
+                    if (!Supported)
+                    {
+                        Drop(Here, Corner);
+                    }
+                }
+            }
+
+            if (Box.Kind == BuildingKind.Door && Furniture != null)
+            {
+                for (int F = Furniture.Count - 1; F >= 0; F--)
+                {
+                    FurnitureItem Leaf = Furniture[F];
+                    if (BuiltDoor.BelongsToFrame(Leaf, Box))
+                    {
+                        Drop(Here, Leaf);
+                    }
+                }
+            }
+
             if (Box.Structure != null)
             {
                 if (Here != null && Here.MapMapContainer != null)
@@ -347,9 +449,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Box.Structure.World.Remove(Box);
             }
-            else if (Here != null)
+            else if (Here != null && Here.LooseBuildings.Remove(Box))
             {
-                Here.LooseBuildings.Remove(Box);
+                WorldStream.QueueChunkSave(Here);
             }
 
             BuildingZones.Refresh(Here);

@@ -14,6 +14,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Structures = new StructureWorld();
             Lots = new LotWorld();
+            ListRoadsideStructures = new List<Structure>();
+            DicCrossingsFromBank = new Dictionary<Vector2, List<RoadCrossing>>();
+            ListBuiltCrossings = new List<RoadCrossing>();
+            ListGeneratedRoutes = new List<Vector2[]>();
         }
 
         bool UnderWater(Vector2 At)

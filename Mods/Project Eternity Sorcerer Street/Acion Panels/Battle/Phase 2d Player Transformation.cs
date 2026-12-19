@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Transformations caused by an enchantment on the creature's owner. Those of its item follow.</summary>
     public sealed class ActionPanelBattlePlayerTransformationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattlePlayerTransformationPhase";

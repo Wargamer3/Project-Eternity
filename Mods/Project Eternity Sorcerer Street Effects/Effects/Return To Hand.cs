@@ -4,60 +4,53 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Returns a summoned creature from a map territory to its owner's hand.</summary>
-    public sealed class ReturnToHandEffect : SorcererStreetCreatureEffect
+    public sealed class ReturnToHandEffect : SorcererStreetEffect
     {
-
         public enum Targets { Self = 0, Opponent = 1, LastDestroyed = 2, Source = 3 }
 
         public static string Name = "Sorcerer Street Return To Hand";
 
-        private const byte RequireHandSpaceFlag = 0x80;
-        private const byte ReturnAnimationFlag = 0x40;
-        private Targets _Target;
+        private const int HandLimit = 6;
+        private const int HPPerEffectiveness = 5;
 
+        private Targets _Target;
         private bool _RequireHandSpace;
-        private string _ReturnAnimation = string.Empty;
+        private string _ReturnAnimation;
+        private string _LeftAnimation;
+        private string _RightAnimation;
 
         public ReturnToHandEffect()
             : base(Name, false)
         {
+            _ReturnAnimation = string.Empty;
+            _LeftAnimation = string.Empty;
+            _RightAnimation = string.Empty;
         }
 
         public ReturnToHandEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
+            _ReturnAnimation = string.Empty;
+            _LeftAnimation = string.Empty;
+            _RightAnimation = string.Empty;
         }
 
         protected override void Load(BinaryReader BR)
         {
-            byte Options = BR.ReadByte();
-            _Target = (Targets)(Options & ~(RequireHandSpaceFlag | ReturnAnimationFlag));
-            RequireHandSpace = (Options & RequireHandSpaceFlag) != 0;
-            ReturnAnimation = string.Empty;
-            if ((Options & ReturnAnimationFlag) != 0)
-            {
-                ReturnAnimation = BR.ReadString();
-            }
+            _Target = (Targets)BR.ReadByte();
+            _RequireHandSpace = BR.ReadBoolean();
+            _ReturnAnimation = BR.ReadString();
+            _LeftAnimation = BR.ReadString();
+            _RightAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            bool HasAnimation = !string.IsNullOrWhiteSpace(ReturnAnimation);
-            byte Options = (byte)_Target;
-            if (RequireHandSpace)
-            {
-                Options |= RequireHandSpaceFlag;
-            }
-            if (HasAnimation)
-            {
-                Options |= ReturnAnimationFlag;
-            }
-            BW.Write(Options);
-            if (HasAnimation)
-            {
-                BW.Write(ReturnAnimation);
-            }
+            BW.Write((byte)_Target);
+            BW.Write(_RequireHandSpace);
+            BW.Write(_ReturnAnimation);
+            BW.Write(_LeftAnimation);
+            BW.Write(_RightAnimation);
         }
 
         public override bool CanActivate()
@@ -65,24 +58,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return _Target != Targets.LastDestroyed || !string.IsNullOrEmpty(Params.Map.LastDestroyedCreaturePath);
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
+            if (_Target == Targets.Source && SpellContext.TerritoryAbility != null)
+            {
+                TerrainSorcererStreet SourceTerritory = SpellContext.TerritoryAbility.Terrain;
+                Params.AIEffectPreview.SpellWideEstimates.SetSourceLossGoldEstimate(AIExpectedCreatureState.GetVacatingValue(SourceTerritory, SourceTerritory.DefendingCreature));
+                return true;
+            }
+
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
 
             if (_Target == Targets.LastDestroyed || _Target == Targets.Source)
             {
                 return false;
             }
 
-            Player Owner = ExpectedCreatureState.Territory.PlayerOwner;
+            if (ExpectedCreatureState.Owner == SpellContext.SpellUser && ExpectedCreatureState.HP > (Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness + 1) * HPPerEffectiveness)
+            {
+                Params.AIEffectPreview.TargetExcludedByAI = true;
+            }
+
+            Player Owner = ExpectedCreatureState.Owner;
             int HandSize = Owner.ListCardInHand.Count;
             if (Owner == SpellContext.SpellUser && SpellContext.HandSpell != null)
             {
                 HandSize -= SpellContext.HandSpell.DiscardCost + 1;
             }
 
-            ExpectedCreatureState.ReturnsToHand = !RequireHandSpace || HandSize < 6;
+            ExpectedCreatureState.ReturnsToHand = !RequireHandSpace || HandSize < HandLimit;
             return true;
         }
 
@@ -101,7 +115,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Owner = LocalContext.SelfCreature.Owner;
                 }
 
-                if (Owner.ListCardInHand.Count > 6)
+                if (Owner.ListCardInHand.Count > HandLimit)
                 {
                     return null;
                 }
@@ -127,6 +141,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     TargetCreature = LocalContext.OpponentCreature;
                 }
+
+                if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && TargetCreature.FinalHP <= 0)
+                {
+                    return ReturnDefeatedCreature(TargetCreature);
+                }
+
                 TargetTerrain = Params.Map.GetTerrain(TargetCreature.Creature.GamePiece.Position);
                 if (TargetTerrain == null || TargetTerrain.DefendingCreature != TargetCreature.Creature)
                 {
@@ -139,22 +159,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (RequireHandSpace)
             {
                 SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
-                int HandLimit = 6;
+                int OwnerHandLimit = HandLimit;
                 if (TargetSpellContext != null && TargetSpellContext.SpellUser == CreatureOwner && TargetSpellContext.CastingCard is SpellCard)
                 {
-                    HandLimit++;
+                    OwnerHandLimit++;
                 }
-                if (CreatureOwner.ListCardInHand.Count >= HandLimit)
+                if (CreatureOwner.ListCardInHand.Count >= OwnerHandLimit)
                 {
                     return null;
                 }
             }
 
-            CreatureCard ReturnedCreature = (CreatureCard)CreatureToReturn.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-
+            CreatureCard ReturnedCreature = CreateHandCard(CreatureToReturn);
             Params.Map.RemoveSummonedCreature(TargetTerrain);
-            ReturnedCreature.Enchant = null;
-            ReturnedCreature.ClearAbilities();
             CreatureOwner.ListCardInHand.Add(ReturnedCreature);
             Params.Map.UpdateTotalMagic();
 
@@ -175,31 +192,58 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return "Return To Hand";
         }
 
+        private string ReturnDefeatedCreature(BattleCreatureInfo DefeatedCreature)
+        {
+            Player CreatureOwner = DefeatedCreature.Owner;
+            if (_RequireHandSpace && CreatureOwner.ListCardInHand.Count >= HandLimit)
+            {
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(DefeatedCreature, "Hand full"));
+                return null;
+            }
+
+            CreatureOwner.ListCardInHand.Add(CreateHandCard(DefeatedCreature.Creature));
+            DefeatedCreature.DefeatReturnSucceeded = true;
+            BattleDisplacementAnimationHelper.QueueCreatureDisplacementAnimation(Params.GlobalContext, DefeatedCreature, _LeftAnimation, _RightAnimation);
+            return "Return To Hand";
+        }
+
+        private CreatureCard CreateHandCard(CreatureCard ReturningCreature)
+        {
+            CreatureCard HandCard = (CreatureCard)ReturningCreature.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+            HandCard.Enchant = null;
+            HandCard.ClearAbilities();
+            return HandCard;
+        }
+
         protected override BaseEffect DoCopy()
         {
             ReturnToHandEffect NewEffect = new ReturnToHandEffect(Params);
 
             NewEffect._Target = _Target;
-            NewEffect.RequireHandSpace = RequireHandSpace;
-            NewEffect.ReturnAnimation = ReturnAnimation;
+            NewEffect._RequireHandSpace = _RequireHandSpace;
+            NewEffect._ReturnAnimation = _ReturnAnimation;
+            NewEffect._LeftAnimation = _LeftAnimation;
+            NewEffect._RightAnimation = _RightAnimation;
 
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
-            ReturnToHandEffect NewEffect = (ReturnToHandEffect)Copy;
+            ReturnToHandEffect SourceEffect = (ReturnToHandEffect)Copy;
 
-            _Target = NewEffect._Target;
-            RequireHandSpace = NewEffect.RequireHandSpace;
-            ReturnAnimation = NewEffect.ReturnAnimation;
+            _Target = SourceEffect._Target;
+            _RequireHandSpace = SourceEffect._RequireHandSpace;
+            _ReturnAnimation = SourceEffect._ReturnAnimation;
+            _LeftAnimation = SourceEffect._LeftAnimation;
+            _RightAnimation = SourceEffect._RightAnimation;
         }
 
         #region Properties
 
-        [CategoryAttribute(""),
-        DescriptionAttribute("The Target."),
-        DefaultValueAttribute(0)]
+        [Category("Effects")]
+        [Description("Whose creature returns to its owner's hand. A creature defeated in battle returns from the battle and stays defeated for the battle result.")]
+        [DefaultValue(Targets.Self)]
         public Targets Target
         {
             get
@@ -212,8 +256,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effect")]
-        [Description("Check the owner's hand limit, including the allowance for their own spell.")]
+        [Category("Effects")]
+        [Description("Check the owner's hand limit, including the allowance for their own spell. In battle, a full hand shows a message and nothing returns.")]
         [DefaultValue(false)]
         public bool RequireHandSpace
         {
@@ -227,8 +271,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effect")]
-        [Description("Optional map presentation after a creature returns to hand.")]
+        [Category("Animation")]
+        [Description("The map animation played after a creature returns to hand. Leave empty to play none.")]
         [DefaultValue("")]
         public string ReturnAnimation
         {
@@ -239,6 +283,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _ReturnAnimation = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The battle animation played when a defeated creature on the left returns to hand. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string LeftAnimation
+        {
+            get
+            {
+                return _LeftAnimation;
+            }
+            set
+            {
+                _LeftAnimation = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The battle animation played when a defeated creature on the right returns to hand. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string RightAnimation
+        {
+            get
+            {
+                return _RightAnimation;
+            }
+            set
+            {
+                _RightAnimation = value;
             }
         }
 

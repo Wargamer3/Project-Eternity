@@ -7,6 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class DefensiveEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Defensive";
+        private const int AISummonScore = 20;
+        private const int AIExchangeScore = 10;
+        private const int AIHandKeepScore = -40;
 
         public DefensiveEffect()
             : base(Name, false)
@@ -28,6 +31,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SummonScore += AISummonScore;
+            ExpectedCreatureState.ExchangeScore += AIExchangeScore;
+            ExpectedCreatureState.HandKeepScore += AIHandKeepScore;
             return true;
         }
 

@@ -11,7 +11,7 @@ using ProjectEternity.GameScreens;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum TerrainStroke { Raise, Lower, Smooth, Flatten, Grass, Dirt, Rock, Snow, Crater, Tunnel, }
+    public enum TerrainStroke { Raise, Lower, Smooth, Flatten, Grass, Dirt, Rock, Snow, Mix, Crater, Tunnel, Cavern, Pool, River, Waterfall, Drain, Road, EditRoad, Bridge, Ford }
 
     public class ActionPanelTerrain : ActionPanelLifeSimPlayer
     {
@@ -30,8 +30,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddChoiceToCurrentPanel(new ActionPanelTerrainStroke(Owner, MapManager, ListActionMenuChoice, TerrainStroke.Dirt));
             AddChoiceToCurrentPanel(new ActionPanelTerrainStroke(Owner, MapManager, ListActionMenuChoice, TerrainStroke.Rock));
             AddChoiceToCurrentPanel(new ActionPanelTerrainStroke(Owner, MapManager, ListActionMenuChoice, TerrainStroke.Snow));
-            AddChoiceToCurrentPanel(new ActionPanelTerrainStroke(Owner, MapManager, ListActionMenuChoice, TerrainStroke.Crater));
-            AddChoiceToCurrentPanel(new ActionPanelTerrainStroke(Owner, MapManager, ListActionMenuChoice, TerrainStroke.Tunnel));
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -72,11 +70,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         readonly TerrainStroke Stroke;
         bool Ready;
-        bool WasHeld;
-        bool HasTunnelEntrance;
-        Vector3 TunnelEntrance;
-        MapInfo TunnelChunk;
-
         public ActionPanelTerrainStroke(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, TerrainStroke Stroke)
             : base("TerrainStroke", Owner, MapManager, ListActionMenuChoice, false)
         {
@@ -86,8 +79,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void OnSelect()
         {
             Ready = false;
-            WasHeld = false;
-            HasTunnelEntrance = false;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -109,16 +100,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool Held = (PointerAiming && Mouse.GetState().LeftButton == ButtonState.Pressed) || Keyboard.GetState().IsKeyDown(Keys.Enter) || ActiveInputManager.InputConfirmPressed();
-            if (Stroke == TerrainStroke.Crater || Stroke == TerrainStroke.Tunnel)
-            {
-                if (Held && !WasHeld && !PointerMiss && !TerrainDigging.Busy)
-                {
-                    Dig();
-                }
-                WasHeld = Held;
-                Owner.EndKeys();
-                return;
-            }
             if (Held && !PointerMiss)
             {
                 Apply();
@@ -147,20 +128,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            if (Stroke == TerrainStroke.Crater || Stroke == TerrainStroke.Tunnel)
-            {
-                string Hint = "Crater: click the ground";
-                if (Stroke == TerrainStroke.Tunnel)
-                {
-                    Hint = "Tunnel: click an entrance, then a destination; the far end is dug below the surface";
-                    if (HasTunnelEntrance)
-                    {
-                        Hint = "Tunnel: click the destination, including across a chunk edge";
-                    }
-                }
-                TextHelper.DrawText(g, Hint + " - " + TerrainDigging.Status, new Vector2(40, 88), Color.White);
-                return;
-            }
             string SelectedText;
 
             if (PointerMiss)
@@ -173,31 +140,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TextHelper.DrawText(g, SelectedText, new Vector2(40, 88), Color.White);
-        }
-
-        void Dig()
-        {
-            MapInfo Here = CurrentInfo();
-            Vector3 Point = Owner.Cursor.LocalPosition;
-            if (Stroke == TerrainStroke.Crater)
-            {
-                TerrainDigging.TryDig(Here, Point, Point, 28f);
-            }
-            else if (!HasTunnelEntrance)
-            {
-                TunnelEntrance = Point - Vector3.UnitY * 12f;
-                TunnelChunk = Here;
-                HasTunnelEntrance = true;
-            }
-            else if (Here != null && TunnelChunk != null)
-            {
-                Vector3 Offset = new Vector3((Here.ChunkX - TunnelChunk.ChunkX) * WorldStream.Slot.ChunkSize, 0, (Here.ChunkZ - TunnelChunk.ChunkZ) * WorldStream.Slot.ChunkSize);
-                MapInfo EntranceChunk = WorldStream.ChunkAt(TunnelChunk.ChunkX, TunnelChunk.ChunkZ, true);
-                if (TerrainDigging.TryDig(EntranceChunk, TunnelEntrance, Point + Offset - Vector3.UnitY * 48f, 24f))
-                {
-                    HasTunnelEntrance = false;
-                }
-            }
         }
 
         void Apply()
@@ -369,161 +311,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public enum PropBrushMode { AddBox, Clip, Subtract, }
-
-    public class ActionPanelPropBrush : ActionPanelLifeSimPlayer
-    {
-        public ActionPanelPropBrush(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
-            : base("PropBrush", Owner, MapManager, ListActionMenuChoice, true)
-        {
-        }
-
-        public override void OnSelect()
-        {
-            AddChoiceToCurrentPanel(new ActionPanelPropStroke(Owner, MapManager, ListActionMenuChoice, PropBrushMode.AddBox));
-            AddChoiceToCurrentPanel(new ActionPanelPropStroke(Owner, MapManager, ListActionMenuChoice, PropBrushMode.Clip));
-            AddChoiceToCurrentPanel(new ActionPanelPropStroke(Owner, MapManager, ListActionMenuChoice, PropBrushMode.Subtract));
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override ActionPanel Copy()
-        {
-            return new ActionPanelPropBrush(Owner, MapManager, ListActionMenuChoice);
-        }
-
-        public override string ToString()
-        {
-            return "Prop Brush";
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
-        }
-    }
-
-    public class ActionPanelPropStroke : ActionPanelLifeSimPlayer
-    {
-        readonly PropBrushMode Mode;
-        bool Ready;
-
-        public ActionPanelPropStroke(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, PropBrushMode Mode)
-            : base("PropStroke", Owner, MapManager, ListActionMenuChoice, false)
-        {
-            this.Mode = Mode;
-        }
-
-        public override void OnSelect()
-        {
-            Ready = false;
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (!Ready)
-            {
-                Ready = true;
-                Owner.EndKeys();
-                return;
-            }
-
-            if (ActiveInputManager.InputCancelPressed())
-            {
-                MapManager.sndCancel.Play();
-                RemoveFromPanelList(this);
-                Owner.EndKeys();
-                return;
-            }
-
-            if (ActiveInputManager.InputConfirmPressed() || Owner.KeyPressed(Keys.Enter))
-            {
-                MapInfo Here = CurrentInfo();
-                if (Here != null)
-                {
-                    Vector3 Ground = CursorGround.From(Owner.Cursor.LocalPosition);
-                    MapInfo.PieceSelection Selection;
-                    FurnitureItem Item = PropBrushTool.Ensure(Here, Ground, Mode == PropBrushMode.AddBox, out Selection);
-                    if (Item != null && Mode == PropBrushMode.AddBox)
-                    {
-                        PropBrushTool.AddBox(Item, Selection.Point);
-                    }
-                    else if (Item != null && Mode == PropBrushMode.Clip)
-                    {
-                        PropBrushTool.Clip(Item);
-                    }
-                    else if (Item != null)
-                    {
-                        PropBrushTool.Subtract(Item);
-                    }
-
-                    WorldStream.Save(Here);
-                }
-            }
-
-            Owner.EndKeys();
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override ActionPanel Copy()
-        {
-            return new ActionPanelPropStroke(Owner, MapManager, ListActionMenuChoice, Mode);
-        }
-
-        public override string ToString()
-        {
-            if (Mode == PropBrushMode.AddBox)
-            {
-                return "Add Box";
-            }
-
-            if (Mode == PropBrushMode.Clip)
-            {
-                return "Clip Wedge";
-            }
-
-            return "Subtract";
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            TextHelper.DrawText(g, ToString(), new Vector2(40, 88), Color.White);
-        }
-
-        MapInfo CurrentInfo()
-        {
-            if (Owner.Cursor == null || Owner.Cursor.CurrentMapInfo == null)
-            {
-                return null;
-            }
-
-            return Owner.Cursor.CurrentMapInfo;
-        }
-    }
-
     public class ActionPanelPickMapSize : ActionPanelLifeSimPlayer
     {
         public ActionPanelPickMapSize(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
@@ -536,7 +323,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int S = 0; S < WorldGenerator.Sizes.Length; S++)
             {
                 WorldGenerator.WorldSize Size = WorldGenerator.Sizes[S];
-                AddChoiceToCurrentPanel(new ActionPanelGenerateMap(Owner, MapManager, ListActionMenuChoice, 0, Size));
+                AddChoiceToCurrentPanel(new ActionPanelGenerateMap(Owner, MapManager, ListActionMenuChoice, 0, Size, new GenerationSettings()));
             }
         }
 
@@ -586,62 +373,74 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         WorldGenerator Job;
         bool Finished;
+        bool MouseDown;
         int Replay;
         readonly WorldGenerator.WorldSize Size;
+        readonly GenerationSettings Settings;
 
-        public ActionPanelGenerateMap(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, int Replay, WorldGenerator.WorldSize Size)
+        // Replay 0 picks a new seed.
+        public ActionPanelGenerateMap(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, int Replay, WorldGenerator.WorldSize Size, GenerationSettings Settings)
             : base("GenerateMap", Owner, MapManager, ListActionMenuChoice, true)
         {
             this.Replay = Replay;
             this.Size = Size;
+            this.Settings = Settings.Copy();
         }
 
         public override void OnSelect()
         {
             if (Replay == 0)
             {
-                Job = WorldGenerator.Begin(Size);
+                Job = WorldGenerator.Begin(Size, Settings);
             }
             else
             {
-                Job = WorldGenerator.Begin(Replay, Size);
+                Job = WorldGenerator.Begin(Replay, Size, Settings);
             }
             Finished = false;
+            MouseDown = Mouse.GetState().LeftButton == ButtonState.Pressed;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (Job != null && !Finished)
+            MouseState MouseStateNow = Mouse.GetState();
+            bool Pressed = MouseStateNow.LeftButton == ButtonState.Pressed;
+            Point Pointer = new Point(MouseStateNow.X - Owner.Pane.X, MouseStateNow.Y - Owner.Pane.Y);
+            bool ClickedCancel = Owner.OwnsKeyboard && Pressed && !MouseDown && CancelButton(Owner.Pane.Width, Owner.Pane.Height).Contains(Pointer);
+            MouseDown = Pressed;
+            if (ClickedCancel || ActiveInputManager.InputCancelPressed())
             {
-                Stopwatch Clock = Stopwatch.StartNew();
-                while (!Finished && Clock.ElapsedMilliseconds < 12)
+                CancelPanel();
+                Owner.EndKeys();
+                return;
+            }
+
+            Stopwatch Clock = Stopwatch.StartNew();
+            while (!Finished && Clock.ElapsedMilliseconds < 12)
+            {
+                WorldGenerator.Phase Before = Job.StepPhase;
+                Finished = Job.Step();
+                if (Before == WorldGenerator.Phase.City)
                 {
-                    Finished = Job.Step();
-                }
-
-                if (Finished)
-                {
-                    MapManager.ReloadWorld();
+                    // Settlement generation uses the road renderer to build its ribbons.
+                    RoadRibbon.Load(WorldStream.Slot);
                 }
             }
-
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-
-            if (ActiveInputManager.InputCancelPressed())
-            {
-                RemoveFromPanelList(this);
-            }
-
             if (Finished)
             {
-                RemoveAllSubActionPanels();
+                Job.ReleasePreview();
+                Owner.Session.CloseAdmin();
+                MapManager.ReloadWorld(Job.Slot);
+                RemoveFromPanelList(this);
+                if (ListActionMenuChoice.HasSubPanels && ListActionMenuChoice.Last() is ActionPanelWorldEditor)
+                {
+                    RemoveFromPanelList(ListActionMenuChoice.Last());
+                }
+                else
+                {
+                    RemoveAllSubActionPanels();
+                }
             }
-
             Owner.EndKeys();
         }
 
@@ -653,9 +452,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        protected override void OnCancelPanel()
+        {
+            Job.Cancel();
+        }
+
         protected override ActionPanel Copy()
         {
-            return new ActionPanelGenerateMap(Owner, MapManager, ListActionMenuChoice, Replay, Size);
+            return new ActionPanelGenerateMap(Owner, MapManager, ListActionMenuChoice, Replay, Size, Settings);
         }
 
         public override string ToString()
@@ -668,28 +472,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Size.Label;
         }
 
+        static Rectangle CancelButton(int Width, int Height)
+        {
+            return new Rectangle((Width - 88) / 2, Height - 34, 88, 26);
+        }
+
         public override void Draw(CustomSpriteBatch g)
         {
-            string Line;
-            if (Job == null)
-            {
-                Line = "Generate New Map";
-            }
-            else
-            {
-                Line = Job.Status;
-            }
-            TextHelper.DrawText(g, Line, new Vector2(40, 88), Color.White);
-            if (Job == null || g.GraphicsDevice == null)
-            {
-                return;
-            }
-
+            Viewport Pane = g.GraphicsDevice.Viewport;
+            Rectangle Bounds = new Rectangle(0, 0, Pane.Width, Pane.Height);
+            WorldEditorUI.Fill(g, Bounds, new Color(26, 34, 39));
+            int Side = System.Math.Max(1, System.Math.Min(Pane.Width - 32, Pane.Height - 112));
+            int X = (Pane.Width - Side) / 2;
+            WorldEditorUI.Label(g, "World generation", X, 12, Pane.Width - X, Color.White);
+            WorldEditorUI.Label(g, Job.Status, X, 42, Pane.Width - X, Color.Aquamarine);
             Texture2D Picture = Job.Preview(g.GraphicsDevice);
             if (Picture != null)
             {
-                g.Draw(Picture, new Rectangle(40, 160, 220, 220), Color.White);
+                g.Draw(Picture, new Rectangle(X, 72, Side, Side), Color.White);
             }
+            Rectangle Cancel = CancelButton(Pane.Width, Pane.Height);
+            WorldEditorUI.Fill(g, Cancel, new Color(44, 56, 62));
+            WorldEditorUI.Label(g, "Cancel", Cancel.X + 12, Cancel.Y + 3, Cancel.Width - 16, Color.White);
         }
     }
 }

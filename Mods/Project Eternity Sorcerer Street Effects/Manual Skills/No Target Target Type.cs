@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell that has no target to pick: the spell user confirms, pays, and the spell's effects are applied on the spell user.</summary>
     public sealed class SorcererStreetNoTargetTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street No Target";
@@ -43,7 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI(ManualSkill Spell)
         {
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             Preview.ListTargetSpellContext.Add(Params.GlobalSpellContext);
             Preview.TargetScoring = new AIBestTargetScoring();

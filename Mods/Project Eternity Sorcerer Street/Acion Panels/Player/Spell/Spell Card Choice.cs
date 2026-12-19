@@ -5,10 +5,8 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell choice among cards, drawn as a row of cards like the hand. The card under the cursor shows its information.</summary>
     public abstract class ActionPanelSpellCardChoice : ActionPanelSpellChoice
     {
-        // The hand has room for seven cards. A longer row scrolls with the cursor.
         private const int VisibleCardCount = 7;
         private readonly Player SpellUser;
         private float AnimationTimer;
@@ -19,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.SpellUser = SpellUser;
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
             ++AnimationTimer;
             if (AnimationTimer > 300)
@@ -27,7 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AnimationTimer -= 300;
             }
 
-            base.DoUpdate(GameTime);
+            base.DoUpdate(gameTime);
         }
 
         protected abstract Card GetChoiceCard(int ChoiceIndex);

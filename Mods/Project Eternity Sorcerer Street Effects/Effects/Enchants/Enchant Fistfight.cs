@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//No effects or abilities can be used during battle on the target territory. / Doublecast
-    public sealed class EnchantFistfightEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantFistfightEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Fistfight";
 
@@ -70,9 +70,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
 
             long FistfightGoldEstimate = 0;
             if (ExpectedCreatureState.Creature.ListActiveSkill.Count != 0)

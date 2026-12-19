@@ -7,7 +7,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public enum WaterLook { Tropical, Northern, Cave, }
 
-    public enum WaterKind { Pool, River, Lake, }
+    // The presets the sea colors start from in the Environment tab.
+    public enum SeaLooks { Northern, Tropical }
+
+    public enum WaterKind { Pool, River, Lake, Waterfall, Basin, RiverPath }
 
     public struct WaterLookStyle
     {
@@ -63,6 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public WaterKind Kind;
         public WaterLook Look;
+        internal RiverCourse Course;
         public Vector3 Start;
         public Vector3 End;
         public float Radius;
@@ -84,6 +88,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Surface = Start.Z;
             Flow = Vector2.Zero;
+            if (Kind == WaterKind.Waterfall)
+            {
+                return false;
+            }
             if (Kind == WaterKind.Lake)
             {
                 if (LakeCells != null && Cell > 0.01f)
@@ -109,7 +117,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return LakeX * LakeX + LakeY * LakeY <= Radius * Radius;
             }
 
-            if (Kind == WaterKind.Pool)
+            if (Course != null)
+            {
+                float Distance = Course.Distance(new Vector2(X, Y), out Surface, out Vector2 Direction);
+                Flow = Direction * Speed;
+                return Distance <= Width * .5f;
+            }
+            if (Kind == WaterKind.Pool || Kind == WaterKind.Basin)
             {
                 float DX = X - Start.X;
                 float DY = Y - Start.Y;
@@ -149,8 +163,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FeetZ <= Surface + 1f && FeetZ + BodyHeight >= Surface - Depth;
         }
 
+        internal bool GetWaterfallHit(Ray LocalRay, float Reach, out float Distance, out Vector3 Normal)
+        {
+            Distance = 0f;
+            Normal = Vector3.Zero;
+            if (Kind != WaterKind.Waterfall)
+            {
+                return false;
+            }
+            Vector2 Span = new Vector2(End.X - Start.X, End.Y - Start.Y);
+            float WidthSquared = Span.LengthSquared();
+            if (WidthSquared <= .01f)
+            {
+                return false;
+            }
+            Normal = Vector3.Normalize(new Vector3(-Span.Y, 0f, Span.X));
+            float Facing = Vector3.Dot(LocalRay.Direction, Normal);
+            if (Math.Abs(Facing) < .001f)
+            {
+                return false;
+            }
+            Vector3 Top = new Vector3(Start.X, Start.Z, Start.Y);
+            Distance = Vector3.Dot(Top - LocalRay.Position, Normal) / Facing;
+            Vector3 Contact = LocalRay.Position + LocalRay.Direction * Distance;
+            float Across = Vector2.Dot(new Vector2(Contact.X - Start.X, Contact.Z - Start.Y), Span) / WidthSquared;
+            if (Facing > 0f)
+            {
+                Normal = -Normal;
+            }
+            return Distance >= 0f && Distance <= Reach && Across >= 0f && Across <= 1f && Contact.Y <= Math.Max(Start.Z, End.Z) && Contact.Y >= Math.Min(Start.Z, End.Z);
+        }
+
         public float SurfaceAt(float X, float Y)
         {
+            if (Course != null)
+            {
+                Course.Distance(new Vector2(X, Y), out float Level, out _);
+                return Level;
+            }
             if (Kind != WaterKind.River)
             {
                 return Start.Z;
@@ -177,6 +227,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public float DistanceToCourse(float X, float Y)
         {
+            if (Course != null)
+            {
+                return Course.Distance(new Vector2(X, Y), out _, out _);
+            }
             Vector2 A = new Vector2(Start.X, Start.Y);
             Vector2 B = new Vector2(End.X, End.Y);
             Vector2 AB = B - A;
@@ -193,6 +247,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (float)Math.Sqrt(OffX * OffX + OffY * OffY);
         }
 
+        // Whether Height lies under the ground the water rests on, as in a tunnel dug beneath a lake or river. The water does not reach it.
+        internal static bool UnderBed(HeightField Ground, float X, float Y, float Surface, float Height)
+        {
+            float Bed;
+            return Ground != null && BedAt(Ground, X, Y, Surface, out Bed) && Height < Bed - 1f;
+        }
+
+        internal static bool BedAt(HeightField Ground, float X, float Y, float Surface, out float Bed)
+        {
+            if (Ground.Excavation != null && Ground.Excavation.Affects(X, Y, X, Y))
+            {
+                float Air = Ground.Excavation.GetDensity(Ground, new Vector3(X, Surface, Y));
+                if (Air <= 0f)
+                {
+                    Bed = Surface - Air;
+                    return true;
+                }
+                return Ground.SampleGround(X, Y, Surface + .05f, out Bed, out _, out _);
+            }
+            return Ground.Sample(X, Y, out Bed, out _, out _);
+        }
+
+        internal float WetDepth(HeightField Ground, float X, float Y)
+        {
+            float Surface = Start.Z;
+            Vector2 At = new Vector2(X, Y);
+            float Inside = Radius - Vector2.Distance(At, new Vector2(Start.X, Start.Y));
+            if (Course != null)
+            {
+                Inside = Width * .5f - Course.Distance(At, out Surface, out _);
+            }
+            if (Inside < 0f)
+            {
+                return Inside;
+            }
+            if (BedAt(Ground, X, Y, Surface, out float Bed))
+            {
+                return Math.Min(Inside, Surface - Bed);
+            }
+            return -1f;
+        }
+
         public bool Covers(HeightField Ground, float X, float Y)
         {
             return Covers(Ground, X, Y, -0.05f);
@@ -205,6 +301,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (Kind == WaterKind.Basin || Course != null)
+            {
+                return WetDepth(Ground, X, Y) > -DryAbove;
+            }
             float Surface = SurfaceAt(X, Y);
             float Height;
             float SlopeX;
@@ -270,7 +370,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Sig = Sig * 31 + LakeCells[L];
             }
 
-            Sig = Sig * 31 + Ground.Revision;
+            Sig = Sig * 31 + Ground.SurfaceRevision;
             Sig = Sig * 31 + Start.Z.GetHashCode();
             Sig = Sig * 31 + Cell.GetHashCode();
             if (BasinGround == Ground && BasinSig == Sig && BasinWet != null && BasinDepth != null)

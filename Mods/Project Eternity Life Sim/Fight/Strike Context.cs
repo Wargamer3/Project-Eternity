@@ -1,0 +1,72 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>One Strike from its preparation to its damage. Each stage of the Strike reads what the previous ones left here and writes its own part.</summary>
+    public sealed class StrikeContext
+    {
+        public readonly PlayerCharacter Attacker;
+        public readonly PlayerCharacter Target;
+        public readonly Weapon Attack;
+        public readonly StrikeRoll Roll;
+
+        // What the Strike was asked with.
+        public int DieFace;
+        public bool Hold;
+        public bool UseLethalDamage;
+        public StrikeAugmentation Augmentation;
+        public bool TriggeredByMovement;
+        public int ExtraAttackPenalty;
+
+        // What the preparation measured.
+        public bool Ranged;
+        public float ReachFeet;
+        public float FixedRangeFeet;
+        public float Distance;
+        public int CoverArmorBonus;
+        public bool StrikeOpening;
+        public bool OnOwnTurn;
+        public int StatusPenalty;
+        // The damage an active spell of the attacker adds to the Strike. Null when none does.
+        public DamagePacket SpellStrikeDamage;
+        public bool ForcesLethalStrikes;
+
+        // The reaction the target chose against this Strike. Null when it chose none.
+        public TargetedAttackReaction DefenseReaction;
+
+        // The attack roll. Natural is the roll the degree is read from: a fortune or a defensive reroll replaces it.
+        public int RolledNatural;
+        public int NaturalBeforeDefense;
+        public int Natural;
+        public bool UsesFortune;
+        public int AttackBonus;
+        public int AttackPenalty;
+        public int Armor;
+        public StrikeDegree Degree;
+
+        // The damage rolled, before the target's resistances.
+        public int Damage;
+        public DamagePacket AugmentedDamage;
+        public int AugmentedAmount;
+        public DamagePacket FormDamage;
+        public int FormAmount;
+        // Damage of other types a weapon Strike adds on a hit, such as a battle form's poison, each with its amount before the target's resistance to its type.
+        public readonly List<DamagePacket> ListExtraDamage;
+        public readonly List<int> ListExtraAmount;
+        public bool Nonlethal;
+        // The damage gives the target no flat check to end its conditions, such as confused, as when a confused creature strikes itself.
+        public bool SkipsDamageFlatCheck;
+        public bool CountStrike;
+        public bool ExpendsLoadedShot;
+
+        public StrikeContext(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, StrikeRoll Roll)
+        {
+            this.Attacker = Attacker;
+            this.Target = Target;
+            this.Attack = Attack;
+            this.Roll = Roll;
+            ListExtraDamage = new List<DamagePacket>();
+            ListExtraAmount = new List<int>();
+        }
+    }
+}

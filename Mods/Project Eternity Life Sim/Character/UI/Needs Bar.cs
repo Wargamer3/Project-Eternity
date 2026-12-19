@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NavMapGameManager World = Who.SharedMapContex.RootMapContainer;
             if (World != null && World.Clock != null && Here != null)
             {
-                Dry = Sheltered(Here, Who.Position.X, Who.Position.Y, BuildFloor.Index(Who.Position.Z));
+                Dry = Climate.Roof(Who);
                 Vector3 Shift = ChunkOrigin.Shift(Here);
                 Sky = Forecast.Look(World, Who.Position.X + Shift.X, Who.Position.Y + Shift.Z);
             }
@@ -309,11 +309,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             HashSet<Point> Cells = new HashSet<Point>();
-            foreach (KeyValuePair<long, int> ActiveCell in Area.Component)
+            foreach (KeyValuePair<long, int> AreaCellEntry in Area.Component)
             {
-                if (ActiveCell.Value == Id)
+                if (AreaCellEntry.Value == Id)
                 {
-                    Split(ActiveCell.Key, out int X, out int Y);
+                    Split(AreaCellEntry.Key, out int X, out int Y);
                     Cells.Add(new Point(X, Y));
                 }
             }
@@ -449,19 +449,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (BuildingItem Box in Foot.Lot.Structure.Buildings)
+            foreach (BuildingItem BoundaryPiece in Foot.Lot.Structure.Buildings)
             {
-                if (Box == null || (Box.Kind != BuildingKind.Wall && Box.Kind != BuildingKind.Door && Box.Kind != BuildingKind.Window))
+                if (BoundaryPiece == null || (BoundaryPiece.Kind != BuildingKind.Wall && BoundaryPiece.Kind != BuildingKind.Door && BoundaryPiece.Kind != BuildingKind.Window))
                 {
                     continue;
                 }
 
-                float LocalX = Box.Position.X;
-                float LocalY = Box.Position.Y;
-                if (Box.Structure != null && Foot.Chunk.MapMapContainer != null)
+                float LocalX = BoundaryPiece.Position.X;
+                float LocalY = BoundaryPiece.Position.Y;
+                if (BoundaryPiece.Structure != null && Foot.Chunk.MapMapContainer != null)
                 {
-                    LocalX = (float)(Box.Structure.OriginX + Box.Position.X - Foot.Chunk.MapMapContainer.OffsetX);
-                    LocalY = (float)(Box.Structure.OriginY + Box.Position.Y - Foot.Chunk.MapMapContainer.OffsetY);
+                    LocalX = (float)(BoundaryPiece.Structure.OriginX + BoundaryPiece.Position.X - Foot.Chunk.MapMapContainer.OffsetX);
+                    LocalY = (float)(BoundaryPiece.Structure.OriginY + BoundaryPiece.Position.Y - Foot.Chunk.MapMapContainer.OffsetY);
                 }
 
                 if (Foot.Lot != null && !Foot.Lot.Contains(Foot.Chunk, LocalX, LocalY))
@@ -470,18 +470,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 float HalfW;
-                if (Box.Width > 0f)
+                if (BoundaryPiece.Width > 0f)
                 {
-                    HalfW = Box.Width * 0.5f;
+                    HalfW = BoundaryPiece.Width * 0.5f;
                 }
                 else
                 {
                     HalfW = Tile * 0.5f;
                 }
                 float HalfL;
-                if (Box.Length > 0f)
+                if (BoundaryPiece.Length > 0f)
                 {
-                    HalfL = Box.Length * 0.5f;
+                    HalfL = BoundaryPiece.Length * 0.5f;
                 }
                 else
                 {

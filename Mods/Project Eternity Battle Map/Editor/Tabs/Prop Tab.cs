@@ -276,6 +276,7 @@ namespace ProjectEternity.Editors.MapEditor
                 {
                     if (Math.Floor(TopLayer.ListProp[P].Position.X) == X && Math.Floor(TopLayer.ListProp[P].Position.Y) == Y)
                     {
+                        TopLayer.ListProp[P].Unload();
                         TopLayer.ListProp.RemoveAt(P);
                         break;
                     }

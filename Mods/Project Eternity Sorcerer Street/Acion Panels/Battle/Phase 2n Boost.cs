@@ -5,7 +5,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>ST and HP changes a creature receives from the creatures standing on the board. The invader's play first, then the defender's, then the attacks.</summary>
     public sealed class ActionPanelBattleBoostPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleBoostPhase";
@@ -85,27 +84,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (TerrainSorcererStreet Territory in ListSummonedCreature)
             {
-                bool BoostSkillFound = false;
-                foreach (BaseAutomaticSkill ActiveSkill in Territory.DefendingCreature.ListActiveSkill)
+                if (Territory.DefendingCreature.HasActivationForRequirement(RequirementName))
                 {
-                    for (int A = 0; A < ActiveSkill.CurrentSkillLevel.ListActivation.Count && !BoostSkillFound; A++)
-                    {
-                        for (int R = 0; R < ActiveSkill.CurrentSkillLevel.ListActivation[A].ListRequirement.Count; R++)
-                        {
-                            if (ActiveSkill.CurrentSkillLevel.ListActivation[A].ListRequirement[R].SkillRequirementName == RequirementName)
-                            {
-                                BoostSkillFound = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (BoostSkillFound)
-                    {
-                        ListBoostCreatureTerritory.Add(Territory);
-                        break;
-                    }
+                    ListBoostCreatureTerritory.Add(Territory);
                 }
             }
+
             return ListBoostCreatureTerritory;
         }
     }

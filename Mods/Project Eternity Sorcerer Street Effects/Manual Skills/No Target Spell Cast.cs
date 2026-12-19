@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell that has no target and applies its effects on the spell user.</summary>
     public sealed class NoTargetSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;

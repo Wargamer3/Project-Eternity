@@ -49,6 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
                     }
 
+                    bool SkillUserAbility = SkillSourceItem != null;
                     if (CreatureEnchant != null && AutomaticSkill == CreatureEnchant.Skill)
                     {
                         if (CreatureEnchant != Context.SelfCreature.Creature.Enchant)
@@ -63,7 +64,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             break;
                         }
                     }
-                    else if (SkillSourceCreature != null && SkillSourceCreature != Context.SelfCreature.Creature)
+                    else if (SkillSourceCreature != null)
+                    {
+                        if (SkillSourceCreature != Context.SelfCreature.Creature)
+                        {
+                            break;
+                        }
+
+                        SkillUserAbility = true;
+                    }
+
+                    if (InBattle && SkillUserAbility && SorcererStreetBattleContext.IsBattleParalyzed(Context.SelfCreature))
                     {
                         break;
                     }
@@ -132,7 +143,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            // What this ability is aimed at. The context is aimed back at it before each of its effects: an effect may play the abilities of another creature, which aims the context at that creature.
+            if (!Activation.RollActivationChance())
+            {
+                return;
+            }
+
             BattleCreatureInfo AbilityOwner = Context.SelfCreature;
             BattleCreatureInfo AbilityOpponent = Context.OpponentCreature;
             SorcererStreetBattleContext.EffectActivationPhases AbilityPhase = Context.EffectActivationPhase;
@@ -281,6 +296,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (TerrainSorcererStreet BoostCreatureTerritory in Context.ListBoostCreatureTerritory)
             {
+                if (!CanCreatureUseEffect(BoostCreatureTerritory.DefendingCreature))
+                {
+                    continue;
+                }
+
                 Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> DicSkillActivation = BoostCreatureTerritory.DefendingCreature.GetAvailableActivation(RequirementName);
                 if (DicSkillActivation.Count > 0)
                 {
@@ -306,13 +326,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return SkillUser.Creature.ListActiveSkill.Contains(Context.ActiveSkillSource);
         }
 
-        public bool CanCreatureUseEffect(CreatureCard ActiveCreature, SorcererStreetBattleContext.EffectActivationPhases Phase)
+        public bool CanCreatureUseEffect(CreatureCard ActiveCreature)
         {
-            if (Phase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
-            {
-                return Context.CanUseBattleEffects && !ActiveCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Battle);
-            }
-
             return !ActiveCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
         }
 
@@ -320,7 +335,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Context.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle || Context.SelfCreature.DisplacedFromBattle
                 || (Context.SelfCreature != Context.InvaderCreature && Context.SelfCreature != Context.DefenderCreature) || !Context.CanUseEffectsOrAbilities || (!CreatureEnchantAtBattleEnd
-                && !CanCreatureUseEffect(Context.SelfCreature.Creature, SorcererStreetBattleContext.EffectActivationPhases.Battle)))
+                && !Context.CanUseBattleEffects))
             {
                 return false;
             }
@@ -361,7 +376,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return (Context.SelfCreature.FinalHP > 0 || Context.CanUseEndBattleEffects) && SkillRequirement.CanActicateManually(RequirementName);
                 }
 
-                return CreatureEnchantAtBattleEnd || (Context.CanUseEndBattleEffects && (RequirementName == ActionPanelBattleEndPhase.RequirementName || Context.SelfCreature.FinalHP <= 0));
+                if (RequirementName == ActionPanelBattleEndPhase.RequirementName)
+                {
+                    return CreatureEnchantAtBattleEnd || (Context.CanUseEndBattleEffects && Context.SelfCreature.FinalHP > 0);
+                }
+
+                return CreatureEnchantAtBattleEnd || (Context.CanUseEndBattleEffects && Context.SelfCreature.FinalHP <= 0 && !Context.SelfCreature.DefeatReturnSucceeded);
             }
 
             return false;

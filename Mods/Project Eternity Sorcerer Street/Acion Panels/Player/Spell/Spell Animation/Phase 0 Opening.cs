@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Loads the spell's animation and plays its announcement. The camera pans to the spell target and adjusts its viewing distance before casting.</summary>
     public sealed class ActionPanelSpellOpeningPhase : ActionPanelSpellAnimation
     {
         private const double CameraPanSeconds = 20.0 / 60;

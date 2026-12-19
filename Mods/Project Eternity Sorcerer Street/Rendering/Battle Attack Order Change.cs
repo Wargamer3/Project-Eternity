@@ -1,6 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Remembers both combatants' attack order when created, then queues the Attack First or Attack Last animation on each combatant whose order has changed since.</summary>
     public sealed class BattleAttackOrderChange
     {
         private const string AttackFirstAnimationPath = "Sorcerer Street/Attack First Ability 3D";
@@ -27,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string CurrentAnimationPath = GetAttackOrderAnimationPath(Combatant);
             if (CurrentAnimationPath != null && CurrentAnimationPath != PreviousAnimationPath)
             {
-                Context.AbilityPlayback.QueueAnimation(new BattleAbilityAnimation(Combatant, CurrentAnimationPath));
+                Context.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(Combatant, CurrentAnimationPath));
             }
         }
 

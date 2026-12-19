@@ -5,10 +5,6 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// Turns a platform of the board to its next angle when linked to the Map Change Switch event.
-    /// The switch plays the turn after all its triggers ran, with the other platforms and models they asked for.
-    /// </summary>
     public sealed class RotatePlatformTrigger : BattleTrigger
     {
         private readonly SorcererStreetMap BoardMap;

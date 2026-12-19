@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The victory abilities of a creature that survived an opponent it defeated. What the creature and its item do after their rewards follows.</summary>
     public sealed class ActionPanelBattleVictoryPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleVictoryPhase";

@@ -15,6 +15,8 @@ namespace ProjectEternity.Core.Online
     /// </summary>
     public class CommunicationServer
     {
+        public const string GlobalGroupID = "Global";
+
         public readonly IOnlineConnection Host;
         private readonly List<IOnlineConnection> ListPlayerConnection;
         private readonly Dictionary<string, byte[]> DicGlobalPlayerInfoByName;
@@ -34,7 +36,6 @@ namespace ProjectEternity.Core.Online
         private double DeltaTime = 1.0d / 60.0d;
         private double ElapsedTime = 0d;
 
-        public readonly OnlineWriter SharedWriteBuffer;
 
         private TcpListener ClientsListener;
 
@@ -50,9 +51,7 @@ namespace ProjectEternity.Core.Online
             ListPlayerToRemove = new List<IOnlineConnection>();
             DicCommunicationGroup = new Dictionary<string, CommunicationGroup>();
             ListGroupToRemove = new List<string>();
-            DicCommunicationGroup.Add("Global", new CommunicationGroup(true));
-
-            SharedWriteBuffer = new OnlineWriter();
+            DicCommunicationGroup.Add(GlobalGroupID, new CommunicationGroup(GlobalGroupID, true));
 
             NextPlayerUpdateTime = DateTimeOffset.Now;
 
@@ -70,7 +69,7 @@ namespace ProjectEternity.Core.Online
 
                 NetworkStream ClientStream = ConnectingClient.GetStream();
 
-                IOnlineConnection NewConnection = new OnlineConnection(ConnectingClient, ClientStream, new Dictionary<string, OnlineScript>(DicOnlineScripts), SharedWriteBuffer);
+                IOnlineConnection NewConnection = new OnlineConnection(ConnectingClient, ClientStream, new Dictionary<string, OnlineScript>(DicOnlineScripts));
                 OnClientConnected(NewConnection);
             }
         }
@@ -86,6 +85,10 @@ namespace ProjectEternity.Core.Online
                     UpdatePlayers();
                     ElapsedTime -= DeltaTime;
                 }
+
+                //Leave the core to other threads until the next tick instead of spinning.
+                Thread.Sleep(1);
+
                 gameTime.Stop();
                 ElapsedTime += gameTime.Elapsed.TotalSeconds;
             }
@@ -96,61 +99,69 @@ namespace ProjectEternity.Core.Online
 
         public void UpdatePlayers()
         {
-            Parallel.ForEach(ListPlayerConnection, (ActivePlayer, loopState) =>
+            lock (ListPlayerConnection)
             {
-                if (!ActivePlayer.IsConnected())
+                foreach (IOnlineConnection ActivePlayer in ListPlayerConnection)
                 {
-                    if (ActivePlayer.HasLeftServer())
+                    if (!ActivePlayer.IsConnected())
                     {
-                        ListPlayerToRemove.Add(ActivePlayer);
-                        Database.RemovePlayer(ActivePlayer);
-                    }
-                }
-                else
-                {
-                    lock (ActivePlayer.ListAsyncOnlineScript)
-                    {
-                        foreach (OnlineScript ActiveScript in ActivePlayer.ListAsyncOnlineScript)
+                        if (ActivePlayer.HasLeftServer())
                         {
-                            ActiveScript.Execute(ActivePlayer);
+                            ListPlayerToRemove.Add(ActivePlayer);
+                            Database.RemovePlayer(ActivePlayer);
+                            ActivePlayer.Close();
                         }
-
-                        ActivePlayer.ListAsyncOnlineScript.Clear();
                     }
-                }
-            });
-
-            Parallel.ForEach(DicCommunicationGroup.Values, (ActiveGroup, loopState) =>
-            {
-                if (ActiveGroup.IsRunningSlow())
-                {
-                    //Send Room to another Server
-                }
-
-                for (int P = ActiveGroup.ListGroupMember.Count - 1; P >= 0; --P)
-                {
-                    IOnlineConnection ActivePlayer = ActiveGroup.ListGroupMember[P];
-
-                    if (ListPlayerToRemove.Contains(ActivePlayer) || (!ActivePlayer.IsConnected() && ActivePlayer.HasLeftServer()))
+                    else
                     {
-                        string PlayerID = ActiveGroup.ListGroupMember[P].ID;
-                        ActiveGroup.RemoveOnlinePlayer(P);
-
-                        if (ActiveGroup.ListGroupMember.Count == 0)
-                        {
-                            ListGroupToRemove.Add(ActiveGroup.GroupID);
-                        }
-
-                        ActivePlayer.StopReadingScriptAsync();
+                        ActivePlayer.ExecuteReceivedScripts();
                     }
                 }
-            });
 
-            while (ListPlayerToRemove.Count > 0)
-            {
-                DicGlobalPlayerInfoByName.Remove(ListPlayerToRemove[0].ID);
-                DicGlobalPlayerByID.Remove(ListPlayerToRemove[0].ID);
-                ListPlayerToRemove.RemoveAt(0);
+                Parallel.ForEach(DicCommunicationGroup.Values, (ActiveGroup, loopState) =>
+                {
+                    if (ActiveGroup.IsRunningSlow())
+                    {
+                        //Send Room to another Server
+                    }
+
+                    for (int P = ActiveGroup.ListGroupMember.Count - 1; P >= 0; --P)
+                    {
+                        IOnlineConnection ActivePlayer = ActiveGroup.ListGroupMember[P];
+
+                        if (ListPlayerToRemove.Contains(ActivePlayer) || (!ActivePlayer.IsConnected() && ActivePlayer.HasLeftServer()))
+                        {
+                            string PlayerID = ActiveGroup.ListGroupMember[P].ID;
+                            ActiveGroup.RemoveOnlinePlayer(P);
+
+                            //The Global group lives as long as the server, every new client joins it.
+                            if (ActiveGroup.ListGroupMember.Count == 0 && ActiveGroup.GroupID != GlobalGroupID)
+                            {
+                                lock (ListGroupToRemove)
+                                {
+                                    ListGroupToRemove.Add(ActiveGroup.GroupID);
+                                }
+                            }
+
+                            ActivePlayer.Close();
+                        }
+                    }
+                });
+
+                while (ListPlayerToRemove.Count > 0)
+                {
+                    IOnlineConnection PlayerToRemove = ListPlayerToRemove[0];
+                    ListPlayerConnection.Remove(PlayerToRemove);
+
+                    //A client that closes before sending Identify has no ID and was never added to the dictionaries.
+                    if (PlayerToRemove.ID != null)
+                    {
+                        DicGlobalPlayerInfoByName.Remove(PlayerToRemove.ID);
+                        DicGlobalPlayerByID.Remove(PlayerToRemove.ID);
+                    }
+
+                    ListPlayerToRemove.RemoveAt(0);
+                }
             }
 
             while (ListGroupToRemove.Count > 0)
@@ -164,12 +175,12 @@ namespace ProjectEternity.Core.Online
             {
                 NextPlayerUpdateTime = NextPlayerUpdateTime.AddSeconds(10);
 
-                SharedWriteBuffer.ClearWriteBuffer();
-                SharedWriteBuffer.WriteScript(new PlayerListScriptServer(GetPlayerNames()));
+                OnlineWriter PlayerListWriteBuffer = new OnlineWriter();
+                PlayerListWriteBuffer.WriteScript(new PlayerListScriptServer(GetPlayerNames()));
 
-                Parallel.ForEach(DicCommunicationGroup["Global"].ListGroupMember, (ActiveMember, loopState) =>
+                Parallel.ForEach(DicCommunicationGroup[GlobalGroupID].ListGroupMember, (ActiveMember, loopState) =>
                 {
-                    ActiveMember.SendWriteBuffer();
+                    ActiveMember.SendWriteBuffer(PlayerListWriteBuffer);
                 });
             }
         }
@@ -187,10 +198,10 @@ namespace ProjectEternity.Core.Online
                 this.IP = PublicIP;
                 this.Port = ClientsPort;
 
-                Task.Run(() =>
-                {
-                    Update();
-                });
+                //A dedicated thread lets an exception stop the server visibly instead of being kept in an unobserved Task.
+                Thread UpdateThread = new Thread(Update);
+                UpdateThread.Name = "Update";
+                UpdateThread.Start();
             }
             catch (Exception)
             {
@@ -210,8 +221,7 @@ namespace ProjectEternity.Core.Online
                 ListPlayerConnection.Add(NewClient);
             }
 
-            DicCommunicationGroup["Global"].AddMember(NewClient);
-            NewClient.StartReadingScriptAsync();
+            DicCommunicationGroup[GlobalGroupID].AddMember(NewClient);
         }
 
         public void SendGlobalMessage(ChatManager.ChatMessage NewMessage)

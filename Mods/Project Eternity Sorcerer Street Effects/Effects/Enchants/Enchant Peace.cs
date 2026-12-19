@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target territory cannot be invaded. / Target territory's toll value becomes 0.
-    public sealed class EnchantPeaceEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantPeaceEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Peace";
 
@@ -32,9 +32,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             long BattleGoldEstimate = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, ExpectedCreatureState.HP, 0);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, BattleGoldEstimate - ExpectedCreatureState.GetTollValue(Params.Map));
             return true;

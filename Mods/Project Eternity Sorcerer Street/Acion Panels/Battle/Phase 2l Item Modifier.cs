@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>ST and HP changes from the creature's item. It ends one creature's modifiers: the land bonus follows the invader's, the boosts follow the defender's.</summary>
     public sealed class ActionPanelBattleItemModifierPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleItemModifierPhase";

@@ -1,0 +1,45 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{CA039069-623F-4FED-B9F6-E77CD987049A}</ProjectGuid>
+    <AssemblyName>Project Eternity Battle Map Scripts</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.BattleMapScreen</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeSource>..\..\..\Mods\Project Eternity Battle Map Scripts\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Cutscene\Cutscene.UWP.csproj"><Name>Cutscene.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\VisualNovel\VisualNovel.UWP.csproj"><Name>VisualNovel.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\CoreScripts\CoreScripts.UWP.csproj"><Name>CoreScripts.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BattleMap\BattleMap.UWP.csproj"><Name>BattleMap.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Camera Override.cs"><Link>Shared\Cutscene Scripts\Camera Override.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Center Camera.cs"><Link>Shared\Cutscene Scripts\Center Camera.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Evaluate Variable.cs"><Link>Shared\Cutscene Scripts\Evaluate Variable.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Fade To Black.cs"><Link>Shared\Cutscene Scripts\Fade To Black.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Flash Cursor.cs"><Link>Shared\Cutscene Scripts\Flash Cursor.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Launch Next Map.cs"><Link>Shared\Cutscene Scripts\Launch Next Map.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Move Cursor.cs"><Link>Shared\Cutscene Scripts\Move Cursor.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Shake Screen.cs"><Link>Shared\Cutscene Scripts\Shake Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Trigger Defeat.cs"><Link>Shared\Cutscene Scripts\Trigger Defeat.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Trigger Victory.cs"><Link>Shared\Cutscene Scripts\Trigger Victory.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Active Player.cs"><Link>Shared\Map Conditions\Active Player.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Current Turn.cs"><Link>Shared\Map Conditions\Current Turn.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Expression.cs"><Link>Shared\Map Conditions\Expression.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Gate.cs"><Link>Shared\Map Conditions\Gate.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Remaining Respawns.cs"><Link>Shared\Map Conditions\Remaining Respawns.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Asign Variable.cs"><Link>Shared\Map Triggers\Asign Variable.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Counter.cs"><Link>Shared\Map Triggers\Counter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Start Music.cs"><Link>Shared\Map Triggers\Start Music.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Start Visual Novel.cs"><Link>Shared\Map Triggers\Start Visual Novel.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Switch.cs"><Link>Shared\Map Triggers\Switch.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Battle Map Cutscene Script Holder.cs"><Link>Shared\Battle Map Cutscene Script Holder.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

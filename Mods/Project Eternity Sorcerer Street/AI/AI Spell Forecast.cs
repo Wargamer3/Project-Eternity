@@ -1,16 +1,21 @@
 using System;
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
-using static ProjectEternity.Core.Units.UnitMapComponent;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Scores a spell in hand for the AI, using AIMovementForecast when the spell changes a roll or a landing.</summary>
     public sealed class AISpellForecast
     {
+        private const byte EmotionalSpellsOnEnemies = 1;
+        private const byte CalmSpellsOnEnemies = 3;
+        private static readonly int[] ArraySurvivingTargetPercent = new int[] { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
+        private static readonly int[] ArrayAllyTargetPercent = new int[] { 0, 20, 30, 40, 50, 60, 70, 80, 100 };
+
         private readonly SorcererStreetMap Map;
         private readonly Player SpellUser;
+        private readonly PlayerCharacterAIParameters Preferences;
         private readonly int GoldReserve;
         private readonly Dictionary<Player, AIMovementForecast> DicAIMovementForecast;
 
@@ -20,6 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Map = Map;
             this.SpellUser = SpellUser;
             this.GoldReserve = GoldReserve;
+            Preferences = SpellUser.Inventory.Character.Character.PlayerCharacterAIParameter;
         }
 
         public long GetSpellValueForAI(Card HandCard, out SpellActivationContext SpellContext)
@@ -40,11 +46,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
             SpellActivationContext HandSpellContext = new SpellActivationContext(SpellUser, HandSpell);
             Params.GlobalSpellContext = HandSpellContext;
-            Params.AISpellPreview = new AISpellPreview(HandSpellContext);
+            Params.AIEffectPreview = new AIEffectPreview(HandSpellContext);
             long SpellGoldEstimate = GetTargetSpellScore(HandSpell, HandSpellContext, SpellCost, out SpellContext);
-            Params.AISpellPreview = null;
+            Params.AIEffectPreview = null;
 
             return SpellGoldEstimate;
+        }
+
+        public long GetSkillValueForAI(ManualSkill Skill, SpellActivationContext SpellContext)
+        {
+            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
+            AIEffectPreview OuterPreview = Params.AIEffectPreview;
+            SpellActivationContext OuterSpellContext = Params.GlobalSpellContext;
+            Params.GlobalSpellContext = SpellContext;
+            Params.AIEffectPreview = new AIEffectPreview(SpellContext);
+            long SkillGoldEstimate = 0;
+            if (Skill.Target.PreviewForAI(Skill))
+            {
+                SkillGoldEstimate = GetTargetSpellScore(Skill, SpellContext, 0, 0, out _);
+            }
+
+            Params.AIEffectPreview = OuterPreview;
+            Params.GlobalSpellContext = OuterSpellContext;
+            return SkillGoldEstimate;
         }
 
         private long GetTargetSpellScore(SpellCard HandSpell, SpellActivationContext HandSpellContext, int SpellCost, out SpellActivationContext BestSpellContext)
@@ -91,9 +115,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerritoryAbilitySource PreviewAbility = new TerritoryAbilitySource(SpellUser, SourceTerritory, Spell);
             SpellActivationContext SpellContext = new SpellActivationContext(PreviewAbility);
             Params.GlobalSpellContext = SpellContext;
-            Params.AISpellPreview = new AISpellPreview(SpellContext);
+            Params.AIEffectPreview = new AIEffectPreview(SpellContext);
             TerrainSorcererStreet AbilityTargetTerritory = null;
-            if (Spell.Target.PreviewForAI(Spell) && !Params.AISpellPreview.TargetScoring.AffectsAllTargets)
+            if (Spell.Target.PreviewForAI(Spell))
             {
                 BestAbilityValue = GetTargetSpellScore(Spell, SpellContext, AbilityCost, 0, out SpellActivationContext BestSpellContext);
                 if (BestSpellContext != null && BestAbilityValue > 0)
@@ -101,7 +125,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     AbilityTargetTerritory = BestSpellContext.Terrain;
                 }
             }
-            Params.AISpellPreview = null;
+            Params.AIEffectPreview = null;
 
             return AbilityTargetTerritory;
         }
@@ -110,7 +134,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             BestSpellContext = null;
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            AISpellPreview TargetPreview = Params.AISpellPreview;
+            AIEffectPreview TargetPreview = Params.AIEffectPreview;
             List<SpellActivationContext> ListTargetSpellContext = TargetPreview.ListTargetSpellContext;
             if (ListTargetSpellContext.Count == 0 || !CollectForecastEffects(Spell, out List<BaseEffect> ListSpellEffect) || ListSpellEffect.Count == 0)
             {
@@ -121,6 +145,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int SpellDamageReduction = Map.GetGlobalCreatureAbilities().SpellDamageReduction;
             bool EnchantSpell = SpellContext.SpellType == SpellCard.SpellTypes.SingleEnchant || SpellContext.SpellType == SpellCard.SpellTypes.MultiEnchant;
             AISpellTargetScoring TargetScoring = TargetPreview.TargetScoring;
+            AISpellWideEstimates SpellWideEstimates = new AISpellWideEstimates();
+            List<AIScoredSpellTarget> ListScoredTarget = new List<AIScoredSpellTarget>();
+            bool HasPositivePreferredEnemy = false;
             foreach (SpellActivationContext TargetSpellContext in ListTargetSpellContext)
             {
                 TerrainSorcererStreet Territory = TargetSpellContext.Terrain;
@@ -149,17 +176,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                AISpellPreview Preview = new AISpellPreview(TargetSpellContext)
+                AIEffectPreview Preview = new AIEffectPreview(TargetSpellContext)
                 {
                     ResourceEstimates = new AISpellResourcesEstimates(Params, TargetSpellContext, SpellCost),
                     SpellDamageReduction = SpellDamageReduction,
                     DicAIMovementForecastByPlayer = DicAIMovementForecast,
+                    SpellWideEstimates = SpellWideEstimates,
                 };
                 if (TargetCreature != null)
                 {
                     Preview.ExpectedCreatureState = new AIExpectedCreatureState(Territory);
                 }
-                if (Territory == null && EnchantSpell)
+                if (Territory == null)
                 {
                     Preview.ExpectedPlayerState = new AIExpectedPlayerState(TargetSpellContext.Target);
                 }
@@ -181,7 +209,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (ExpectedCreatureState.EnchantmentName != null)
                     {
-                        ExpectedCreatureState.EnchantmentGoldEstimate -= GetCurrentCreatureEnchantValue(TargetSpellContext, Territory);
+                        ExpectedCreatureState.EnchantmentGoldEstimate -= ExpectedCreatureState.GetCurrentEnchantmentGoldEstimate(Map, TargetSpellContext);
                     }
                     TargetGoldValue += ExpectedCreatureState.GetValue(Map, SpellUser);
                 }
@@ -201,35 +229,100 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     TargetGoldValue -= SpellBoardValue.GetPlayerEnchantValue(Map, TargetSpellContext);
                 }
 
-                TargetScoring.AddTargetGoldValue(TargetSpellContext, TargetGoldValue);
+                Player TargetOwner = TargetSpellContext.Target;
+                if (Territory != null)
+                {
+                    TargetOwner = Territory.PlayerOwner;
+                }
+
+                if (!IsTargetKeptAI(TargetOwner, ExpectedCreatureState))
+                {
+                    continue;
+                }
+
+                bool IsPreferredEnemy = IsPreferredEnemyAI(TargetOwner);
+                if (IsPreferredEnemy && TargetGoldValue > 0)
+                {
+                    HasPositivePreferredEnemy = true;
+                }
+
+                ListScoredTarget.Add(new AIScoredSpellTarget(TargetSpellContext, TargetGoldValue, IsPreferredEnemy));
+            }
+
+            bool KeepsPreferredEnemiesOnly = HasPositivePreferredEnemy && !TargetScoring.AffectsAllTargets;
+            foreach (AIScoredSpellTarget ScoredTarget in ListScoredTarget)
+            {
+                if (!KeepsPreferredEnemiesOnly || ScoredTarget.IsPreferredEnemy)
+                {
+                    TargetScoring.AddTargetGoldValue(ScoredTarget.TargetSpellContext, ScoredTarget.TargetGoldValue);
+                }
+            }
+
+            if (TargetScoring.AffectsAllTargets && !SpellWideEstimates.HasEnoughTargetPoints())
+            {
+                BestSpellContext = null;
+                return 0;
             }
 
             decimal SpellGoldValue = TargetScoring.GetSpellGoldValue(SpellContext, out BestSpellContext);
 
-            return decimal.ToInt64(decimal.Truncate(SpellGoldValue)) - SpellCost - EstimatedDiscardCost;
+            return decimal.ToInt64(decimal.Truncate(SpellGoldValue)) - SpellCost - EstimatedDiscardCost - SpellWideEstimates.GetSourceLossGoldEstimate();
         }
 
-        private long GetCurrentCreatureEnchantValue(SpellActivationContext SpellContext, TerrainSorcererStreet Territory)
+        private bool IsTargetKeptAI(Player TargetOwner, AIExpectedCreatureState ExpectedCreatureState)
         {
-            Enchant Enchant = Territory.DefendingCreature.Enchant;
-            if (Enchant == null || Enchant.Skill == null || !Map.SorcererStreetParams.DicEffect.TryGetValue(Enchant.Skill.Name, out BaseEffect Effect))
+            if (TargetOwner == null)
             {
-                return 0;
+                return true;
             }
 
-            AIExpectedCreatureState CurrentCreatureState = new AIExpectedCreatureState(Territory);
-            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            AISpellPreview Preview = new AISpellPreview(SpellContext)
+            if (TargetOwner != SpellUser && TargetOwner.TeamIndex == SpellUser.TeamIndex)
             {
-                ExpectedCreatureState = CurrentCreatureState,
-                ResourceEstimates = new AISpellResourcesEstimates(Params, SpellContext),
-                SpellDamageReduction = Map.GetGlobalCreatureAbilities().SpellDamageReduction,
-            };
-            if (Preview.PreviewEffects(Params, new List<BaseEffect> { Effect }))
-            {
-                return CurrentCreatureState.EnchantmentGoldEstimate + SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Preview.ResourceEstimates.EstimatedGoldValue);
+                return RandomHelper.Next(100) < ArrayAllyTargetPercent[GetPreferenceIndex(Preferences.PlayerAlliances)];
             }
-            return 0;
+
+            if (TargetOwner.TeamIndex != SpellUser.TeamIndex && ExpectedCreatureState != null && ExpectedCreatureState.HP > 0 && ExpectedCreatureState.HP < ExpectedCreatureState.Creature.CurrentHP)
+            {
+                return RandomHelper.Next(100) < ArraySurvivingTargetPercent[GetPreferenceIndex(Preferences.SpellDamage)];
+            }
+
+            return true;
+        }
+
+        private bool IsPreferredEnemyAI(Player TargetOwner)
+        {
+            if (TargetOwner == null || TargetOwner.TeamIndex == SpellUser.TeamIndex)
+            {
+                return false;
+            }
+
+            switch (Preferences.SpellsOnCepters)
+            {
+                case EmotionalSpellsOnEnemies:
+                    return TargetOwner == SpellUser.LastHostileSpellUser;
+
+                case CalmSpellsOnEnemies:
+                    return IsLeadingTeamAI(TargetOwner.TeamIndex);
+
+                default:
+                    return false;
+            }
+        }
+
+        private bool IsLeadingTeamAI(int TeamIndex)
+        {
+            int HighestTotalMagic = int.MinValue;
+            foreach (Team CompetingTeam in Map.DicTeam.Values)
+            {
+                HighestTotalMagic = Math.Max(HighestTotalMagic, CompetingTeam.TotalMagic);
+            }
+
+            return Map.DicTeam[TeamIndex].TotalMagic >= HighestTotalMagic;
+        }
+
+        private static int GetPreferenceIndex(byte Preference)
+        {
+            return Math.Clamp(Convert.ToInt32(Preference), 1, 9) - 1;
         }
 
         private void SetSpellTargetForAI(SpellActivationContext SpellContext, CreatureCard TargetCreature)
@@ -306,7 +399,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Forecast;
         }
 
-        // An enchantment that changes the target's abilities only replaces one that does the same.
         private bool CanReplaceEnchantForAI(SpellActivationContext TargetSpellContext)
         {
             Player TargetPlayer = TargetSpellContext.Target;
@@ -328,7 +420,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            AISpellPreview Preview = new AISpellPreview(TargetSpellContext)
+            AIEffectPreview Preview = new AIEffectPreview(TargetSpellContext)
             {
                 ExpectedPlayerState = new AIExpectedPlayerState(TargetPlayer),
                 ResourceEstimates = new AISpellResourcesEstimates(Params, TargetSpellContext),

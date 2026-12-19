@@ -29,7 +29,7 @@
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <AppxBundle>Never</AppxBundle>
     <GenerateAppxPackageOnBuild>false</GenerateAppxPackageOnBuild>
-    <FmodUwpLibrary>$(MSBuildThisFileDirectory)..\..\External\FMOD 2.03 UWP\x64\fmod.dll</FmodUwpLibrary>
+    <FmodUwpLibrary>$(MSBuildThisFileDirectory)..\..\External\FMOD\UWP x64\fmod.dll</FmodUwpLibrary>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
@@ -51,7 +51,7 @@
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="..\Assets\*.png"><Link>Assets\%(Filename)%(Extension)</Link></Content>
     <Content Include="$(FmodUwpLibrary)"><Link>fmod.dll</Link><Visible>false</Visible></Content>
-    <Content Include="..\..\External\FMOD 2.03 UWP\LICENSE.TXT"><Link>FMOD-LICENSE.TXT</Link><Visible>false</Visible></Content>
+    <Content Include="..\..\External\FMOD\LICENSE.TXT"><Link>FMOD-LICENSE.TXT</Link><Visible>false</Visible></Content>
   </ItemGroup>
   <Import Project="Life Sim Assets.targets" />
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />

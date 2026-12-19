@@ -33,6 +33,36 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private int _Alpha;
         public float AlphaValue;
         private float _DrawingDepth;
+        protected float _Z;
+        protected Quaternion _Orientation = Quaternion.Identity;
+        protected float _SpatialDepthScale = 1;
+
+        [Browsable(false)]
+        public float WorldDepthScale
+        {
+            get
+            {
+                return _SpatialDepthScale;
+            }
+        }
+
+        [Browsable(false)]
+        public Quaternion Orientation3D
+        {
+            get
+            {
+                return _Orientation;
+            }
+        }
+
+        [Browsable(false)]
+        public float WorldZ
+        {
+            get
+            {
+                return _Z;
+            }
+        }
         public float DrawingDepthValue;
         public List<Vector2> ListSpecialEffectNode;//Used to give special effects while moving.
 
@@ -54,10 +84,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         public VisibleAnimationObjectKeyFrame(BinaryReader BR)
+            : this(BR, false)
+        {
+        }
+
+        protected VisibleAnimationObjectKeyFrame(BinaryReader BR, bool HasFractionalPosition)
         {
             _IsProgressive = BR.ReadBoolean();
             NextKeyFrame = BR.ReadInt32();
-            _Position = new Vector2(BR.ReadInt32(), BR.ReadInt32());
+            if (HasFractionalPosition)
+            {
+                _Position = new Vector2(BR.ReadSingle(), BR.ReadSingle());
+            }
+            else
+            {
+                _Position = new Vector2(BR.ReadInt32(), BR.ReadInt32());
+            }
 
             _ScaleFactor = new Vector2(BR.ReadSingle(), BR.ReadSingle());
             AngleInRad = BR.ReadSingle();
@@ -74,10 +116,23 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void Save(BinaryWriter BW)
         {
+            SaveTransform(BW, false);
+        }
+
+        protected void SaveTransform(BinaryWriter BW, bool HasFractionalPosition)
+        {
             BW.Write(_IsProgressive);
             BW.Write(NextKeyFrame);
-            BW.Write((int)_Position.X);
-            BW.Write((int)_Position.Y);
+            if (HasFractionalPosition)
+            {
+                BW.Write(_Position.X);
+                BW.Write(_Position.Y);
+            }
+            else
+            {
+                BW.Write((int)_Position.X);
+                BW.Write((int)_Position.Y);
+            }
             BW.Write(_ScaleFactor.X);
             BW.Write(_ScaleFactor.Y);
             BW.Write(AngleInRad);
@@ -127,6 +182,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             _Alpha = Other._Alpha;
             AlphaValue = Other.AlphaValue;
             _DrawingDepth = Other._DrawingDepth;
+            _Z = Other._Z;
+            _Orientation = Other._Orientation;
+            _SpatialDepthScale = Other._SpatialDepthScale;
             DrawingDepthValue = Other.DrawingDepthValue;
 
             ListSpecialEffectNode = new List<Vector2>(Other.ListSpecialEffectNode.Count);
@@ -244,6 +302,62 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             set
             {
                 _IsProgressive = value;
+            }
+        }
+
+        #endregion
+    }
+
+    public class SpatialAnimationKeyFrame : VisibleAnimationObjectKeyFrame
+    {
+        protected SpatialAnimationKeyFrame()
+        {
+        }
+
+        public SpatialAnimationKeyFrame(Vector2 Position, bool IsProgressive, int NextKeyFrame)
+            : base(Position, IsProgressive, NextKeyFrame)
+        {
+        }
+
+        public SpatialAnimationKeyFrame(BinaryReader BR)
+            : this(BR, false)
+        {
+        }
+
+        protected SpatialAnimationKeyFrame(BinaryReader BR, bool HasFractionalPosition)
+            : base(BR, HasFractionalPosition)
+        {
+            _Z = BR.ReadSingle();
+        }
+
+        public override void Save(BinaryWriter BW)
+        {
+            base.Save(BW);
+            BW.Write(_Z);
+        }
+
+        protected override VisibleAnimationObjectKeyFrame CopyAsVisibleAnimationObjectKeyFrame(AnimationClass.AnimationLayer ActiveLayer)
+        {
+            SpatialAnimationKeyFrame CopiedKeyFrame = new SpatialAnimationKeyFrame();
+            CopiedKeyFrame.UpdateFrom(this);
+            return CopiedKeyFrame;
+        }
+
+        #region Properties
+
+        [Category("3D transform")]
+        [Description("Position along the local Z axis from the animation origin.")]
+        [DefaultValue(0f)]
+        public float Z
+        {
+            get
+            {
+                return _Z;
+            }
+
+            set
+            {
+                _Z = value;
             }
         }
 

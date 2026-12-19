@@ -40,6 +40,43 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListBook.Add(UnitToAdd);
             }
         }
+
+        public void RemoveBook(CardBook RemovedBook)
+        {
+            ListBook.Remove(RemovedBook);
+            if (IconUnit == RemovedBook)
+            {
+                IconUnit = null;
+                if (ListBook.Count > 0)
+                {
+                    IconUnit = ListBook[0];
+                }
+            }
+
+            foreach (BookInventoryContainer ActiveFolder in ListFolder)
+            {
+                ActiveFolder.RemoveBook(RemovedBook);
+            }
+        }
+
+        public void ReplaceBook(CardBook ReplacedBook, CardBook NewBook)
+        {
+            int BookIndex = ListBook.IndexOf(ReplacedBook);
+            if (BookIndex >= 0)
+            {
+                ListBook[BookIndex] = NewBook;
+            }
+
+            if (IconUnit == ReplacedBook)
+            {
+                IconUnit = NewBook;
+            }
+
+            foreach (BookInventoryContainer ActiveFolder in ListFolder)
+            {
+                ActiveFolder.ReplaceBook(ReplacedBook, NewBook);
+            }
+        }
     }
 
     public class CharacterInventoryContainer
@@ -96,7 +133,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public PlayerCharacterInfo Character;
         public byte ActiveSkinIndex;
         public CardBook ActiveBook;
-        public byte MatchesWithoutNewCard;//Read by the end of match card reward.
+        public byte MatchesWithoutNewCard;
 
         public SorcererStreetInventory()
         {
@@ -172,26 +209,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicOwnedBot = new Dictionary<string, Bot>(ListOwnedBotCount);
             for (int C = 0; C < ListOwnedBotCount; ++C)
             {
-                string BotName = BR.ReadString();
-                PlayerCharacter Character = new PlayerCharacter(BR.ReadString(), Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-
-                int ListBotBookCount = BR.ReadInt32();
-                Dictionary<string, CardBook> DicBotOwnedBook = new Dictionary<string, CardBook>(ListBotBookCount);
-                for (int B = 0; B < ListBotBookCount; ++B)
-                {
-                    string BookName = BR.ReadString();
-                    string BookModel = BR.ReadString();
-                    CardBook LoadedBook = new CardBook(BR, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-
-                    LoadedBook.BookName = BookName;
-                    LoadedBook.BookModel = BookModel;
-
-                    DicBotOwnedBook.Add(LoadedBook.BookName, LoadedBook);
-                }
-
-                Bot LoadedBot = new Bot(Character, DicBotOwnedBook);
-
-                DicOwnedBot.Add(BotName, LoadedBot);
+                Bot LoadedBot = new Bot(BR, Content, DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+                DicOwnedBot.Add(LoadedBot.Name, LoadedBot);
             }
 
             MatchesWithoutNewCard = BR.ReadByte();
@@ -225,17 +244,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             BW.Write(DicOwnedBot.Count);
-            foreach (KeyValuePair<string, Bot> ActiveBot in DicOwnedBot)
+            foreach (Bot OwnedBot in DicOwnedBot.Values)
             {
-                BW.Write(ActiveBot.Key);
-                BW.Write(ActiveBot.Value.Character.CharacterPath);
-                BW.Write(ActiveBot.Value.DicOwnedBook.Count);
-                foreach (CardBook ActiveBook in ActiveBot.Value.DicOwnedBook.Values)
-                {
-                    BW.Write(ActiveBook.BookName);
-                    BW.Write(ActiveBook.BookModel);
-                    ActiveBook.Save(BW);
-                }
+                OwnedBot.Save(BW);
             }
 
             BW.Write(MatchesWithoutNewCard);
@@ -280,6 +291,103 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     CurrentCharacterContainer.AddBook(BookToAdd);
                 }
+            }
+        }
+
+        public List<string> GetUsedBookNames(CardBook IgnoredBook)
+        {
+            List<string> ListUsedBookName = new List<string>(DicOwnedBook.Count);
+            foreach (CardBookInfo OwnedBookInfo in DicOwnedBook.Values)
+            {
+                if (OwnedBookInfo.Book != IgnoredBook)
+                {
+                    ListUsedBookName.Add(OwnedBookInfo.Book.BookName);
+                }
+            }
+
+            return ListUsedBookName;
+        }
+
+        public List<string> GetUsedBotNames(Bot IgnoredBot)
+        {
+            List<string> ListUsedBotName = new List<string>(DicOwnedBot.Count);
+            foreach (Bot OwnedBot in DicOwnedBot.Values)
+            {
+                if (OwnedBot != IgnoredBot)
+                {
+                    ListUsedBotName.Add(OwnedBot.Name);
+                }
+            }
+
+            return ListUsedBotName;
+        }
+
+        public string GetUnusedBotName(string BaseName, int FirstNumber)
+        {
+            int BotNumber = FirstNumber;
+            while (DicOwnedBot.ContainsKey(BaseName + " " + BotNumber))
+            {
+                ++BotNumber;
+            }
+
+            return BaseName + " " + BotNumber;
+        }
+
+        public void AddBot(Bot BotToAdd)
+        {
+            DicOwnedBot.Add(BotToAdd.Name, BotToAdd);
+        }
+
+        public void RemoveBot(Bot RemovedBot)
+        {
+            DicOwnedBot.Remove(RemovedBot.Name);
+        }
+
+        public void RenameBot(Bot RenamedBot, string NewBotName)
+        {
+            DicOwnedBot.Remove(RenamedBot.Name);
+            RenamedBot.Name = NewBotName;
+            DicOwnedBot.Add(NewBotName, RenamedBot);
+        }
+
+        public void ReplaceBot(Bot ReplacedBot, Bot NewBot)
+        {
+            DicOwnedBot[ReplacedBot.Name] = NewBot;
+        }
+
+        public string GetUnusedBookName(string BaseName, int FirstNumber)
+        {
+            int BookNumber = FirstNumber;
+            while (DicOwnedBook.ContainsKey(BaseName + " " + BookNumber))
+            {
+                ++BookNumber;
+            }
+
+            return BaseName + " " + BookNumber;
+        }
+
+        public void RenameBook(CardBook RenamedBook, string NewBookName)
+        {
+            CardBookInfo RenamedBookInfo = DicOwnedBook[RenamedBook.BookName];
+            DicOwnedBook.Remove(RenamedBook.BookName);
+            RenamedBook.BookName = NewBookName;
+            RenamedBook.LastModification = DateTime.Now;
+            DicOwnedBook.Add(NewBookName, RenamedBookInfo);
+        }
+
+        public void RemoveBook(CardBook RemovedBook)
+        {
+            DicOwnedBook.Remove(RemovedBook.BookName);
+            RootBookContainer.RemoveBook(RemovedBook);
+        }
+
+        public void ReplaceBook(CardBook ReplacedBook, CardBook NewBook)
+        {
+            DicOwnedBook[ReplacedBook.BookName].Book = NewBook;
+            RootBookContainer.ReplaceBook(ReplacedBook, NewBook);
+            if (ActiveBook == ReplacedBook)
+            {
+                ActiveBook = NewBook;
             }
         }
 

@@ -58,11 +58,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static Vector3 Point(IReadOnlyList<NodeInstance> ListNodes, string Name)
         {
             NodeInstance Selected = null;
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance ArmatureNode in ListNodes)
             {
-                if (Node.Name == Name || Node.Name == "mixamorig:" + Name)
+                if (ArmatureNode.Name == Name || ArmatureNode.Name == "mixamorig:" + Name)
                 {
-                    Selected = Node;
+                    Selected = ArmatureNode;
                     break;
                 }
             }

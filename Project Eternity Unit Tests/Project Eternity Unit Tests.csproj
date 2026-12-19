@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <RootNamespace>ProjectEternity.UnitTests</RootNamespace>
@@ -39,21 +39,31 @@
     <ProjectReference Include="..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
     <ProjectReference Include="..\Editors\Project Eternity Animation Background Editor\Project Eternity Animation Background Editor.csproj" />
     <ProjectReference Include="..\Editors\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
+    <ProjectReference Include="..\Editors\Project Eternity Sorcerer Street Editor\Project Eternity Sorcerer Street Editor.csproj" />
+    <ProjectReference Include="..\Editors\Project Eternity Scene Editor\Project Eternity Scene Editor.csproj" />
+    <ProjectReference Include="..\Editors\Life Sim\Project Eternity Life Sim Action Editor\Project Eternity Life Sim Action Editor.csproj" />
+    <ProjectReference Include="..\Editors\Life Sim\Project Eternity Life Sim Character Editor\Project Eternity Life Sim Character Editor.csproj" />
+    <ProjectReference Include="..\Editors\Bright Sky\Project Eternity Bright Sky Import\Project Eternity Bright Sky Import.csproj" />
     <ProjectReference Include="..\Editors\Project Eternity Unit Normal Editor\Project Eternity Unit Normal Editor.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Adventure Map\Project Eternity Adventure Map.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Battle Map Effects\Project Eternity Battle Map Effects.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Battle Map Scripts\Project Eternity Battle Map Scripts.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
+    <ProjectReference Include="..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Conquest Map\Project Eternity Conquest Map.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Deathmatch Effects\Project Eternity Deathmatch Effects.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Deathmatch Map AI\Project Eternity Deathmatch Map AI.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Deathmatch Map Scripts\Project Eternity Deathmatch Map Scripts.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Deathmatch Map Timelines\Project Eternity Deathmatch Map Timelines.csproj" />
+    <ProjectReference Include="..\Mods\Project Eternity Sorcerer Street Timelines\Project Eternity Sorcerer Street Timelines.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Deathmatch Map\Project Eternity Deathmatch Map.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Racing\Project Eternity Racing.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Sorcerer Street Effects\Project Eternity Sorcerer Street Effects.csproj" />
+    <ProjectReference Include="..\Mods\Project Eternity Sorcerer Street Mutators\Project Eternity Sorcerer Street Mutators.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
+    <ProjectReference Include="..\Mods\Project Eternity Life Sim Effects\Project Eternity Life Sim Effects.csproj" />
+    <ProjectReference Include="..\Mods\Project Eternity Life Sim Scripts\Project Eternity Life Sim Scripts.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Triple Thunder Effects\Project Eternity Triple Thunder Effects.csproj" />
     <ProjectReference Include="..\Mods\Project Eternity Triple Thunder\Project Eternity Triple Thunder.csproj" />
     <ProjectReference Include="..\Project Eternity GUI\Project Eternity GUI.csproj" />
@@ -64,18 +74,11 @@
 
   <ItemGroup>
     <Compile Include="Adventure Tests\Explosion Tests.cs" />
+    <Compile Include="Life Sim Test World Tests.cs" />
+    <Compile Include="Life Sim Stair Reference Tests.cs" />
+    <Compile Include="..\Tools\Life Sim\Test World Builder.cs" Link="Tools\Test World Builder.cs" />
     <Compile Include="Adventure Tests\Adventure Map Tests.cs" />
     <Compile Include="Adventure Tests\Collision Zone Tests.cs" />
-    <Compile Include="AI\Action.cs" />
-    <Compile Include="AI\Actions\Move\Open Door.cs" />
-    <Compile Include="AI\Character.cs" />
-    <Compile Include="AI\Actions\Eat\Eat Goal.cs" />
-    <Compile Include="AI\Actions\Move\Move.cs" />
-    <Compile Include="AI\InterMap Movement Algorithm.cs" />
-    <Compile Include="AI\NavMap.cs" />
-    <Compile Include="AI\Overseer.cs" />
-    <Compile Include="AI Tests.cs" />
-    <Compile Include="AI\Pathfinder.cs" />
     <Compile Include="Conquest Tests\Animation Screens Tests.cs" />
     <Compile Include="Deathmatch Tests\Battle Behavior\Always Dodge\All Battle Behavior Tests.cs" />
     <Compile Include="Deathmatch Tests\Battle Behavior\Always Dodge\Battle Behavior Tests Base Class.cs" />
@@ -100,6 +103,7 @@
     <Compile Include="Deathmatch Tests\Core Battle Effect Unit Tests.cs" />
     <Compile Include="Deathmatch Tests\Battle Effect Unit Tests.cs" />
     <Compile Include="Deathmatch Tests\Deathmatch Map Helper.cs" />
+    <Compile Include="Deathmatch Tests\Character Quote Playback Tests.cs" />
     <Compile Include="Deathmatch Tests\Deathmatch Requirement Unit Tests.cs" />
     <Compile Include="Deathmatch Tests\Core Requirement Unit Tests.cs" />
     <Compile Include="Deathmatch Tests\AI Tests.cs" />
@@ -113,19 +117,230 @@
     <Compile Include="Dynamic Text Tests\Processors\Fontless Regular Text Processor.cs" />
     <Compile Include="FormulaParser Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Battle Effects Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Context Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Suppression Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Sorcerer Street Test Helper.cs" />
+    <Compile Include="Sorcerer Street Tests\Spell Animation Test Driver.cs" />
     <Compile Include="Sorcerer Street Tests\Battle Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Preparation Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Map Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Scene Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Symbol Economy Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Spell Presentation Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Effect Definition Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Neutral glTF Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Original Asset Catalog.cs" />
+    <Compile Include="Sorcerer Street Tests\Saga Book Cover Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Draw Message Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Item Payment Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Item AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Invasion AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Invasion Victory Preview Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Summon Sacrifice Selection Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Territory Upgrade AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Terrain Change Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Territory Movement AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Creature Exchange Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Vacant Summon AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Territory Ability AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Discard AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Symbol Shop Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Item Recycling Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Item Discard Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Item Activation Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\After Battle Rewards Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Effect Extension Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Native Item Recycling Presentation Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Scene Timeline Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Animation Placement Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Ability Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Defense Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Critical Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Penetration Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Item Interaction Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Poison Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Status Application Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Enchant Behavior Repair Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Confusion Senility Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Status Recovery Playback Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle Result Order Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle End Creature Death Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Battle End Item Death Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Book and Hand Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Target Composition Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Direct Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Spell AI Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Creature Placement Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Creature Exchange Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Territory Evolution Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Territory Evolution Rendering Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Transformation Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Transport Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Final Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Conditional Spell Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Economy Spell Tests.cs" />
     <Compile Include="Unit Magic\Blank Timeline.cs" />
     <Compile Include="Unit Magic\Animation Screens Tests.cs" />
     <Compile Include="Unit Magic\Unit Magic Tests.cs" />
     <Compile Include="Racing Tests.cs" />
     <Compile Include="Deathmatch Tests\Deathmatch Requirement Integration Tests.cs" />
+    <Compile Include="Bright Sky Import Tests.cs" />
     <Compile Include="Cutscene Unit Tests.cs" />
     <Compile Include="Skills Unit Tests.cs" />
     <Compile Include="GUI Unit Tests.cs" />
     <Compile Include="Inventory Tests.cs" />
+    <Compile Include="Life Sim Need Plans.cs" />
+    <Compile Include="Life Sim AI Tests.cs" />
+    <Compile Include="Life Sim Rendering Tests.cs" />
+    <Compile Include="Life Sim Terrain Tests.cs" />
+    <Compile Include="Life Sim Autonomy Tests.cs" />
+    <Compile Include="Life Sim Furniture Reservation Tests.cs" />
+    <Compile Include="Life Sim Editor Persistence Tests.cs" />
+    <Compile Include="Life Sim World Editor Tests.cs" />
+    <Compile Include="Life Sim World Editor Smoke Tests.cs" />
+    <Compile Include="Life Sim World Editor Logic Tests.cs" />
+    <Compile Include="Life Sim Nav Tests.cs" />
+    <Compile Include="Life Sim Walk Tests.cs" />
+    <Compile Include="Life Sim Third Person Tests.cs" />
+    <Compile Include="Life Sim Life Plan Tests.cs" />
+    <Compile Include="Life Sim Door Tests.cs" />
+    <Compile Include="Life Sim Animation Tests.cs" />
+    <Compile Include="Life Sim Swimming Tests.cs" />
+    <Compile Include="Life Sim Seating Tests.cs" />
+    <Compile Include="Life Sim Bed Animation Tests.cs" />
+    <Compile Include="Life Sim Pickup Animation Tests.cs" />
+    <Compile Include="Life Sim Handover Animation Tests.cs" />
+    <Compile Include="Life Sim Sneak Animation Tests.cs" />
+    <Compile Include="Life Sim Locomotion Tests.cs" />
+    <Compile Include="Life Sim Terrain Movement Tests.cs" />
+    <Compile Include="Life Sim Wall Brace Tests.cs" />
+    <Compile Include="Life Sim Wall Run Tests.cs" />
+    <Compile Include="Life Sim Turning Tests.cs" />
+    <Compile Include="Life Sim Turnaround Tests.cs" />
+    <Compile Include="Life Sim Jumping Tests.cs" />
+    <Compile Include="Life Sim Start Stop Tests.cs" />
+    <Compile Include="Life Sim Weapon Locomotion Tests.cs" />
+    <Compile Include="Life Sim Drink Animation Tests.cs" />
+    <Compile Include="Life Sim Scroll Animation Tests.cs" />
+    <Compile Include="Life Sim Throw Animation Tests.cs" />
+    <Compile Include="Life Sim Alchemy Animation Tests.cs" />
+    <Compile Include="Life Sim Smithing Animation Tests.cs" />
+    <Compile Include="Life Sim Construction Animation Tests.cs" />
+    <Compile Include="Life Sim Herb Harvest Animation Tests.cs" />
+    <Compile Include="Life Sim Mining Animation Tests.cs" />
+    <Compile Include="Life Sim Woodcutting Animation Tests.cs" />
+    <Compile Include="Life Sim Door Open Animation Tests.cs" />
+    <Compile Include="Life Sim Door Pull Animation Tests.cs" />
+    <Compile Include="Life Sim Door Close Animation Tests.cs" />
+    <Compile Include="Life Sim Door Unlock Animation Tests.cs" />
+    <Compile Include="Life Sim Door Force Animation Tests.cs" />
+    <Compile Include="Life Sim Chest Animation Tests.cs" />
+    <Compile Include="Life Sim Greeting Animation Tests.cs" />
+    <Compile Include="Life Sim Speaking Animation Tests.cs" />
+    <Compile Include="Life Sim Listening Animation Tests.cs" />
+    <Compile Include="Life Sim Agree Animation Tests.cs" />
+    <Compile Include="Life Sim Refuse Animation Tests.cs" />
+    <Compile Include="Life Sim Point Animation Tests.cs" />
+    <Compile Include="Life Sim Threat Animation Tests.cs" />
+    <Compile Include="Life Sim Suspicious Look Animation Tests.cs" />
+    <Compile Include="Life Sim Investigate Animation Tests.cs" />
+    <Compile Include="Life Sim Search Animation Tests.cs" />
+    <Compile Include="Life Sim Discovery Reaction Animation Tests.cs" />
+    <Compile Include="Life Sim Call Reinforcements Animation Tests.cs" />
+    <Compile Include="Life Sim Wait Here Animation Tests.cs" />
+    <Compile Include="Life Sim Follow Me Animation Tests.cs" />
+    <Compile Include="Life Sim Recruit Animation Tests.cs" />
+    <Compile Include="Life Sim Dismiss Animation Tests.cs" />
+    <Compile Include="Life Sim Bathing Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Bath Entry Animation Tests.cs" />
+    <Compile Include="Life Sim Bath Exit Animation Tests.cs" />
+    <Compile Include="Life Sim Paired Hug Animation Tests.cs" />
+    <Compile Include="Life Sim Shoulder Comfort Animation Tests.cs" />
+    <Compile Include="Life Sim Celebrate Animation Tests.cs" />
+    <Compile Include="Life Sim Disappointed Animation Tests.cs" />
+    <Compile Include="Life Sim Shrug Animation Tests.cs" />
+    <Compile Include="Life Sim Laugh Animation Tests.cs" />
+    <Compile Include="Life Sim Applaud Animation Tests.cs" />
+    <Compile Include="Life Sim Bow Animation Tests.cs" />
+    <Compile Include="Life Sim Salute Animation Tests.cs" />
+    <Compile Include="Life Sim Standing Stretch Animation Tests.cs" />
+    <Compile Include="Life Sim Yawn Animation Tests.cs" />
+    <Compile Include="Life Sim Standing Weight Shift Animation Tests.cs" />
+    <Compile Include="Life Sim Casual Look Around Animation Tests.cs" />
+    <Compile Include="Life Sim Scratch Forearm Animation Tests.cs" />
+    <Compile Include="Life Sim Hands On Hips Animation Tests.cs" />
+    <Compile Include="Life Sim Arms Crossed Animation Tests.cs" />
+    <Compile Include="Life Sim Thinking Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Eye Rub Animation Tests.cs" />
+    <Compile Include="Life Sim Dust Off Animation Tests.cs" />
+    <Compile Include="Life Sim Wipe Brow Animation Tests.cs" />
+    <Compile Include="Life Sim Neck Shoulder Stretch Animation Tests.cs" />
+    <Compile Include="Life Sim Cold Shiver Animation Tests.cs" />
+    <Compile Include="Life Sim Warming Hands Animation Tests.cs" />
+    <Compile Include="Life Sim Cough Animation Tests.cs" />
+    <Compile Include="Life Sim Sneeze Animation Tests.cs" />
+    <Compile Include="Life Sim Tired Breathing Animation Tests.cs" />
+    <Compile Include="Life Sim Injured Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Injured Walk Animation Tests.cs" />
+    <Compile Include="Life Sim Pain Flinch Animation Tests.cs" />
+    <Compile Include="Life Sim Weapon Flinch Animation Tests.cs" />
+    <Compile Include="Life Sim Heavy Stagger Animation Tests.cs" />
+    <Compile Include="Life Sim Stunned Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Fear Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Sick Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Exhausted Idle Animation Tests.cs" />
+    <Compile Include="Life Sim One Handed Cast Animation Tests.cs" />
+    <Compile Include="Life Sim Two Handed Cast Animation Tests.cs" />
+    <Compile Include="Life Sim Self Heal Animation Tests.cs" />
+    <Compile Include="Life Sim Ally Heal Animation Tests.cs" />
+    <Compile Include="Life Sim Knockdown Get Up Animation Tests.cs" />
+    <Compile Include="Life Sim Death Collapse Animation Tests.cs" />
+    <Compile Include="Life Sim Downed Idle Animation Tests.cs" />
+    <Compile Include="Life Sim Paired Revive Animation Tests.cs" />
+    <Compile Include="Core glTF Loader Tests.cs" />
+    <Compile Include="Joint Pose Corrective Tests.cs" />
+    <Compile Include="Life Sim Arena Tests.cs" />
+    <Compile Include="Life Sim Match Tests.cs" />
+    <Compile Include="Life Sim Practice Tests.cs" />
+    <Compile Include="Life Sim Bestiary Tests.cs" />
+    <Compile Include="Life Sim Gear Tests.cs" />
+    <Compile Include="Life Sim Hero Tests.cs" />
+    <Compile Include="Life Sim Spell Tests.cs" />
+    <Compile Include="Life Sim Goblin Pack Tests.cs" />
+    <Compile Include="Life Sim Feat Tests.cs" />
+    <Compile Include="Life Sim Skirmish Tests.cs" />
+    <Compile Include="Life Sim Combat AI Tests.cs" />
+    <Compile Include="Life Sim Real Time Encounter Tests.cs" />
+    <Compile Include="Life Sim Skirmish Samples.cs" />
+    <Compile Include="Life Sim Relationship Tests.cs" />
+    <Compile Include="Life Sim Play Tests.cs" />
+    <Compile Include="Life Sim Interaction Tests.cs" />
+    <Compile Include="Life Sim Split Tests.cs" />
+    <Compile Include="Life Sim Build Tests.cs" />
+    <Compile Include="Life Sim Building Zone Tests.cs" />
+    <Compile Include="Life Sim Needs Tests.cs" />
+    <Compile Include="Life Sim Weather Tests.cs" />
+    <Compile Include="Life Sim Noise Tests.cs" />
+    <Compile Include="Life Sim Dungeon Tests.cs" />
+    <Compile Include="Life Sim Dungeon Generation Tests.cs" />
+    <Compile Include="Life Sim Dungeon AI Tests.cs" />
+    <Compile Include="Life Sim Work Tests.cs" />
+    <Compile Include="Life Sim Water Tests.cs" />
+    <Compile Include="Life Sim Town Tests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Effect Fixtures\Animated Geometry.cs" />
+    <Compile Include="Effect Fixtures\Effect Fixture Model.cs" />
+    <Compile Include="Effect Fixtures\Effect Fixture.cs" />
+    <Compile Include="Effect Fixtures\Render Material Inspection.cs" />
+    <Compile Include="Effect Fixtures\Reference Material Sampling.cs" />
+    <Compile Include="Effect Fixtures\EffectEmitter.cs" />
+    <Compile Include="Effect Fixtures\EffectModelData.cs" />
+    <Compile Include="Effect Fixtures\EffectModelPlayback.cs" />
+    <Compile Include="Effect Fixtures\EffectPrimitiveDecoder.cs" />
+    <Compile Include="Effect Fixtures\Effect Fixture Binary.cs" />
+    <Compile Include="Effect Fixtures\Effect Fixture Builder.cs" />
+    <Compile Include="Effect Fixtures\Effect Model Fixture Binary.cs" />
     <Compile Include="Test Directory.cs" />
     <Compile Include="Triple Thunder\Triple Thunder Magic Tests.cs" />
     <Compile Include="Triple Thunder\Triple Thunder Tests.cs" />
@@ -134,6 +349,10 @@
 
   <ItemGroup>
     <None Include="app.config" />
+    <None Include="Fixtures\BattlePresentation\*.pefx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\Life Sim Death Collapse\*.glb" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\SagaLegacyEffects\*.glb" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\SagaLegacyEffects\provenance.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="WriteTestRunSettings" BeforeTargets="VSTest">
@@ -154,4 +373,15 @@
     <WriteLinesToFile File="$(_TestRunSettingsPath)" Lines="@(_TestRunSettingsLine)" Overwrite="true" Encoding="UTF-8" />
   </Target>
 
+  <ItemGroup><Compile Include="Sorcerer Street Tests\Creature Ability Requirements Tests.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="Sorcerer Street Tests\Territory Gold Effect Tests.cs" /><Compile Include="Sorcerer Street Tests\Territory Ability Catalog Tests.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="Sorcerer Street Tests\Territory Creature Movement Tests.cs" /><Compile Include="Sorcerer Street Tests\Battle Opponent Return Tests.cs" /></ItemGroup>
+<ItemGroup><Compile Include="Sorcerer Street Tests\Global Creature Abilities Tests.cs" /></ItemGroup>
+<ItemGroup><Compile Include="Sorcerer Street Tests\External Effect Extension Tests.cs" /></ItemGroup><ItemGroup><Compile Include="Sorcerer Street Tests\Battle Displacement Tests.cs" /></ItemGroup>
+  <PropertyGroup>
+    <ModelShaderHostOutput>$(OutputPath)</ModelShaderHostOutput>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="Sorcerer Street Tests\View Map Camera Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Hand And Territory Presentation Tests.cs" /></ItemGroup>
+  <Import Project="..\Project Eternity\Project EternityContent\Model Shaders.targets" />
 </Project>

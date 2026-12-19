@@ -17,15 +17,26 @@
   <ItemGroup>
     <ProjectReference Include="..\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\Project Eternity Rendering\Project Eternity Rendering.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="Scene Event.cs" />
-    <Compile Include="Scene.cs" />
+    <Compile Include="Cinematic Scene.cs" />
+    <Compile Include="Cinematic Playback.cs" />
+    <Compile Include="Cinematic Stage.cs" />
+    <Compile Include="Scene Key Index.cs" />
+    <Compile Include="Scene Lens Track.cs" />
+    <Compile Include="Scene Rotation Track.cs" />
+    <Compile Include="Scene Vector Track.cs" />
+    <Compile Include="Cinematic Stage Model.cs" />
+    <Compile Include="Cinematic Audio.cs" />
+    <Compile Include="Cinematic Scene Cues.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Scene Object.cs" />
+    <Compile Include="Selectors.cs" />
   </ItemGroup>
 
 </Project>

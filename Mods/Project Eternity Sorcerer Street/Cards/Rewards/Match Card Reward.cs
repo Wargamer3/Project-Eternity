@@ -4,12 +4,6 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// Gives a human player the cards earned at the end of a match.
-    /// The rank's quota sets how many Normal, Strange and Rare cards are given. Each card comes from a category drawn with the board's weights.
-    /// A card is given once per match. A drawn card whose rarity has already met its quota gives nothing, and the drawing goes on.
-    /// After two matches without a new card, the next reward starts with a card the player doesn't own.
-    /// </summary>
     public class MatchCardReward
     {
         private const byte MatchesBeforeUnownedCard = 2;
@@ -56,7 +50,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            //A match without a new card adds one. Only the draw of a card the player doesn't own sets it back to zero.
             if (ListNewCard.Count == 0)
             {
                 ++RewardedInventory.MatchesWithoutNewCard;
@@ -75,7 +68,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            //Weights under 100 leave the rest to the last category, the neutral creatures.
             return BoardCardReward.RewardCategories.NeutralCreature;
         }
 
@@ -91,7 +83,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GiveCardWithinQuota(RewardCard);
         }
 
-        /// <summary>Looks through every card from a random one and gives the first the player doesn't own. Its rarity must still be under its quota, or nothing is given.</summary>
         private void GiveUnownedCard()
         {
             int FirstCardIndex = RandomHelper.Next(RewardPool.ListRewardCard.Count);
@@ -120,7 +111,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardBook Collection = RewardedInventory.GlobalBook;
             if (!HasEntry(RewardCard))
             {
-                Collection.AddCard(new CardInfo(RewardCard.Copy(PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget), 1));
+                Card NewOwnedCard = Card.FromType(RewardCard.CardType, RewardCard.Path, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+                Collection.AddCopies(NewOwnedCard, 1);
                 ListNewCard.Add(RewardCard);
                 return;
             }
@@ -131,8 +123,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            ++OwnedCard.QuantityOwned;
-            ++Collection.TotalCards;
+            Collection.AddCopies(OwnedCard.Card, 1);
             if (OwnedCard.QuantityOwned == 1)
             {
                 ListNewCard.Add(RewardCard);

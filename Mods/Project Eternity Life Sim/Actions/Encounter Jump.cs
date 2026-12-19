@@ -1,0 +1,65 @@
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public abstract class EncounterJump
+    {
+        public readonly bool HasRunUp;
+        public readonly bool FollowsRunUp;
+        public readonly bool RequiresCheck;
+
+        protected EncounterJump(bool HasRunUp, bool FollowsRunUp)
+            : this(HasRunUp, FollowsRunUp, HasRunUp)
+        {
+        }
+
+        protected EncounterJump(bool HasRunUp, bool FollowsRunUp, bool RequiresCheck)
+        {
+            this.HasRunUp = HasRunUp;
+            this.FollowsRunUp = FollowsRunUp;
+            this.RequiresCheck = RequiresCheck;
+        }
+
+        public abstract JumpOutcome GetOutcome(PlayerCharacter Character, bool Vertical, float RunUpFeet, int Natural);
+    }
+
+    public abstract class EncounterJumpStrike
+    {
+        public readonly bool CanEndInAir;
+
+        protected EncounterJumpStrike(bool CanEndInAir)
+        {
+            this.CanEndInAir = CanEndInAir;
+        }
+
+        public abstract Weapon GetAttack(OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target);
+    }
+
+    public readonly struct JumpOutcome
+    {
+        public readonly int HorizontalFeet;
+        public readonly int VerticalFeet;
+        public readonly bool FallProne;
+        public readonly string Result;
+
+        public JumpOutcome(int HorizontalFeet, int VerticalFeet, bool FallProne, string Result)
+        {
+            this.HorizontalFeet = HorizontalFeet;
+            this.VerticalFeet = VerticalFeet;
+            this.FallProne = FallProne;
+            this.Result = Result;
+        }
+    }
+
+    public readonly struct JumpModifiers
+    {
+        public readonly int DifficultyReduction;
+        public readonly int HorizontalFeet;
+        public readonly int VerticalFeet;
+
+        public JumpModifiers(int DifficultyReduction, int HorizontalFeet, int VerticalFeet)
+        {
+            this.DifficultyReduction = DifficultyReduction;
+            this.HorizontalFeet = HorizontalFeet;
+            this.VerticalFeet = VerticalFeet;
+        }
+    }
+}

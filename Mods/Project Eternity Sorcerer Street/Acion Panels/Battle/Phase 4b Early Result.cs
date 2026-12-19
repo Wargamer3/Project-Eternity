@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The first result abilities of a creature, before any defeat is settled. The creature that attacked first goes first. The damage of a defeated creature follows.</summary>
     public sealed class ActionPanelBattleEarlyResultPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleEarlyResultPhase";
@@ -68,8 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static void StartEarlyResultAbilities(SorcererStreetBattleContext Battle, int AttackOrderIndex)
         {
             BattleCreatureInfo AbilityOwner = Battle.GetCreatureInAttackOrder(AttackOrderIndex);
-            // A defeated creature only keeps these abilities while the board allows end-of-battle abilities.
-            if (!Battle.CanUseBattleEffects || SorcererStreetBattleContext.IsBattleParalyzed(AbilityOwner) || (AbilityOwner.FinalHP <= 0 && !Battle.CanUseEndBattleEffects))
+            if (!Battle.CanUseBattleEffects || (AbilityOwner.FinalHP <= 0 && !Battle.CanUseEndBattleEffects))
             {
                 return;
             }

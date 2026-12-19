@@ -115,19 +115,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (CeilingAbove(X, Z, 0))
+            // Over a roof the drop falls onto the roof.
+            float Floor = GroundAt(X, Z);
+            float Cover;
+            bool Splashes;
+            if (GetLanding(X, Z, out Cover, out Splashes) && Cover > Floor)
             {
-                float Slab;
-                if (RoofRings < 1 && Rng.NextDouble() < 0.2d && RoofBetween(X, Z, 400f, 0f, out Slab))
-                {
-                    Splash(X, Slab, Z);
-                    RoofRings++;
-                }
-
-                return false;
+                Floor = Cover;
             }
 
-            float Floor = GroundAt(X, Z);
             float Top = Math.Max(Eye.Y, Floor) + 48f;
             Outlook Sky = Forecast.Look(World, X, Z);
             TimePeriod Falling;
@@ -140,8 +136,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Falling = Sky.Dying;
             }
             Made.Position = new Vector3(X, Floor + 1f + (float)Rng.NextDouble() * Math.Max(Top - Floor, 8f), Z);
+            // A crown over the place catches its share of the rain somewhere inside it.
+            float CrownBase;
+            float CrownTop;
+            float Open = ForestScatter.Shade(X, Z, out CrownBase, out CrownTop);
+            Made.Caught = ForestScatter.NoCrown;
+            if (Rng.NextDouble() > Open)
+            {
+                Made.Caught = MathHelper.Lerp(CrownBase, CrownTop, (float)Rng.NextDouble());
+                if (Made.Position.Y <= Made.Caught)
+                {
+                    return false;
+                }
+            }
+
             float Fast;
-            if (Falling != null && Falling.WeatherType == TimePeriod.WeatherTypes.SmallRain)
+            if (Falling != null && Falling.Rain < 0.6f)
             {
                 Fast = 120f;
             }
@@ -363,9 +373,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        static int WantedDrops()
+        static int WantedDrops(float Rain)
         {
-            float Rain = Climate.Now.Rain;
             if (Rain <= 0.05f)
             {
                 return 0;
@@ -489,11 +498,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                float Before = Drop.Position.Y;
                 Drop.Position.X += Drop.Drift.X * Step;
                 Drop.Position.Y -= Drop.Speed * Step;
                 Drop.Position.Z += Drop.Drift.Y * Step;
                 float Ground = GroundAt(Drop.Position.X, Drop.Position.Z);
-                if (Drop.Position.Y <= Ground)
+                float Cover;
+                bool Splashes;
+                if (GetLanding(Drop.Position.X, Drop.Position.Z, out Cover, out Splashes) && Drop.Position.Y < Cover && Before >= Cover)
+                {
+                    if (Splashes)
+                    {
+                        Splash(Drop.Position.X, Cover, Drop.Position.Z);
+                    }
+
+                    Drop.Live = false;
+                }
+                else if (Drop.Position.Y <= Ground)
                 {
                     Splash(Drop.Position.X, Ground, Drop.Position.Z);
                     Drop.Live = false;
@@ -502,12 +523,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Runoff[R] = Drop;
             }
 
-            if (Camera == null || Droplets == null || Climate.Now.Rain <= 0.05f)
+            if (Camera == null || Droplets == null)
             {
                 return;
             }
 
-            int Want = (int)(28f * MathHelper.Clamp(Climate.Now.Rain, 0f, 1f));
+            float Rain = CameraRain(World, Camera);
+            if (Rain <= 0.05f)
+            {
+                return;
+            }
+            int Want = (int)(28f * MathHelper.Clamp(Rain, 0f, 1f));
             if (Want < 10)
             {
                 Want = 10;
@@ -532,7 +558,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Vector3 Eye = Camera.CameraPosition3D;
+            // Around what the camera follows, not the camera itself, which stays well back from the player.
+            Vector3 Focus = Camera.LookAtTarget;
             IList<MapInfo> ListMaps = ChunkCross.Maps;
             if (ListMaps == null)
             {
@@ -554,45 +581,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StructureWorld.Near(Chunk, 0f, ListNearby, ListGroups);
                 foreach (PieceGroup ActiveGroup in ListGroups)
                 {
-                    Vector3 Shift = ChunkOrigin.Shift(Chunk) - new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
-                    foreach (BuildingItem Box in ActiveGroup.Buildings)
+                    Vector3 Shift = ChunkOrigin.Shift(Chunk) + new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
+                    foreach (BuildingItem RoofPiece in ActiveGroup.Buildings)
                     {
                         if (Live >= Want || Added >= 12)
                         {
                             break;
                         }
 
-                        if (Box == null || Box.Kind != BuildingKind.Floor || Box.Floor <= 0)
+                        if (!IsCover(RoofPiece, 0))
                         {
                             continue;
                         }
 
-                        float LocalX = Box.Position.X + ActiveGroup.Shift.X;
-                        float LocalZ = Box.Position.Y + ActiveGroup.Shift.Y;
+                        float LocalX = RoofPiece.Position.X + ActiveGroup.Shift.X;
+                        float LocalZ = RoofPiece.Position.Y + ActiveGroup.Shift.Y;
                         if (LocalX < 0f || LocalZ < 0f || LocalX >= Chunk.MapMapContainer.SpanX || LocalZ >= Chunk.MapMapContainer.SpanY)
                         {
                             continue;
                         }
 
-                        float MidX = Box.Position.X + Shift.X;
-                        float MidZ = Box.Position.Y + Shift.Z;
-                        if (Vector2.DistanceSquared(new Vector2(MidX, MidZ), new Vector2(Eye.X, Eye.Z)) > 90f * 90f)
-                        {
-                            continue;
-                        }
-
-                        if (CeilingAbove(MidX, MidZ, Box.Floor))
+                        float MidX = RoofPiece.Position.X + Shift.X;
+                        float MidZ = RoofPiece.Position.Y + Shift.Z;
+                        if (Vector2.DistanceSquared(new Vector2(MidX, MidZ), new Vector2(Focus.X, Focus.Z)) > 90f * 90f)
                         {
                             continue;
                         }
 
                         Drop Made;
-                        if (!EaveDrop(ActiveGroup.Buildings, Box, Shift, out Made))
+                        if (!EaveDrop(RoofPiece, Shift, out Made))
                         {
                             continue;
                         }
 
-                        if (Vector3.DistanceSquared(Made.Position, Eye) > 80f * 80f)
+                        if (Vector3.DistanceSquared(Made.Position, Focus) > 80f * 80f || RainAt(World.Clock, World.RootMapContainer, Made.Position.X, Made.Position.Z) <= 0f)
                         {
                             continue;
                         }
@@ -605,7 +627,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static bool EaveDrop(IList<BuildingItem> Buildings, BuildingItem Box, Vector3 Shift, out Drop Made)
+        // A drop running off an edge of the piece's top: nothing higher covers the edge, and no cover goes on past it at the same height.
+        static bool EaveDrop(BuildingItem Box, Vector3 Shift, out Drop Made)
         {
             Made = new Drop();
             float Cose = (float)Math.Cos(Box.Angle);
@@ -664,46 +687,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Lip = HalfW;
             }
-            Vector2 Local = new Vector2(Box.Position.X, Box.Position.Y) + Out * (Lip + 0.4f);
-            Vector2 Neighbor = Local + Out * 3f;
-            if (SameFloor(Buildings, Box, Neighbor.X, Neighbor.Y))
+            float Slide = ((float)Rng.NextDouble() * 2f - 1f) * Span;
+            Vector2 Tangent = new Vector2(-Out.Y, Out.X);
+            Vector2 Edge = new Vector2(Box.Position.X, Box.Position.Y) + Out * Math.Max(Lip - 0.6f, 0f) + Tangent * Slide;
+            float EdgeTop;
+            if (!GetPieceTop(Box, Edge.X, Edge.Y, out EdgeTop))
             {
                 return false;
             }
 
-            float Slide = ((float)Rng.NextDouble() * 2f - 1f) * Span;
-            Vector2 Tangent = new Vector2(-Out.Y, Out.X);
-            Local += Tangent * Slide;
-            Made.Position = new Vector3(Local.X + Shift.X, Box.Position.Z + 0.15f, Local.Y + Shift.Z);
+            float Highest;
+            if (GetCoverTop(Edge.X + Shift.X, Edge.Y + Shift.Z, out Highest) && Highest > EdgeTop + 0.5f)
+            {
+                return false;
+            }
+
+            Vector2 Beyond = Edge + Out * 3.6f;
+            float Past;
+            if (GetCoverTop(Beyond.X + Shift.X, Beyond.Y + Shift.Z, out Past) && Past > EdgeTop - 6f)
+            {
+                return false;
+            }
+
+            // A roof's box tops out at the ridge. The roof map gives its real edge, and past the map its eaves lie at the bottom of the box.
+            float DripHeight = EdgeTop - 0.2f;
+            if (Box.Kind == BuildingKind.Roof)
+            {
+                float MappedTop;
+                if (PrecipitationShelter.GetRoofTop(Edge.X + Shift.X, Edge.Y + Shift.Z, out MappedTop) && MappedTop > NoCover)
+                {
+                    DripHeight = MappedTop - 0.2f;
+                }
+                else
+                {
+                    DripHeight = Box.Position.Z;
+                }
+            }
+
+            Vector2 Local = Edge + Out;
+            Made.Position = new Vector3(Local.X + Shift.X, DripHeight, Local.Y + Shift.Z);
             Made.Speed = 36f + (float)Rng.NextDouble() * 28f;
             Made.Drift = Climate.Now.Wind * 0.08f;
             Made.Live = true;
             Made.Drip = true;
             return true;
-        }
-
-        static bool SameFloor(IList<BuildingItem> Buildings, BuildingItem Box, float LocalX, float LocalY)
-        {
-            if (Buildings == null || Box == null)
-            {
-                return false;
-            }
-
-            for (int B = 0; B < Buildings.Count; B++)
-            {
-                BuildingItem Other = Buildings[B];
-                if (Other == null || Other == Box || Other.Kind != BuildingKind.Floor || Other.Floor != Box.Floor)
-                {
-                    continue;
-                }
-
-                if (Other.FootprintContains(LocalX, LocalY))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         static void ParkRunoff(Drop Made)
@@ -763,7 +790,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RunoffVerts = new VertexPositionColorTexture[RunoffCap * 6];
             }
 
-            Vector3 Eye = Camera.CameraPosition3D;
+            Vector3 Eye = WorldAnchor.Render(Camera.CameraPosition3D);
             int Count = 0;
             float Scroll = (float)RippleTime * 0.55f;
             for (int R = 0; R < Runoff.Count; R++)
@@ -774,7 +801,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Vector3 Center = Drop.Position;
+                Vector3 Center = WorldAnchor.Render(Drop.Position);
                 Vector3 ToEye = Eye - Center;
                 ToEye.Y = 0f;
                 if (ToEye.LengthSquared() < 0.0001f)
@@ -803,7 +830,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static VertexPositionColorTexture[] WallSheets(NavMapGameManager World, Camera3D Camera)
         {
-            if (World == null || Camera == null || Climate.Now.Rain <= 0.05f)
+            if (World == null || Camera == null || CameraRain(World, Camera) <= 0.05f)
             {
                 return null;
             }
@@ -815,7 +842,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<VertexPositionColorTexture> ListVertices = new List<VertexPositionColorTexture>();
-            Vector3 Eye = Camera.CameraPosition3D;
+            // Around what the camera follows, not the camera itself, which stays well back from the player.
+            Vector3 Focus = Camera.LookAtTarget;
             float Scroll = (float)RippleTime * 0.22f;
             int Faces = 0;
             List<Structure> ListNearby = new List<Structure>();
@@ -832,56 +860,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StructureWorld.Near(Chunk, 0f, ListNearby, ListGroups);
                 foreach (PieceGroup ActiveGroup in ListGroups)
                 {
-                    Vector3 Shift = ChunkOrigin.Near(Chunk) - new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
-                    Vector3 WorldShift = ChunkOrigin.Shift(Chunk) - new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
-                    foreach (BuildingItem Box in ActiveGroup.Buildings)
+                    Vector3 Shift = ChunkOrigin.Near(Chunk) + new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
+                    Vector3 WorldShift = ChunkOrigin.Shift(Chunk) + new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
+                    foreach (BuildingItem WallPiece in ActiveGroup.Buildings)
                     {
                         if (Faces >= 28)
                         {
                             break;
                         }
 
-                        if (Box == null || (Box.Kind != BuildingKind.Wall && Box.Kind != BuildingKind.Window) || Box.Width < 2f || Box.Height < 4f)
+                        if (WallPiece == null || (WallPiece.Kind != BuildingKind.Wall && WallPiece.Kind != BuildingKind.Window) || WallPiece.Width < 2f || WallPiece.Height < 4f)
                         {
                             continue;
                         }
 
-                        float LocalX = Box.Position.X + ActiveGroup.Shift.X;
-                        float LocalZ = Box.Position.Y + ActiveGroup.Shift.Y;
+                        float LocalX = WallPiece.Position.X + ActiveGroup.Shift.X;
+                        float LocalZ = WallPiece.Position.Y + ActiveGroup.Shift.Y;
                         if (Chunk.MapMapContainer != null && (LocalX < 0f || LocalZ < 0f || LocalX >= Chunk.MapMapContainer.SpanX || LocalZ >= Chunk.MapMapContainer.SpanY))
                         {
                             continue;
                         }
 
-                        float Cose = (float)Math.Cos(Box.Angle);
-                        float Sine = (float)Math.Sin(Box.Angle);
+                        float Cose = (float)Math.Cos(WallPiece.Angle);
+                        float Sine = (float)Math.Sin(WallPiece.Angle);
                         Vector3 Along = new Vector3(Cose, 0f, Sine);
                         Vector3 Normal = new Vector3(-Sine, 0f, Cose);
-                        Vector3 Mid = new Vector3(Box.Position.X + WorldShift.X, Box.Position.Z + Box.Height * 0.5f, Box.Position.Y + WorldShift.Z);
-                        if (Vector2.DistanceSquared(new Vector2(Mid.X, Mid.Z), new Vector2(Eye.X, Eye.Z)) > 70f * 70f)
+                        Vector3 Mid = new Vector3(WallPiece.Position.X + WorldShift.X, WallPiece.Position.Z + WallPiece.Height * 0.5f, WallPiece.Position.Y + WorldShift.Z);
+                        if (Vector2.DistanceSquared(new Vector2(Mid.X, Mid.Z), new Vector2(Focus.X, Focus.Z)) > 120f * 120f)
                         {
                             continue;
                         }
 
-                        float Reach = Box.Length * 0.5f + 6f;
-                        bool Plus = !CeilingAbove(Mid.X + Normal.X * Reach, Mid.Z + Normal.Z * Reach, Box.Floor);
-                        bool Minus = !CeilingAbove(Mid.X - Normal.X * Reach, Mid.Z - Normal.Z * Reach, Box.Floor);
+                        // A side is out in the rain when nothing covers it above the wall's middle. The place asked lies past the
+                        // overhang of a roof, so the eaves alone do not keep a face dry.
+                        float Reach = WallPiece.Length * 0.5f + 40f;
+                        bool Plus = !CoveredAbove(Mid.X + Normal.X * Reach, Mid.Z + Normal.Z * Reach, Mid.Y);
+                        bool Minus = !CoveredAbove(Mid.X - Normal.X * Reach, Mid.Z - Normal.Z * Reach, Mid.Y);
                         if (!Plus && !Minus)
                         {
                             continue;
                         }
 
-                        float Out = Box.Length * 0.5f + 0.25f;
-                        Vector3 Drawn = new Vector3(Box.Position.X + Shift.X, Mid.Y, Box.Position.Y + Shift.Z);
+                        float Out = WallPiece.Length * 0.5f + 0.25f;
+                        Vector3 Drawn = new Vector3(WallPiece.Position.X + Shift.X, Mid.Y, WallPiece.Position.Y + Shift.Z);
                         if (Plus)
                         {
-                            WallFace(ListVertices, Drawn + Normal * Out, Along, Box.Width, Box.Height, Scroll, Box.Kind == BuildingKind.Window);
+                            WallFace(ListVertices, Drawn + Normal * Out, Along, WallPiece.Width, WallPiece.Height, Scroll, WallPiece.Kind == BuildingKind.Window);
                             Faces++;
                         }
 
                         if (Minus && Faces < 28)
                         {
-                            WallFace(ListVertices, Drawn - Normal * Out, Along, Box.Width, Box.Height, Scroll, Box.Kind == BuildingKind.Window);
+                            WallFace(ListVertices, Drawn - Normal * Out, Along, WallPiece.Width, WallPiece.Height, Scroll, WallPiece.Kind == BuildingKind.Window);
                             Faces++;
                         }
                     }

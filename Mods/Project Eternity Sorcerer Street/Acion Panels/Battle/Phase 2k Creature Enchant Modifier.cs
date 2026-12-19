@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>ST and HP changes from the enchantment on the creature. Those of its item follow.</summary>
     public sealed class ActionPanelBattleCreatureEnchantModifierPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleCreatureEnchantModifierPhase";

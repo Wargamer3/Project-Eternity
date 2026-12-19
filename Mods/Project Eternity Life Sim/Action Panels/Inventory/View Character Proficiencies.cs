@@ -26,10 +26,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ActiveInputManager.InputLeftPressed())
             {
+                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterInventory(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
             else if (ActiveInputManager.InputRightPressed())
             {
+                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterFeats(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
         }
@@ -66,16 +68,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListClassDCs = new List<string>();
             if (ActiveCharacter.DicProficiencyLevelByName != null)
             {
-                foreach (KeyValuePair<string, ProficiencyLink> Entry in ActiveCharacter.DicProficiencyLevelByName)
+                foreach (KeyValuePair<string, ProficiencyLink> ProficiencyEntry in ActiveCharacter.DicProficiencyLevelByName)
                 {
-                    if (ShownOnLeft(Entry.Key))
+                    if (ShownOnLeft(ProficiencyEntry.Key))
                     {
                         continue;
                     }
 
-                    string Line = ProficiencyLine(Entry.Key, Entry.Value);
-                    string Group = GroupFor(Entry.Key);
-                    if (Group == "Core" && ActiveCharacter.Class != null && Entry.Key == ActiveCharacter.Class.Name)
+                    string Line = ProficiencyLine(ProficiencyEntry.Key, ProficiencyEntry.Value);
+                    string Group = GroupFor(ProficiencyEntry.Key);
+                    if (Group == "Core" && ActiveCharacter.Class != null && ProficiencyEntry.Key == ActiveCharacter.Class.Name)
                     {
                         Group = "DC";
                     }
@@ -105,11 +107,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ActiveCharacter.DicSkillByName != null)
             {
-                foreach (KeyValuePair<string, CharacterSkill> Entry in ActiveCharacter.DicSkillByName)
+                foreach (KeyValuePair<string, CharacterSkill> SkillEntry in ActiveCharacter.DicSkillByName)
                 {
-                    if (Entry.Value != null && !AlreadyListed(Entry.Key))
+                    if (SkillEntry.Value != null && !AlreadyListed(SkillEntry.Key))
                     {
-                        ListCore.Add(Entry.Value.Name + "  " + Entry.Value.Level.ToString());
+                        ListCore.Add(SkillEntry.Value.Name + "  " + SkillEntry.Value.Level.ToString());
                     }
                 }
             }
@@ -166,7 +168,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Core";
         }
 
-        static string ProficiencyLine(string Name, ProficiencyLink Link)
+        private string ProficiencyLine(string Name, ProficiencyLink Link)
         {
             string Line = Name;
             if (Link == null)
@@ -177,7 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Line += "  " + Link.ProficiencyRank.ToString();
             if (Link.LinkedProficiency != null)
             {
-                int Value = Link.GetValue();
+                int Value = Link.GetValue(ActiveCharacter);
                 if (Value >= 0)
                 {
                     Line += "  +" + Value.ToString();

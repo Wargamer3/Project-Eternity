@@ -123,6 +123,18 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
+        public override void Unload()
+        {
+            if (Unit3D == null)
+            {
+                PolygonEffect.Dispose();
+            }
+            else
+            {
+                Unit3D.Unload();
+            }
+        }
+
         public override void DoLoad(BinaryReader BR)
         {
             CreateUnit();

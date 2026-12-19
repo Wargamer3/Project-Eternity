@@ -9,6 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class CharacterCapability
     {
+        public readonly string RelativePath;
         public string Name;
         public string Description;
 
@@ -22,9 +23,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsLocked;
         public byte LockedLevel;
         public bool IsVisible;
+        // The item whose capability it is, such as a scroll that casts its spell. Null for a capability of the character.
+        public Item SourceItem;
+        // The spell of the item the capability casts, such as the spell of a scroll or one spell of a staff's list, and the rank the item casts it at.
+        // Null for a capability that casts none.
+        public Spell SourceItemSpell;
+        public int SourceItemSpellRank;
 
         public CharacterCapability()
         {
+            RelativePath = string.Empty;
             Name = string.Empty;
             Description = string.Empty;
             ListTraits = new List<Trait>();
@@ -34,6 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public CharacterCapability(string FilePath, ContentManager Content)
         {
+            RelativePath = FilePath;
             FileStream FS = new FileStream("Content/Life Sim/Capabilities/" + FilePath + ".pecap", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
 
@@ -71,14 +80,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public void ActivateFromMenu()
+        public bool ActivateFromMenu()
         {
             if (ListActionEffect == null || ListActionEffect.Count == 0)
             {
-                throw new InvalidOperationException("Capability \"" + Name + "\" has no player activation effect.");
+                return false;
             }
 
             ListActionEffect[0].ActivateFromMenu(this);
+            return true;
+        }
+
+        /// <summary>
+        /// True when the capability has the trait at this path under Life Sim/Traits.
+        /// </summary>
+        public bool HasTraitAsset(string RelativePath)
+        {
+            foreach (string ActiveTraitPath in ListTraitsRelativePath)
+            {
+                if (string.Equals(ActiveTraitPath.Replace('\\', '/'), RelativePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override string ToString()

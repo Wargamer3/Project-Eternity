@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>True on the attacker's first hit of its turn, false on the second hit of Attack Twice.</summary>
     public sealed class SorcererStreetFirstAttackRequirement : SorcererStreetRequirement
     {
         public SorcererStreetFirstAttackRequirement()

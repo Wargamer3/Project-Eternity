@@ -118,6 +118,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool TryPickPerson(IList<MapInfo> Chunks, Ray Ray, float MaximumDistance, out PlayerCharacter Person, out ChunkSurfaceHit Hit)
         {
+            return TryPickPerson(Chunks, Ray, MaximumDistance, out Person, out Hit, int.MaxValue);
+        }
+
+        internal static bool TryPickPerson(IList<MapInfo> Chunks, Ray Ray, float MaximumDistance, out PlayerCharacter Person, out ChunkSurfaceHit Hit, int HighestFloor)
+        {
             Ray = ChunkSurfaceQuery.ValidatedRay(Ray, MaximumDistance);
             Person = null;
             Hit = new ChunkSurfaceHit();
@@ -136,14 +141,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 foreach (PlayerCharacter ActivePerson in ActiveChunk.People)
                 {
-                    if (ActivePerson == null || ActivePerson.Life.Away.Busy)
+                    if (ActivePerson == null || ActivePerson.Life.Away.Busy || ActivePerson.Combat.HiddenFromBattle || BuildFloor.Index(ActivePerson.Position.Z) > HighestFloor)
                     {
                         continue;
                     }
 
                     Vector3 Feet = ChunkOrigin.ModelWorld(ActivePerson.Position, ChunkOrigin.Shift(ActiveChunk));
                     // Match the current character physics cylinder's enclosing box.
-                    BoundingBox Bounds = new BoundingBox(Feet - new Vector3(8f, 0f, 8f), Feet + new Vector3(8f, 40f, 8f));
+                    Vector3 Footprint = new Vector3(PhysicsManager.CharacterRadius, 0f, PhysicsManager.CharacterRadius);
+                    BoundingBox Bounds = new BoundingBox(Feet - Footprint, Feet + Footprint + Vector3.Up * PhysicsManager.CharacterLength);
                     float? Distance = Ray.Intersects(Bounds);
                     if (Distance.HasValue && Distance.Value <= BestDistance)
                     {
@@ -212,6 +218,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // With Solids, the nearest prop, wall or trunk blocks the ray and the hit is moved to where a character would stand for it.
         public static bool TryPick(IList<MapInfo> Chunks, Ray Ray, float Distance, int? ConstructionFloor, bool Solids, out ChunkSurfaceHit Hit)
         {
+            return TryPick(Chunks, Ray, Distance, ConstructionFloor, Solids, false, out Hit);
+        }
+
+        internal static bool TryPick(IList<MapInfo> Chunks, Ray Ray, float Distance, int? ConstructionFloor, bool Solids, bool SurfacePlacement, out ChunkSurfaceHit Hit)
+        {
             bool Found = TryPickSurface(Chunks, Ray, Distance, ConstructionFloor, out Hit);
             if (!Solids)
             {
@@ -222,11 +233,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 MaximumDistance = Hit.Distance;
             }
-            if (!ChunkSolidQuery.TryRay(Chunks, Ray, MaximumDistance, ConstructionFloor.GetValueOrDefault(), out ChunkSurfaceHit Solid))
+            if (!ChunkSolidQuery.TryRay(Chunks, Ray, MaximumDistance, ConstructionFloor.GetValueOrDefault(), SurfacePlacement, out ChunkSurfaceHit Solid))
             {
                 return Found;
             }
 
+            if (SurfacePlacement && Solid.Furniture != null && BuildCatalog.PlacementOcclusion(Solid.Furniture.Model) != null)
+            {
+                Hit = Solid;
+                return true;
+            }
             Hit = StandAt(Solid, ConstructionFloor);
             return true;
         }

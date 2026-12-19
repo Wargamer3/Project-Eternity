@@ -10,6 +10,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public const float Cell = 32f;
         public const float Rise = 32f;
+        // The wall kit stacks two courses. Rendering, the light bake, and wall running share this height.
+        public const int WallStoreys = 2;
+        public const float WallCourse = Cell / 0.926f;
+        public const float WallHeight = WallStoreys * WallCourse;
 
         public static Vector3 PortalStairScale => new Vector3(Cell / 5f, Rise / 4f, Cell / 4f);
 
@@ -137,38 +141,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimFreeCamera.Frame(Camera, Focus, 160f);
         }
 
-        public static string SpellFeedback(DungeonCharacterMind Viewer, PlayerCharacter Character)
-        {
-            bool ViewerCondition = Viewer == null;
-
-            if (!ViewerCondition)
-            {
-                PlayerCharacter Character2 = Character;
-                DungeonRun Run2 = null;
-                if (Character2 != null)
-                {
-                    DungeonCharacterMind DungeonMind2 = Character2.DungeonMind;
-                    DungeonRun Run3 = null;
-                    if (DungeonMind2 != null)
-                    {
-                        Run3 = DungeonMind2.Run;
-                    }
-            
-                    Run2 = Run3;
-                }
-            
-                ViewerCondition = Run2 != Viewer.Run;
-            }
-
-            if (ViewerCondition || Character.DungeonMind.Floor != Viewer.Floor || Character != Viewer.Owner && !Viewer.Visible(Character))
-            {
-                return "";
-            }
-
-            return Character.DungeonMind.SpellFeedback;
-        }
-
-        public static void DrawSpellFeedback(CustomSpriteBatch g, Camera3D Camera, DungeonCharacterMind Viewer)
+        public static void DrawCombatFeedback(CustomSpriteBatch g, Camera3D Camera, DungeonCharacterMind Viewer)
         {
             if (Viewer == null)
             {
@@ -179,13 +152,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix ViewProjection = Camera.View * Camera.Projection;
             foreach (KeyValuePair<PlayerCharacter, Vector3> ActiveBody in Viewer.Run.FloorBodies(Viewer.Floor))
             {
-                if (ActiveBody.Key.DungeonMind == null || string.IsNullOrEmpty(ActiveBody.Key.DungeonMind.SpellFeedback) && string.IsNullOrEmpty(ActiveBody.Key.DungeonMind.CombatFeedback))
+                if (ActiveBody.Key.DungeonMind == null || string.IsNullOrEmpty(ActiveBody.Key.DungeonMind.CombatFeedback))
                 {
                     continue;
                 }
         
         
-                string Message = SpellFeedback(Viewer, ActiveBody.Key);
                 if (ActiveBody.Key != Viewer.Owner && !Viewer.Observable(ActiveBody.Key))
                 {
                     continue;
@@ -201,15 +173,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                 Vector2 Screen = new Vector2((Clip.X / Clip.W + 1f) * g.GraphicsDevice.Viewport.Width * 0.5f, (1f - Clip.Y / Clip.W) * g.GraphicsDevice.Viewport.Height * 0.5f);
-                if (!string.IsNullOrEmpty(Message))
-                {
-                    TextHelper.DrawTextMiddleAligned(g, Message, Screen, ActiveBody.Key.DungeonMind.SpellFeedbackColor);
-                }
-        
-                if (!string.IsNullOrEmpty(ActiveBody.Key.DungeonMind.CombatFeedback))
-                {
-                    TextHelper.DrawTextMiddleAligned(g, ActiveBody.Key.DungeonMind.CombatFeedback, Screen - new Vector2(0f, 20f), ActiveBody.Key.DungeonMind.CombatFeedbackColor);
-                }
+                TextHelper.DrawTextMiddleAligned(g, ActiveBody.Key.DungeonMind.CombatFeedback, Screen - new Vector2(0f, 20f), ActiveBody.Key.DungeonMind.CombatFeedbackColor);
             }
         }
     }

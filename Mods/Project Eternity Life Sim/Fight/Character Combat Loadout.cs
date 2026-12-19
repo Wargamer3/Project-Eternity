@@ -1,57 +1,50 @@
 using System;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class CharacterCombatLoadout
     {
-        static readonly JsonSerializerOptions Options;
-
         public string WeaponPath { get; set; } = "";
-        public int Level { get; set; }
-        public PlayerCharacter.CharacterStats CastingStat { get; set; } = PlayerCharacter.CharacterStats.WIS;
-        public Proficiency.ProficiencyRanks SpellRank { get; set; }
-        public int[] SpellSlots { get; set; }
+        // A second weapon carried in the other hand, such as a second dagger or a backup reach weapon.
+        public string OtherWeaponPath { get; set; } = "";
+        public string ArmorPath { get; set; } = "";
+        public string ShieldPath { get; set; } = "";
 
-        static CharacterCombatLoadout()
+
+        public static CharacterCombatLoadout Read(BinaryReader BR)
         {
-            Options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Converters = { new JsonStringEnumConverter() },
-            };
-        }
-
-
-        public CharacterCombatLoadout()
-        {
-            SpellSlots = new int[11];
-        }
-
-
-        public static CharacterCombatLoadout Load(string CharacterFilePath)
-        {
-            string FilePath = Path.ChangeExtension(CharacterFilePath, ".pcl");
-            if (!File.Exists(FilePath))
+            if (!BR.ReadBoolean())
             {
                 return null;
             }
 
-            CharacterCombatLoadout Loadout = JsonSerializer.Deserialize<CharacterCombatLoadout>(File.ReadAllText(FilePath), Options);
-            if (Loadout == null)
+            CharacterCombatLoadout Loadout = new CharacterCombatLoadout
             {
-                throw new InvalidDataException("Character combat loadout cannot be null: " + FilePath);
-            }
+                WeaponPath = BR.ReadString(),
+                OtherWeaponPath = BR.ReadString(),
+                ArmorPath = BR.ReadString(),
+                ShieldPath = BR.ReadString(),
+            };
+
             Loadout.Validate();
             return Loadout;
         }
 
-        public void Save(string CharacterFilePath)
+        public static void Write(BinaryWriter BW, CharacterCombatLoadout Loadout)
         {
-            Validate();
-            File.WriteAllText(Path.ChangeExtension(CharacterFilePath, ".pcl"), JsonSerializer.Serialize(this, Options));
+            if (Loadout == null)
+            {
+                BW.Write(false);
+                return;
+            }
+
+            Loadout.Validate();
+            BW.Write(true);
+            BW.Write(Loadout.WeaponPath);
+            BW.Write(Loadout.OtherWeaponPath);
+            BW.Write(Loadout.ArmorPath);
+            BW.Write(Loadout.ShieldPath);
         }
 
         public void Validate()
@@ -67,22 +60,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     throw new InvalidDataException("Starting weapon paths cannot traverse directories.");
                 }
             }
-            if (!Enum.IsDefined(typeof(PlayerCharacter.CharacterStats), CastingStat) || CastingStat == PlayerCharacter.CharacterStats.Free
-                || !Enum.IsDefined(typeof(Proficiency.ProficiencyRanks), SpellRank))
-            {
-                throw new InvalidDataException("Combat loadout has an invalid casting stat or spell proficiency rank.");
-            }
-            if (SpellSlots == null || SpellSlots.Length != 11 || SpellSlots[0] != 0)
-            {
-                throw new InvalidDataException("Spell slots must contain eleven counts, with unused rank zero set to zero.");
-            }
-            foreach (int ActiveCount in SpellSlots)
-            {
-                if (ActiveCount < 0)
-                {
-                    throw new InvalidDataException("Starting spell slot counts cannot be negative.");
-                }
-            }
         }
 
         public void Apply(PlayerCharacter Character)
@@ -92,29 +69,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Character.Combat.Equip(new Weapon(WeaponPath, null));
             }
-            Array.Copy(SpellSlots, Character.Combat.Slots, SpellSlots.Length);
-            RefreshCasting(Character);
-        }
-
-        public void RefreshCasting(PlayerCharacter Character)
-        {
-            switch (CastingStat)
+            if (!string.IsNullOrEmpty(OtherWeaponPath))
             {
-                case PlayerCharacter.CharacterStats.STR: Character.Combat.CastingAbility = Character.STR; break;
-
-                case PlayerCharacter.CharacterStats.DEX: Character.Combat.CastingAbility = Character.DEX; break;
-
-                case PlayerCharacter.CharacterStats.CON: Character.Combat.CastingAbility = Character.CON; break;
-
-                case PlayerCharacter.CharacterStats.INT: Character.Combat.CastingAbility = Character.INT; break;
-
-                case PlayerCharacter.CharacterStats.WIS: Character.Combat.CastingAbility = Character.WIS; break;
-
-                case PlayerCharacter.CharacterStats.CHA: Character.Combat.CastingAbility = Character.CHA; break;
-
-                default: throw new InvalidDataException("Invalid spellcasting stat.");
+                Character.Combat.Hold(new Weapon(OtherWeaponPath, null));
             }
-            Character.Combat.SpellProficiency = PracticeMath.RankBonus(SpellRank);
+            if (!string.IsNullOrEmpty(ArmorPath))
+            {
+                Character.Combat.EquipArmor(new Armor(ArmorPath, null, null, null, null, null));
+            }
+            if (!string.IsNullOrEmpty(ShieldPath))
+            {
+                Character.Combat.EquipShield(new Shield(ShieldPath, null));
+            }
         }
     }
 }

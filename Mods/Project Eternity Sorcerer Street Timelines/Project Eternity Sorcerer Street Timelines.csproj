@@ -21,14 +21,16 @@
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
     <ProjectReference Include="..\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
     <ProjectReference Include="..\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="Scene Timeline.cs" />
-    <Compile Include="Dialogue Window Timeline.cs" />
+    <Compile Include="Battle Message Timeline.cs" />
     <Compile Include="Card Timeline.cs" />
+    <Compile Include="Dialog Box Timeline.cs" />
     <Compile Include="Card Key Frame.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

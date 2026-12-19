@@ -12,13 +12,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public static class RoadRibbon
     {
+        // A corner of a face being cut down, with its distance across the road.
+        sealed class RoadCorner
+        {
+            public readonly Vector2 Position;
+            public readonly float Lateral;
+
+            public RoadCorner(Vector2 Position, float Lateral)
+            {
+                this.Position = Position;
+                this.Lateral = Lateral;
+            }
+
+            public static RoadCorner Midpoint(RoadCorner First, RoadCorner Second)
+            {
+                return new RoadCorner((First.Position + Second.Position) * 0.5f, (First.Lateral + Second.Lateral) * 0.5f);
+            }
+        }
+
+        // The faces of the dirt strip that lie on one chunk, drawn with that chunk's ground maps.
+        sealed class StripRange
+        {
+            public MapInfo Ground;
+            public int FirstIndex;
+            public int Triangles;
+        }
+
+        // The strip's corners that take their light from one chunk, rewritten only when that chunk is relit.
+        sealed class StripLight
+        {
+            public MapInfo Ground;
+            public int FirstVertex;
+            public int Vertices;
+            public int LitRevision;
+        }
+
+        // A stretch of a town road between two of its route points, listed in each cell it crosses.
+        sealed class RouteSegment
+        {
+            public Vector2 Start;
+            public Vector2 End;
+
+            public float DistanceSquared(Vector2 Position)
+            {
+                Vector2 Run = End - Start;
+                float RunLengthSquared = Run.LengthSquared();
+                float Along = 0f;
+                if (RunLengthSquared > 0f)
+                {
+                    Along = MathHelper.Clamp(Vector2.Dot(Position - Start, Run) / RunLengthSquared, 0f, 1f);
+                }
+
+                return Vector2.DistanceSquared(Position, Start + Run * Along);
+            }
+        }
+
         const int Format = 1;
         const float HalfWidth = 64f;
-        const float Lift = 4f;
+        // Pulls the ribbon over the far ground it lies on, whose patches thin out with distance.
+        const float SheetDepthBias = -0.00001f;
         const float Keep = 256f;
         const float Bend = 0.35f;
         public const float OnRoad = 160f;
         public const float Join = 80f;
+        const float RouteCell = 1024f;
+        // How far a road tile's center may sit from a route and still be one of the tiles laid along it.
+        const float RouteTolerance = 2f;
 
         static readonly List<Vector2[]> Lines;
         static readonly List<int> AheadX;
@@ -32,13 +91,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Cache;
             }
         }
+        internal static IReadOnlyList<Vector2[]> GeneratedRoutes => Lines;
+
         static VertexBuffer Vertices;
         static IndexBuffer Indices;
         static int Triangles;
         static bool MeshReady;
+        static VertexBuffer NearVertices;
+        static IndexBuffer NearIndices;
+        static int NearStamp;
+        static bool NearReady;
+        static readonly RasterizerState RibbonRaster;
+        // The dirt roads near the camera, one continuous strip drawn in place of their tile models, grouped by the ground under them.
+        static VertexBuffer StripVertices;
+        static IndexBuffer StripIndices;
+        static RoadVertex[] ArrayStripPoints;
+        static readonly List<StripRange> ListStripRanges;
+        static readonly List<StripLight> ListStripLights;
+        static int StripLitRevision;
+        // The route segments by cell, for telling which distant road tiles the ribbon already draws.
+        static readonly Dictionary<Point, List<RouteSegment>> DicSegmentsByCell;
+        static Vector2[][] IndexedRoutes;
 
         static RoadRibbon()
         {
+            RibbonRaster = new RasterizerState();
+            RibbonRaster.CullMode = CullMode.None;
+            RibbonRaster.DepthBias = SheetDepthBias;
+            ListStripRanges = new List<StripRange>();
+            ListStripLights = new List<StripLight>();
+            DicSegmentsByCell = new Dictionary<Point, List<RouteSegment>>();
             Lines = new List<Vector2[]>();
             AheadX = new List<int>();
             AheadZ = new List<int>();
@@ -51,6 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Lines.Clear();
             Cache = Array.Empty<Vector2[]>();
             MeshReady = false;
+            ReleaseTileJoints();
             Release();
         }
 
@@ -63,6 +146,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        internal static void AddTownRoad(List<Vector2> ListRoute)
+        {
+            // Each bend separates two verified dry stretches, including shallow turns around banks.
+            Lines.Add(ListRoute.ToArray());
+        }
+
+        internal static void EditRoutes(Vector2[][] ArrayRoutes)
+        {
+            Lines.Clear();
+            Lines.AddRange(ArrayRoutes);
+            Cache = ArrayRoutes;
+            MeshReady = false;
+            ReleaseTileJoints();
+            Release();
+        }
+
         public static void Write(WorldSlot Slot)
         {
             if (Slot == null || string.IsNullOrEmpty(Slot.Folder))
@@ -72,31 +171,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             Directory.CreateDirectory(Slot.Folder);
-            using (FileStream Stream = new FileStream(Slot.RoadsPath, FileMode.Create, FileAccess.Write))
+            string TemporaryPath = Slot.RoadsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                using (BinaryWriter BW = new BinaryWriter(Stream))
+                using (FileStream Stream = new FileStream(TemporaryPath, FileMode.CreateNew, FileAccess.Write))
                 {
-                    BW.Write((byte)'L');
-                    BW.Write((byte)'R');
-                    BW.Write((byte)'D');
-                    BW.Write((byte)'1');
-                    BW.Write(Format);
-                    BW.Write(Lines.Count);
-                    for (int L = 0; L < Lines.Count; L++)
+                    using (BinaryWriter BW = new BinaryWriter(Stream))
                     {
-                        Vector2[] ArrayLine = Lines[L];
-                        BW.Write(ArrayLine.Length);
-                        for (int I = 0; I < ArrayLine.Length; I++)
+                        BW.Write((byte)'L');
+                        BW.Write((byte)'R');
+                        BW.Write((byte)'D');
+                        BW.Write((byte)'1');
+                        BW.Write(Format);
+                        BW.Write(Lines.Count);
+                        for (int L = 0; L < Lines.Count; L++)
                         {
-                            BW.Write(ArrayLine[I].X);
-                            BW.Write(ArrayLine[I].Y);
+                            Vector2[] ArrayLine = Lines[L];
+                            BW.Write(ArrayLine.Length);
+                            for (int I = 0; I < ArrayLine.Length; I++)
+                            {
+                                BW.Write(ArrayLine[I].X);
+                                BW.Write(ArrayLine[I].Y);
+                            }
                         }
                     }
                 }
+                File.Move(TemporaryPath, Slot.RoadsPath, true);
             }
-        
-        
-            Cache = Lines.ToArray();
+            finally
+            {
+                if (File.Exists(TemporaryPath))
+                {
+                    File.Delete(TemporaryPath);
+                }
+            }
+
+            if (!Slot.RoadsNeedSave)
+            {
+                Cache = Lines.ToArray();
+            }
         }
 
         public static void Load(WorldSlot Slot)
@@ -130,7 +243,538 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            HeightDraw.DrawSheet(Device, Vertices, Indices, Triangles, View, Projection, Origin, FogStart, FogSpan, FogTint);
+            Effect SheetEffect = HeightDraw.BindSheet(Device, View, Projection, Origin, FogStart, FogSpan, FogTint, Vector3.One, false);
+            if (SheetEffect == null)
+            {
+                return;
+            }
+
+            Device.RasterizerState = RibbonRaster;
+            Device.SetVertexBuffer(Vertices);
+            Device.Indices = Indices;
+            foreach (EffectPass ActivePass in SheetEffect.CurrentTechnique.Passes)
+            {
+                ActivePass.Apply();
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Triangles);
+            }
+
+            Device.RasterizerState = RasterizerState.CullNone;
+        }
+
+        internal static void DrawTileJoints(GraphicsDevice Device, Matrix View, Matrix Projection, List<Structure> ListStructures, List<MapInfo> ListTerrain)
+        {
+            HashCode Stamp = new HashCode();
+            foreach (Structure VisibleStructure in ListStructures)
+            {
+                Stamp.Add(VisibleStructure);
+                Stamp.Add(VisibleStructure.PiecesLoaded);
+                Stamp.Add(VisibleStructure.Revision);
+            }
+            foreach (MapInfo Ground in ListTerrain)
+            {
+                Stamp.Add(Ground.Heights);
+                if (Ground.Heights != null)
+                {
+                    Stamp.Add(Ground.Heights.SurfaceRevision);
+                }
+            }
+            int CurrentStamp = Stamp.ToHashCode();
+            if (!NearReady || NearStamp != CurrentStamp || NearVertices != null && (NearVertices.IsDisposed || NearVertices.GraphicsDevice != Device))
+            {
+                ReleaseTileJoints();
+                RoadSurfaceMesh Surface = new RoadSurfaceMesh();
+                foreach (Structure VisibleStructure in ListStructures)
+                {
+                    if (!VisibleStructure.PiecesLoaded)
+                    {
+                        continue;
+                    }
+                    foreach (BuildingItem Tile in VisibleStructure.Buildings)
+                    {
+                        if (RoadTile.IsDirtStrip(Tile))
+                        {
+                            continue;
+                        }
+
+                        if (Tile.Interaction == "Dirt Road" || Tile.Interaction == "Paved Road" || Tile.Interaction == "Bridge" || Tile.Interaction == "Ford" || Tile.Interaction == RoadTile.FrontPathName)
+                        {
+                            Vector2 Center = VisibleStructure.Origin + new Vector2(Tile.Position.X, Tile.Position.Y);
+                            MapInfo Ground = ChunkCross.At(ListTerrain, Center.X, Center.Y);
+                            float Height = Tile.Position.Z;
+                            float SlopeX = 0f;
+                            float SlopeZ = 0f;
+                            if (Ground != null && Ground.Heights != null)
+                            {
+                                Ground.Heights.Sample(Center.X - Ground.MapMapContainer.OffsetX, Center.Y - Ground.MapMapContainer.OffsetY, out Height, out SlopeX, out SlopeZ);
+                            }
+                            Surface.AddTile(Tile, Center, Height, new Vector2(SlopeX, SlopeZ));
+                        }
+                    }
+                }
+                Surface.JoinEnds();
+                if (Surface.ListIndices.Count > 0)
+                {
+                    List<int> ListFaces = new List<int>();
+                    HeightVertex[] ArrayPoints = new HeightVertex[Surface.ListVertices.Count];
+                    bool[] ArrayOnLand = new bool[ArrayPoints.Length];
+                    for (int V = 0; V < ArrayPoints.Length; V++)
+                    {
+                        Vector2 At = Surface.ListVertices[V];
+                        MapInfo Ground = ChunkCross.At(ListTerrain, At.X, At.Y);
+                        if (Ground == null || Ground.Heights == null)
+                        {
+                            continue;
+                        }
+                        float X = At.X - Ground.MapMapContainer.OffsetX;
+                        float Z = At.Y - Ground.MapMapContainer.OffsetY;
+                        if (Ground.Heights.Sample(X, Z, out float Height, out float SlopeX, out float SlopeZ) && Height > Ocean.Level)
+                        {
+                            ArrayOnLand[V] = true;
+                            if (Ground.Water != null)
+                            {
+                                foreach (WaterVolume WaterBody in Ground.Water)
+                                {
+                                    if (WaterBody.Covers(Ground.Heights, X, Z))
+                                    {
+                                        ArrayOnLand[V] = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (Surface.DicShoulderHeights.TryGetValue(At, out float ShoulderHeight))
+                            {
+                                Height = ShoulderHeight;
+                            }
+                            Vector3 Normal = Vector3.Normalize(new Vector3(-SlopeX, 1f, -SlopeZ));
+                            ArrayPoints[V] = new HeightVertex(new Vector3(At.X, Height + 0.45f, At.Y), Normal, new Vector4(0f, 1f, 0f, 0f));
+                        }
+                    }
+                    for (int I = 0; I < Surface.ListIndices.Count; I += 3)
+                    {
+                        int A = Surface.ListIndices[I];
+                        int B = Surface.ListIndices[I + 1];
+                        int C = Surface.ListIndices[I + 2];
+                        if (ArrayOnLand[A] && ArrayOnLand[B] && ArrayOnLand[C])
+                        {
+                            ListFaces.Add(A);
+                            ListFaces.Add(B);
+                            ListFaces.Add(C);
+                        }
+                    }
+                    if (ListFaces.Count > 0)
+                    {
+                        NearVertices = new VertexBuffer(Device, HeightVertex.Declaration, ArrayPoints.Length, BufferUsage.WriteOnly);
+                        NearVertices.SetData(ArrayPoints);
+                        NearIndices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListFaces.Count, BufferUsage.WriteOnly);
+                        NearIndices.SetData(ListFaces.ToArray());
+                    }
+                }
+                BuildDirtStrip(Device, ListStructures, ListTerrain);
+                NearStamp = CurrentStamp;
+                NearReady = true;
+            }
+            if (NearIndices != null)
+            {
+                Vector3 Origin = new Vector3(-Convert.ToSingle(WorldAnchor.X), 0f, -Convert.ToSingle(WorldAnchor.Z));
+                HeightDraw.DrawSheet(Device, NearVertices, NearIndices, NearIndices.IndexCount / 3, View, Projection, Origin, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
+            }
+
+            DrawDirtStrip(Device, View, Projection);
+        }
+
+        static void ReleaseTileJoints()
+        {
+            if (NearVertices != null)
+            {
+                NearVertices.Dispose();
+                NearIndices.Dispose();
+                NearVertices = null;
+                NearIndices = null;
+            }
+
+            if (StripVertices != null)
+            {
+                StripVertices.Dispose();
+                StripIndices.Dispose();
+                StripVertices = null;
+                StripIndices = null;
+            }
+
+            ArrayStripPoints = null;
+            ListStripRanges.Clear();
+            ListStripLights.Clear();
+            NearReady = false;
+        }
+
+        // Joins the dirt road tiles into one strip cut down to half the ground's grid, so it lies on the ground between its samples.
+        static void BuildDirtStrip(GraphicsDevice Device, List<Structure> ListStructures, List<MapInfo> ListTerrain)
+        {
+            List<Vector2[]> ListSpans = new List<Vector2[]>();
+            foreach (Structure VisibleStructure in ListStructures)
+            {
+                if (!VisibleStructure.PiecesLoaded)
+                {
+                    continue;
+                }
+
+                foreach (BuildingItem Tile in VisibleStructure.Buildings)
+                {
+                    if (!RoadTile.IsDirtStrip(Tile))
+                    {
+                        continue;
+                    }
+
+                    Vector2 Center = VisibleStructure.Origin + new Vector2(Tile.Position.X, Tile.Position.Y);
+                    Vector2 Direction = new Vector2(-MathF.Sin(Tile.Angle), MathF.Cos(Tile.Angle));
+                    Vector2 Reach = Direction * (Tile.Length * 0.5f - RoadTile.DirtOverhang);
+                    ListSpans.Add(new Vector2[] { Center - Reach, Center + Reach });
+                }
+            }
+
+            if (ListSpans.Count == 0 || ListTerrain.Count == 0)
+            {
+                return;
+            }
+
+            float Spacing = 8f;
+            foreach (MapInfo Ground in ListTerrain)
+            {
+                if (Ground.Heights != null)
+                {
+                    Spacing = Ground.Heights.Spacing * 0.5f;
+                    break;
+                }
+            }
+
+            RoadSurfaceMesh Surface = RoadSurfaceMesh.FromRoutes(ListSpans.ToArray(), RoadTile.DirtWidth * 0.5f);
+            List<Vector2> ListCorners = new List<Vector2>();
+            List<float> ListLaterals = new List<float>();
+            Dictionary<Vector2, int> DicCornerIndexByPosition = new Dictionary<Vector2, int>();
+            List<int> ListFaces = new List<int>();
+            for (int I = 0; I < Surface.ListIndices.Count; I += 3)
+            {
+                Vector2 A = Surface.ListVertices[Surface.ListIndices[I]];
+                Vector2 B = Surface.ListVertices[Surface.ListIndices[I + 1]];
+                Vector2 C = Surface.ListVertices[Surface.ListIndices[I + 2]];
+                RoadCorner CornerA = new RoadCorner(A, StripLateral(Surface, A));
+                RoadCorner CornerB = new RoadCorner(B, StripLateral(Surface, B));
+                RoadCorner CornerC = new RoadCorner(C, StripLateral(Surface, C));
+                SplitFace(CornerA, CornerB, CornerC, Spacing * Spacing, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+            }
+
+            RoadVertex[] ArrayPoints = new RoadVertex[ListCorners.Count];
+            MapInfo[] ArrayGround = new MapInfo[ListCorners.Count];
+            for (int C = 0; C < ArrayPoints.Length; C++)
+            {
+                Vector2 At = ListCorners[C];
+                MapInfo Ground = ChunkCross.At(ListTerrain, At.X, At.Y);
+                if (Ground == null || Ground.Heights == null)
+                {
+                    continue;
+                }
+
+                float X = At.X - Ground.MapMapContainer.OffsetX;
+                float Z = At.Y - Ground.MapMapContainer.OffsetY;
+                if (!Ground.Heights.Sample(X, Z, out float Height, out float SlopeX, out float SlopeZ) || Height <= Ocean.Level)
+                {
+                    continue;
+                }
+
+                bool Flooded = false;
+                if (Ground.Water != null)
+                {
+                    foreach (WaterVolume WaterBody in Ground.Water)
+                    {
+                        if (WaterBody.Covers(Ground.Heights, X, Z))
+                        {
+                            Flooded = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (Flooded)
+                {
+                    continue;
+                }
+
+                ArrayGround[C] = Ground;
+                ArrayPoints[C].Position = new Vector3(At.X, Height + 0.45f, At.Y);
+                ArrayPoints[C].Normal = Vector3.Normalize(new Vector3(-SlopeX, 1f, -SlopeZ));
+                ArrayPoints[C].Lateral = ListLaterals[C];
+                ArrayPoints[C].Shade = 1f;
+                ArrayPoints[C].Open = 1f;
+            }
+
+            // Each face is drawn with the ground maps of the chunk under its first corner.
+            Dictionary<MapInfo, List<int>> DicFacesByGround = new Dictionary<MapInfo, List<int>>();
+            List<MapInfo> ListGroundOrder = new List<MapInfo>();
+            for (int I = 0; I < ListFaces.Count; I += 3)
+            {
+                MapInfo Ground = ArrayGround[ListFaces[I]];
+                if (Ground == null || ArrayGround[ListFaces[I + 1]] == null || ArrayGround[ListFaces[I + 2]] == null)
+                {
+                    continue;
+                }
+
+                if (!DicFacesByGround.TryGetValue(Ground, out List<int> ListGroundFaces))
+                {
+                    ListGroundFaces = new List<int>();
+                    DicFacesByGround.Add(Ground, ListGroundFaces);
+                    ListGroundOrder.Add(Ground);
+                }
+
+                ListGroundFaces.Add(ListFaces[I]);
+                ListGroundFaces.Add(ListFaces[I + 1]);
+                ListGroundFaces.Add(ListFaces[I + 2]);
+            }
+
+            // Corners are laid out chunk by chunk, so relighting one chunk rewrites only its own corners.
+            Dictionary<MapInfo, List<int>> DicCornersByGround = new Dictionary<MapInfo, List<int>>();
+            List<MapInfo> ListCornerGroundOrder = new List<MapInfo>();
+            for (int C = 0; C < ArrayGround.Length; C++)
+            {
+                if (ArrayGround[C] == null)
+                {
+                    continue;
+                }
+
+                if (!DicCornersByGround.TryGetValue(ArrayGround[C], out List<int> ListGroundCorners))
+                {
+                    ListGroundCorners = new List<int>();
+                    DicCornersByGround.Add(ArrayGround[C], ListGroundCorners);
+                    ListCornerGroundOrder.Add(ArrayGround[C]);
+                }
+
+                ListGroundCorners.Add(C);
+            }
+
+            int[] ArrayLaidOutIndex = new int[ArrayPoints.Length];
+            List<RoadVertex> ListLaidOutPoints = new List<RoadVertex>();
+            foreach (MapInfo Ground in ListCornerGroundOrder)
+            {
+                List<int> ListGroundCorners = DicCornersByGround[Ground];
+                StripLight NewLight = new StripLight();
+                NewLight.Ground = Ground;
+                NewLight.FirstVertex = ListLaidOutPoints.Count;
+                NewLight.Vertices = ListGroundCorners.Count;
+                NewLight.LitRevision = int.MinValue;
+                ListStripLights.Add(NewLight);
+                foreach (int GroundCorner in ListGroundCorners)
+                {
+                    ArrayLaidOutIndex[GroundCorner] = ListLaidOutPoints.Count;
+                    ListLaidOutPoints.Add(ArrayPoints[GroundCorner]);
+                }
+            }
+
+            List<int> ListOrderedFaces = new List<int>();
+            foreach (MapInfo Ground in ListGroundOrder)
+            {
+                List<int> ListGroundFaces = DicFacesByGround[Ground];
+                StripRange NewRange = new StripRange();
+                NewRange.Ground = Ground;
+                NewRange.FirstIndex = ListOrderedFaces.Count;
+                NewRange.Triangles = ListGroundFaces.Count / 3;
+                ListStripRanges.Add(NewRange);
+                foreach (int FaceCorner in ListGroundFaces)
+                {
+                    ListOrderedFaces.Add(ArrayLaidOutIndex[FaceCorner]);
+                }
+            }
+
+            if (ListOrderedFaces.Count == 0)
+            {
+                ListStripRanges.Clear();
+                ListStripLights.Clear();
+                return;
+            }
+
+            ArrayStripPoints = ListLaidOutPoints.ToArray();
+            StripVertices = new VertexBuffer(Device, RoadVertex.Declaration, ArrayStripPoints.Length, BufferUsage.WriteOnly);
+            StripIndices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListOrderedFaces.Count, BufferUsage.WriteOnly);
+            StripIndices.SetData(ListOrderedFaces.ToArray());
+            RefreshStripLight();
+        }
+
+        static float StripLateral(RoadSurfaceMesh Surface, Vector2 Position)
+        {
+            if (Surface.IsJoint(Position))
+            {
+                return 0f;
+            }
+
+            return 1f;
+        }
+
+        // Copies the light the ground drew with last onto the corners of each chunk relit since the previous copy.
+        static void RefreshStripLight()
+        {
+            int Stride = RoadVertex.Declaration.VertexStride;
+            foreach (StripLight ChunkCorners in ListStripLights)
+            {
+                int Revision = HeightDraw.GetLitRevision(ChunkCorners.Ground);
+                if (Revision == ChunkCorners.LitRevision)
+                {
+                    continue;
+                }
+
+                ChunkCorners.LitRevision = Revision;
+                LightStripCorners(ChunkCorners);
+                StripVertices.SetData(ChunkCorners.FirstVertex * Stride, ArrayStripPoints, ChunkCorners.FirstVertex, ChunkCorners.Vertices, Stride);
+            }
+
+            StripLitRevision = HeightDraw.LitRevision;
+        }
+
+        // Interpolates the chunk's lit ground over the same triangle the ground uses under each corner.
+        static void LightStripCorners(StripLight ChunkCorners)
+        {
+            MapInfo Ground = ChunkCorners.Ground;
+            HeightVertex[] ArrayLit = HeightDraw.GetLitVertices(Ground);
+            HeightField Field = Ground.Heights;
+            if (ArrayLit == null || ArrayLit.Length != Field.SamplesX * Field.SamplesZ)
+            {
+                return;
+            }
+
+            for (int P = ChunkCorners.FirstVertex; P < ChunkCorners.FirstVertex + ChunkCorners.Vertices; P++)
+            {
+                float GX = MathHelper.Clamp((ArrayStripPoints[P].Position.X - Ground.MapMapContainer.OffsetX) / Field.Spacing, 0f, Field.SamplesX - 1);
+                float GZ = MathHelper.Clamp((ArrayStripPoints[P].Position.Z - Ground.MapMapContainer.OffsetY) / Field.Spacing, 0f, Field.SamplesZ - 1);
+                int X0 = Math.Min((int)Math.Floor(GX), Field.SamplesX - 2);
+                int Z0 = Math.Min((int)Math.Floor(GZ), Field.SamplesZ - 2);
+                float TX = GX - X0;
+                float TZ = GZ - Z0;
+                HeightVertex Corner00 = ArrayLit[Field.Index(X0, Z0)];
+                HeightVertex Corner10 = ArrayLit[Field.Index(X0 + 1, Z0)];
+                HeightVertex Corner01 = ArrayLit[Field.Index(X0, Z0 + 1)];
+                HeightVertex Corner11 = ArrayLit[Field.Index(X0 + 1, Z0 + 1)];
+                // The same B-C diagonal as HeightField.Sample and the drawn ground.
+                float Weight00 = 0f;
+                float Weight11 = 0f;
+                float Weight10;
+                float Weight01;
+                if (TX + TZ <= 1f)
+                {
+                    Weight00 = 1f - TX - TZ;
+                    Weight10 = TX;
+                    Weight01 = TZ;
+                }
+                else
+                {
+                    Weight11 = TX + TZ - 1f;
+                    Weight10 = 1f - TZ;
+                    Weight01 = 1f - TX;
+                }
+
+                Vector3 Normal = Corner00.Normal * Weight00 + Corner10.Normal * Weight10 + Corner01.Normal * Weight01 + Corner11.Normal * Weight11;
+                if (Normal.LengthSquared() > 0.0001f)
+                {
+                    ArrayStripPoints[P].Normal = Vector3.Normalize(Normal);
+                }
+
+                ArrayStripPoints[P].Wet = Corner00.Wet * Weight00 + Corner10.Wet * Weight10 + Corner01.Wet * Weight01 + Corner11.Wet * Weight11;
+                ArrayStripPoints[P].Shade = Corner00.Shade * Weight00 + Corner10.Shade * Weight10 + Corner01.Shade * Weight01 + Corner11.Shade * Weight11;
+                ArrayStripPoints[P].Open = Corner00.Open * Weight00 + Corner10.Open * Weight10 + Corner01.Open * Weight01 + Corner11.Open * Weight11;
+                ArrayStripPoints[P].Snow = Corner00.Blend.W * Weight00 + Corner10.Blend.W * Weight10 + Corner01.Blend.W * Weight01 + Corner11.Blend.W * Weight11;
+            }
+        }
+
+        // Whether a road tile centered here lies on a town road the ribbon draws, so a distant town can leave the tile's model out.
+        public static bool IsOnRoute(Vector2 Position)
+        {
+            if (IndexedRoutes != Cache)
+            {
+                IndexRoutes();
+            }
+
+            Point Cell = new Point(Convert.ToInt32(Math.Floor(Position.X / RouteCell)), Convert.ToInt32(Math.Floor(Position.Y / RouteCell)));
+            if (!DicSegmentsByCell.TryGetValue(Cell, out List<RouteSegment> ListSegments))
+            {
+                return false;
+            }
+
+            foreach (RouteSegment NearbySegment in ListSegments)
+            {
+                if (NearbySegment.DistanceSquared(Position) <= RouteTolerance * RouteTolerance)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static void IndexRoutes()
+        {
+            DicSegmentsByCell.Clear();
+            IndexedRoutes = Cache;
+            foreach (Vector2[] ArrayRoute in Cache)
+            {
+                for (int P = 1; P < ArrayRoute.Length; P++)
+                {
+                    RouteSegment NewSegment = new RouteSegment();
+                    NewSegment.Start = ArrayRoute[P - 1];
+                    NewSegment.End = ArrayRoute[P];
+                    int MinX = Convert.ToInt32(Math.Floor((Math.Min(NewSegment.Start.X, NewSegment.End.X) - RouteTolerance) / RouteCell));
+                    int MaxX = Convert.ToInt32(Math.Floor((Math.Max(NewSegment.Start.X, NewSegment.End.X) + RouteTolerance) / RouteCell));
+                    int MinZ = Convert.ToInt32(Math.Floor((Math.Min(NewSegment.Start.Y, NewSegment.End.Y) - RouteTolerance) / RouteCell));
+                    int MaxZ = Convert.ToInt32(Math.Floor((Math.Max(NewSegment.Start.Y, NewSegment.End.Y) + RouteTolerance) / RouteCell));
+                    for (int Z = MinZ; Z <= MaxZ; Z++)
+                    {
+                        for (int X = MinX; X <= MaxX; X++)
+                        {
+                            Point Cell = new Point(X, Z);
+                            if (!DicSegmentsByCell.TryGetValue(Cell, out List<RouteSegment> ListSegments))
+                            {
+                                ListSegments = new List<RouteSegment>();
+                                DicSegmentsByCell.Add(Cell, ListSegments);
+                            }
+
+                            ListSegments.Add(NewSegment);
+                        }
+                    }
+                }
+            }
+        }
+
+        static void DrawDirtStrip(GraphicsDevice Device, Matrix View, Matrix Projection)
+        {
+            if (StripIndices == null)
+            {
+                return;
+            }
+
+            if (StripLitRevision != HeightDraw.LitRevision)
+            {
+                RefreshStripLight();
+            }
+
+            Vector3 Origin = new Vector3(-Convert.ToSingle(WorldAnchor.X), 0f, -Convert.ToSingle(WorldAnchor.Z));
+            Effect SheetEffect = HeightDraw.BindSheet(Device, View, Projection, Origin, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor, Vector3.One, false);
+            if (SheetEffect == null)
+            {
+                return;
+            }
+
+            SheetEffect.CurrentTechnique = SheetEffect.Techniques["DirtRoad"];
+            Device.BlendState = BlendState.AlphaBlend;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            Device.SetVertexBuffer(StripVertices);
+            Device.Indices = StripIndices;
+            GroundMaps Maps = LifeSimRenderResources.Get(Device).GroundMaps;
+            foreach (StripRange ShownRange in ListStripRanges)
+            {
+                Maps.Apply(SheetEffect, ShownRange.Ground);
+                foreach (EffectPass ActivePass in SheetEffect.CurrentTechnique.Passes)
+                {
+                    ActivePass.Apply();
+                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, ShownRange.FirstIndex, ShownRange.Triangles);
+                }
+            }
+
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.Default;
         }
 
         public static void SurveyAhead(PlayerCharacter Who, float Lead)
@@ -768,61 +1412,88 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Release();
-            List<HeightVertex> ListPoints = new List<HeightVertex>();
-            List<int> ListTris = new List<int>();
-            Vector4 Dirt = new Vector4(0f, 1f, 0f, 0f);
-            for (int C = 0; C < Cache.Length; C++)
-            {
-                Vector2[] ArrayLine = Cache[C];
-                if (ArrayLine == null)
-                {
-                    continue;
-                }
-
-                for (int L = 0; L < ArrayLine.Length - 1; L++)
-                {
-                    Vector2 A = ArrayLine[L];
-                    Vector2 B = ArrayLine[L + 1];
-                    Vector2 Delta = B - A;
-                    if (Delta.LengthSquared() < 1f)
-                    {
-                        continue;
-                    }
-
-                    float HeightA;
-                    float HeightB;
-                    if (!HorizonSheet.HeightAt(A.X, A.Y, out HeightA) || !HorizonSheet.HeightAt(B.X, B.Y, out HeightB))
-                    {
-                        continue;
-                    }
-
-                    Delta.Normalize();
-                    Vector2 Side = new Vector2(-Delta.Y, Delta.X) * HalfWidth;
-                    int Base = ListPoints.Count;
-                    ListPoints.Add(new HeightVertex(new Vector3(A.X + Side.X, HeightA + Lift, A.Y + Side.Y), Vector3.Up, Dirt));
-                    ListPoints.Add(new HeightVertex(new Vector3(A.X - Side.X, HeightA + Lift, A.Y - Side.Y), Vector3.Up, Dirt));
-                    ListPoints.Add(new HeightVertex(new Vector3(B.X + Side.X, HeightB + Lift, B.Y + Side.Y), Vector3.Up, Dirt));
-                    ListPoints.Add(new HeightVertex(new Vector3(B.X - Side.X, HeightB + Lift, B.Y - Side.Y), Vector3.Up, Dirt));
-                    ListTris.Add(Base);
-                    ListTris.Add(Base + 2);
-                    ListTris.Add(Base + 1);
-                    ListTris.Add(Base + 1);
-                    ListTris.Add(Base + 2);
-                    ListTris.Add(Base + 3);
-                }
-            }
-
-            if (ListTris.Count < 3)
+            RoadSurfaceMesh Surface = RoadSurfaceMesh.FromRoutes(Cache, HalfWidth);
+            if (Surface.ListIndices.Count == 0)
             {
                 return;
             }
+            // Faces are cut down to the ground's grid spacing so the ribbon follows the hills instead of bridging them.
+            float Spacing = HorizonSheet.SampleSpacing;
+            List<Vector2> ListCorners = new List<Vector2>();
+            List<float> ListLaterals = new List<float>();
+            Dictionary<Vector2, int> DicCornerIndexByPosition = new Dictionary<Vector2, int>();
+            List<int> ListFaces = new List<int>();
+            for (int I = 0; I < Surface.ListIndices.Count; I += 3)
+            {
+                RoadCorner A = new RoadCorner(Surface.ListVertices[Surface.ListIndices[I]], 0f);
+                RoadCorner B = new RoadCorner(Surface.ListVertices[Surface.ListIndices[I + 1]], 0f);
+                RoadCorner C = new RoadCorner(Surface.ListVertices[Surface.ListIndices[I + 2]], 0f);
+                SplitFace(A, B, C, Spacing * Spacing, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+            }
 
-            Vertices = new VertexBuffer(Device, HeightVertex.Declaration, ListPoints.Count, BufferUsage.WriteOnly);
-            Vertices.SetData(ListPoints.ToArray());
-            Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListTris.Count, BufferUsage.WriteOnly);
-            Indices.SetData(ListTris.ToArray());
-            Triangles = ListTris.Count / 3;
+            HeightVertex[] ArrayPoints = new HeightVertex[ListCorners.Count];
+            Vector4 Dirt = new Vector4(0f, 1f, 0f, 0f);
+            for (int C = 0; C < ArrayPoints.Length; C++)
+            {
+                Vector2 At = ListCorners[C];
+                HorizonSheet.HeightAt(At.X, At.Y, out float Height);
+                ArrayPoints[C] = new HeightVertex(new Vector3(At.X, Height, At.Y), Vector3.Up, Dirt);
+            }
+            Vertices = new VertexBuffer(Device, HeightVertex.Declaration, ArrayPoints.Length, BufferUsage.WriteOnly);
+            Vertices.SetData(ArrayPoints);
+            Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListFaces.Count, BufferUsage.WriteOnly);
+            Indices.SetData(ListFaces.ToArray());
+            Triangles = ListFaces.Count / 3;
             MeshReady = true;
+        }
+
+        // Halves the longest edge until every edge fits the spacing. A shared edge is halved at the same points from both faces, so no cracks open.
+        static void SplitFace(RoadCorner A, RoadCorner B, RoadCorner C, float SpacingSquared, List<Vector2> ListCorners, List<float> ListLaterals, Dictionary<Vector2, int> DicCornerIndexByPosition,
+            List<int> ListFaces)
+        {
+            float EdgeAB = Vector2.DistanceSquared(A.Position, B.Position);
+            float EdgeBC = Vector2.DistanceSquared(B.Position, C.Position);
+            float EdgeCA = Vector2.DistanceSquared(C.Position, A.Position);
+            float Longest = Math.Max(EdgeAB, Math.Max(EdgeBC, EdgeCA));
+            if (Longest <= SpacingSquared)
+            {
+                ListFaces.Add(CornerIndex(A, ListCorners, ListLaterals, DicCornerIndexByPosition));
+                ListFaces.Add(CornerIndex(B, ListCorners, ListLaterals, DicCornerIndexByPosition));
+                ListFaces.Add(CornerIndex(C, ListCorners, ListLaterals, DicCornerIndexByPosition));
+                return;
+            }
+
+            if (EdgeAB == Longest)
+            {
+                RoadCorner Middle = RoadCorner.Midpoint(A, B);
+                SplitFace(A, Middle, C, SpacingSquared, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+                SplitFace(Middle, B, C, SpacingSquared, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+            }
+            else if (EdgeBC == Longest)
+            {
+                RoadCorner Middle = RoadCorner.Midpoint(B, C);
+                SplitFace(A, B, Middle, SpacingSquared, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+                SplitFace(A, Middle, C, SpacingSquared, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+            }
+            else
+            {
+                RoadCorner Middle = RoadCorner.Midpoint(C, A);
+                SplitFace(A, B, Middle, SpacingSquared, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+                SplitFace(Middle, B, C, SpacingSquared, ListCorners, ListLaterals, DicCornerIndexByPosition, ListFaces);
+            }
+        }
+
+        static int CornerIndex(RoadCorner Corner, List<Vector2> ListCorners, List<float> ListLaterals, Dictionary<Vector2, int> DicCornerIndexByPosition)
+        {
+            if (!DicCornerIndexByPosition.TryGetValue(Corner.Position, out int Index))
+            {
+                Index = ListCorners.Count;
+                DicCornerIndexByPosition.Add(Corner.Position, Index);
+                ListCorners.Add(Corner.Position);
+                ListLaterals.Add(Corner.Lateral);
+            }
+
+            return Index;
         }
 
         static long CellKey(Vector2 At, float Cell)

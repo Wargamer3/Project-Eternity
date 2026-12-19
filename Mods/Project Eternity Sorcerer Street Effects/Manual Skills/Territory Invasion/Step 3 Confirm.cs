@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Asks the spell user to confirm the creature sent to invade. Yes goes on to pay and cast. No goes back to the territory choice.</summary>
     public sealed class ActionPanelTerritoryInvasionConfirm : ActionPanelSpellChoice
     {
         private readonly SorcererStreetTerritoryInvasionTarget InvasionTarget;

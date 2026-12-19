@@ -199,8 +199,11 @@ namespace ProjectEternity.Xbox
                     "Project Eternity Core AIs.dll",
                     "Project Eternity Core Timelines.dll",
                     "Project Eternity Core Scripts.dll",
+                    "Project Eternity Battle Map Scripts.dll",
                     "Project Eternity Core Effects.dll",
                     "Project Eternity Sorcerer Street Effects.dll",
+                    "Project Eternity Sorcerer Street Mutators.dll",
+                    "Project Eternity Sorcerer Street Timelines.dll",
                     "Project Eternity Sorcerer Street Scripts.dll"
                 };
                 foreach (string PluginName in ArrayPluginName)

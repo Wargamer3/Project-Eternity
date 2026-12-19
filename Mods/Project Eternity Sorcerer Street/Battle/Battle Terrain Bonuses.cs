@@ -3,7 +3,6 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What a territory gives the creatures fighting on it: the defender's land HP and each side's ST support from neighbouring allies.</summary>
     public static class BattleTerrainBonuses
     {
         public static void InitializeTerrainBonuses(SorcererStreetBattleContext Battle)
@@ -12,7 +11,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardAbilities DefenderAbilities = Battle.DefenderCreature.Creature.GetCurrentAbilities(Battle.EffectActivationPhase);
             string TerrainType = Battle.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
             Battle.DefenderCreature.LandHP = 0;
-            // Universal land affinity is applied later, after the invader's modifiers.
             if (!DefenderAbilities.LandEffectLimit && HasMatchingElement(DefenderAbilities, TerrainType))
             {
                 Battle.DefenderCreature.LandHP = Territory.LandLevel * 10;

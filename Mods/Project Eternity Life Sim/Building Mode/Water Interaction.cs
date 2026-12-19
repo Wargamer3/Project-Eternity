@@ -33,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     }
 
+    [FirstUpdateMethods(nameof(Age))]
     public static class WaterTrails
     {
         public const int SlotCount = 48;
@@ -129,9 +130,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void Drop(WaterWake Trail)
         {
             List<object> ListGone = null;
-            foreach (KeyValuePair<object, WaterWake> Pair in ByOwner)
+            foreach (KeyValuePair<object, WaterWake> WakeEntry in ByOwner)
             {
-                if (Pair.Value != Trail)
+                if (WakeEntry.Value != Trail)
                 {
                     continue;
                 }
@@ -141,7 +142,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListGone = new List<object>();
                 }
 
-                ListGone.Add(Pair.Key);
+                ListGone.Add(WakeEntry.Key);
             }
 
             if (ListGone == null)
@@ -205,11 +206,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public static class WaterSession
-    {
-        public static WaterVolume Preview;
-    }
-
+    [FirstUpdateMethods(nameof(DriftLooseProps), nameof(DriftPeople), nameof(StepPerson))]
     public static class WaterPlace
     {
         public const float PoolRadius = 48f;
@@ -217,7 +214,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float Depth = 24f;
         public const float Speed = 36f;
         public const float Quad = 16f;
-        public const float CharacterHeight = 40f;
+        public const float CharacterHeight = PhysicsManager.CharacterLength;
         public const float SwimBody = 20f;
         public const float CharacterDensity = 0.85f;
         public const float HeavyDensity = 1.4f;
@@ -271,6 +268,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return River;
         }
 
+        public static WaterVolume MakeWaterfall(Vector3 Start, Vector3 End, WaterLook Look)
+        {
+            Vector2 Width = new Vector2(End.X - Start.X, End.Y - Start.Y);
+            if (Width.LengthSquared() < 16f || Math.Abs(Start.Z - End.Z) < 4f)
+            {
+                return null;
+            }
+            return new WaterVolume { Kind = WaterKind.Waterfall, Start = Start, End = End, Look = Look };
+        }
+
         public static bool RemoveAt(IList<WaterVolume> Volumes, Vector3 Ground)
         {
             if (Volumes == null)
@@ -284,6 +291,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Surface;
                 Vector2 Flow;
                 if (Volume != null && Volume.Footprint(Ground.X, Ground.Y, out Surface, out Flow))
+                {
+                    Volumes.RemoveAt(V);
+                    return true;
+                }
+                if (Volume != null && Volume.Kind == WaterKind.Waterfall && Volume.DistanceToCourse(Ground.X, Ground.Y) <= 3f
+                    && Ground.Z >= Math.Min(Volume.Start.Z, Volume.End.Z) - 1f && Ground.Z <= Math.Max(Volume.Start.Z, Volume.End.Z) + 1f)
                 {
                     Volumes.RemoveAt(V);
                     return true;
@@ -316,7 +329,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Surface;
                 Vector2 Flow;
                 bool Inside = Volume.Footprint(Feet.X, Feet.Y, out Surface, out Flow);
-                if (Ground != null && (Volume.Kind == WaterKind.Lake || Volume.Kind == WaterKind.River))
+                if (Ground != null && (Volume.Kind == WaterKind.Lake || Volume.Kind == WaterKind.River || Volume.Kind == WaterKind.Basin || Volume.Course != null))
                 {
                     Inside = Volume.Covers(Ground, Feet.X, Feet.Y);
                     if (Inside)
@@ -330,25 +343,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Sum += Flow;
-                Count++;
-                if (Surface > Found.Surface)
-                {
-                    Found.Surface = Surface;
-                }
 
                 float Bed = Surface - Volume.Depth;
                 if (Ground != null)
                 {
                     float Terrain;
-                    float GradeX;
-                    float GradeY;
-                    if (Ground.Sample(Feet.X, Feet.Y, out Terrain, out GradeX, out GradeY))
+                    if (WaterVolume.BedAt(Ground, Feet.X, Feet.Y, Surface, out Terrain))
                     {
                         Bed = Terrain;
                     }
                 }
 
+                // A body wholly under the bed is in rock or a tunnel beneath the water.
+                if (Feet.Z + BodyHeight < Bed)
+                {
+                    continue;
+                }
+                Sum += Flow;
+                Count++;
+                Found.Surface = Math.Max(Found.Surface, Surface);
                 if (Bed < Found.Bed)
                 {
                     Found.Bed = Bed;
@@ -455,18 +468,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fraction = 1f;
             }
             float Bottom = Here.Bed;
-            bool HasBottom = false;
-            if (Ground != null)
-            {
-                float Terrain;
-                float SlopeX;
-                float SlopeY;
-                if (Ground.Sample(Feet.X, Feet.Y, out Terrain, out SlopeX, out SlopeY))
-                {
-                    Bottom = Terrain;
-                    HasBottom = true;
-                }
-            }
+            bool HasBottom = Ground != null;
 
             float Draft;
             if (Density < 1f)
@@ -519,7 +521,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Shift;
         }
 
-        public static bool Over(MapInfo Map, float LocalX, float LocalY)
+        // Whether water covers the place at Height, the ground or the feet there. Water in a cave below does not cover the ground above it.
+        public static bool Over(MapInfo Map, float LocalX, float LocalY, float Height)
         {
             if (Map == null || Map.Water == null || Map.Heights == null)
             {
@@ -529,7 +532,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int W = 0; W < Map.Water.Count; W++)
             {
                 WaterVolume Volume = Map.Water[W];
-                if (Volume != null && Volume.Covers(Map.Heights, LocalX, LocalY))
+                if (Volume != null && Volume.Covers(Map.Heights, LocalX, LocalY) && Volume.SurfaceAt(LocalX, LocalY) > Height - 1f)
                 {
                     return true;
                 }
@@ -661,12 +664,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public WaterVolume Confirm(IList<WaterVolume> Volumes, Vector3 Ground, bool River)
         {
+            if (River)
+            {
+                return Confirm(Volumes, Ground, WaterKind.River);
+            }
+            return Confirm(Volumes, Ground, WaterKind.Pool);
+        }
+
+        public WaterVolume Confirm(IList<WaterVolume> Volumes, Vector3 Ground, WaterKind Kind)
+        {
             if (Volumes == null)
             {
                 return null;
             }
 
-            if (!River)
+            if (Kind == WaterKind.Pool)
             {
                 HasStart = false;
                 WaterVolume Pool = WaterPlace.MakePool(Ground, Look);
@@ -681,7 +693,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            WaterVolume Made = WaterPlace.MakeRiver(Start, Ground, Look, false);
+            WaterVolume Made;
+            if (Kind == WaterKind.Waterfall)
+            {
+                Made = WaterPlace.MakeWaterfall(Start, Ground, Look);
+            }
+            else
+            {
+                Made = WaterPlace.MakeRiver(Start, Ground, Look, false);
+            }
             if (Made == null)
             {
                 return null;
@@ -699,15 +719,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public WaterVolume Ghost(Vector3 Ground)
         {
+            return Ghost(Ground, WaterKind.River);
+        }
+
+        public WaterVolume Ghost(Vector3 Ground, WaterKind Kind)
+        {
             if (!HasStart)
             {
                 return null;
             }
 
+            if (Kind == WaterKind.Waterfall)
+            {
+                return WaterPlace.MakeWaterfall(Start, Ground, Look);
+            }
             return WaterPlace.MakeRiver(Start, Ground, Look, true);
         }
     }
 
+    [FirstUpdateMethods(nameof(Age))]
     public class WaterTracks
     {
         public readonly List<WaterRing> Rings;

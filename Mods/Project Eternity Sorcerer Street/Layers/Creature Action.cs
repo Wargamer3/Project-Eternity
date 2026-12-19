@@ -4,21 +4,15 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A board action played by a creature piece: its size follows the action's tables, then it returns to normal.
-    /// A departed creature stays hidden until its next action replaces the departure.</summary>
     public sealed class CreatureAction
     {
         public enum Animations
         {
-            // The fall from the sky played backward. The creature stretches upward and vanishes from its land until its next action.
             VanishFromLand,
-            // The creature grows out of its land, overshoots its height, then settles at its normal size.
             RiseFromLand,
-            // The creature falls from above, stretched thin, squashes on its land, then settles at its normal size.
             FallFromSky,
         }
 
-        // Tables sampled at 60 frames per second. The last sample is the normal size.
         private const double RiseFromLandTime = 29d / 60d;
         private const double FallFromSkyTime = 39d / 60d;
         public const double DepartureTime = 39d / 60d;
@@ -35,7 +29,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             1f, 1.05f, 1.1f, 1.15f, 1.2f, 1.2f, 1.2f, 1.2f, 1.19f, 1.19f,
             1.18f, 1.16f, 1.14f, 1.12f, 1.1f, 1.08f, 1.06f, 1.04f, 1.02f, 1f
         };
-        // The departure reads these tables backward. They are stored in falling order.
         private static readonly List<float> ListFallFromSkyWidth = new List<float>()
         {
             0.01f, 0.02f, 0.02f, 0.03f, 0.03f, 0.03f, 0.04f, 0.04f, 0.04f, 0.04f,
@@ -88,9 +81,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void Update(GameTime GameTime)
+        public void Update(GameTime gameTime)
         {
-            ElapsedSeconds = Math.Min(ActionTime, ElapsedSeconds + GameTime.ElapsedGameTime.TotalSeconds);
+            ElapsedSeconds = Math.Min(ActionTime, ElapsedSeconds + gameTime.ElapsedGameTime.TotalSeconds);
         }
 
         public Vector3 GetScale()
@@ -105,7 +98,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new Vector3(ListWidth[Sample], ListHeight[Sample], ListWidth[Sample]);
         }
 
-        /// <summary>The fall from the sky read backward, then nothing once the creature has vanished.</summary>
         private static Vector3 GetDepartureScale(double ElapsedSeconds)
         {
             if (ElapsedSeconds >= DepartureTime)

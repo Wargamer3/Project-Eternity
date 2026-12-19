@@ -35,7 +35,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             long Bounty = 0;
 
             foreach (TerrainSorcererStreet ActiveTerritory in SpellContext.Target.ListSummonedCreature)
@@ -44,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Bounty += Math.Min(Defender.EstimateBattleStatChangeInGold(Params.Map, 20, 0), ActiveTerritory.DefendingCreature.MaxHP * 5L);
             }
 
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Bounty));
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Bounty));
             return true;
         }
 

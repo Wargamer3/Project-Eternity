@@ -5,7 +5,6 @@ using static ProjectEternity.Core.Units.UnitMapComponent;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Scores the AI's possible routes and landings. An enemy landing is scored by rehearsing the invasion with AIBattleForecast.</summary>
     public sealed class AIMovementForecast
     {
 
@@ -33,18 +32,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public readonly float Direction;
             public readonly int StepsLeft;
             public readonly CheckpointFlags PassedCheckpoints;
+            public readonly float PaidTollMultiplier;
 
-            public RouteStep(TerrainSorcererStreet Terrain, float Direction, int StepsLeft, CheckpointFlags PassedCheckpoints)
+            public RouteStep(TerrainSorcererStreet Terrain, float Direction, int StepsLeft, CheckpointFlags PassedCheckpoints, float PaidTollMultiplier)
             {
                 this.Terrain = Terrain;
                 this.Direction = Direction;
                 this.StepsLeft = StepsLeft;
                 this.PassedCheckpoints = PassedCheckpoints;
+                this.PaidTollMultiplier = PaidTollMultiplier;
             }
 
             public bool Equals(RouteStep Other)
             {
-                return object.ReferenceEquals(Terrain, Other.Terrain) && Direction.Equals(Other.Direction) && StepsLeft == Other.StepsLeft && PassedCheckpoints == Other.PassedCheckpoints;
+                return object.ReferenceEquals(Terrain, Other.Terrain) && Direction.Equals(Other.Direction) && StepsLeft == Other.StepsLeft && PassedCheckpoints == Other.PassedCheckpoints
+                    && PaidTollMultiplier.Equals(Other.PaidTollMultiplier);
             }
 
             public override int GetHashCode()
@@ -54,7 +56,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     int Hash = Terrain.GetHashCode();
                     Hash = Hash * 397 ^ Direction.GetHashCode();
                     Hash = Hash * 397 ^ StepsLeft;
-                    return Hash * 397 ^ PassedCheckpoints.GetHashCode();
+                    Hash = Hash * 397 ^ PassedCheckpoints.GetHashCode();
+                    return Hash * 397 ^ PaidTollMultiplier.GetHashCode();
                 }
             }
         }
@@ -100,11 +103,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public float GetBestDirection(Dictionary<float, TerrainSorcererStreet> DicNextTerrain, int Movement, out long BestValue)
         {
+            return GetBestDirection(DicNextTerrain, Movement, GetCurrentPaidTollMultiplierForAI(), out BestValue);
+        }
+
+        private float GetBestDirection(Dictionary<float, TerrainSorcererStreet> DicNextTerrain, int Movement, float PaidTollMultiplier, out long BestValue)
+        {
             BestValue = long.MinValue;
             float BestDirection = DirectionNone;
             foreach (KeyValuePair<float, TerrainSorcererStreet> NextRouteEntry in DicNextTerrain)
             {
-                RouteStep Step = new RouteStep(NextRouteEntry.Value, NextRouteEntry.Key, Movement - 1, PassedCheckpoints);
+                RouteStep Step = new RouteStep(NextRouteEntry.Value, NextRouteEntry.Key, Movement - 1, PassedCheckpoints, PaidTollMultiplier);
                 long RouteValue = GetRouteValue(Step);
                 if (RouteValue > BestValue || (RouteValue == BestValue && NextRouteEntry.Key == ActivePlayer.GamePiece.Direction))
                 {
@@ -123,43 +131,54 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public decimal GetExpectedRollValue(Player.PlayerAbilities Abilities, Vector3 PlayerPosition, float TravelDirection)
         {
             ActionPanelRollDicePhase.GetDiceRange(Map, Abilities, out int MinimumRoll, out int MaximumRoll);
+            float PaidTollMultiplier = GetPaidTollMultiplierForAI(Abilities);
             decimal TotalValue = 0;
             for (int R = MinimumRoll; R <= MaximumRoll; R++)
             {
                 if (Abilities.ChooseMovementDirection)
                 {
-                    TotalValue += (GetRollValue(R, false, PlayerPosition, TravelDirection) + Convert.ToDecimal(GetRollValue(R, true, PlayerPosition, TravelDirection))) / 2;
+                    TotalValue += (GetRollValue(R, false, PlayerPosition, TravelDirection, PaidTollMultiplier) + Convert.ToDecimal(GetRollValue(R, true, PlayerPosition, TravelDirection, PaidTollMultiplier))) / 2;
                 }
                 else
                 {
-                    TotalValue += GetRollValue(R, Abilities.Backward, PlayerPosition, TravelDirection);
+                    TotalValue += GetRollValue(R, Abilities.Backward, PlayerPosition, TravelDirection, PaidTollMultiplier);
                 }
             }
 
             return TotalValue / (MaximumRoll - MinimumRoll + 1);
         }
 
-        public decimal GetExpectedTransportValue(IReadOnlyList<TerrainSorcererStreet> ListDestination, int GoldAfterCast)
+        public decimal GetExpectedTransportValue(IReadOnlyList<TerrainSorcererStreet> ListDestination)
         {
             decimal TotalValue = 0;
             foreach (TerrainSorcererStreet Destination in ListDestination)
             {
-                TotalValue += GetImmediateLandingValue(Destination, GoldAfterCast);
+                TotalValue += GetImmediateLandingValue(Destination);
             }
             return TotalValue / ListDestination.Count;
         }
 
-        public long GetImmediateLandingValue(TerrainSorcererStreet Terrain, int GoldAfterCast)
+        public long GetImmediateLandingValue(TerrainSorcererStreet Terrain)
         {
-            if (Terrain is TempleTerrain)
-            {
-                return GetTempleValue(GoldAfterCast);
-            }
-
-            return GetRouteValue(new RouteStep(Terrain, DirectionNone, 0, PassedCheckpoints));
+            return GetRouteValue(new RouteStep(Terrain, DirectionNone, 0, PassedCheckpoints, GetCurrentPaidTollMultiplierForAI()));
         }
 
-        private long GetRollValue(int Movement, bool Backward, Vector3 PlayerPosition, float TravelDirection)
+        private float GetCurrentPaidTollMultiplierForAI()
+        {
+            return GetPaidTollMultiplierForAI(ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant));
+        }
+
+        private static float GetPaidTollMultiplierForAI(Player.PlayerAbilities Abilities)
+        {
+            if (Abilities.TollProtection)
+            {
+                return 0;
+            }
+
+            return Abilities.PaidTollMultiplier;
+        }
+
+        private long GetRollValue(int Movement, bool Backward, Vector3 PlayerPosition, float TravelDirection, float PaidTollMultiplier)
         {
             TerrainSorcererStreet CurrentTerrain = Map.GetTerrain(PlayerPosition);
             if (Backward && TravelDirection != DirectionNone)
@@ -169,29 +188,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Movement == 0)
             {
-                return GetRouteValue(new RouteStep(CurrentTerrain, TravelDirection, 0, PassedCheckpoints));
+                return GetRouteValue(new RouteStep(CurrentTerrain, TravelDirection, 0, PassedCheckpoints, PaidTollMultiplier));
             }
 
             Dictionary<float, TerrainSorcererStreet> DicNextTerrain = ActionPanelMovementPhase.GetNextTerrains(Map, PlayerPosition, TravelDirection, false);
             if (DicNextTerrain.Count == 0)
             {
-                return GetRouteValue(new RouteStep(CurrentTerrain, TravelDirection, 0, PassedCheckpoints));
+                return GetRouteValue(new RouteStep(CurrentTerrain, TravelDirection, 0, PassedCheckpoints, PaidTollMultiplier));
             }
 
             if (TravelDirection == DirectionNone)
             {
-                GetBestDirection(DicNextTerrain, Movement, out long BestValue);
+                GetBestDirection(DicNextTerrain, Movement, PaidTollMultiplier, out long BestValue);
                 return BestValue;
             }
 
             if (DicNextTerrain.TryGetValue(TravelDirection, out TerrainSorcererStreet NextTerrain))
             {
-                return GetRouteValue(new RouteStep(NextTerrain, TravelDirection, Movement - 1, PassedCheckpoints));
+                return GetRouteValue(new RouteStep(NextTerrain, TravelDirection, Movement - 1, PassedCheckpoints, PaidTollMultiplier));
             }
 
             foreach (KeyValuePair<float, TerrainSorcererStreet> FirstTerrain in DicNextTerrain)
             {
-                return GetRouteValue(new RouteStep(FirstTerrain.Value, FirstTerrain.Key, Movement - 1, PassedCheckpoints));
+                return GetRouteValue(new RouteStep(FirstTerrain.Value, FirstTerrain.Key, Movement - 1, PassedCheckpoints, PaidTollMultiplier));
             }
             return 0;
         }
@@ -225,11 +244,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 PassedCheckpoints = CheckpointFlags.None;
             }
 
-            if (Terrain is TempleTerrain)
-            {
-                RouteValue += GetTempleValue(ActivePlayer.Gold);
-            }
-
             int MovementRemaining = Step.StepsLeft;
             float Heading = Step.Direction;
             if (ActionPanelMovementPhase.HasForcedStop(Terrain))
@@ -253,7 +267,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (Destination == null)
                 {
-                    RouteValue += GetCachedLandingValue(Terrain);
+                    RouteValue += GetCachedLandingValue(Terrain, Step.PaidTollMultiplier);
                 }
             }
             else
@@ -263,7 +277,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (Destination == null)
                     {
-                        RouteValue += GetCachedLandingValue(Terrain);
+                        RouteValue += GetCachedLandingValue(Terrain, Step.PaidTollMultiplier);
                     }
                 }
                 else
@@ -271,7 +285,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     long BestContinuation = long.MinValue;
                     foreach (KeyValuePair<float, TerrainSorcererStreet> NextRouteEntry in DicNextStep)
                     {
-                        RouteStep NextStep = new RouteStep(NextRouteEntry.Value, NextRouteEntry.Key, MovementRemaining - 1, PassedCheckpoints);
+                        RouteStep NextStep = new RouteStep(NextRouteEntry.Value, NextRouteEntry.Key, MovementRemaining - 1, PassedCheckpoints, Step.PaidTollMultiplier);
                         BestContinuation = Math.Max(BestContinuation, GetRouteValue(NextStep));
                     }
                     RouteValue += BestContinuation;
@@ -282,24 +296,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return RouteValue;
         }
 
-        private long GetCachedLandingValue(TerrainSorcererStreet Terrain)
+        private long GetCachedLandingValue(TerrainSorcererStreet Terrain, float PaidTollMultiplier)
         {
             if (!DicLandingValue.TryGetValue(Terrain, out long LandingValue))
             {
                 LandingValue = GetLandingValue(Terrain);
                 DicLandingValue.Add(Terrain, LandingValue);
             }
-            return LandingValue;
-        }
-
-        private long GetTempleValue(int Gold)
-        {
-            if (Map.ListArea.Count == 0 || Map.IsOnlineClient || Map.OnlineServer != null)
-            {
-                return 0;
-            }
-
-            return ActionPanelSymbolShop.GetBestPurchaseForAI(Map, ActivePlayer, Gold, out _, out _, out _);
+            return LandingValue - GetTollCostForAI(Terrain, PaidTollMultiplier);
         }
 
         private long GetLandingValue(TerrainSorcererStreet Terrain)
@@ -309,7 +313,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return 5;
             }
 
-            // Fountain redraws are decided after landing and carry no route bonus.
             if (!(Terrain is ElementalTerrain))
             {
                 return 0;
@@ -323,9 +326,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return 0;
                 }
 
-                int Toll = ActionPanelPayTollPhase.GetToll(ActivePlayer, Terrain);
                 ActionPanelPayTollPhase.GetBestInvasionForAI(Map, ActivePlayerIndex, Terrain, null, out long InvasionGain);
-                return InvasionGain - Toll - GetTollAvoidanceCost(Toll, Preferences.AvoidExpensiveLand);
+                return InvasionGain;
             }
 
             int HandIndex = ActionPanelCreatureCardSelectionPhase.GetBestSummonForAI(Map, ActivePlayer, Terrain, out long ClaimValue);
@@ -340,6 +342,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return ClaimValue;
+        }
+
+        private long GetTollCostForAI(TerrainSorcererStreet Terrain, float PaidTollMultiplier)
+        {
+            if (!(Terrain is ElementalTerrain) || Terrain.DefendingCreature == null || Terrain.PlayerOwner.TeamIndex == ActivePlayer.TeamIndex)
+            {
+                return 0;
+            }
+
+            PlayerCharacterAIParameters Preferences = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
+            int Toll = ActionPanelPayTollPhase.GetToll(PaidTollMultiplier, Terrain, Terrain.PlayerOwner, Terrain.DefendingCreature);
+            return Toll + GetTollAvoidanceCost(Toll, Preferences.AvoidExpensiveLand);
         }
 
         private static long GetTollAvoidanceCost(int Toll, byte AvoidExpensiveLand)

@@ -1,9 +1,10 @@
+using FMOD;
+using ProjectEternity.Core;
+
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Queues the animation that removes a defeated combatant's card from the battle screen.</summary>
     public static class BattleCardDeathAnimation
     {
-        // Stored as a card's death animation path when its death only plays the death sound.
         public const string VoiceOnlyAnimationPath = ":voice-only";
         private const string DefaultInvaderAnimationPath = "Sorcerer Street/Impact Burst Invader Card Death";
         private const string DefaultDefenderAnimationPath = "Sorcerer Street/Impact Burst Defender Card Death";
@@ -27,10 +28,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                Context.AbilityPlayback.QueueAnimation(new BattleAbilityAnimation(DefeatedCreature, DeathAnimationPath, null, null, true, -1, true));
+                if (DeathAnimationPath == VoiceOnlyAnimationPath)
+                {
+                    Context.AbilityPlayback.QueueAnimation(new CreatureDeathVoice(DefeatedCreature));
+                }
+                else
+                {
+                    Context.AbilityPlayback.QueueAnimation(new CreatureDeathAnimation(DefeatedCreature, DeathAnimationPath));
+                }
             }
 
             DefeatedCreature.PendingCardDeathAnimationPath = null;
+        }
+
+        public static FMODSound PlayDeathSound(CreatureCard DefeatedCreature)
+        {
+            if (GameScreen.FMODSystem == null)
+            {
+                return null;
+            }
+
+            string DeathSoundPath = DefeatedCreature.GetDeathSoundPath();
+            if (DeathSoundPath == null)
+            {
+                return null;
+            }
+
+            FMODSound DeathSound = new FMODSound(GameScreen.FMODSystem, DeathSoundPath);
+            DeathSound.SetLoop(false);
+            DeathSound.Play();
+            return DeathSound;
         }
     }
 }

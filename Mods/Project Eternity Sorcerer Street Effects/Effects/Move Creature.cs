@@ -32,9 +32,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
-            if (SpellContext.HandSpell.DiscardCost != 0)
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
+            if (SpellContext.HandSpell != null && SpellContext.HandSpell.DiscardCost != 0)
             {
                 return false;
             }

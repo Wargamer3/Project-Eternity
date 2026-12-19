@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -17,13 +18,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         GltfModel Model;
         int IdleTrack;
         int StrokeTrack;
-        readonly List<Matrix4x4> ListGround;
-        readonly List<Matrix4x4> ListIdle;
+        readonly List<Matrix4x4> ListGroundPose;
+        readonly List<Matrix4x4> ListIdlePose;
 
         public SwimMotion()
         {
-            ListGround = new List<Matrix4x4>();
-            ListIdle = new List<Matrix4x4>();
+            ListGroundPose = new List<Matrix4x4>();
+            ListIdlePose = new List<Matrix4x4>();
         }
 
 
@@ -38,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Bottom = Sample.Bed;
                 }
-                if (Map.Heights != null)
+                else if (Map.Heights != null)
                 {
                     float Height;
                     float GradeX;
@@ -121,32 +122,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             ArmatureInstance Armature = Body.Armature;
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
-            ListGround.Clear();
-            ListIdle.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            ListGroundPose.Clear();
+            ListIdlePose.Clear();
+            foreach (NodeInstance GroundPoseNode in ListNodes)
             {
-                ListGround.Add(Node.LocalMatrix);
+                ListGroundPose.Add(GroundPoseNode.LocalMatrix);
             }
             if (StrokeBlend < 1f)
             {
-                Armature.SetAnimationFrame(IdleTrack, Convert.ToSingle(IdleSeconds), true);
-                foreach (NodeInstance Node in ListNodes)
+                Armature.SampleMotionFrame(IdleTrack, Convert.ToSingle(IdleSeconds), true);
+                foreach (NodeInstance IdlePoseNode in ListNodes)
                 {
-                    ListIdle.Add(Node.LocalMatrix);
+                    ListIdlePose.Add(IdlePoseNode.LocalMatrix);
                 }
             }
             if (StrokeBlend > 0f)
             {
-                Armature.SetAnimationFrame(StrokeTrack, Convert.ToSingle(StrokeSeconds), true);
+                Armature.SampleMotionFrame(StrokeTrack, Convert.ToSingle(StrokeSeconds), true);
             }
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 Matrix4x4 Swim = ListNodes[N].LocalMatrix;
                 if (StrokeBlend > 0f && StrokeBlend < 1f)
                 {
-                    Swim = BlendPose(ListIdle[N], Swim, StrokeBlend);
+                    Swim = BlendPose(ListIdlePose[N], Swim, StrokeBlend);
                 }
-                Armature.SetLocalMatrix(ListNodes[N].Name, BlendPose(ListGround[N], Swim, Blend));
+                Armature.SetLocalMatrix(ListNodes[N].Name, BlendPose(ListGroundPose[N], Swim, Blend));
             }
         }
 

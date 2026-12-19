@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What a creature and its item do once their rewards are given, such as an item going back to its owner's hand. The other creature's rewards follow, then the last abilities of a defeated creature.</summary>
     public sealed class ActionPanelBattleAfterBattleRewardsPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleAfterBattleRewardsPhase";

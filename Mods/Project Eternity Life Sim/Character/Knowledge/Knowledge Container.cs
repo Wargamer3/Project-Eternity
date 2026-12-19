@@ -32,14 +32,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            foreach (KnowledgeInfo Info in DicKnowledgeByName.Values)
+            foreach (KnowledgeInfo KnowledgeEntry in DicKnowledgeByName.Values)
             {
-                if (Info.ArrayTags == null)
+                if (KnowledgeEntry.ArrayTags == null)
                 {
                     continue;
                 }
 
-                foreach (string Tag in Info.ArrayTags)
+                foreach (string Tag in KnowledgeEntry.ArrayTags)
                 {
                     if (Tag == Category)
                     {

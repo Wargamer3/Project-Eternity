@@ -26,24 +26,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         }
 
+        // Plans a local path, running when the caller is hurried or the character's situation calls for running.
         public FollowPath PlanPath(MapInfo Chunk, Vector3 Goal, bool Hurried)
         {
-            RouteStyle Style = RouteStyle.Direct;
-            bool PreferRun = Hurried;
-            bool PreferLinks = false;
+            return PlanPathWithGait(Chunk, Goal, Hurried || PrefersRunning());
+        }
+
+        // True when the objective the character pursues is urgent or one of its personalities prefers running.
+        public bool PrefersRunning()
+        {
             AIObjective Top = Character.Orders.TopObjective();
             if (Top != null && Top.Urgency > 0)
             {
-                PreferRun = true;
+                return true;
             }
 
             foreach (Personality ActivePersonality in Character.AI.ListPersonality)
             {
                 if (ActivePersonality.PrefersRun)
                 {
-                    PreferRun = true;
+                    return true;
                 }
+            }
 
+            return false;
+        }
+
+        // Plans a local path at the gait the caller chose.
+        public FollowPath PlanPathWithGait(MapInfo Chunk, Vector3 Goal, bool Running)
+        {
+            RouteStyle Style = RouteStyle.Direct;
+            bool PreferLinks = false;
+            AIObjective Top = Character.Orders.TopObjective();
+            foreach (Personality ActivePersonality in Character.AI.ListPersonality)
+            {
                 if (ActivePersonality.PrefersOptionalLinks)
                 {
                     PreferLinks = true;
@@ -61,10 +77,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<NavCut> ListCuts = new List<NavCut>();
                 List<NavOffMeshLink> ListLinks = new List<NavOffMeshLink>();
                 GatherLocalChanges(ListCuts, ListLinks);
+                CutOutOtherCombatants(Chunk, ListCuts);
                 ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null, RoadTravel.Preference(Character));
             }
 
-            GroundGait.Apply(ListSegments, PreferRun, Character.Movement.Body);
+            GroundGait.Apply(ListSegments, Running, Character.Movement.Body);
             return new FollowPath(Character, ListSegments);
         }
 
@@ -149,14 +166,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 Ahead = Segment.Polyline[Segment.Polyline.Count - 1];
             MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
-            foreach (BelievedObject Object in Character.AI.Belief.ListObject)
+            foreach (BelievedObject BelievedBlocker in Character.AI.Belief.ListObject)
             {
-                if (Object.Kind != WorldMarkerKind.Blocker || Object.Chunk != Here)
+                if (BelievedBlocker.Kind != WorldMarkerKind.Blocker || BelievedBlocker.Chunk != Here)
                 {
                     continue;
                 }
 
-                if (Vector3.Distance(Ahead, Object.LocalPosition) <= 12f)
+                if (Vector3.Distance(Ahead, BelievedBlocker.LocalPosition) <= 12f)
                 {
                     Top.ListRemainingStep.Insert(0, new WaitAction(Character, 1));
                     Character.Orders.ListCurrentAIObjectiveStep = Top.ListRemainingStep;
@@ -203,20 +220,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (BelievedObject Object in Character.AI.Belief.ListObject)
+            foreach (BelievedObject NavigationBelief in Character.AI.Belief.ListObject)
             {
-                if (Object.Chunk != Here)
+                if (NavigationBelief.Chunk != Here)
                 {
                     continue;
                 }
 
-                if (Object.Kind == WorldMarkerKind.Obstacle)
+                if (NavigationBelief.Kind == WorldMarkerKind.Obstacle)
                 {
                     NavCut Cut = new NavCut();
-                    Cut.Center = Object.LocalPosition;
-                    if (Object.CutRadius > 0f)
+                    Cut.Center = NavigationBelief.LocalPosition;
+                    if (NavigationBelief.CutRadius > 0f)
                     {
-                        Cut.Radius = Object.CutRadius;
+                        Cut.Radius = NavigationBelief.CutRadius;
                     }
                     else
                     {
@@ -225,10 +242,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Cuts.Add(Cut);
                 }
 
-                if (Object.HasTraversal && Character.Movement.Body.Allows(Object.TraversalKind))
+                if (NavigationBelief.HasTraversal && Character.Movement.Body.Allows(NavigationBelief.TraversalKind))
                 {
-                    Links.Add(new NavOffMeshLink(Object.TraversalKind, Object.LocalPosition, Object.TraversalEnd));
+                    Links.Add(new NavOffMeshLink(NavigationBelief.TraversalKind, NavigationBelief.LocalPosition, NavigationBelief.TraversalEnd));
                 }
+            }
+        }
+
+        // In an encounter the other standing combatants hold their spaces, so a path goes around them instead of through them, whichever chunk they stand in.
+        void CutOutOtherCombatants(MapInfo Chunk, List<NavCut> ListCuts)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            foreach (PlayerCharacter OtherCombatant in Encounter.Fight.Bodies)
+            {
+                if (OtherCombatant == Character || OtherCombatant.CurrentHP <= 0)
+                {
+                    continue;
+                }
+
+                NavCut Cut = new NavCut();
+                Cut.Center = CombatFrame.PositionIn(OtherCombatant, Chunk);
+                Cut.Radius = NavCut.DefaultRadius;
+                ListCuts.Add(Cut);
             }
         }
 
@@ -254,16 +294,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
-            foreach (BelievedObject Object in Character.AI.Belief.ListObject)
+            foreach (BelievedObject BelievedObstacle in Character.AI.Belief.ListObject)
             {
-                if (Object.Kind != WorldMarkerKind.Obstacle || Object.Chunk != Here)
+                if (BelievedObstacle.Kind != WorldMarkerKind.Obstacle || BelievedObstacle.Chunk != Here)
                 {
                     continue;
                 }
 
-                if (RouteCrosses(Segment, Object))
+                if (RouteCrosses(Segment, BelievedObstacle))
                 {
-                    return Object;
+                    return BelievedObstacle;
                 }
             }
 

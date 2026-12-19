@@ -6,7 +6,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //The player looks at the top cards of their book and draws the one they choose.
     public sealed class ChooseBookCardToDrawEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Choose Book Card To Draw";

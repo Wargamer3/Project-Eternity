@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows.Forms;
 using ProjectEternity.Core.Editor;
 
@@ -32,6 +33,25 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         {
             ItemSelectionChoice = ItemSelectionChoices.Model;
             ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCharacterModels));
+        }
+
+        private void btnChangePortraitAnimation_Click(object sender, EventArgs e)
+        {
+            string ContentFolder = Path.GetFullPath("Content");
+            using OpenFileDialog Picker = new OpenFileDialog { Filter = "Portrait animation (*.pea)|*.pea", InitialDirectory = ContentFolder };
+            if (Picker.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            string AnimationPath = Path.GetRelativePath(ContentFolder, Picker.FileName).Replace('\\', '/');
+            if (AnimationPath.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(AnimationPath))
+            {
+                MessageBox.Show(this, "Pick an animation inside Content.");
+                return;
+            }
+
+            txtPortraitAnimation.Text = AnimationPath;
         }
 
         protected void ListMenuItemsSelected(List<string> Items)

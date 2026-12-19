@@ -48,6 +48,10 @@
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmProperties = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmUndo = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmOrbitPreview = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmView = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmShowBorderBoxes = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmShowNextPositions = new System.Windows.Forms.ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).BeginInit();
             this.splitContainer1.Panel1.SuspendLayout();
             this.splitContainer1.Panel2.SuspendLayout();
@@ -245,7 +249,9 @@
             this.mnuToolBar.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.tsmSave,
             this.tsmProperties,
-            this.tsmUndo});
+            this.tsmUndo,
+            this.tsmOrbitPreview,
+            this.tsmView});
             this.mnuToolBar.Location = new System.Drawing.Point(0, 0);
             this.mnuToolBar.Name = "mnuToolBar";
             this.mnuToolBar.Size = new System.Drawing.Size(974, 24);
@@ -273,6 +279,44 @@
             this.tsmUndo.Size = new System.Drawing.Size(48, 20);
             this.tsmUndo.Text = "Undo";
             this.tsmUndo.Click += new System.EventHandler(this.tsmUndo_Click);
+            //
+            // tsmOrbitPreview
+            //
+            this.tsmOrbitPreview.CheckOnClick = true;
+            this.tsmOrbitPreview.Name = "tsmOrbitPreview";
+            this.tsmOrbitPreview.Size = new System.Drawing.Size(92, 20);
+            this.tsmOrbitPreview.Text = "Orbit Preview";
+            this.tsmOrbitPreview.ToolTipText = "Drag to orbit. Scroll to zoom.";
+            this.tsmOrbitPreview.CheckedChanged += new System.EventHandler(this.tsmOrbitPreview_CheckedChanged);
+            //
+            // tsmView
+            //
+            this.tsmView.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.tsmShowBorderBoxes,
+            this.tsmShowNextPositions});
+            this.tsmView.Name = "tsmView";
+            this.tsmView.Size = new System.Drawing.Size(44, 20);
+            this.tsmView.Text = "View";
+            //
+            // tsmShowBorderBoxes
+            //
+            this.tsmShowBorderBoxes.Checked = true;
+            this.tsmShowBorderBoxes.CheckOnClick = true;
+            this.tsmShowBorderBoxes.CheckState = System.Windows.Forms.CheckState.Checked;
+            this.tsmShowBorderBoxes.Name = "tsmShowBorderBoxes";
+            this.tsmShowBorderBoxes.Size = new System.Drawing.Size(180, 22);
+            this.tsmShowBorderBoxes.Text = "Show Border Boxes";
+            this.tsmShowBorderBoxes.CheckedChanged += new System.EventHandler(this.tsmShowBorderBoxes_CheckedChanged);
+            //
+            // tsmShowNextPositions
+            //
+            this.tsmShowNextPositions.Checked = true;
+            this.tsmShowNextPositions.CheckOnClick = true;
+            this.tsmShowNextPositions.CheckState = System.Windows.Forms.CheckState.Checked;
+            this.tsmShowNextPositions.Name = "tsmShowNextPositions";
+            this.tsmShowNextPositions.Size = new System.Drawing.Size(180, 22);
+            this.tsmShowNextPositions.Text = "Show Next Positions";
+            this.tsmShowNextPositions.CheckedChanged += new System.EventHandler(this.tsmShowNextPositions_CheckedChanged);
             // 
             // ProjectEternityAnimationEditor
             // 
@@ -285,6 +329,7 @@
             this.MinimumSize = new System.Drawing.Size(990, 650);
             this.Name = "ProjectEternityAnimationEditor";
             this.Text = "Project Eternity Animation Editor";
+            this.Disposed += new System.EventHandler(this.ProjectEternityAnimationEditor_Disposed);
             this.Shown += new System.EventHandler(this.ProjectEternityAnimationEditor_Shown);
             this.Resize += new System.EventHandler(this.ProjectEternityAnimationEditor_Resize);
             this.splitContainer1.Panel1.ResumeLayout(false);
@@ -316,6 +361,10 @@
         internal System.Windows.Forms.Button btnStop;
         internal System.Windows.Forms.MenuStrip mnuToolBar;
         internal System.Windows.Forms.ToolStripMenuItem tsmSave;
+        internal System.Windows.Forms.ToolStripMenuItem tsmOrbitPreview;
+        private System.Windows.Forms.ToolStripMenuItem tsmView;
+        private System.Windows.Forms.ToolStripMenuItem tsmShowBorderBoxes;
+        private System.Windows.Forms.ToolStripMenuItem tsmShowNextPositions;
         internal System.Windows.Forms.ToolStripMenuItem tsmProperties;
         internal System.Windows.Forms.Button btnAddLayer;
         internal System.Windows.Forms.Button btnRemoveLayer;

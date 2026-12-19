@@ -2,7 +2,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    // Locks target player's die roll to 6–8 for 2 rounds.
+    // Locks target player's die roll to 6-8 for 2 rounds.
     public sealed class EnchantHasteEffect : DiceEnchantEffect
     {
         public static string Name = "Sorcerer Street Enchant Haste";

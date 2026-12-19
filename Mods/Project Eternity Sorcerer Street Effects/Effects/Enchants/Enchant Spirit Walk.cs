@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature can travel to any vacant land within the area when moving.
-    public sealed class EnchantSpiritWalkEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantSpiritWalkEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Spirit Walk";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             long BestVacantLandValueGain = 0;
             foreach (TerrainSorcererStreet ActiveDestination in Params.Map.GetTerritoriesWithinCreatureMovementRange(ExpectedCreatureState.Territory, 2, 4))
             {

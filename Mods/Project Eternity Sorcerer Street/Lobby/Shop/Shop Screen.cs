@@ -144,6 +144,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SoundSystem.ReleaseSound(sndButtonOver);
             SoundSystem.ReleaseSound(sndButtonClick);
+            CubeBackground.Unload();
         }
 
         public override void Update(GameTime gameTime)

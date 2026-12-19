@@ -5,43 +5,9 @@ using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal sealed class PreparedSpellCast
-    {
-        internal PlayerCharacter Caster;
-        internal PlayerCharacter Target;
-        internal StrikeRoll Roll;
-        internal Trait Spell;
-        internal string Name;
-        internal int Actions;
-        internal int Rank;
-        internal bool Cantrip;
-        internal bool Stationary;
-        internal float RangeFeet;
-
-        internal bool InRange(Vector3? Origin = null)
-        {
-            bool IsSpellTargetInRange = Target == null || RangeFeet <= 0f;
-
-            if (!IsSpellTargetInRange)
-            {
-                Vector3? Origin2 = Origin;
-                Vector3 OriginOrDefault;
-                if (Origin2 != null)
-                {
-                    OriginOrDefault = Origin2.Value;
-                }
-                else
-                {
-                    OriginOrDefault = Caster.Position;
-                }
-            
-                IsSpellTargetInRange = Vector3.Distance(OriginOrDefault, Target.Position) <= PracticeMath.ToUnits(RangeFeet);
-            }
-
-            return IsSpellTargetInRange;
-        }
-    }
-
+    /// <summary>
+    /// The spell rules of a fight. A capability effect decides what its spell does and calls the rule that applies it.
+    /// </summary>
     public class Spellcast
     {
         readonly Skirmish Field;
@@ -72,807 +38,581 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Strike.Name = "Strike";
             Strike.Damage = "1d6";
             Strike.ListTraits = new List<Trait>();
+            Strike.NearRange = 5f * PracticeMath.FeetToMeters;
             Strike.FarRange = 5f * PracticeMath.FeetToMeters;
             Who.Combat.Equip(Strike);
             return Who.Combat.PrepareForFight();
         }
 
-        public int Cast(PlayerCharacter Caster, SpellCard Card, PlayerCharacter Target, int Natural, int Rank, int DieFace)
+        /// <summary>
+        /// Casts a spell that one creature saves against. A spell that targets the creature needs the flat check against its concealment; a zone it stands in does not.
+        /// </summary>
+        public void CastSaveSpell(PlayerCharacter SpellUser, PlayerCharacter Target, CombatLogLine OpeningLine, IReadOnlyList<string> ListSpellTraitPath, string Save, int SaveDifficulty,
+            List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome, int Natural, bool TargetsCreature)
         {
-            return Cast(Caster, Card, Target, null, Natural, Rank, DieFace);
-        }
-
-        public int Cast(PlayerCharacter Caster, SpellCard Card, PlayerCharacter Target, PlayerCharacter Second, int Natural, int Rank, int DieFace)
-        {
-            if (!TryPrepare(Caster, Card, Target, Rank, true, out PreparedSpellCast Prepared))
-            {
-                return 0;
-            }
-
-            Commit(Prepared, true);
-            return Resolve(Prepared, Second, Natural, DieFace);
-        }
-
-        internal bool TryPrepare(PlayerCharacter Caster, SpellCard Card, PlayerCharacter Target, int Rank, bool SpendActions, out PreparedSpellCast Prepared, Vector3? Origin = null)
-        {
-            Prepared = null;
+            Field.LastDegree = null;
             Field.LastDamage = 0;
-            if (Caster == null || Caster.CurrentHP <= 0 || Card == null || Card.Spell == null || (Target != null && Target.Combat.Dead))
+            if (TargetsCreature && Target != SpellUser && FightRoll.FailsFlatCheck(Field, SpellUser, Target))
             {
-                Field.LastResult = "Cannot cast that spell now.";
-                return false;
+                Field.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(Target).AddText(": ").AddCondition("flat check failed").AddText("."));
+                return;
             }
 
-            if (Card.Actions < 1 || Card.Actions > 3 || Card.BaseRank < 1 || Card.BaseRank > 10 || !float.IsFinite(Card.RangeFeet) || Card.RangeFeet < 0f)
+            StrikeRoll Roll = CreateSaveRoll(SpellUser, ListSpellTraitPath, Save, SaveDifficulty, ListSaveDamage, ListSaveCondition);
+            Roll.TakeSpellOutcome(Outcome);
+            DefensiveSave SpellSave = RollSpellSave(SpellUser, Target, Roll, Natural);
+            Field.StartSequence(new EncounterSpellSave(Field, SpellUser, Target, OpeningLine, Roll, SpellSave), SpellUser);
+        }
+
+        /// <summary>
+        /// Casts a spell that affects every creature in its area.
+        /// The damage is rolled once and each creature rolls its own save against it.
+        /// </summary>
+        public void CastSaveArea(PlayerCharacter SpellUser, string SpellName, IReadOnlyList<string> ListSpellTraitPath, string Save, int SaveDifficulty, SpellDamageArea DamageArea,
+            List<PlayerCharacter> ListAreaTarget, List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome, int Natural)
+        {
+            Field.LastDegree = null;
+            Field.LastDamage = 0;
+            StrikeRoll Roll = CreateSaveRoll(SpellUser, ListSpellTraitPath, Save, SaveDifficulty, ListSaveDamage, ListSaveCondition);
+            Roll.TakeSpellOutcome(Outcome);
+            Roll.SpellOutcome.Area = DamageArea;
+            Field.StartSequence(new EncounterSpellAreaSaves(Field, SpellUser, SpellName, Roll, DamageArea, RollSpellSaveDamage(Roll), ListAreaTarget, Natural), SpellUser);
+        }
+
+        /// <summary>
+        /// Casts a spell at several creatures that each save against it. The damage is rolled once, and each target needs the flat check against its concealment.
+        /// </summary>
+        public void CastSaveTargets(PlayerCharacter SpellUser, string SpellName, IReadOnlyList<string> ListSpellTraitPath, string Save, int SaveDifficulty, List<PlayerCharacter> ListTarget,
+            List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome, int Natural)
+        {
+            Field.LastDegree = null;
+            Field.LastDamage = 0;
+            StrikeRoll Roll = CreateSaveRoll(SpellUser, ListSpellTraitPath, Save, SaveDifficulty, ListSaveDamage, ListSaveCondition);
+            Roll.TakeSpellOutcome(Outcome);
+            Field.StartSequence(new EncounterSpellAreaSaves(Field, SpellUser, SpellName, Roll, null, RollSpellSaveDamage(Roll), ListTarget, Natural), SpellUser);
+        }
+
+        /// <summary>
+        /// Casts a spell that rolls a spell attack against the Armor Class of one creature.
+        /// The damage and conditions say on which degree of the attack they apply. The multiple attack penalty counts the strikes already made, as the cast began.
+        /// </summary>
+        public void CastSpellAttack(PlayerCharacter SpellUser, PlayerCharacter Target, int SpellAttackBonus, float RangeFeet, List<DamagePacket> ListAttackDamage,
+            List<RollCondition> ListAttackCondition, SpellOutcomeRules Outcome, int Natural, int StrikesAlreadyMade)
+        {
+            Field.LastDegree = null;
+            Field.LastDamage = 0;
+            if (SpellUser.Combat.IsRestrained())
             {
-                throw new ArgumentException("Spell cards require one to three actions, rank one to ten, and a finite non-negative range.", nameof(Card));
+                Field.LastResult = "Cannot make a spell attack while restrained.";
+                return;
             }
 
-            int Use;
-            if (Rank < Card.BaseRank)
+            if (!OverworldEncounter.IsWithinRange(SpellUser, Target, RangeFeet))
             {
-                Use = Card.BaseRank;
-            }
-            else
-            {
-                Use = Rank;
-            }
-            if (Card.Cantrip)
-            {
-                Use = PracticeMath.CantripRank(Caster.Level);
+                Field.LastResult = "Out of reach.";
+                return;
             }
 
-            if (SpendActions && Caster.Combat.ActionsLeft < Card.Actions)
-            {
-                Field.LastResult = "No actions left.";
-                return false;
-            }
+            StrikeRoll Roll = new StrikeRoll();
+            Roll.Who = SpellUser;
+            Roll.IsMagical = true;
+            Roll.StrikesAlreadyMade = StrikesAlreadyMade;
+            Roll.Packets.AddRange(ListAttackDamage);
+            Roll.Conditions.AddRange(ListAttackCondition);
+            Roll.TakeSpellOutcome(Outcome);
+            Field.StartSequence(new EncounterSpellAttack(Field, SpellUser, Target, Roll, SpellAttackBonus, Natural), SpellUser);
+        }
 
-            if (!Card.Cantrip)
+        /// <summary>
+        /// Heals a creature. A creature brought above 0 Hit Points wakes up and stops dying.
+        /// </summary>
+        /// <summary>
+        /// Casts a spell that deals its damage without an attack roll or a save, such as Force Barrage. Each damage type is rolled and resisted once.
+        /// </summary>
+        public void CastAutomaticDamage(PlayerCharacter Target, CombatLogLine OpeningLine, List<DamagePacket> ListDamage)
+        {
+            Field.LastDegree = null;
+            Field.LastDamage = 0;
+            Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
+            bool Nonlethal = false;
+            foreach (DamagePacket ActivePacket in ListDamage)
             {
-                if (Use < 0 || Use >= Caster.Combat.Slots.Length || Caster.Combat.Slots[Use] <= 0)
+                Nonlethal |= ActivePacket.Nonlethal;
+                int PacketDamage = FightRoll.PacketAmount(ActivePacket, 0, false);
+                if (DicDamageByType.ContainsKey(ActivePacket.Type))
                 {
-                    Field.LastResult = "No slot.";
+                    DicDamageByType[ActivePacket.Type] += PacketDamage;
+                }
+                else
+                {
+                    DicDamageByType.Add(ActivePacket.Type, PacketDamage);
+                }
+            }
+
+            int TotalDamage = 0;
+            foreach (KeyValuePair<string, int> TypedDamage in DicDamageByType)
+            {
+                int ResistedDamage = FightRoll.ApplyResistance(Target, TypedDamage.Key, TypedDamage.Value, true);
+                FightRoll.ApplyHurt(Target, ResistedDamage, Nonlethal);
+                TotalDamage += ResistedDamage;
+            }
+
+            Field.LastDamage = TotalDamage;
+            Field.Report(OpeningLine);
+            Field.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" was hit for ").AddNumber(TotalDamage).AddText(" damage, ").AddNumber(Target.CurrentHP).AddText(" HP left."));
+        }
+
+        /// <summary>
+        /// Casts a spell that restores Hit Points to a creature, such as Heal.
+        /// </summary>
+        /// <summary>
+        /// Attempts to counteract one effect on the target: one check against the DC of each effect it can end, and the strongest effect the check counteracts ends.
+        /// A spell ends for the target, and the conditions the effect imposed on it go away.
+        /// </summary>
+        public void CastCounteract(PlayerCharacter SpellUser, PlayerCharacter Target, CombatLogLine OpeningLine, int CounteractRank, int CheckModifier, SpellCounteract Counteract, int Natural)
+        {
+            Field.LastDamage = 0;
+            Field.LastDegree = null;
+            Field.Report(OpeningLine);
+            List<CounteractTarget> ListTarget = GetCounteractTargets(SpellUser, Target, Counteract);
+            if (ListTarget.Count == 0)
+            {
+                Field.ReportOutcome(new CombatLogLine().AddText("There is nothing to counteract on ").AddCombatant(Target).AddText("."));
+                return;
+            }
+
+            CounteractTarget CounteractedTarget = null;
+            StrikeDegree CounteractedDegree = StrikeDegree.CriticalFailure;
+            StrikeDegree StrongestDegree = StrikeDegree.CriticalFailure;
+            CounteractTarget StrongestTarget = ListTarget[0];
+            foreach (CounteractTarget ActiveTarget in ListTarget)
+            {
+                StrikeDegree Degree = PracticeMath.Degree(Natural, CheckModifier, 0, ActiveTarget.Difficulty);
+                if (ActiveTarget.Rank >= StrongestTarget.Rank)
+                {
+                    StrongestTarget = ActiveTarget;
+                    StrongestDegree = Degree;
+                }
+
+                if (CounteractRules.Counteracts(Degree, CounteractRank, ActiveTarget.Rank) && (CounteractedTarget == null || ActiveTarget.Rank > CounteractedTarget.Rank))
+                {
+                    CounteractedTarget = ActiveTarget;
+                    CounteractedDegree = Degree;
+                }
+            }
+
+            if (CounteractedTarget == null)
+            {
+                Field.LastDegree = StrongestDegree;
+                Field.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" fails to counteract ").AddAction(StrongestTarget.Name).AddText(" on ").AddCombatant(Target).AddText(": ")
+                    .AddDegree(StrongestDegree).AddText("."));
+                return;
+            }
+
+            Field.LastDegree = CounteractedDegree;
+            foreach (CounteractTarget ActiveTarget in ListTarget)
+            {
+                StrikeDegree Degree = PracticeMath.Degree(Natural, CheckModifier, 0, ActiveTarget.Difficulty);
+                if (ActiveTarget == CounteractedTarget || (Counteract.CounteractsEveryEffect && CounteractRules.Counteracts(Degree, CounteractRank, ActiveTarget.Rank)))
+                {
+                    EndCounteractedEffect(Target, ActiveTarget, Counteract);
+                    Field.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" counteracts ").AddAction(ActiveTarget.Name).AddText(" on ").AddCombatant(Target).AddText(": ")
+                        .AddDegree(Degree).AddText("."));
+                }
+            }
+        }
+
+        // The effects on the target the counteract can end. Spell effects: on a foe, the ones cast by its side; on an ally, the ones cast by its foes, including the spells
+        // whose conditions remain after they ended. Conditions: the effect behind each condition of the list, except a natural state. Both only with the traits, when given.
+        private List<CounteractTarget> GetCounteractTargets(PlayerCharacter SpellUser, PlayerCharacter Target, SpellCounteract Counteract)
+        {
+            List<CounteractTarget> ListTarget = new List<CounteractTarget>();
+            List<ActiveSpell> ListTargetSpell = new List<ActiveSpell>();
+            bool TargetsFoe = Field.Relations.IsHostile(SpellUser, Target);
+            if (Counteract.CounteractsSpells)
+            {
+                foreach (ActiveSpell AffectingSpell in Target.ActiveSpells.GetAffectingSpells())
+                {
+                    if (TargetsFoe != Field.Relations.IsHostile(AffectingSpell.SpellUser, Target) && HasCounteractTrait(AffectingSpell, Counteract) && !ListTargetSpell.Contains(AffectingSpell))
+                    {
+                        ListTargetSpell.Add(AffectingSpell);
+                    }
+                }
+            }
+
+            List<PlayerCharacter> ListOriginCreature = new List<PlayerCharacter>();
+            foreach (ActiveCondition HeldCondition in Target.Combat.Conditions)
+            {
+                bool IsListed = Counteract.ListConditionName.Contains(HeldCondition.Name);
+                if (HeldCondition.OriginSpell != null)
+                {
+                    bool IsSpellCounteracted = Counteract.CounteractsSpells && TargetsFoe != Field.Relations.IsHostile(HeldCondition.OriginSpell.SpellUser, Target);
+                    if ((IsListed || IsSpellCounteracted) && HasCounteractTrait(HeldCondition.OriginSpell, Counteract) && !ListTargetSpell.Contains(HeldCondition.OriginSpell))
+                    {
+                        ListTargetSpell.Add(HeldCondition.OriginSpell);
+                    }
+                }
+                else if (IsListed && HeldCondition.OriginCreature != null && Counteract.ListTraitPath.Count == 0 && !ListOriginCreature.Contains(HeldCondition.OriginCreature))
+                {
+                    ListOriginCreature.Add(HeldCondition.OriginCreature);
+                    ListTarget.Add(new CounteractTarget(HeldCondition.OriginCreature, HeldCondition.Name));
+                }
+            }
+
+            foreach (ActiveSpell TargetSpell in ListTargetSpell)
+            {
+                ListTarget.Add(new CounteractTarget(TargetSpell));
+            }
+
+            return ListTarget;
+        }
+
+        private static bool HasCounteractTrait(ActiveSpell TargetSpell, SpellCounteract Counteract)
+        {
+            if (Counteract.ListTraitPath.Count == 0)
+            {
+                return true;
+            }
+
+            foreach (string TraitPath in Counteract.ListTraitPath)
+            {
+                if (TargetSpell.CastSpell.HasTrait(TraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A spell stops affecting the target and the conditions it imposed on it go away. An effect without a spell takes away the conditions of the list its creature imposed.
+        private static void EndCounteractedEffect(PlayerCharacter Target, CounteractTarget CounteractedTarget, SpellCounteract Counteract)
+        {
+            if (CounteractedTarget.TargetSpell != null && CounteractedTarget.TargetSpell.ListAffected.Contains(Target))
+            {
+                CounteractedTarget.TargetSpell.SpellUser.ActiveSpells.EndForCreature(CounteractedTarget.TargetSpell, Target);
+            }
+
+            bool SpeedChanged = false;
+            for (int C = Target.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition HeldCondition = Target.Combat.Conditions[C];
+                bool IsFromSpell = CounteractedTarget.TargetSpell != null && HeldCondition.OriginSpell == CounteractedTarget.TargetSpell;
+                bool IsFromCreature = CounteractedTarget.TargetSpell == null && HeldCondition.OriginSpell == null && HeldCondition.OriginCreature == CounteractedTarget.OriginCreature
+                    && Counteract.ListConditionName.Contains(HeldCondition.Name);
+                if (IsFromSpell || IsFromCreature)
+                {
+                    if (HeldCondition.Speed > 0)
+                    {
+                        SpeedChanged = true;
+                    }
+
+                    Target.Combat.Conditions.RemoveAt(C);
+                }
+            }
+
+            if (SpeedChanged)
+            {
+                Target.Combat.RefreshSpeed();
+            }
+        }
+
+        // True when the creature can teleport to the point, in the frame of the spell user's chunk: a space within range of the spell user, that it sees,
+        // on the field, not inside a solid, and that no other creature occupies.
+        public bool CanTeleportTo(PlayerCharacter SpellUser, PlayerCharacter Mover, Vector3 Destination, int RangeFeet)
+        {
+            if (Mover == null)
+            {
+                return false;
+            }
+
+            if (Vector3.Distance(SpellUser.Position, Destination) > PracticeMath.ToUnits(RangeFeet) + .01f || !RangedCover.HasClearSight(SpellUser, Destination))
+            {
+                return false;
+            }
+
+            return IsSpaceFree(Destination, CombatFrame.FrameOf(SpellUser), Mover);
+        }
+
+        // No living creature but the one given takes the space a creature arriving at the point, in the frame of the chunk given, would take:
+        // the given one's, or a Medium creature's for one summoned.
+        private bool IsSpaceFree(Vector3 Point, MapInfo Frame, PlayerCharacter IgnoredCreature)
+        {
+            float ArrivingRadius = PracticeMath.ToUnits(2.5f);
+            if (IgnoredCreature != null)
+            {
+                ArrivingRadius = IgnoredCreature.CreatureSize.GetSpaceRadiusUnits();
+            }
+
+            foreach (PlayerCharacter Body in Field.Bodies)
+            {
+                Vector3 BodyPosition = CombatFrame.PositionIn(Body, Frame);
+                float HorizontalDistance = Vector2.Distance(new Vector2(BodyPosition.X, BodyPosition.Y), new Vector2(Point.X, Point.Y));
+                float Adjacent = Body.CreatureSize.GetSpaceRadiusUnits() + ArrivingRadius - 1f;
+                if (Body != IgnoredCreature && Body.CurrentHP > 0 && HorizontalDistance < Adjacent && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength)
+                {
                     return false;
                 }
             }
 
-            StrikeRoll Roll = new StrikeRoll();
-            Roll.Who = Caster;
-            Roll.SpellRank = Use;
-            Roll.Trigger = "Cast";
-            if (Target == null)
-            {
-                Roll.TargetTrait = "";
-            }
-            else
-            {
-                Roll.TargetTrait = Target.Combat.CreatureTrait;
-            }
-            FightRoll.RunTraits(new List<Trait> { Card.Spell }, Roll);
-            if (Roll.PerAction > 0)
-            {
-                Roll.AutomaticCount *= Card.Actions;
-            }
-
-            float RangeFeet = Card.RangeFeet;
-            if (Roll.IsSpellAttack)
-            {
-                float SpellAttackRange;
-                if (Roll.RangeFeet <= 0f)
-                {
-                    SpellAttackRange = 30f;
-                }
-                else
-                {
-                    SpellAttackRange = Roll.RangeFeet;
-                }
-                if (RangeFeet <= 0f || SpellAttackRange < RangeFeet)
-                {
-                    RangeFeet = SpellAttackRange;
-                }
-            }
-
-            bool NeedsRangeCheck = Target != null && RangeFeet > 0f;
-
-            if (NeedsRangeCheck)
-            {
-                Vector3? Origin3 = Origin;
-                Vector3 OriginOrDefault2;
-                if (Origin3 != null)
-                {
-                    OriginOrDefault2 = Origin3.Value;
-                }
-                else
-                {
-                    OriginOrDefault2 = Caster.Position;
-                }
-            
-                NeedsRangeCheck = Vector3.Distance(OriginOrDefault2, Target.Position) > PracticeMath.ToUnits(RangeFeet);
-            }
-
-            if (NeedsRangeCheck)
-            {
-                Field.LastResult = "Out of reach.";
-                return false;
-            }
-
-            Prepared = new PreparedSpellCast
-            {
-                Caster = Caster, Target = Target, Roll = Roll, Spell = Card.Spell, Name = Card.Name,
-                Actions = Card.Actions, Rank = Use, Cantrip = Card.Cantrip,
-                Stationary = Card.StationaryCasting, RangeFeet = RangeFeet,
-            };
             return true;
         }
 
-        internal void Commit(PreparedSpellCast Prepared, bool SpendActions)
+        // A free space beside the spell user, 5 feet away then farther up to the range, that it sees, on the ground of its area.
+        public bool GetSummonPosition(PlayerCharacter SpellUser, int RangeFeet, out Vector3 SummonPosition)
         {
-            if (SpendActions)
+            MapInfo Area = SpellUser.SharedMapContex.CurrentMapInfo;
+            for (int F = 5; F <= Math.Max(5, RangeFeet); F += 5)
             {
-                Prepared.Caster.Combat.ActionsLeft -= Prepared.Actions;
-            }
-
-            if (!Prepared.Cantrip)
-            {
-                Prepared.Caster.Combat.Slots[Prepared.Rank]--;
-            }
-        }
-
-        internal int Resolve(PreparedSpellCast Prepared, PlayerCharacter Second, int Natural, int DieFace)
-        {
-            PlayerCharacter Caster = Prepared.Caster;
-            PlayerCharacter Target = Prepared.Target;
-            StrikeRoll Roll = Prepared.Roll;
-            Field.LastDegree = null;
-            Field.LastDamage = 0;
-            if (FightRoll.FailsCastCheck(Field, Caster))
-            {
-                Field.LastResult = "The spell is disrupted.";
-                return 0;
-            }
-
-            if (Roll.ClearDying && Target != null && !Roll.IsZone && !Target.Combat.Dead)
-            {
-                FightRoll.RecoverFromDying(Target);
-                if (Target.CurrentHP <= 0)
+                for (int A = 0; A < 8; A++)
                 {
-                    Target.Combat.KnockedOut = true;
-                    Target.Orders.EnterIncapacitated();
-                }
-            }
-
-            if (Roll.LeapFeet > 0)
-            {
-                Caster.Combat.LeapFeet += Roll.LeapFeet;
-            }
-
-            if (!string.IsNullOrEmpty(Roll.SummonEntry))
-            {
-                Summon(Caster, Roll.SummonEntry, Target);
-            }
-
-            if (Roll.Sacrifice)
-            {
-                Sacrifice(Caster, Target, Roll, DieFace);
-            }
-
-            if (!string.IsNullOrEmpty(Roll.FormName))
-            {
-                for (int F = 0; F < Field.Forms.Count; F++)
-                {
-                    if (Field.Forms[F].Name == Roll.FormName)
+                    float Angle = A * MathHelper.PiOver4;
+                    Vector3 Point = SpellUser.Position + new Vector3(MathF.Cos(Angle), MathF.Sin(Angle), 0f) * PracticeMath.ToUnits(F);
+                    if (Area != null && Area.Heights != null)
                     {
-                        Caster.Combat.Form = Field.Forms[F];
+                        Point.Z = HeightField.Stand(Area, Point.X, Point.Y);
+                    }
+
+                    if (IsSpaceFree(Point, Area, null) && RangedCover.HasClearSight(SpellUser, Point))
+                    {
+                        SummonPosition = Point;
+                        return true;
                     }
                 }
             }
 
-            if (!Roll.IsZone)
-            {
-                ApplyGrants(Caster, Target, Roll);
-            }
-
-            if (Roll.IsZone)
-            {
-                SkirmishZone Zone = new SkirmishZone();
-                Zone.Owner = Caster;
-                if (Target == null)
-                {
-                    Zone.Position = Caster.Position;
-                }
-                else
-                {
-                    Zone.Position = Target.Position;
-                }
-                Zone.Feet = Roll.ZoneFeet;
-                Zone.Effect = Prepared.Spell;
-                Zone.Rank = Prepared.Rank;
-                Zone.AutomaticCount = Math.Max(1, Roll.AutomaticCount);
-                Zone.HalveHeal = Roll.HalveHeal;
-                Zone.Renewed = true;
-                Field.Zones.Add(Zone);
-                AffectZone(Zone, DieFace, Natural, false, Target);
-            }
-
-            int Damage = 0;
-            if (!string.IsNullOrEmpty(Roll.Save) && Target != null && !Roll.IsZone)
-            {
-                if (Roll.AreaFeet > 0f)
-                {
-                    Damage += ResolveAreaSave(Caster, Target, Roll, Natural, DieFace);
-                }
-                else
-                {
-                    Damage += ResolveSave(Caster, Target, Roll, Natural, DieFace);
-                }
-            }
-
-            if (Roll.Automatic && Target != null && !Roll.IsZone)
-            {
-                int AutomaticDamage = FightRoll.SumWhenWithResistance(Target, Roll, "Hit", DieFace, 2, Math.Max(1, Roll.AutomaticCount));
-                Damage += AutomaticDamage;
-                FightRoll.ApplyHurt(Target, AutomaticDamage, FightRoll.IsNonlethal(Roll, "Hit", null, 2));
-            }
-
-            if (Roll.IsSpellAttack && Target != null)
-            {
-                float Range;
-                if (Roll.RangeFeet <= 0f)
-                {
-                    Range = 30f;
-                }
-                else
-                {
-                    Range = Roll.RangeFeet;
-                }
-                int First = SpellStrike(Caster, Target, Range, Roll, Natural, DieFace, Second == null);
-                Damage += First;
-                if (Second != null && Roll.HoldPenalty && Caster.Combat.HandsFree >= 2)
-                {
-                    Damage += SpellStrike(Caster, Second, Range, Roll, Natural, DieFace, true);
-                    Caster.Combat.StrikesThisTurn++;
-                }
-            }
-
-            if (Damage > 0)
-            {
-                Field.LastDamage = Damage;
-            }
-
-            if (Target != null && !Roll.IsZone)
-            {
-                ApplyHealing(Target, Roll, Natural);
-            }
-
-            if (Target != null && !Roll.IsZone && string.IsNullOrEmpty(Roll.Save) && !Roll.IsSpellAttack)
-            {
-                FightRoll.ApplyConditions(Target, Roll, StrikeDegree.Success, Caster);
-            }
-
-            Field.LastResult = Caster.Name + " casts " + Prepared.Name + ".";
-            return Damage;
+            SummonPosition = SpellUser.Position;
+            return false;
         }
 
-        public void Sustain(PlayerCharacter Caster, int Natural, int DieFace)
+        /// <summary>
+        /// Teleports the spell user or its target to the destination the spell user chose, or swaps their places. A destination it cannot reach loses the spell.
+        /// </summary>
+        public void CastTeleport(PlayerCharacter SpellUser, PlayerCharacter Target, SpellTeleport Teleport, bool HasDestination, Vector3 Destination, int RangeFeet)
         {
-            if (Caster == null || Caster.Combat.ActionsLeft < 1)
+            if (Teleport.Mover == SpellTeleport.Movers.Swap)
+            {
+                if (Target == null || !OverworldEncounter.IsWithinRange(SpellUser, Target, RangeFeet))
+                {
+                    Field.ReportOutcome(new CombatLogLine().AddText("The swap fails: the target is out of range."));
+                    return;
+                }
+
+                Vector3 TargetPlace = CombatFrame.PositionSeenBy(SpellUser, Target);
+                Vector3 SpellUserPlace = CombatFrame.PositionSeenBy(Target, SpellUser);
+                SpellUser.Movement.SetPosition(TargetPlace);
+                Target.Movement.SetPosition(SpellUserPlace);
+                Field.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" and ").AddCombatant(Target).AddText(" swap places."));
+                return;
+            }
+
+            PlayerCharacter Mover = SpellUser;
+            if (Teleport.Mover == SpellTeleport.Movers.Target)
+            {
+                Mover = Target;
+            }
+
+            if (!HasDestination || !CanTeleportTo(SpellUser, Mover, Destination, RangeFeet)
+                || !Mover.Movement.TeleportThroughSolids(CombatFrame.PointForCreature(Mover, Destination, CombatFrame.FrameOf(SpellUser)), RangeFeet))
+            {
+                Field.ReportOutcome(new CombatLogLine().AddText("The teleportation fails: the destination cannot be reached."));
+                return;
+            }
+
+            Field.ReportOutcome(new CombatLogLine().AddCombatant(Mover).AddText(" teleports."));
+        }
+
+        // The counteract modifier of a spell: the spell attack modifier of its source, or the level DC minus 10 for a creature without a source.
+        public int GetCounteractModifier(PlayerCharacter SpellUser, string SourceName)
+        {
+            if (SpellUser.Combat.HasSpellcastingSource(SourceName))
+            {
+                return SpellUser.Combat.SpellAttackModifier(SourceName);
+            }
+
+            return CounteractRules.GetLevelDifficulty(SpellUser.Level) - 10;
+        }
+
+        public void CastHeal(PlayerCharacter Target, CombatLogLine OpeningLine, int HealAmount)
+        {
+            Field.LastDegree = null;
+            Field.LastDamage = 0;
+            int HitPointsBefore = Target.CurrentHP;
+            HealCreature(Target, HealAmount, false);
+            Field.Report(OpeningLine);
+            Field.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" regained ").AddNumber(Target.CurrentHP - HitPointsBefore).AddText(" HP."));
+        }
+
+        public void HealCreature(PlayerCharacter Target, int HealAmount, bool IsTemporary)
+        {
+            if (Target.Combat.Dead || HealAmount <= 0)
             {
                 return;
             }
 
-            Caster.Combat.ActionsLeft--;
-            for (int Z = 0; Z < Field.Zones.Count; Z++)
+            if (IsTemporary)
             {
-                if (Field.Zones[Z].Owner == Caster)
-                {
-                    Field.Zones[Z].Renewed = true;
-                    AffectZone(Field.Zones[Z], DieFace, Natural, true);
-                }
+                Field.OfferTemporaryHitPoints(Target, HealAmount, "Spell", false);
             }
+            else
+            {
+                Target.CurrentHP = Math.Min(Target.MaxHP, Target.CurrentHP + HealAmount);
+            }
+
+            if (Target.CurrentHP > 0)
+            {
+                Target.Combat.KnockedOut = false;
+                FightRoll.RecoverFromDying(Target);
+                Target.Orders.RecoverFromIncapacitation();
+            }
+
+            Field.LastDamage = HealAmount;
         }
 
-        public void DismissGlee(PlayerCharacter Caster, PlayerCharacter Ally, PlayerCharacter Target, int DieFace)
+        /// <summary>
+        /// Adds a summoned creature to the fight on the side of the spell user. The creature does not act on the turn it arrives.
+        /// </summary>
+        public void SummonCreature(PlayerCharacter SpellUser, PlayerCharacter SummonedCreature, Vector3 SummonPosition)
         {
-            if (Caster == null || Caster.CurrentHP <= 0 || Ally == null || Ally.Combat.Dead || !Field.SpendReaction(Caster, "Dismiss"))
-            {
-                return;
-            }
-
-            int Heal = 4;
-            if (DieFace > 0)
-            {
-                Heal = DieFace;
-            }
-
-            Ally.CurrentHP = Math.Min(Ally.MaxHP, Ally.CurrentHP + Heal);
-            if (Ally.CurrentHP > 0)
-            {
-                Ally.Combat.KnockedOut = false;
-                FightRoll.RecoverFromDying(Ally);
-                Ally.Orders.RecoverFromIncapacitation();
-            }
-
-            if (Target != null)
-            {
-                Target.Combat.FrightenedFloor = 0;
-                Target.Combat.Frightened = 0;
-            }
-
-            Field.LastResult = "Dismiss. " + Heal + " healed.";
+            SummonedCreature.Combat.Side = SpellUser.Combat.Side;
+            SummonedCreature.Combat.Owner = SpellUser;
+            SummonedCreature.Combat.SkipTurn = true;
+            SummonedCreature.Position = SummonPosition;
+            Field.Add(SummonedCreature);
+            Field.Report(new CombatLogLine().AddCombatant(SummonedCreature).AddText(" was summoned."));
         }
 
-        int SpellStrike(PlayerCharacter Caster, PlayerCharacter Target, float RangeFeet, StrikeRoll Roll, int Natural, int DieFace, bool Count)
+        public static StrikeRoll CreateSaveRoll(PlayerCharacter SpellUser, IReadOnlyList<string> ListSpellTraitPath, string Save, int SaveDifficulty,
+            List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition)
         {
-            float Distance = Vector3.Distance(Caster.Position, Target.Position);
-            if (RangeFeet > 0f && Distance > PracticeMath.ToUnits(RangeFeet))
-            {
-                Field.LastResult = "Out of reach.";
-                return 0;
-            }
+            StrikeRoll Roll = new StrikeRoll();
+            Roll.Who = SpellUser;
+            Roll.IsMagical = true;
+            Roll.Save = Save;
+            Roll.SaveDifficulty = SaveDifficulty;
+            Roll.ListSpellTraitPath.AddRange(ListSpellTraitPath);
+            Roll.Packets.AddRange(ListSaveDamage);
+            Roll.Conditions.AddRange(ListSaveCondition);
 
-            if (FightRoll.FailsFlatCheck(Field, Caster, Target))
-            {
-                Field.LastResult = Caster.Name + " spell vs " + Target.Name + ". Flat check failed.";
-                if (Count)
-                {
-                    Caster.Combat.StrikesThisTurn++;
-                }
-
-                return 0;
-            }
-
-            int Defense = Field.OfferDefense(Target, "Ranged");
-            int Armor = Field.ArmorOf(Target, Roll.IgnoreCircumstance, Defense);
-            int AttackPenalty = Caster.Combat.StatusPenalty("Attack");
-            int SpellPenalty = Caster.Combat.StatusPenalty("Spell");
-            int BonusAdjustment;
-
-            if (SpellPenalty > AttackPenalty)
-            {
-                BonusAdjustment = SpellPenalty;
-            }
-            else
-            {
-                BonusAdjustment = AttackPenalty;
-            }
-
-            int Bonus = SpellBonus(Caster) - (BonusAdjustment);
-            int BonusBeforeSelection = Bonus + Roll.CircumstanceBonus;
-
-            int SelectedPenalty;
-
-            if (Caster.Combat.StrikesThisTurn == 0)
-            {
-                SelectedPenalty = 0;
-            }
-            else
-            {
-                SelectedPenalty = PracticeMath.MapPenalty(Caster.Combat.StrikesThisTurn);
-            }
-
-            StrikeDegree Degree = PracticeMath.Degree(Natural, BonusBeforeSelection, SelectedPenalty, Armor);
-            Field.LastDegree = Degree;
-            Roll.Critical = Degree == StrikeDegree.CriticalSuccess;
-            Roll.Hit = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
-            int Damage = FightRoll.SumSpellAttackWithResistance(Target, Roll, Degree, DieFace);
-            string DamageWhen;
-            if (Degree == StrikeDegree.Failure)
-            {
-                DamageWhen = "Failure";
-            }
-            else
- if (Roll.Hit)
-                {
-                    DamageWhen = "Hit";
-                }
-                else
-                {
-                    DamageWhen = null;
-                }
-            string AdditionalDamageWhen;
-            if (Degree == StrikeDegree.CriticalSuccess)
-            {
-                AdditionalDamageWhen = "Critical";
-            }
-            else
-            {
-                AdditionalDamageWhen = null;
-            }
-            bool Nonlethal = Damage > 0 && FightRoll.IsNonlethal(Roll, DamageWhen, AdditionalDamageWhen, 2);
-            int SelectedDyingIncrease;
-
-            if (Degree == StrikeDegree.CriticalSuccess)
-            {
-                SelectedDyingIncrease = 2;
-            }
-            else
-            {
-                SelectedDyingIncrease = 1;
-            }
-
-            FightRoll.ApplyHurt(Target, Damage, Nonlethal, SelectedDyingIncrease);
-            FightRoll.RememberPersistent(Target, Roll, Degree == StrikeDegree.CriticalSuccess);
-            FightRoll.ApplyConditions(Target, Roll, Degree, Caster);
-            if (Count)
-            {
-                Caster.Combat.StrikesThisTurn++;
-            }
-
-            Field.LastDamage = Damage;
-            Field.LastResult = Caster.Name + " spell vs " + Target.Name + ". " + FightRoll.DegreeName(Degree) + ". " + Damage + ".";
-            return Damage;
+            return Roll;
         }
 
-        int ResolveSave(PlayerCharacter Caster, PlayerCharacter Target, StrikeRoll Roll, int Natural, int DieFace)
+        /// <summary>
+        /// Rolls the save of one creature against a spell. The creature may have a reroll to choose: the save says when it has its result.
+        /// </summary>
+        public DefensiveSave RollSpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, int Natural)
         {
-            int Bonus = SaveBonus(Target, Roll.Save);
-            int DC = 10 + SpellBonus(Caster);
-            StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, 0, DC);
-            Field.LastDegree = Degree;
-            string PacketWhen = "Hit";
-            if (Roll.UseSustain && FightRoll.HasWhen(Roll, "Sustain"))
+            int StatusModifier = Target.ActiveSpells.GetSaveStatusModifier(Roll.ListSpellTraitPath);
+            int EffectStatusPenalty = Math.Max(Math.Max(0, -StatusModifier), ConditionRules.GetSaveStatusPenaltyAgainst(Target, SpellUser, Roll.Save, Roll.ListSpellTraitPath));
+
+            int Bonus = Target.Combat.GetSaveModifier(Roll.Save, EffectStatusPenalty);
+            return Field.RollDefensiveSave(SpellUser, Target, Roll.Save, Natural, Bonus, Roll.SpellOutcome.GetSavePenalty(Target), Roll.SaveDifficulty, Math.Max(0, StatusModifier));
+        }
+
+        /// <summary>
+        /// Rolls the damage of a spell with a save, by damage type. A sustained spell rolls its sustain damage when it has some.
+        /// </summary>
+        public Dictionary<string, int> RollSpellSaveDamage(StrikeRoll Roll)
+        {
+            return FightRoll.RollSaveDamage(Roll, "Hit", 0);
+        }
+
+        /// <summary>
+        /// Applies the damage and conditions the degree of its save gives a creature. Returns the damage dealt.
+        /// </summary>
+        public int ApplySpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicDamageByType)
+        {
+            SavingThrowResult SaveResult = Roll.SpellOutcome.GetSaveResult(Target, RolledResult);
+            int Damage = FightRoll.SumSavedDamage(Target, Roll, DicDamageByType, SaveResult, 0) + FightRoll.SumDegreeDamage(Target, Roll, SaveResult.Degree);
+            return ApplySave(SpellUser, Target, Roll, SaveResult.Degree, Damage, IsSaveDamageNonlethal(Roll));
+        }
+
+        /// <summary>
+        /// Applies the damage and conditions the degree of its save gives a creature in the area of a spell. Returns the damage dealt.
+        /// A creature that can step out of the area as a reaction chooses first: its damage waits for that choice and 0 is returned.
+        /// </summary>
+        public int ApplyAreaSpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicDamageByType,
+            SpellDamageArea DamageArea)
+        {
+            SavingThrowResult SaveResult = Roll.SpellOutcome.GetSaveResult(Target, RolledResult);
+            int Damage = FightRoll.SumSavedDamage(Target, Roll, DicDamageByType, SaveResult, 0) + FightRoll.SumDegreeDamage(Target, Roll, SaveResult.Degree);
+            bool Nonlethal = IsSaveDamageNonlethal(Roll);
+            OverworldEncounter Encounter = Target.Combat.CombatEncounter;
+            if (Damage > 0 && DamageArea != null && Encounter != null && Encounter.Fight == Field)
             {
-                PacketWhen = "Sustain";
+                AreaSaveImpact Impact = new AreaSaveImpact(SpellUser, Target, Roll, SaveResult, DicDamageByType, Damage, Nonlethal);
+                if (Encounter.OfferAreaDamageStep(Impact, DamageArea))
+                {
+                    return 0;
+                }
             }
 
-            int Damage = FightRoll.SumSaveWithResistance(Target, Roll, PacketWhen, DieFace, Degree);
-            int BasicMode;
-            if (Roll.Basic || FightRoll.HasBasic(Roll))
+            return ApplySave(SpellUser, Target, Roll, SaveResult.Degree, Damage, Nonlethal);
+        }
+
+
+        private static bool IsSaveDamageNonlethal(StrikeRoll Roll)
+        {
+            int BasicMode = 0;
+            if (FightRoll.HasBasic(Roll))
             {
                 BasicMode = 1;
             }
-            else
+
+            return FightRoll.IsNonlethal(Roll, "Hit", null, BasicMode);
+        }
+
+        private int ApplySave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, int Damage, bool Nonlethal)
+        {
+            if (Target != SpellUser)
             {
-                BasicMode = 0;
+                ConditionRules.EndOnHostileAction(Target);
             }
-            FightRoll.ApplyHurt(Target, Damage, FightRoll.IsNonlethal(Roll, PacketWhen, null, BasicMode));
-            FightRoll.RememberPersistent(Target, Roll, Degree == StrikeDegree.CriticalFailure);
-            FightRoll.ApplyConditions(Target, Roll, Degree, Caster);
+
+            Field.LastDegree = Degree;
+            int HitPointsBefore = Target.CurrentHP;
+            Damage = FightRoll.ApplyHurt(Target, Damage, Nonlethal);
+            FightRoll.RememberSpellPersistent(Target, Roll, Degree, "CriticalFailure");
+            FightRoll.ApplyConditions(Target, Roll, Degree, SpellUser);
+            Roll.SpellOutcome.GrantImmunity(Target, Degree);
             Field.LastDamage = Damage;
-            Field.LastResult = Target.Name + " " + Roll.Save + " " + FightRoll.DegreeName(Degree) + ". " + Damage + ".";
+            CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Target).AddText(" rolled ").AddAction(Roll.Save).AddText(": ").AddDegree(Degree);
+            if (Damage > 0)
+            {
+                SaveLine.AddText(", took ").AddNumber(Damage).AddText(" damage");
+            }
+            Field.ReportOutcome(SaveLine.AddText("."));
+            if (Damage > 0)
+            {
+                ConditionRules.SickenOnDamagingSource(SpellUser, Target);
+            }
+
+            Roll.SpellOutcome.KillIfDropped(Target, Field);
+            Roll.SpellOutcome.Nourish(Target);
+            Roll.SpellOutcome.GiveSpellUserTemporaryHitPoints(SpellUser, Target, Degree, HitPointsBefore - Target.CurrentHP, Field);
+            Roll.SpellOutcome.AfflictCreature(SpellUser, Target, Degree, Field);
+            Roll.SpellOutcome.MoveCreature(SpellUser, Target, Roll, Degree);
+            Roll.SpellOutcome.MakeCreatureFall(Target, Degree);
+            Roll.SpellOutcome.GroundCreature(Target, Degree);
+            Roll.SpellOutcome.PlaceZones(Degree, Field);
+            Roll.SpellOutcome.StrikeItself(Target, Degree, Field);
             return Damage;
         }
 
-        int ResolveAreaSave(PlayerCharacter Caster, PlayerCharacter Center, StrikeRoll Roll, int Natural, int DieFace)
+        /// <summary>
+        /// Applies the area damage that waited for the step reaction of its target.
+        /// </summary>
+        internal void CompleteAreaSave(AreaSaveImpact Impact, int ReactionResistance)
         {
-            int Damage = ResolveSave(Caster, Center, Roll, Natural, DieFace);
-            float AreaReach = PracticeMath.ToUnits(Roll.AreaFeet);
-            for (int B = 0; B < Field.Bodies.Count; B++)
+            int Damage = Impact.Damage;
+            if (ReactionResistance > 0)
             {
-                PlayerCharacter Body = Field.Bodies[B];
-                if (Body == null || Body == Center || Body.CurrentHP <= 0 || Vector3.Distance(Body.Position, Center.Position) > AreaReach)
-                {
-                    continue;
-                }
-
-                Damage += ResolveSave(Caster, Body, Roll, RandomHelper.Next(20) + 1, DieFace);
+                Damage = FightRoll.SumSavedDamage(Impact.Target, Impact.Roll, Impact.DicDamageByType, Impact.Save, ReactionResistance);
             }
 
-            return Damage;
+            int PriorDamage = Field.LastDamage;
+            ApplySave(Impact.SpellUser, Impact.Target, Impact.Roll, Impact.Save.Degree, Damage, Impact.Nonlethal);
+            Field.LastDamage += PriorDamage;
         }
-
-        void Summon(PlayerCharacter Caster, string Name, PlayerCharacter Near)
-        {
-            PlayerCharacter Template = null;
-            for (int S = 0; S < Field.Summoned.Count; S++)
-            {
-                if (Field.Summoned[S].Name == Name || Field.Summoned[S].Combat.CreatureTrait == Name)
-                {
-                    Template = Field.Summoned[S];
-                }
-            }
-
-            PlayerCharacter Body;
-            if (Template == null)
-            {
-                Body = Unlisted(Name);
-            }
-            else
-            {
-                Body = Template.Copy();
-            }
-            Body.Combat.Side = Caster.Combat.Side;
-            Body.Combat.Owner = Caster;
-            Body.Combat.SkipTurn = true;
-            if (Near == null)
-            {
-                Body.Position = Caster.Position;
-            }
-            else
-            {
-                Body.Position = Near.Position;
-            }
-            Field.Add(Body);
-            Field.LastResult = "Summoned " + Body.Name + ".";
-        }
-
-        void Sacrifice(PlayerCharacter Caster, PlayerCharacter Target, StrikeRoll Roll, int DieFace)
-        {
-            PlayerCharacter Minion = null;
-            for (int B = 0; B < Field.Bodies.Count; B++)
-            {
-                if (Field.Bodies[B].Combat.Owner == Caster && Field.Bodies[B].CurrentHP > 0)
-                {
-                    Minion = Field.Bodies[B];
-                }
-            }
-
-            if (Minion == null)
-            {
-                return;
-            }
-
-            Minion.CurrentHP = 0;
-            if (Target != null)
-            {
-                int Damage = FightRoll.SumWhen(Roll, "Hit", DieFace, false, 1);
-                int Bonus = Target.Combat.Reflex;
-                StrikeDegree Degree = PracticeMath.Degree(10, Bonus, 0, 10 + SpellBonus(Caster));
-                Damage = FightRoll.BasicAmount(Damage, Degree);
-                FightRoll.ApplyHurt(Target, Damage);
-                Field.LastDamage = Damage;
-            }
-        }
-
-        void ApplyGrants(PlayerCharacter Caster, PlayerCharacter Target, StrikeRoll Roll)
-        {
-            PlayerCharacter Who;
-            if (Target == null)
-            {
-                Who = Caster;
-            }
-            else
-            {
-                Who = Target;
-            }
-            if (Roll.GrantItem > 0)
-            {
-                Who.Combat.ItemArmor += Roll.GrantItem;
-                Who.Combat.PrintedArmor = false;
-            }
-
-            if (Roll.GrantArmor > 0)
-            {
-                if (Who.Combat.CircumstanceArmor < Roll.GrantArmor)
-                {
-                    Who.Combat.CircumstanceArmor = Roll.GrantArmor;
-                }
-
-                Who.Combat.RaisedShield = true;
-            }
-
-            if (Roll.GrantHardness > 0)
-            {
-                Who.Combat.BlockHardness = Roll.GrantHardness;
-                Who.Combat.ShieldHardness = Roll.GrantHardness;
-            }
-
-            if (Roll.GrantImages > 0)
-            {
-                Who.Combat.Images = Roll.GrantImages;
-            }
-
-            if (!string.IsNullOrEmpty(Roll.ResistanceType))
-            {
-                if (Roll.GrantResistance > 0)
-                {
-                    Who.Combat.RaiseResistance(Roll.ResistanceType, Roll.GrantResistance);
-                }
-
-                if (Roll.GrantWeakness > 0)
-                {
-                    Who.Combat.RaiseWeakness(Roll.ResistanceType, Roll.GrantWeakness);
-                }
-
-                if (Roll.GrantImmune)
-                {
-                    Who.Combat.SetImmune(Roll.ResistanceType, true);
-                }
-            }
-
-            for (int P = 0; P < Roll.Packets.Count; P++)
-            {
-                if (Roll.Packets[P].When == "Break")
-                {
-                    Who.Combat.BreakPackets.Add(Roll.Packets[P]);
-                }
-            }
-
-            if (Roll.HalveHeal)
-            {
-                Who.Combat.HealHalved = true;
-            }
-        }
-
-        void AffectZone(SkirmishZone Zone, int DieFace, int Natural, bool Sustaining, PlayerCharacter RollTarget = null)
-        {
-            if (Zone == null || Zone.Effect == null)
-            {
-                return;
-            }
-
-            for (int B = 0; B < Field.Bodies.Count; B++)
-            {
-                PlayerCharacter Body = Field.Bodies[B];
-                if (Body == Zone.Owner)
-                {
-                    continue;
-                }
-
-                if (Vector3.Distance(Body.Position, Zone.Position) > PracticeMath.ToUnits(Zone.Feet))
-                {
-                    continue;
-                }
-
-                StrikeRoll Roll = new StrikeRoll();
-                Roll.SpellRank = Zone.Rank;
-                Roll.Trigger = "Cast";
-                Roll.UseSustain = Sustaining;
-                FightRoll.RunTraits(new List<Trait> { Zone.Effect }, Roll);
-                if (Body.CurrentHP <= 0 && (!Field.Relations.IsAlliedForSupport(Zone.Owner, Body) || !OverworldSpellTargeting.CanTargetAtZeroHP(Body, Roll)))
-                {
-                    continue;
-                }
-
-                if (Zone.HalveHeal || Roll.HalveHeal)
-                {
-                    Body.Combat.HealHalved = true;
-                }
-
-                if (!string.IsNullOrEmpty(Roll.Save))
-                {
-                    int SaveNatural;
-                    if (Body == RollTarget)
-                    {
-                        SaveNatural = Natural;
-                    }
-                    else
-                    {
-                        SaveNatural = RandomHelper.Next(20) + 1;
-                    }
-                    ResolveSave(Zone.Owner, Body, Roll, SaveNatural, DieFace);
-                }
-                else
-                {
-                    if (Roll.Automatic)
-                    {
-                        if (Roll.PerAction > 0)
-                        {
-                            Roll.AutomaticCount = Zone.AutomaticCount;
-                        }
-
-                        int Damage = FightRoll.SumWhenWithResistance(Body, Roll, "Hit", DieFace, 2, Math.Max(1, Roll.AutomaticCount));
-                        FightRoll.ApplyHurt(Body, Damage, FightRoll.IsNonlethal(Roll, "Hit", null, 2));
-                    }
-
-                    FightRoll.ApplyConditions(Body, Roll, StrikeDegree.Success, Zone.Owner);
-                }
-
-                if (Roll.ClearDying)
-                {
-                    FightRoll.RecoverFromDying(Body);
-                    if (Body.CurrentHP <= 0)
-                    {
-                        Body.Combat.KnockedOut = true;
-                        Body.Orders.EnterIncapacitated();
-                    }
-                }
-
-                ApplyGrants(Zone.Owner, Body, Roll);
-                ApplyHealing(Body, Roll, Natural);
-
-                if (Roll.Conditions.Count == 0 && Roll.SpeedPenaltyFeet > 0)
-                {
-                    Body.Combat.SpeedPenaltyFeet = Roll.SpeedPenaltyFeet;
-                }
-            }
-        }
-
-        void ApplyHealing(PlayerCharacter Target, StrikeRoll Roll, int Natural)
-        {
-            if (Target == null || Target.Combat.Dead || Roll == null)
-            {
-                return;
-            }
-
-            if (Roll.HealAmount > 0)
-            {
-                int Heal;
-                if (Target.Combat.HealHalved)
-                {
-                    Heal = Roll.HealAmount / 2;
-                }
-                else
-                {
-                    Heal = Roll.HealAmount;
-                }
-                if (Roll.TemporaryHeal)
-                {
-                    Target.Combat.TempHP += Heal;
-                }
-                else
-                {
-                    Target.CurrentHP = Math.Min(Target.MaxHP, Target.CurrentHP + Heal);
-                }
-
-                if (Target.CurrentHP > 0)
-                {
-                    Target.Combat.KnockedOut = false;
-                    FightRoll.RecoverFromDying(Target);
-                    Target.Orders.RecoverFromIncapacitation();
-                }
-
-                Field.LastDamage = Heal;
-            }
-
-            if (!string.IsNullOrEmpty(Roll.RecoverPersistent))
-            {
-                FightRoll.TryPersistentRecovery(Target, Roll.RecoverPersistent, Natural);
-            }
-        }
-
-        internal void TickZones(PlayerCharacter Who)
-        {
-            for (int Z = 0; Z < Field.Zones.Count; Z++)
-            {
-                if (Vector3.Distance(Who.Position, Field.Zones[Z].Position) <= PracticeMath.ToUnits(Field.Zones[Z].Feet))
-                {
-                    if (Field.Zones[Z].HalveHeal)
-                    {
-                        Who.Combat.HealHalved = true;
-                    }
-                }
-            }
-        }
-
-        internal int SpellBonus(PlayerCharacter Caster)
-        {
-            if (Caster == null)
-            {
-                return 0;
-            }
-
-            return Caster.Combat.CastingAbility + Caster.Level + Caster.Combat.SpellProficiency;
-        }
-
-        int SaveBonus(PlayerCharacter Target, string Save)
-        {
-            if (Target == null)
-            {
-                return 0;
-            }
-
-            int Bonus = Target.Combat.Fortitude;
-            if (Save == "Reflex")
-            {
-                Bonus = Target.Combat.Reflex;
-                if (Target.Combat.RaisedShield && Field.Actions.HasActivity(Target, "Reflexive Shield"))
-                {
-                    Bonus += Target.Combat.ShieldBonus;
-                }
-            }
-            else if (Save == "Will")
-            {
-                Bonus = Target.Combat.Will;
-            }
-
-            int Penalty = Target.Combat.StatusPenalty(Save);
-            int AnySave = Target.Combat.StatusPenalty("Save");
-            int BonusAdjustment2;
-
-            if (AnySave > Penalty)
-            {
-                BonusAdjustment2 = AnySave;
-            }
-            else
-            {
-                BonusAdjustment2 = Penalty;
-            }
-
-            Bonus -= BonusAdjustment2;
-            return Bonus;
-        }
-
     }
 }

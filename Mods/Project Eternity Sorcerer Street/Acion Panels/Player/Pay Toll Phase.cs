@@ -12,8 +12,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelPayTollPhase : ActionPanelCardSelectionPhase
     {
         private const string PanelName = "PayToll";
+        private const int ForcedInvasionToll = 400;
+        private const int ChainedLandCount = 2;
         private static readonly int[] ArrayMinimumCapturePercent = new int[]
         { 30, 35, 40, 45, 51, 60, 70, 85, 100 };
+        private static readonly int[] ArrayOffElementInvasionPercent = new int[]
+        { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
 
         private readonly TerrainSorcererStreet ActiveTerrain;
         private Card _ForecastedCard;
@@ -99,11 +103,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static int GetBestInvasionForAI(SorcererStreetMap Map, int InvaderIndex, TerrainSorcererStreet Territory, List<Card> ListRejectedCard, out long BestInvasionGain)
         {
             Player Invader = Map.ListPlayer[InvaderIndex];
-            int BestHandIndex = Invader.ListCardInHand.Count;
+            int NoInvasionHandIndex = Invader.ListCardInHand.Count;
             BestInvasionGain = 0;
             if (!Territory.CanBeInvadedBy(Invader))
             {
-                return BestHandIndex;
+                return NoInvasionHandIndex;
             }
 
             List<int> ListInvadingHandIndex = new List<int>();
@@ -117,29 +121,188 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (ListInvadingHandIndex.Count == 0)
             {
-                return BestHandIndex;
+                return NoInvasionHandIndex;
             }
 
             int Toll = GetToll(Invader, Territory);
             AIBattleForecast Trial = new AIBattleForecast(Map, Territory, InvaderIndex);
-            int MinimumCapturePercent = GetMinimumCapturePercent(Invader);
-            long BestValue = 0;
-            int BestSummonCost = 0;
+            List<AIInvasionTrials> ListTrials = new List<AIInvasionTrials>(ListInvadingHandIndex.Count);
             foreach (int HandIndex in ListInvadingHandIndex)
             {
                 CreatureCard Creature = Invader.GetCreatureInHand(HandIndex);
-                int SummonCost = Invader.GetFinalCardCost(Creature, Map);
-                long InvasionGoldEstimate = GetInvasionValue(Map, Invader, Territory, Trial, Creature, SummonCost, Toll, MinimumCapturePercent);
-                if (InvasionGoldEstimate > BestValue || (InvasionGoldEstimate > 0 && InvasionGoldEstimate == BestValue && SummonCost < BestSummonCost))
+                List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Invader, Creature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Creature));
+                ListTrials.Add(Trial.RunInvasionTrialsAI(Creature, HandIndex, Invader.GetFinalCardCost(Creature, Map), ListSacrifice));
+            }
+
+            int ChosenHandIndex;
+            if (Invader.Gold < Toll || Toll >= ForcedInvasionToll)
+            {
+                ChosenHandIndex = ChooseForcedInvasionAI(Invader, Toll, ListTrials);
+            }
+            else
+            {
+                ChosenHandIndex = ChooseInvasionAI(Map, Invader, Territory, ListTrials);
+            }
+
+            if (ChosenHandIndex < Invader.ListCardInHand.Count)
+            {
+                CreatureCard ChosenCreature = Invader.GetCreatureInHand(ChosenHandIndex);
+                BestInvasionGain = GetInvasionValue(Map, Invader, Territory, Trial, ChosenCreature, Invader.GetFinalCardCost(ChosenCreature, Map), Toll) / AIBattleForecast.ItemSampleCount;
+            }
+
+            return ChosenHandIndex;
+        }
+
+        private static int ChooseForcedInvasionAI(Player Invader, int Toll, List<AIInvasionTrials> ListTrials)
+        {
+            int ChosenHandIndex = Invader.ListCardInHand.Count;
+            int MostWins = 0;
+            foreach (AIInvasionTrials CreatureTrials in ListTrials)
+            {
+                foreach (AIInvasionTrialColumn ItemColumn in CreatureTrials.ListColumn)
                 {
-                    BestValue = InvasionGoldEstimate;
-                    BestSummonCost = SummonCost;
-                    BestHandIndex = HandIndex;
+                    if (ItemColumn.Wins > 0 && ItemColumn.Wins >= MostWins && CreatureTrials.SummonCost + ItemColumn.ItemCost <= Invader.Gold)
+                    {
+                        MostWins = ItemColumn.Wins;
+                        ChosenHandIndex = CreatureTrials.HandIndex;
+                    }
                 }
             }
 
-            BestInvasionGain = BestValue / AIBattleForecast.ItemSampleCount;
-            return BestHandIndex;
+            if (MostWins == 0 && Invader.Gold < Toll)
+            {
+                return ListTrials[0].HandIndex;
+            }
+
+            return ChosenHandIndex;
+        }
+
+        private static int ChooseInvasionAI(SorcererStreetMap Map, Player Invader, TerrainSorcererStreet Territory, List<AIInvasionTrials> ListTrials)
+        {
+            PlayerCharacterAIParameters Preferences = Invader.Inventory.Character.Character.PlayerCharacterAIParameter;
+            if (Preferences.InvasionAggressiveness <= 1)
+            {
+                return GetCheapestGoodInvasionAI(Invader, ListTrials);
+            }
+
+            string TerrainType = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
+            int DefenderHandSlot = Territory.PlayerOwner.ListCardInHand.Count;
+            int ChainCount = Map.GetTerrainChainLevel(Territory);
+            int HandCreatureCount = Invader.GetHandCardCount(CreatureCard.CreatureCardType);
+            List<AIInvasionTrials> ListAcceptedTrials = new List<AIInvasionTrials>();
+            bool HasElementMatch = false;
+            foreach (AIInvasionTrials CreatureTrials in ListTrials)
+            {
+                if (CreatureTrials.GoodOutcomes == 0 || !IsAcceptedByAggressivenessAI(Preferences.InvasionAggressiveness, CreatureTrials, CreatureTrials.GetHandSlotColumn(Invader, DefenderHandSlot)))
+                {
+                    continue;
+                }
+
+                if (Preferences.InvasionElement < 2 && Territory.LandLevel > 2 && ChainCount >= ChainedLandCount && CreatureTrials.Stalemates == 0 && CreatureTrials.Deaths == 0 && HandCreatureCount > 1)
+                {
+                    ListAcceptedTrials.Add(CreatureTrials);
+                }
+                else if (IsSingleElement(TerrainType) && BattleTerrainBonuses.HasMatchingElement(CreatureTrials.Creature.GetCurrentAbilities(EffectActivationPhases.None), TerrainType))
+                {
+                    ListAcceptedTrials.Add(CreatureTrials);
+                    HasElementMatch = true;
+                }
+                else if (!IsSingleElement(TerrainType) && TerrainType != TerrainSorcererStreet.NeutralElement)
+                {
+                    ListAcceptedTrials.Add(CreatureTrials);
+                }
+                else if (RandomHelper.Next(100) < ArrayOffElementInvasionPercent[Math.Clamp(Convert.ToInt32(Preferences.InvasionElement), 1, 9) - 1] || ChainCount >= ChainedLandCount)
+                {
+                    ListAcceptedTrials.Add(CreatureTrials);
+                }
+            }
+
+            int ChosenHandIndex = Invader.ListCardInHand.Count;
+            int LowestCost = int.MaxValue;
+            foreach (AIInvasionTrials AcceptedTrials in ListAcceptedTrials)
+            {
+                bool MatchesElement = BattleTerrainBonuses.HasMatchingElement(AcceptedTrials.Creature.GetCurrentAbilities(EffectActivationPhases.None), TerrainType);
+                if ((!HasElementMatch || MatchesElement) && AcceptedTrials.Creature.MagicCost < LowestCost)
+                {
+                    LowestCost = AcceptedTrials.Creature.MagicCost;
+                    ChosenHandIndex = AcceptedTrials.HandIndex;
+                }
+            }
+
+            return ChosenHandIndex;
+        }
+
+        private static int GetCheapestGoodInvasionAI(Player Invader, List<AIInvasionTrials> ListTrials)
+        {
+            int ChosenHandIndex = Invader.ListCardInHand.Count;
+            int LowestCost = int.MaxValue;
+            foreach (AIInvasionTrials CreatureTrials in ListTrials)
+            {
+                if (CreatureTrials.GoodOutcomes > 0 && CreatureTrials.SummonCost < LowestCost)
+                {
+                    LowestCost = CreatureTrials.SummonCost;
+                    ChosenHandIndex = CreatureTrials.HandIndex;
+                }
+            }
+
+            return ChosenHandIndex;
+        }
+
+        private static bool IsAcceptedByAggressivenessAI(byte Aggressiveness, AIInvasionTrials CreatureTrials, AIInvasionTrialColumn DefenderSlotColumn)
+        {
+            bool Dies = CreatureTrials.Deaths > 0;
+            bool SlotDies = DefenderSlotColumn.Deaths > 0;
+            bool SlotStalemates = DefenderSlotColumn.Stalemates > 0;
+            switch (Aggressiveness)
+            {
+                case 2:
+                    if (!Dies || (!SlotDies && !SlotStalemates))
+                    {
+                        return true;
+                    }
+
+                    if (CreatureTrials.Wins == 0 && !SlotStalemates)
+                    {
+                        return false;
+                    }
+
+                    return RandomHelper.Next(100) < 50;
+
+                case 3:
+                    return true;
+
+                case 4:
+                    return !Dies || !SlotDies || !SlotStalemates;
+
+                case 5:
+                    if (!Dies)
+                    {
+                        return true;
+                    }
+
+                    if (SlotDies || SlotStalemates)
+                    {
+                        return false;
+                    }
+
+                    return RandomHelper.Next(100) < 50;
+
+                case 6:
+                case 7:
+                    return !Dies;
+
+                case 8:
+                    return !Dies && SlotStalemates && RandomHelper.Next(100) < 10;
+
+                default:
+                    return CreatureTrials.Stalemates == 0 && !Dies && SlotStalemates && RandomHelper.Next(100) < 10;
+            }
+        }
+
+        public static bool IsSingleElement(string TerrainType)
+        {
+            return TerrainType == TerrainSorcererStreet.FireElement || TerrainType == TerrainSorcererStreet.WaterElement || TerrainType == TerrainSorcererStreet.EarthElement
+                || TerrainType == TerrainSorcererStreet.AirElement;
         }
 
         public static int GetMinimumCapturePercent(Player Invader)
@@ -148,15 +311,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ArrayMinimumCapturePercent[Math.Clamp(Aggressiveness, 1, 9) - 1];
         }
 
-        private static long GetInvasionValue(SorcererStreetMap Map, Player Invader, TerrainSorcererStreet Territory, AIBattleForecast Trial, CreatureCard Creature, int SummonCost, int Toll,
-            int MinimumCapturePercent)
+        private static long GetInvasionValue(SorcererStreetMap Map, Player Invader, TerrainSorcererStreet Territory, AIBattleForecast Trial, CreatureCard Creature, int SummonCost, int Toll)
         {
             List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Invader, Creature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Creature));
             AIBattleForecast.ItemForecast Equipment = Trial.ChooseInvasionItem(Creature, SummonCost, ListSacrifice);
-            if (Equipment.Captures * 100 < AIBattleForecast.ItemSampleCount * MinimumCapturePercent)
-            {
-                return 0;
-            }
 
             long TotalCost = Convert.ToInt64(SummonCost) + Equipment.Cost;
             foreach (Card CardToSacrifice in ListSacrifice)
@@ -247,7 +405,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (PayerDialog != null)
             {
-                // The last panel added takes input first.
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(PayerDialog);
                 return true;
             }
@@ -285,21 +442,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static int GetToll(Player PayingPlayer, TerrainSorcererStreet Territory)
         {
-            if (PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).TollProtection || PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Battle).TollProtection
-                || Territory.PlayerOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).TollLimit || Territory.PlayerOwner.GetCurrentAbilities(EffectActivationPhases.Battle).TollLimit)
+            return GetToll(PayingPlayer, Territory, Territory.PlayerOwner, Territory.DefendingCreature);
+        }
+
+        public static int GetToll(Player PayingPlayer, TerrainSorcererStreet Territory, Player TerritoryOwner, CreatureCard Defender)
+        {
+            if (PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).TollProtection || PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Battle).TollProtection)
             {
                 return 0;
             }
 
-            int Toll = ApplyTollModifiers(Territory, Territory.CurrentToll);
-            float PayerMultiplier = PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).PaidTollMultiplier;
-            float OwnerMultiplier = Territory.PlayerOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).CollectedTollMultiplier;
-            return Convert.ToInt32(Math.Truncate(Toll * PayerMultiplier * OwnerMultiplier));
+            return GetToll(PayingPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).PaidTollMultiplier, Territory, TerritoryOwner, Defender);
         }
 
-        public static int ApplyTollModifiers(TerrainSorcererStreet Territory, int Toll)
+        public static int GetToll(float PaidTollMultiplier, TerrainSorcererStreet Territory, Player TerritoryOwner, CreatureCard Defender)
         {
-            CardAbilities DefenderAbilities = Territory.DefendingCreature.GetCurrentAbilities(EffectActivationPhases.Enchant);
+            if (TerritoryOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).TollLimit || TerritoryOwner.GetCurrentAbilities(EffectActivationPhases.Battle).TollLimit)
+            {
+                return 0;
+            }
+
+            int Toll = ApplyTollModifiers(Defender, Territory.CurrentToll);
+            float OwnerMultiplier = TerritoryOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).CollectedTollMultiplier;
+            return Convert.ToInt32(Math.Truncate(Toll * PaidTollMultiplier * OwnerMultiplier));
+        }
+
+        public static int ApplyTollModifiers(CreatureCard Defender, int Toll)
+        {
+            CardAbilities DefenderAbilities = Defender.GetCurrentAbilities(EffectActivationPhases.Enchant);
             if (DefenderAbilities.TollOverride >= 0)
             {
                 Toll = DefenderAbilities.TollOverride;

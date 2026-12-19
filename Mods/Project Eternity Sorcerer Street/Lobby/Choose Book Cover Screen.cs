@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -11,16 +11,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ChooseBookCoverScreen : GameScreen
     {
         private readonly CardBook Book;
+        private readonly Player CoverOwner;
+        private readonly List<BookCovers.Cover> ListUnlockedCover;
         private readonly Texture2D[] ArrayPreview;
         private Texture2D Pixel;
         private SpriteFont Font;
         public int SelectedIndex;
 
-        public ChooseBookCoverScreen(CardBook Book)
+        public ChooseBookCoverScreen(CardBook Book, Player CoverOwner)
         {
-            ArrayPreview = new Texture2D[BookCovers.Available.Count];
+            ListUnlockedCover = BookCoverUnlocks.GetUnlockedBookCovers(CoverOwner);
+            ArrayPreview = new Texture2D[ListUnlockedCover.Count];
             this.Book = Book;
-            SelectedIndex = BookCovers.GetSelectedIndex(Book.BookModel);
+            this.CoverOwner = CoverOwner;
+            SelectedIndex = 0;
+            for (int C = 0; C < ListUnlockedCover.Count; C++)
+            {
+                if (ListUnlockedCover[C].Model == Book.BookModel)
+                {
+                    SelectedIndex = C;
+                }
+            }
+
             RequireFocus = true;
             RequireDrawFocus = false;
         }
@@ -32,8 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Pixel.SetData(new[] { Color.White });
             for (int P = 0; P < ArrayPreview.Length; P++)
             {
-                using FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Content.RootDirectory, BookCovers.Available[P].SurfacePath(10))));
-                ArrayPreview[P] = Texture2D.FromStream(GraphicsDevice, Stream);
+                ArrayPreview[P] = Content.Load<Texture2D>(ListUnlockedCover[P].SurfacePath(10));
             }
         }
 
@@ -44,7 +55,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void ConfirmSelection()
         {
-            BookCovers.Select(Book, SelectedIndex + 1);
+            BookCovers.Select(Book, BookCovers.GetSelectedIndex(ListUnlockedCover[SelectedIndex].Model) + 1);
+            Book.LastModification = DateTime.Now;
+            CoverOwner.SaveLocally();
             RemoveScreen(this);
         }
 
@@ -87,7 +100,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public override void Update(GameTime GameTime)
+        public override void Update(GameTime gameTime)
         {
             Microsoft.Xna.Framework.Point Mouse = MouseHelper.MouseStateCurrent.Position;
             if (MouseHelper.MouseMoved())
@@ -144,22 +157,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SelectIndex((SelectedIndex + 1) % ArrayPreview.Length);
             }
-            else if (InputHelper.InputUpPressed() || InputHelper.InputDownPressed())
+            else if (InputHelper.InputDownPressed())
             {
                 SelectIndex((SelectedIndex + 5) % ArrayPreview.Length);
             }
+            else if (InputHelper.InputUpPressed())
+            {
+                SelectIndex((SelectedIndex + ArrayPreview.Length - 5 % ArrayPreview.Length) % ArrayPreview.Length);
+            }
         }
 
-        private void DrawLabel(CustomSpriteBatch Batch, string Text, Rectangle Bounds, Color Color)
+        private void DrawLabel(CustomSpriteBatch g, string Text, Rectangle Bounds, Color Color)
         {
             Vector2 Size = Font.MeasureString(Text);
-            Batch.DrawString(Font, Text, new Vector2(Bounds.Center.X - Size.X / 2, Bounds.Center.Y - Size.Y / 2), Color);
+            g.DrawString(Font, Text, new Vector2(Bounds.Center.X - Size.X / 2, Bounds.Center.Y - Size.Y / 2), Color);
         }
 
-        public override void Draw(CustomSpriteBatch Batch)
+        public override void Draw(CustomSpriteBatch g)
         {
-            Batch.Draw(Pixel, new Rectangle(0, 0, Constants.Width, Constants.Height), new Color(18, 22, 28, 245));
-            DrawLabel(Batch, "Choose book cover", new Rectangle(0, 14, Constants.Width, 30), Color.White);
+            g.Draw(Pixel, new Rectangle(0, 0, Constants.Width, Constants.Height), new Color(18, 22, 28, 245));
+            DrawLabel(g, "Choose book cover", new Rectangle(0, 14, Constants.Width, 30), Color.White);
             for (int P = 0; P < ArrayPreview.Length; P++)
             {
                 Rectangle Bounds = CoverBounds(P);
@@ -169,26 +186,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     BorderColor = Color.Gold;
                 }
 
-                Batch.Draw(Pixel, new Rectangle(Bounds.X - 3, Bounds.Y - 3, Bounds.Width + 6, Bounds.Height + 6), BorderColor);
-                Batch.Draw(ArrayPreview[P], Bounds, Color.White);
-                DrawLabel(Batch, BookCovers.Available[P].Name, new Rectangle(Bounds.X, Bounds.Bottom + 4, Bounds.Width, 22), Color.White);
+                g.Draw(Pixel, new Rectangle(Bounds.X - 3, Bounds.Y - 3, Bounds.Width + 6, Bounds.Height + 6), BorderColor);
+                g.Draw(ArrayPreview[P], Bounds, Color.White);
+                DrawLabel(g, ListUnlockedCover[P].Name, new Rectangle(Bounds.X, Bounds.Bottom + 4, Bounds.Width, 22), Color.White);
             }
-            Batch.Draw(Pixel, ApplyBounds, new Color(50, 90, 120));
-            Batch.Draw(Pixel, CancelBounds, new Color(55, 60, 70));
-            DrawLabel(Batch, "Apply", ApplyBounds, Color.White);
-            DrawLabel(Batch, "Cancel", CancelBounds, Color.White);
+            g.Draw(Pixel, ApplyBounds, new Color(50, 90, 120));
+            g.Draw(Pixel, CancelBounds, new Color(55, 60, 70));
+            DrawLabel(g, "Apply", ApplyBounds, Color.White);
+            DrawLabel(g, "Cancel", CancelBounds, Color.White);
         }
 
         public override void Unload()
         {
-            foreach (Texture2D Preview in ArrayPreview)
-            {
-                if (Preview != null)
-                {
-                    Preview.Dispose();
-                }
-            }
-
             Array.Clear(ArrayPreview, 0, ArrayPreview.Length);
             if (Pixel != null)
             {

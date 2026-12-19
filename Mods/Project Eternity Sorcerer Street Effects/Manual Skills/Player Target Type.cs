@@ -7,7 +7,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on one player: the spell user picks the player, confirms, pays, and the spell's effects are applied on that player.</summary>
     public sealed class SorcererStreetPlayerTargetType : ManualSkillActivationSorcererStreet
     {
         public enum PlayerTargets { Self, Any, Enemy, RandomEnemy, Other }
@@ -86,7 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (Player TargetPlayer in GetTargetPlayers(Spell, SpellContext))
             {
@@ -107,7 +106,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every player the spell can be cast on.
         public List<Player> GetTargetPlayers(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<Player> ListTargetPlayer = new List<Player>();
@@ -124,7 +122,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetPlayer;
         }
 
-        // Whether the spell can be cast on the player TargetSpellContext aims at. Aims the spell at that player to ask its requirements and effects.
         public bool CanCastOnPlayer(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -150,7 +147,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // A creature on the board can protect every player from single flash spells. A spell that removes enchantments gets through.
             if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
             {
                 return false;
@@ -177,7 +173,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // The player confirmed the target: the discards are chosen first when the spell costs any.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;

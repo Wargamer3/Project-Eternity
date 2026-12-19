@@ -1,0 +1,189 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // Plays the closest furniture sounds around the listener as loops. Each one fades with distance to silence at the piece's
+    // radius, and is quieter when one of the two stands under a roof and the other in the open.
+    public class SoundEmitterAmbience
+    {
+        // FMOD plays 16 channels in all, shared with the rain, thunder and menus, and a voice leaving range holds one while it fades.
+        public const int MaxEmitters = 6;
+        const float FadeSeconds = 0.6f;
+        const float AcrossRoofLevel = 0.35f;
+        // The widest radius the emitter inspector allows, which bounds the search around the listener.
+        const float MaxSoundRadius = 60f * PracticeMath.UnitsPerMeter;
+
+        // The closest emitters in reach, nearest first.
+        readonly List<SoundEmitterReach> ListClosestEmitter;
+        readonly List<SoundEmitterVoice> ListVoice;
+        readonly List<Structure> ListNearbyStructure;
+        readonly List<PieceGroup> ListNearbyGroup;
+
+        public SoundEmitterAmbience()
+        {
+            ListClosestEmitter = new List<SoundEmitterReach>();
+            ListVoice = new List<SoundEmitterVoice>();
+            ListNearbyStructure = new List<Structure>();
+            ListNearbyGroup = new List<PieceGroup>();
+        }
+
+        // Without maps, every voice fades out.
+        public void Advance(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition, bool IsListenerSheltered, float Seconds)
+        {
+            GatherClosestEmitters(SoundCache, ListMaps, ListenerPosition);
+            foreach (SoundEmitterVoice ActiveVoice in ListVoice)
+            {
+                ActiveVoice.Loop.TargetGain = 0f;
+            }
+
+            foreach (SoundEmitterReach ClosestEmitter in ListClosestEmitter)
+            {
+                SoundEmitterVoice HeardVoice = GetVoice(ClosestEmitter.Emitter);
+                if (HeardVoice == null)
+                {
+                    string SoundPath = ClosestEmitter.Emitter.SoundFile;
+                    HeardVoice = new SoundEmitterVoice(ClosestEmitter.Emitter, new AmbienceLoop(SoundPath, SoundCache.TakeSound(SoundPath)));
+                    ListVoice.Add(HeardVoice);
+                }
+
+                HeardVoice.Loop.TargetGain = GetEmitterGain(ClosestEmitter, IsListenerSheltered);
+            }
+
+            for (int V = ListVoice.Count - 1; V >= 0; V--)
+            {
+                AmbienceLoop VoiceLoop = ListVoice[V].Loop;
+                VoiceLoop.Advance(Seconds, FadeSeconds, 1f);
+                if (VoiceLoop.IsSilent())
+                {
+                    VoiceLoop.Stop();
+                    SoundCache.GiveBack(VoiceLoop.SoundPath, VoiceLoop.Sound);
+                    ListVoice.RemoveAt(V);
+                }
+            }
+        }
+
+        static float GetEmitterGain(SoundEmitterReach Reach, bool IsListenerSheltered)
+        {
+            float Closeness = 1f - Reach.Distance / Reach.Emitter.SoundRadius;
+            float Gain = Reach.Emitter.SoundVolume * Closeness * Closeness;
+            Vector3 EmitterPosition = Reach.WorldPosition;
+            bool IsEmitterSheltered = WeatherDraw.IsCoveredAbove(EmitterPosition.X, EmitterPosition.Z, EmitterPosition.Y + ListenerShelter.CeilingClearance);
+            if (IsEmitterSheltered != IsListenerSheltered)
+            {
+                Gain *= AcrossRoofLevel;
+            }
+
+            return Gain;
+        }
+
+        // The voice playing the piece's current file. A piece whose file changed gets a new voice while the old one fades.
+        SoundEmitterVoice GetVoice(FurnitureItem Emitter)
+        {
+            foreach (SoundEmitterVoice ActiveVoice in ListVoice)
+            {
+                if (ActiveVoice.Emitter == Emitter && ActiveVoice.Loop.SoundPath == Emitter.SoundFile)
+                {
+                    return ActiveVoice;
+                }
+            }
+
+            return null;
+        }
+
+        // Looks through the loose furniture and the structures of every loaded chunk around the listener.
+        void GatherClosestEmitters(AmbienceSoundCache SoundCache, IList<MapInfo> ListMaps, Vector3 ListenerPosition)
+        {
+            ListClosestEmitter.Clear();
+            if (ListMaps == null)
+            {
+                return;
+            }
+
+            foreach (MapInfo Chunk in ListMaps)
+            {
+                if (Chunk == null || Chunk.MapMapContainer == null)
+                {
+                    continue;
+                }
+
+                float ChunkX = Chunk.MapMapContainer.OffsetX;
+                float ChunkY = Chunk.MapMapContainer.OffsetY;
+                float ListenerLocalX = ListenerPosition.X - ChunkX;
+                float ListenerLocalY = ListenerPosition.Z - ChunkY;
+                if (ListenerLocalX + MaxSoundRadius < 0f || ListenerLocalY + MaxSoundRadius < 0f
+                    || ListenerLocalX - MaxSoundRadius >= Chunk.MapMapContainer.SpanX || ListenerLocalY - MaxSoundRadius >= Chunk.MapMapContainer.SpanY)
+                {
+                    continue;
+                }
+
+                ListNearbyGroup.Clear();
+                StructureWorld.Near(Chunk, ListenerLocalX - MaxSoundRadius, ListenerLocalY - MaxSoundRadius, ListenerLocalX + MaxSoundRadius, ListenerLocalY + MaxSoundRadius, ListNearbyStructure, ListNearbyGroup);
+                foreach (PieceGroup NearbyGroup in ListNearbyGroup)
+                {
+                    if (NearbyGroup.Furniture == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (FurnitureItem NearbyPiece in NearbyGroup.Furniture)
+                    {
+                        if (NearbyPiece == null || !NearbyPiece.HasSound())
+                        {
+                            continue;
+                        }
+
+                        float LocalX = NearbyPiece.Position.X + NearbyGroup.Shift.X;
+                        float LocalY = NearbyPiece.Position.Y + NearbyGroup.Shift.Y;
+                        // A structure crossing chunks is listed by each of them. The chunk under the piece hears it.
+                        if (ChunkCross.Outside(Chunk, LocalX, LocalY))
+                        {
+                            continue;
+                        }
+
+                        Vector3 PieceWorldPosition = new Vector3(ChunkX + LocalX, NearbyPiece.Position.Z, ChunkY + LocalY);
+                        float Distance = Vector3.Distance(PieceWorldPosition, ListenerPosition);
+                        if (Distance >= NearbyPiece.SoundRadius || !SoundCache.HasFile(NearbyPiece.SoundFile))
+                        {
+                            continue;
+                        }
+
+                        KeepClosestEmitter(NearbyPiece, PieceWorldPosition, Distance);
+                    }
+                }
+            }
+        }
+
+        void KeepClosestEmitter(FurnitureItem Emitter, Vector3 WorldPosition, float Distance)
+        {
+            int InsertIndex = ListClosestEmitter.Count;
+            while (InsertIndex > 0 && ListClosestEmitter[InsertIndex - 1].Distance > Distance)
+            {
+                InsertIndex--;
+            }
+
+            if (InsertIndex >= MaxEmitters)
+            {
+                return;
+            }
+
+            ListClosestEmitter.Insert(InsertIndex, new SoundEmitterReach(Emitter, WorldPosition, Distance));
+            if (ListClosestEmitter.Count > MaxEmitters)
+            {
+                ListClosestEmitter.RemoveAt(MaxEmitters);
+            }
+        }
+
+        public void Stop(AmbienceSoundCache SoundCache)
+        {
+            foreach (SoundEmitterVoice ActiveVoice in ListVoice)
+            {
+                ActiveVoice.Loop.Stop();
+                SoundCache.GiveBack(ActiveVoice.Loop.SoundPath, ActiveVoice.Loop.Sound);
+            }
+
+            ListVoice.Clear();
+            ListClosestEmitter.Clear();
+        }
+    }
+}

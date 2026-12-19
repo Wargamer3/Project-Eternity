@@ -115,18 +115,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             TransitionDuration = FadeOutSeconds;
         }
 
-        public void Update(GameTime Time)
+        public void Update(GameTime gameTime)
         {
-            TransitionSeconds = Math.Min(TransitionDuration, TransitionSeconds + Time.ElapsedGameTime.TotalSeconds);
+            TransitionSeconds = Math.Min(TransitionDuration, TransitionSeconds + gameTime.ElapsedGameTime.TotalSeconds);
             Opacity = MathHelper.Lerp(TransitionStartOpacity, TransitionTargetOpacity, (float)(TransitionSeconds / TransitionDuration));
             for (int A = 0; A < ListArena.Count; A++)
             {
-                ListArena[A].Update(Time);
+                ListArena[A].Update(gameTime);
             }
         }
 
         public void Prepare(int Width, int Height)
         {
+            if (Opacity <= 0)
+            {
+                return;
+            }
+
             ResizeBackgroundTarget(Width, Height);
             RenderTargetBinding[] ArrayPreviousRenderTarget = Device.GetRenderTargets();
             Viewport PreviousViewport = Device.Viewport;
@@ -148,20 +153,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             Device.Indices = PreviousIndices;
         }
 
-        public void Draw(CustomSpriteBatch Batch, int Width, int Height)
+        public void Draw(CustomSpriteBatch g, int Width, int Height)
         {
-            Batch.Draw(BackgroundTarget, new Rectangle(0, 0, Width, Height), Color.White * Opacity);
+            if (Opacity <= 0)
+            {
+                return;
+            }
+
+            g.Draw(BackgroundTarget, new Rectangle(0, 0, Width, Height), Color.White * Opacity);
         }
 
-        public void Draw(GameTime Time, int Width, int Height)
+        public void Draw(GameTime gameTime, int Width, int Height)
         {
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Black, 1, 0);
-            // The exporter reflects Z; camera points must use the same reflection.
             Matrix View = GetViewMatrix();
             Matrix Projection = GetProjectionMatrix(Width, Height);
             for (int A = 0; A < ListArena.Count; A++)
             {
-                ListArena[A].Draw(Device, Time, Effect, View, Projection, Matrix.Identity);
+                ListArena[A].Draw(Device, gameTime, Effect, View, Projection, Matrix.Identity);
             }
         }
 

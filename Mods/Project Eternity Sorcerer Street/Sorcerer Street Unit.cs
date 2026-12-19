@@ -16,7 +16,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public UnitMap3D Unit3DSprite;
         public string Model3DPath;
         public string GltfPath;
-        public AnimatedModelTransparent Unit3DModel;
         internal UnitStats UnitStat;
         public Animated3DModel UnitGltfModel;
         public PlayerSpellReaction SpellReaction;

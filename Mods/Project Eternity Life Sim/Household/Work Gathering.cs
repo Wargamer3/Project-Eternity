@@ -79,6 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public const string Grass = "Grass";
         public const string HighlandName = "Highland";
+        internal const int HighlandChunkX = 4;
         public const string Road = "Highland Road";
 
         public static string Of(MapInfo Chunk)
@@ -88,7 +89,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Grass;
             }
 
-            if (Chunk.ChunkX == 4 && Chunk.ChunkZ == 0)
+            if (Chunk.ChunkX == HighlandChunkX && Chunk.ChunkZ == 0)
             {
                 return HighlandName;
             }
@@ -404,7 +405,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Ensure(Manager.Home);
             MapInfo Home = WorldStream.ChunkAt(0, 0, false);
-            MapInfo Highland = WorldStream.ChunkAt(4, 0, false);
+            MapInfo Highland = WorldStream.GetDistantHeader(Biomes.HighlandChunkX, 0);
             Biomes.Gate(Home, Highland, Manager.Home);
             AttachNodes(Home, Manager.Home);
             AttachNodes(Highland, Manager.Home);

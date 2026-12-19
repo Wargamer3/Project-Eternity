@@ -1,0 +1,50 @@
+namespace ProjectEternity.Core.Scenery
+{
+    /// <summary>
+    /// The operations of a material graph's steps, named as the PE_material_graph extension writes them and numbered as Scenery Material.fx reads them.
+    /// </summary>
+    public enum SceneryMaterialOperations
+    {
+        Constant = 0,
+        TextureCoordinate = 1,
+        CameraVector = 2,
+        LightVector = 3,
+        ReflectionVector = 4,
+        Time = 5,
+        Panner = 6,
+        Rotator = 7,
+        Add = 8,
+        Subtract = 9,
+        Multiply = 10,
+        Divide = 11,
+        LinearInterpolate = 12,
+        Clamp = 13,
+        DotProduct = 14,
+        Power = 15,
+        OneMinus = 16,
+        Fraction = 17,
+        Sine = 18,
+        Cosine = 19,
+        Normalize = 20,
+        Shuffle = 21,
+        Desaturation = 22,
+        Compare = 23,
+        TextureSample = 24,
+        TransformToWorld = 25,
+        ScreenPosition = 26,
+        PixelDepth = 27,
+        SceneDepth = 28,
+        BumpOffset = 29,
+        Absolute = 30,
+        Floor = 31,
+        Ceiling = 32,
+        Maximum = 33,
+        Minimum = 34,
+        SquareRoot = 35,
+        TextureSampleCube = 36,
+        VertexColor = 37,
+        DepthBiasedAlpha = 38,
+        RenderTargetSample = 39,
+        DestColor = 40,
+    }
+}

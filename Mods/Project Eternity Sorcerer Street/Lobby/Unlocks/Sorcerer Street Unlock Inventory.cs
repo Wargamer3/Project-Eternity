@@ -700,6 +700,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     MissionLoader.ReadUnlockHeader(ItemPath, DicHeaderValue);
                     break;
 
+                case BookCoverUnlocks.BookCoverType:
+                    BookCoverUnlocks.ReadUnlockHeader(ItemPath, DicHeaderValue);
+                    break;
+
                 case "Consumable":
                     break;
             }

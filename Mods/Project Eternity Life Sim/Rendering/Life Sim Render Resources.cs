@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
@@ -10,18 +11,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class LifeSimRenderResources : IDisposable
     {
         private static readonly Dictionary<GraphicsDevice, LifeSimRenderResources> DicActiveResources;
-        private static readonly List<LifeSimRenderResources> ListResources;
+        private static readonly List<LifeSimRenderResources> ListCachedResources;
         public readonly GraphicsDevice Device;
         private readonly bool OwnsContent;
+        private readonly Dictionary<string, Texture2D> DicSurfaceTexture;
+        private readonly List<Texture2D> ListFallbackTexture;
         private Effect ForestEffect;
         private bool IsDisposed;
         public readonly ContentManager Content;
         public readonly CharacterShadow Shadows;
+        public readonly DungeonLightVolume DungeonLight;
+        public readonly HouseLightAtlas HouseLight;
+        public readonly GroundMaps GroundMaps;
+        internal readonly TavernEffects TavernEffects;
         public readonly ForestDraw Forest;
+        public readonly LifeSimPassTimings PassTimings;
+        public readonly RenderCostFrame Costs;
         public readonly ForestModelBatches ForestBatches;
         public readonly Dictionary<string, LifeSimForestModel> DicForestModel;
         public readonly Dictionary<string, FbxModel> DicForestFbxModel;
         public readonly Dictionary<string, GltfModel> DicPlacedModel;
+        internal readonly GltfModelImportOptions PlacedModelOptions;
+        // Character bodies decode each texture once: every character wearing the same model shares its GPU images.
+        public readonly GltfImageCache CharacterImages;
+        internal bool LoadedBuildingModelThisFrame;
+        internal string PendingBuildingPath;
+        internal System.Threading.Tasks.Task<GltfPreparedModel> PendingBuilding;
         public readonly Dictionary<string, FbxModel> DicPlacedFbxModel;
         public readonly HashSet<string> UnreadablePlacedModels;
         public readonly Dictionary<string, FbxModel> DicLandmarkModel;
@@ -39,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static LifeSimRenderResources()
         {
             DicActiveResources = new Dictionary<GraphicsDevice, LifeSimRenderResources>();
-            ListResources = new List<LifeSimRenderResources>();
+            ListCachedResources = new List<LifeSimRenderResources>();
         }
 
         private LifeSimRenderResources(GraphicsDevice Device, ContentManager Content, bool OwnsContent)
@@ -47,12 +62,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Device = Device;
             this.Content = Content;
             this.OwnsContent = OwnsContent;
+            DicSurfaceTexture = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+            ListFallbackTexture = new List<Texture2D>();
             Shadows = new CharacterShadow(Content);
+            DungeonLight = new DungeonLightVolume();
+            HouseLight = new HouseLightAtlas();
+            GroundMaps = new GroundMaps();
+            TavernEffects = new TavernEffects(Content);
             Forest = new ForestDraw(Content);
+            PassTimings = new LifeSimPassTimings(Device);
+            Costs = new RenderCostFrame();
             ForestBatches = new ForestModelBatches();
             DicForestModel = new Dictionary<string, LifeSimForestModel>(StringComparer.OrdinalIgnoreCase);
             DicForestFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             DicPlacedModel = new Dictionary<string, GltfModel>(StringComparer.OrdinalIgnoreCase);
+            PlacedModelOptions = new GltfModelImportOptions { UseRigidLighting = true, UseAuthoredLods = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset, SharedImages = new GltfImageCache(Device), ColorProcessing = GltfImage.ColorProcessings.ClearTransparent };
+            CharacterImages = new GltfImageCache(Device);
             DicPlacedFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadablePlacedModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             DicLandmarkModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
@@ -71,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ContentManager Content = new ContentManager(new ModelGraphicsServices(Device), Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content"));
                 Resources = new LifeSimRenderResources(Device, Content, true);
-                ListResources.Add(Resources);
+                ListCachedResources.Add(Resources);
                 DicActiveResources.Add(Device, Resources);
             }
             return Resources;
@@ -79,15 +104,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static LifeSimRenderResources Get(GraphicsDevice Device, ContentManager Content)
         {
-            foreach (LifeSimRenderResources Resources in ListResources)
+            foreach (LifeSimRenderResources CachedResources in ListCachedResources)
             {
-                if (Resources.Device == Device && Resources.Content == Content)
+                if (CachedResources.Device == Device && CachedResources.Content == Content)
                 {
-                    return Resources;
+                    return CachedResources;
                 }
             }
             LifeSimRenderResources ContentResources = new LifeSimRenderResources(Device, Content, false);
-            ListResources.Add(ContentResources);
+            ListCachedResources.Add(ContentResources);
             if (!DicActiveResources.ContainsKey(Device))
             {
                 DicActiveResources.Add(Device, ContentResources);
@@ -103,20 +128,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void ResetForestBatches()
         {
-            foreach (LifeSimRenderResources Resources in ListResources)
+            foreach (LifeSimRenderResources CachedResources in ListCachedResources)
             {
-                Resources.Forest.Reset();
-                Resources.ForestBatches.Clear();
+                CachedResources.Forest.Reset();
+                CachedResources.ForestBatches.Clear();
             }
         }
 
         public static void ReleaseResources(GraphicsDevice Device, ContentManager Content)
         {
-            foreach (LifeSimRenderResources Resources in ListResources)
+            foreach (LifeSimRenderResources ResourcesToDispose in ListCachedResources)
             {
-                if (Resources.Device == Device && Resources.Content == Content)
+                if (ResourcesToDispose.Device == Device && ResourcesToDispose.Content == Content)
                 {
-                    Resources.Dispose();
+                    ResourcesToDispose.Dispose();
                     return;
                 }
             }
@@ -124,10 +149,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void ForgetForestChunk(MapInfo Chunk)
         {
-            foreach (LifeSimRenderResources Resources in ListResources)
+            foreach (LifeSimRenderResources CachedResources in ListCachedResources)
             {
-                Resources.Forest.Forget(Chunk);
+                CachedResources.Forest.Forget(Chunk);
             }
+        }
+
+        internal Texture2D GetSurfaceTexture(string Name, Color FallbackColor)
+        {
+            if (!DicSurfaceTexture.TryGetValue(Name, out Texture2D SurfaceTexture))
+            {
+                SurfaceTexture = TerrainMaterials.LoadTexture(Content, Name);
+                if (SurfaceTexture == null)
+                {
+                    SurfaceTexture = new Texture2D(Device, 1, 1);
+                    SurfaceTexture.SetData(new Color[] { FallbackColor });
+                    ListFallbackTexture.Add(SurfaceTexture);
+                }
+                DicSurfaceTexture.Add(Name, SurfaceTexture);
+            }
+            return SurfaceTexture;
         }
 
         public Effect GetForestEffect()
@@ -152,21 +193,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             IsDisposed = true;
             Device.Disposing -= OnDeviceDisposing;
-            ListResources.Remove(this);
+            ListCachedResources.Remove(this);
             LifeSimRenderResources ActiveResources;
             if (DicActiveResources.TryGetValue(Device, out ActiveResources) && ActiveResources == this)
             {
                 DicActiveResources.Remove(Device);
-                foreach (LifeSimRenderResources Resources in ListResources)
+                foreach (LifeSimRenderResources CachedResources in ListCachedResources)
                 {
-                    if (Resources.Device == Device)
+                    if (CachedResources.Device == Device)
                     {
-                        DicActiveResources.Add(Device, Resources);
+                        DicActiveResources.Add(Device, CachedResources);
                         break;
                     }
                 }
             }
             Forest.Dispose();
+            PassTimings.Dispose();
             ForestBatches.Clear();
             foreach (LifeSimForestModel Model in DicForestModel.Values)
             {
@@ -182,6 +224,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Model.Dispose();
             }
+            PlacedModelOptions.SharedImages.Dispose();
+            CharacterImages.Dispose();
             foreach (FbxModel Model in DicPlacedFbxModel.Values)
             {
                 Model.Dispose();
@@ -222,12 +266,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlacedBoxIndices.Dispose();
                 PlacedBoxEffect.Dispose();
             }
+            TavernEffects.Dispose();
             Shadows.Dispose();
+            DungeonLight.Dispose();
+            HouseLight.Dispose();
+            GroundMaps.Dispose();
             if (ForestEffect != null)
             {
                 ForestEffect.Dispose();
                 ForestEffect = null;
             }
+            foreach (Texture2D FallbackTexture in ListFallbackTexture)
+            {
+                FallbackTexture.Dispose();
+            }
+            ListFallbackTexture.Clear();
+            DicSurfaceTexture.Clear();
             if (OwnsContent)
             {
                 Content.Dispose();

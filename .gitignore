@@ -1,4 +1,6 @@
 Thumbs.db
+AGENTS.md
+plan.md
 *.obj
 *.exe
 *.pdb
@@ -28,6 +30,9 @@ _ReSharper*/
 [Tt]est[Rr]esult*
 .svn/
 .vs/
+.tools/
+Tools/
+tmp/
 packages/
 Project Eternity/Project EternityContent/*
-!Project Eternity/Project EternityContent/Readme.txt
+Project Eternity Unit Tests/*

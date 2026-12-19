@@ -60,7 +60,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             for (int L = 0; L < ListDirectionalLight.Count; L++)
             {
                 BoardDirectionalLight ActiveDirectionalLight = ListDirectionalLight[L];
-                //Alcyon's captured shader constant holds the unit light vector with w = 1.
                 ArrayLightDirection[L] = new Vector4(SorcererStreetModelLighting.GetLightDirection(ActiveDirectionalLight.Pitch, ActiveDirectionalLight.Yaw, 1f), 1f);
                 ArrayLightColor[L] = ActiveDirectionalLight.Color;
             }

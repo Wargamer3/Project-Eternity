@@ -20,7 +20,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private WorldAnimation Animation;
         private double Seconds;
 
-        /// <summary>Plays the oracle animation, then applies the event of the event menu.</summary>
         public ActionPanelShrineEventAnimation(SorcererStreetMap Map, int ActivePlayerIndex, ShrineEventMenu EventMenu, string AnimationPath)
             : base("Shrine Event", Map, false)
         {
@@ -30,7 +29,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Position = Map.ListPlayer[ActivePlayerIndex].GamePiece.Position;
         }
 
-        /// <summary>Plays a travel animation, then lands the player.</summary>
         public ActionPanelShrineEventAnimation(SorcererStreetMap Map, int ActivePlayerIndex, string AnimationPath, ActionPanelSpellLanding Landing)
             : base("Shrine Event", Map, false)
         {
@@ -48,9 +46,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Animation.AdvanceTo(0);
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
-            Seconds += GameTime.ElapsedGameTime.TotalSeconds;
+            Seconds += gameTime.ElapsedGameTime.TotalSeconds;
             if (Seconds < Animation.Duration)
             {
                 Animation.AdvanceTo(Seconds);

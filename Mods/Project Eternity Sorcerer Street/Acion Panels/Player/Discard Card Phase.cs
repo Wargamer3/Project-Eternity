@@ -10,6 +10,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelDiscardCardPhase : ActionPanelCardSelectionPhase
     {
         private const string PanelName = "DiscardCard";
+        private const int ImportanceBase = 10;
+        private const int StatKeepScoreDivisor = 9;
+        private const int NoDiscardKeepScore = 10000;
+        private const int SacrificeKeepScore = -10;
+        private const int NeutralKeepScore = -30;
+        private const int MultiElementKeepScore = 10;
+        private const int GlobalAbilityKeepScore = 20;
+        private const int EnchantedKeepScore = 20;
+        private const int TerritoryAbilityKeepScore = 20;
+        private const int CrowdedElementCount = 2;
+        private const int CrowdedElementKeepScore = -30;
+        private const int DuplicateKeepScore = -20;
+        private const int DefenseItemKeepScore = 25;
+        private const int ArmorKeepScore = 5;
+        private const int ToolKeepScore = 15;
+        private const int ScrollKeepScore = -15;
+        private const int ItemTypeKeepScore = 30;
+        private static readonly string[] ArrayCardElement = new string[] { TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement, TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement };
 
         private int MaximumCardsAllowed;
 
@@ -52,127 +70,273 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void ChooseCardForAI()
         {
-            List<TerrainSorcererStreet> ListVacantTerritory = new List<TerrainSorcererStreet>();
-            foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
-            {
-                foreach (TerrainSorcererStreet ActiveTerritory in ActiveLayer.ArrayTerrain)
-                {
-                    if (ActiveTerritory is ElementalTerrain && ActiveTerritory.TerrainTypeIndex != 0 && ActiveTerritory.PlayerOwner == null)
-                    {
-                        ListVacantTerritory.Add(ActiveTerritory);
-                    }
-                }
-            }
-
-            List<long> ListCardValue = new List<long>(ActivePlayer.ListCardInHand.Count);
-            int BestDefenderIndex = -1;
-            long BestDefenderValue = 0;
-            int GoldReserve = PlayerAIParameter.GetGoldReserve();
-
-            AISpellForecast Forecast = new AISpellForecast(Map, ActivePlayer, GoldReserve);
-
+            string DiscardedCardType = GetDiscardedCardTypeAI();
+            AISpellForecast Forecast = new AISpellForecast(Map, ActivePlayer, PlayerAIParameter.GetGoldReserve());
+            PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.Count - 1;
+            long LowestKeepScore = NoDiscardKeepScore;
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
-                Card HandCard = ActivePlayer.ListCardInHand[C];
-                CreatureCard Creature = ActivePlayer.GetCreatureInHand(C);
-                long CardValue = 0;
-                if (Creature != null)
+                if (ActivePlayer.ListCardInHand[C].CardType != DiscardedCardType)
                 {
-                    foreach (TerrainSorcererStreet Territory in ListVacantTerritory)
-                    {
-                        long ClaimValue = ActionPanelCreatureCardSelectionPhase.GetSummonValue(Map, ActivePlayer, Territory, Creature, GoldReserve, out _);
-                        CardValue = Math.Max(CardValue, ClaimValue);
-                    }
+                    continue;
+                }
 
-                    if (MaximumCardsAllowed > 0 && CardValue > BestDefenderValue)
-                    {
-                        BestDefenderValue = CardValue;
-                        BestDefenderIndex = C;
-                    }
-                }
-                else if (HandCard.CardType == ItemCard.ItemCardType)
+                long KeepScore = GetKeepScoreAI(C, Forecast) + DuplicateKeepScore * GetDuplicateCountAI(C);
+                if (KeepScore < LowestKeepScore)
                 {
-                    CardValue = GetEquipmentValue(HandCard);
-                }
-                else if (HandCard.CardType == SpellCard.SpellCardType)
-                {
-                    CardValue = Math.Max(0, Forecast.GetSpellValueForAI(HandCard, out _));
-                }
-                ListCardValue.Add(CardValue);
-            }
-
-            long LowestValue = long.MaxValue;
-            PlayerAICardToUseIndex = 0;
-            for (int C = 0; C < ListCardValue.Count; C++)
-            {
-                if (C != BestDefenderIndex && ListCardValue[C] <= LowestValue)
-                {
-                    LowestValue = ListCardValue[C];
+                    LowestKeepScore = KeepScore;
                     PlayerAICardToUseIndex = C;
                 }
             }
         }
 
-        private long GetEquipmentValue(Card Item)
+        private string GetDiscardedCardTypeAI()
         {
-            bool CanEquipItem = false;
-            TerrainSorcererStreet DefendedTerritory = null;
-            TerrainSorcererStreet InvaderTerritory = null;
-            int DefendedLandValue = 0;
-            foreach (TerrainSorcererStreet ActiveTerritory in ActivePlayer.ListSummonedCreature)
+            int CreatureCount = 0;
+            int ItemCount = 0;
+            int SpellCount = 0;
+            foreach (Card HandCard in ActivePlayer.ListCardInHand)
             {
-                if (!ActivePlayer.CanEquipBattleItem(ActiveTerritory.DefendingCreature, Item, Map))
+                if (HandCard.CardType == CreatureCard.CreatureCardType)
                 {
-                    continue;
+                    ++CreatureCount;
                 }
-
-                CanEquipItem = true;
-                int LandValue = ActiveTerritory.CalculateValue(Map.GetTerrainChainLevel(ActiveTerritory));
-                if (LandValue <= DefendedLandValue)
+                else if (HandCard.CardType == ItemCard.ItemCardType)
                 {
-                    continue;
+                    ++ItemCount;
                 }
-
-                int StrongestInvader = -1;
-                foreach (TerrainSorcererStreet EnemyTerritory in Map.ListSummonedCreature)
+                else if (HandCard.CardType == SpellCard.SpellCardType)
                 {
-                    if (ActiveTerritory.CanBeInvadedBy(EnemyTerritory.PlayerOwner))
-                    {
-                        CreatureCard Invader = EnemyTerritory.DefendingCreature;
-                        int Strength = Invader.CurrentHP + Invader.CurrentST;
-                        if (Strength > StrongestInvader)
-                        {
-                            StrongestInvader = Strength;
-                            InvaderTerritory = EnemyTerritory;
-                        }
-                    }
-                }
-
-                if (StrongestInvader >= 0)
-                {
-                    DefendedTerritory = ActiveTerritory;
-                    DefendedLandValue = LandValue;
+                    ++SpellCount;
                 }
             }
 
-            if (!CanEquipItem)
+            int CreatureWeight = (ImportanceBase - PlayerAIParameter.CreatureCardsImportance) * CreatureCount;
+            int ItemWeight = (ImportanceBase - PlayerAIParameter.ItemCardsImportance) * ItemCount;
+            int SpellWeight = (ImportanceBase - PlayerAIParameter.SpellCardsImportance) * SpellCount;
+            if (SpellWeight < CreatureWeight && ItemWeight <= CreatureWeight)
             {
-                return 0;
-            }
-            if (DefendedTerritory == null)
-            {
-                return 1;
+                return CreatureCard.CreatureCardType;
             }
 
-            int InvaderIndex = Map.ListPlayer.IndexOf(InvaderTerritory.PlayerOwner);
-            AIBattleForecast Trial = new AIBattleForecast(Map, DefendedTerritory, InvaderIndex, InvaderTerritory.DefendingCreature);
-            List<Card> ListNoItem = new List<Card> { null };
-            AIBattleForecast.ItemForecast WithoutItem = Trial.ChooseItem(ListNoItem, ListNoItem, false);
-            AIBattleForecast.ItemForecast WithItem = Trial.ChooseItem(ListNoItem, new List<Card> { Item }, false);
-            int DefenseGain = WithItem.Score - WithoutItem.Score;
+            if (ItemWeight < CreatureWeight || ItemWeight < SpellWeight)
+            {
+                return SpellCard.SpellCardType;
+            }
 
-            int Price = ActivePlayer.GetFinalCardCost(Item, Map);
-            return Math.Max(0, Convert.ToInt64(DefendedLandValue) * DefenseGain / (3 * AIBattleForecast.ItemSampleCount) - Price);
+            return ItemCard.ItemCardType;
+        }
+
+        private long GetKeepScoreAI(int HandIndex, AISpellForecast Forecast)
+        {
+            CreatureCard HandCreature = ActivePlayer.GetCreatureInHand(HandIndex);
+            if (HandCreature != null)
+            {
+                return GetCreatureKeepScoreAI(HandCreature);
+            }
+
+            ItemCard HandItem = ActivePlayer.GetItemInHand(HandIndex);
+            if (HandItem != null)
+            {
+                return GetItemKeepScoreAI(HandItem);
+            }
+
+            return Forecast.GetSpellValueForAI(ActivePlayer.ListCardInHand[HandIndex], out _);
+        }
+
+        private long GetCreatureKeepScoreAI(CreatureCard HandCreature)
+        {
+            long KeepScore = (ImportanceBase - PlayerAIParameter.InvasionAggressiveness) * HandCreature.CurrentST / StatKeepScoreDivisor
+                + PlayerAIParameter.CreatureSummonCost * HandCreature.CurrentHP / StatKeepScoreDivisor + HandCreature.CurrentHP + HandCreature.CurrentST;
+            foreach (KeyValuePair<CreatureCard.ElementalAffinity, int> LandRequirement in HandCreature.DicTerrainRequiement)
+            {
+                int OwnedLandCount = GetOwnedLandCountAI(LandRequirement.Key.ToString());
+                if (LandRequirement.Value == 1 && OwnedLandCount == 0)
+                {
+                    KeepScore /= 2;
+                }
+                else if (LandRequirement.Value >= 2 && OwnedLandCount < 2)
+                {
+                    KeepScore /= 4;
+                }
+            }
+
+            if (ActionPanelCreatureSummon.GetSummonDiscardCount(Map, HandCreature) > 0)
+            {
+                KeepScore += SacrificeKeepScore;
+            }
+
+            List<string> ListCreatureElement = GetCardElementsAI(HandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None));
+            if (ListCreatureElement.Count == 0)
+            {
+                KeepScore += NeutralKeepScore;
+            }
+            else if (ListCreatureElement.Count > 1)
+            {
+                KeepScore += MultiElementKeepScore;
+            }
+
+            KeepScore += GetCreatureAbilityKeepScoreAI(HandCreature);
+            foreach (string CreatureElement in ListCreatureElement)
+            {
+                int ElementCreatureCount = GetHandCreatureCountAI(CreatureElement);
+                if (ElementCreatureCount > CrowdedElementCount)
+                {
+                    KeepScore += CrowdedElementKeepScore * ElementCreatureCount;
+                }
+            }
+
+            return KeepScore;
+        }
+
+        private int GetCreatureAbilityKeepScoreAI(CreatureCard HandCreature)
+        {
+            TerrainSorcererStreet PlayerTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            AIEffectPreview CreaturePreview = new AIEffectPreview(new AIExpectedCreatureState(PlayerTerritory, ActivePlayer, HandCreature));
+            CreaturePreview.PreviewCardEffects(Map.SorcererStreetParams, HandCreature);
+            int KeepScore = CreaturePreview.ExpectedCreatureState.HandKeepScore;
+            if (HandCreature.GlobalAbilities.HasAnyAbility())
+            {
+                KeepScore += GlobalAbilityKeepScore;
+            }
+
+            if (HandCreature.HasActivationForRequirement(SorcererStreetMap.OnSummonedRequirementName))
+            {
+                KeepScore += EnchantedKeepScore;
+            }
+
+            if (HandCreature.TerritoryAbility != null)
+            {
+                KeepScore += TerritoryAbilityKeepScore;
+            }
+
+            return KeepScore;
+        }
+
+        private long GetItemKeepScoreAI(ItemCard HandItem)
+        {
+            long KeepScore = 0;
+            AIExpectedCreatureState ExpectedHolder = GetExpectedItemHolderAI(HandItem);
+            if (ExpectedHolder != null)
+            {
+                KeepScore = (ImportanceBase - PlayerAIParameter.InvasionAggressiveness) * ExpectedHolder.BonusST + PlayerAIParameter.CreatureSummonCost * ExpectedHolder.BonusHP
+                    + DefenseItemKeepScore * PlayerAIParameter.CreatureSummonCost * ExpectedHolder.DefenseAbilityCount;
+            }
+
+            switch (HandItem.ItemType)
+            {
+                case ItemCard.ItemTypes.Armor:
+                    KeepScore += ArmorKeepScore;
+                    break;
+
+                case ItemCard.ItemTypes.Tools:
+                    KeepScore += ToolKeepScore;
+                    break;
+
+                case ItemCard.ItemTypes.Scrolls:
+                    KeepScore += ScrollKeepScore;
+                    break;
+            }
+
+            return KeepScore + ItemTypeKeepScore - ItemTypeKeepScore * GetHandItemCountAI(HandItem.ItemType);
+        }
+
+        private AIExpectedCreatureState GetExpectedItemHolderAI(ItemCard HandItem)
+        {
+            TerrainSorcererStreet HolderTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            CreatureCard Holder = null;
+            if (ActivePlayer.ListSummonedCreature.Count > 0)
+            {
+                HolderTerritory = ActivePlayer.ListSummonedCreature[0];
+                Holder = HolderTerritory.DefendingCreature;
+            }
+
+            for (int C = 0; C < ActivePlayer.ListCardInHand.Count && Holder == null; C++)
+            {
+                Holder = ActivePlayer.GetCreatureInHand(C);
+            }
+
+            if (Holder == null)
+            {
+                return null;
+            }
+
+            AIEffectPreview ItemPreview = new AIEffectPreview(new AIExpectedCreatureState(HolderTerritory, ActivePlayer, Holder));
+            ItemPreview.PreviewCardEffects(Map.SorcererStreetParams, HandItem);
+            return ItemPreview.ExpectedCreatureState;
+        }
+
+        private int GetDuplicateCountAI(int HandIndex)
+        {
+            string HandCardPath = ActivePlayer.ListCardInHand[HandIndex].Path;
+            int DuplicateCount = 0;
+            for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
+            {
+                if (C != HandIndex && ActivePlayer.ListCardInHand[C].Path == HandCardPath)
+                {
+                    ++DuplicateCount;
+                }
+            }
+
+            return DuplicateCount;
+        }
+
+        private int GetOwnedLandCountAI(string Element)
+        {
+            int OwnedLandCount = 0;
+            foreach (TerrainSorcererStreet OwnedTerritory in ActivePlayer.ListSummonedCreature)
+            {
+                if (OwnedTerritory.DefendingCreature != null && Map.TerrainHolder.ListTerrainType[OwnedTerritory.TerrainTypeIndex] == Element)
+                {
+                    ++OwnedLandCount;
+                }
+            }
+
+            return OwnedLandCount;
+        }
+
+        private int GetHandCreatureCountAI(string Element)
+        {
+            int ElementCreatureCount = 0;
+            for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
+            {
+                CreatureCard HandCreature = ActivePlayer.GetCreatureInHand(C);
+                if (HandCreature != null && BattleTerrainBonuses.HasMatchingElement(HandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None), Element))
+                {
+                    ++ElementCreatureCount;
+                }
+            }
+
+            return ElementCreatureCount;
+        }
+
+        private int GetHandItemCountAI(ItemCard.ItemTypes ItemType)
+        {
+            int ItemTypeCount = 0;
+            for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
+            {
+                ItemCard HandItem = ActivePlayer.GetItemInHand(C);
+                if (HandItem != null && HandItem.ItemType == ItemType)
+                {
+                    ++ItemTypeCount;
+                }
+            }
+
+            return ItemTypeCount;
+        }
+
+        private static List<string> GetCardElementsAI(CardAbilities Abilities)
+        {
+            List<string> ListCardElement = new List<string>();
+            foreach (string Element in ArrayCardElement)
+            {
+                if (BattleTerrainBonuses.HasMatchingElement(Abilities, Element))
+                {
+                    ListCardElement.Add(Element);
+                }
+            }
+
+            return ListCardElement;
         }
 
         public override void OnCardSelected(Card CardSelected)

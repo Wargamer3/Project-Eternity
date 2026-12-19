@@ -67,9 +67,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void Update(GameTime GameTime)
+        public void Update(GameTime gameTime)
         {
-            Seconds += GameTime.ElapsedGameTime.TotalSeconds;
+            Seconds += gameTime.ElapsedGameTime.TotalSeconds;
             if (IntroAnimation != null && IsIntro)
             {
                 IntroAnimation.AdvanceTo(Seconds);

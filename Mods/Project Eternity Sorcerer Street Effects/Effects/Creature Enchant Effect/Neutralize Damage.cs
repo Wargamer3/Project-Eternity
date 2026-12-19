@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class NeutralizeDamageEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Neutralize Damage";
+        private const int AISummonScore = 10;
+        private const int AIHandKeepScore = 10;
 
         public AttackTypes[] ArrayNeutralizeType;
         private NumberTypes _SignOperator;
@@ -56,6 +58,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SummonScore += AISummonScore;
+            ExpectedCreatureState.HandKeepScore += AIHandKeepScore;
+            ++ExpectedCreatureState.DefenseAbilityCount;
             return true;
         }
 

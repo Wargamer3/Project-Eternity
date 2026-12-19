@@ -40,7 +40,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
 
             if (Value.Contains("random.", StringComparison.OrdinalIgnoreCase))
             {

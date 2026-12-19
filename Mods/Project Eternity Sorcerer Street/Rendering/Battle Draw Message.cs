@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -8,17 +7,15 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The layout clock is independent of the ability's battle hold.</summary>
     public sealed class BattleDrawMessage : IDisposable
     {
         public const int Duration = 75;
-        public const string Text = "Drew 1 Card";
         private const int SuppressionHoldFrames = 60;
         public int RemainingFrames;
         public string Message;
         public bool OnRight;
         public bool OnBothSides;
-        private Texture2D Middle, Right, Left;
+        private readonly BattleMessageBanner Banner;
         public bool Visible
         {
             get
@@ -34,10 +31,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void Show(bool OnRight)
+        public BattleDrawMessage()
         {
-            Show(Text, OnRight);
+            Banner = new BattleMessageBanner();
         }
+
         public void Show(string Message, bool OnRight)
         {
             this.Message = Message;
@@ -78,77 +76,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             return new Vector2(347, 410);
         }
-        public void Draw(CustomSpriteBatch Batch, SpriteFont Font, ContentManager Content)
+        public void Draw(CustomSpriteBatch g, SpriteFont Font, ContentManager Content)
         {
             if (!Visible || Font == null)
             {
                 return;
             }
 
-            if (Middle == null)
+            if (!Banner.IsLoaded)
             {
-                Middle = Load(Batch.GraphicsDevice, Content, "Middle");
-                Right = Load(Batch.GraphicsDevice, Content, "Right");
-                Left = Load(Batch.GraphicsDevice, Content, "Left");
+                Banner.Load(Content);
             }
 
-            DrawSide(Batch, Font, OnRight);
+            DrawSide(g, Font, OnRight);
             if (OnBothSides)
             {
-                DrawSide(Batch, Font, true);
+                DrawSide(g, Font, true);
             }
         }
 
-        private void DrawSide(CustomSpriteBatch Batch, SpriteFont Font, bool RightSide)
+        private void DrawSide(CustomSpriteBatch g, SpriteFont Font, bool RightSide)
         {
-            // RSL positions use a 1280x720 canvas. Use the host font at a 32-unit text height.
             Vector2 Scale = new Vector2(Constants.Width / 1280f, Constants.Height / 720f);
-            Vector2 Anchor = NativeAnchor(RightSide) * Scale;
-            float FontScale = 32f / Font.LineSpacing;
-            Vector2 TextSize = Font.MeasureString(Message) * FontScale;
-            float Width = ((int)(TextSize.X + 110) & 0xfffffe) + 1.5f;
-            float Height = TextSize.Y + 30;
-            float X = Anchor.X - (TextSize.X / 2 + 50) * Scale.X;
-            float Y = Anchor.Y - (TextSize.Y / 2 + 15) * Scale.Y;
-            Batch.Draw(Left, new Rectangle((int)X, (int)Y, (int)(32.5f * Scale.X), (int)(Height * Scale.Y)), Color.White);
-            Batch.Draw(Middle, new Rectangle((int)(X + 31 * Scale.X), (int)Y, (int)((Width - 61.7f) * Scale.X), (int)(Height * Scale.Y)), Color.White);
-            Batch.Draw(Right, new Rectangle((int)(X + (Width - 32) * Scale.X), (int)Y, (int)(32.5f * Scale.X), (int)(Height * Scale.Y)), Color.White);
-            Batch.DrawString(Font, Message, Anchor, Color.White, 0, Font.MeasureString(Message) / 2, FontScale * Scale, SpriteEffects.None, 0);
-        }
-        private static Texture2D Load(GraphicsDevice Device, ContentManager Content, string Part)
-        {
-            Texture2D Texture;
-            using (FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Content.RootDirectory, "Sorcerer Street", "Battle Messages", Part + ".png"))))
-            {
-                Texture = Texture2D.FromStream(Device, Stream);
-            }
-            Color[] ArrayPixel = new Color[Texture.Width * Texture.Height];
-            Texture.GetData(ArrayPixel);
-            for (int P = 0; P < ArrayPixel.Length; P++)
-            {
-                ArrayPixel[P] = Color.FromNonPremultiplied(ArrayPixel[P].ToVector4());
-            }
-            Texture.SetData(ArrayPixel);
-            return Texture;
+            Banner.Draw(g, Font, Message, NativeAnchor(RightSide) * Scale, Scale, false, Color.White, 0);
         }
         public void Dispose()
         {
             RemainingFrames = 0;
-            if (Middle != null)
-            {
-                Middle.Dispose();
-            }
-            if (Right != null)
-            {
-                Right.Dispose();
-            }
-            if (Left != null)
-            {
-                Left.Dispose();
-            }
-            Middle = null;
-            Right = null;
-            Left = null;
         }
     }
 }

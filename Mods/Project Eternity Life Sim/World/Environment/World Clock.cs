@@ -3,8 +3,12 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(Advance))]
     public class WorldClock
     {
+        internal WorldWeather Weather;
+        // The weather a replayed playtest was recorded in. It wins over every zone while set and is never saved.
+        public TimePeriod PlaytestWeather;
         public double Hour = 12;
         public int Day;
         public float HoursInDay = 24;

@@ -1,6 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A creature a spell was cast on, with the HP it had before the spell.</summary>
     public sealed class SpellCreatureResult
     {
         public readonly TerrainSorcererStreet Territory;

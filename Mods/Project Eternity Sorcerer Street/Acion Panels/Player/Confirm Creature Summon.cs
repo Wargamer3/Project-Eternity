@@ -47,7 +47,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 WaitingForSacrifices = false;
                 AITimer = 0;
-                // Cancelling sacrifice selection clears the choices without spending them.
                 if (ListSacrifice.Count > 0)
                 {
                     UseCard();

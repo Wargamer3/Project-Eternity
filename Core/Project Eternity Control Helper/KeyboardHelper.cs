@@ -391,10 +391,36 @@ namespace ProjectEternity.Core.ControlHelper
             return PlayerState.IsKeyDown(K);
         }
 
+        /// <summary>
+        /// Uses up the presses of this frame. A key still held afterwards counts as held, not as a new press, so the screen opened by the press does not receive it again.
+        /// </summary>
         internal static void ResetState()
         {
-            PlayerState = new KeyboardState();
-            PlayerStateLast = new KeyboardState();
+            PlayerStateLast = PlayerState;
+            InputLeftStatus = GetUsedStatus(InputLeftStatus);
+            InputRightStatus = GetUsedStatus(InputRightStatus);
+            InputUpStatus = GetUsedStatus(InputUpStatus);
+            InputDownStatus = GetUsedStatus(InputDownStatus);
+            InputConfirmStatus = GetUsedStatus(InputConfirmStatus);
+            InputCancelStatus = GetUsedStatus(InputCancelStatus);
+            InputCommand1Status = GetUsedStatus(InputCommand1Status);
+            InputCommand2Status = GetUsedStatus(InputCommand2Status);
+            InputLButtonStatus = GetUsedStatus(InputLButtonStatus);
+            InputRButtonStatus = GetUsedStatus(InputRButtonStatus);
+            InputSkipStatus = GetUsedStatus(InputSkipStatus);
+        }
+
+        /// <summary>
+        /// A status that reads as pressed this frame moves one frame further into the hold, where it no longer reads as pressed.
+        /// </summary>
+        private static int GetUsedStatus(int StatusValue)
+        {
+            if (InputPressed(StatusValue))
+            {
+                return StatusValue + 1;
+            }
+
+            return StatusValue;
         }
 
         public static bool InputLeftPressed()

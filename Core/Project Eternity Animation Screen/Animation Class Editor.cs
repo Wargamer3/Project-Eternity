@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -28,13 +28,26 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void Load()
         {
+            Load(null);
+        }
+
+        public void Load(string AnimationFile)
+        {
             foreach (KeyValuePair<string, Timeline> Timeline in LoadAllTimelines())
             {
                 DicTimeline.Add(Timeline.Key, Timeline.Value);
             }
 
 
-            base.Load();
+            InitMembers();
+            if (string.IsNullOrEmpty(AnimationFile))
+            {
+                LoadFromFile();
+            }
+            else
+            {
+                LoadFromFile(AnimationFile);
+            }
 
             PolygonEffect = new BasicEffect(GraphicsDevice);
 
@@ -73,7 +86,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public void AddLayer(AnimationLayer NewLayer)
         {
-            NewLayer.renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            NewLayer.renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth,
+                GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
 
             ListAnimationLayer.Add(NewLayer);
         }
@@ -148,9 +162,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise);
 
+            bool HasMaskedLayer = false;
+            for (int L = 0; L < ListAnimationLayer.BasicLayerCount; L++)
+            {
+                HasMaskedLayer |= ListAnimationLayer[L].HasLayerMasks();
+            }
             for (int L = 0; L < ListAnimationLayer.Count; L++)
             {
                 AnimationLayer ActiveLayer = ListAnimationLayer[L];
+                Texture2D LayerTexture = ActiveLayer.renderTarget;
 
                 if (ActiveLayer.ListPolygonCutter.Count > 0)
                 {
@@ -158,7 +178,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     g.End();
                     g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise);
 
-                    PolygonEffect.Texture = ActiveLayer.renderTarget;
+                    PolygonEffect.Texture = LayerTexture;
                     PolygonEffect.CurrentTechnique.Passes[0].Apply();
 
                     GraphicsDevice.RasterizerState = RasterizerState.CullNone;
@@ -172,7 +192,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
                 if (IsInEditMode || ActiveLayer.ListPolygonCutter.Count <= 0)
                 {
-                    g.Draw(ActiveLayer.renderTarget, Vector2.Zero, null, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.1f);
+                    float Depth = 0.1f;
+                    if (HasMaskedLayer)
+                    {
+                        Depth = L / (float)ListAnimationLayer.Count;
+                    }
+                    g.Draw(LayerTexture, Vector2.Zero, null, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.None, Depth);
                 }
             }
 
@@ -209,6 +234,32 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public void DrawLayer(CustomSpriteBatch g, AnimationLayer ActiveLayer, bool IsInEditMode, bool ShowBorderBoxes, bool ShowNextPositions, AnimationLayer Parent, bool DrawChild = true)
         {
+            if (DrawChild && ActiveLayer.HasLayerMasks())
+            {
+                ActiveLayer.BeginMaskCapture(g.GraphicsDevice);
+                try
+                {
+                    DrawLayerContents(g, ActiveLayer, IsInEditMode, ShowBorderBoxes, ShowNextPositions, Parent, DrawChild);
+                }
+                finally
+                {
+                    ActiveLayer.EndMaskCapture(g.GraphicsDevice);
+                }
+
+                int Frame = ActiveKeyFrame;
+                if (!IsInEditMode)
+                {
+                    Frame--;
+                }
+                ActiveLayer.DrawMaskCapture(g, Content, g.Scale, Frame, true);
+                return;
+            }
+
+            DrawLayerContents(g, ActiveLayer, IsInEditMode, ShowBorderBoxes, ShowNextPositions, Parent, DrawChild);
+        }
+
+        private void DrawLayerContents(CustomSpriteBatch g, AnimationLayer ActiveLayer, bool IsInEditMode, bool ShowBorderBoxes, bool ShowNextPositions, AnimationLayer Parent, bool DrawChild)
+        {
             if (!ActiveLayer.IsVisible)
             {
                 return;
@@ -217,7 +268,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             if (DrawChild)
             {
-                if (ActiveLayer.LayerBlendState == AnimationLayer.LayerBlendStates.Add)
+                if (ActiveLayer.LayerBlendState == AnimationLayer.LayerBlendStates.Add || ActiveLayer.IsMaskLayer)
                 {
                     g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
                 }
@@ -252,6 +303,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             for (int M = 0; M < ActiveLayer.ListActiveMarker.Count; M++)
             {
+                if (ActiveLayer.ListActiveMarker[M].DrawPreviewArtwork(g, Content))
+                {
+                    continue;
+                }
                 if (ActiveLayer.ListActiveMarker[M].Sprite != null)
                 {
                     SpriteEffects ActiveEffect = SpriteEffects.None;
@@ -274,13 +329,17 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             g.End();
 
-            DrawSceneTimelines(g, ActiveLayer, IsInEditMode, g.Scale);
+            DrawTimelinesOutsideSpriteBatch(g, ActiveLayer, IsInEditMode, g.Scale);
 
             if (DrawChild)
             {
                 for (int L = 0; L < ActiveLayer.ListChildren.Count; L++)
                 {
-                    DrawLayer(g, ActiveLayer.ListChildren[L], IsInEditMode, ShowBorderBoxes, ShowNextPositions, ActiveLayer);
+                    AnimationLayer Child = ActiveLayer.ListChildren[L];
+                    if (!Child.IsMaskLayer)
+                    {
+                        DrawLayer(g, Child, IsInEditMode, ShowBorderBoxes, ShowNextPositions, ActiveLayer);
+                    }
                 }
             }
 

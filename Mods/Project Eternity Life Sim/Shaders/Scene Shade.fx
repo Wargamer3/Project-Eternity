@@ -162,27 +162,43 @@ float4 PresentPS(QuadOut input) : SV_Target0
     return float4(Color, 1);
 }
 
+// Walks from the pixel toward the sun and keeps how much of the way is open sky. Pixels on one line through the sun share most of
+// their walk, so the light falls in lines from it. Each pixel starts its walk at its own fraction of a step, so the steps blend
+// into a smooth line once the blur below runs along the same lines.
 float4 ShaftPS(QuadOut input) : SV_Target0
 {
-    float2 Step = (SunUv - input.Uv) / 16.0;
-    float2 Perp = float2(-Step.y, Step.x) * float2(1.0, Aspect);
+    float2 Step = (SunUv - input.Uv) / 48.0;
+    float Start = frac(52.9829189 * frac(dot(input.Clip.xy, float2(0.06711056, 0.00583715))));
     float Acc = 0.0;
     float Weight = 0.0;
-    for (int i = 0; i < 16; i++)
+    float Fade = 1.0;
+    for (int i = 0; i < 48; i++)
     {
-        float Along = i + 1.0;
-        float Spread = Along / 16.0;
-        float2 Walk = input.Uv + Step * Along + Perp * (frac(Along * 0.37) - 0.5) * Spread * 6.0;
-        float Sky = tex2D(DepthSampler, Walk).r < 0.01 ? 1.0 : 0.0;
-        float Fade = lerp(1.0, 0.35, Spread);
-        Acc += Sky * Fade;
-        Weight += Fade;
+        float2 Walk = input.Uv + Step * (i + Start);
+        float Inside = all(Walk == saturate(Walk));
+        float Sky = tex2Dlod(DepthSampler, float4(Walk, 0, 0)).r < 0.01;
+        Acc += Sky * Fade * Inside;
+        Weight += Fade * Inside;
+        Fade *= 0.975;
     }
 
     float Glow = Acc / max(Weight, 0.001);
     float2 FromSun = (input.Uv - SunUv) * float2(1.0, Aspect);
     float Falloff = saturate(1.0 - length(FromSun) * 0.35);
     return Glow * Falloff;
+}
+
+// Blurs the shafts along the lines through the sun only, so the steps of the walk melt into the lines without widening them.
+float4 ShaftBlurPS(QuadOut input) : SV_Target0
+{
+    float2 Step = (SunUv - input.Uv) * 0.006;
+    float Sum = 0.0;
+    for (int i = -4; i <= 4; i++)
+    {
+        Sum += tex2Dlod(ShaftSampler, float4(input.Uv + Step * i, 0, 0)).r;
+    }
+
+    return Sum / 9.0;
 }
 
 technique Occlude
@@ -209,6 +225,15 @@ technique Shafts
     {
         VertexShader = compile vs_4_0 QuadVS();
         PixelShader = compile ps_4_0 ShaftPS();
+    }
+}
+
+technique ShaftBlur
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 QuadVS();
+        PixelShader = compile ps_4_0 ShaftBlurPS();
     }
 }
 

@@ -8,6 +8,11 @@ namespace ProjectEternity.Core
     {
         public string Evaluate(string Expression)
         {
+            if (IsPlainWholeNumber(Expression))
+            {
+                return Expression;
+            }
+
 #if !WINDOWS_UAP
             if (Expression.StartsWith("//C#"))
             {
@@ -149,461 +154,13 @@ namespace ProjectEternity.Core
 
             List<string> ListOperation = StackOperation.ToList();
 
-        #region Process sign operations
-            bool RightIsNumber;
-            bool LeftIsNumber;
-            string Right;
-            string Left;
-            double RightValue;
-            double LeftValue;
+            ProcessOperators(ListOperation, new string[] { "*", "/", "%" });
+            ProcessOperators(ListOperation, new string[] { "+", "-" });
+            ProcessOperators(ListOperation, new string[] { "<", "<=", ">", ">=" });
+            ProcessOperators(ListOperation, new string[] { "==", "!=" });
+            ProcessOperators(ListOperation, new string[] { "&&" });
+            ProcessOperators(ListOperation, new string[] { "||" });
 
-        #region Process divisions
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "/")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        ListOperation[O] = (LeftValue / RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        ListOperation[O] = "[" + (LeftX / RightX) + "," + (LeftY / RightY) + "]";
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #region Process multiplications
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "*")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        ListOperation[O] = (LeftValue * RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        ListOperation[O] = "[" + (LeftX * RightX) + "," + (LeftY * RightY) + "]";
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #region Process modulos.
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "%")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        ListOperation[O] = (LeftValue % RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        ListOperation[O] = "[" + (LeftX % RightX) + "," + (LeftY % RightY) + "]";
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #region Process additions.
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "+")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        ListOperation[O] = (LeftValue + RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        ListOperation[O] = "[" + (LeftX + RightX) + "," + (LeftY + RightY) + "]";
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #region Process subtractions.
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "-")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        ListOperation[O] = (LeftValue - RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        ListOperation[O] = "[" + (LeftX - RightX) + "," + (LeftY - RightY) + "]";
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #endregion
-        #region Proccess comparison operations
-        #region Process <, <=, >, >=
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "<" || ListOperation[O] == "<=" || ListOperation[O] == ">" || ListOperation[O] == ">=")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        if (ListOperation[O] == "<")
-                        {
-                            ListOperation[O] = (LeftValue < RightValue) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == "<=")
-                        {
-                            ListOperation[O] = (LeftValue <= RightValue) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == ">")
-                        {
-                            ListOperation[O] = (LeftValue > RightValue) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == ">=")
-                        {
-                            ListOperation[O] = (LeftValue >= RightValue) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Left + ListOperation[O] + Right);
-                        }
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        if (ListOperation[O] == "<")
-                        {
-                            ListOperation[O] = (LeftX + LeftY < RightX + RightY) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == "<=")
-                        {
-                            ListOperation[O] = (LeftX + LeftY <= RightX + RightY) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == ">")
-                        {
-                            ListOperation[O] = (LeftX + LeftY > RightX + RightY) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == ">=")
-                        {
-                            ListOperation[O] = (LeftX + LeftY >= RightX + RightY) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Left + ListOperation[O] + Right);
-                        }
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #region Process ==, !=
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "==" || ListOperation[O] == "!=")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        if (ListOperation[O] == "==")
-                        {
-                            ListOperation[O] = (LeftValue == RightValue) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == "!=")
-                        {
-                            ListOperation[O] = (LeftValue != RightValue) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Left + ListOperation[O] + Right);
-                        }
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        string[] ArrayRightExpression = Right.Split(',', '[', ']');
-                        string[] ArrayLeftExpression = Left.Split(',', '[', ']');
-
-                        double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
-                        double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
-
-                        if (ListOperation[O] == "<")
-                        {
-                            ListOperation[O] = (LeftX == RightX && LeftY == RightY) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == "<=")
-                        {
-                            ListOperation[O] = (LeftX != RightX || LeftY != RightY) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Right + ListOperation[O] + Left);
-                        }
-
-                        ListOperation[O] = "[" + (LeftX / RightX) + "," + (LeftY / RightY) + "]";
-                    }
-                    else if (!RightIsNumber && !LeftIsNumber)
-                    {
-                        if (ListOperation[O] == "==")
-                        {
-                            ListOperation[O] = (Left == Right) ? "1" : "0";
-                        }
-                        else if (ListOperation[O] == "!=")
-                        {
-                            ListOperation[O] = (Left != Right) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Left + ListOperation[O] + Right);
-                        }
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #endregion
-        #region Proccess logical operations
-        #region Process logical AND (&&)
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "&&")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        if ((LeftValue == 0 || LeftValue == 1) && (RightValue == 0 || RightValue == 1))
-                        {
-                            ListOperation[O] = (LeftValue == 1 && RightValue == 1) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Left + ListOperation[O] + Right + ", one of the values isn't a boolean.");
-                        }
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right + ", && operation not supported on 2D points.");
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #region Process logical OR (||)
-            for (int O = ListOperation.Count - 2; O >= 0; --O)
-            {
-                if (ListOperation[O] == "||")
-                {
-                    Right = ListOperation[O - 1];
-                    Left = ListOperation[O + 1];
-
-                    ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
-
-                    if (RightIsNumber && LeftIsNumber)
-                    {
-                        if ((LeftValue == 0 || LeftValue == 1) && (RightValue == 0 || RightValue == 1))
-                        {
-                            ListOperation[O] = (LeftValue == 1 || RightValue == 1) ? "1" : "0";
-                        }
-                        else
-                        {
-                            throw new Exception(Left + ListOperation[O] + Right + ", one of the values isn't a boolean.");
-                        }
-                    }
-                    else if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right + ", || operation not supported on 2D points.");
-                    }
-                    else
-                    {
-                        throw new Exception(Left + ListOperation[O] + Right);
-                    }
-
-
-                    ListOperation.RemoveAt(O + 1);
-                    ListOperation.RemoveAt(O - 1);
-                    --O;
-                }
-            }
-
-
-        #endregion
-        #endregion
             if (ListOperation.Count == 1)
             {
                 return ListOperation[0];
@@ -612,6 +169,187 @@ namespace ProjectEternity.Core
             {
                 throw new Exception(StackOperation.ToString() + " is invalid");
             }
+        }
+
+        private static bool IsPlainWholeNumber(string Expression)
+        {
+            if (Expression.Length == 0)
+            {
+                return false;
+            }
+
+            foreach (char ActiveChar in Expression)
+            {
+                if (ActiveChar < '0' || ActiveChar > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void ProcessOperators(List<string> ListOperation, string[] ArrayOperator)
+        {
+            for (int O = ListOperation.Count - 2; O >= 0; --O)
+            {
+                if (Array.IndexOf(ArrayOperator, ListOperation[O]) < 0)
+                {
+                    continue;
+                }
+
+                ListOperation[O] = ApplyOperator(ListOperation[O], ListOperation[O + 1], ListOperation[O - 1]);
+                ListOperation.RemoveAt(O + 1);
+                ListOperation.RemoveAt(O - 1);
+                --O;
+            }
+        }
+
+        private string ApplyOperator(string Operator, string Left, string Right)
+        {
+            bool RightIsNumber;
+            bool LeftIsNumber;
+            double RightValue;
+            double LeftValue;
+            ComputeValues(ref Right, ref Left, out RightValue, out LeftValue, out RightIsNumber, out LeftIsNumber);
+
+            if (RightIsNumber && LeftIsNumber)
+            {
+                return ApplyNumberOperator(Operator, LeftValue, RightValue, Left, Right);
+            }
+
+            if (Right[0].Equals('[') && Right.Last().Equals(']') && Left[0].Equals('[') && Left.Last().Equals(']'))
+            {
+                return ApplyVectorOperator(Operator, Left, Right);
+            }
+
+            if (!RightIsNumber && !LeftIsNumber && Operator == "==")
+            {
+                return ToBooleanText(Left == Right);
+            }
+
+            if (!RightIsNumber && !LeftIsNumber && Operator == "!=")
+            {
+                return ToBooleanText(Left != Right);
+            }
+
+            throw new Exception(Left + Operator + Right);
+        }
+
+        private static string ApplyNumberOperator(string Operator, double LeftValue, double RightValue, string Left, string Right)
+        {
+            switch (Operator)
+            {
+                case "*":
+                    return (LeftValue * RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                case "/":
+                    return (LeftValue / RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                case "%":
+                    return (LeftValue % RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                case "+":
+                    return (LeftValue + RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                case "-":
+                    return (LeftValue - RightValue).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                case "<":
+                    return ToBooleanText(LeftValue < RightValue);
+
+                case "<=":
+                    return ToBooleanText(LeftValue <= RightValue);
+
+                case ">":
+                    return ToBooleanText(LeftValue > RightValue);
+
+                case ">=":
+                    return ToBooleanText(LeftValue >= RightValue);
+
+                case "==":
+                    return ToBooleanText(LeftValue == RightValue);
+
+                case "!=":
+                    return ToBooleanText(LeftValue != RightValue);
+            }
+
+            if ((LeftValue != 0 && LeftValue != 1) || (RightValue != 0 && RightValue != 1))
+            {
+                throw new Exception(Left + Operator + Right + ", one of the values isn't a boolean.");
+            }
+
+            if (Operator == "&&")
+            {
+                return ToBooleanText(LeftValue == 1 && RightValue == 1);
+            }
+
+            return ToBooleanText(LeftValue == 1 || RightValue == 1);
+        }
+
+        private static string ApplyVectorOperator(string Operator, string Left, string Right)
+        {
+            string[] ArrayRightExpression = Right.Split(',', '[', ']');
+            string[] ArrayLeftExpression = Left.Split(',', '[', ']');
+
+            double RightX = Convert.ToDouble(ArrayRightExpression[0], System.Globalization.CultureInfo.InvariantCulture);
+            double RightY = Convert.ToDouble(ArrayRightExpression[1], System.Globalization.CultureInfo.InvariantCulture);
+
+            double LeftX = Convert.ToDouble(ArrayLeftExpression[0], System.Globalization.CultureInfo.InvariantCulture);
+            double LeftY = Convert.ToDouble(ArrayLeftExpression[1], System.Globalization.CultureInfo.InvariantCulture);
+
+            switch (Operator)
+            {
+                case "*":
+                    return ToVectorText(LeftX * RightX, LeftY * RightY);
+
+                case "/":
+                    return ToVectorText(LeftX / RightX, LeftY / RightY);
+
+                case "%":
+                    return ToVectorText(LeftX % RightX, LeftY % RightY);
+
+                case "+":
+                    return ToVectorText(LeftX + RightX, LeftY + RightY);
+
+                case "-":
+                    return ToVectorText(LeftX - RightX, LeftY - RightY);
+
+                case "<":
+                    return ToBooleanText(LeftX + LeftY < RightX + RightY);
+
+                case "<=":
+                    return ToBooleanText(LeftX + LeftY <= RightX + RightY);
+
+                case ">":
+                    return ToBooleanText(LeftX + LeftY > RightX + RightY);
+
+                case ">=":
+                    return ToBooleanText(LeftX + LeftY >= RightX + RightY);
+
+                case "==":
+                    return ToBooleanText(LeftX == RightX && LeftY == RightY);
+
+                case "!=":
+                    return ToBooleanText(LeftX != RightX || LeftY != RightY);
+            }
+
+            throw new Exception(Left + Operator + Right + ", " + Operator + " operation not supported on 2D points.");
+        }
+
+        private static string ToVectorText(double X, double Y)
+        {
+            return "[" + X.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + Y.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
+        }
+
+        private static string ToBooleanText(bool Value)
+        {
+            if (Value)
+            {
+                return "1";
+            }
+
+            return "0";
         }
 
 #if !WINDOWS_UAP

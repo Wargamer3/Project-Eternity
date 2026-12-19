@@ -5,7 +5,7 @@ using ProjectEternity.Core.Effects;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Prevents changing of levels in any territories in the target area for 2 rounds.
-    public sealed class EnchantDesertStormEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantDesertStormEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Desert Storm";
 
@@ -32,10 +32,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, -SpellBoardValue.GetLandUpgradeValue(ExpectedCreatureState.Territory.PlayerOwner) / 2);
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, -SpellBoardValue.GetLandUpgradeValue(ExpectedCreatureState.Owner) / 2);
             return true;
         }
 

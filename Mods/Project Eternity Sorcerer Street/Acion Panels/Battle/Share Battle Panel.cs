@@ -31,7 +31,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public BattleContent(ContentManager Content)
             {
-                // Headless battles use the same phases without presentation resources.
                 if (Content == null)
                 {
                     return;
@@ -134,9 +133,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawBattleBackground(CustomSpriteBatch g, SorcererStreetBattleContext Context)
         {
-            // The map already rendered this scene before drawing the board. Binding the
-            // target again returns to the backbuffer, and a debug device clears that
-            // discarded buffer to purple. The battle-end fade would then reveal it.
             Context.Background.Draw(g, Constants.Width, Constants.Height);
         }
 
@@ -147,7 +143,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static bool HasFinishedUpdatingBars(GameTime gameTime, SorcererStreetBattleContext Battle)
         {
-            // The bars wait for the current ability's intro.
             if (Battle.AbilitySequence.HoldsBars)
             {
                 return true;
@@ -406,7 +401,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 bool DefenderAnimated = Context.DefenderCreature.EffectAnimation != null || (Context.DefenderCreature.Animation != null && Context.DefenderCreature.Animation.IsAnimated);
                 bool InvaderAnimated = Context.InvaderCreature.EffectAnimation != null || (Context.InvaderCreature.Animation != null && Context.InvaderCreature.Animation.IsAnimated);
-                // The swing is a full-screen picture. Drawing it after the left card hides that card, so the only one left is the one on the right.
                 if (DefenderAnimated && !InvaderAnimated)
                 {
                     DrawDefenderBattle(g, BattleAssets, Context);
@@ -426,7 +420,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static void RedrawCardCoveredByAbility(CustomSpriteBatch g, SorcererStreetBattleContext Context)
         {
-            BattleCreatureInfo EffectCreature = Context.AbilityPlayback.AnimationCreature;
+            BattleCreatureInfo EffectCreature = Context.AbilityPlayback.PlayingAnimationCreature;
             if (EffectCreature == null)
             {
                 return;

@@ -24,7 +24,7 @@ for path in [project, root / "Runtime/UIContent.targets", root / "Runtime/ModelS
         existing.add("content/" + match[1].replace("\\", "/").lower())
 
 folders = ["Sorcerer Street", "Animations", "Deathmatch/Lobby Menu", "Deathmatch/Battle Menu", "Deathmatch/Units", "Fonts", "Editors", "Title Screen/Main Menu", "Triple Thunder/Menus", "SFX", "Assets", "3D"]
-allowed = {".xnb", ".pec", ".pesc", ".pes", ".pea", ".peab", ".pebo", ".pefx", ".pem", ".pet", ".glb", ".json", ".png", ".mp3", ".wav", ".peb", ".bin", ".ini"}
+allowed = {".xnb", ".pec", ".pesc", ".pes", ".pese", ".pesh", ".pea", ".peab", ".pebo", ".pefx", ".pem", ".pet", ".glb", ".json", ".png", ".mp3", ".wav", ".peb", ".bin", ".ini", ".mp4"}
 assets = {}
 for base in [prepared, source]:
     for folder in folders:

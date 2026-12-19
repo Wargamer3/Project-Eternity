@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Restores the viewing distance before applying the spell.</summary>
     public sealed class ActionPanelSpellCameraReturnPhase : ActionPanelSpellAnimation
     {
         private const double CameraReturnSeconds = 30.0 / 60;

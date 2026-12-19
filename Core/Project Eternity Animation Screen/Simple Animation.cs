@@ -435,13 +435,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 if (ListAnimationLayer[L].renderTarget == null || ListAnimationLayer[L].renderTarget.Width != GameScreen.GraphicsDevice.PresentationParameters.BackBufferWidth
                     || ListAnimationLayer[L].renderTarget.Height != GameScreen.GraphicsDevice.PresentationParameters.BackBufferHeight)
                 {
-                    ListAnimationLayer[L].renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+                    ListAnimationLayer[L].renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth,
+                        GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
                 }
 
                 GameScreen.GraphicsDevice.SetRenderTarget(ListAnimationLayer[L].renderTarget);
                 GameScreen.GraphicsDevice.Clear(Color.Transparent);
 
-                DrawLayer(g, ListAnimationLayer[L], false, false, null, true);
+                DrawRuntimeLayer(g, ListAnimationLayer[L], false, false, null, true, ActiveKeyFrame - 1);
             }
         }
 
@@ -449,7 +450,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             for (int L = 0; L < ListAnimationLayer.BasicLayerCount; ++L)
             {
-                g.Draw(ListAnimationLayer[L].renderTarget, Vector2.Zero, Color.White);
+                AnimationLayer Layer = ListAnimationLayer[L];
+                g.Draw(Layer.renderTarget, Vector2.Zero, Color.White);
             }
         }
     }

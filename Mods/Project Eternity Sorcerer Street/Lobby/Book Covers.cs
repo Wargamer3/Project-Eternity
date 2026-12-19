@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
+using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Rendering;
 
@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public string SurfacePath(int Surface)
             {
-                return Path.Combine(Folder, "Surface " + (Surface + 1).ToString("00", CultureInfo.InvariantCulture) + ".png");
+                return Folder + "/Surface " + (Surface + 1).ToString("00", CultureInfo.InvariantCulture);
             }
         }
         public static IReadOnlyList<Cover> Available => ArrayCover.Value;
@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string CoverFolder = Path.Combine("Sorcerer Street", "Book Covers");
             string ContentFolder = ContentPaths.GetReadPath("Content");
             string ArtworkRoot = Path.GetFullPath(Path.Combine(ContentFolder, CoverFolder));
-            string[] ArrayPreviewPath = Directory.GetFiles(ArtworkRoot, "Surface 11.png", SearchOption.AllDirectories);
+            string[] ArrayPreviewPath = Directory.GetFiles(ArtworkRoot, "Surface 11.xnb", SearchOption.AllDirectories);
             Array.Sort(ArrayPreviewPath, StringComparer.Ordinal);
             List<Cover> ListCover = new List<Cover>();
             foreach (string PreviewPath in ArrayPreviewPath)
@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Name = "Cover " + Path.GetFileName(ArtworkFolder),
                     Model = CoverId,
-                    Folder = Path.Combine(CoverFolder, CoverId),
+                    Folder = "Sorcerer Street/Book Covers/" + CoverId,
                     UseEmbeddedArtwork = ListCover.Count == 0,
                 });
             }
@@ -83,47 +83,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
     }
 
-    /// <summary>One presentation's cover textures. Only textures decoded by this session are owned here.</summary>
-    public sealed class BookCoverBinding : IDisposable
+    public sealed class BookCoverBinding
     {
         private readonly Dictionary<string, Texture2D> DicBinding;
-        private readonly List<Texture2D> ListOwnedTexture;
-        private bool Disposed;
         public BookCovers.Cover Cover { get; }
         public IReadOnlyDictionary<string, Texture2D> Textures { get; }
-        public int OwnedTextureCount => ListOwnedTexture.Count;
 
-        public BookCoverBinding(GraphicsDevice Device, CardBook Book, string ContentRoot = "Content")
+        public BookCoverBinding(ContentManager Content, CardBook Book)
         {
             DicBinding = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
-            ListOwnedTexture = new List<Texture2D>();
             Cover = BookCovers.GetCover(Book.BookModel);
             Textures = new ReadOnlyDictionary<string, Texture2D>(DicBinding);
             if (!Cover.UseEmbeddedArtwork)
             {
-                Dictionary<string, Texture2D> DicTextureByHash = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
                 for (int S = 0; S < BookCovers.SurfaceCount; S++)
                 {
-                    byte[] ArrayImageByte = File.ReadAllBytes(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(ContentRoot, Cover.SurfacePath(S))));
-                    string Hash;
-                    using (SHA256 Digest = SHA256.Create())
-                    {
-                        Hash = BitConverter.ToString(Digest.ComputeHash(ArrayImageByte)).Replace("-", string.Empty);
-                    }
-                    if (!DicTextureByHash.TryGetValue(Hash, out Texture2D Texture))
-                    {
-                        using MemoryStream Stream = new MemoryStream(ArrayImageByte, false);
-                        Texture = Texture2D.FromStream(Device, Stream);
-                        Texture.Name = Cover.Name + " " + BookCovers.SurfaceName(S);
-                        DicTextureByHash.Add(Hash, Texture);
-                        ListOwnedTexture.Add(Texture);
-                    }
-                    DicBinding.Add(BookCovers.SurfaceName(S), Texture);
+                    DicBinding.Add(BookCovers.SurfaceName(S), Content.Load<Texture2D>(Cover.SurfacePath(S)));
                 }
             }
         }
 
-        // The first cover keeps the artwork embedded in the model, so its surfaces have no texture here.
         public bool HasSurfaceTexture(int Surface)
         {
             return DicBinding.ContainsKey(BookCovers.SurfaceName(Surface));
@@ -132,21 +111,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D GetSurfaceTexture(int Surface)
         {
             return DicBinding[BookCovers.SurfaceName(Surface)];
-        }
-
-        public void Dispose()
-        {
-            if (Disposed)
-            {
-                return;
-            }
-            Disposed = true;
-            foreach (Texture2D OwnedTexture in ListOwnedTexture)
-            {
-                OwnedTexture.Dispose();
-            }
-            ListOwnedTexture.Clear();
-            DicBinding.Clear();
         }
     }
 }

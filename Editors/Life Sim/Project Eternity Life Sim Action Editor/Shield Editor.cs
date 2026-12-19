@@ -1,6 +1,6 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
+using System.Windows.Forms;
 using System.Collections.Generic;
 using ProjectEternity.Core.Editor;
 using ProjectEternity.GameScreens.LifeSimScreen;
@@ -24,9 +24,8 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
-                FileStream fs = File.Create(FilePath);
-                fs.Close();
-                SaveItem(FilePath, FilePath);
+                txtName.Text = Path.GetFileNameWithoutExtension(FilePath);
+                SaveItem(FilePath, txtName.Text);
             }
 
             LoadCharacter(this.FilePath);
@@ -36,7 +35,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             EditorInfo[] Info = new EditorInfo[]
             {
-                new EditorInfo(new string[] { EditorHelper.GUIRootPathLifeSimShields }, "Life Sim/Shields/", new string[] { ".pea" }, typeof(ShieldEditor), true, null, false),
+                new EditorInfo(new string[] { EditorHelper.GUIRootPathLifeSimShields }, "Life Sim/Shields/", new string[] { ".pes" }, typeof(ShieldEditor), true, null, false),
             };
 
             return Info;
@@ -46,27 +45,39 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             this.Text = ItemName + " - Shield Editor";
 
+            Shield EditedShield = new Shield();
+            EditedShield.Name = txtName.Text;
+            EditedShield.Description = txtDescription.Text;
+            EditedShield.Bulk = txtBulk.Text;
+            EditedShield.RaisedBonus = Convert.ToInt32(txtArmorClass.Value);
+            EditedShield.Hardness = Convert.ToInt32(txtHardness.Value);
+            EditedShield.HitPoints = Convert.ToInt32(txtHitPoints.Value);
+            EditedShield.BrokenThreshold = Convert.ToInt32(txtBrokenThreshold.Value);
+            EditedShield.SpeedPenaltyFeet = Convert.ToInt32(txtSpeedPenalty.Value);
+
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
-
-            BW.Write(txtName.Text);
-            BW.Write(txtDescription.Text);
-
-
-            FS.Close();
+            EditedShield.Write(BW);
             BW.Close();
+            FS.Close();
         }
 
         private void LoadCharacter(string ShieldPath)
         {
-            Name = ShieldPath.Substring(0, ShieldPath.Length - 4).Substring(25);
+            Name = Path.GetFileNameWithoutExtension(ShieldPath);
 
-            Shield LoadedShield = new Shield(Name, null);
+            Shield LoadedShield = new Shield(File.OpenRead(ShieldPath));
 
             this.Text = LoadedShield.Name + " - Shield Editor";
 
-            txtName.Text = Name;
+            txtName.Text = LoadedShield.Name;
             txtDescription.Text = LoadedShield.Description;
+            txtBulk.Text = LoadedShield.Bulk;
+            txtArmorClass.Value = LoadedShield.RaisedBonus;
+            txtHardness.Value = LoadedShield.Hardness;
+            txtHitPoints.Value = LoadedShield.HitPoints;
+            txtBrokenThreshold.Value = LoadedShield.BrokenThreshold;
+            txtSpeedPenalty.Value = LoadedShield.SpeedPenaltyFeet;
 
         }
 
@@ -127,7 +138,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

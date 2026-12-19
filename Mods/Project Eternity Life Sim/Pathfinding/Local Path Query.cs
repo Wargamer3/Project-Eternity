@@ -94,8 +94,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public readonly NavSourceGeometry Source;
             public readonly ChunkNavMesh Mesh;
             public readonly int Hash;
+            public readonly float BlockerRadius;
 
-            public CachedMesh(NavSourceGeometry Source, int Hash)
+            public CachedMesh(NavSourceGeometry Source, int Hash, float BlockerRadius)
             {
                 this.Source = new NavSourceGeometry();
                 foreach (NavTriangle ActiveTriangle in Source.Triangles)
@@ -109,7 +110,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 this.Source.Blockers.AddRange(Source.Blockers);
-                this.Mesh = ChunkNavMesh.Bake(this.Source);
+                this.Source.Trunks.AddRange(Source.Trunks);
+                this.BlockerRadius = BlockerRadius;
+                this.Mesh = ChunkNavMesh.Bake(this.Source, BlockerRadius);
                 this.Hash = Hash;
             }
         }
@@ -149,12 +152,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Hash.Add(ActiveBlocker.Floor);
             }
 
+            foreach (TreeTrunk Trunk in Source.Trunks)
+            {
+                Hash.Add(Trunk.Collider);
+                Hash.Add(Trunk.Position);
+                Hash.Add(Trunk.Scale);
+            }
+
             return Hash.ToHashCode();
         }
 
         static bool SameGeometry(NavSourceGeometry First, NavSourceGeometry Second)
         {
-            if (First.Triangles.Count != Second.Triangles.Count || First.Links.Count != Second.Links.Count || First.Blockers.Count != Second.Blockers.Count)
+            if (First.Triangles.Count != Second.Triangles.Count || First.Links.Count != Second.Links.Count || First.Blockers.Count != Second.Blockers.Count
+                || First.Trunks.Count != Second.Trunks.Count)
             {
                 return false;
             }
@@ -189,12 +200,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            for (int T = 0; T < First.Trunks.Count; T++)
+            {
+                TreeTrunk A = First.Trunks[T];
+                TreeTrunk B = Second.Trunks[T];
+                if (A.Collider != B.Collider || A.Position != B.Position || A.Scale != B.Scale)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
         public static List<PathSegment> Find(LifeSimMap Chunk, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks = false, IList<NavCut> Cuts = null,
-            IList<NavOffMeshLink> ExtraLinks = null, IList<FurnitureItem> Furniture = null, IList<BuildingItem> Buildings = null, PlacedPiece Ignore = null, float RoadPreference = 0f)
+            IList<NavOffMeshLink> ExtraLinks = null, IList<FurnitureItem> Furniture = null, IList<BuildingItem> Buildings = null, PlacedPiece Ignore = null, float RoadPreference = 0f, FurnitureItem OpeningDoor = null)
         {
+            FurnitureItem OmittedObstacle = null;
+            if (Body != null)
+            {
+                OmittedObstacle = Body.OmittedObstacle;
+            }
             MapInfo PieceChunk;
 
             if (Chunk.Chunk != null)
@@ -218,6 +244,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Source = GridNavGeometry.Build(Chunk, true);
                 }
+                List<Structure> ListStructures = new List<Structure>();
+                List<PieceGroup> ListGroups = new List<PieceGroup>();
+                StructureWorld.Near(PieceChunk, 0f, 0f, Chunk.MapSize.X * Chunk.TileSize.X, Chunk.MapSize.Y * Chunk.TileSize.Y, ListStructures, ListGroups);
+                AddStairAndLadderSurfaces(PieceChunk, Source, ListGroups);
             }
 
             RoadTravel.Mark(PieceChunk, Source);
@@ -247,9 +277,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListBuildingsOrDefault = Chunk.Buildings;
             }
 
-            NavSourceGeometry Open = WithoutSolids(Source, ListFurnitureOrDefault, ListBuildingsOrDefault, Ignore);
-            StructureWorld.StructureSolidsAround(PieceChunk, NearSolids, Open.Blockers, Ignore);
-            ForestScatter.Collect(PieceChunk, Open.Blockers);
+            NavSourceGeometry Open = WithoutSolids(Source, ListFurnitureOrDefault, ListBuildingsOrDefault, Ignore, OmittedObstacle);
+            StructureWorld.StructureSolidsAround(PieceChunk, NearSolids, Open.Blockers, Ignore, OmittedObstacle);
+            BuiltDoor.AddSwungSolid(OpeningDoor, PieceChunk, Open.Blockers);
+            ForestScatter.Collect(PieceChunk, Open.Blockers, Open.Trunks);
 
             bool NearRoad = RoadTravel.IsNearby(PieceChunk, Start);
             float? SelectedRoadPreference;
@@ -283,14 +314,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static List<PathSegment> Find(MapInfo Chunk, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks = false, IList<NavCut> Cuts = null,
             IList<NavOffMeshLink> ExtraLinks = null, IList<FurnitureItem> Furniture = null, IList<BuildingItem> Buildings = null, PlacedPiece Ignore = null, IList<MapInfo> RouteChunks = null,
-            float RoadPreference = 0f)
+            float RoadPreference = 0f, FurnitureItem OpeningDoor = null)
         {
             if (Chunk != null && Chunk.Kind == GroundKind.Grid && Chunk.MapMapContainer != null && Chunk.MapMapContainer.ActiveMap is LifeSimMap Grid)
             {
-                return Find(Grid, Start, Goal, Body, Style, PreferOptionalLinks, Cuts, ExtraLinks, Furniture, Buildings, Ignore, RoadPreference);
+                return Find(Grid, Start, Goal, Body, Style, PreferOptionalLinks, Cuts, ExtraLinks, Furniture, Buildings, Ignore, RoadPreference, OpeningDoor);
             }
         
         
+            FurnitureItem OmittedObstacle = null;
+            if (Body != null)
+            {
+                OmittedObstacle = Body.OmittedObstacle;
+            }
             NavSourceGeometry Source = FromHeights(Chunk);
             if (Source == null || Source.Triangles.Count == 0)
             {
@@ -304,34 +340,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Open.Triangles.AddRange(Source.Triangles);
             Open.Links.AddRange(Source.Links);
             Open.Blockers.AddRange(Source.Blockers);
-            bool Across = ChunkCross.Outside(Chunk, Start.X, Start.Y) || ChunkCross.Outside(Chunk, Goal.X, Goal.Y);
+            Open.Trunks.AddRange(Source.Trunks);
             float MinX = Math.Min(Start.X, Goal.X) - AcrossReach;
             float MinY = Math.Min(Start.Y, Goal.Y) - AcrossReach;
             float MaxX = Math.Max(Start.X, Goal.X) + AcrossReach;
             float MaxY = Math.Max(Start.Y, Goal.Y) + AcrossReach;
+            // A route between two points in this chunk can still pass through a doorway in the next chunk.
+            bool Across = ChunkCross.Outside(Chunk, MinX, MinY) || ChunkCross.Outside(Chunk, MaxX, MaxY);
             if (Furniture != null || Buildings != null)
             {
-                StructureWorld.Solids(Furniture, Buildings, Vector2.Zero, Open.Blockers, Ignore);
+                StructureWorld.Solids(Furniture, Buildings, Vector2.Zero, Open.Blockers, Ignore, OmittedObstacle);
                 if (Across)
                 {
-                    StructureWorld.StructureSolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Open.Blockers, Ignore);
+                    StructureWorld.StructureSolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Open.Blockers, Ignore, OmittedObstacle);
                 }
                 else
                 {
-                    StructureWorld.StructureSolidsAround(Chunk, NearSolids, Open.Blockers, Ignore);
+                    StructureWorld.StructureSolidsAround(Chunk, NearSolids, Open.Blockers, Ignore, OmittedObstacle);
                 }
             }
             else if (Across)
             {
-                StructureWorld.SolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Open.Blockers, Ignore);
+                StructureWorld.SolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Open.Blockers, Ignore, OmittedObstacle);
             }
             else
             {
-                StructureWorld.SolidsAround(Chunk, NearSolids, Open.Blockers, Ignore);
+                StructureWorld.SolidsAround(Chunk, NearSolids, Open.Blockers, Ignore, OmittedObstacle);
             }
         
         
-            ForestScatter.Collect(Chunk, Open.Blockers);
+            BuiltDoor.AddSwungSolid(OpeningDoor, Chunk, Open.Blockers);
+            ForestScatter.Collect(Chunk, Open.Blockers, Open.Trunks);
             if (Across)
             {
                 IList<MapInfo> ListRouteChunks2 = RouteChunks;
@@ -347,7 +386,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListRouteChunksOrDefault = ChunkCross.Maps;
                 }
 
-                AddNeighbours(Chunk, MinX, MinY, MaxX, MaxY, Open, ListRouteChunksOrDefault, Ignore);
+                AddNeighbours(Chunk, MinX, MinY, MaxX, MaxY, Open, ListRouteChunksOrDefault, Ignore, OmittedObstacle);
             }
         
         
@@ -413,7 +452,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            return FindWithRoads(Ground, Start, Goal, Body, Style, PreferOptionalLinks, RoadsPreferred, ListRoads);
+            return FindWithRoads(Ground, Start, Goal, Body, Style, PreferOptionalLinks, RoadsPreferred, ListRoads, PhysicsManager.CharacterRadius);
         }
 
         static bool Wide(MapInfo Chunk)
@@ -446,18 +485,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListJourney = JourneyRoads(Chunk, Chunks);
             }
 
-            List<BoxVolume> ListSelectedBlockers;
-
-            if (Ground == null)
-            {
-                ListSelectedBlockers = null;
-            }
-            else
-            {
-                ListSelectedBlockers = Ground.Blockers;
-            }
-
-            List<Vector3> ListRoute = CoarseRoute(Chunk, Chunks, ListSelectedBlockers, Start, Goal, ListJourney, RoadPreference);
+            List<Vector3> ListRoute = CoarseRoute(Chunk, Chunks, Ground, Start, Goal, ListJourney, RoadPreference);
             Vector3 Aim = Goal;
             bool Last = true;
             int Reach = -1;
@@ -598,7 +626,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<PathSegment> ListDetail = FindWithRoads(Clip(Ground, MinX, MinY, MaxX, MaxY), Start, DetailGoal, Body, Style, PreferOptionalLinks, RoadPreference, Roads);
+            List<PathSegment> ListDetail = FindWithRoads(Clip(Ground, MinX, MinY, MaxX, MaxY), Start, DetailGoal, Body, Style, PreferOptionalLinks, RoadPreference, Roads, PhysicsManager.CharacterRadius);
             if (ListDetail.Count == 0)
             {
                 return ListDetail;
@@ -769,7 +797,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BakeWindow(Start, Aim, out MinX, out MinY, out MaxX, out MaxY);
             float Pad = AcrossReach;
             StructureWorld.SolidsWithin(Chunk, MinX - Pad, MinY - Pad, MaxX + Pad, MaxY + Pad, Open.Blockers);
-            ForestScatter.Collect(Chunk, Open.Blockers);
+            ForestScatter.Collect(Chunk, Open.Blockers, Open.Trunks);
             AddNeighbours(Chunk, MinX - Pad, MinY - Pad, MaxX + Pad, MaxY + Pad, Open, Chunks, null);
             return WithLocalChanges(Open, Cuts, Links);
         }
@@ -923,6 +951,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (TreeTrunk Trunk in Source.Trunks)
+            {
+                BoundingBox Bounds = Trunk.Bounds();
+                float Pad = TreeTrunk.WalkingClearance;
+                if (Bounds.Max.X + Pad >= MinX && Bounds.Min.X - Pad <= MaxX && Bounds.Max.Z + Pad >= MinY && Bounds.Min.Z - Pad <= MaxY)
+                {
+                    Kept.Trunks.Add(Trunk);
+                }
+            }
+
             return Kept;
         }
 
@@ -987,7 +1025,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static List<Vector3> CoarseRoute(MapInfo Home, IList<MapInfo> Chunks, IList<BoxVolume> Blockers, Vector3 Start, Vector3 Goal, List<RoadTravel.RoadPatch> Roads, float? Preference)
+        static List<Vector3> CoarseRoute(MapInfo Home, IList<MapInfo> Chunks, NavSourceGeometry Ground, Vector3 Start, Vector3 Goal, List<RoadTravel.RoadPatch> Roads, float? Preference)
         {
             HeightField Field;
             if (Home == null)
@@ -1021,11 +1059,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (Blockers != null)
+            if (Ground != null)
             {
-                for (int B = 0; B < Blockers.Count; B++)
+                foreach (BoxVolume Blocker in Ground.Blockers)
                 {
-                    StampBlocked(DicId, ListWalk, ListCellX, ListCellZ, Step, Blockers[B]);
+                    StampBlocked(DicId, ListWalk, ListPoint, ListCellX, ListCellZ, Step, Blocker);
+                }
+                foreach (TreeTrunk Trunk in Ground.Trunks)
+                {
+                    StampTrunk(DicId, ListWalk, ListCellX, ListCellZ, Step, Trunk.WalkingFootprint());
                 }
             }
 
@@ -1307,7 +1349,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !Flooded(Chunk, (X + X1) * 0.5f * Step, (Z + Z1) * 0.5f * Step, Mid);
         }
 
-        static void StampBlocked(Dictionary<long, int> Id, List<bool> Walk, List<int> CellX, List<int> CellZ, float Step, BoxVolume Box)
+        static void StampBlocked(Dictionary<long, int> Id, List<bool> Walk, List<Vector3> Points, List<int> CellX, List<int> CellZ, float Step, BoxVolume Box)
         {
             float Reach = 0.5f * (float)Math.Sqrt(Box.Width * Box.Width + Box.Length * Box.Length) + NavMeshLimits.AgentRadius;
             int X0 = SampleIndex(Box.Position.X - Reach, Step, int.MaxValue);
@@ -1326,10 +1368,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
+                    float Feet = Points[Index].Z;
+                    if (Box.Position.Z > Feet + NavMeshLimits.StandingHeight || Box.Position.Z + Box.Height < Feet)
+                    {
+                        continue;
+                    }
+
                     float Along;
                     float Across;
                     Box.MapToLocal(CellX[Index] * Step, CellZ[Index] * Step, out Along, out Across);
                     if (Math.Abs(Along) <= LimitX && Math.Abs(Across) <= LimitY)
+                    {
+                        Walk[Index] = false;
+                    }
+                }
+            }
+        }
+
+        static void StampTrunk(Dictionary<long, int> Id, List<bool> Walk, List<int> CellX, List<int> CellZ, float Step, Vector2[] Outline)
+        {
+            if (Outline.Length < 3)
+            {
+                return;
+            }
+            Vector2 Min = Outline[0];
+            Vector2 Max = Min;
+            foreach (Vector2 OutlinePoint in Outline)
+            {
+                Min = Vector2.Min(Min, OutlinePoint);
+                Max = Vector2.Max(Max, OutlinePoint);
+            }
+
+            int X0 = SampleIndex(Min.X, Step, int.MaxValue);
+            int X1 = SampleIndex(Max.X, Step, int.MaxValue);
+            int Z0 = SampleIndex(Min.Y, Step, int.MaxValue);
+            int Z1 = SampleIndex(Max.Y, Step, int.MaxValue);
+            for (int Z = Z0; Z <= Z1; Z++)
+            {
+                for (int X = X0; X <= X1; X++)
+                {
+                    int Index;
+                    if (!Id.TryGetValue(SampleKey(X, Z), out Index))
+                    {
+                        continue;
+                    }
+                    Vector2 Point = new Vector2(CellX[Index] * Step, CellZ[Index] * Step);
+                    bool Inside = true;
+                    for (int P = 0; P < Outline.Length; P++)
+                    {
+                        Vector2 A = Outline[P];
+                        if (TreeTrunk.Cross(Outline[(P + 1) % Outline.Length] - A, Point - A) < 0f)
+                        {
+                            Inside = false;
+                            break;
+                        }
+                    }
+                    if (Inside)
                     {
                         Walk[Index] = false;
                     }
@@ -1389,7 +1483,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Ground and trees of the loaded chunks under a rectangle local to Chunk, moved into Chunk's frame.
-        static void AddNeighbours(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY, NavSourceGeometry Into, IList<MapInfo> Chunks, PlacedPiece Ignore)
+        static void AddNeighbours(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY, NavSourceGeometry Into, IList<MapInfo> Chunks, PlacedPiece Ignore, FurnitureItem OmittedObstacle = null)
         {
             if (Chunks == null)
             {
@@ -1397,6 +1491,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<BoxVolume> ListTrees = new List<BoxVolume>();
+            List<TreeTrunk> ListTrunks = new List<TreeTrunk>();
             foreach (MapInfo ActiveChunk in Chunks)
             {
                 if (ActiveChunk == null || ActiveChunk == Chunk || ActiveChunk.Heights == null || ActiveChunk.MapMapContainer == null)
@@ -1413,13 +1508,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Vector3 Offset = new Vector3(Shift, 0f);
-                StructureWorld.Solids(ActiveChunk.LooseFurniture, ActiveChunk.LooseBuildings, Shift, Into.Blockers, Ignore);
+                StructureWorld.Solids(ActiveChunk.LooseFurniture, ActiveChunk.LooseBuildings, Shift, Into.Blockers, Ignore, OmittedObstacle);
                 if (ActiveChunk.Structures != Chunk.Structures)
                 {
-                    StructureWorld.StructureSolidsWithin(ActiveChunk, MinX - Shift.X, MinY - Shift.Y, MaxX - Shift.X, MaxY - Shift.Y, Into.Blockers, Ignore);
+                    StructureWorld.StructureSolidsWithin(ActiveChunk, MinX - Shift.X, MinY - Shift.Y, MaxX - Shift.X, MaxY - Shift.Y, Into.Blockers, Ignore, OmittedObstacle);
                 }
                 NavSourceGeometry Neighbour = FromHeights(ActiveChunk);
                 RoadTravel.Mark(ActiveChunk, Neighbour);
+                foreach (NavOffMeshLink Link in Neighbour.Links)
+                {
+                    Vector3 Start = Link.Start + Offset;
+                    if (Start.X >= MinX && Start.X <= MaxX && Start.Y >= MinY && Start.Y <= MaxY)
+                    {
+                        Into.Links.Add(new NavOffMeshLink(Link.Kind, Start, Link.End + Offset));
+                    }
+                }
                 foreach (NavTriangle ActiveTriangle in Neighbour.Triangles)
                 {
                     Vector3 A = ActiveTriangle.A + Offset;
@@ -1435,7 +1538,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ListTrees.Clear();
-                ForestScatter.Collect(ActiveChunk, ListTrees);
+                ListTrunks.Clear();
+                ForestScatter.Collect(ActiveChunk, ListTrees, ListTrunks);
+                foreach (TreeTrunk Trunk in ListTrunks)
+                {
+                    Into.Trunks.Add(new TreeTrunk(Trunk.Collider, Trunk.Position + new Vector3(Shift.X, 0f, Shift.Y), Trunk.Scale));
+                }
                 foreach (BoxVolume ActiveTree in ListTrees)
                 {
                     BoxVolume Tree = ActiveTree;
@@ -1443,6 +1551,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Into.Blockers.Add(Tree);
                 }
             }
+        }
+
+        // What the path search walks over in a chunk, for the editor's walk overlay: the ground triangles with their road and water kinds,
+        // the climb links, and the blockers and trunks within the window, all chunk-local.
+        public static NavSourceGeometry GetWalkSource(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY)
+        {
+            NavSourceGeometry Source = FromHeights(Chunk);
+            RoadTravel.Mark(Chunk, Source);
+            StructureWorld.SolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Source.Blockers);
+            ForestScatter.Collect(Chunk, Source.Blockers, Source.Trunks);
+            return Source;
         }
 
         static NavSourceGeometry FromHeights(MapInfo Chunk)
@@ -1462,6 +1581,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Geometry;
             }
 
+            List<BoxVolume> ListFordBeds = RoadTravel.FordBeds(Chunk);
             if (Field.Excavation != null && Field.Excavation.ListCuts.Count > 0)
             {
                 for (int P = 0; P < Field.PhysicsIndices.Length; P += 3)
@@ -1472,10 +1592,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Vector3 Center = (A + B + C) / 3f;
                     if (Flooded(Chunk, Center.X, Center.Z, Center.Y))
                     {
+                        RoadTravel.AddFordBed(Chunk, ListFordBeds, Geometry, new Vector3(A.X, A.Z, A.Y), new Vector3(B.X, B.Z, B.Y), new Vector3(C.X, C.Z, C.Y));
                         continue;
                     }
                     Geometry.Triangles.Add(new NavTriangle(new Vector3(A.X, A.Z, A.Y), new Vector3(B.X, B.Z, B.Y), new Vector3(C.X, C.Z, C.Y), NavArea.Ground));
                 }
+                AddGroundConnectedSurfaces(Chunk, Geometry);
                 return Geometry;
             }
 
@@ -1510,6 +1632,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     float Mid = (A + B + C + D) * 0.25f;
                     if (Flooded(Chunk, (X + X1) * 0.5f, (Y + Y1) * 0.5f, Mid))
                     {
+                        Vector3 CornerA = new Vector3(X, Y, A);
+                        Vector3 CornerB = new Vector3(X, Y1, B);
+                        Vector3 CornerD = new Vector3(X1, Y, D);
+                        RoadTravel.AddFordBed(Chunk, ListFordBeds, Geometry, CornerA, CornerB, CornerD);
+                        RoadTravel.AddFordBed(Chunk, ListFordBeds, Geometry, CornerD, CornerB, new Vector3(X1, Y1, C));
                         continue;
                     }
 
@@ -1527,7 +1654,113 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            AddGroundConnectedSurfaces(Chunk, Geometry);
             return Geometry;
+        }
+
+        static void AddGroundConnectedSurfaces(MapInfo Chunk, NavSourceGeometry Geometry)
+        {
+            HeightField Field = Chunk.Heights;
+            float SpanX = (Field.SamplesX - 1) * Field.Spacing;
+            float SpanY = (Field.SamplesZ - 1) * Field.Spacing;
+            List<Structure> ListStructures = new List<Structure>();
+            List<PieceGroup> ListGroups = new List<PieceGroup>();
+            StructureWorld.Near(Chunk, 0f, 0f, SpanX, SpanY, ListStructures, ListGroups);
+            foreach (PieceGroup Group in ListGroups)
+            {
+                foreach (BuildingItem Building in Group.Buildings)
+                {
+                    SurfaceItem Card = WallCatalog.FittedModel(Building.Model);
+                    if (Card == null || !Card.GroundConnectedWalkSurface)
+                    {
+                        continue;
+                    }
+
+                    foreach (BoxVolume WalkSurface in Building.FloorSurfaces())
+                    {
+                        BoxVolume Surface = WalkSurface;
+                        Surface.Position += Group.Shift;
+                        RemoveSubmergedGround(Geometry, Surface);
+                        // Include the connected deck even when the model pivot is across the chunk edge.
+                        AddWalkSurfaceTriangles(Geometry, Surface);
+                    }
+                }
+            }
+            AddStairAndLadderSurfaces(Chunk, Geometry, ListGroups);
+        }
+
+        static void AddStairAndLadderSurfaces(MapInfo Chunk, NavSourceGeometry Geometry, List<PieceGroup> ListGroups)
+        {
+            foreach (PieceGroup Group in ListGroups)
+            {
+                bool HasAccess = false;
+                foreach (BuildingItem Stair in Group.Buildings)
+                {
+                    if (Stair.Kind == BuildingKind.Stairs && Stair.HasModelCollision())
+                    {
+                        foreach (BoxVolume Tread in Stair.ModelSolids())
+                        {
+                            BoxVolume Surface = Tread;
+                            Surface.Position += Group.Shift;
+                            AddWalkSurfaceTriangles(Geometry, Surface);
+                        }
+                        HasAccess = true;
+                    }
+                }
+                foreach (FurnitureItem Ladder in Group.Furniture)
+                {
+                    NavOffMeshLink Link = BuiltLadder.Link(Ladder, Group.Buildings, Chunk, Group.Shift);
+                    if (Link != null && !ChunkCross.Outside(Chunk, Link.Start.X, Link.Start.Y))
+                    {
+                        Geometry.Links.Add(Link);
+                        HasAccess = true;
+                    }
+                }
+                if (!HasAccess)
+                {
+                    continue;
+                }
+
+                foreach (BuildingItem Landing in Group.Buildings)
+                {
+                    if (Landing.Kind != BuildingKind.Floor)
+                    {
+                        continue;
+                    }
+
+                    SurfaceItem Card = WallCatalog.FittedModel(Landing.Model);
+                    if (Card != null && Card.GroundConnectedWalkSurface)
+                    {
+                        continue;
+                    }
+                    if (Landing.WalkTriangleCount() > 0)
+                    {
+                        foreach (PieceTriangle Triangle in Landing.WalkTriangles())
+                        {
+                            Geometry.Triangles.Add(new NavTriangle(Triangle.A + Group.Shift, Triangle.B + Group.Shift, Triangle.C + Group.Shift, NavArea.Ground));
+                        }
+                    }
+                    else
+                    {
+                        BoxVolume Floor = Landing.Body;
+                        Floor.Position += Group.Shift;
+                        AddWalkSurfaceTriangles(Geometry, Floor);
+                    }
+                }
+            }
+        }
+
+        static void RemoveSubmergedGround(NavSourceGeometry Geometry, BoxVolume Surface)
+        {
+            for (int T = Geometry.Triangles.Count - 1; T >= 0; T--)
+            {
+                NavTriangle Triangle = Geometry.Triangles[T];
+                Vector3 Center = (Triangle.A + Triangle.B + Triangle.C) / 3f;
+                if (Ocean.Covers(Center.Z) && Surface.FootprintContains(Center.X, Center.Y))
+                {
+                    Geometry.Triangles.RemoveAt(T);
+                }
+            }
         }
 
         static bool Flooded(MapInfo Chunk, float X, float Y, float Ground)
@@ -1542,7 +1775,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WaterVolume Volume = Chunk.Water[W];
                 float Surface;
                 Vector2 Flow;
-                if (Volume != null && Volume.Footprint(X, Y, out Surface, out Flow) && Surface > Ground + 1.2f)
+                if (Volume != null && Volume.Footprint(X, Y, out Surface, out Flow) && Surface > Ground + 1.2f && !WaterVolume.UnderBed(Chunk.Heights, X, Y, Surface, Ground))
                 {
                     return true;
                 }
@@ -1574,6 +1807,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Copy.Links.AddRange(Source.Links);
             Copy.Blockers.AddRange(Source.Blockers);
+            Copy.Trunks.AddRange(Source.Trunks);
             if (HasLinks)
             {
                 Copy.Links.AddRange(ExtraLinks);
@@ -1608,7 +1842,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        static NavSourceGeometry WithoutSolids(NavSourceGeometry Source, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, PlacedPiece Ignore)
+        static NavSourceGeometry WithoutSolids(NavSourceGeometry Source, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, PlacedPiece Ignore, FurnitureItem OmittedObstacle)
         {
             bool HasFurniture = Furniture != null && Furniture.Count > 0;
             bool HasBuildings = Buildings != null && Buildings.Count > 0;
@@ -1621,8 +1855,89 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Open.Triangles.AddRange(Source.Triangles);
             Open.Links.AddRange(Source.Links);
             Open.Blockers.AddRange(Source.Blockers);
-            StructureWorld.Solids(Furniture, Buildings, Vector2.Zero, Open.Blockers, Ignore);
+            Open.Trunks.AddRange(Source.Trunks);
+            StructureWorld.Solids(Furniture, Buildings, Vector2.Zero, Open.Blockers, Ignore, OmittedObstacle);
             return Open;
+        }
+
+        internal static List<PathSegment> FindRaisedFloor(MapInfo Chunk, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, PlacedPiece Ignore)
+        {
+            NavSourceGeometry Source = new NavSourceGeometry();
+            if (Math.Abs(Start.Z - Goal.Z) > NavMeshLimits.CellHeight)
+            {
+                return new List<PathSegment>();
+            }
+
+            List<Structure> ListNearby = new List<Structure>();
+            List<PieceGroup> ListGroups = new List<PieceGroup>();
+            StructureWorld.Near(Chunk, Math.Min(Start.X, Goal.X), Math.Min(Start.Y, Goal.Y), Math.Max(Start.X, Goal.X), Math.Max(Start.Y, Goal.Y), ListNearby, ListGroups);
+            bool SupportsStart = false;
+            bool SupportsGoal = false;
+            foreach (PieceGroup ActiveGroup in ListGroups)
+            {
+                foreach (BuildingItem ActiveBuilding in ActiveGroup.Buildings)
+                {
+                    foreach (BoxVolume ActiveSurface in ActiveBuilding.FloorSurfaces())
+                    {
+                        AddRaisedFloor(Source, ActiveSurface, ActiveGroup.Shift, Start, Goal, ref SupportsStart, ref SupportsGoal);
+                    }
+                    if (ActiveBuilding.WalkTriangleCount() > 0)
+                    {
+                        Vector3 Shift = ActiveGroup.Shift;
+                        SupportsStart |= MathF.Abs(ActiveBuilding.WalkHeightAt(Start.X - Shift.X, Start.Y - Shift.Y) + Shift.Z - Goal.Z) <= NavMeshLimits.CellHeight;
+                        SupportsGoal |= MathF.Abs(ActiveBuilding.WalkHeightAt(Goal.X - Shift.X, Goal.Y - Shift.Y) + Shift.Z - Goal.Z) <= NavMeshLimits.CellHeight;
+                        foreach (PieceTriangle Triangle in ActiveBuilding.WalkTriangles())
+                        {
+                            if (MathF.Abs(Triangle.A.Z + Shift.Z - Goal.Z) <= NavMeshLimits.CellHeight)
+                            {
+                                Source.Triangles.Add(new NavTriangle(Triangle.A + Shift, Triangle.B + Shift, Triangle.C + Shift, NavArea.Ground));
+                            }
+                        }
+                    }
+                }
+
+                StructureWorld.Solids(ActiveGroup.Furniture, ActiveGroup.Buildings, new Vector2(ActiveGroup.Shift.X, ActiveGroup.Shift.Y), Source.Blockers, Ignore, Body.OmittedObstacle);
+            }
+
+            if (!SupportsStart || !SupportsGoal)
+            {
+                return new List<PathSegment>();
+            }
+
+            if (Chunk.Kind == GroundKind.Heightmap)
+            {
+                return FindWithRoads(Source, Start, Goal, Body, RouteStyle.Direct, false, null, null, PhysicsManager.CharacterRadius);
+            }
+            return Find(Source, Start, Goal, Body, RouteStyle.Direct);
+        }
+
+        static void AddRaisedFloor(NavSourceGeometry Source, BoxVolume Surface, Vector3 Shift, Vector3 Start, Vector3 Goal, ref bool SupportsStart, ref bool SupportsGoal)
+        {
+            Surface.Position += Shift;
+            Vector3 Center = Surface.Position + Vector3.UnitZ * Surface.Height;
+            if (Math.Abs(Center.Z - Goal.Z) > NavMeshLimits.CellHeight)
+            {
+                return;
+            }
+
+            SupportsStart |= Surface.FootprintContains(Start.X, Start.Y);
+            SupportsGoal |= Surface.FootprintContains(Goal.X, Goal.Y);
+            AddWalkSurfaceTriangles(Source, Surface);
+        }
+
+        static void AddWalkSurfaceTriangles(NavSourceGeometry Source, BoxVolume Surface)
+        {
+            Vector3 Center = Surface.Position + Vector3.UnitZ * Surface.Height;
+            float Cos = MathF.Cos(Surface.Angle);
+            float Sin = MathF.Sin(Surface.Angle);
+            Vector3 Along = new Vector3(Cos, Sin, 0f) * Surface.Width * 0.5f;
+            Vector3 Across = new Vector3(-Sin, Cos, 0f) * Surface.Length * 0.5f;
+            Vector3 A = Center - Along - Across;
+            Vector3 B = Center - Along + Across;
+            Vector3 C = Center + Along + Across;
+            Vector3 D = Center + Along - Across;
+            Source.Triangles.Add(new NavTriangle(A, B, C, NavArea.Ground));
+            Source.Triangles.Add(new NavTriangle(A, C, D, NavArea.Ground));
         }
 
         public static List<PathSegment> Find(NavSourceGeometry Source, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks = false,
@@ -1632,7 +1947,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         static List<PathSegment> FindWithRoads(NavSourceGeometry Source, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks, float? RoadPreference,
-            List<RoadTravel.RoadPatch> Roads)
+            List<RoadTravel.RoadPatch> Roads, float BlockerRadius = NavMeshLimits.AgentRadius)
         {
             if (Source == null || Source.Triangles.Count == 0)
             {
@@ -1647,7 +1962,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CachedMesh Cached = null;
                 for (int M = 0; M < MeshCache.Count; M++)
                 {
-                    if (MeshCache[M].Hash == Hash && SameGeometry(MeshCache[M].Source, Source))
+                    if (MeshCache[M].Hash == Hash && MeshCache[M].BlockerRadius == BlockerRadius && SameGeometry(MeshCache[M].Source, Source))
                     {
                         Cached = MeshCache[M];
                         MeshCache.RemoveAt(M);
@@ -1658,7 +1973,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 if (Cached == null)
                 {
-                    Cached = new CachedMesh(Source, Hash);
+                    Cached = new CachedMesh(Source, Hash, BlockerRadius);
                     MeshBuildCount++;
                     if (MeshCache.Count == MeshCacheCapacity)
                     {
@@ -1704,7 +2019,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Query = new DtNavMeshQuery(NavMesh);
         }
 
-        public static ChunkNavMesh Bake(NavSourceGeometry Source)
+        public static ChunkNavMesh Bake(NavSourceGeometry Source, float BlockerRadius = NavMeshLimits.AgentRadius)
         {
             if (Source == null || Source.Triangles.Count == 0)
             {
@@ -1726,7 +2041,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RcSampleInputGeomProvider Geom = new RcSampleInputGeomProvider(ArrayVertices, ArrayFaces);
-            MarkBlockers(Geom, Source.Blockers);
+            MarkBlockers(Geom, Source.Blockers, BlockerRadius);
+            MarkTrunks(Geom, Source.Trunks);
             for (int T = 0; T < Source.Triangles.Count; T++)
             {
                 NavTriangle Triangle = Source.Triangles[T];
@@ -1778,14 +2094,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NavMesh.Init(MeshParams, 6);
 
             bool AddedTile = false;
-            foreach (RcBuilderResult Result in Builder.BuildTiles(Geom, Config, false, true, 1, Task.Factory))
+            foreach (RcBuilderResult BuiltTile in Builder.BuildTiles(Geom, Config, false, true, 1, Task.Factory))
             {
-                if (Result.Mesh == null)
+                if (BuiltTile.Mesh == null)
                 {
                     continue;
                 }
 
-                DtMeshData Data = BuildTile(Geom, Result, NavMeshLimits.CellSize, NavMeshLimits.CellHeight);
+                DtMeshData Data = BuildTile(Geom, BuiltTile, NavMeshLimits.CellSize, NavMeshLimits.CellHeight);
                 if (Data == null)
                 {
                     continue;
@@ -1834,7 +2150,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DtStraightPath[] ArrayStraight = new DtStraightPath[256];
-            DtStatus StraightStatus = Query.FindStraightPath(StartOnMesh, GoalOnMesh, ArrayPath, PathCount, ArrayStraight, out int StraightCount, ArrayStraight.Length, DtStraightPathOptions.DT_STRAIGHTPATH_AREA_CROSSINGS);
+            DtStatus StraightStatus = Query.FindStraightPath(StartOnMesh, GoalOnMesh, ArrayPath, PathCount, ArrayStraight, out int StraightCount, ArrayStraight.Length, DtStraightPathOptions.DT_STRAIGHTPATH_ALL_CROSSINGS);
             if (StraightStatus.Failed() || StraightCount < 2)
             {
                 return ListSegments;
@@ -1894,6 +2210,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ChosenLink = MatchLink(From, To);
                     }
+                    if (ChosenLink == Traversal.Ladder)
+                    {
+                        NavOffMeshLink Ladder = MatchedLink(From, To);
+                        if (Ladder != null && Ladder.Kind == Traversal.Ladder)
+                        {
+                            Vector3 Entry = Ladder.Start;
+                            Vector3 Exit = Ladder.End;
+                            if (Vector3.DistanceSquared(From, Exit) < Vector3.DistanceSquared(From, Entry))
+                            {
+                                Entry = Ladder.End;
+                                Exit = Ladder.Start;
+                            }
+                            Vector3 Crest = Entry;
+                            Crest.Z = Exit.Z;
+                            if (Entry.Z > Exit.Z)
+                            {
+                                Crest = Exit;
+                                Crest.Z = Entry.Z;
+                            }
+
+                            // Step over the edge with both feet above the deck before crossing it.
+                            AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, Entry, ChosenLink, NavArea.Ground, Pose.Climb);
+                            AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, Crest, ChosenLink, NavArea.Ground, Pose.Climb);
+                            AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, Exit, ChosenLink, NavArea.Ground, Pose.Climb);
+                            Flush(ListSegments, ListCurrent, CurrentKind, CurrentSurface, CurrentPose);
+                            ListCurrent = new List<Vector3>();
+                            continue;
+                        }
+                    }
                     AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, From, ChosenLink, NavArea.Ground, TraversalPoses.For(ChosenLink));
                     AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, To, ChosenLink, NavArea.Ground, TraversalPoses.For(ChosenLink));
                     continue;
@@ -1909,6 +2254,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int I = 0; I <= Steps; I++)
                 {
                     Vector3 Point = Vector3.Lerp(From, To, I / (float)Steps);
+                    if (ArrayStraight[S].refs != 0 && Query.GetPolyHeight(ArrayStraight[S].refs, ToRecast(Point), out float Height).Succeeded())
+                    {
+                        Point.Z = Height;
+                    }
                     Describe(AreaAt(ToRecast(Point), Filter), out Traversal Kind, out NavArea Surface);
                     AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, Point, Kind, Surface, TraversalPoses.For(Kind));
                 }
@@ -2082,6 +2431,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private Traversal MatchLink(Vector3 From, Vector3 To)
         {
+            NavOffMeshLink Link = MatchedLink(From, To);
+            if (Link != null)
+            {
+                return Link.Kind;
+            }
+            return Traversal.Jump;
+        }
+
+        private NavOffMeshLink MatchedLink(Vector3 From, Vector3 To)
+        {
             float Limit = NavMeshLimits.AgentRadius * 4f;
             for (int L = 0; L < Links.Count; L++)
             {
@@ -2090,11 +2449,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool Backward = Vector3.Distance(Link.Start, To) <= Limit && Vector3.Distance(Link.End, From) <= Limit;
                 if (Forward || Backward)
                 {
-                    return Link.Kind;
+                    return Link;
                 }
             }
 
-            return Traversal.Jump;
+            return null;
         }
 
         private static void Describe(int AreaId, out Traversal Kind, out NavArea Surface)
@@ -2326,7 +2685,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (Corner.flags & DtStraightPathFlags.DT_STRAIGHTPATH_OFFMESH_CONNECTION) != 0;
         }
 
-        private static void MarkBlockers(RcSampleInputGeomProvider Geom, List<BoxVolume> Blockers)
+        private static void MarkTrunks(RcSampleInputGeomProvider Geom, List<TreeTrunk> Trunks)
+        {
+            foreach (TreeTrunk Trunk in Trunks)
+            {
+                Vector2[] Outline = Trunk.WalkingFootprint();
+                if (Outline.Length < 3)
+                {
+                    continue;
+                }
+
+                BoundingBox Bounds = Trunk.Bounds();
+                float[] ArrayShape = new float[Outline.Length * 3];
+                for (int P = 0; P < Outline.Length; P++)
+                {
+                    ArrayShape[P * 3] = Outline[P].X;
+                    ArrayShape[P * 3 + 1] = Bounds.Min.Y;
+                    ArrayShape[P * 3 + 2] = Outline[P].Y;
+                }
+                Geom.AddConvexVolume(ArrayShape, Bounds.Min.Y - NavMeshLimits.CellHeight, Bounds.Max.Y + NavMeshLimits.CellHeight, new RcAreaModification(0));
+            }
+        }
+
+        private static void MarkBlockers(RcSampleInputGeomProvider Geom, List<BoxVolume> Blockers, float BlockerRadius)
         {
             if (Geom == null || Blockers == null)
             {
@@ -2336,8 +2717,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int B = 0; B < Blockers.Count; B++)
             {
                 BoxVolume Box = Blockers[B];
-                float HalfW = Box.Width * 0.5f + NavMeshLimits.CellSize;
-                float HalfL = Box.Length * 0.5f + NavMeshLimits.CellSize;
+                float HalfW = Box.Width * 0.5f + BlockerRadius;
+                float HalfL = Box.Length * 0.5f + BlockerRadius;
                 float C = (float)Math.Cos(Box.Angle);
                 float S = (float)Math.Sin(Box.Angle);
                 float[] ArrayShape = new float[12];

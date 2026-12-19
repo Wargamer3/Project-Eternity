@@ -6,14 +6,16 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Linked to Game Over, plays the chapter's closing scene before the results.</summary>
     public sealed class PlayClosingCinematicTrigger : BattleTrigger
     {
+        private const int EndedOutput = 0;
+
         private readonly SorcererStreetMap CinematicMap;
         private string _SceneFile = "";
+        private SorcererStreetCinematicScreen PlayingCinematic;
 
         public PlayClosingCinematicTrigger(SorcererStreetMap Map)
-            : base(Map, 180, 70, "Play Closing Cinematic", new string[] { "Play" }, Array.Empty<string>())
+            : base(Map, 180, 70, "Play Closing Cinematic", new string[] { "Play" }, new string[] { "Ended" })
         {
             CinematicMap = Map;
         }
@@ -30,10 +32,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Update(int Index)
         {
-            if (!string.IsNullOrEmpty(_SceneFile))
+            if (!string.IsNullOrEmpty(_SceneFile) && CinematicMap.CanPlayClosingCinematic())
             {
-                CinematicMap.PlayClosingCinematic(_SceneFile);
+                PlayingCinematic = CinematicMap.PlayClosingCinematic(_SceneFile);
+                PlayingCinematic.SceneEnded += OnSceneEnded;
             }
+        }
+
+        private void OnSceneEnded(object sender, EventArgs e)
+        {
+            PlayingCinematic.SceneEnded -= OnSceneEnded;
+            PlayingCinematic = null;
+            CinematicMap.ExecuteFollowingScripts(this, EndedOutput);
         }
 
         public override MapScript CopyScript()

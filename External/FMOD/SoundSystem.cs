@@ -1,217 +1,365 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System;
+using System.IO;
 
 namespace FMOD
 {
-    public class SoundSystem
+    public sealed class SoundSystem : IDisposable
     {
         private readonly FMOD.System _system;
-        public Channel ChannelBGM = null;
-        public Channel ChannelBackgroundSFX = null;
+        private readonly string SoundRoot;
+        private bool Closed;
+        private string ErrorText;
+        public Channel ChannelBGM;
+        public Channel ChannelBackgroundSFX;
         public ChannelGroup ChannelGroupSFX;
         public FMODSound sndActiveBGM;
         public string sndActiveBGMName;
         public static bool AudioFound;
 
-        public SoundSystem()
-        {
-            AudioFound = true;
-            sndActiveBGMName = "";
-
-            RESULT result = Factory.System_Create(ref _system);
-            if (result != RESULT.OK)
-            {
-                AudioFound = false;
-                return;
-            }
-            uint version = 0;
-            result = System.getVersion(ref version);
-            if (result != RESULT.OK || version < VERSION.number)
-            {
-                AudioFound = false;
-                return;
-            }
-
-            result = System.init(16, INITFLAGS.NORMAL, (IntPtr)null);
-            if (result != RESULT.OK)
-            {
-                AudioFound = false;
-                return;
-            }
-
-            ChannelBGM = new Channel();
-            ChannelBGM.setRaw(new IntPtr());
-
-            ChannelBackgroundSFX = new Channel();
-            ChannelBackgroundSFX.setRaw(new IntPtr());
-
-            ChannelGroupSFX = new ChannelGroup();
-        }
-
         public FMOD.System System
         {
-            get { return _system; }
+            get
+            {
+                return _system;
+            }
+        }
+
+        public string LastError
+        {
+            get
+            {
+                return ErrorText;
+            }
+        }
+
+        public SoundSystem()
+            : this(AppContext.BaseDirectory)
+        {
+        }
+
+        public SoundSystem(string SoundRoot)
+        {
+            this.SoundRoot = SoundRoot;
+            ErrorText = string.Empty;
+            sndActiveBGMName = string.Empty;
+            ChannelBGM = new Channel();
+            ChannelBackgroundSFX = new Channel();
+            ChannelGroupSFX = new ChannelGroup();
+            AudioFound = false;
+            if (!GetOperationSucceeded(Factory.System_Create(out _system), "Create audio system"))
+            {
+                return;
+            }
+            uint RuntimeVersion;
+            if (!GetOperationSucceeded(_system.getVersion(out RuntimeVersion), "Read audio version"))
+            {
+                return;
+            }
+            if (RuntimeVersion != VERSION.number)
+            {
+                ErrorText = "The FMOD native library must match the 2.03.15 bindings.";
+                return;
+            }
+            if (!GetOperationSucceeded(_system.init(256, INITFLAGS.NORMAL, IntPtr.Zero), "Initialize audio"))
+            {
+                return;
+            }
+            AudioFound = GetOperationSucceeded(_system.createChannelGroup("Sound effects", out ChannelGroupSFX), "Create sound effects group");
+        }
+
+        internal bool GetOperationSucceeded(RESULT Result, string Operation)
+        {
+            if (Result == RESULT.OK)
+            {
+                return true;
+            }
+            ErrorText = Operation + ": " + Result.ToString() + " | " + Error.String(Result);
+            global::System.Diagnostics.Debug.WriteLine(ErrorText);
+            return false;
+        }
+
+        internal string GetSoundPath(string SoundPath)
+        {
+            if (Path.IsPathRooted(SoundPath))
+            {
+                return SoundPath;
+            }
+            return Path.Combine(SoundRoot, SoundPath);
         }
 
         public void ChangeBGMVolume(float Volume)
         {
-            if (!SoundSystem.AudioFound)
-                return;
-
-            RESULT result = ChannelBGM.setPaused(true);
-            result = ChannelBGM.setVolume(Volume);
-            result = ChannelBGM.setPaused(false);
+            if (AudioFound && ChannelBGM.hasHandle())
+            {
+                GetOperationSucceeded(ChannelBGM.setVolume(Volume), "Set music volume");
+            }
         }
 
-        public UInt32 GetPosition(FMODSound ActiveSound)
+        public uint GetPosition(FMODSound ActiveSound)
         {
-            if (ActiveSound == null || !SoundSystem.AudioFound)
-                return 0;
-
-            UInt32 Position = 0;
-            ActiveSound.ActiveChannel.getPosition(ref Position, TIMEUNIT.MS);
+            uint Position = 0;
+            if (AudioFound && ActiveSound != null && ActiveSound.ActiveChannel.hasHandle())
+            {
+                GetOperationSucceeded(ActiveSound.ActiveChannel.getPosition(out Position, TIMEUNIT.MS), "Read sound position");
+            }
             return Position;
         }
 
         public static void ReleaseSound(FMODSound ActiveSound)
         {
             if (ActiveSound != null)
+            {
                 ActiveSound.Release();
+            }
+        }
+
+        public void Dispose()
+        {
+            if (!Closed && _system.hasHandle())
+            {
+                GetOperationSucceeded(_system.release(), "Release audio system");
+                AudioFound = false;
+                Closed = true;
+            }
         }
     }
 
-    public class FMODSound
+    public sealed class FMODSound
     {
         internal Channel ActiveChannel;
-        private readonly SoundSystem _system;
-        private readonly FMOD.Sound _sound;
+        private readonly SoundSystem SourceSystem;
+        private Sound NativeSound;
+        // A sound played from another one's loaded data shares it, and leaves its release to that one.
+        private readonly bool IsSoundOwner;
+        private bool Ready;
+        private RESULT OperationResult;
 
-        public FMODSound(SoundSystem system, string path)
+        public bool IsReady
         {
-            if (!SoundSystem.AudioFound)
-                return;
-
-            _system = system;
-            RESULT result = system.System.createSound(path, MODE.HARDWARE, ref _sound);
-            if (result != RESULT.OK)
+            get
             {
-                result = system.System.createSound(path, MODE.SOFTWARE, ref _sound);
-                if (result != RESULT.OK)
-                    throw new Exception("Create Sound Failed\r\n" + path + "\r\n" + result.ToString());
+                return Ready;
             }
+        }
+
+        public RESULT LastResult
+        {
+            get
+            {
+                return OperationResult;
+            }
+        }
+
+        public FMODSound(SoundSystem SourceSystem, string SoundPath)
+            : this(SourceSystem, SoundPath, false)
+        {
+        }
+
+        // A streamed sound reads its file while it plays instead of decoding all of it first: long music opens without a pause.
+        public FMODSound(SoundSystem SourceSystem, string SoundPath, bool IsStream)
+        {
+            this.SourceSystem = SourceSystem;
+            ActiveChannel = new Channel();
+            NativeSound = new Sound();
+            IsSoundOwner = true;
+            OperationResult = RESULT.ERR_UNINITIALIZED;
+            MODE StreamMode = MODE.DEFAULT;
+            if (IsStream)
+            {
+                StreamMode = MODE.CREATESTREAM;
+            }
+
+            if (SoundSystem.AudioFound)
+            {
+                OperationResult = SourceSystem.System.createSound(SourceSystem.GetSoundPath(SoundPath), StreamMode, out NativeSound);
+                Ready = SourceSystem.GetOperationSucceeded(OperationResult, "Load sound " + SoundPath);
+            }
+        }
+
+        /// <summary>
+        /// Plays SourceSound's loaded data on a channel of its own, without reading the file again. SourceSound keeps the data and releases it.
+        /// </summary>
+        public FMODSound(FMODSound SourceSound)
+        {
+            SourceSystem = SourceSound.SourceSystem;
+            ActiveChannel = new Channel();
+            NativeSound = SourceSound.NativeSound;
+            IsSoundOwner = false;
+            Ready = SourceSound.Ready;
+            OperationResult = SourceSound.OperationResult;
         }
 
         public void Play(float Volume = 1f)
         {
-            if (!SoundSystem.AudioFound)
+            if (!Ready)
+            {
                 return;
-            
-            RESULT result = _system.System.playSound(CHANNELINDEX.FREE, _sound, false, ref ActiveChannel);
-            if (result != RESULT.OK)
-                throw new Exception("Play Sound Failed\r\n" + result.ToString());
-            
-            ActiveChannel.setVolume(Volume);
-            ActiveChannel.setChannelGroup(_system.ChannelGroupSFX);
+            }
+            OperationResult = SourceSystem.System.playSound(NativeSound, SourceSystem.ChannelGroupSFX, true, out ActiveChannel);
+            if (!SourceSystem.GetOperationSucceeded(OperationResult, "Play sound"))
+            {
+                return;
+            }
+            SetVolume(Volume);
+            SetPaused(false);
         }
 
         public void PlayAsBGM()
         {
-            if (!SoundSystem.AudioFound)
+            if (!Ready)
+            {
                 return;
-
-            RESULT result = _system.System.playSound(CHANNELINDEX.REUSE, _sound, false, ref _system.ChannelBGM);
-            ActiveChannel = _system.ChannelBGM;
-            _system.sndActiveBGM = this;
-            if (result != RESULT.OK)
-                throw new Exception("Play Sound Failed\r\n" + result.ToString());
+            }
+            if (SourceSystem.ChannelBGM.hasHandle())
+            {
+                SourceSystem.ChannelBGM.stop();
+            }
+            ChannelGroup MasterGroup;
+            OperationResult = SourceSystem.System.getMasterChannelGroup(out MasterGroup);
+            if (!SourceSystem.GetOperationSucceeded(OperationResult, "Get music output"))
+            {
+                return;
+            }
+            OperationResult = SourceSystem.System.playSound(NativeSound, MasterGroup, false, out SourceSystem.ChannelBGM);
+            SourceSystem.GetOperationSucceeded(OperationResult, "Play music");
+            ActiveChannel = SourceSystem.ChannelBGM;
+            SourceSystem.sndActiveBGM = this;
         }
 
         public void PlayAsBackgroundSFX()
         {
-            if (!SoundSystem.AudioFound)
+            if (!Ready)
+            {
                 return;
-
-            RESULT result = _system.System.playSound(CHANNELINDEX.REUSE, _sound, false, ref _system.ChannelBackgroundSFX);
-            ActiveChannel = _system.ChannelBackgroundSFX;
-
-            if (result != RESULT.OK)
-                throw new Exception("Play Sound Failed\r\n" + result.ToString());
+            }
+            if (SourceSystem.ChannelBackgroundSFX.hasHandle())
+            {
+                SourceSystem.ChannelBackgroundSFX.stop();
+            }
+            OperationResult = SourceSystem.System.playSound(NativeSound, SourceSystem.ChannelGroupSFX, false, out SourceSystem.ChannelBackgroundSFX);
+            SourceSystem.GetOperationSucceeded(OperationResult, "Play background sound");
+            ActiveChannel = SourceSystem.ChannelBackgroundSFX;
         }
 
         public void SetVolume(float Volume)
         {
-            ActiveChannel.setVolume(Volume);
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setVolume(Volume);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Set sound volume");
+            }
         }
 
         public void SetLoop(bool Loop)
         {
-            if (!SoundSystem.AudioFound)
+            if (!Ready)
+            {
                 return;
-
-            RESULT result = RESULT.OK;
+            }
+            MODE PlaybackMode = MODE.LOOP_OFF;
             if (Loop)
-                result = _sound.setMode(FMOD.MODE.LOOP_NORMAL);
-            else
-                result = _sound.setMode(FMOD.MODE.LOOP_OFF);
-
-            if (result != RESULT.OK)
-                throw new Exception("Loop Count Set Failed\r\n" + result.ToString());
+            {
+                PlaybackMode = MODE.LOOP_NORMAL;
+            }
+            OperationResult = NativeSound.setMode(PlaybackMode);
+            SourceSystem.GetOperationSucceeded(OperationResult, "Set sound loop");
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setMode(PlaybackMode);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Set active sound loop");
+            }
         }
 
-        public void SetPosition(UInt32 Position)
+        public void SetPosition(uint Position)
         {
-            if (!SoundSystem.AudioFound)
-                return;
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setPosition(Position, TIMEUNIT.MS);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Seek sound");
+            }
+        }
 
-            ActiveChannel.setPosition(Position, TIMEUNIT.MS);
+        public uint GetLengthInMilliseconds()
+        {
+            uint Length = 0;
+            if (Ready)
+            {
+                OperationResult = NativeSound.getLength(out Length, TIMEUNIT.MS);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Read sound length");
+            }
+
+            return Length;
+        }
+
+        // Without loop points in the file, the loop covers the whole sound.
+        public uint GetLoopStartInMilliseconds()
+        {
+            uint LoopStart = 0;
+            uint LoopEnd = 0;
+            if (Ready)
+            {
+                OperationResult = NativeSound.getLoopPoints(out LoopStart, TIMEUNIT.MS, out LoopEnd, TIMEUNIT.MS);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Read sound loop points");
+            }
+
+            return LoopStart;
+        }
+
+        public uint GetLoopEndInMilliseconds()
+        {
+            uint LoopStart = 0;
+            uint LoopEnd = 0;
+            if (Ready)
+            {
+                OperationResult = NativeSound.getLoopPoints(out LoopStart, TIMEUNIT.MS, out LoopEnd, TIMEUNIT.MS);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Read sound loop points");
+            }
+
+            return LoopEnd;
         }
 
         public void Stop()
         {
-            if (!SoundSystem.AudioFound)
-                return;
-
-            if (!IsPlaying())
-                return;
-
-            RESULT result = ActiveChannel.stop();
-            if (result != RESULT.OK)
-                throw new Exception("Stop Sound Failed\r\n" + result.ToString());
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.stop();
+                SourceSystem.GetOperationSucceeded(OperationResult, "Stop sound");
+                ActiveChannel.clearHandle();
+            }
         }
 
         public void SetPaused(bool Paused)
         {
-            if (!SoundSystem.AudioFound || !IsPlaying())
-                return;
-
-            RESULT result = ActiveChannel.setPaused(Paused);
-            if (result != RESULT.OK)
-                throw new Exception("Pause Sound Failed\r\n" + result.ToString());
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.setPaused(Paused);
+                SourceSystem.GetOperationSucceeded(OperationResult, "Pause sound");
+            }
         }
 
         public bool IsPlaying()
         {
-            if (!SoundSystem.AudioFound)
-                return false;
-
-            if (ActiveChannel == null)
-                return false;
-
-            bool IsPlaying = false;
-
-            RESULT result = ActiveChannel.isPlaying(ref IsPlaying);
-
-            return IsPlaying;
+            bool Playing = false;
+            if (ActiveChannel.hasHandle())
+            {
+                OperationResult = ActiveChannel.isPlaying(out Playing);
+            }
+            return Playing;
         }
 
         internal void Release()
         {
-            if (!SoundSystem.AudioFound)
-                return;
+            if (Ready)
+            {
+                if (IsSoundOwner)
+                {
+                    OperationResult = NativeSound.release();
+                    SourceSystem.GetOperationSucceeded(OperationResult, "Release sound");
+                }
 
-            RESULT result = _sound.release();
+                Ready = false;
+                ActiveChannel.clearHandle();
+            }
         }
     }
 }

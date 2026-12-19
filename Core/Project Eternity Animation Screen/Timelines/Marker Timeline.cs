@@ -1,12 +1,15 @@
 ﻿using System.IO;
 #if !WINDOWS_UAP
 using System.Drawing.Design;
+using System.Windows.Forms;
 #endif
+using System;
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.AnimationScreen
@@ -19,6 +22,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public string BitmapName;
         private string _MarkerType;
         public AnimationClass AnimationMarker;//Draw the marker from an AnimationClass.
+#if !WINDOWS_UAP
+        private string _PreviewImage = string.Empty;
+        private Texture2D PreviewArtwork;
+#endif
 
         public MarkerTimeline()
             : base(TimelineType, "New Marker")
@@ -204,7 +211,90 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
         }
 
+        private void DrawArtwork(CustomSpriteBatch Graphics, Texture2D Artwork)
+        {
+            SpriteEffects Flip = SpriteEffects.None;
+            if (ScaleFactor.X < 0)
+            {
+                Flip |= SpriteEffects.FlipHorizontally;
+            }
+            if (ScaleFactor.Y < 0)
+            {
+                Flip |= SpriteEffects.FlipVertically;
+            }
+            Graphics.Draw(Artwork, Position, null, Color.White * (Alpha / 255f), Angle, new Vector2(Artwork.Width / 2f, Artwork.Height / 2f),
+                new Vector2(Math.Abs(ScaleFactor.X), Math.Abs(ScaleFactor.Y)), Flip, DrawingDepth);
+        }
+
+#if !WINDOWS_UAP
+        internal bool DrawPreviewArtwork(CustomSpriteBatch Graphics, ContentManager Content)
+        {
+            if (string.IsNullOrEmpty(_PreviewImage))
+            {
+                return false;
+            }
+            if (PreviewArtwork == null)
+            {
+                PreviewArtwork = Content.Load<Texture2D>(_PreviewImage);
+            }
+
+            DrawArtwork(Graphics, PreviewArtwork);
+            return true;
+        }
+
+        public override void ReleaseResources()
+        {
+            PreviewArtwork = null;
+        }
+
+        public sealed class PreviewImagePicker : UITypeEditor
+        {
+            public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext Context)
+            {
+                return UITypeEditorEditStyle.Modal;
+            }
+
+            public override object EditValue(ITypeDescriptorContext Context, IServiceProvider Provider, object Value)
+            {
+                using OpenFileDialog Picker = new OpenFileDialog();
+                Picker.Title = "Choose temporary marker artwork";
+                string ContentRoot = Path.GetFullPath(ContentPaths.GetReadPath("Content"));
+                Picker.Filter = "Compiled textures (*.xnb)|*.xnb";
+                Picker.InitialDirectory = ContentRoot;
+                if (Picker.ShowDialog() == DialogResult.OK)
+                {
+                    string RelativePath = Path.GetRelativePath(ContentRoot, Picker.FileName);
+                    if (!RelativePath.StartsWith("..", StringComparison.Ordinal))
+                    {
+                        return Path.ChangeExtension(RelativePath, null).Replace('\\', '/');
+                    }
+                }
+                return Value;
+            }
+        }
+#endif
+
         #region Properties
+
+#if !WINDOWS_UAP
+        [Category("Preview")]
+        [DisplayName("Preview Image")]
+        [Description("Temporary art for this marker in the Animation Editor. It is never saved.")]
+        [DefaultValue("")]
+        [Editor(typeof(PreviewImagePicker), typeof(UITypeEditor))]
+        public string PreviewImage
+        {
+            get
+            {
+                return _PreviewImage;
+            }
+            set
+            {
+                ReleaseResources();
+                _PreviewImage = value;
+            }
+        }
+#endif
 
 #if !WINDOWS_UAP
         [Editor(typeof(MarkerSelector), typeof(UITypeEditor))]

@@ -20,12 +20,14 @@
     <ProjectReference Include="..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
     <ProjectReference Include="..\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="3D Model.cs" />
+    <Compile Include="Rotating Model.cs" />
     <Compile Include="Light Source.cs" />
     <Compile Include="Vehicle Spawner.cs" />
     <Compile Include="Platform.cs" />

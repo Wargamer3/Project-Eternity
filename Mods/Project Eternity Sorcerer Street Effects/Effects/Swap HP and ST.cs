@@ -5,11 +5,15 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class SwapHPAndSTEffect : SorcererStreetCreatureEffect
+    public sealed class SwapHPAndSTEffect : SorcererStreetEffect
     {
         public enum Targets { Self, Opponent }
 
         public static string Name = "Sorcerer Street Swap HP and ST";
+        private const int EnemiesOnlyEffectiveness = 7;
+        private const int MinimumOwnST = 50;
+        private const int MinimumHPGap = 20;
+        private const int MaximumOwnMaxHP = 30;
 
         private Targets _Target;
 
@@ -41,14 +45,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext != null && ExpectedCreatureState.Owner == Preview.SpellContext.SpellUser && !IsOwnSwapWorthAI(ExpectedCreatureState, Preview.SpellUserPreferences.SpellEffectiveness))
+            {
+                Preview.TargetExcludedByAI = true;
+            }
+
             int OriginalST = ExpectedCreatureState.ST;
             ExpectedCreatureState.ST = ExpectedCreatureState.HP;
             ExpectedCreatureState.HP = OriginalST;
             ExpectedCreatureState.MaxHP = OriginalST;
             return true;
+        }
+
+        private static bool IsOwnSwapWorthAI(AIExpectedCreatureState ExpectedCreatureState, int SpellEffectiveness)
+        {
+            if (SpellEffectiveness >= EnemiesOnlyEffectiveness)
+            {
+                return false;
+            }
+
+            return ExpectedCreatureState.ST >= MinimumOwnST && ExpectedCreatureState.HP + MinimumHPGap < ExpectedCreatureState.ST && ExpectedCreatureState.MaxHP < MaximumOwnMaxHP;
         }
 
         protected override string DoExecuteSorcererStreetEffect()

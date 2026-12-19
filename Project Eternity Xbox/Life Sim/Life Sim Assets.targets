@@ -280,9 +280,6 @@
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Arming Sword.glb">
       <Link>Content/Life Sim/Assets/Models/Weapons/Arming Sword.glb</Link>
     </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Arming Sword.grip.json">
-      <Link>Content/Life Sim/Assets/Models/Weapons/Arming Sword.grip.json</Link>
-    </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Baselard.glb">
       <Link>Content/Life Sim/Assets/Models/Weapons/Baselard.glb</Link>
     </Content>
@@ -297,9 +294,6 @@
     </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Heater Shield.glb">
       <Link>Content/Life Sim/Assets/Models/Weapons/Heater Shield.glb</Link>
-    </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Heater Shield.grip.json">
-      <Link>Content/Life Sim/Assets/Models/Weapons/Heater Shield.grip.json</Link>
     </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\Kettle Helmet.glb">
       <Link>Content/Life Sim/Assets/Models/Weapons/Kettle Helmet.glb</Link>
@@ -418,17 +412,14 @@
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Behavior Sets\Blank">
       <Link>Content/Life Sim/Behavior Sets/Blank</Link>
     </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Capabilities\Attack.pecap">
+      <Link>Content/Life Sim/Capabilities/Attack.pecap</Link>
+    </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Capabilities\Blank">
       <Link>Content/Life Sim/Capabilities/Blank</Link>
     </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Character Backgrounds\Blank">
       <Link>Content/Life Sim/Character Backgrounds/Blank</Link>
-    </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Animation Sources\Interactions\Death Collapse One Handed.preview.json">
-      <Link>Content/Life Sim/Characters/Animation Sources/Interactions/Death Collapse One Handed.preview.json</Link>
-    </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Animation Sources\Interactions\Death Collapse Two Handed.preview.json">
-      <Link>Content/Life Sim/Characters/Animation Sources/Interactions/Death Collapse Two Handed.preview.json</Link>
     </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Default.png">
       <Link>Content/Life Sim/Characters/Default.png</Link>
@@ -498,9 +489,6 @@
     </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Vampire Slayer.glb">
       <Link>Content/Life Sim/Characters/Models/Vampire Slayer.glb</Link>
-    </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Vampire Slayer.physics.json">
-      <Link>Content/Life Sim/Characters/Models/Vampire Slayer.physics.json</Link>
     </Content>
     <Content Include="$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\Virtual-On\BAL-RlooN\W041_010_bal_rlooon.png">
       <Link>Content/Life Sim/Characters/Models/Virtual-On/BAL-RlooN/W041_010_bal_rlooon.png</Link>

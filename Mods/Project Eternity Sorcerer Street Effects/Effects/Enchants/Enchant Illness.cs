@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//In battle, ST & HP-20 to target creature.
-    public sealed class EnchantIllnessEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantIllnessEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Illness";
 
@@ -32,9 +32,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             int HPLoss = Math.Min(20, ExpectedCreatureState.HP);
             int STLoss = Math.Min(20, ExpectedCreatureState.ST);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -HPLoss, -STLoss));

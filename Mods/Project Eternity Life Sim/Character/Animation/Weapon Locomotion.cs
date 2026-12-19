@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -32,6 +33,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int LeftPinky;
         int LeftUpper;
         int LeftLower;
+        // Idle, walk, run, sprint, air, the sneak clips and the low vault, in the order the tracks are read, after the weapon's prefix.
+        readonly List<string> ListClipSuffix;
         readonly List<int> ListTracks;
         readonly List<float> ListDurations;
         readonly List<Matrix4x4> ListBase;
@@ -46,6 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public WeaponLocomotion(Weapon.HandTypes HandType, string ClipPrefix, CarryArms ArmMask)
         {
             ListSupportChildren = new List<NodeInstance>();
+            ListClipSuffix = new List<string> { "Idle", "Walk", "Run", "Sprint", "Air", "Sneak Idle", "Sneak Walk", "Sneak Enter", "Sneak Exit", "Low Vault" };
             ListTracks = new List<int>();
             ListDurations = new List<float>();
             ListBase = new List<Matrix4x4>();
@@ -67,18 +71,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            Weapon HeldWeapon = Owner.Combat.CurrentWeapon();
             float Target = 0f;
-            if (HeldWeapon != null && HeldWeapon.HandType == HandType && HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && HeldWeapon.Visual != null
-                && !string.IsNullOrWhiteSpace(HeldWeapon.Visual.ModelPath) && (HeldWeapon.Visual.BoneName == "RightHand"
-                || HeldWeapon.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal)))
+            if (CarriesHeldWeapon(Owner))
             {
                 Target = 1f;
-            }
-        
-            if (ArmMask == CarryArms.Left && Owner.Combat.CarriedShieldVisual() == null)
-            {
-                Target = 0f;
             }
         
             Blend += (Target - Blend) * (1f - MathF.Exp(-Seconds * 16f));
@@ -110,19 +106,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LeftUpper = SeatMotion.Find(ListNodes, "LeftArm");
                 LeftLower = SeatMotion.Find(ListNodes, "LeftForeArm");
                 ListSupportChildren.Clear();
-                foreach (NodeInstance Node in ListNodes)
+                foreach (NodeInstance ArmatureNode in ListNodes)
                 {
-                    if (Node == ListNodes[LeftLower] || Node == ListNodes[LeftHand])
+                    if (ArmatureNode == ListNodes[LeftLower] || ArmatureNode == ListNodes[LeftHand])
                     {
                         continue;
                     }
         
-                    NodeInstance Parent = Node.VisualParent;
+                    NodeInstance Parent = ArmatureNode.VisualParent;
                     while (Parent != null)
                     {
                         if (Parent == ListNodes[LeftUpper])
                         {
-                            ListSupportChildren.Add(Node);
+                            ListSupportChildren.Add(ArmatureNode);
                             break;
                         }
         
@@ -131,13 +127,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
                 List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
-                foreach (string Name in new List<string>
-                { "Idle", "Walk", "Run", "Sprint", "Air", "Sneak Idle", "Sneak Walk", "Sneak Enter", "Sneak Exit", "Low Vault" }
-        
-                )
+                foreach (string ClipSuffix in ListClipSuffix)
                 {
-                    ListTracks.Add(ListNames.IndexOf(ClipPrefix + Name));
-                    ListDurations.Add(Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(ClipPrefix + Name)));
+                    ListTracks.Add(ListNames.IndexOf(ClipPrefix + ClipSuffix));
+                    ListDurations.Add(Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(ClipPrefix + ClipSuffix)));
                 }
         
                 for (int N = 0; N < ListNodes.Count; N++)
@@ -182,7 +175,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
         
-                Armature.SetAnimationFrame(ListTracks[9], Owner.Movement.Parkour.AnimationProgress * ListDurations[9], false);
+                Armature.SampleMotionFrame(ListTracks[9], Owner.Movement.Parkour.AnimationProgress * ListDurations[9], false);
                 Save(ListCarry, ListNodes);
                 float EntryWeight = SeatMotion.Smooth(Owner.Movement.Parkour.AnimationProgress / .18f);
                 if (ListVaultEntry.Count == ListNodes.Count)
@@ -200,7 +193,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (Owner.Movement.Sneak.Blend < .15f)
             {
-                Armature.SetAnimationFrame(ListTracks[1], Gait.Phase * ListDurations[1], false);
+                Armature.SampleMotionFrame(ListTracks[1], Gait.Phase * ListDurations[1], false);
                 Save(ListCarry, ListNodes);
                 MixClip(Armature, ListNodes, 2, Gait.Phase * ListDurations[2], Gait.RunBlend);
                 MixClip(Armature, ListNodes, 3, Gait.Phase * ListDurations[3], Gait.SprintBlend);
@@ -225,15 +218,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Phase = Owner.Movement.Sneak.Blend;
                     }
         
-                    Armature.SetAnimationFrame(ListTracks[Track], Phase * ListDurations[Track], false);
+                    Armature.SampleMotionFrame(ListTracks[Track], Phase * ListDurations[Track], false);
                     Save(ListSneak, ListNodes);
                     MovingWeight = 0f;
                 }
                 else
                 {
-                    Armature.SetAnimationFrame(ListTracks[5], IdleSeconds % ListDurations[5], false);
+                    Armature.SampleMotionFrame(ListTracks[5], IdleSeconds % ListDurations[5], false);
                     Save(ListSneak, ListNodes);
-                    Armature.SetAnimationFrame(ListTracks[6], Owner.Movement.Sneak.Phase * ListDurations[6], false);
+                    Armature.SampleMotionFrame(ListTracks[6], Owner.Movement.Sneak.Phase * ListDurations[6], false);
                 }
         
                 float CrouchWeight = SeatMotion.Smooth(Owner.Movement.Sneak.Blend / .15f);
@@ -323,9 +316,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix4x4.Decompose(Hand, out Scale, out Rotation, out Position);
             Rotation = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, Swing, Blend) * Rotation);
             FootPlant.Write(Armature, ListNodes[LeftHand].Name, Scale, Rotation, Wrist);
-            foreach (NodeInstance Node in ListSupportChildren)
+            foreach (NodeInstance SupportChild in ListSupportChildren)
             {
-                Armature.SetLocalMatrix(Node.Name, Node.LocalMatrix);
+                Armature.SetLocalMatrix(SupportChild.Name, SupportChild.LocalMatrix);
             }
         }
 
@@ -374,6 +367,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FootPlant.Write(Armature, Name, Scale, Quaternion.Normalize(Swing * Rotation), Position);
         }
 
+        // Starts reading this carry's clips in the background when the body holds a weapon it carries.
+        internal void PrepareClips(PlayerCharacter Owner)
+        {
+            if (!CarriesHeldWeapon(Owner))
+            {
+                return;
+            }
+
+            foreach (string ClipSuffix in ListClipSuffix)
+            {
+                Owner.Animation.BodyModel.PrepareAnimation(ClipPrefix + ClipSuffix);
+            }
+        }
+
+        // A melee weapon of this carry's hands shown in the right hand; the shield carry also needs a carried shield.
+        bool CarriesHeldWeapon(PlayerCharacter Owner)
+        {
+            Weapon HeldWeapon = Owner.Combat.CurrentWeapon();
+            if (HeldWeapon == null || HeldWeapon.HandType != HandType || HeldWeapon.WeaponType != Weapon.WeaponTypes.Melee || HeldWeapon.Visual == null
+                || string.IsNullOrWhiteSpace(HeldWeapon.Visual.ModelPath))
+            {
+                return false;
+            }
+
+            if (HeldWeapon.Visual.BoneName != "RightHand" && !HeldWeapon.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return ArmMask != CarryArms.Left || Owner.Combat.CarriedShieldVisual() != null;
+        }
+
         bool OwnsMovement(PlayerCharacter Owner)
         {
             if (Owner.Combat.Incapacitated)
@@ -386,7 +411,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Owner.Movement.Parkour.AnimationName == "Low Vault";
             }
         
-            if (!JumpMotion.UsesGroundBody(Owner) || Owner.Combat.Incapacitated || (Owner.DungeonMind != null && (Owner.DungeonMind.StrikeAnimationPlaying || Owner.DungeonMind.SpellAnimationPlaying)))
+            if (!JumpMotion.UsesGroundBody(Owner) || Owner.Combat.Incapacitated || Owner.RealTimeAction.StrikeAnimationPlaying)
             {
                 return false;
             }
@@ -410,7 +435,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            Armature.SetAnimationFrame(ListTracks[Track], Time, false);
+            Armature.SampleMotionFrame(ListTracks[Track], Time, false);
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 if (ArrayArms[N])
@@ -423,9 +448,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void Save(List<Matrix4x4> ListPose, IReadOnlyList<NodeInstance> ListNodes)
         {
             ListPose.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PoseNode in ListNodes)
             {
-                ListPose.Add(Node.LocalMatrix);
+                ListPose.Add(PoseNode.LocalMatrix);
             }
         }
     }

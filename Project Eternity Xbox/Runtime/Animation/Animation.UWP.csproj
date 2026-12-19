@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
     <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D Base.cs"><Link>Shared\Backgrounds\Animation Background 3D Base.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D Model.cs"><Link>Shared\Backgrounds\Animation Background 3D Model.cs</Link></Compile>
@@ -26,9 +27,13 @@
     <Compile Include="$(RuntimeSource)Backgrounds\Animation Background 3D Billboard.cs"><Link>Shared\Backgrounds\Animation Background 3D Billboard.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Simple Animation.cs"><Link>Shared\Simple Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Animation Class.cs"><Link>Shared\Animation Class.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)World Animation.cs"><Link>Shared\World Animation.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animation Layer Masks.cs"><Link>Shared\Animation Layer Masks.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Backgrounds\Animation Background.cs"><Link>Shared\Backgrounds\Animation Background.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Animation Objects\Quote Set.cs"><Link>Shared\Animation Objects\Quote Set.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Animation Objects\Quote.cs"><Link>Shared\Animation Objects\Quote.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Animation Objects\Character Quote.cs"><Link>Shared\Animation Objects\Character Quote.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Quote Playback.cs"><Link>Shared\Quote Playback.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Animation Objects\SFX.cs"><Link>Shared\Animation Objects\SFX.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Complex Animation.cs"><Link>Shared\Complex Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Partial Animation.cs"><Link>Shared\Partial Animation.cs</Link></Compile>
@@ -39,6 +44,7 @@
     <Compile Include="$(RuntimeSource)Timelines\Core Timeline.cs"><Link>Shared\Timelines\Core Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Timelines\Damage Timeline.cs"><Link>Shared\Timelines\Damage Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Timelines\Group Timeline.cs"><Link>Shared\Timelines\Group Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Timelines\Event Timeline.cs"><Link>Shared\Timelines\Event Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Timelines\Marker Timeline.cs"><Link>Shared\Timelines\Marker Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Timelines\Polygon Cutter Timeline.cs"><Link>Shared\Timelines\Polygon Cutter Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Timelines\SFX Timeline.cs"><Link>Shared\Timelines\SFX Timeline.cs</Link></Compile>

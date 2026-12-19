@@ -8,10 +8,6 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// A story chapter. The chapter is a map in Maps/Multiplayer/Campaign: its map scripts add the opponents (Add Player) and play the scenes.
-    /// The lobby only lists the chapters the player owns as missions, which the unlock system gives.
-    /// </summary>
     public class CampaignGameInfo : GameModeInfo
     {
         public const string ModeName = "Campaign";
@@ -52,10 +48,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
     }
 
-    /// <summary>
-    /// The human players start like in a deathmatch. The chapter's map scripts add the opponents when the game starts.
-    /// A win by a team with a human player completes the chapter, which the "Campaign Progression" unlock condition reads.
-    /// </summary>
     class CampaignGameRule : IGameRule
     {
         private readonly SorcererStreetMap Owner;
@@ -85,16 +77,43 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>A win by the human team completes the chapter and fires Game Over, where the chapter plays its closing scene. The results follow the scene.</summary>
-        public static void FinishMatch(SorcererStreetMap Owner, Player Winner)
+        public static void OpenMatchOverPhase(SorcererStreetMap Owner, Player Winner)
         {
+            Owner.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelMatchOverPhase(Owner, Winner));
+        }
+
+        public static void ShowMatchOutcome(SorcererStreetMap Owner, Player Winner)
+        {
+            Player StoryPlayer = Owner.GetStoryPlayer();
+            List<BookCovers.Cover> ListPreviouslyUnlockedCover = BookCoverUnlocks.GetUnlockedBookCovers(StoryPlayer);
             if (HasHumanPlayer(Owner.DicTeam[Winner.TeamIndex]))
             {
                 RecordCompletedChapter(Owner);
+            }
+
+            List<BookCovers.Cover> ListAcquiredBookCover = new List<BookCovers.Cover>();
+            foreach (BookCovers.Cover UnlockedCover in BookCoverUnlocks.GetUnlockedBookCovers(StoryPlayer))
+            {
+                if (!ListPreviouslyUnlockedCover.Contains(UnlockedCover))
+                {
+                    ListAcquiredBookCover.Add(UnlockedCover);
+                }
+            }
+
+            MatchResults.GiveGainsAndShowResults(Owner, Winner, ListAcquiredBookCover);
+        }
+
+        public static void PlayClosingScenes(SorcererStreetMap Owner, Player Winner)
+        {
+            if (HasHumanPlayer(Owner.DicTeam[Winner.TeamIndex]))
+            {
                 Owner.UpdateMapEvent(BattleMap.EventTypeGameOver, 0);
             }
 
-            Owner.ShowMatchResults(Winner);
+            if (!Owner.IsClosingCinematicPlaying())
+            {
+                Owner.LeaveMatch();
+            }
         }
 
         private static bool HasHumanPlayer(Team WinningTeam)
@@ -112,12 +131,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static void RecordCompletedChapter(SorcererStreetMap Owner)
         {
-            string FullMapPath = Owner.GetMapType() + "/" + Owner.BattleMapPath;
             foreach (Player StoryPlayer in Owner.ListAllPlayer)
             {
-                if (StoryPlayer.IsPlayerControlled && !StoryPlayer.Records.DicCampaignLevelInformation.ContainsKey(FullMapPath))
+                if (StoryPlayer.IsPlayerControlled && !StoryPlayer.Records.DicCampaignLevelInformation.ContainsKey(Owner.BattleMapPath))
                 {
-                    StoryPlayer.Records.DicCampaignLevelInformation.Add(FullMapPath, new CampaignRecord(Owner.BattleMapPath, 0));
+                    StoryPlayer.Records.DicCampaignLevelInformation.Add(Owner.BattleMapPath, new CampaignRecord(Owner.BattleMapPath, 0));
                 }
             }
         }
@@ -139,16 +157,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        /// <summary>A chapter script ends the chapter with the story player's team as the winner. The gains come from the match, not from the script.</summary>
         public void OnManualVictory(int EXP, uint Money)
         {
-            FinishMatch(Owner, Owner.GetStoryPlayer());
+            Owner.FinishMatch(Owner.GetStoryPlayer());
         }
 
-        /// <summary>A chapter script ends the chapter with the first opponent of the story player as the winner.</summary>
         public void OnManualDefeat(int EXP, uint Money)
         {
-            FinishMatch(Owner, GetStoryOpponent());
+            Owner.FinishMatch(GetStoryOpponent());
         }
 
         private Player GetStoryOpponent()

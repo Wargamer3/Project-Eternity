@@ -7,7 +7,6 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell that sends a creature from one land to invade another, and whether that ends the player's phase.</summary>
     public sealed class SpellInvasion
     {
         public Player Owner { get; }

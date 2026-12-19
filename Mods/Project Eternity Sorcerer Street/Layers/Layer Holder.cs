@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private readonly SorcererStreetMap Map;
         private readonly TileInformationPopupManager TileInformationManager;
+        private Map3DDrawable Board3DDrawable;
 
         public LayerHolderSorcererStreet(SorcererStreetMap Map)
         {
@@ -38,15 +39,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Map.CameraType == "2D")
             {
-                LayerHolderDrawable = new Map2DDrawable(Map, Map.LayerManager);
+                Show2DBoard();
             }
             else
             {
-                LayerHolderDrawable = new Map3DDrawable(Map, this, GameScreen.GraphicsDevice);
+                Show3DBoard();
             }
 
             TileInformationManager = new TileInformationPopupManager(Map, this);
             TileInformationManager.Load(Map.Content);
+        }
+
+        private void Show2DBoard()
+        {
+            Unload3DBoard();
+            LayerHolderDrawable = new Map2DDrawable(Map, Map.LayerManager);
+        }
+
+        private void Show3DBoard()
+        {
+            Unload3DBoard();
+            Board3DDrawable = new Map3DDrawable(Map, this, GameScreen.GraphicsDevice);
+            LayerHolderDrawable = Board3DDrawable;
+        }
+
+        private void Unload3DBoard()
+        {
+            if (Board3DDrawable != null)
+            {
+                Board3DDrawable.Unload();
+                Board3DDrawable = null;
+            }
+        }
+
+        public void Unload()
+        {
+            Unload3DBoard();
+
+            foreach (MapLayer ActiveLayer in ListLayer)
+            {
+                ActiveLayer.Unload();
+            }
         }
 
         public void CursorMoved()
@@ -83,7 +116,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if ((KeyboardHelper.KeyHold(Keys.LeftControl) || KeyboardHelper.KeyHold(Keys.RightControl)) && KeyboardHelper.KeyPressed(Keys.K))
             {
-                LayerHolderDrawable = new Map3DDrawable(Map, this, GameScreen.GraphicsDevice);
+                Show3DBoard();
             }
             if ((KeyboardHelper.KeyHold(Keys.LeftControl) || KeyboardHelper.KeyHold(Keys.RightControl)) && KeyboardHelper.KeyPressed(Keys.L))
             {
@@ -95,7 +128,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if ((KeyboardHelper.KeyHold(Keys.LeftControl) || KeyboardHelper.KeyHold(Keys.RightControl)) && KeyboardHelper.KeyPressed(Keys.U))
             {
-                LayerHolderDrawable = new Map2DDrawable(Map, Map.LayerManager);
+                Show2DBoard();
             }
         }
 
@@ -103,11 +136,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (!UsePreview || Map.CameraType == "2D")
             {
-                LayerHolderDrawable = new Map2DDrawable(Map, Map.LayerManager);
+                Show2DBoard();
             }
             else
             {
-                LayerHolderDrawable = new Map3DDrawable(Map, this, GameScreen.GraphicsDevice);
+                Show3DBoard();
             }
         }
 

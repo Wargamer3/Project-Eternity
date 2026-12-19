@@ -1148,7 +1148,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 foreach (BattleMapPlatform ActivePlatform in ListPlatform)
                 {
-                    MovementAlgorithmTile FoundTile = ((DeathmatchMap)ActivePlatform.Map).GetTerrain(WorldPosition);
+                    MovementAlgorithmTile FoundTile = ((DeathmatchMap)ActivePlatform.Map).GetTerrain(ActivePlatform.ConvertToLocalCellCenter(WorldPosition));
 
                     if (FoundTile != null)
                     {

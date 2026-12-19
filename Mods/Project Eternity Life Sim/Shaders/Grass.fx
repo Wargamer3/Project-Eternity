@@ -9,6 +9,8 @@ float3 Atmosphere(float3 Color, float3 Position)
 }
 
 float4x4 ViewProj;
+float3 ChunkOffset;
+float2 WorldCorner;
 float WindTime;
 float2 WindDir = float2(1, 0.2);
 float WindStrength = 8;
@@ -16,51 +18,12 @@ float3 SunDir = float3(0.35, 0.86, 0.25);
 float3 SunColor = float3(1.0, 0.93, 0.80);
 float3 Ambient = float3(0.32, 0.34, 0.38);
 float3 Eye;
+float2 HeightFade;
 float FadeStart = 860;
 float FadeEnd = 1250;
-float CascadeCast = 0;
-float4 CascadeSplit = float4(160, 640, 2560, 24);
-float4 CascadeTexel = float4(1.0 / 1024.0, 1.0 / 512.0, 1.0 / 256.0, 0.0);
-float4x4 CameraView;
-float4x4 CascadeView0;
-float4x4 CascadeView1;
-float4x4 CascadeView2;
 int StepCount;
 float4 Steps[8];
 float4 StepMove[8];
-
-texture Cascade0;
-sampler CascadeSampler0 = sampler_state
-{
-    Texture = (Cascade0);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture Cascade1;
-sampler CascadeSampler1 = sampler_state
-{
-    Texture = (Cascade1);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture Cascade2;
-sampler CascadeSampler2 = sampler_state
-{
-    Texture = (Cascade2);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
 
 texture Clump;
 sampler ClumpSampler = sampler_state
@@ -78,7 +41,8 @@ struct VSIn
     float3 Position : POSITION0;
     float3 Normal : NORMAL0;
     float2 Uv : TEXCOORD0;
-    float2 Bend : TEXCOORD1;
+    float3 Bend : TEXCOORD1;
+    float4 GroundColor : COLOR0;
 };
 
 struct VSOut
@@ -89,20 +53,19 @@ struct VSOut
     float Bend : TEXCOORD2;
     float Fade : TEXCOORD3;
     float3 World : TEXCOORD4;
+    // The share of the sky the blade's root sees, read once per corner.
+    float Sky : TEXCOORD5;
+    float3 GroundColor : COLOR0;
 };
 
-VSOut VS(VSIn input)
+float3 GrassAlbedo(float3 leaf, float3 ground, float height)
 {
-    VSOut output;
-    float3 Place = input.Position;
-    float Above = saturate(input.Bend.x);
-    Above = Above * Above;
-    float Phase = dot(Place.xz, float2(0.012, 0.009)) + input.Bend.y;
-    float Gust = sin(WindTime * 1.25 + Phase) * 0.65 + sin(WindTime * 2.6 + Phase * 1.8) * 0.35;
-    float3 Push = float3(WindDir.x, 0, WindDir.y);
-    float Flutter = sin(WindTime * 4.8 + Phase * 7.0);
-    Place += Push * Gust * Above * WindStrength;
-    Place.xz += float2(-Push.z, Push.x) * Flutter * Above * WindStrength * 0.32;
+    float value = dot(leaf, float3(0.27, 0.62, 0.11));
+    return lerp(leaf, ground * (0.35 + 1.45 * value), lerp(0.88, 0.36, saturate(height)));
+}
+
+void ApplyFootsteps(inout float3 Place, float3 Root, float Above)
+{
     float Press = 0;
     if (StepCount > 0)
     {
@@ -115,11 +78,11 @@ VSOut VS(VSIn input)
         }
         float3 Foot = Steps[i].xyz;
         float Weight = Steps[i].w;
-        float2 Delta = input.Position.xz - Foot.xz;
+        float2 Delta = Root.xz - Foot.xz;
         float Dist = length(Delta);
         float Reach = max(StepMove[i].z, 1);
         float Near = saturate(1 - Dist / Reach);
-        if (abs(input.Position.y - Foot.y) > 42)
+        if (abs(Root.y - Foot.y) > 42)
         {
             Near = 0;
         }
@@ -136,93 +99,51 @@ VSOut VS(VSIn input)
     }
 
     Place.y -= Press * Above * 2.4;
+}
+
+#include "Sky Occlusion.fxh"
+
+VSOut VS(VSIn input)
+{
+    VSOut output;
+    float3 Place = input.Position + ChunkOffset;
+    float Far = distance(Place.xz, Eye.xz);
+    float Growth = saturate(Far * HeightFade.x + HeightFade.y);
+    Growth = Growth * (2 - Growth);
+    Place.y -= (input.Bend.z + 0.8) * (1 - Growth);
+    float Above = saturate(input.Bend.x);
+    Above = Above * Above * Growth;
+    float Phase = dot(input.Position.xz + WorldCorner, float2(0.012, 0.009)) + input.Bend.y;
+    float Gust = sin(WindTime * 1.25 + Phase) * 0.65 + sin(WindTime * 2.6 + Phase * 1.8) * 0.35;
+    float3 Push = float3(WindDir.x, 0, WindDir.y);
+    float Flutter = sin(WindTime * 4.8 + Phase * 7.0);
+    Place += Push * Gust * Above * WindStrength;
+    Place.xz += float2(-Push.z, Push.x) * Flutter * Above * WindStrength * 0.32;
+    ApplyFootsteps(Place, input.Position + ChunkOffset, Above);
     output.Clip = mul(float4(Place, 1), ViewProj);
     output.Normal = input.Normal;
     output.Uv = input.Uv;
     output.Bend = input.Bend.x;
+    output.GroundColor = input.GroundColor.rgb;
     output.World = Place;
-    float Far = distance(Place.xz, Eye.xz);
-    output.Fade = saturate((FadeEnd - Far) / max(FadeEnd - FadeStart, 1));
+    output.Sky = SkyOpen(Place);
+    float FarBent = distance(Place.xz, Eye.xz);
+    output.Fade = saturate((FadeEnd - FarBent) / max(FadeEnd - FadeStart, 1));
     if (output.Fade < 0.5)
     {
         output.Clip = 0;
     }
+    output.Fade *= saturate(Growth * 12);
 
     return output;
 }
 
-float Tap(sampler Map, float2 Uv, float Here, float Bias)
-{
-    return Here <= tex2D(Map, Uv).r + Bias ? 1.0 : 0.0;
-}
+#include "Sun Shadows.fxh"
 
-float Grid(sampler Map, float2 Uv, float Here, float Bias, float TexelSize)
-{
-    float2 T = float2(TexelSize, TexelSize);
-    float Lit = Tap(Map, Uv, Here, Bias) * 4.0;
-    Lit += Tap(Map, Uv + T * float2(-1, 0), Here, Bias) * 2.0;
-    Lit += Tap(Map, Uv + T * float2(1, 0), Here, Bias) * 2.0;
-    Lit += Tap(Map, Uv + T * float2(0, -1), Here, Bias) * 2.0;
-    Lit += Tap(Map, Uv + T * float2(0, 1), Here, Bias) * 2.0;
-    Lit += Tap(Map, Uv + T * float2(-1, -1), Here, Bias);
-    Lit += Tap(Map, Uv + T * float2(1, -1), Here, Bias);
-    Lit += Tap(Map, Uv + T * float2(-1, 1), Here, Bias);
-    Lit += Tap(Map, Uv + T * float2(1, 1), Here, Bias);
-    return Lit * (1.0 / 16.0);
-}
-
-float Blocked(sampler Map, float4x4 ViewProjShadow, float3 World, float TexelSize)
-{
-    float4 Clip = mul(float4(World, 1), ViewProjShadow);
-    float2 Uv = Clip.xy / Clip.w * float2(0.5, -0.5) + 0.5;
-    if (Uv.x < 0.0 || Uv.y < 0.0 || Uv.x > 1.0 || Uv.y > 1.0)
-    {
-        return 1.0;
-    }
-
-    float Here = Clip.z / Clip.w;
-    if (Here < 0.0 || Here > 1.0)
-    {
-        return 1.0;
-    }
-
-    return Grid(Map, Uv, Here, 0.0004, TexelSize);
-}
-
+// The share of the sun that reaches a blade at World: tested a few texels toward the sun, so the blade never shades itself.
 float CascadeCover(float3 World)
 {
-    if (CascadeCast < 0.5)
-    {
-        return 1.0;
-    }
-
-    float Depth = -mul(float4(World, 1), CameraView).z;
-    if (Depth >= CascadeSplit.z) return 1.0;
-    float Blend = max(CascadeSplit.w, 0.5);
-    if (Depth < CascadeSplit.x)
-    {
-        float Near = Blocked(CascadeSampler0, CascadeView0, World, CascadeTexel.x);
-        if (Depth < CascadeSplit.x - Blend)
-        {
-            return Near;
-        }
-
-        return lerp(Blocked(CascadeSampler1, CascadeView1, World, CascadeTexel.y), Near, saturate((CascadeSplit.x - Depth) / Blend));
-    }
-
-    if (Depth < CascadeSplit.y)
-    {
-        float Mid = Blocked(CascadeSampler1, CascadeView1, World, CascadeTexel.y);
-        if (Depth < CascadeSplit.y - Blend)
-        {
-            return Mid;
-        }
-
-        return lerp(Blocked(CascadeSampler2, CascadeView2, World, CascadeTexel.z), Mid, saturate((CascadeSplit.y - Depth) / Blend));
-    }
-
-    float Distant = Blocked(CascadeSampler2, CascadeView2, World, CascadeTexel.z);
-    return lerp(Distant, 1.0, saturate((Depth - CascadeSplit.z + Blend) / Blend));
+    return SunShadow(World, float3(0, 1, 0), 0.0, 3.0);
 }
 
 float4 PS(VSOut input) : SV_Target0
@@ -231,11 +152,87 @@ float4 PS(VSOut input) : SV_Target0
     clip(Tex.a * input.Fade - 0.5);
     float3 N = normalize(input.Normal);
     float3 Sun = normalize(SunDir);
-    float Cover = CascadeCover(input.World + Sun * 1.5);
+    float Cover = CascadeCover(input.World);
     float Wrap = abs(dot(N, Sun)) * 0.55 + 0.45;
     float Tip = lerp(0.72, 1.08, saturate(input.Bend));
-    float3 Light = Ambient + SunColor * Wrap * lerp(0.28, 1.0, Cover);
-    return float4(Atmosphere(Tex.rgb * Light * Tip, input.World), 1);
+    float3 Light = Ambient * input.Sky + SunColor * Wrap * Cover;
+    return float4(Atmosphere(GrassAlbedo(Tex.rgb, input.GroundColor, input.Bend) * Light * Tip, input.World), 1);
+}
+
+struct MeadowIn
+{
+    float3 Local : POSITION0;
+    float4 Color : COLOR0;
+    float2 Bend : TEXCOORD0;
+    float4 RootHeight : TEXCOORD1;
+    float4 BasisSlope : TEXCOORD2;
+    float4 GroundColor : COLOR1;
+};
+
+struct MeadowOut
+{
+    float4 Clip : SV_Position;
+    // The turf lit by the sky, and the sunlight it adds where the sun reaches it.
+    float3 Tint : COLOR0;
+    float3 SunTint : COLOR1;
+    float3 World : TEXCOORD0;
+};
+
+MeadowOut MeadowVS(MeadowIn input)
+{
+    MeadowOut output;
+    float2 Basis = input.BasisSlope.xy;
+    float2 Offset = float2(dot(input.Local.xz, Basis), dot(input.Local.xz, float2(-Basis.y, Basis.x)));
+    float3 Place = ChunkOffset + input.RootHeight.xyz + float3(Offset.x, dot(Offset, input.BasisSlope.zw), Offset.y);
+    float Far = distance(Place.xz - Offset, Eye.xz);
+    float End = (FadeStart + FadeEnd) * 0.5;
+    float Growth = saturate((End - Far) / max(End - FadeStart, 1));
+    float Above = input.Bend.x * input.Bend.x * Growth;
+    float Wave = dot(input.RootHeight.xz + Offset + WorldCorner, float2(0.011, 0.008));
+    float Gust = sin(WindTime * 1.45 + Wave) * 0.72 + sin(WindTime * 2.2 + Wave * 1.7) * 0.28;
+    Place.y += input.Local.y * input.RootHeight.w * Growth - (1 - Growth) * 2;
+    float3 Rest = Place;
+    Place.xz += WindDir * Above * WindStrength * (0.75 + Gust);
+    ApplyFootsteps(Place, Rest, Above);
+    output.Clip = mul(float4(Place, 1), ViewProj);
+    if (Growth <= 0)
+    {
+        output.Clip = float4(2, 2, 2, 1);
+    }
+    float3 TurfNormal = normalize(float3(-input.BasisSlope.z, 1, -input.BasisSlope.w));
+    float Sunlight = 0.60 + 0.40 * saturate(dot(TurfNormal, SunDir));
+    float3 Albedo = GrassAlbedo(input.Color.rgb, input.GroundColor.rgb, input.Bend.x) * (0.89 + 0.11 * sin(Wave * 1.3) + Gust * Above * 0.05);
+    output.Tint = Albedo * Ambient * SkyOpen(Place);
+    output.SunTint = Albedo * SunColor * Sunlight;
+    output.World = Place;
+    return output;
+}
+
+float4 MeadowPS(MeadowOut input) : SV_Target0
+{
+    float Shadow = CascadeCover(input.World);
+    return float4(Atmosphere(input.Tint + input.SunTint * Shadow, input.World), 1);
+}
+
+// The blades' depth as the sun sees them, for the nearest cascade: ViewProj is the cascade's, and the blades bend and fade as in the view.
+float4 GrassDepthPS(VSOut input) : SV_Target0
+{
+    clip(tex2D(ClumpSampler, input.Uv).a * input.Fade - 0.5);
+    return input.Clip.z;
+}
+
+float4 MeadowDepthPS(MeadowOut input) : SV_Target0
+{
+    return input.Clip.z;
+}
+
+technique Meadow
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 MeadowVS();
+        PixelShader = compile ps_4_1 MeadowPS();
+    }
 }
 
 technique Grass
@@ -243,6 +240,24 @@ technique Grass
     pass
     {
         VertexShader = compile vs_4_0 VS();
-        PixelShader = compile ps_4_0 PS();
+        PixelShader = compile ps_4_1 PS();
+    }
+}
+
+technique MeadowDepth
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 MeadowVS();
+        PixelShader = compile ps_4_1 MeadowDepthPS();
+    }
+}
+
+technique GrassDepth
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 VS();
+        PixelShader = compile ps_4_1 GrassDepthPS();
     }
 }

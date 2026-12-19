@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -72,7 +73,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (CreatureOwner == null || !Map.ListPlayer.Contains(CreatureOwner) || SourceTerritory == null || SourceTerritory.PlayerOwner != CreatureOwner
                 || SourceTerritory.DefendingCreature == null || !CreatureOwner.ListSummonedCreature.Contains(SourceTerritory) || !Map.ListSummonedCreature.Contains(SourceTerritory)
-                || !Map.GlobalSorcererStreetBattleContext.SkillActivation.CanCreatureUseEffect(SourceTerritory.DefendingCreature, SorcererStreetBattleContext.EffectActivationPhases.Enchant)
+                || !Map.GlobalSorcererStreetBattleContext.SkillActivation.CanCreatureUseEffect(SourceTerritory.DefendingCreature)
                 || Map.GetGlobalCreatureAbilities().DisableTerritoryAbilities)
             {
                 return false;
@@ -85,6 +86,48 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int AbilityCost = GetTerritoryAbilityCost(SourceTerritory);
             return AbilityCost >= 0 && CreatureOwner.Gold >= AbilityCost;
+        }
+
+        public static bool CanUseTerritoryAbilityForAI(AITerritoryCommands Decision)
+        {
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
+            {
+                if (CanUseTerritoryAbility(Decision.Map, Decision.ActivePlayer, OwnedTerritory) && GetTerritoryAbilityCost(OwnedTerritory) <= Decision.SpendableGold)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static TerrainSorcererStreet GetTerritoryAbilityForAI(AITerritoryCommands Decision, out TerrainSorcererStreet AbilityTarget)
+        {
+            AbilityTarget = null;
+            AISpellForecast Forecast = new AISpellForecast(Decision.Map, Decision.ActivePlayer, Decision.GoldReserve);
+            List<AIScoredTerritory> ListScoredTerritory = new List<AIScoredTerritory>();
+            Dictionary<TerrainSorcererStreet, TerrainSorcererStreet> DicAbilityTargetBySource = new Dictionary<TerrainSorcererStreet, TerrainSorcererStreet>();
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
+            {
+                TerrainSorcererStreet OwnedAbilityTarget = Forecast.GetTerritoryAbilityTargetForAI(OwnedTerritory, out long AbilityValue);
+                if (AbilityValue > 0)
+                {
+                    AIScoredTerritory.InsertByScore(ListScoredTerritory, new AIScoredTerritory(OwnedTerritory, AbilityValue));
+                    DicAbilityTargetBySource.Add(OwnedTerritory, OwnedAbilityTarget);
+                }
+            }
+
+            for (int S = 0; S < ListScoredTerritory.Count; S++)
+            {
+                if (!AITerritoryCommands.IsScoredTerritorySkippedAI(S, ListScoredTerritory.Count))
+                {
+                    TerrainSorcererStreet AbilitySource = ListScoredTerritory[S].Territory;
+                    AbilityTarget = DicAbilityTargetBySource[AbilitySource];
+                    return AbilitySource;
+                }
+            }
+
+            return null;
         }
 
         public static TerritoryAbilitySource BeginTerritoryAbility(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory, ManualSkill Spell)

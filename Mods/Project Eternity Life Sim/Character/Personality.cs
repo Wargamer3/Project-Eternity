@@ -71,12 +71,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<string> ListForbiddenBehaviorNames { get; set; }
         public List<string> ListGrantedBehaviorNames { get; set; }
         public List<PersonalityWeight> ListWeightDelta { get; set; }
-        public bool WaiveRealTimeBudget { get; set; }
         public bool PrefersRun { get; set; }
         public bool PrefersOptionalLinks { get; set; }
         public bool HasCombatTaste { get; set; }
         public CombatTaste Taste { get; set; }
-        public int DurationAdjustSeconds { get; set; }
 
         public Personality()
         {
@@ -109,13 +107,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 });
             }
 
-            Clone.WaiveRealTimeBudget = WaiveRealTimeBudget;
             Clone.PrefersRun = PrefersRun;
             Clone.PrefersOptionalLinks = PrefersOptionalLinks;
             Clone.RoadPreference = RoadPreference;
             Clone.HasCombatTaste = HasCombatTaste;
             Clone.Taste = Taste;
-            Clone.DurationAdjustSeconds = DurationAdjustSeconds;
             Clone.NeedRate = NeedRate;
             Clone.HungerRate = HungerRate;
             Clone.HygieneRate = HygieneRate;
@@ -199,12 +195,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(ActiveWeight.Delta);
             }
 
-            BW.Write(WaiveRealTimeBudget);
             BW.Write(PrefersRun);
             BW.Write(PrefersOptionalLinks);
             BW.Write(HasCombatTaste);
             BW.Write((int)Taste);
-            BW.Write(DurationAdjustSeconds);
             BW.Write(NeedRate);
             BW.Write(SleepThresholdAdjustment);
             BW.Write(HygieneThresholdAdjustment);
@@ -247,7 +241,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 });
             }
 
-            WaiveRealTimeBudget = BR.ReadBoolean();
             PrefersRun = BR.ReadBoolean();
             PrefersOptionalLinks = BR.ReadBoolean();
             HasCombatTaste = BR.ReadBoolean();
@@ -258,7 +251,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Taste = (CombatTaste)TasteValue;
-            DurationAdjustSeconds = BR.ReadInt32();
             NeedRate = BR.ReadSingle();
             SleepThresholdAdjustment = BR.ReadInt32();
             HygieneThresholdAdjustment = BR.ReadInt32();

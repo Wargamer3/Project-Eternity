@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
 using Microsoft.Xna.Framework;
 using System.Collections.Generic;
@@ -22,10 +22,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(Device, Content, FilePath, CopyImportOptions(Options))
         {
             RenderResources = LifeSimRenderResources.Get(Device, Content);
-            foreach (DrawableGroup Group in Groups)
+            bool UsesLifeSimShader = Options.SkinnedEffectAsset == null || Options.SkinnedEffectAsset == LifeSimModelLighting.ShaderAsset;
+            foreach (DrawableGroup Group in RenderDetailGroups())
             {
                 foreach (MeshPart Part in Group.Parts)
                 {
+                    // The blended character pass clips every fully opaque texel in this shader.
+                    Part.SkipOpaqueMaterialInBlendPass = UsesLifeSimShader && !Part.TextureHasTransparency && !Part.VertexHasTransparency
+                        && Part.MaterialColor.W == 1f && !Part.HasColorAnimation;
                     if (Part.TextureHasTransparency || Part.VertexHasTransparency)
                     {
                         if (Group.Skinned && !(Part.TextureHasTransparency && Part.TextureIsBlack))
@@ -50,6 +54,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        internal void UseMaterialSidedness()
+        {
+            foreach (DrawableGroup Group in RenderDetailGroups())
+            {
+                foreach (MeshPart Part in Group.Parts)
+                {
+                    Part.DoubleSided = Part.Material.DoubleSided;
+                }
+            }
+        }
+
+        internal void PlayCandleFlames()
+        {
+            foreach (string Animation in AnimationNames)
+            {
+                if (Animation != "Candle Flicker")
+                {
+                    continue;
+                }
+
+                PlayAnimation(Animation);
+                foreach (DrawableGroup Group in Groups)
+                {
+                    foreach (MeshPart Part in Group.Parts)
+                    {
+                        if (Part.Translucent)
+                        {
+                            Part.SelfIllumination = 1f;
+                        }
+                    }
+                }
+                return;
+            }
+        }
+
         private static GltfModelImportOptions CopyImportOptions(GltfModelImportOptions SourceOptions)
         {
             string ShaderAsset = SourceOptions.SkinnedEffectAsset;
@@ -62,9 +101,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReflectZ = SourceOptions.ReflectZ,
                 UseRigidLighting = SourceOptions.UseRigidLighting,
                 KeepMeshVertices = SourceOptions.KeepMeshVertices,
+                UseAuthoredLods = SourceOptions.UseAuthoredLods,
+                SharedImages = SourceOptions.SharedImages,
+                PreparedModel = SourceOptions.PreparedModel,
+                DeferredMixamoClips = SourceOptions.DeferredMixamoClips,
                 SkinnedEffectAsset = ShaderAsset,
                 PrepareModel = SourceOptions.PrepareModel,
                 ColorProcessing = GltfImage.ColorProcessings.ClearTransparent,
+                AlphaCoverageReference = SourceOptions.AlphaCoverageReference,
+                LoadNormalMaps = SourceOptions.LoadNormalMaps,
             };
         }
 
@@ -73,11 +118,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTriangles.Clear();
             PoseCorrectives();
             int G = 0;
-            foreach (DrawableInstance Drawable in Scene)
+            foreach (DrawableInstance SurfaceInstance in Scene)
             {
                 DrawableGroup Group = Groups[G];
                 G++;
-                if (!Drawable.Transform.Visible)
+                if (!SurfaceInstance.Transform.Visible)
                 {
                     continue;
                 }
@@ -87,7 +132,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         continue;
                     }
-                    CopyPartSurfaceTriangles(ListTriangles, Part, Drawable.Transform, World, Bounds);
+                    CopyPartSurfaceTriangles(ListTriangles, Part, SurfaceInstance.Transform, World, Bounds);
                 }
             }
         }
@@ -100,9 +145,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void ApplyMaterialParameters(Effect MaterialEffect)
         {
-            RenderResources.Shadows.ApplyBody(MaterialEffect);
+            RenderResources.Shadows.Apply(MaterialEffect);
+            LampGlow.Apply(MaterialEffect);
+            DungeonGlow.Apply(MaterialEffect, !RenderResources.DungeonLight.HasBakedLight());
+            if (RenderResources.DungeonLight.IsShown())
+            {
+                RenderResources.DungeonLight.Apply(MaterialEffect);
+            }
+            else
+            {
+                RenderResources.HouseLight.Apply(MaterialEffect);
+            }
             MaterialEffect.Parameters["WetLine"].SetValue(WetLine);
             MaterialEffect.Parameters["WetAmount"].SetValue(WetAmount);
+        }
+
+        protected override void ApplyPartLightmap(Effect MaterialEffect, int TriangleStart)
+        {
+            if (RenderResources.DungeonLight.IsShown())
+            {
+                RenderResources.DungeonLight.ApplyLightmap(MaterialEffect, TriangleStart);
+                return;
+            }
+
+            RenderResources.HouseLight.ApplyLightmap(MaterialEffect, TriangleStart);
         }
 
         protected override EffectPassCollection GetRigidPasses(MeshPart Part, Matrix World, Matrix View, Matrix Projection)

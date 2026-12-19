@@ -212,7 +212,7 @@ namespace ProjectEternity.Editors.MapEditor
         private void CreateTile(int GridX, int GridY)
         {
             MapLayer TopLayer = (MapLayer)Helper.GetLayersAndSubLayers()[BattleMapViewer.SelectedListLayerIndex];
-            TerrainSorcererStreet ExistingTerrain = ActiveArea.FindExistingTerrain(GridX, GridY, BattleMapViewer.SelectedListLayerIndex);
+            TerrainSorcererStreet ExistingTerrain = FindExistingTerrain(GridX, GridY, BattleMapViewer.SelectedListLayerIndex);
             if (ExistingTerrain != null)
             {
                 return;
@@ -220,6 +220,11 @@ namespace ProjectEternity.Editors.MapEditor
             else
             {
                 TerrainSorcererStreet ActiveTerrain = TopLayer.ArrayTerrain[GridX, GridY];
+                foreach (Area OtherArea in ActiveMap.ListArea)
+                {
+                    OtherArea.ListTerrainInArea.Remove(ActiveTerrain);
+                }
+
                 ActiveArea.ListTerrainInArea.Add(ActiveTerrain);
                 DrawableTile ActiveTile = TopLayer.ArrayTile[ActiveTerrain.GridPosition.X, ActiveTerrain.GridPosition.Y];
                 int ImageIndex = lvAreasTiles.Items.Count;
@@ -231,7 +236,7 @@ namespace ProjectEternity.Editors.MapEditor
 
         private void DeleteTile(int GridX, int GridY)
         {
-            TerrainSorcererStreet ExistingTerrain = ActiveArea.FindExistingTerrain(GridX, GridY, BattleMapViewer.SelectedListLayerIndex);
+            TerrainSorcererStreet ExistingTerrain = FindExistingTerrain(GridX, GridY, BattleMapViewer.SelectedListLayerIndex);
 
             if (ExistingTerrain != null)
             {
@@ -247,6 +252,22 @@ namespace ProjectEternity.Editors.MapEditor
                     ActiveItem.ImageIndex = ImageIndex++;
                 }
             }
+        }
+
+        private TerrainSorcererStreet FindExistingTerrain(int GridX, int GridY, int LayerHeight)
+        {
+            TerrainSorcererStreet FoundTerrain = null;
+
+            foreach (TerrainSorcererStreet ActiveTerrain in ActiveArea.ListTerrainInArea)
+            {
+                if (ActiveTerrain.GridPosition.X == GridX && ActiveTerrain.GridPosition.Y == GridY && ActiveTerrain.LayerIndex == LayerHeight)
+                {
+                    FoundTerrain = ActiveTerrain;
+                    break;
+                }
+            }
+
+            return FoundTerrain;
         }
 
         public Image Texture2Image(DrawableTile ActiveTile)

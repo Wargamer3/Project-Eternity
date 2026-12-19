@@ -417,7 +417,7 @@ namespace ProjectEternity.Core.Graphics
 
             for (int V = 3; V >= 0; --V)
             {
-                ArrayParticles[Index + V].Position += Movement;
+                ArrayParticles[Index * 4 + V].Position += Movement;
             }
             vertexBuffer.SetData(Index * stride * 4, ArrayParticles, Index * 4, 4, stride, SetDataOptions.None);
         }

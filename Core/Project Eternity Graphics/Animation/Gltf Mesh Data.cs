@@ -7,6 +7,7 @@ namespace ProjectEternity.Core.Graphics
     public sealed class GltfMeshData
     {
         private readonly MeshPrimitive Primitive;
+        internal GltfModel.RigidGeometry PreparedRigid;
         public readonly IAccessorArray<System.Numerics.Vector3> Positions;
         public readonly IAccessorArray<System.Numerics.Vector3> Normals;
         public readonly IAccessorArray<System.Numerics.Vector4> Colors;

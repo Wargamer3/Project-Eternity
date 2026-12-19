@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // What a spell attempts to counteract on its target, gathered from the effects of its Spell Cast moment: spell effects, or the effects imposing some conditions,
+    // either one limited to effects with some traits. Several effects add to it, such as a heightened rank that adds conditions.
+    public sealed class SpellCounteract
+    {
+        public bool CounteractsSpells;
+        // Every effect the check counteracts ends, instead of the strongest one.
+        public bool CounteractsEveryEffect;
+        public readonly List<string> ListConditionName;
+        public readonly List<string> ListTraitPath;
+        // Added to the rank of the spell for its counteract rank, such as a spell that counteracts as a spell 1 rank lower.
+        public int RankOffset;
+
+        public SpellCounteract()
+        {
+            ListConditionName = new List<string>();
+            ListTraitPath = new List<string>();
+        }
+
+        public bool IsRequested()
+        {
+            return CounteractsSpells || ListConditionName.Count > 0;
+        }
+
+        public void Clear()
+        {
+            CounteractsSpells = false;
+            CounteractsEveryEffect = false;
+            ListConditionName.Clear();
+            ListTraitPath.Clear();
+            RankOffset = 0;
+        }
+    }
+}

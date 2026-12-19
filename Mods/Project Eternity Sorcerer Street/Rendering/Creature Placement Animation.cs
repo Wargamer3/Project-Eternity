@@ -1,8 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Played when a creature is summoned on a land or takes it after a battle: EM_323 on the land,
-    /// the placement sound and the rise from land action together. On a morph land, ActionPanelTerrainChange.ChangeMorphLandElement
-    /// adds EM_322 and its sound after 60 frames.</summary>
     public static class CreaturePlacementAnimation
     {
         public static void Start(SorcererStreetMap Map, TerrainSorcererStreet PlacementTerritory, CreatureCard PlacedCreature)
@@ -12,7 +9,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetAudio.PlayCreaturePlacement(Map);
         }
 
-        /// <summary>The turn waits until the animation is over.</summary>
         public static bool IsPlaying(SorcererStreetMap Map, TerrainSorcererStreet PlacementTerritory)
         {
             if (Map.LandEffects.HasEffect(PlacementTerritory) || Map.RelocationLandChanges.HasLandChange(PlacementTerritory))

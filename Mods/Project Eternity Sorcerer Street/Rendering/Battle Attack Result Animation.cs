@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Chooses the animations for the built-in results of one hit: critical hit, penetration and neutralization. The attacking card's own animation is chosen by the attack panel, and a reflection's defense is played once the damage is taken.</summary>
     public static class BattleAttackResultAnimation
     {
         public const string CriticalHitAnimationPath = "Sorcerer Street/Critical Hit Ability 3D";

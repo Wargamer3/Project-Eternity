@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Abilities that play as a creature enters the battle. The invader's play first, then the defender's, then the invader's transformations.</summary>
     public sealed class ActionPanelBattleStartPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleStartPhase";

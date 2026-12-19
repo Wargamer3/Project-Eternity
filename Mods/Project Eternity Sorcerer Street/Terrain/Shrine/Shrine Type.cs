@@ -5,7 +5,6 @@ using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A type of shrine terrain: the events it draws from, in the order the draw goes through them.</summary>
     public class ShrineType
     {
         public const string FolderPath = "Content/Sorcerer Street/Shrines/";

@@ -85,7 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (UnlockQuantity > 0)
             {
-                ConditionsOwner.Inventory.GlobalBook.AddCard(new CardInfo(CardToBuy, UnlockQuantity));
+                ConditionsOwner.Inventory.GlobalBook.AddCopies(CardToBuy, UnlockQuantity);
                 ListUnlockMessage.Add("You just received " + UnlockQuantity + "x " + CardToBuy.Name + "!");
             }
 
@@ -104,6 +104,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Copy.IsInShop = IsInShop;
             Copy.ShopOrder = ShopOrder;
             Copy.HiddenUntilUnlocked = HiddenUntilUnlocked;
+            Copy.UnlockScenePath = UnlockScenePath;
             if (UnlockConditions != null)
             {
                 Copy.UnlockConditions = UnlockConditions.Copy();

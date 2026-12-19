@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ActiveInputManager.InputRightPressed())
             {
+                RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterActions(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
         }
@@ -64,7 +65,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             GameScreen.DrawBox(g, new Vector2(MenuX, MenuY + 30), MenuWidth, MenuHeight, Color.White);
             MenuY = 40;
-            g.Draw(ActiveCharacter.SpriteMap, new Rectangle(MenuX + 10, MenuY, 55, 125), Color.White);
+            // Characters drawn only as a 3D model, such as the town's villagers, have no portrait.
+            if (ActiveCharacter.SpriteMap != null)
+            {
+                g.Draw(ActiveCharacter.SpriteMap, new Rectangle(MenuX + 10, MenuY, 55, 125), Color.White);
+            }
             MenuX += 100;
             TextX = MenuX;
             TextY = MenuY;
@@ -93,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ActiveCharacter.Heritage != null)
             {
-                Name3 = ActiveCharacter.Background.Name;
+                Name3 = ActiveCharacter.Heritage.Name;
             }
             else
             {
@@ -261,7 +266,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int MenuY = 0;
             GameScreen.DrawBox(g, new Vector2(MenuX, MenuY), MenuWidth, 30, Color.White);
             TextHelper.DrawText(g, ActiveCharacter.Name, new Vector2(MenuX + 10, MenuY + 5), Color.White);
-            TextHelper.DrawText(g, "Level: 10", new Vector2(MenuX + 200, MenuY + 5), Color.White);
+            TextHelper.DrawText(g, "Level: " + ActiveCharacter.Level, new Vector2(MenuX + 200, MenuY + 5), Color.White);
         }
 
         public static void DrawLeftPart(CustomSpriteBatch g, PlayerCharacter ActiveCharacter)
@@ -304,7 +309,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TextHelper.DrawText(g, "Armor Class", new Vector2(TextX, TextY), Color.White);
             TextY = MenuY + 30;
             TextX = 30;
-            TextHelper.DrawTextMiddleAligned(g, ActiveCharacter.Combat.AC.ToString(), new Vector2(TextX, TextY), Color.White);
+            int ArmorClass = ActiveCharacter.Combat.GetArmorClass() - ActiveCharacter.Combat.StatusPenalty("AC");
+            TextHelper.DrawTextMiddleAligned(g, ArmorClass.ToString(), new Vector2(TextX, TextY), Color.White);
             TextY += 20;
             TextHelper.DrawTextMiddleAligned(g, "AC", new Vector2(TextX, TextY), Color.White);
             TextY = MenuY + 30;
@@ -417,7 +423,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (FoundReflex != null)
             {
-                ReflexValueText = FoundReflex.GetValue().ToString();
+                int ReflexPenalty = System.Math.Max(ActiveCharacter.Combat.StatusPenalty("Reflex"), ActiveCharacter.Combat.StatusPenalty("Save"));
+                ReflexValueText = (FoundReflex.GetValue() - ReflexPenalty).ToString();
             }
             else
             {

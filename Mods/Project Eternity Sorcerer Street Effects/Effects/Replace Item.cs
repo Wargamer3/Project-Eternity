@@ -46,7 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card Item = LocalContext.SelfCreature.Item;
             LocalContext.OpponentCreature.Item = Item;
             LocalContext.SelfCreature.Item = null;
-            BattleItemAnimationHelper.QueueItemAnimation(Params.GlobalContext, _BattleAnimation, Item, LocalContext.SelfCreature, LocalContext.OpponentCreature);
+            Params.GlobalContext.AbilityPlayback.QueueAnimation(new ItemTransferAnimation(LocalContext.SelfCreature, _BattleAnimation, Item));
 
             return "Replace Item";
         }

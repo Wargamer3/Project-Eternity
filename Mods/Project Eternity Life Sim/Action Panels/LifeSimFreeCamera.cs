@@ -7,6 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class LifeSimFreeCamera : Camera3D
     {
         private readonly PlayerOverseer Owner;
+        private HeightField StartingSurface;
 
         private float CameraSpeed = 100f;
         public float Yaw = MathHelper.ToRadians(11.5f);
@@ -45,26 +46,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapInfo Here = Cursor.CurrentMapInfo;
-            if (Cursor.TryCross(NextPosition.X, NextPosition.Z, NextPosition.Y))
+            if (!Cursor.TryCross(NextPosition.X, NextPosition.Z, NextPosition.Y))
             {
-                SetTarget(Cursor.WorldPosition);
-                return;
+                Vector3 Ground = MapCursor.ClampToChunk(CursorGround.From(NextPosition), Here, MapCursor.TileOf(Cursor.ActiveMap));
+                Cursor.SetLocalPosition(new Vector3(Ground.X, Ground.Z, Ground.Y));
             }
-
-            Vector3 Ground = MapCursor.ClampToChunk(CursorGround.From(NextPosition), Here, MapCursor.TileOf(Cursor.ActiveMap));
-            Cursor.SetLocalPosition(new Vector3(Ground.X, Ground.Z, Ground.Y));
-            SetTarget(Cursor.WorldPosition);
+            AimAtCursor();
         }
 
-        private void SetTarget(Vector3 Target)
+        internal void AimAtCursor()
         {
-            Aim(Target);
+            WorldCursor Cursor = Owner.Cursor;
+            MapInfo Chunk = Cursor.CurrentMapInfo;
+            if (Chunk != null && Chunk.Heights != null && Chunk.Heights.Heights != null && Chunk.Heights != StartingSurface)
+            {
+                StartingSurface = Chunk.Heights;
+                Vector3 Local = Cursor.LocalPosition;
+                // A streamed cursor can arrive before its ground. Preserve elevated targets and excavated floors.
+                if (StartingSurface.SampleGround(Local.X, Local.Z, Local.Y, out float Ground, out _, out _) && Local.Y < Ground)
+                {
+                    Local.Y = Ground;
+                    Cursor.SetLocalPosition(Local);
+                }
+            }
+            Aim(Cursor.WorldPosition);
         }
 
         public void Orbit(float MouseX, float MouseY)
         {
+            Orbit(MouseX, MouseY, MathHelper.ToRadians(14f), MathHelper.ToRadians(80f));
+        }
+
+        internal void Orbit(float MouseX, float MouseY, float MinPitch, float MaxPitch)
+        {
             Yaw -= MouseX * 0.005f;
-            Pitch = MathHelper.Clamp(Pitch + MouseY * 0.005f, MathHelper.ToRadians(14f), MathHelper.ToRadians(80f));
+            Pitch = MathHelper.Clamp(Pitch + MouseY * 0.005f, MinPitch, MaxPitch);
         }
 
         public static Vector3 GroundDirection(Vector2 Stick, float Yaw)
@@ -83,7 +99,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix Boom = Matrix.CreateTranslation(0f, Distance, 0f) * Matrix.CreateFromYawPitchRoll(Yaw, Pitch, 0f);
             CameraPosition3D = Boom.Translation + Target;
             LookAtTarget = Target;
-            WorldAnchor.Look(this);
+            if (Pitch == 0f)
+            {
+                Vector3 Up = Vector3.TransformNormal(Vector3.Forward, Matrix.CreateRotationY(Yaw));
+                View = Matrix.CreateLookAt(WorldAnchor.Render(CameraPosition3D), WorldAnchor.Render(Target), Up);
+            }
+            else
+            {
+                WorldAnchor.Look(this);
+            }
         }
 
         public static void Frame(Camera3D Camera, Vector3 Target)

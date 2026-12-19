@@ -21,6 +21,7 @@
     <ProjectReference Include="..\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\Project Eternity Rendering\Project Eternity Rendering.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,9 +40,14 @@
     <Compile Include="Backgrounds\Animation Background 3D Billboard.cs" />
     <Compile Include="Simple Animation.cs" />
     <Compile Include="Animation Class.cs" />
+    <Compile Include="World Animation.cs" />
+    <Compile Include="Animation Layer Masks.cs" />
     <Compile Include="Backgrounds\Animation Background.cs" />
     <Compile Include="Animation Objects\Quote Set.cs" />
     <Compile Include="Animation Objects\Quote.cs" />
+    <Compile Include="Animation Objects\Character Quote.cs" />
+    <Compile Include="Quote Playback.cs" />
+    <Compile Include="Image Editors\Quote Media Editor.cs" />
     <Compile Include="Animation Objects\SFX.cs" />
     <Compile Include="Complex Animation.cs" />
     <Compile Include="Partial Animation.cs" />
@@ -63,6 +69,7 @@
     <Compile Include="Timelines\Core Timeline.cs" />
     <Compile Include="Timelines\Damage Timeline.cs" />
     <Compile Include="Timelines\Group Timeline.cs" />
+    <Compile Include="Timelines\Event Timeline.cs" />
     <Compile Include="Timelines\Marker Timeline.cs" />
     <Compile Include="Timelines\Polygon Cutter Timeline.cs" />
     <Compile Include="Timelines\SFX Timeline.cs" />
@@ -71,6 +78,7 @@
     <Compile Include="Timelines\Fixed Timeline.cs" />
     <Compile Include="Timelines\Visible Timeline.cs" />
     <Compile Include="Timelines\Timeline.cs" />
+    <Compile Include="Animation Orbit Preview.cs" />
     <Compile Include="Animation Viewer.cs" />
     <Compile Include="Animation Viewer.Designer.cs" DependentUpon="Animation Viewer.cs" />
   </ItemGroup>

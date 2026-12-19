@@ -44,9 +44,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (KeyValuePair<int, DungeonFloor> Pair in Run.Floors)
+            foreach (KeyValuePair<int, DungeonFloor> DungeonFloorEntry in Run.Floors)
             {
-                DungeonFloor Floor = Pair.Value;
+                DungeonFloor Floor = DungeonFloorEntry.Value;
                 if (Floor == null)
                 {
                     continue;
@@ -66,9 +66,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (KeyValuePair<string, int> Item in new List<KeyValuePair<string, int>>(Home.Pouch))
+            foreach (KeyValuePair<string, int> PouchStack in new List<KeyValuePair<string, int>>(Home.Pouch))
             {
-                Work.Add(Home.Pantry, Item.Key, Item.Value);
+                Work.Add(Home.Pantry, PouchStack.Key, PouchStack.Value);
             }
 
             Home.Pouch.Clear();
@@ -78,32 +78,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class WorkJob
     {
-        public static bool Assign(PlayerCharacter Who, HouseholdState Home, LifeSkill Skill, double Now)
-        {
-            if (Who == null || Home == null || Who.Orders.ListAIObjective.Count > 0)
-            {
-                return false;
-            }
-
-            List<AutomatedAction> ListSteps = StepsFor(Who, Home, Skill, Now);
-            if (ListSteps.Count == 0)
-            {
-                return false;
-            }
-
-            AIObjective Job = new AIObjective();
-            Job.GoalName = Skill.ToString();
-            Job.HasFixedPlan = true;
-            Job.ListRemainingStep = ListSteps;
-            Who.Orders.CommitBottom(Job);
-            if (Job.ListRemainingStep.Count > 0)
-            {
-                Job.ListRemainingStep[0].OnStarted();
-            }
-
-            return Who.Orders.ListAIObjective.Count > 0;
-        }
-
         public static List<AutomatedAction> StepsFor(PlayerCharacter Who, HouseholdState Home, LifeSkill Skill, double Now)
         {
             List<AutomatedAction> ListSteps = new List<AutomatedAction>();
@@ -270,6 +244,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override AutomatedAction Copy()
         {
             return new MineStep(Owner, Node, Home);
+        }
+    }
+
+    // Leaving to hunt or forage away from the household when no field is there to walk to.
+    public class AwayWorkStep : LifeSimStep
+    {
+        private readonly HouseholdState Home;
+        private readonly LifeSkill Skill;
+
+        public AwayWorkStep(PlayerCharacter Owner, HouseholdState Home, LifeSkill Skill)
+            : base(Skill.ToString(), Owner, 0.5)
+        {
+            this.Home = Home;
+            this.Skill = Skill;
+        }
+
+        protected override void OnFinished()
+        {
+            if (Owner.CityId >= 0)
+            {
+                TownBook.DepositAway(Owner.Life, Skill, TownLife.Pile(Owner, Home.Pantry));
+            }
+            else
+            {
+                DungeonOrders.SendAway(Owner, Skill, Home, Owner.SimHour);
+            }
+        }
+
+        protected override AutomatedAction Copy()
+        {
+            return new AwayWorkStep(Owner, Home, Skill);
         }
     }
 

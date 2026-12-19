@@ -5,93 +5,78 @@ using ProjectEternity.GameScreens.LifeSimScreen;
 
 namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
-    public sealed class StartingCombatLoadoutEditor : Form
+    public sealed partial class StartingCombatLoadoutEditor : Form
     {
-        readonly string CharacterFilePath;
-        readonly ComboBox WeaponChoice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly ComboBox CastingStat = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly ComboBox SpellRank = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly NumericUpDown[] Slots = new NumericUpDown[11];
+        public CharacterCombatLoadout Loadout { get; private set; }
 
-        public StartingCombatLoadoutEditor(string CharacterFilePath)
+        public StartingCombatLoadoutEditor()
         {
-            this.CharacterFilePath = CharacterFilePath;
-            Text = Path.GetFileName(CharacterFilePath) + " - Starting Combat Loadout";
-            ClientSize = new System.Drawing.Size(440, 470);
-            StartPosition = FormStartPosition.CenterParent;
-            CharacterCombatLoadout Loadout = CharacterCombatLoadout.Load(CharacterFilePath) ?? new CharacterCombatLoadout();
-            TableLayoutPanel Layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoScroll = true };
-            Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            WeaponChoice.Items.Add("");
-            string Folder = Path.Combine("Content", "Life Sim", "Weapons");
-            string[] Weapons = Directory.GetFiles(Folder, "*.pew", SearchOption.AllDirectories);
-            Array.Sort(Weapons, StringComparer.OrdinalIgnoreCase);
-            foreach (string ActiveFile in Weapons)
-            {
-                string Relative = Path.GetRelativePath(Folder, ActiveFile);
-                WeaponChoice.Items.Add(Relative.Substring(0, Relative.Length - 4));
-            }
-            if (!WeaponChoice.Items.Contains(Loadout.WeaponPath))
-            {
-                WeaponChoice.Items.Add(Loadout.WeaponPath);
-            }
-            WeaponChoice.SelectedItem = Loadout.WeaponPath;
-            foreach (PlayerCharacter.CharacterStats ActiveStat in Enum.GetValues(typeof(PlayerCharacter.CharacterStats)))
-            {
-                if (ActiveStat != PlayerCharacter.CharacterStats.Free)
-                {
-                    CastingStat.Items.Add(ActiveStat);
-                }
-            }
-            CastingStat.SelectedItem = Loadout.CastingStat;
-            foreach (Proficiency.ProficiencyRanks ActiveRank in Enum.GetValues(typeof(Proficiency.ProficiencyRanks)))
-            {
-                SpellRank.Items.Add(ActiveRank);
-            }
-            SpellRank.SelectedItem = Loadout.SpellRank;
-            AddRow(Layout, "Starting weapon (blank = none)", WeaponChoice);
-            AddRow(Layout, "Spellcasting ability", CastingStat);
-            AddRow(Layout, "Spellcasting proficiency", SpellRank);
-            for (int Rank = 1; Rank <= 10; Rank++)
-            {
-                Slots[Rank] = new NumericUpDown { Minimum = 0, Maximum = int.MaxValue, Value = Loadout.SpellSlots[Rank] };
-                AddRow(Layout, "Rank " + Rank + " starting slots", Slots[Rank]);
-            }
-            Button SaveButton = new Button { Text = "Save", AutoSize = true };
-            SaveButton.Click += SaveButton_Click;
-            Layout.Controls.Add(SaveButton);
-            Controls.Add(Layout);
+            InitializeComponent();
         }
 
-        static void AddRow(TableLayoutPanel Layout, string Text, Control Input)
+        public StartingCombatLoadoutEditor(string CharacterFilePath, CharacterCombatLoadout StartingLoadout)
+            : this()
         {
-            Input.Dock = DockStyle.Fill;
-            Layout.Controls.Add(new Label { Text = Text, AutoSize = true });
-            Layout.Controls.Add(Input);
+            Text = Path.GetFileName(CharacterFilePath) + " - Starting Combat Loadout";
+            if (StartingLoadout == null)
+            {
+                StartingLoadout = new CharacterCombatLoadout();
+            }
+
+            FillGearChoice(WeaponChoice, "Weapons", "*.pew", StartingLoadout.WeaponPath);
+            FillGearChoice(OtherWeaponChoice, "Weapons", "*.pew", StartingLoadout.OtherWeaponPath);
+            FillGearChoice(ArmorChoice, "Armors", "*.pea", StartingLoadout.ArmorPath);
+            FillGearChoice(ShieldChoice, "Shields", "*.pes", StartingLoadout.ShieldPath);
         }
 
         void SaveButton_Click(object Sender, EventArgs e)
         {
-            CharacterCombatLoadout Existing = CharacterCombatLoadout.Load(CharacterFilePath);
-            CharacterCombatLoadout Loadout = new CharacterCombatLoadout
+            CharacterCombatLoadout EditedLoadout = new CharacterCombatLoadout
             {
                 WeaponPath = (string)WeaponChoice.SelectedItem,
-                CastingStat = (PlayerCharacter.CharacterStats)CastingStat.SelectedItem,
-                SpellRank = (Proficiency.ProficiencyRanks)SpellRank.SelectedItem,
-                Level = Existing == null ? 0 : Existing.Level,
+                OtherWeaponPath = (string)OtherWeaponChoice.SelectedItem,
+                ArmorPath = (string)ArmorChoice.SelectedItem,
+                ShieldPath = (string)ShieldChoice.SelectedItem,
             };
-            for (int Rank = 1; Rank <= 10; Rank++)
+            if (!string.IsNullOrEmpty(EditedLoadout.WeaponPath))
             {
-                Loadout.SpellSlots[Rank] = (int)Slots[Rank].Value;
+                new Weapon(EditedLoadout.WeaponPath, null);
             }
-            if (!string.IsNullOrEmpty(Loadout.WeaponPath))
+            if (!string.IsNullOrEmpty(EditedLoadout.OtherWeaponPath))
             {
-                new Weapon(Loadout.WeaponPath, null);
+                new Weapon(EditedLoadout.OtherWeaponPath, null);
             }
-            Loadout.Save(CharacterFilePath);
+            if (!string.IsNullOrEmpty(EditedLoadout.ArmorPath))
+            {
+                new Armor(EditedLoadout.ArmorPath, null, null, null, null, null);
+            }
+            if (!string.IsNullOrEmpty(EditedLoadout.ShieldPath))
+            {
+                new Shield(EditedLoadout.ShieldPath, null);
+            }
+            EditedLoadout.Validate();
+            Loadout = EditedLoadout;
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        // Lists the gear files of one Content/Life Sim folder, blank first, and selects the loadout's current path.
+        private static void FillGearChoice(ComboBox GearChoice, string FolderName, string SearchPattern, string SelectedPath)
+        {
+            GearChoice.Items.Add("");
+            string Folder = Path.Combine("Content", "Life Sim", FolderName);
+            string[] ArrayGearFile = Directory.GetFiles(Folder, SearchPattern, SearchOption.AllDirectories);
+            Array.Sort(ArrayGearFile, StringComparer.OrdinalIgnoreCase);
+            foreach (string GearFilePath in ArrayGearFile)
+            {
+                string Relative = Path.GetRelativePath(Folder, GearFilePath);
+                GearChoice.Items.Add(Relative.Substring(0, Relative.Length - 4));
+            }
+            if (!GearChoice.Items.Contains(SelectedPath))
+            {
+                GearChoice.Items.Add(SelectedPath);
+            }
+            GearChoice.SelectedItem = SelectedPath;
         }
     }
 }

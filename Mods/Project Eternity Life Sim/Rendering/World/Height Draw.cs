@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -10,11 +10,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class HeightDraw
     {
+        // The shader reads a wetness above 0.985 as ground under a lake or river, so rain stops short of it.
+        const float RainSoakLimit = 0.98f;
         static Effect Effect;
         static Texture2D Noise;
-        static Texture2D ColorAtlas;
-        static Texture2D NormalAtlas;
-        static Texture2D RoughAtlas;
         static bool Failed;
         sealed class ChunkMesh : IDisposable
         {
@@ -26,6 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public HeightVertex[] Source;
             public int[] SourceIndices;
             public int Revision = -1;
+            // The global LitRevision this chunk's lit vertices were written at.
+            public int LitRevision = -1;
             public float[] Shade;
             public float[] Open;
             public int Wet;
@@ -66,7 +67,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public FootprintBuild PendingFootprints;
             public int FootprintRevision;
-            public Vector2 FootprintEye;
             public VertexBuffer Vertices;
             public IndexBuffer Indices;
             public int Revision = -1, Wet, Used;
@@ -158,6 +158,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static int DetailTriangles { get; private set; }
         public static int UploadedVertices { get; private set; }
         public static int UploadedIndices { get; private set; }
+        // Counts the rewrites of any chunk's lit vertices, so meshes that copy the ground's light know when to read it again.
+        public static int LitRevision { get; private set; }
 
         static HeightDraw()
         {
@@ -185,10 +187,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ShadeBed(Info);
             BindFrame(Device, View, Projection, ChunkOrigin.Near(Info));
+            LifeSimRenderResources.Get(Device).GroundMaps.Apply(Effect, Info);
             foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
             {
                 Pass.Apply();
                 Device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, Info.Heights.DrawVertices, 0, Info.Heights.DrawVertices.Length, Info.Heights.DrawIndices, 0, Info.Heights.DrawIndices.Length / 3, HeightVertex.Declaration);
+            }
+        }
+
+        // Draws the sea over the triangles of the chunk's ground that SeaIndices keeps.
+        internal static void DrawOceanBed(GraphicsDevice Device, MapInfo Chunk, Effect Water, IndexBuffer SeaIndices)
+        {
+            Retained.Add(Chunk);
+            ChunkMesh Mesh = HoldChunk(Device, Chunk, Chunk.Heights);
+            Device.SetVertexBuffer(Mesh.Vertices);
+            Device.Indices = SeaIndices;
+            foreach (EffectPass Pass in Water.CurrentTechnique.Passes)
+            {
+                Pass.Apply();
+                Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SeaIndices.IndexCount / 3);
             }
         }
 
@@ -276,10 +293,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void DrawLoaded(GraphicsDevice Device, IList<MapInfo> Maps, Matrix View, Matrix Projection)
         {
+            BeginViews();
+            DrawView(Device, Maps, View, Projection, false);
+            EndViews();
+        }
+
+        internal static void BeginViews()
+        {
+            Retained.Clear();
+        }
+
+        internal static void WarmStartingChunk(GraphicsDevice Device, MapInfo Chunk, Vector3 Eye)
+        {
+            HeightField Field = FieldOf(Chunk);
+            if (Failed || Effect == null || Field == null)
+            {
+                return;
+            }
+
+            DetailBuilds = 0;
+            DetailedChunks = 0;
+            HoldDetail(Device, HoldChunk(Device, Chunk, Field), Eye - ChunkOrigin.Near(Chunk));
+        }
+
+        // A loaded heightmap chunk past the detail reach is drawn by the far ground, not here. The sea over it follows the far ground too.
+        internal static bool IsLeftToFarGround(MapInfo Chunk, Vector3 Eye, bool HasHorizon)
+        {
+            if (!HasHorizon || !Chunk.BodyReady || Chunk.Kind != GroundKind.Heightmap)
+            {
+                return false;
+            }
+
+            return NavMapGameManager.ChunkDistance(Chunk, WorldAnchor.Absolute(Eye)) >= WorldStream.DetailPreviewReach;
+        }
+
+        internal static void DrawView(GraphicsDevice Device, IList<MapInfo> Maps, Matrix View, Matrix Projection, bool HasHorizon)
+        {
             Shown.Clear();
             DetailedChunks = DetailTriangles = DetailBuilds = 0;
             DetailFrame++;
-            Retained.Clear();
             UploadedVertices = 0;
             UploadedIndices = 0;
             if (Device == null)
@@ -297,18 +349,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
             Vector3 Eye = Matrix.Invert(View).Translation;
+            LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(Device).PassTimings;
             if (Maps != null)
             {
-                foreach (MapInfo Info in Maps)
+                foreach (MapInfo VisibleChunk in Maps)
                 {
-                    HeightField Field = FieldOf(Info);
+                    HeightField Field = FieldOf(VisibleChunk);
                     if (Field == null)
                     {
                         continue;
                     }
         
-                    Retained.Add(Info);
-                    Vector3 Origin = ChunkOrigin.Near(Info);
+                    Retained.Add(VisibleChunk);
+                    Vector3 Origin = ChunkOrigin.Near(VisibleChunk);
                     BoundingBox Bounds = new BoundingBox(Origin + new Vector3(0f, Field.MinimumHeight, 0f), Origin + new Vector3((Field.SamplesX - 1) * Field.Spacing, Field.MaximumHeight, (Field.SamplesZ - 1) * Field.Spacing));
                     if (!Sight.Intersects(Bounds))
                     {
@@ -316,32 +369,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
         
         
-                    ChunkMesh Chunk = HoldChunk(Device, Info, Field);
-                    HoldDetail(Device, Chunk, Eye - Origin, Matrix.Invert(View).Forward);
+                    if (IsLeftToFarGround(VisibleChunk, Eye, HasHorizon))
+                    {
+                        continue;
+                    }
+
+                    PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundChunks);
+                    ChunkMesh Chunk = HoldChunk(Device, VisibleChunk, Field);
+                    PassTimings.EndCpuPass();
+                    PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundDetail);
+                    HoldDetail(Device, Chunk, Eye - Origin);
+                    PassTimings.EndCpuPass();
                     Shown.Add(Chunk);
+                    PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundDraw);
                     BindFrame(Device, View, Projection, Origin);
+                    LifeSimRenderResources.Get(Device).GroundMaps.Apply(Effect, VisibleChunk);
                     DrawChunk(Device, Chunk, true);
+                    PassTimings.EndCpuPass();
                 }
             }
         
         
-            // Release GPU buffers as chunks leave streaming reach, rather than
-            // retaining every terrain mesh visited during the session.
+        }
+
+        internal static void EndViews()
+        {
+            // A terrain preview can belong to either pane before its chunk becomes active.
             Released.Clear();
-            foreach (MapInfo Info in Cache.Keys)
+            foreach (MapInfo CachedChunk in Cache.Keys)
             {
-                if (!Retained.Contains(Info))
+                if (!Retained.Contains(CachedChunk))
                 {
-                    Released.Add(Info);
+                    Released.Add(CachedChunk);
                 }
             }
         
-            foreach (MapInfo Info in Released)
+            foreach (MapInfo ReleasedChunk in Released)
             {
-                SunShade.Release(Cache[Info].Field);
-                GroundOpen.Release(Cache[Info].Field);
-                Cache[Info].Dispose();
-                Cache.Remove(Info);
+                SunShade.Release(Cache[ReleasedChunk].Field);
+                GroundOpen.Release(Cache[ReleasedChunk].Field);
+                Cache[ReleasedChunk].Dispose();
+                Cache.Remove(ReleasedChunk);
             }
         }
 
@@ -355,15 +423,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
-            foreach (MapInfo Info in Maps)
+            foreach (MapInfo VisibleChunk in Maps)
             {
-                HeightField Field = FieldOf(Info);
+                HeightField Field = FieldOf(VisibleChunk);
                 if (Field == null)
                 {
                     continue;
                 }
         
-                Vector3 Origin = ChunkOrigin.Near(Info);
+                Vector3 Origin = ChunkOrigin.Near(VisibleChunk);
                 if (!Sight.Intersects(new BoundingBox(Origin + new Vector3(0, Field.MinimumHeight, 0), Origin + new Vector3((Field.SamplesX - 1) * Field.Spacing, Field.MaximumHeight,
                     (Field.SamplesZ - 1) * Field.Spacing))))
                 {
@@ -376,7 +444,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
         
-                ChunkMesh Chunk = HoldChunk(Device, Info, Field);
+                ChunkMesh Chunk = HoldChunk(Device, VisibleChunk, Field);
                 BindFrame(Device, View, Projection, Origin);
                 Effect.CurrentTechnique = Effect.Techniques["Plain"];
                 if (Effect.Parameters["SheetTint"] != null)
@@ -401,16 +469,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
-            foreach (ChunkMesh Chunk in Shown)
+            foreach (ChunkMesh ChunkToDraw in Shown)
             {
-                Effect.Parameters["ChunkOrigin"].SetValue(ChunkOrigin.Near(Chunk.Info));
-                DrawChunk(Device, Chunk, true);
+                Effect.Parameters["ChunkOrigin"].SetValue(ChunkOrigin.Near(ChunkToDraw.Info));
+                DrawChunk(Device, ChunkToDraw, true);
             }
         
             return true;
         }
 
-        static void HoldDetail(GraphicsDevice Device, ChunkMesh Chunk, Vector3 Eye, Vector3 Forward)
+        static void HoldDetail(GraphicsDevice Device, ChunkMesh Chunk, Vector3 Eye)
         {
             Chunk.ActiveDetail = null;
             for (int I = Chunk.Details.Count - 1; I >= 0; I--)
@@ -423,13 +491,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             HeightField Field = Chunk.Field;
-            if (Field.Excavation != null && Field.Excavation.ListCuts.Count > 0 && GroundFootprints.Count == 0)
+            Vector3 Origin = ChunkOrigin.Shift(Chunk.Info);
+            Vector2 GroundOrigin = new Vector2(Origin.X, Origin.Z);
+            // The prints are chosen by the chunk they lie on, never by where the camera looks, so turning the camera keeps them.
+            List<GroundFootprints.Impression> ListFootprints = GroundFootprints.NewestOnGround(GroundOrigin, (Field.SamplesX - 1) * Field.Spacing, (Field.SamplesZ - 1) * Field.Spacing);
+            if (Field.Excavation != null && Field.Excavation.ListCuts.Count > 0 && ListFootprints.Count == 0)
             {
                 return;
             }
         
             Vector2 Center = new Vector2(MathHelper.Clamp(Eye.X, 0, (Field.SamplesX - 1) * Field.Spacing), MathHelper.Clamp(Eye.Z, 0, (Field.SamplesZ - 1) * Field.Spacing));
-            if ((Field.Spacing <= TerrainDetail.Step && GroundFootprints.Count == 0) || Vector2.DistanceSquared(Center, new Vector2(Eye.X, Eye.Z)) > TerrainDetail.Reach * TerrainDetail.Reach
+            if ((Field.Spacing <= TerrainDetail.Step && ListFootprints.Count == 0) || Vector2.DistanceSquared(Center, new Vector2(Eye.X, Eye.Z)) > TerrainDetail.Reach * TerrainDetail.Reach
                 || DetailedChunks >= 4)
             {
                 return;
@@ -437,22 +509,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             DetailedChunks++;
             Vector2 Key = new Vector2((float)Math.Floor(Eye.X / 512f) * 512f + 256f, (float)Math.Floor(Eye.Z / 512f) * 512f + 256f);
-            float GroundHeight;
-            float SlopeX;
-            float SlopeY;
-            if (!Field.Sample(Center.X, Center.Y, out GroundHeight, out SlopeX, out SlopeY))
-            {
-                GroundHeight = Field.MinimumHeight;
-            }
-        
-            float Ahead = 128f;
-            if (Forward.Y < -0.1f)
-            {
-                Ahead = MathHelper.Clamp((Eye.Y - GroundHeight) / -Forward.Y, 0f, 512f);
-            }
-        
-            Vector3 Focus = Eye + Forward * Ahead;
-            Vector2 FootprintEye = new Vector2(Convert.ToSingle(Math.Floor(Focus.X / 64f) * 64f + 32f), Convert.ToSingle(Math.Floor(Focus.Z / 64f) * 64f + 32f));
             DetailMesh Mesh = Chunk.Details.Find(Item => Item.Eye == Key);
             bool Rebuild = Mesh == null || Mesh.Revision != Field.Revision || Mesh.Wet != Chunk.Wet || Mesh.Shade != Chunk.Shade || Mesh.Open != Chunk.Open;
             if (Mesh != null && Mesh.PendingFootprints != null)
@@ -465,22 +521,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rebuild = true;
             }
         
-            if (Mesh != null && GroundFootprints.Count > 0 && Mesh.FootprintEye != FootprintEye)
-            {
-                Rebuild = true;
-            }
-        
             if (Rebuild && DetailBuilds >= 1)
             {
-                return; // spread camera/lighting changes across frames
+                // Spread camera/lighting changes across frames, showing the mesh already built meanwhile.
+                ShowReadyDetail(Chunk, Mesh);
+                return;
             }
         
             if (Rebuild)
             {
                 DetailBuilds++;
-                Vector3 Origin = ChunkOrigin.Shift(Chunk.Info);
-                Vector2 GroundOrigin = new Vector2(Origin.X, Origin.Z);
-                List<GroundFootprints.Impression> ListFootprints = GroundFootprints.Nearby(GroundOrigin, FootprintEye);
                 HeightVertex[] ArrayPoints;
                 int[] ArrayFaces;
                 if (Mesh == null)
@@ -488,11 +538,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Chunk.Details.Count >= 4)
                     {
                         DetailMesh Oldest = Chunk.Details[0];
-                        foreach (DetailMesh Item in Chunk.Details)
+                        foreach (DetailMesh CachedDetailMesh in Chunk.Details)
                         {
-                            if (Item.Used < Oldest.Used)
+                            if (CachedDetailMesh.Used < Oldest.Used)
                             {
-                                Oldest = Item;
+                                Oldest = CachedDetailMesh;
                             }
                         }
         
@@ -518,7 +568,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             TerrainMaterials.Relief(GroundOrigin, Chunk.Scratch[0]);
                             Job = new FootprintBuild(Field, Chunk.Scratch, Key, GroundOrigin, ListFootprints);
                             Mesh.PendingFootprints = Job;
-                            Mesh.FootprintEye = FootprintEye;
                             Mesh.Revision = Field.Revision;
                             Mesh.Wet = Chunk.Wet;
                             Mesh.Shade = Chunk.Shade;
@@ -531,13 +580,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                     if (Job == null || !Job.Complete)
                     {
-                        if (Mesh.Vertices != null)
-                        {
-                            Mesh.Used = DetailFrame;
-                            Chunk.ActiveDetail = Mesh;
-                            DetailTriangles += Mesh.Indices.IndexCount / 3;
-                        }
-        
+                        ShowReadyDetail(Chunk, Mesh);
                         return;
                     }
         
@@ -545,12 +588,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Job.Failure != null)
                     {
                         Trace.TraceWarning("Sand footprint mesh: " + Job.Failure.Message);
+                        ShowReadyDetail(Chunk, Mesh);
                         return;
                     }
         
                     bool Changed = Mesh.Revision != Field.Revision || Mesh.Wet != Chunk.Wet || Mesh.Shade != Chunk.Shade || Mesh.Open != Chunk.Open;
                     if (Changed)
                     {
+                        ShowReadyDetail(Chunk, Mesh);
                         return;
                     }
         
@@ -562,7 +607,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Mesh.PendingFootprints = null;
                     TerrainDetail.Build(Field, Chunk.Scratch, Key, GroundOrigin, ListFootprints, out ArrayPoints, out ArrayFaces);
-                    Mesh.FootprintEye = FootprintEye;
                 }
         
                 Mesh.Dispose();
@@ -582,6 +626,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Mesh.Used = DetailFrame;
             Chunk.ActiveDetail = Mesh;
             DetailTriangles += Mesh.Indices.IndexCount / 3;
+        }
+
+        // Shows Preferred when it has been built, or else the chunk's most recently shown mesh that has, so a chunk whose new mesh is
+        // still being built keeps its prints instead of dropping to the coarse ground for a frame.
+        static void ShowReadyDetail(ChunkMesh Chunk, DetailMesh Preferred)
+        {
+            DetailMesh ShownMesh = null;
+            if (Preferred != null && Preferred.Vertices != null)
+            {
+                ShownMesh = Preferred;
+            }
+            else
+            {
+                foreach (DetailMesh CachedDetailMesh in Chunk.Details)
+                {
+                    if (CachedDetailMesh.Vertices != null && (ShownMesh == null || CachedDetailMesh.Used > ShownMesh.Used))
+                    {
+                        ShownMesh = CachedDetailMesh;
+                    }
+                }
+            }
+
+            if (ShownMesh == null)
+            {
+                return;
+            }
+
+            ShownMesh.Used = DetailFrame;
+            Chunk.ActiveDetail = ShownMesh;
+            DetailTriangles += ShownMesh.Indices.IndexCount / 3;
         }
 
         static void DrawChunk(GraphicsDevice Device, ChunkMesh Chunk, bool Detail = false)
@@ -635,9 +709,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Cache[Info] = Chunk;
             }
         
+            LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(Device).PassTimings;
+            PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundLight);
             float[] ArrayShade = SunShade.For(Info);
             float[] ArrayOpen = GroundOpen.For(Info);
+            PassTimings.EndCpuPass();
+            PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundWet);
             int Wet = WetKey(Info);
+            PassTimings.EndCpuPass();
             bool Geometry = Chunk.Field != Field || Chunk.Revision != Field.Revision || Chunk.Source != Field.DrawVertices;
             if (Geometry)
             {
@@ -673,6 +752,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (Geometry || Chunk.Shade != ArrayShade || Chunk.Open != ArrayOpen || Chunk.Wet != Wet)
             {
+                PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.GroundVertices);
                 if (Chunk.Scratch == null || Chunk.Scratch.Length != Field.DrawVertices.Length)
                 {
                     Chunk.Scratch = new HeightVertex[Field.DrawVertices.Length];
@@ -692,6 +772,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Vertex.Shade = 1f;
                     }
+                    Vertex.Shade *= ForestCanopy.GroundShade(Info, Vertex.Position.X + Shift.X, Vertex.Position.Z + Shift.Z);
                     if (S < ArrayOpen.Length)
                     {
                         Vertex.Open = ArrayOpen[S];
@@ -705,6 +786,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 Chunk.Vertices.SetData(Chunk.Scratch);
                 UploadedVertices += Chunk.Scratch.Length;
+                LitRevision++;
+                Chunk.LitRevision = LitRevision;
+                PassTimings.EndCpuPass();
             }
         
             Chunk.Field = Field;
@@ -715,6 +799,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chunk.Open = ArrayOpen;
             Chunk.Wet = Wet;
             return Chunk;
+        }
+
+        // The ground vertices this chunk last drew with, lit and wetted, or null when it has not been drawn.
+        public static HeightVertex[] GetLitVertices(MapInfo Info)
+        {
+            if (!Cache.TryGetValue(Info, out ChunkMesh Chunk) || Chunk.Scratch == null || Chunk.Field != Info.Heights)
+            {
+                return null;
+            }
+
+            return Chunk.Scratch;
+        }
+
+        public static int GetLitRevision(MapInfo Info)
+        {
+            if (!Cache.TryGetValue(Info, out ChunkMesh Chunk) || Chunk.Scratch == null || Chunk.Field != Info.Heights)
+            {
+                return -1;
+            }
+
+            return Chunk.LitRevision;
         }
 
         static HeightField FieldOf(MapInfo Info)
@@ -775,6 +880,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Key = Mix(Key, Volume.Width);
                 Key = Mix(Key, Volume.Depth);
                 Key = Mix(Key, Volume.Cell);
+                if (Volume.Course != null)
+                {
+                    Key = Mix(Key, Volume.Course.Id.GetHashCode());
+                }
                 int[] ArrayCells = Volume.LakeCells;
                 int SelectedValue;
 
@@ -817,19 +926,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PieceGroup ActiveGroup in RoofGroups)
             {
                 Key = Mix(Key, ActiveGroup.Buildings.Count);
-                foreach (BuildingItem Box in ActiveGroup.Buildings)
+                foreach (BuildingItem RoofPiece in ActiveGroup.Buildings)
                 {
-                    if (Box == null || Box.Kind != BuildingKind.Floor || Box.Floor <= 0)
+                    if (RoofPiece == null || RoofPiece.Kind != BuildingKind.Floor || RoofPiece.Floor <= 0)
                     {
                         continue;
                     }
 
-                    Key = Mix(Key, Box.Floor);
-                    Key = Mix(Key, Box.Position.X + ActiveGroup.Shift.X);
-                    Key = Mix(Key, Box.Position.Y + ActiveGroup.Shift.Y);
-                    Key = Mix(Key, Box.Width);
-                    Key = Mix(Key, Box.Length);
-                    Key = Mix(Key, Box.Angle);
+                    Key = Mix(Key, RoofPiece.Floor);
+                    Key = Mix(Key, RoofPiece.Position.X + ActiveGroup.Shift.X);
+                    Key = Mix(Key, RoofPiece.Position.Y + ActiveGroup.Shift.Y);
+                    Key = Mix(Key, RoofPiece.Width);
+                    Key = Mix(Key, RoofPiece.Length);
+                    Key = Mix(Key, RoofPiece.Angle);
                 }
             }
 
@@ -848,7 +957,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
 
-            return Rain * ForestScatter.Shade(WorldX, WorldZ);
+            // Rain soaks the ground just short of the 1 that marks ground under a lake or river.
+            return Math.Min(Rain * ForestScatter.Shade(WorldX, WorldZ), RainSoakLimit);
         }
 
         static int Mix(int Key, int Value)
@@ -888,39 +998,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["SnowOceanLevel"].SetValue(Ocean.Level);
             Effect.Parameters["WorldViewProj"].SetValue(View * Projection);
             Effect.Parameters["ChunkOrigin"].SetValue(Origin);
+
+            GroundMapTextures.ApplyNone(Effect);
+            Effect.Parameters["MaterialAnchor"].SetValue(new Vector2(Convert.ToSingle(WorldAnchor.X), Convert.ToSingle(WorldAnchor.Z)));
+            Effect.Parameters["MeadowEnabled"].SetValue(1f);
+            Effect.Parameters["MeadowWind"].SetValue(new Vector3(Climate.MeadowWindOffset, MathHelper.Clamp(Climate.Now.Strength * 0.025f, 0f, 0.19f)));
             if (Effect.Parameters["SheetTint"] != null)
             {
                 Effect.Parameters["SheetTint"].SetValue(Vector3.One);
             }
             Effect.Parameters["TileMeters"].SetValue(TerrainMaterials.TileSize);
-            if (Effect.Parameters["ElevationScale"] != null)
+            Effect.Parameters["ShoreScale"].SetValue(TerrainMaterials.ShoreScale);
+            // The canopy's shade turns the ground under the crowns to forest floor. A zero frame tells the shader there is none.
+            Vector4 CanopyShadeFrame;
+            Texture2D CanopyShade = ForestCanopy.GetShadeTexture(Device, out CanopyShadeFrame);
+            if (CanopyShade == null)
             {
-                EffectParameter SelectedEffectParameterBeforeSelection = Effect.Parameters["ElevationScale"];
-
-                WorldSlot Slot2 = WorldStream.Slot;
-
-                float? ElevationScale2 = null;
-
-                if (Slot2 != null)
-                {
-                    ElevationScale2 = Slot2.ElevationScale;
-                }
-
-                float? ElevationScale3 = ElevationScale2;
-
-                float ElevationScaleOrDefault;
-
-                if (ElevationScale3 != null)
-                {
-                    ElevationScaleOrDefault = ElevationScale3.Value;
-                }
-                else
-                {
-                    ElevationScaleOrDefault = 1f;
-                }
-
-                SelectedEffectParameterBeforeSelection.SetValue(Math.Max(1f, ElevationScaleOrDefault));
+                CanopyShadeFrame = Vector4.Zero;
             }
+            else
+            {
+                Effect.Parameters["CanopyShade"].SetValue(CanopyShade);
+            }
+            Effect.Parameters["CanopyShadeFrame"].SetValue(CanopyShadeFrame);
             Matrix Inverse = Matrix.Invert(View);
             EffectParameter Eye = Effect.Parameters["Eye"];
             if (Eye != null)
@@ -934,6 +1034,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Sun.SetValue(SkyDraw.SunDirection);
             }
 
+            EffectParameter NightKey = Effect.Parameters["NightKey"];
+            if (NightKey != null)
+            {
+                NightKey.SetValue(SkyDraw.NightKeyDirection);
+            }
+
             EffectParameter Fog = Effect.Parameters["FogColor"];
             if (Fog != null)
             {
@@ -945,29 +1051,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The full surface shader also supplies normal maps, rain and tiled
             // lamps. CascadeCast already disables shadow sampling when needed.
             Effect.CurrentTechnique = Effect.Techniques["Height"];
-            EffectParameter Clouds = Effect.Parameters["Cloud"];
-            if (Clouds != null)
-            {
-                Clouds.SetValue(SkyDraw.Cover);
-            }
 
-            EffectParameter CloudClock = Effect.Parameters["CloudTime"];
-            if (CloudClock != null)
-            {
-                CloudClock.SetValue(SkyDraw.CloudClock);
-            }
-
-            EffectParameter Rain = Effect.Parameters["RainWet"];
+            EffectParameter Rain = Effect.Parameters["RainFall"];
             if (Rain != null)
             {
-                Rain.SetValue(Climate.Now.WetGround);
+                Rain.SetValue(Climate.Now.Rain);
             }
 
-            EffectParameter Bolt = Effect.Parameters["Flash"];
-            if (Bolt != null)
-            {
-                Bolt.SetValue(WeatherDraw.Light);
-            }
+            Effect.Parameters["Flash"].SetValue(WeatherDraw.Light);
+            Effect.Parameters["SkyLight"].SetValue(SkyDraw.SkyAmbient + SkyDraw.FillColor);
+            Effect.Parameters["SunLight"].SetValue(SkyDraw.KeyColor);
 
             EffectParameter Disks = Effect.Parameters["Contacts"];
             if (Disks != null)
@@ -982,9 +1075,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Bind("Noise", Noise);
-            Bind("ColorAtlas", ColorAtlas);
-            Bind("NormalAtlas", NormalAtlas);
-            Bind("RoughAtlas", RoughAtlas);
+            BindMaterialAtlases(Device);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
@@ -1016,6 +1107,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Binds the terrain shader for ground drawn with the sheet's plain shading, with the Plain technique, and returns it. Returns null
+        // when the shader could not load.
+        public static Effect BindSheet(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint, Vector3 SurfaceTint, bool SeasonalSnow)
+        {
+            Ensure(Device);
+            if (Failed || Effect == null)
+            {
+                return null;
+            }
+
+            BindFrame(Device, View, Projection, Origin);
+            if (SeasonalSnow)
+            {
+                Effect.Parameters["SnowSeason"].SetValue(MathHelper.Clamp(SnowCover.SurfaceDepth / 0.5f, 0f, 1f));
+            }
+            else
+            {
+                Effect.Parameters["MeadowEnabled"].SetValue(0f);
+            }
+
+            if (Effect.Parameters["SheetTint"] != null)
+            {
+                Effect.Parameters["SheetTint"].SetValue(SurfaceTint);
+            }
+
+            SetFog(FogStart, FogSpan);
+            EffectParameter Tint = Effect.Parameters["FogColor"];
+            if (Tint != null)
+            {
+                Tint.SetValue(FogTint);
+            }
+
+            Effect.CurrentTechnique = Effect.Techniques["Plain"];
+            return Effect;
+        }
+
         public static void DrawSheet(GraphicsDevice Device, VertexBuffer Vertices, IndexBuffer Indices, int SheetTriangles, Matrix View, Matrix Projection, Vector3 Origin, float FogStart,
             float FogSpan, Vector3 FogTint, Vector3? SurfaceTint = null, bool SeasonalSnow = false)
         {
@@ -1024,45 +1151,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Ensure(Device);
-            if (Failed || Effect == null)
+            Vector3 SurfaceTintOrDefault = Vector3.One;
+            if (SurfaceTint != null)
+            {
+                SurfaceTintOrDefault = SurfaceTint.Value;
+            }
+
+            if (BindSheet(Device, View, Projection, Origin, FogStart, FogSpan, FogTint, SurfaceTintOrDefault, SeasonalSnow) == null)
             {
                 return;
-            }
-
-            BindFrame(Device, View, Projection, Origin);
-            if (SeasonalSnow)
-            {
-                Effect.Parameters["SnowSeason"].SetValue(MathHelper.Clamp(SnowCover.SurfaceDepth / 0.5f, 0f, 1f));
-            }
-            if (Effect.Parameters["SheetTint"] != null)
-            {
-                Vector3? SurfaceTint2 = SurfaceTint;
-
-                Vector3 SurfaceTintOrDefault;
-
-                if (SurfaceTint2 != null)
-                {
-                    SurfaceTintOrDefault = SurfaceTint2.Value;
-                }
-                else
-                {
-                    SurfaceTintOrDefault = Vector3.One;
-                }
-
-                Effect.Parameters["SheetTint"].SetValue(SurfaceTintOrDefault);
-            }
-            SetFog(FogStart, FogSpan);
-            EffectParameter Tint = Effect.Parameters["FogColor"];
-            if (Tint != null)
-            {
-                Tint.SetValue(FogTint);
-            }
-
-            EffectTechnique Plain = Effect.Techniques["Plain"];
-            if (Plain != null)
-            {
-                Effect.CurrentTechnique = Plain;
             }
 
             Device.SetVertexBuffer(Vertices);
@@ -1100,6 +1197,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Vertex.Shade = 1f;
                 }
+                Vertex.Shade *= ForestCanopy.GroundShade(Info, Vertex.Position.X + Shift.X, Vertex.Position.Z + Shift.Z);
                 if (V < ArrayOpen.Length)
                 {
                     Vertex.Open = ArrayOpen[V];
@@ -1115,6 +1213,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Warm(GraphicsDevice Device)
         {
             Ensure(Device);
+            if (Effect != null && !Failed)
+            {
+                BindMaterialAtlases(Device);
+            }
+        }
+
+        static void BindMaterialAtlases(GraphicsDevice Device)
+        {
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
+            Bind("ColorAtlas", Resources.GetSurfaceTexture("Prepared/Color", new Color(120, 110, 80)));
+            Bind("NormalAtlas", Resources.GetSurfaceTexture("Prepared/Normal", new Color(128, 128, 255)));
+            // The surface atlas stores roughness in red and displacement in alpha.
+            Bind("RoughAtlas", Resources.GetSurfaceTexture("Prepared/Surface", new Color(210, 210, 210, 128)));
         }
 
         static void Ensure(GraphicsDevice Device)
@@ -1139,10 +1250,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Effect = new Effect(Device, File.ReadAllBytes(PathName));
                 LifeSimLoadScreen.Report("Loading terrain materials");
-                ColorAtlas = PreparedAtlas(Device, "Color", new Color(120, 110, 80));
-                NormalAtlas = PreparedAtlas(Device, "Normal", new Color(128, 128, 255));
-                // R = roughness; A = authored displacement. One sampler serves both.
-                RoughAtlas = PreparedAtlas(Device, "Surface", new Color(210, 210, 210, 128));
                 Noise = new Texture2D(Device, 64, 64, false, SurfaceFormat.Color);
                 Color[] ArrayPixels = new Color[64 * 64];
                 for (int Y = 0; Y < 64; Y++)
@@ -1174,26 +1281,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static Texture2D PreparedAtlas(GraphicsDevice Device, string Name, Color Fallback)
-        {
-            Texture2D SelectedTexture2D = TerrainMaterials.LoadTexture(Device, "Prepared/" + Name);
 
-            if (SelectedTexture2D != null)
-            {
-                return SelectedTexture2D;
-            }
-            else
-            {
-                return Solid(Device, Fallback);
-            }
-        }
-
-        static Texture2D Solid(GraphicsDevice Device, Color Ink)
-        {
-            Texture2D Tex = new Texture2D(Device, 1, 1, false, SurfaceFormat.Color);
-            Tex.SetData(new[] { Ink });
-            return Tex;
-        }
 
         static float Hash(int X, int Y)
         {

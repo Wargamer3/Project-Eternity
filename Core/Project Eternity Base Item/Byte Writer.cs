@@ -4,55 +4,67 @@ namespace ProjectEternity.Core.Online
 {
     public unsafe class ByteWriter
     {
+        private const int InitialCapacity = 64;
+
+        //Capacity doubles when full, only the first WrittenLength bytes hold data.
         protected byte[] WriteBuffer;
+        protected int WrittenLength;
+
+        public int Length
+        {
+            get
+            {
+                return WrittenLength;
+            }
+        }
 
         public ByteWriter()
         {
-            WriteBuffer = new byte[0];
+            WriteBuffer = new byte[InitialCapacity];
+            WrittenLength = 0;
         }
 
         public string GetDebugContent()
         {
-           return System.Text.Encoding.Unicode.GetString(WriteBuffer); //UTF-16 encoding
+           return System.Text.Encoding.Unicode.GetString(WriteBuffer, 0, WrittenLength); //UTF-16 encoding
         }
 
         public byte[] GetBytes()
         {
-            return WriteBuffer;
+            byte[] ArrayWrittenData = new byte[WrittenLength];
+            Buffer.BlockCopy(WriteBuffer, 0, ArrayWrittenData, 0, WrittenLength);
+
+            return ArrayWrittenData;
         }
 
         public void ClearWriteBuffer()
         {
-            WriteBuffer = new byte[0];
+            WrittenLength = 0;
         }
 
         public void AppendBoolean(bool NewEntry)
         {
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + 1];
-            Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-
-            ArrayAllData[WriteBuffer.Length] = NewEntry ? (byte)1 : (byte)0;
-            WriteBuffer = ArrayAllData;
+            if (NewEntry)
+            {
+                AppendByte(1);
+            }
+            else
+            {
+                AppendByte(0);
+            }
         }
 
         public void AppendByte(byte NewEntry)
         {
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + 1];
-            Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-
-            ArrayAllData[WriteBuffer.Length] = NewEntry;
-            WriteBuffer = ArrayAllData;
+            ReserveSpace(1);
+            WriteBuffer[WrittenLength] = NewEntry;
+            WrittenLength += 1;
         }
 
         public void AppendByteArray(byte[] NewEntry)
         {
             AppendInt32(NewEntry.Length);
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + NewEntry.Length];
-
-            Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-            Buffer.BlockCopy(NewEntry, 0, ArrayAllData, WriteBuffer.Length, NewEntry.Length);
-
-            WriteBuffer = ArrayAllData;
+            AppendRawBytes(NewEntry);
         }
 
         public void AppendInt32(int NewEntry)
@@ -98,72 +110,88 @@ namespace ProjectEternity.Core.Online
                 ArrayTextData = System.Text.Encoding.Unicode.GetBytes(NewEntry); //UTF-16 encoding
             }
 
-
             AppendInt32(ArrayTextData.Length);
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + ArrayTextData.Length];
+            AppendRawBytes(ArrayTextData);
+        }
 
-            Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-            Buffer.BlockCopy(ArrayTextData, 0, ArrayAllData, WriteBuffer.Length, ArrayTextData.Length);
+        /// <summary>
+        /// Overwrite 4 bytes already written at Position, used to store a length once the data after it is known.
+        /// </summary>
+        public void ReplaceInt32(int Position, int NewValue)
+        {
+            int OriginalLength = WrittenLength;
+            WrittenLength = Position;
+            AppendInt32(NewValue);
+            WrittenLength = OriginalLength;
+        }
 
-            WriteBuffer = ArrayAllData;
+        private void AppendRawBytes(byte[] ArrayNewData)
+        {
+            ReserveSpace(ArrayNewData.Length);
+            Buffer.BlockCopy(ArrayNewData, 0, WriteBuffer, WrittenLength, ArrayNewData.Length);
+            WrittenLength += ArrayNewData.Length;
         }
 
         private void Append4ByteArray(byte* DataPointer)
         {
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + 4];
-            byte[] ArrayData = new byte[4];
+            ReserveSpace(4);
 
-            ArrayData[0] = DataPointer[0];
-            ArrayData[1] = DataPointer[1];
-            ArrayData[2] = DataPointer[2];
-            ArrayData[3] = DataPointer[3];
-
+            //Big-endian on the wire, ByteReader reverses it back.
             if (BitConverter.IsLittleEndian)
             {
-                Array.Reverse(ArrayData);
+                WriteBuffer[WrittenLength] = DataPointer[3];
+                WriteBuffer[WrittenLength + 1] = DataPointer[2];
+                WriteBuffer[WrittenLength + 2] = DataPointer[1];
+                WriteBuffer[WrittenLength + 3] = DataPointer[0];
+            }
+            else
+            {
+                WriteBuffer[WrittenLength] = DataPointer[0];
+                WriteBuffer[WrittenLength + 1] = DataPointer[1];
+                WriteBuffer[WrittenLength + 2] = DataPointer[2];
+                WriteBuffer[WrittenLength + 3] = DataPointer[3];
             }
 
-
-            Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-            ArrayAllData[WriteBuffer.Length] = ArrayData[0];
-            ArrayAllData[WriteBuffer.Length + 1] = ArrayData[1];
-            ArrayAllData[WriteBuffer.Length + 2] = ArrayData[2];
-            ArrayAllData[WriteBuffer.Length + 3] = ArrayData[3];
-
-            WriteBuffer = ArrayAllData;
+            WrittenLength += 4;
         }
 
         private void Append8ByteArray(byte* DataPointer)
         {
-            byte[] ArrayAllData = new byte[WriteBuffer.Length + 8];
-            byte[] ArrayData = new byte[8];
+            ReserveSpace(8);
 
-            ArrayData[0] = DataPointer[0];
-            ArrayData[1] = DataPointer[1];
-            ArrayData[2] = DataPointer[2];
-            ArrayData[3] = DataPointer[3];
-            ArrayData[4] = DataPointer[4];
-            ArrayData[5] = DataPointer[5];
-            ArrayData[6] = DataPointer[6];
-            ArrayData[7] = DataPointer[7];
-
-            if (BitConverter.IsLittleEndian)
+            for (int B = 0; B < 8; ++B)
             {
-                Array.Reverse(ArrayData);
+                if (BitConverter.IsLittleEndian)
+                {
+                    WriteBuffer[WrittenLength + B] = DataPointer[7 - B];
+                }
+                else
+                {
+                    WriteBuffer[WrittenLength + B] = DataPointer[B];
+                }
             }
 
+            WrittenLength += 8;
+        }
 
-            Buffer.BlockCopy(WriteBuffer, 0, ArrayAllData, 0, WriteBuffer.Length);
-            ArrayAllData[WriteBuffer.Length] = ArrayData[0];
-            ArrayAllData[WriteBuffer.Length + 1] = ArrayData[1];
-            ArrayAllData[WriteBuffer.Length + 2] = ArrayData[2];
-            ArrayAllData[WriteBuffer.Length + 3] = ArrayData[3];
-            ArrayAllData[WriteBuffer.Length + 4] = ArrayData[4];
-            ArrayAllData[WriteBuffer.Length + 5] = ArrayData[5];
-            ArrayAllData[WriteBuffer.Length + 6] = ArrayData[6];
-            ArrayAllData[WriteBuffer.Length + 7] = ArrayData[7];
+        private void ReserveSpace(int AddedLength)
+        {
+            int RequiredCapacity = WrittenLength + AddedLength;
 
-            WriteBuffer = ArrayAllData;
+            if (RequiredCapacity <= WriteBuffer.Length)
+            {
+                return;
+            }
+
+            int NewCapacity = WriteBuffer.Length * 2;
+            while (NewCapacity < RequiredCapacity)
+            {
+                NewCapacity *= 2;
+            }
+
+            byte[] ArrayNewBuffer = new byte[NewCapacity];
+            Buffer.BlockCopy(WriteBuffer, 0, ArrayNewBuffer, 0, WrittenLength);
+            WriteBuffer = ArrayNewBuffer;
         }
     }
 }

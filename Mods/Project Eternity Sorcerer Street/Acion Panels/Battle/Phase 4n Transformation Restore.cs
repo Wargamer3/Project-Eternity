@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Gives a creature that was transformed for the battle its original card back. The invader is restored first, then the defender, then the remaining items are discarded.</summary>
     public sealed class ActionPanelBattleTransformationRestorePhase : ActionPanelBattle
     {
         private const string PanelName = "BattleTransformationRestorePhase";
@@ -98,7 +97,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Creature.BonusST = 0;
             Creature.LandHP = 0;
             EnchantHelper.ReapplyCreatureAbilities(Battle, Creature);
-            // Reapplying aims the context at the restored creature alone. Aim it back at the battle.
             Battle.SetBattleAbilityOwner(Battle.InvaderCreature, Battle.DefenderCreature);
             OriginalCreature.InitBattleBonuses();
             Battle.BattleSuppression.SuppressMaterializedAbilities(OriginalCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle), Battle.EndBattleAbilitiesAllowed);

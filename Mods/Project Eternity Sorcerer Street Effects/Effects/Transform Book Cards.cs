@@ -43,14 +43,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             Card Replacement = Card.LoadCard(CardName, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
 
             int Count = Math.Min(NumberOfCards, SpellContext.Target.ListRemainingCardInDeck.Count);
             long OriginalValue = SpellBoardValue.GetExpectedDrawValue(SpellContext.Target.ListRemainingCardInDeck);
             long TargetValue = (SpellBoardValue.GetCardValueForAI(Replacement) - OriginalValue) * Count / 2;
 
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, TargetValue));
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, TargetValue));
             return true;
         }
 

@@ -6,8 +6,6 @@ using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>An effect played once on a land, such as ES_001 under a creature that departs
-    /// and ES_002 under a creature that falls from the sky.</summary>
     public sealed class LandEffectHelper
     {
         public const string CardMovementAsset = "Animations/Sorcerer Street/Card Movement.pea";
@@ -48,12 +46,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
-        public void Update(GameTime Time)
+        public void Update(GameTime gameTime)
         {
             for (int L = ListLandEffect.Count - 1; L >= 0; --L)
             {
                 LandEffect ActiveLandEffect = ListLandEffect[L];
-                ActiveLandEffect.ElapsedSeconds += Time.ElapsedGameTime.TotalSeconds;
+                ActiveLandEffect.ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 if (ActiveLandEffect.ElapsedSeconds >= ActiveLandEffect.Animation.Duration)
                 {
                     ActiveLandEffect.Animation.Unload();

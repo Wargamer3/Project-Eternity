@@ -22,7 +22,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            AddChoiceToCurrentPanel(new ActionPanelEditCharacterInventory(Owner, ControlledCharacter, MapManager, ListActionMenuChoice));
+            ListNextChoice.Clear();
+            AddChoiceToCurrentPanel(new ActionPanelViewCharacterInventory(Owner, ControlledCharacter, MapManager, ListActionMenuChoice));
+            AddChoiceToCurrentPanel(new ActionPanelViewCharacter(Owner, ControlledCharacter, MapManager, ListActionMenuChoice));
         }
 
         public override void DoUpdate(GameTime gameTime)

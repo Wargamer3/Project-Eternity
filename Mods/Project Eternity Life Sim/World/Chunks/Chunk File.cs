@@ -7,7 +7,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class ChunkFile
     {
-        public const int Format = 4;
+        const int UnnamedStructureFormat = 4;
+        // Excavations held round bores only.
+        const int RoundCutFormat = 5;
+        public const int Format = 6;
+        // A heightmap with a cut list has its own body type in the native chunk header.
+        internal const int ExcavatedHeightmap = 5;
 
         public static void WriteFlat(WorldSlot Slot, int X, int Z, float Height)
         {
@@ -23,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Place(WorldSlot Slot, MapInfo Info)
         {
+            Info.TerrainSlot = Slot;
             if (Info.MapMapContainer == null)
             {
                 Info.MapMapContainer = new MapContainer(Info.ChunkX + "_" + Info.ChunkZ, null);
@@ -39,6 +45,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// False when the chunk has no file. A file that exists but cannot be read throws.
         /// </summary>
         public static bool Read(WorldSlot Slot, MapInfo Info, bool Body, bool Props)
+        {
+            return Read(Slot, Info, Body, Props, false);
+        }
+
+        internal static MapInfo ReadPropIndex(WorldSlot Slot, Point Cell)
+        {
+            MapInfo Detached = new MapInfo(null, null, null) { ChunkX = Cell.X, ChunkZ = Cell.Y };
+            Place(Slot, Detached);
+            new StructureWorld().Attach(Detached);
+            if (!Read(Slot, Detached, true, true, true))
+            {
+                throw new FileNotFoundException("Cannot read furniture in chunk " + Cell, Slot.ChunkPath(Cell.X, Cell.Y));
+            }
+            return Detached;
+        }
+
+        static bool Read(WorldSlot Slot, MapInfo Info, bool Body, bool Props, bool SkipTerrain)
         {
             string PathName = Slot.ChunkPath(Info.ChunkX, Info.ChunkZ);
             if (!File.Exists(PathName))
@@ -59,7 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                     int Version = BR.ReadInt32();
-                    if (Version != Format)
+                    if (Version != Format && Version != RoundCutFormat && Version != UnnamedStructureFormat)
                     {
                         throw new InvalidDataException(PathName + " is chunk format " + Version + ", this build reads " + Format + ".");
                     }
@@ -68,7 +91,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Info.ChunkX = BR.ReadInt32();
                     Info.ChunkZ = BR.ReadInt32();
                     float Size = BR.ReadSingle();
-                    Info.Kind = (GroundKind)BR.ReadInt32();
+                    int GroundType = BR.ReadInt32();
+                    Info.HasStoredExcavation = GroundType == ExcavatedHeightmap;
+                    if (Info.HasStoredExcavation)
+                    {
+                        Info.Kind = GroundKind.Heightmap;
+                    }
+                    else
+                    {
+                        Info.Kind = (GroundKind)GroundType;
+                    }
                     int BodyLength = BR.ReadInt32();
                     Place(Slot, Info);
                     if (Size > 1f)
@@ -88,6 +120,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
         
         
+                    Info.GroundBodyOffset = BodyAt;
+                    Info.StoredChunkFormat = Version;
                     Info.HeaderReady = true;
                     if (!Body)
                     {
@@ -95,14 +129,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
         
         
-                    ReadBody(BR, Info, Slot, Version);
-                    TerrainDigging.Load(PathName, Info.Heights);
-                    if (BR.BaseStream.Position != BodyAt + BodyLength)
-                    {
-                        throw new InvalidDataException(PathName + " body is " + BodyLength + " bytes but " + (BR.BaseStream.Position - BodyAt) + " were read.");
-                    }
-        
-        
+                    ReadBody(BR, Info, Slot, Version, SkipTerrain);
+                    CheckBodyLength(PathName, BodyAt, BodyLength, BR.BaseStream.Position);
                     Info.BodyReady = true;
                 }
             }
@@ -111,9 +139,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        public static void Write(WorldSlot Slot, MapInfo Info, bool Props)
+        static void CheckBodyLength(string PathName, long BodyAt, long BodyLength, long Position)
         {
+            if (Position != BodyAt + BodyLength)
+            {
+                throw new InvalidDataException(PathName + " body is " + BodyLength + " bytes but " + (Position - BodyAt) + " were read.");
+            }
+        }
+
+        public static void Write(WorldSlot Slot, MapInfo Info, bool Props, bool Snapshot = false)
+        {
+            WorldStream.BeforeWrite(Slot, Info);
+            if (Props && Info.Landmarks != null)
+            {
+                foreach (LandmarkHeader Landmark in Info.Landmarks)
+                {
+                    foreach (RoomHeader Room in Landmark.Rooms)
+                    {
+                        LoadRoomFurniture(Info.TerrainSlot, Info, Room);
+                    }
+                }
+            }
             Directory.CreateDirectory(Slot.ChunkFolder);
+            Info.HasStoredExcavation = Info.Heights != null && Info.Heights.Excavation != null && Info.Heights.Excavation.ListCuts.Count > 0;
             MemoryStream Body = new MemoryStream();
             using (BinaryWriter BodyWriter = new BinaryWriter(Body, System.Text.Encoding.UTF8, true))
             {
@@ -134,17 +182,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BW.Write(Info.ChunkX);
                     BW.Write(Info.ChunkZ);
                     BW.Write(Slot.ChunkSize);
-                    BW.Write((int)Info.Kind);
+                    if (Info.HasStoredExcavation)
+                    {
+                        BW.Write(ExcavatedHeightmap);
+                    }
+                    else
+                    {
+                        BW.Write((int)Info.Kind);
+                    }
                     BW.Write(ArrayBodyBytes.Length);
                     WriteLandmarks(BW, Info, Props);
+                    if (!Snapshot)
+                    {
+                        Info.GroundBodyOffset = Stream.Position;
+                        Info.StoredChunkFormat = Format;
+                    }
                     BW.Write(ArrayBodyBytes);
                 }
             }
         
         
-            Info.HeaderReady = true;
-            Info.BodyReady = true;
-            TerrainDigging.Save(Slot.ChunkPath(Info.ChunkX, Info.ChunkZ), Info.Heights);
+            if (!Snapshot)
+            {
+                Info.HeaderReady = true;
+                Info.BodyReady = true;
+            }
         }
 
         static void WriteLandmarks(BinaryWriter BW, MapInfo Info, bool Props)
@@ -302,9 +364,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            if (Room.PropsOpen || Room.PropLength <= 0)
+            LoadRoomFurniture(Slot, Info, Room);
+            Room.PropsOpen = true;
+        }
+
+        internal static void LoadRoomFurniture(WorldSlot Slot, MapInfo Info, RoomHeader Room)
+        {
+            if (Room.PropsOpen || Room.PropLength <= 0 || Room.Props.Count > 0)
             {
-                Room.PropsOpen = true;
                 return;
             }
         
@@ -340,14 +407,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             MarkRoomProps(Room.Props);
-            Room.PropsOpen = true;
         }
 
         static void MarkRoomProps(List<FurnitureItem> Props)
         {
-            foreach (FurnitureItem ActiveProp in Props)
+            foreach (FurnitureItem RoomProp in Props)
             {
-                ActiveProp.RoomProp = true;
+                RoomProp.RoomProp = true;
             }
         }
 
@@ -413,12 +479,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BW.Write(Field.Blends[B].Z);
                     BW.Write(Field.Blends[B].W);
                 }
+                if (Info.HasStoredExcavation)
+                {
+                    Field.Excavation.Write(BW);
+                }
             }
 
             WriteLists(BW, Info);
         }
 
-        static void ReadBody(BinaryReader BR, MapInfo Info, WorldSlot Slot, int Version)
+        static void ReadBody(BinaryReader BR, MapInfo Info, WorldSlot Slot, int Version, bool SkipTerrain)
         {
             if (Info.Kind == GroundKind.Grid)
             {
@@ -438,6 +508,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 throw new InvalidDataException("Chunk " + Info.ChunkX + "_" + Info.ChunkZ + " has ground kind " + Info.Kind + ", which has no body format.");
             }
 
+            ReadHeight(BR, Info, Slot, Version, SkipTerrain);
+            ReadLists(BR, Info, Version);
+        }
+
+        static void ReadHeight(BinaryReader BR, MapInfo Info, WorldSlot Slot, int Version, bool SkipTerrain)
+        {
             int SamplesX = BR.ReadInt32();
             int SamplesZ = BR.ReadInt32();
             float Spacing = BR.ReadSingle();
@@ -460,6 +536,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     throw new InvalidDataException("Chunk " + Info.ChunkX + "_" + Info.ChunkZ + " declares a height field larger than its remaining body.");
                 }
 
+                if (SkipTerrain)
+                {
+                    BR.BaseStream.Position += BytesRequired;
+                    if (Info.HasStoredExcavation)
+                    {
+                        TerrainExcavation.Read(BR, Version >= Format);
+                    }
+                    return;
+                }
                 HeightField Field = new HeightField();
                 Field.SamplesX = SamplesX;
                 Field.SamplesZ = SamplesZ;
@@ -484,12 +569,71 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Field.Blends[B] = new Vector4(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
                 }
 
+                if (Info.HasStoredExcavation)
+                {
+                    Field.Excavation = TerrainExcavation.Read(BR, Version >= Format);
+                }
                 Field.Rebuild();
                 Info.Heights = Field;
                 Info.Kind = GroundKind.Heightmap;
             }
 
-            ReadLists(BR, Info, Version);
+        }
+
+        // Only the worker owns the decoded field and the unread object records.
+        internal sealed class GroundRead
+        {
+            internal readonly MapInfo Target;
+            readonly WorldSlot Source;
+            readonly long Offset;
+            readonly int Version;
+            readonly MapInfo Detached;
+            byte[] ArrayObjects;
+            List<WaterVolume> ListWater;
+            List<WaterSheet> ListSheets;
+            internal readonly System.Threading.Tasks.Task Reading;
+
+            internal GroundRead(WorldSlot Source, MapInfo Target)
+            {
+                this.Source = Source;
+                this.Target = Target;
+                Offset = Target.GroundBodyOffset;
+                Version = Target.StoredChunkFormat;
+                Detached = new MapInfo(null, null, null);
+                Detached.ChunkX = Target.ChunkX;
+                Detached.ChunkZ = Target.ChunkZ;
+                Detached.Kind = GroundKind.Heightmap;
+                Detached.HasStoredExcavation = Target.HasStoredExcavation;
+                Reading = System.Threading.Tasks.Task.Run(ReadGround);
+            }
+
+            void ReadGround()
+            {
+                string PathName = Source.ChunkPath(Detached.ChunkX, Detached.ChunkZ);
+                using (FileStream Stream = File.OpenRead(PathName))
+                using (BinaryReader Reader = new BinaryReader(Stream))
+                {
+                    Stream.Position = Offset;
+                    ReadHeight(Reader, Detached, Source, Version, false);
+                    ListWater = ReadWater(Reader, Source.ChunkSize);
+                    ArrayObjects = Reader.ReadBytes(Convert.ToInt32(Stream.Length - Stream.Position));
+                }
+                ListSheets = WaterMesh.Build(ListWater, Detached.Heights);
+            }
+
+            internal void Publish()
+            {
+                Reading.GetAwaiter().GetResult();
+                using (MemoryStream Objects = new MemoryStream(ArrayObjects, false))
+                using (BinaryReader Reader = new BinaryReader(Objects))
+                {
+                    ReadObjects(Reader, Target, Version, ListWater);
+                    CheckBodyLength(Source.ChunkPath(Target.ChunkX, Target.ChunkZ), 0, Objects.Length, Objects.Position);
+                }
+                Target.Heights = Detached.Heights;
+                WaterDraw.StorePrepared(Target.Water, Target.Heights, ListSheets);
+                Target.BodyReady = true;
+            }
         }
 
         static void WriteMesh(BinaryWriter BW, MapInfo Info)
@@ -571,11 +715,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WriteBuildings(BW, Info.LooseBuildings);
             WriteFurniture(BW, PersistedLooseFurniture(Info.LooseFurniture));
             WriteWildStructures(BW, Info);
+            if (Info.Forest != null && Info.Forest.TreeEdits.Count > 0)
+            {
+                BW.Write(Info.Forest.TreeEdits.Count);
+                foreach (KeyValuePair<Vector2, ScatterSpot> Entry in Info.Forest.TreeEdits)
+                {
+                    BW.Write(Entry.Key.X);
+                    BW.Write(Entry.Key.Y);
+                    BW.Write(Entry.Value.Model ?? string.Empty);
+                    BW.Write(Entry.Value.Height);
+                }
+            }
         }
 
         static void ReadLists(BinaryReader BR, MapInfo Info, int Version)
         {
-            List<WaterVolume> ListWater = ReadWater(BR);
+            ReadObjects(BR, Info, Version, ReadWater(BR, Convert.ToSingle(Info.MapMapContainer.SpanX)));
+        }
+
+        static void ReadObjects(BinaryReader BR, MapInfo Info, int Version, List<WaterVolume> ListWater)
+        {
             ForestRecipe Forest = ReadRecipe(BR);
             Info.Water.Clear();
             Info.Water.AddRange(ListWater);
@@ -584,9 +743,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Info.LooseBuildings.AddRange(ReadBuildings(BR));
             Info.LooseFurniture.Clear();
             Info.LooseFurniture.AddRange(ReadFurniture(BR));
-            if (Version >= Format)
+            if (Version >= UnnamedStructureFormat)
             {
-                ReadWildStructures(BR, Info);
+                ReadWildStructures(BR, Info, Version);
+                if (BR.BaseStream.Position < BR.BaseStream.Length)
+                {
+                    int Count = BR.ReadInt32();
+                    if (Count <= 0 || Count > (BR.BaseStream.Length - BR.BaseStream.Position) / 13)
+                    {
+                        throw new InvalidDataException("Invalid forest edit count.");
+                    }
+                    for (int Index = 0; Index < Count; Index++)
+                    {
+                        Vector2 Site = new Vector2(BR.ReadSingle(), BR.ReadSingle());
+                        string Model = BR.ReadString();
+                        float Height = BR.ReadSingle();
+                        Forest.TreeEdits.Add(Site, new ScatterSpot { Model = Model, Height = Height });
+                    }
+                }
             }
         }
 
@@ -611,12 +785,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(ActiveStructure.Id);
                 BW.Write(ActiveStructure.OriginX);
                 BW.Write(ActiveStructure.OriginY);
+                BW.Write(ActiveStructure.Name);
                 WriteBuildings(BW, ActiveStructure.Buildings);
                 WriteFurniture(BW, PersistedFurniture(ActiveStructure));
             }
         }
 
-        static void ReadWildStructures(BinaryReader BR, MapInfo Info)
+        static void ReadWildStructures(BinaryReader BR, MapInfo Info, int Version)
         {
             int Count = BR.ReadInt32();
             if (Count > 0 && Info.Structures == null)
@@ -629,9 +804,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Id = BR.ReadInt32();
                 double OriginX = BR.ReadDouble();
                 double OriginY = BR.ReadDouble();
+                string Name = string.Empty;
+                if (Version > UnnamedStructureFormat)
+                {
+                    Name = BR.ReadString();
+                }
                 List<BuildingItem> ListBuildings = ReadBuildings(BR);
                 List<FurnitureItem> ListFurniture = ReadFurniture(BR);
-                Info.Structures.RestoreWild(Id, Info, OriginX, OriginY, ListBuildings, ListFurniture);
+                Info.Structures.RestoreWild(Id, Info, OriginX, OriginY, ListBuildings, ListFurniture, Name);
             }
         }
 
@@ -719,10 +899,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     BW.Write(Volume.LakeCells[L]);
                 }
+                if (Volume.Kind == WaterKind.RiverPath)
+                {
+                    Volume.Course.Write(BW);
+                }
             }
         }
 
-        static List<WaterVolume> ReadWater(BinaryReader BR)
+        static List<WaterVolume> ReadWater(BinaryReader BR, float ChunkSize)
         {
             int Count = BR.ReadInt32();
             List<WaterVolume> ListVolumes = new List<WaterVolume>(Count);
@@ -748,6 +932,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
+                if (Volume.Kind == WaterKind.RiverPath)
+                {
+                    Volume.Course = RiverCourse.Read(BR, ChunkSize, Volume.Width * .5f);
+                }
                 ListVolumes.Add(Volume);
             }
 
@@ -765,10 +953,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Count = Buildings.Count;
             }
+            bool Linked = false;
+            bool HasPaint = false;
+            for (int B = 0; B < Count; B++)
+            {
+                Linked |= Buildings[B].CatalogMemberId != Guid.Empty;
+                HasPaint |= Buildings[B].Paint != Vector3.One;
+            }
+            // The block header names the optional data its pieces carry: -1 catalog links, -2 paint as well.
+            if (HasPaint)
+            {
+                Linked = true;
+                BW.Write(-2);
+            }
+            else if (Linked)
+            {
+                BW.Write(-1);
+            }
             BW.Write(Count);
             for (int B = 0; B < Count; B++)
             {
                 BuildingItem Item = Buildings[B];
+                if (Linked)
+                {
+                    BW.Write(Item.CatalogMemberId.ToByteArray());
+                }
                 BW.Write((int)Item.Kind);
                 string Interaction2 = Item.Interaction;
 
@@ -808,16 +1017,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(Item.ModelMeters);
                 BW.Write(Item.Floor);
                 BW.Write(Item.Price);
+                if (HasPaint)
+                {
+                    WriteVector(BW, Item.Paint);
+                }
             }
         }
 
         internal static List<BuildingItem> ReadBuildings(BinaryReader BR)
         {
             int Count = BR.ReadInt32();
+            bool HasPaint = Count == -2;
+            bool Linked = Count == -1 || HasPaint;
+            if (Linked)
+            {
+                Count = BR.ReadInt32();
+            }
             List<BuildingItem> ListBuildings = new List<BuildingItem>(Count);
             for (int I = 0; I < Count; I++)
             {
                 BuildingItem Item = new BuildingItem();
+                if (Linked)
+                {
+                    Item.CatalogMemberId = new Guid(BR.ReadBytes(16));
+                }
                 Item.Kind = (BuildingKind)BR.ReadInt32();
                 Item.Interaction = BR.ReadString();
                 Item.Model = BR.ReadString();
@@ -831,6 +1054,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item.ModelMeters = BR.ReadSingle();
                 Item.Floor = BR.ReadInt32();
                 Item.Price = BR.ReadInt32();
+                if (HasPaint)
+                {
+                    Item.Paint = ReadVector(BR);
+                }
                 ListBuildings.Add(Item);
             }
 
@@ -848,10 +1075,71 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Count = Furniture.Count;
             }
+            bool Tagged = false;
+            bool Linked = false;
+            bool HasEmitters = false;
+            bool HasTilts = false;
+            bool HasPaint = false;
+            bool HasLocks = false;
+            for (int I = 0; I < Count; I++)
+            {
+                Tagged |= Furniture[I].PlaytestId != Guid.Empty;
+                Linked |= Furniture[I].CatalogMemberId != Guid.Empty;
+                HasEmitters |= Furniture[I].HasEmitterSettings();
+                HasTilts |= Furniture[I].Body.HasTilt();
+                HasPaint |= Furniture[I].Paint != Vector3.One;
+                HasLocks |= Furniture[I].Locked;
+            }
+            // The block header names the optional data its pieces carry: -2 playtest ids, -3 catalog links as well, -4 light and
+            // sound emitters as well, -5 model pitch and roll as well, -6 paint as well, -7 door locks as well.
+            if (HasLocks)
+            {
+                HasPaint = true;
+            }
+            if (HasPaint)
+            {
+                HasTilts = true;
+            }
+            if (HasTilts)
+            {
+                HasEmitters = true;
+            }
+            int Version = -1;
+            if (Tagged)
+            {
+                Version = -2;
+            }
+            if (Linked || HasEmitters)
+            {
+                Version = -3;
+                Tagged = true;
+                Linked = true;
+            }
+            if (HasEmitters)
+            {
+                Version = -4;
+            }
+            if (HasTilts)
+            {
+                Version = -5;
+            }
+            if (HasPaint)
+            {
+                Version = -6;
+            }
+            if (HasLocks)
+            {
+                Version = -7;
+            }
+            BW.Write(Version);
             BW.Write(Count);
             for (int F = 0; F < Count; F++)
             {
                 FurnitureItem Item = Furniture[F];
+                if (Linked)
+                {
+                    BW.Write(Item.CatalogMemberId.ToByteArray());
+                }
                 BW.Write((int)Item.Kind);
                 BW.Write(Item.Upright);
                 BW.Write(Item.Open);
@@ -869,6 +1157,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 BW.Write(InteractionOrDefault2);
+                if (Tagged)
+                {
+                    BW.Write(Item.PlaytestId != Guid.Empty);
+                    if (Item.PlaytestId != Guid.Empty)
+                    {
+                        BW.Write(Item.PlaytestId.ToByteArray());
+                    }
+                }
+                if (Item.Interaction == "Dungeon Gate")
+                {
+                    BW.Write(Item.EntranceId.ToByteArray());
+                }
                 string Model4 = Item.Model;
 
                 string ModelOrDefault3;
@@ -925,20 +1225,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         BW.Write(Plane.W);
                     }
                 }
+                if (HasEmitters)
+                {
+                    WriteVector(BW, Item.LightColor);
+                    BW.Write(Item.LightIntensity);
+                    BW.Write(Item.LightReach);
+                    BW.Write(Convert.ToInt32(Item.LightSchedule));
+                    BW.Write(Item.SoundFile);
+                    BW.Write(Item.SoundRadius);
+                    BW.Write(Item.SoundVolume);
+                }
+                if (HasTilts)
+                {
+                    BW.Write(Item.Pitch);
+                    BW.Write(Item.Roll);
+                }
+                if (HasPaint)
+                {
+                    WriteVector(BW, Item.Paint);
+                }
+                if (HasLocks)
+                {
+                    BW.Write(Item.Locked);
+                }
             }
         }
 
         internal static List<FurnitureItem> ReadFurniture(BinaryReader BR)
         {
             int Count = BR.ReadInt32();
+            bool HasLocks = Count == -7;
+            bool HasPaint = Count == -6 || HasLocks;
+            bool HasTilts = Count == -5 || HasPaint;
+            bool HasEmitters = Count == -4 || HasTilts;
+            bool Linked = Count == -3 || HasEmitters;
+            bool Tagged = Count == -2 || Linked;
+            bool HasEntranceIds = Count == -1 || Tagged;
+            if (HasEntranceIds)
+            {
+                Count = BR.ReadInt32();
+            }
             List<FurnitureItem> ListFurniture = new List<FurnitureItem>(Count);
             for (int I = 0; I < Count; I++)
             {
                 FurnitureItem Item = new FurnitureItem();
+                if (Linked)
+                {
+                    Item.CatalogMemberId = new Guid(BR.ReadBytes(16));
+                }
                 Item.Kind = (BoxKind)BR.ReadInt32();
                 Item.Upright = BR.ReadBoolean();
                 Item.Open = BR.ReadBoolean();
                 Item.Interaction = BR.ReadString();
+                if (Tagged && BR.ReadBoolean())
+                {
+                    Item.PlaytestId = new Guid(BR.ReadBytes(16));
+                }
+                if (HasEntranceIds && Item.Interaction == "Dungeon Gate")
+                {
+                    Item.EntranceId = new Guid(BR.ReadBytes(16));
+                }
                 Item.Model = BR.ReadString();
                 Item.Position = ReadVector(BR);
                 Item.Swatch = ReadVector(BR);
@@ -965,6 +1311,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                         Item.Brushes.Add(Brush);
                     }
+                }
+                if (HasEmitters)
+                {
+                    Item.LightColor = ReadVector(BR);
+                    Item.LightIntensity = BR.ReadSingle();
+                    Item.LightReach = BR.ReadSingle();
+                    Item.LightSchedule = FurnitureItem.LampSchedules.Always;
+                    if (BR.ReadInt32() == Convert.ToInt32(FurnitureItem.LampSchedules.Night))
+                    {
+                        Item.LightSchedule = FurnitureItem.LampSchedules.Night;
+                    }
+                    Item.SoundFile = BR.ReadString();
+                    Item.SoundRadius = BR.ReadSingle();
+                    Item.SoundVolume = BR.ReadSingle();
+                }
+                if (HasTilts)
+                {
+                    Item.Pitch = BR.ReadSingle();
+                    Item.Roll = BR.ReadSingle();
+                }
+                if (HasPaint)
+                {
+                    Item.Paint = ReadVector(BR);
+                }
+                if (HasLocks)
+                {
+                    Item.Locked = BR.ReadBoolean();
                 }
 
                 ListFurniture.Add(Item);

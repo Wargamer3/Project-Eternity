@@ -533,14 +533,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static MapInfo At(float WorldX, float WorldY)
         {
-            if (Maps == null)
+            return At(Maps, WorldX, WorldY);
+        }
+
+        internal static MapInfo At(List<MapInfo> ListMaps, double WorldX, double WorldY)
+        {
+            if (ListMaps == null)
             {
                 return null;
             }
 
-            for (int M = 0; M < Maps.Count; M++)
+            for (int M = 0; M < ListMaps.Count; M++)
             {
-                MapInfo Map = Maps[M];
+                MapInfo Map = ListMaps[M];
                 if (Map == null || Map.MapMapContainer == null || Map.MapMapContainer.SpanX <= 0f || Map.MapMapContainer.SpanY <= 0f)
                 {
                     continue;
@@ -592,6 +597,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapInfo Landed = Who.SharedMapContex.CurrentMapInfo;
+            if (Here != null && Landed != Here && Landed == Next)
+            {
+                Who.Movement.Locomotion.RebaseStride(Here, Landed);
+            }
             float OriginX;
             if (Landed == null || Landed.MapMapContainer == null)
             {
@@ -614,6 +623,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Next != Here && Who.SharedMapContex.CurrentMapInfo == Next;
         }
 
+        // The chunk and the world chunks whose ground comes within the radius of the position, in the chunk's frame, the chunk first.
+        // A chunk outside the world, such as a dungeon floor, has no neighbours.
+        public static List<MapInfo> ChunksNear(MapInfo Here, Vector3 Position, float Radius)
+        {
+            List<MapInfo> ListNearChunk = new List<MapInfo>();
+            ListNearChunk.Add(Here);
+            if (Maps == null || Here.MapMapContainer == null || !Maps.Contains(Here))
+            {
+                return ListNearChunk;
+            }
+
+            double WorldX = Here.MapMapContainer.OffsetX + Position.X;
+            double WorldY = Here.MapMapContainer.OffsetY + Position.Y;
+            foreach (MapInfo Neighbor in Maps)
+            {
+                if (Neighbor == null || Neighbor == Here || Neighbor.MapMapContainer == null || Neighbor.MapMapContainer.SpanX <= 0f || Neighbor.MapMapContainer.SpanY <= 0f)
+                {
+                    continue;
+                }
+
+                double Left = Neighbor.MapMapContainer.OffsetX;
+                double Back = Neighbor.MapMapContainer.OffsetY;
+                double NearestX = Math.Max(Left, Math.Min(WorldX, Left + Neighbor.MapMapContainer.SpanX));
+                double NearestY = Math.Max(Back, Math.Min(WorldY, Back + Neighbor.MapMapContainer.SpanY));
+                double DistanceX = WorldX - NearestX;
+                double DistanceY = WorldY - NearestY;
+                if (DistanceX * DistanceX + DistanceY * DistanceY <= Radius * Radius)
+                {
+                    ListNearChunk.Add(Neighbor);
+                }
+            }
+
+            return ListNearChunk;
+        }
     }
 
     public static class ChunkRing

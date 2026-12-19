@@ -38,6 +38,7 @@
             this.lblSPCost = new System.Windows.Forms.Label();
             this.btnAddSpell = new System.Windows.Forms.Button();
             this.menuStrip1 = new System.Windows.Forms.MenuStrip();
+            this.pgRules = new System.Windows.Forms.PropertyGrid();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.gbItemInformation = new System.Windows.Forms.GroupBox();
             this.numericUpDown9 = new System.Windows.Forms.NumericUpDown();
@@ -773,7 +774,15 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            //
+            // pgRules
+            //
+            this.pgRules.Location = new System.Drawing.Point(413, 27);
+            this.pgRules.Name = "pgRules";
+            this.pgRules.Size = new System.Drawing.Size(529, 404);
+            this.pgRules.TabIndex = 100;
             this.ClientSize = new System.Drawing.Size(954, 441);
+            this.Controls.Add(this.pgRules);
             this.Controls.Add(this.gbRangeStats);
             this.Controls.Add(this.gbBonusStats);
             this.Controls.Add(this.groupBox2);
@@ -815,6 +824,7 @@
         }
 
         #endregion
+        private System.Windows.Forms.PropertyGrid pgRules;
         private System.Windows.Forms.GroupBox gbSpells;
         private System.Windows.Forms.TextBox txtSpell;
         private System.Windows.Forms.Label lblSPCost;

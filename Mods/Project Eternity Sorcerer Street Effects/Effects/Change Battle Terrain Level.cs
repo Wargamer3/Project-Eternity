@@ -79,8 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LandLevelMessage = "Land level fell by " + (PreviousLandLevel - NewLandLevel);
             }
 
-            // Queued with the animation so the message shows when the ability's results are presented.
-            Context.AbilityPlayback.QueueBattleMessage(LocalContext.SelfCreature, LandLevelMessage);
+            Context.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(LocalContext.SelfCreature, LandLevelMessage));
             QueueLandLevelAnimation(Context);
             return LandLevelMessage;
         }
@@ -89,7 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (!string.IsNullOrWhiteSpace(_AnimationPath))
             {
-                Context.AbilityPlayback.QueueBattleAnimation(LocalContext.SelfCreature, _AnimationPath);
+                Context.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(LocalContext.SelfCreature, _AnimationPath));
             }
         }
 

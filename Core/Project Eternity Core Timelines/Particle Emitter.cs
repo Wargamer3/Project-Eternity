@@ -18,10 +18,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         private const string TimelineType = "Particle Emitter";
 
-        public Core.ParticleSystem.ParticleSystem2D ParticleSystem;
-        Matrix Projection;
+        private readonly ContentManager ParticleContent;
+        private readonly Core.ParticleSystem.ParticleSystem2D ParticleSystem;
 
-        private readonly Random Random;
+        private Random ParticleRandom;
+        private int LastParticleFrame;
 
         private int InternalWidth;
         private int InternalHeight;
@@ -32,24 +33,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private double _ParticlesPerSeconds;
         private double TimeElapsedSinceLastParticle;
         private double TimeBetweenEachParticle;
-        private int RenderWidth;
-        private int RenderHeight;
 
         public ParticleEmitterTimeline()
             : base(TimelineType, "New Particle Emitter")
         {
-            Random = new Random();
+            ParticleRandom = new Random(0);
+            LastParticleFrame = -1;
             Origin = new Point(Width / 2, Height / 2);
             _ParticleBlendState = ParticleBlendStates.Additive;
         }
 
-        public ParticleEmitterTimeline(Core.ParticleSystem.ParticleSystem2D ParticleSystem)
+        private ParticleEmitterTimeline(Core.ParticleSystem.ParticleSystem2D ParticleSystem, ContentManager Content)
             : this()
         {
             this.ParticleSystem = ParticleSystem;
+            ParticleContent = Content;
 
-            ParticlesPerSeconds = 1;
-            TimeBetweenEachParticle = 1 / ParticlesPerSeconds;
+            ParticlesPerSeconds = 30;
+            ParticleBlendState = ParticleBlendStates.AlphaBlend;
             SpawnSpeed = new Vector2(-0.5f, 1.8f);
             SpawnSpeedRandom = new Vector2(1, 0);
             InternalWidth = 32;
@@ -60,21 +61,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public ParticleEmitterTimeline(BinaryReader BR, ContentManager Content)
             : base(BR, TimelineType)
         {
-            Random = new Random();
-            Matrix view = Matrix.Identity;
-
-            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, 800, 600, 0, 0, 1);
-            // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
-            if (GameScreen.GraphicsDevice != null && GameScreen.GraphicsDevice.UseHalfPixelOffset)
-            {
-                Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
-            }
-
-            Projection = view * Projection;
+            ParticleContent = Content;
+            ParticleRandom = new Random(0);
+            LastParticleFrame = -1;
 
             Core.ParticleSystem.ParticleSettings ParticleSettings = new Core.ParticleSystem.ParticleSettings();
             ParticleSettings.TextureName = BR.ReadString();
-            ParticleSettings.MaxParticles = 20000;
+            ParticleSettings.MaxParticles = 16384;
             ParticleSettings.MinScale = new Vector2(1, 1);
             ParticleSettings.DurationInSeconds = 1d;
             ParticleSettings.Gravity = new Vector2(0, 0);
@@ -97,12 +90,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ParticleSettings.MinScale = new Vector2(BR.ReadSingle(), BR.ReadSingle());
             ParticleSettings.StartingAlpha = BR.ReadSingle();
             ParticleSettings.EndAlpha = BR.ReadSingle();
-            _ParticleBlendState = (ParticleBlendStates)BR.ReadByte();
+            ParticleBlendStates Blend = (ParticleBlendStates)BR.ReadByte();
 
             TimeBetweenEachParticle = 1 / ParticlesPerSeconds;
             ParticleSystem = new Core.ParticleSystem.ParticleSystem2D(ParticleSettings);
-            ParticleSystem.LoadContent(Content, GameScreen.GraphicsDevice, Projection);
+            ParticleSystem.LoadContent(Content, GameScreen.GraphicsDevice, Matrix.Identity);
 
+            ParticleBlendState = Blend;
             this.SpeedMultiplier = SpeedMultiplier;
             this.Size = Size;
             UpdateSize();
@@ -162,11 +156,24 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override Timeline Copy(AnimationClass.AnimationLayer ActiveLayer)
         {
-            ParticleEmitterTimeline NewSpawnAnimatedBitmapEvent = new ParticleEmitterTimeline(ParticleSystem);
+            Core.ParticleSystem.ParticleSystem2D CopiedParticleSystem = new Core.ParticleSystem.ParticleSystem2D(ParticleSystem.settings);
+            CopiedParticleSystem.LoadContent(ParticleContent, GameScreen.GraphicsDevice, Matrix.Identity);
+            ParticleEmitterTimeline CopiedEmitter = new ParticleEmitterTimeline(CopiedParticleSystem, ParticleContent);
+            CopiedEmitter.UpdateFrom(this, ActiveLayer);
+            CopiedEmitter.SpawnOffsetRandom = SpawnOffsetRandom;
+            CopiedEmitter.SpawnOffset = SpawnOffset;
+            CopiedEmitter.SpawnSpeed = SpawnSpeed;
+            CopiedEmitter.SpawnSpeedRandom = SpawnSpeedRandom;
+            CopiedEmitter.ParticlesPerSeconds = ParticlesPerSeconds;
+            CopiedEmitter.SpeedMultiplier = SpeedMultiplier;
+            CopiedEmitter.Size = Size;
+            CopiedEmitter.ParticleBlendState = ParticleBlendState;
+            return CopiedEmitter;
+        }
 
-            NewSpawnAnimatedBitmapEvent.UpdateFrom(this, ActiveLayer);
-
-            return NewSpawnAnimatedBitmapEvent;
+        public override void ReleaseResources()
+        {
+            ParticleSystem.Dispose();
         }
 
 #if !WINDOWS_UAP
@@ -179,20 +186,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 string SpriteName = "Animations/Sprites/" + NewSpawner.SpawnViewer.BitmapName;
 
-                Matrix view = Matrix.Identity;
-
-                Matrix Projection = Matrix.CreateOrthographicOffCenter(0, ActiveLayer.renderTarget.Width, ActiveLayer.renderTarget.Height, 0, 0, 1);
-                // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
-                if (GameScreen.GraphicsDevice != null && GameScreen.GraphicsDevice.UseHalfPixelOffset)
-                {
-                    Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
-                }
-
-                Projection = view * Projection;
-
                 Core.ParticleSystem.ParticleSettings ParticleSettings = new Core.ParticleSystem.ParticleSettings();
                 ParticleSettings.TextureName = SpriteName;
-                ParticleSettings.MaxParticles = 20000;
+                ParticleSettings.MaxParticles = 16384;
                 ParticleSettings.MinScale = new Vector2(1, 1);
                 ParticleSettings.DurationInSeconds = 1d;
                 ParticleSettings.Gravity = new Vector2(0, 0);
@@ -207,18 +203,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     string ImageInformation = SpriteName.Substring(StripIndex);
                     ParticleSettings.NumberOfImages = Convert.ToInt32(ImageInformation);
                 }
-                ParticleSystem = new Core.ParticleSystem.ParticleSystem2D(ParticleSettings);
-                ParticleSystem.LoadContent(NewSpawner.SpawnViewer.content, GameScreen.GraphicsDevice, Projection);
+                Core.ParticleSystem.ParticleSystem2D NewParticleSystem = new Core.ParticleSystem.ParticleSystem2D(ParticleSettings);
+                NewParticleSystem.LoadContent(ActiveAnimation.Content, GameScreen.GraphicsDevice, Matrix.Identity);
 
-                ParticleEmitterTimeline NewParticleEmitorTimeline = new ParticleEmitterTimeline(ParticleSystem);
+                ParticleEmitterTimeline NewEmitter = new ParticleEmitterTimeline(NewParticleSystem, ActiveAnimation.Content);
 
-                NewParticleEmitorTimeline.Position = new Vector2(535, 170);
-                NewParticleEmitorTimeline.SpawnFrame = KeyFrame;
-                NewParticleEmitorTimeline.DeathFrame = KeyFrame + 10;
-                NewParticleEmitorTimeline.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
-                NewParticleEmitorTimeline.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewParticleEmitorTimeline.Position.X, NewParticleEmitorTimeline.Position.Y), true, -1));
+                NewEmitter.Position = new Vector2(MousePosition.X, MousePosition.Y);
+                NewEmitter.SpawnFrame = KeyFrame;
+                NewEmitter.DeathFrame = KeyFrame + 60;
+                NewEmitter.IsUsed = true;//Disable the spawner as we spawn the AnimatedBitmap manually.
+                NewEmitter.Add(KeyFrame, new VisibleAnimationObjectKeyFrame(new Vector2(NewEmitter.Position.X, NewEmitter.Position.Y), true, -1));
 
-                ListReturnValue.Add(NewParticleEmitorTimeline);
+                ListReturnValue.Add(NewEmitter);
             }
             return ListReturnValue;
         }
@@ -229,25 +225,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             base.SpawnItem(ActiveAnimation, ActiveLayer, KeyFrame);
 
             ParticleSystem.ClearParticles();
+            ParticleRandom = new Random(0);
+            TimeElapsedSinceLastParticle = 0;
+            LastParticleFrame = KeyFrame - 1;
         }
 
         public override void UpdateAnimationObject(int KeyFrame)
         {
-            double TimeElapsedInSeconds = 1 / 60d;
-            TimeElapsedSinceLastParticle += TimeElapsedInSeconds;
-
-            while (TimeElapsedSinceLastParticle >= TimeBetweenEachParticle)
-            {
-                TimeElapsedSinceLastParticle -= TimeBetweenEachParticle;
-                Vector2 SpawnPosition = new Vector2(Position.X + SpawnOffset.X + (float)Random.NextDouble() * SpawnOffsetRandom.X, Position.Y + SpawnOffset.Y + (float)Random.NextDouble() * SpawnOffsetRandom.Y);
-
-                Vector2 ParticleSpeed = new Vector2(SpawnSpeed.X + (float)Random.NextDouble() * SpawnSpeedRandom.X, SpawnSpeed.Y + (float)Random.NextDouble() * SpawnSpeedRandom.Y);
-
-                ParticleSystem.AddParticle(SpawnPosition, ParticleSpeed);
-            }
-
-
-            ParticleSystem.Update(TimeElapsedInSeconds);
             //An Event is being executed.
             if (NextEvent != null)
             {
@@ -270,29 +254,46 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
                 //If that animation has already been used, skip it.
-                if (ActiveKeyFrame.IsUsed)
+                if (!ActiveKeyFrame.IsUsed)
                 {
-                    return;
-                }
+                    int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
+                    OnNewKeyFrameAnimationSprite(ActiveKeyFrame);
 
-
-                int NextKeyFrame = ActiveKeyFrame.NextKeyFrame;
-
-                OnNewKeyFrameAnimationSprite(ActiveKeyFrame);
-
-                if (DicAnimationKeyFrame.TryGetValue(NextKeyFrame, out ActiveAnimationSpriteKeyFrame))
-                {
-                    ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
-                    if (ActiveKeyFrame.IsProgressive)
+                    if (DicAnimationKeyFrame.TryGetValue(NextKeyFrame, out ActiveAnimationSpriteKeyFrame))
                     {
-                        OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
-                    }
-                    else
-                    {
-                        NextEvent = null;
+                        ActiveKeyFrame = ActiveAnimationSpriteKeyFrame;
+                        if (ActiveKeyFrame.IsProgressive)
+                        {
+                            OnProgressiveNextKeyFrameAnimationSprite(ActiveKeyFrame, KeyFrame, NextKeyFrame);
+                        }
+                        else
+                        {
+                            NextEvent = null;
+                        }
                     }
                 }
             }
+
+            if (KeyFrame > LastParticleFrame)
+            {
+                UpdateParticles();
+                LastParticleFrame = KeyFrame;
+            }
+        }
+
+        private void UpdateParticles()
+        {
+            double FrameSeconds = 1 / FramesPerSeconds;
+            TimeElapsedSinceLastParticle += FrameSeconds;
+            while (TimeElapsedSinceLastParticle >= TimeBetweenEachParticle)
+            {
+                TimeElapsedSinceLastParticle -= TimeBetweenEachParticle;
+                Vector2 ParticlePosition = Position + SpawnOffset + new Vector2(Convert.ToSingle(ParticleRandom.NextDouble()), Convert.ToSingle(ParticleRandom.NextDouble())) * SpawnOffsetRandom;
+                Vector2 ParticleSpeed = SpawnSpeed + new Vector2(Convert.ToSingle(ParticleRandom.NextDouble()), Convert.ToSingle(ParticleRandom.NextDouble())) * SpawnSpeedRandom;
+                ParticleSystem.AddParticle(ParticlePosition, ParticleSpeed);
+            }
+
+            ParticleSystem.Update(FrameSeconds);
         }
 
         private void UpdateSize()
@@ -319,22 +320,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void BeginDraw(CustomSpriteBatch g)
         {
-            if (g.GraphicsDevice.PresentationParameters.BackBufferWidth != RenderWidth || g.GraphicsDevice.PresentationParameters.BackBufferHeight != RenderHeight)
-            {
-                RenderWidth = g.GraphicsDevice.PresentationParameters.BackBufferWidth;
-                RenderHeight = g.GraphicsDevice.PresentationParameters.BackBufferHeight;
-
-                Matrix view = Matrix.Identity;
-
-                Projection = Matrix.CreateOrthographicOffCenter(0, RenderWidth, RenderHeight, 0, 0, 1);
-                // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
-                if (g.GraphicsDevice.UseHalfPixelOffset)
-                {
-                    Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
-                }
-
-                Projection = view * Projection;
-            }
         }
 
         public override void Draw(CustomSpriteBatch g, bool IsInEditMode)
@@ -343,8 +328,35 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void Draw3D(CustomSpriteBatch g, bool IsInEditMode, Matrix TransformationMatrix2D, Matrix WorldViewProjection)
         {
-            ParticleSystem.parameters["ViewProjection"].SetValue(TransformationMatrix2D * Projection);
-            ParticleSystem.Draw(GameScreen.GraphicsDevice, new Vector2());
+            GraphicsDevice Graphics = g.GraphicsDevice;
+            Viewport Viewport = Graphics.Viewport;
+            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Viewport.Width, Viewport.Height, 0, 0, 1);
+            if (Graphics.UseHalfPixelOffset)
+            {
+                Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
+            }
+
+            BlendState Blend = Graphics.BlendState;
+            DepthStencilState Depth = Graphics.DepthStencilState;
+            RasterizerState Rasterizer = Graphics.RasterizerState;
+            SamplerState Sampler = Graphics.SamplerStates[0];
+            Texture Texture = Graphics.Textures[0];
+            IndexBuffer Indices = Graphics.Indices;
+            try
+            {
+                Graphics.RasterizerState = RasterizerState.CullNone;
+                ParticleSystem.parameters["ViewProjection"].SetValue(TransformationMatrix2D * Projection);
+                ParticleSystem.Draw(Graphics, Vector2.Zero);
+            }
+            finally
+            {
+                Graphics.BlendState = Blend;
+                Graphics.DepthStencilState = Depth;
+                Graphics.RasterizerState = Rasterizer;
+                Graphics.SamplerStates[0] = Sampler;
+                Graphics.Textures[0] = Texture;
+                Graphics.Indices = Indices;
+            }
         }
 
         [CategoryAttribute("Particle System Attributes"),
@@ -460,11 +472,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             get
             {
-                return ParticleSystem.parameters["NumberOfImages"].GetValueInt32();
+                return ParticleSystem.settings.NumberOfImages;
             }
 
             set
             {
+                ParticleSystem.settings.NumberOfImages = value;
                 ParticleSystem.parameters["NumberOfImages"].SetValue(value);
             }
         }
@@ -562,7 +575,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
                 else if (_ParticleBlendState == ParticleBlendStates.Additive)
                 {
-                    ParticleSystem.settings.BlendState = BlendState.NonPremultiplied;
+                    ParticleSystem.settings.BlendState = BlendState.Additive;
                 }
             }
         }

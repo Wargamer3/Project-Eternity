@@ -706,6 +706,10 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             this._World = World;
             LayerManager.LayerHolderDrawable.SetWorld(World);
 
+            //Transform each cell's center so a quarter turn keeps WorldPosition on the cell's smallest corner, in pixels like an unmoved map.
+            float HalfTileX = TileSize.X / 2f;
+            float HalfTileY = TileSize.Y / 2f;
+
             for (int Z = 0; Z < LayerManager.ListLayer.Count; ++Z)
             {
                 Vector3[] ArrayNewPosition = new Vector3[MapSize.X * MapSize.Y];
@@ -713,7 +717,7 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     for (int Y = 0; Y < MapSize.Y; ++Y)
                     {
-                        ArrayNewPosition[X + Y * MapSize.X] = new Vector3(X * TileSize.X, (LayerManager.ListLayer[Z].ArrayTerrain[X, Y].Height + Z) * LayerHeight, Y * TileSize.Y);
+                        ArrayNewPosition[X + Y * MapSize.X] = new Vector3(X * TileSize.X + HalfTileX, (LayerManager.ListLayer[Z].ArrayTerrain[X, Y].Height + Z) * LayerHeight, Y * TileSize.Y + HalfTileY);
                     }
                 }
 
@@ -723,8 +727,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     for (int Y = 0; Y < MapSize.Y; ++Y)
                     {
-                        LayerManager.ListLayer[Z].ArrayTerrain[X, Y].WorldPosition
-                            = new Vector3((float)Math.Round(ArrayNewPosition[X + Y * MapSize.X].X / TileSize.X), (float)Math.Round(ArrayNewPosition[X + Y * MapSize.X].Z / LayerHeight), ArrayNewPosition[X + Y * MapSize.X].Y / TileSize.Y);
+                        Vector3 NewPosition = ArrayNewPosition[X + Y * MapSize.X];
+                        LayerManager.ListLayer[Z].ArrayTerrain[X, Y].WorldPosition = new Vector3((float)Math.Round(NewPosition.X - HalfTileX), (float)Math.Round(NewPosition.Z - HalfTileY), NewPosition.Y);
                     }
                 }
             }

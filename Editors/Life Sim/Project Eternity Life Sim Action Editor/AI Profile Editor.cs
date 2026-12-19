@@ -8,83 +8,11 @@ using ProjectEternity.GameScreens.LifeSimScreen;
 
 namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
-    public class AIProfileEditor : BaseEditor
+    public partial class AIProfileEditor : BaseEditor
     {
-        readonly TextBox txtName;
-        readonly TextBox txtDescription;
-        readonly TabControl tabConfiguration;
-        readonly TabPage tabBehaviorSets;
-        readonly TabPage tabPersonalities;
-        readonly ListBox lsBehaviorSets;
-        readonly Button btnAddBehaviorSet;
-        readonly Button btnRemoveBehaviorSet;
-        readonly ListBox lsPersonalities;
-        readonly Button btnAddPersonality;
-        readonly Button btnRemovePersonality;
-        readonly PropertyGrid pgPersonality;
-        readonly TextBox txtEffectivePreview;
-
         public AIProfileEditor()
         {
-            Text = "AI Profile Editor";
-            ClientSize = new System.Drawing.Size(560, 600);
-
-            MenuStrip menuStrip = new MenuStrip();
-            ToolStripMenuItem tsmSave = new ToolStripMenuItem("Save");
-            tsmSave.Click += tsmSave_Click;
-            menuStrip.Items.Add(tsmSave);
-
-            Label lblName = new Label { Text = "Name:", AutoSize = true, Location = new System.Drawing.Point(12, 35) };
-            txtName = new TextBox { Location = new System.Drawing.Point(62, 32), Size = new System.Drawing.Size(486, 20) };
-            Label lblDescription = new Label { Text = "Description:", AutoSize = true, Location = new System.Drawing.Point(12, 63) };
-            txtDescription = new TextBox { Location = new System.Drawing.Point(12, 82), Size = new System.Drawing.Size(536, 70), Multiline = true };
-            tabConfiguration = new TabControl { Location = new System.Drawing.Point(12, 170), Size = new System.Drawing.Size(536, 415) };
-            tabBehaviorSets = new TabPage("Behavior Sets");
-            tabPersonalities = new TabPage("Personalities");
-            tabConfiguration.TabPages.Add(tabBehaviorSets);
-            tabConfiguration.TabPages.Add(tabPersonalities);
-
-            lsBehaviorSets = new ListBox { Location = new System.Drawing.Point(8, 8), Size = new System.Drawing.Size(370, 365) };
-            btnAddBehaviorSet = new Button { Text = "Add Behavior Set", Location = new System.Drawing.Point(384, 8), Size = new System.Drawing.Size(136, 25) };
-            btnRemoveBehaviorSet = new Button { Text = "Remove Selected", Location = new System.Drawing.Point(384, 39), Size = new System.Drawing.Size(136, 25) };
-            btnAddBehaviorSet.Click += btnAddBehaviorSet_Click;
-            btnRemoveBehaviorSet.Click += btnRemoveBehaviorSet_Click;
-
-            lsPersonalities = new ListBox { Location = new System.Drawing.Point(8, 8), Size = new System.Drawing.Size(190, 365) };
-            btnAddPersonality = new Button { Text = "Add Personality", Location = new System.Drawing.Point(208, 8), Size = new System.Drawing.Size(130, 25) };
-            btnRemovePersonality = new Button { Text = "Remove Selected", Location = new System.Drawing.Point(344, 8), Size = new System.Drawing.Size(176, 25) };
-            pgPersonality = new PropertyGrid { Location = new System.Drawing.Point(208, 39), Size = new System.Drawing.Size(312, 234), ToolbarVisible = false };
-            txtEffectivePreview = new TextBox
-            {
-                Location = new System.Drawing.Point(208, 278),
-                Size = new System.Drawing.Size(312, 95),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                TabStop = false,
-                Text = "Profile-wide combined modifiers",
-            };
-            btnAddPersonality.Click += btnAddPersonality_Click;
-            btnRemovePersonality.Click += btnRemovePersonality_Click;
-            lsPersonalities.SelectedIndexChanged += lsPersonalities_SelectedIndexChanged;
-            pgPersonality.PropertyValueChanged += pgPersonality_PropertyValueChanged;
-
-            tabBehaviorSets.Controls.Add(lsBehaviorSets);
-            tabBehaviorSets.Controls.Add(btnAddBehaviorSet);
-            tabBehaviorSets.Controls.Add(btnRemoveBehaviorSet);
-            tabPersonalities.Controls.Add(lsPersonalities);
-            tabPersonalities.Controls.Add(btnAddPersonality);
-            tabPersonalities.Controls.Add(btnRemovePersonality);
-            tabPersonalities.Controls.Add(pgPersonality);
-            tabPersonalities.Controls.Add(txtEffectivePreview);
-
-            Controls.Add(menuStrip);
-            Controls.Add(lblName);
-            Controls.Add(txtName);
-            Controls.Add(lblDescription);
-            Controls.Add(txtDescription);
-            Controls.Add(tabConfiguration);
-            MainMenuStrip = menuStrip;
+            InitializeComponent();
         }
 
         public AIProfileEditor(string FilePath, object[] Params)
@@ -115,9 +43,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
             List<string> BehaviorSetPaths = new List<string>();
-            foreach (string ActiveBehaviorSet in lsBehaviorSets.Items)
+            foreach (string BehaviorSetPath in lsBehaviorSets.Items)
             {
-                BehaviorSetPaths.Add(ActiveBehaviorSet);
+                BehaviorSetPaths.Add(BehaviorSetPath);
             }
 
             List<Personality> Personalities = new List<Personality>();
@@ -259,9 +187,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtName.Text = LoadedProfile.Name;
             txtDescription.Text = LoadedProfile.Description;
             lsBehaviorSets.Items.Clear();
-            foreach (string ActiveBehaviorSet in LoadedProfile.BehaviorSetPaths)
+            foreach (string BehaviorSetPath in LoadedProfile.BehaviorSetPaths)
             {
-                lsBehaviorSets.Items.Add(ActiveBehaviorSet);
+                lsBehaviorSets.Items.Add(BehaviorSetPath);
             }
 
             lsPersonalities.Items.Clear();
@@ -302,9 +230,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
 
             string RootPath = Path.Combine("Content", "Life Sim", "Behavior Sets");
-            foreach (string ActiveItem in SelectedItems)
+            foreach (string SelectedFilePath in SelectedItems)
             {
-                string RelativePath = Path.GetRelativePath(RootPath, ActiveItem);
+                string RelativePath = Path.GetRelativePath(RootPath, SelectedFilePath);
                 lsBehaviorSets.Items.Add(Path.ChangeExtension(RelativePath, null));
             }
             RefreshEffectivePreview();

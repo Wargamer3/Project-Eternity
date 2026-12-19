@@ -33,82 +33,20 @@ int WakeCount;
 float4 Rings[8];
 float4 Wakes[48];
 float3 SunDir = float3(0.35, 0.86, 0.25);
+// Where the light comes from at night: the moon while it is up, else straight above.
+float3 NightKey = float3(0.2, 1.0, 0.15);
 float3 SunColor = float3(1.0, 0.93, 0.80);
 float3 FogColor = float3(0.76, 0.81, 0.84);
 float3 Zenith = float3(0.34, 0.50, 0.72);
-float ShadowCast;
-matrix ShadowViewProj;
-float TreeCast;
-matrix TreeViewProj;
-float CascadeCast;
-float4 CascadeSplit;
-float4 CascadeTexel = float4(1.0 / 2048.0, 1.0 / 2048.0, 1.0 / 2048.0, 0.0);
-matrix CameraView;
-matrix CascadeView0;
-matrix CascadeView1;
-matrix CascadeView2;
+// The light the sky and the sun give the ground, from SkyDraw, so the water is lit like its banks.
+float3 SkyLight = 0.38;
+float3 SunLight = float3(0.62, 0.58, 0.50);
 float4 Lamps[64];
 int LampCount;
 float2 LampGrid = float2(1.0, 1.0);
 float2 LampOrigin = float2(0.0, 0.0);
-float3 LampColor = float3(1.0, 0.78, 0.42);
-float Cloud = 0.22;
-float CloudTime;
-
-texture ShadowMap;
-sampler ShadowSampler = sampler_state
-{
-    Texture = (ShadowMap);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture TreeMap;
-sampler TreeSampler = sampler_state
-{
-    Texture = (TreeMap);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture Cascade0;
-sampler CascadeSampler0 = sampler_state
-{
-    Texture = (Cascade0);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture Cascade1;
-sampler CascadeSampler1 = sampler_state
-{
-    Texture = (Cascade1);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture Cascade2;
-sampler CascadeSampler2 = sampler_state
-{
-    Texture = (Cascade2);
-    MinFilter = Point;
-    MagFilter = Point;
-    MipFilter = Point;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
+// Each lamp's color times its intensity in rgb.
+float4 LampColors[64];
 
 texture LampTiles;
 sampler LampTileSampler = sampler_state
@@ -179,16 +117,6 @@ float FadeNoise(float2 p)
     return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
 }
 
-float CloudShade(float2 Ground)
-{
-    float Cover = saturate((Cloud - 0.28) * 1.5);
-    float2 Uv = Ground * 0.0015 + float2(CloudTime, CloudTime * 0.37) * 0.02;
-    float Soft = FadeNoise(Uv);
-    float Puff = FadeNoise(Uv * 2.15 + 13.7);
-    float Mask = smoothstep(0.40, 0.74, Soft * 0.62 + Puff * 0.38);
-    return lerp(1.0, lerp(0.86, 0.52, Cover), Mask * Cover);
-}
-
 float2 Spin(float2 p)
 {
     return float2(p.x * 0.8910065 - p.y * 0.4539905, p.x * 0.4539905 + p.y * 0.8910065);
@@ -204,6 +132,8 @@ struct WaterInput
     float4 Shallow : TEXCOORD2;
     float4 Deep : TEXCOORD3;
     float4 Strengths : TEXCOORD4;
+    // The share of the sky the rock over the water hides, 0 in the open.
+    float UnderRock : TEXCOORD5;
 };
 
 struct WaterOutput
@@ -216,6 +146,7 @@ struct WaterOutput
     float4 Strengths : TEXCOORD4;
     float3 World : TEXCOORD5;
     float2 Plane : TEXCOORD6;
+    float UnderRock : TEXCOORD7;
 };
 
 float2 RippleGrad(float2 Uv)
@@ -353,74 +284,25 @@ WaterOutput WaterVertex(WaterInput Input)
     Output.Strengths = Input.Strengths;
     Output.World = WorldPosition.xyz;
     Output.Plane = Plane;
+    Output.UnderRock = Input.UnderRock;
     return Output;
 }
 
-float Grid(sampler Map, float2 Uv, float Here, float Bias, float TexelSize)
-{
-    float2 Texel = float2(TexelSize, TexelSize);
-    float Lit = 0.0;
-    [unroll]
-    for (int Y = -1; Y <= 1; Y++)
-    {
-        [unroll]
-        for (int X = -1; X <= 1; X++)
-        {
-            Lit += Here <= tex2D(Map, Uv + Texel * float2(X, Y)).r + Bias ? 1.0 : 0.0;
-        }
-    }
+#include "Sun Shadows.fxh"
+#include "Sky Occlusion.fxh"
 
-    return Lit / 9.0;
-}
-
-float WaterLit(sampler Map, float4x4 ViewProjShadow, float3 World, float TexelSize)
-{
-    float4 Clip = mul(float4(World, 1), ViewProjShadow);
-    float2 Uv = Clip.xy / Clip.w * float2(0.5, -0.5) + 0.5;
-    if (Uv.x < 0.0 || Uv.y < 0.0 || Uv.x > 1.0 || Uv.y > 1.0)
-    {
-        return 1.0;
-    }
-
-    float Here = Clip.z / Clip.w;
-    if (Here < 0.0 || Here > 1.0)
-    {
-        return 1.0;
-    }
-
-    return Grid(Map, Uv, Here, 0.00015, TexelSize);
-}
-
+// The share of the sun that reaches the water at World, the clouds' shadows included. The surface is flat to the cascades, which do not
+// see the waves.
 float WaterCascade(float3 World)
 {
-    float Depth = -mul(float4(World, 1), CameraView).z;
-    if (Depth >= CascadeSplit.z) return 1.0;
-    float Blend = max(CascadeSplit.w, 0.5);
-    if (Depth < CascadeSplit.x)
-    {
-        float Near = WaterLit(CascadeSampler0, CascadeView0, World, CascadeTexel.x);
-        if (Depth < CascadeSplit.x - Blend)
-        {
-            return Near;
-        }
-
-        return lerp(WaterLit(CascadeSampler1, CascadeView1, World, CascadeTexel.y), Near, saturate((CascadeSplit.x - Depth) / Blend));
-    }
-
-    if (Depth < CascadeSplit.y)
-    {
-        float Mid = WaterLit(CascadeSampler1, CascadeView1, World, CascadeTexel.y);
-        if (Depth < CascadeSplit.y - Blend)
-        {
-            return Mid;
-        }
-
-        return lerp(WaterLit(CascadeSampler2, CascadeView2, World, CascadeTexel.z), Mid, saturate((CascadeSplit.y - Depth) / Blend));
-    }
-
-    float Distant = WaterLit(CascadeSampler2, CascadeView2, World, CascadeTexel.z);
-    return lerp(Distant, 1.0, saturate((Depth - CascadeSplit.z + Blend) / Blend));
+    return SunShadow(World, float3(0, 1, 0), 1.0, 0.0);
 }
+
+// The faint light a cave keeps with no lamp, as Height Triplanar.fx keeps for the dug ground and LifeSimModelLighting for models.
+static const float CaveGloom = 0.04;
+
+// The share of the sun the water column scatters back up: a shadow on clear water shows only in what the water itself gives back.
+static const float WaterScatter = 0.75;
 
 float3 LampOnWater(float3 World, float3 Normal, float3 Albedo, float Lift, float2 Screen)
 {
@@ -444,7 +326,7 @@ float3 LampOnWater(float3 World, float3 Normal, float3 Albedo, float Lift, float
             float Fall = saturate(1.0 - Dist / max(Lamps[Index].w, 0.01));
             Fall *= Fall;
             float Nd = saturate(dot(Normal, To / max(Dist, 0.001)));
-            Add += Albedo * LampColor * Fall * (0.4 + 0.6 * Nd);
+            Add += Albedo * LampColors[Index].rgb * Fall * (0.4 + 0.6 * Nd);
         }
     }
 
@@ -471,45 +353,53 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     float3 Eye = normalize(EyePosition - Input.World);
     float Facing = saturate(dot(Eye, Smooth));
     float Fresnel = 0.0204 + 0.9796 * pow(1.0 - Facing, 5.0);
-    float Edge = saturate((0.7 - Input.Shallow.w) / 0.55);
+    // Shallow.w follows the water's depth, from 0.15 at a dry shore to 0.85 where the bed no longer shows. Only the thin rim near the shore takes the
+    // bank's tint; deeper water darkens toward its deep color.
+    float Edge = saturate((0.4 - Input.Shallow.w) / 0.25);
+    float DepthShare = saturate((Input.Shallow.w - 0.15) / 0.7);
 
     float lift = saturate(SunDir.y * 1.6 + 0.05);
-    float3 LightDir = normalize(lerp(float3(0.2, 1.0, 0.15), SunDir, lift));
-    float clouds = CloudShade(Input.World.xz);
+    float3 LightDir = normalize(lerp(NightKey, SunDir, lift));
+    // Shadow, from the cascades and the clouds, takes the sun's light, its glint, and the caustics away; the sky the water reflects and
+    // scatters stays.
+    // Rock over water in a cave keeps the sky and the sun off it, as it does off the dug ground, down to the same faint gloom.
+    float Rock = max(1.0 - Input.UnderRock, CaveGloom);
+    float Sunlit = WaterCascade(Input.World) * Rock;
+    // Cover overhead hides part of the sky the water mirrors and is lit by.
+    float Open = SkyOpen(Input.World) * Rock;
+    // The light on the banks and on foam: the sky the ground sees and the sun on a level surface.
+    float3 BankLight = SkyLight * Open + SunLight * saturate(SunDir.y) * Sunlit;
     float3 Reflected = reflect(-Eye, Smooth);
-    float3 Sky = lerp(FogColor, Zenith, pow(saturate(Reflected.y), 0.55));
-    float3 Shore = float3(0.46, 0.38, 0.26);
+    float3 Sky = lerp(FogColor, Zenith, pow(saturate(Reflected.y), 0.55)) * Open;
+    float3 Shore = float3(0.46, 0.38, 0.26) * BankLight * 0.8;
     float Bank = saturate(0.85 - Reflected.y * 1.35);
     float3 Mirror = lerp(Sky, Shore, saturate(Bank * 0.7 + Edge));
     Mirror = SceneReflection(Input.World, Smooth, Input.World.y, Mirror);
-    Mirror += SunColor * pow(saturate(dot(Reflected, LightDir)), 140.0) * lift * 0.12 * clouds;
+    Mirror += SunColor * pow(saturate(dot(Reflected, LightDir)), 140.0) * lift * 0.12 * Sunlit;
 
-    float3 Body = lerp(Input.Deep.rgb, Input.Shallow.rgb, lerp(0.22, 0.72, Facing));
-    float Shade = saturate(dot(Smooth, LightDir)) * clouds;
-    Body = Body * lerp(0.45, 0.62, lift) * lerp(0.92, 1.0, clouds) + Body * Shade * lerp(0.12, 0.28, lift);
+    float3 Body = lerp(Input.Deep.rgb, Input.Shallow.rgb, lerp(0.22, 0.72, Facing) * lerp(1.0, 0.5, DepthShare));
+    float Shade = saturate(dot(Smooth, LightDir)) * Sunlit;
+    Body *= SkyLight * Open + SunLight * Shade * WaterScatter;
     float Ripple = saturate(0.5 + lerp(Near.x, Far.y, Mix));
     Body *= lerp(lerp(0.94, 1.05, Ripple), 1.0, Fresnel);
-    float Spark = AnimatedCaustic(Broad) * 0.75 * lift * NormalFade * (1 - saturate(Input.Shallow.w));
+    float Spark = AnimatedCaustic(Broad) * 0.75 * lift * NormalFade * (1 - saturate(Input.Shallow.w)) * Sunlit;
     Body += saturate(Spark) * float3(0.08, 0.10, 0.09) * (1.0 - Fresnel);
-    Body = lerp(Body, Shore * 0.85, Edge * 0.55);
+    Body = lerp(Body, Shore, Edge * 0.55);
     float3 Color = lerp(Body, Mirror, saturate(Fresnel + Edge * 0.35));
 
     float3 HalfVector = normalize(Eye + LightDir);
     float Specular = pow(saturate(dot(Smooth, HalfVector)), 64.0);
-    Color += Specular * SunColor * Input.Deep.w * 0.1 * lift * clouds;
-    Color = lerp(Color, float3(0.70, 0.74, 0.76), saturate(Foam) * 0.35);
-    if (CascadeCast > 0.5)
-    {
-        Color *= lerp(0.28, 1.0, WaterCascade(Input.World));
-    }
-
-    Color += LampOnWater(Input.World, Smooth, Body, lift, Input.Clip.xy) * (1.0 - Fresnel);
+    Color += Specular * SunColor * Input.Deep.w * 0.1 * lift * Sunlit;
+    Color = lerp(Color, float3(0.55, 0.58, 0.60) * BankLight, saturate(Foam) * 0.35);
+    // Daylight drowns the lamps only where it reaches: under rock they keep their whole light.
+    Color += LampOnWater(Input.World, Smooth, Body, lift * Rock, Input.Clip.xy) * (1.0 - Fresnel);
 
     float Away = length(Input.World - EyePosition);
     float Haze = saturate((Away - FogStart) / max(FogSpan, 1.0));
     Color = lerp(Color, FogColor, Haze * Haze);
 
-    float Alpha = lerp(0.42, 0.94, saturate((Input.Shallow.w - 0.1) / 0.75));
+    // The bed shows through the shallows and fades out as the water deepens.
+    float Alpha = lerp(0.25, 0.94, DepthShare * DepthShare * (3.0 - 2.0 * DepthShare));
     return float4(Color, Alpha * Ghost);
 }
 
@@ -518,6 +408,6 @@ technique WaterSurface
     pass Pass1
     {
         VertexShader = compile vs_4_0 WaterVertex();
-        PixelShader = compile ps_4_0 WaterPixel();
+        PixelShader = compile ps_4_1 WaterPixel();
     }
 }

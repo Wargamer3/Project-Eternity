@@ -5,14 +5,15 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell that moves a creature to another territory: the spell user picks the creature's territory, then the destination.</summary>
-    public class SorcererStreetCreatureMovementTarget : ManualSkillActivationSorcererStreet
+    public sealed class SorcererStreetCreatureMovementTarget : ManualSkillActivationSorcererStreet
     {
+        public enum Sources { Any, Own, AbilityCreature }
+
         public static string Name = "Sorcerer Street CreatureMovement Target";
 
         private byte _MinimumDistance = 1;
         private byte _MaximumDistance = 1;
-        private bool _OwnCreaturesOnly;
+        private Sources _Source;
 
         public SorcererStreetCreatureMovementTarget()
             : this(null)
@@ -20,12 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetCreatureMovementTarget(SorcererStreetBattleParams Params)
-            : this(Name, Params)
-        {
-        }
-
-        protected SorcererStreetCreatureMovementTarget(string TargetName, SorcererStreetBattleParams Params)
-            : base(TargetName, true, Params)
+            : base(Name, true, Params)
         {
         }
 
@@ -33,14 +29,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _MinimumDistance = BR.ReadByte();
             _MaximumDistance = BR.ReadByte();
-            _OwnCreaturesOnly = BR.ReadBoolean();
+            _Source = (Sources)BR.ReadByte();
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
             BW.Write(_MinimumDistance);
             BW.Write(_MaximumDistance);
-            BW.Write(_OwnCreaturesOnly);
+            BW.Write((byte)_Source);
         }
 
         public override ManualSkillTarget Copy()
@@ -55,29 +51,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetCreatureMovementTarget SourceTarget = (SorcererStreetCreatureMovementTarget)Copy;
             _MinimumDistance = SourceTarget._MinimumDistance;
             _MaximumDistance = SourceTarget._MaximumDistance;
-            _OwnCreaturesOnly = SourceTarget._OwnCreaturesOnly;
+            _Source = SourceTarget._Source;
         }
 
         public override bool CanActivateOnTarget(ManualSkill Spell)
         {
-            return GetMovableTerritories(Spell, Params.GlobalSpellContext, Params.Map.ListSummonedCreature).Count > 0;
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            return GetMovableTerritories(Spell, SpellContext, GetSourceTerritories(SpellContext)).Count > 0;
         }
 
         public override void ActivateSkillFromMenu(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            ChooseSourceTerritory(Spell, SpellContext, GetMovableTerritories(Spell, SpellContext, Params.Map.ListSummonedCreature));
+            ChooseSourceTerritory(Spell, SpellContext, GetMovableTerritories(Spell, SpellContext, GetSourceTerritories(SpellContext)));
         }
 
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            PreviewMovesForAI(Spell, SpellContext, GetMovableTerritories(Spell, SpellContext, Params.Map.ListSummonedCreature));
+            PreviewMovesForAI(Spell, SpellContext, GetMovableTerritories(Spell, SpellContext, GetSourceTerritories(SpellContext)));
             return true;
         }
 
-        // Opens the choice of the territory the creature leaves.
-        protected void ChooseSourceTerritory(ManualSkill Spell, SpellActivationContext SpellContext, List<TerrainSorcererStreet> ListMovableTerritory)
+        private List<TerrainSorcererStreet> GetSourceTerritories(SpellActivationContext SpellContext)
+        {
+            if (_Source != Sources.AbilityCreature)
+            {
+                return Params.Map.ListSummonedCreature;
+            }
+
+            List<TerrainSorcererStreet> ListAbilityTerritory = new List<TerrainSorcererStreet>();
+            TerrainSorcererStreet AbilityTerritory = SpellContext.TerritoryAbility.Terrain;
+            if (Params.Map.ListSummonedCreature.Contains(AbilityTerritory))
+            {
+                ListAbilityTerritory.Add(AbilityTerritory);
+            }
+
+            return ListAbilityTerritory;
+        }
+
+        private void ChooseSourceTerritory(ManualSkill Spell, SpellActivationContext SpellContext, List<TerrainSorcererStreet> ListMovableTerritory)
         {
             SorcererStreetMap Map = Params.Map;
             if (Map.IsOnlineClient || Map.OnlineServer != null)
@@ -95,10 +108,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // Gives the AI every move the spell allows from the movable territories.
-        protected void PreviewMovesForAI(ManualSkill Spell, SpellActivationContext SpellContext, List<TerrainSorcererStreet> ListMovableTerritory)
+        private void PreviewMovesForAI(ManualSkill Spell, SpellActivationContext SpellContext, List<TerrainSorcererStreet> ListMovableTerritory)
         {
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (TerrainSorcererStreet SourceTerritory in ListMovableTerritory)
             {
@@ -115,7 +127,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Preview.TargetScoring = new AIBestTargetScoring();
         }
 
-        // The territories among ListSourceTerritory whose creature the spell can move.
         public List<TerrainSorcererStreet> GetMovableTerritories(ManualSkill Spell, SpellActivationContext SpellContext, List<TerrainSorcererStreet> ListSourceTerritory)
         {
             List<TerrainSorcererStreet> ListMovableTerritory = new List<TerrainSorcererStreet>();
@@ -133,7 +144,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListMovableTerritory;
         }
 
-        // Whether the spell can move the creature of the territory TargetSpellContext aims at to at least one destination.
         public bool CanMoveCreature(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -144,12 +154,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            if (_OwnCreaturesOnly && SourceTerritory.PlayerOwner != SpellUser)
+            if (_Source == Sources.Own && SourceTerritory.PlayerOwner != SpellUser)
             {
                 return false;
             }
 
-            // The spell's requirements are asked about the creature's owner.
             SpellActivationContext CreatureOwnerSpellContext = new SpellActivationContext(TargetSpellContext);
             CreatureOwnerSpellContext.Target = SourceTerritory.PlayerOwner;
             CreatureOwnerSpellContext.Terrain = SourceTerritory;
@@ -162,7 +171,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GetDestinationTerritories(Spell, SourceTerritory, SpellUser, TargetSpellContext.SpellType).Count > 0;
         }
 
-        // The creature lands within the distance range. It can take a vacant land, or invade an enemy territory when neither side forbids invasions.
         public List<TerrainSorcererStreet> GetDestinationTerritories(ManualSkill Spell, TerrainSorcererStreet SourceTerritory, Player SpellUser, SpellCard.SpellTypes SpellType)
         {
             SorcererStreetMap Map = Params.Map;
@@ -205,7 +213,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListDestinationTerritory;
         }
 
-        // The player confirmed the move: the discards are chosen first when the spell costs any.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -256,7 +263,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellCast.ContinueTurnAfterSpell();
         }
 
-        // Whether the spell can still move the chosen creature to the chosen destination.
         public bool CanMoveCreatureToDestination(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             if (!CanMoveCreature(Spell, TargetSpellContext))
@@ -300,17 +306,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Target")]
-        [Description("Whether the spell can only move creatures of the spell user.")]
-        [DefaultValue(false)]
-        public bool OwnCreaturesOnly
+        [Description("Which creatures can be moved: any creature, only the spell user's creatures, or only the creature using this territory ability.")]
+        [DefaultValue(Sources.Any)]
+        public Sources Source
         {
             get
             {
-                return _OwnCreaturesOnly;
+                return _Source;
             }
             set
             {
-                _OwnCreaturesOnly = value;
+                _Source = value;
             }
         }
 

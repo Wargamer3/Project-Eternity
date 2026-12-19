@@ -24,7 +24,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool InvaderDeathRecorded;
         public List<CreatureCard> ListDeferredSpellDeathCreature;
-        // The land the battle is fought on. ActiveTerrain is the land an effect is aimed at, which board events change during a battle.
         public TerrainSorcererStreet BattleTerritory;
 
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
@@ -35,7 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public MovementAlgorithmTile[] ArrayAttackPosition;
         public int TotalCreaturesDestroyed;
         public int CurrentTurn;
-        // Which hit of its turn the current attacker is making: 1, or 2 for the second hit of Attack Twice.
         public int AttackerStrikeNumber;
 
         public SpellActivationContext SpellContext;
@@ -108,7 +106,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListActivatedEffect = new List<BaseEffect>();
         }
 
-        // What an effect keeps of the context it was played in. It holds no battle of its own: only the inputs the effect reads, pointing at the game objects it changes.
         public SorcererStreetBattleContext(SorcererStreetBattleContext Source)
         {
             InvaderCreature = Source.InvaderCreature;
@@ -245,7 +242,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.OpponentCreature = OpponentCreature;
         }
 
-        /// <summary>Aims the context at the creature of the battle whose abilities are about to play. The battle calls it before every ability: an ability may have aimed the context at something else, such as a creature it put on the board.</summary>
         public void SetBattleAbilityOwner(BattleCreatureInfo AbilityOwner, BattleCreatureInfo AbilityOpponent)
         {
             SelfCreature = AbilityOwner;
@@ -254,7 +250,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EffectActivationPhase = EffectActivationPhases.Battle;
         }
 
-        /// <summary>Aims the context at the invader on its turn and at the defender on the defender's turn.</summary>
         public void SetBattleAbilityOwnerForTurn(bool IsInvaderTurn)
         {
             if (IsInvaderTurn)
@@ -267,7 +262,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>Starts the abilities a creature of the battle has for one step of the battle.</summary>
         public void StartCreatureAbilities(BattleCreatureInfo AbilityOwner, string RequirementName)
         {
             BattleCreatureInfo AbilityOpponent = InvaderCreature;
@@ -280,10 +274,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AbilitySequence.StartAbilities(RequirementName);
         }
 
-        /// <summary>Starts the abilities a creature only has once it is defeated.</summary>
         public void StartDefeatedCreatureAbilities(BattleCreatureInfo DefeatedCreature, string RequirementName)
         {
-            if (DefeatedCreature.FinalHP > 0 || IsBattleParalyzed(DefeatedCreature) || !CanUseEndBattleEffects)
+            if (DefeatedCreature.FinalHP > 0 || !CanUseEndBattleEffects)
             {
                 return;
             }
@@ -317,9 +310,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CreatureCount;
         }
 
-        /// <summary>
-        /// Starts a map-effect context with fresh combatant state. Creature cards may be null for player-only effects.
-        /// </summary>
         public void InitializeForMapEffects(SorcererStreetMap Map, CreatureCard SelfCreature, int SelfPlayerIndex, TerrainSorcererStreet ActiveTerrain, CreatureCard OpponentCreature,
             int OpponentPlayerIndex)
         {
@@ -364,7 +354,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new BattleCreatureInfo(Creature, Owner, OwnerTeam) { PlayerIndex = PlayerIndex };
         }
 
-        /// <summary>Keeps the creature that strikes first, fixed once the attack-order abilities have played.</summary>
         public void SetFirstAttacker(BattleCreatureInfo FirstAttacker)
         {
             if (this.FirstAttacker == null)
@@ -391,13 +380,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return InvaderCreature;
         }
 
-        /// <summary>The preparation stops as soon as a creature left the battle.</summary>
         public bool HasDisplacedCreature()
         {
             return InvaderCreature.DisplacedFromBattle || DefenderCreature.DisplacedFromBattle;
         }
 
-        /// <summary>The original game compares the HP without the land bonus, and only after the numeric modifier phases.</summary>
         public bool HasCreatureWithoutHP()
         {
             return InvaderCreature.Creature.CurrentHP + InvaderCreature.BonusHP == 0 || DefenderCreature.Creature.CurrentHP + DefenderCreature.BonusHP == 0;

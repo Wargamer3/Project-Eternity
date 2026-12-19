@@ -63,14 +63,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string GoldStolenMessage = "Stole " + GoldToSteal;
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                Params.GlobalContext.AbilityPlayback.QueueBattleMessage(LocalContext.OpponentCreature, GoldStolenMessage);
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(LocalContext.OpponentCreature, GoldStolenMessage));
             }
             return GoldStolenMessage;
         }
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
 
             if (_Value.Contains("random.", StringComparison.OrdinalIgnoreCase))
             {

@@ -2,9 +2,14 @@ using System;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(AdvanceMealRecovery), nameof(AdvanceHealthRecovery))]
     public sealed class CharacterHealthRecovery
     {
+        // A creature at 0 HP that is not dying wakes with 1 HP after at least 10 minutes.
+        const double WakingHours = 10d / 60d;
+
         private readonly PlayerCharacter Character;
+        private double UnconsciousHours;
         private double RecoveryRemainder;
         private double MealRecoveryRemaining;
         internal double SleepingSeconds;
@@ -39,6 +44,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rate = 0.01d + 0.02d * Happiness;
             }
             RestoreHealth(Character.MaxHP * Rate * GameHours);
+        }
+
+        // Out of a fight, an unconscious creature that is neither dying nor dead wakes up with 1 HP once the time has passed.
+        internal void AdvanceWaking(double GameHours)
+        {
+            if (Character.CurrentHP > 0 || Character.MaxHP <= 0 || Character.Combat.Dead || Character.Combat.Dying || Character.Combat.IsInCombat || Character.DungeonMind != null)
+            {
+                UnconsciousHours = 0d;
+                return;
+            }
+
+            UnconsciousHours += GameHours;
+            if (UnconsciousHours < WakingHours)
+            {
+                return;
+            }
+
+            UnconsciousHours = 0d;
+            Character.Combat.KnockedOut = false;
+            Character.CurrentHP = 1;
+            Character.Orders.RecoverFromIncapacitation();
+            Character.Logs.AddLog(Character.Name + " wakes up with 1 HP.");
         }
 
         internal void AdvanceMealRecovery(double GameHours)

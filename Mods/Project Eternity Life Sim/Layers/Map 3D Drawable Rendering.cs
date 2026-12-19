@@ -150,12 +150,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ColorEffect.Parameters["ViewProjection"].SetValue(ViewProjection);
 
             bool DrawUpperLayers = !IsCursorHiddenByWall();
+            RenderCostFrame Costs = LifeSimRenderResources.Get(g.GraphicsDevice).Costs;
 
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Ground);
             HeightDraw.Draw(g.GraphicsDevice, Map.Chunk, View, PolygonEffect.Projection);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Ground);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Trees);
             ForestScatter.Draw(g.GraphicsDevice, Map.Chunk, View, PolygonEffect.Projection);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Trees);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Grass);
             GrassDraw.All(g.GraphicsDevice, Map.Chunk, View, PolygonEffect.Projection, CameraPosition);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Grass);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Landmarks);
             LandmarkDraw.Draw(g.GraphicsDevice, Map.Chunk, View, PolygonEffect.Projection);
             MeshChunk.Draw(g.GraphicsDevice, Map.Chunk, View, PolygonEffect.Projection);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Landmarks);
+            // The grid's own map layers, vehicles, points and editor cursor count with the ground.
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Ground);
             DrawMap(g, View, WorldViewProjection, DrawUpperLayers);
 
             DrawVehicles(g, View);
@@ -178,6 +189,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
             }
 
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Ground);
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
             bool Watching = Camera != null && Vector3.DistanceSquared(Camera.LookAtTarget, Camera.CameraPosition3D) > 4f;
@@ -218,13 +230,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SelectedFocus2 = Vector3.Zero;
             }
 
-            PlacedBoxDraw.All(GraphicsDeviceBeforeSelection, ListFurnitureBeforeSelection, ListBuildingsBeforeSelection, View, ProjectionBeforeSelection, ShownFloorBeforeSelection, HideFloorsAboveBeforeSelection, SelectedVector3BeforeSelection, HeightsBeforeSelection, SelectedFocus2, Watching);
+            PieceSight Sight = PlacedBoxDraw.SightOf(View, ProjectionBeforeSelection, ShownFloorBeforeSelection, HideFloorsAboveBeforeSelection, SelectedFocus2, Watching);
+            Sight.Visibility = Map.SceneVisibility;
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Pieces);
+            Costs.BeginChunkGroup(g.GraphicsDevice, "Ground props ", PieceChunk, RenderCostFrame.Categories.Pieces, "Pieces");
+            PlacedBoxDraw.AimPaths(ListBuildingsBeforeSelection);
+            PlacedBoxDraw.Pieces(GraphicsDeviceBeforeSelection, ListFurnitureBeforeSelection, ListBuildingsBeforeSelection, SelectedVector3BeforeSelection, HeightsBeforeSelection, Sight);
+            Costs.EndPieceGroup(g.GraphicsDevice);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Pieces);
             if (PieceChunk.Structures != null)
             {
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Structures);
                 ListNearPieces.Clear();
                 StructureWorld.Near(PieceChunk, 0f, ListNearStructure, ListNearPieces);
-                foreach (PieceGroup ActiveGroup in ListNearPieces)
+                // Near lists the chunk's loose pieces first, then one group for each structure in ListNearStructure, in its order.
+                for (int P = 1; P < ListNearPieces.Count; P++)
                 {
+                    PieceGroup ActiveGroup = ListNearPieces[P];
                     if (ReferenceEquals(ActiveGroup.Furniture, PieceChunk.LooseFurniture) && ReferenceEquals(ActiveGroup.Buildings, PieceChunk.LooseBuildings))
                     {
                         continue;
@@ -236,19 +258,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Vector3 StructureShift = ChunkOrigin.Near(PieceChunk) - new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
-                    Vector3 SelectedFocus;
-
-                    if (Watching)
-                    {
-                        SelectedFocus = Camera.LookAtTarget;
-                    }
-                    else
-                    {
-                        SelectedFocus = Vector3.Zero;
-                    }
-
-                    PlacedBoxDraw.All(g.GraphicsDevice, ActiveGroup.Furniture, ActiveGroup.Buildings, View, PolygonEffect.Projection, Map.ShownFloor, Map.HideFloorsAbove, StructureShift, PieceChunk.Heights, SelectedFocus, Watching);
+                    Costs.BeginStructureGroup(g.GraphicsDevice, ListNearStructure[P - 1], RenderCostFrame.Categories.Structures, "Pieces");
+                    PlacedBoxDraw.AimPaths(ActiveGroup.Buildings);
+                    PlacedBoxDraw.Pieces(g.GraphicsDevice, ActiveGroup.Furniture, ActiveGroup.Buildings, StructureShift, PieceChunk.Heights, Sight);
+                    Costs.EndPieceGroup(g.GraphicsDevice);
                 }
+
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Structures);
             }
             IList<WaterVolume> ListVolumes;
             if (Map.Chunk != null && Map.Chunk.Water != null)
@@ -277,12 +293,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Ground = Map.Chunk.Heights;
             }
-            WaterDraw.All(g.GraphicsDevice, Map.Content, ListVolumes, WaterSession.Preview, Tracks, View, PolygonEffect.Projection, ChunkOrigin.Near(Map.Chunk), CameraPosition, Ground, Map.Chunk);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
+            WaterDraw.All(g.GraphicsDevice, Map.Content, ListVolumes, null, Tracks, View, PolygonEffect.Projection, ChunkOrigin.Near(Map.Chunk), CameraPosition, Ground, Map.Chunk);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.People);
             DrawPlayers(g, View, DrawUpperLayers);
 
             DrawDelayedAttacks(g, ViewProjection);
 
             DrawPERAttacks(g, View);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.People);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Ground);
 
             foreach (Tile3DHolder ActivePlayerBorder in DicTileBorderPerPlayer.Values)
             {
@@ -291,11 +312,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActivePlayerBorder.Draw(g.GraphicsDevice);
             }
 
-            foreach (Tile3DHolder ActivePlayerBorder in DicTileShadowPerPlayer.Values)
+            foreach (Tile3DHolder ActivePlayerShadow in DicTileShadowPerPlayer.Values)
             {
-                ActivePlayerBorder.Effect3D.Parameters["WorldViewProj"].SetValue(ViewProjection);
-                ActivePlayerBorder.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
-                ActivePlayerBorder.Draw(g.GraphicsDevice);
+                ActivePlayerShadow.Effect3D.Parameters["WorldViewProj"].SetValue(ViewProjection);
+                ActivePlayerShadow.Effect3D.Parameters["CameraPosition"].SetValue(CameraPosition);
+                ActivePlayerShadow.Draw(g.GraphicsDevice);
             }
 
             foreach (KeyValuePair<int, Tile3DHolder> ActiveTileSet in DicHiddenTile3DByTileset)
@@ -306,6 +327,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveTileSet.Value.Draw(g.GraphicsDevice);
             }
 
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Ground);
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
 
             g.End();
@@ -470,13 +492,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ActiveCharacter.Unit3DSprite.UnitEffect3D.Parameters["Greyscale"].SetValue(false);
                     ActiveCharacter.Unit3DSprite.UnitEffect3D.Parameters["Scale"].SetValue(0.35f);
                 }
-                else if (ActiveCharacter.Unit3DModel != null)
-                {
-                    ActiveCharacter.Unit3DModel.PlayAnimation("Idle");
-                }
         
         
-                ActiveCharacter.Rendering.Draw3DOnMap(GameScreen.GraphicsDevice, View, PolygonEffect.Projection, Shift);
+                ActiveCharacter.Rendering.Draw3DOnMap(GameScreen.GraphicsDevice, View, PolygonEffect.Projection, Shift, true);
             }
         }
         
@@ -499,9 +517,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PolygonEffect.Texture = Map.sprCursorPath;
             PolygonEffect.CurrentTechnique.Passes[0].Apply();
 
-            foreach (Tile3D DrawablePoint in ListDrawableArrowPerColor)
+            foreach (Tile3D PathArrow in ListPathArrow)
             {
-                DrawablePoint.Draw(g.GraphicsDevice);
+                PathArrow.Draw(g.GraphicsDevice);
             }
         }
 
@@ -515,13 +533,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void DrawDamageNumbers(CustomSpriteBatch g, Matrix View)
         {
-            foreach (KeyValuePair<string, Vector3> ActiveAttack in DicDamageNumberByPosition)
+            foreach (KeyValuePair<string, Vector3> DamageNumber in DicDamageNumberByPosition)
             {
-                Vector3 Visible3DPosition = new Vector3(ActiveAttack.Value.X, ActiveAttack.Value.Z * Map.LayerHeight, ActiveAttack.Value.Y);
+                Vector3 Visible3DPosition = new Vector3(DamageNumber.Value.X, DamageNumber.Value.Z * Map.LayerHeight, DamageNumber.Value.Y);
                 Vector3 Position = new Vector3(Visible3DPosition.X * Map.TileSize.X, Visible3DPosition.Y + 16, Visible3DPosition.Z * Map.TileSize.Y);
 
                 Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Position, PolygonEffect.Projection, View, Matrix.Identity);
-                g.DrawString(Map.fntNonDemoDamage, ActiveAttack.Key, new Vector2(Position2D.X, Position2D.Y), Color.White);
+                g.DrawString(Map.fntNonDemoDamage, DamageNumber.Key, new Vector2(Position2D.X, Position2D.Y), Color.White);
             }
         }
 

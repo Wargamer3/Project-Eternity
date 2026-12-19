@@ -8,6 +8,7 @@ using NVector3 = System.Numerics.Vector3;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(RemoveCoveredSnow))]
     public static class GroundFootprints
     {
         public const int MaximumPrints = 256;
@@ -107,6 +108,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Feet State = new Feet();
             State.Soles = FootprintSoles.Load(Path);
             DicFeet.Add(Model, State);
+        }
+
+        internal static FootprintSoles GetSoles(GltfModel Model)
+        {
+            if (DicFeet.TryGetValue(Model, out Feet State))
+            {
+                return State.Soles;
+            }
+            return null;
         }
 
         internal static void Contact(PlayerCharacter Owner, string BoneName, System.Numerics.Matrix4x4 FootMatrix, System.Numerics.Matrix4x4 World, float Weight, float AnimatedSole,
@@ -237,30 +247,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Revision++;
         }
 
-        public static List<Impression> Nearby(Vector2 Origin, Vector2 Eye)
+        // The newest prints that reach onto the ground spanning Width by Length from Origin, newest first. The choice does not depend on
+        // the camera, so a trail stays put while the view turns.
+        public static List<Impression> NewestOnGround(Vector2 Origin, float Width, float Length)
         {
-            List<Impression> ListNearby = new List<Impression>();
-            foreach (Impression Print in ListPrints)
+            List<Impression> ListNewest = new List<Impression>();
+            for (int P = ListPrints.Count - 1; P >= 0 && ListNewest.Count < MaximumVisiblePrints; P--)
             {
-                Vector2 Offset = new Vector2(Convert.ToSingle(Print.WorldX - Origin.X), Convert.ToSingle(Print.WorldY - Origin.Y)) - Eye;
-                if (Offset.LengthSquared() < 512f * 512f)
+                Impression Print = ListPrints[P];
+                double X = Print.WorldX - Origin.X;
+                double Y = Print.WorldY - Origin.Y;
+                if (X + Print.Radius >= 0d && X - Print.Radius <= Width && Y + Print.Radius >= 0d && Y - Print.Radius <= Length)
                 {
-                    ListNearby.Add(Print);
+                    ListNewest.Add(Print);
                 }
             }
-            ListNearby.Sort(delegate (Impression First, Impression Second)
-            {
-                double X = Origin.X + Eye.X;
-                double Y = Origin.Y + Eye.Y;
-                double FirstDistance = (First.WorldX - X) * (First.WorldX - X) + (First.WorldY - Y) * (First.WorldY - Y);
-                double SecondDistance = (Second.WorldX - X) * (Second.WorldX - X) + (Second.WorldY - Y) * (Second.WorldY - Y);
-                return FirstDistance.CompareTo(SecondDistance);
-            });
-            if (ListNearby.Count > MaximumVisiblePrints)
-            {
-                ListNearby.RemoveRange(MaximumVisiblePrints, ListNearby.Count - MaximumVisiblePrints);
-            }
-            return ListNearby;
+
+            return ListNewest;
         }
 
         static Vector3 Surface(List<Impression> ListNearby, double X, double Y, float GroundHeight)

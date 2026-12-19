@@ -6,21 +6,20 @@ using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A 3D scene whose model shows the battle's own cards: the animated creature's card, the presented item and the player's book cover.</summary>
     public class SorcererStreetSceneTimeline : SceneTimeline
     {
         private const string TimelineType = "Sorcerer Street 3D Scene";
 
         private AnimationScreen Owner;
         private string _CreatureCardMaterialName;
-        private string _PresentedItemMaterialName;
+        private string _PresentedCardMaterialName;
         private List<string> _ListBookSurfaceMaterialName;
 
         public SorcererStreetSceneTimeline()
             : base(TimelineType)
         {
             _CreatureCardMaterialName = "";
-            _PresentedItemMaterialName = "";
+            _PresentedCardMaterialName = "";
             _ListBookSurfaceMaterialName = new List<string>();
         }
 
@@ -34,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(BR, Content, TimelineType)
         {
             _CreatureCardMaterialName = BR.ReadString();
-            _PresentedItemMaterialName = BR.ReadString();
+            _PresentedCardMaterialName = BR.ReadString();
 
             int BookSurfaceCount = BR.ReadInt32();
             _ListBookSurfaceMaterialName = new List<string>(BookSurfaceCount);
@@ -56,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.DoSave(BW);
 
             BW.Write(_CreatureCardMaterialName);
-            BW.Write(_PresentedItemMaterialName);
+            BW.Write(_PresentedCardMaterialName);
 
             BW.Write(_ListBookSurfaceMaterialName.Count);
             foreach (string SavedMaterialName in _ListBookSurfaceMaterialName)
@@ -72,7 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CopySceneSettingsTo(NewScene, ActiveLayer);
             NewScene.Owner = Owner;
             NewScene._CreatureCardMaterialName = _CreatureCardMaterialName;
-            NewScene._PresentedItemMaterialName = _PresentedItemMaterialName;
+            NewScene._PresentedCardMaterialName = _PresentedCardMaterialName;
             foreach (string SourceMaterialName in _ListBookSurfaceMaterialName)
             {
                 NewScene._ListBookSurfaceMaterialName.Add(SourceMaterialName);
@@ -100,7 +99,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             base.SpawnItem(ActiveAnimation, ActiveLayer, KeyFrame);
 
-            // Without an owner the scene is open in the editor and keeps the model's own textures.
             if (Owner != null)
             {
                 ShowBattleCardsOnModel();
@@ -114,9 +112,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ShowTextureOnMaterial(_CreatureCardMaterialName, Owner.AnimatedCreature.Creature.sprCard);
             }
 
-            if (_PresentedItemMaterialName.Length > 0 && Owner.AnimationItem != null)
+            if (_PresentedCardMaterialName.Length > 0 && Owner.PresentedCard != null)
             {
-                ShowTextureOnMaterial(_PresentedItemMaterialName, Owner.AnimationItem.ItemSprite);
+                ShowTextureOnMaterial(_PresentedCardMaterialName, Owner.PresentedCard.CardSprite);
             }
 
             if (_ListBookSurfaceMaterialName.Count > 0 && Owner.DisplayedBook != null)
@@ -150,17 +148,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Battle Cards")]
-        [Description("Name of the model material that shows the item presented by the animation. Empty when the model has none.")]
+        [Description("Name of the model material that shows the card presented by the animation. Empty when the model has none.")]
         [DefaultValue("")]
-        public string PresentedItemMaterialName
+        public string PresentedCardMaterialName
         {
             get
             {
-                return _PresentedItemMaterialName;
+                return _PresentedCardMaterialName;
             }
             set
             {
-                _PresentedItemMaterialName = value;
+                _PresentedCardMaterialName = value;
             }
         }
 

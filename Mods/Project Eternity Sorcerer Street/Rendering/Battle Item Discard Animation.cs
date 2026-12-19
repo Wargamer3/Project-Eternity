@@ -1,6 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Queues the animation that discards the item a combatant used. Defeated combatants discard theirs after the card deaths, the others before the result.</summary>
     public static class BattleItemDiscardAnimation
     {
         private const string InvaderAnimationPath = "Sorcerer Street/Item Discard Left Ability";
@@ -32,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AnimationPath = DefenderAnimationPath;
             }
 
-            Context.AbilityPlayback.QueueSideOrientedAnimation(ItemHolder, AnimationPath, ItemHolder.Item);
+            Context.AbilityPlayback.QueueAnimation(new SideOrientedAbilityAnimation(ItemHolder, AnimationPath, ItemHolder.Item));
             ItemHolder.Item = null;
         }
     }

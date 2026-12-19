@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -54,11 +54,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private PlayerAbilities BattleAbilities;//Based on EnchantAbilities
 
         public Enchant Enchant;
+        public Player LastHostileSpellUser;
         public EffectHolder Effects;
 
         public List<SorcererStreetMap.Checkpoints> ListPassedCheckpoint;
         public Dictionary<ElementalAffinity, int> DicOwnedSymbols;
         private readonly Dictionary<Area, Dictionary<ElementalAffinity, int>> DicOwnedSymbolCountByArea;
+        private readonly Dictionary<Area, Dictionary<ElementalAffinity, int>> DicAnnouncedChainLevelByArea;
+        private readonly Dictionary<Area, Dictionary<ElementalAffinity, int>> DicAnnouncedSymbolCountByArea;
 
         public readonly List<Card> ListCardInDeck;
         public readonly List<Card> ListCardInHand;
@@ -162,6 +165,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player()
         {
             DicOwnedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedChainLevelByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             Inventory = new SorcererStreetInventory();
             UnlockInventory = new SorcererStreetPlayerUnlockInventory();
             UnlocksEvaluator = new SorcererStreetUnlockConditionsEvaluator(this);
@@ -183,6 +188,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(ID, Name, IsOnline)
         {
             DicOwnedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedChainLevelByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             Inventory = new SorcererStreetInventory();
             UnlockInventory = new SorcererStreetPlayerUnlockInventory();
             UnlocksEvaluator = new SorcererStreetUnlockConditionsEvaluator(this);
@@ -204,6 +211,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(ID, Name, OnlinePlayerType, IsOnline, Team, IsPlayerControlled, Color)
         {
             DicOwnedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedChainLevelByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             this.ListCardInDeck = ListCardInDeck;
 
             Inventory = new SorcererStreetInventory();
@@ -234,6 +243,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(ID, Name, OnlinePlayerType, IsOnline, Team, IsPlayerControlled, Color)
         {
             DicOwnedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedChainLevelByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             ListCardInDeck = new List<Card>();
             Inventory = new SorcererStreetInventory();
             UnlockInventory = new SorcererStreetPlayerUnlockInventory();
@@ -255,6 +266,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(Clone)
         {
             DicOwnedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedChainLevelByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
+            DicAnnouncedSymbolCountByArea = new Dictionary<Area, Dictionary<ElementalAffinity, int>>();
             if (Clone == null)
             {
                 return;
@@ -302,6 +315,50 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DicOwnedSymbolCountByElement[Element] = Count;
             DicOwnedSymbols[Element] = Total;
+        }
+
+        public int GetAnnouncedChainLevel(Area ChainArea, ElementalAffinity Element)
+        {
+            if (DicAnnouncedChainLevelByArea.TryGetValue(ChainArea, out Dictionary<ElementalAffinity, int> DicAnnouncedChainLevelByElement)
+                && DicAnnouncedChainLevelByElement.TryGetValue(Element, out int ChainLevel))
+            {
+                return ChainLevel;
+            }
+
+            return 0;
+        }
+
+        public void SetAnnouncedChainLevel(Area ChainArea, ElementalAffinity Element, int ChainLevel)
+        {
+            if (!DicAnnouncedChainLevelByArea.TryGetValue(ChainArea, out Dictionary<ElementalAffinity, int> DicAnnouncedChainLevelByElement))
+            {
+                DicAnnouncedChainLevelByElement = new Dictionary<ElementalAffinity, int>();
+                DicAnnouncedChainLevelByArea.Add(ChainArea, DicAnnouncedChainLevelByElement);
+            }
+
+            DicAnnouncedChainLevelByElement[Element] = ChainLevel;
+        }
+
+        public int GetAnnouncedOwnedSymbols(Area MarketArea, ElementalAffinity Element)
+        {
+            if (DicAnnouncedSymbolCountByArea.TryGetValue(MarketArea, out Dictionary<ElementalAffinity, int> DicAnnouncedSymbolCountByElement)
+                && DicAnnouncedSymbolCountByElement.TryGetValue(Element, out int Count))
+            {
+                return Count;
+            }
+
+            return 0;
+        }
+
+        public void SetAnnouncedOwnedSymbols(Area MarketArea, ElementalAffinity Element, int Count)
+        {
+            if (!DicAnnouncedSymbolCountByArea.TryGetValue(MarketArea, out Dictionary<ElementalAffinity, int> DicAnnouncedSymbolCountByElement))
+            {
+                DicAnnouncedSymbolCountByElement = new Dictionary<ElementalAffinity, int>();
+                DicAnnouncedSymbolCountByArea.Add(MarketArea, DicAnnouncedSymbolCountByElement);
+            }
+
+            DicAnnouncedSymbolCountByElement[Element] = Count;
         }
 
         public Player CopyForBattle()
@@ -404,27 +461,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void InitFirstTimeInventory()
         {
-            IniFile IniDefaultCards = IniFile.ReadFromFile("Content/Sorcerer Street Lobby Default Cards.ini");
+            string StarterBookFolder = "Content/Sorcerer Street/Starter Books";
+            List<string> ListStarterBookFile = new List<string>(Directory.GetFiles(ContentPaths.GetReadPath(StarterBookFolder), "*.ini", SearchOption.TopDirectoryOnly));
+            ListStarterBookFile.Sort(StringComparer.OrdinalIgnoreCase);
+            string StarterBookName = Path.GetFileNameWithoutExtension(ListStarterBookFile[RandomHelper.Next(ListStarterBookFile.Count)]);
+            IniFile IniStarterBook = IniFile.ReadFromFile(StarterBookFolder + "/" + StarterBookName + ".ini");
 
-            foreach (string ActiveKey in IniDefaultCards.ReadAllKeys())
+            foreach (string ActiveKey in IniStarterBook.ReadAllKeys())
             {
-                string CardPath = IniDefaultCards.ReadField(ActiveKey, "Path");
-                string CardQuantity = IniDefaultCards.ReadField(ActiveKey, "Quantity");
+                string CardPath = IniStarterBook.ReadField(ActiveKey, "Path");
+                string CardQuantity = IniStarterBook.ReadField(ActiveKey, "Quantity");
                 Card LoadedCard = Card.LoadCard(CardPath, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
 
                 Inventory.GlobalBook.AddCard(new CardInfo(LoadedCard, byte.Parse(CardQuantity)));
             }
 
-            CardBook DefaultBook = new CardBook("Default");
+            CardBook StarterBook = new CardBook(StarterBookName);
+            StarterBook.LastModification = DateTime.Now;
             for (int C = 0; C < 50 && C < Inventory.GlobalBook.ListCard.Count; ++C)
             {
-                DefaultBook.AddCard(Inventory.GlobalBook.ListCard[C]);
+                CardInfo OwnedCard = Inventory.GlobalBook.ListCard[C];
+                Card BookCard = OwnedCard.Card.Copy(PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+                StarterBook.AddCard(new CardInfo(BookCard, OwnedCard.QuantityOwned));
             }
 
-            DefaultBook.Category = Inventory.GlobalBook.ListCard[0].Card.Category;
+            StarterBook.Category = Inventory.GlobalBook.ListCard[0].Card.Category;
 
-            Inventory.ActiveBook = DefaultBook;
-            Inventory.AddBook(DefaultBook);
+            Inventory.ActiveBook = StarterBook;
+            Inventory.AddBook(StarterBook);
 
             AddDefaultCharacters(GameScreen.ContentFallback, true);
 
@@ -442,6 +506,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetPlayerUnlockInventory.GlobalBook = Inventory.GlobalBook;
             }
+
+            UnlockInventory.HasFinishedReadingPlayerShopItems = true;
         }
 
         private void InitFirstTimeBot()
@@ -468,6 +534,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     if (ActiveHeaderValues.Item1 == "Book" + BookNumber)
                     {
                         ActiveBook = new CardBook(ActiveHeaderValues.Item2);
+                        ActiveBook.LastModification = DateTime.Now;
                         BookNumber++;
                         DicOwnedBook.Add(ActiveHeaderValues.Item2, ActiveBook);
                     }
@@ -482,7 +549,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                Inventory.DicOwnedBot.Add(BotName, new Bot(new PlayerCharacter(CharacterName, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget), DicOwnedBook));
+                Inventory.AddBot(new Bot(BotName, new PlayerCharacter(CharacterName, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget), DicOwnedBook));
             }
         }
 
@@ -490,6 +557,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Inventory.Save(BW);
             UnlockInventory.SaveLocally(Name);
+        }
+
+        public void UseBot(Bot SelectedBot)
+        {
+            Name = SelectedBot.Name;
+            Inventory.Character = new PlayerCharacterInfo(new PlayerCharacter(SelectedBot.Character));
+            Inventory.ActiveBook = new CardBook(SelectedBot.ActiveBook, SelectedBot.ActiveBook.BookName, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
         }
 
         public void FillDeck(SorcererStreetBattleParams Params)
@@ -560,7 +634,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return Convert.ToInt32(GameplayType) - Convert.ToInt32(GameplayTypes.Controller1);
             }
 #if WINDOWS_UAP
-            // The Xbox launcher supplies controller one through the shared keyboard input.
             return 0;
 #else
             return -1;
@@ -650,6 +723,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
+        public ItemCard GetItemInHand(int HandIndex)
+        {
+            if (ListCardInHand[HandIndex] is ItemCard Item)
+            {
+                return Item;
+            }
+            return null;
+        }
+
         public bool CanEquipBattleItem(CreatureCard Creature, Card Item, SorcererStreetMap Map)
         {
             return !Item.IsEquipmentRestricted(Creature) && CanUseCard(Item, Map);
@@ -668,6 +750,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
             return CanUseCard(Item, null, Battle, out InsufficientGold);
+        }
+
+        public int GetHandCardCount(string CardType)
+        {
+            int HandCardCount = 0;
+            foreach (Card HandCard in ListCardInHand)
+            {
+                if (HandCard.CardType == CardType)
+                {
+                    HandCardCount++;
+                }
+            }
+
+            return HandCardCount;
         }
 
         public bool CanUseCard(Card SelectedCard, SorcererStreetMap Map = null, SorcererStreetBattleContext Battle = null)

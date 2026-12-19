@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class EnchantAntiElementEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantAntiElementEffect : SorcererStreetEffect
     {//Target creature cannot receive land effect.
         public static string Name = "Sorcerer Street Enchant Anti-Element";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             string Element = Params.Map.TerrainHolder.ListTerrainType[ExpectedCreatureState.Territory.TerrainTypeIndex];
             CardAbilities CreatureAbilities = ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
             int LandHP = BattleTerrainBonuses.GetLandBonus(CreatureAbilities, Element, ExpectedCreatureState.LandLevel);

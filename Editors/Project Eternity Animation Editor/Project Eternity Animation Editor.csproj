@@ -42,4 +42,16 @@
     <EmbeddedResource Include="Properties\Resources.resx" />
   </ItemGroup>
 
+  <Target Name="CopyAnimationEditorImages" AfterTargets="Build">
+    <PropertyGroup>
+      <AnimationEditorImageSource>$(MSBuildThisFileDirectory)..\..\Project Eternity\Project EternityContent\Editors\</AnimationEditorImageSource>
+      <AnimationEditorImageOutput>$(MSBuildThisFileDirectory)..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Editors\</AnimationEditorImageOutput>
+    </PropertyGroup>
+    <ItemGroup>
+      <AnimationEditorImage Include="$(AnimationEditorImageSource)Eye Open.png;$(AnimationEditorImageSource)Eye Closed.png;$(AnimationEditorImageSource)Locked.png;$(AnimationEditorImageSource)Unlocked.png" />
+      <AnimationEditorImage Include="$(AnimationEditorImageSource)Up*.png;$(AnimationEditorImageSource)Down*.png;$(AnimationEditorImageSource)Left.png;$(AnimationEditorImageSource)Right.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AnimationEditorImage)" DestinationFolder="$(AnimationEditorImageOutput)" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

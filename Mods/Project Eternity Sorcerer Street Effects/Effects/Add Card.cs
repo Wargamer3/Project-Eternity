@@ -78,7 +78,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
             long EstimatedAddedCardValue = 0;
             if (ResourceEstimates.TargetHandSize < 6)
             {
@@ -93,7 +98,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             Card CardToAdd = Card.LoadCard(_CardName, Params.Map.Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-
             LocalContext.SelfCreature.Owner.ListCardInHand.Add(CardToAdd);
             return "Add " + _CardName;
         }

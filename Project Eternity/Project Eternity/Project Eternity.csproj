@@ -34,10 +34,13 @@
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
     <ProjectReference Include="..\..\External\FMOD\FMOD.csproj" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Conquest Map\Project Eternity Conquest Map.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Racing\Project Eternity Racing.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street Scripts\Project Eternity Sorcerer Street Scripts.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street Mutators\Project Eternity Sorcerer Street Mutators.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\Mods\Project Eternity Triple Thunder Timelines\Project Eternity Triple Thunder Timelines.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity World Map\Project Eternity World Map.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Deathmatch Map AI\Project Eternity Deathmatch Map AI.csproj" />
@@ -65,6 +68,66 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Ressources\Menus\Cards\Throw Bomb.xnb">
+      <Link>Content\Sorcerer Street\Ressources\Menus\Cards\Throw Bomb.xnb</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Deathmatch\Attacks\Models\Bomb.xnb">
+      <Link>Content\Deathmatch\Attacks\Models\Bomb.xnb</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Deathmatch\Attacks\Textures\texture_0.xnb">
+      <Link>Content\Deathmatch\Attacks\Textures\texture_0.xnb</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Animations\Bitmap Animations\Explosion_strip12.xnb">
+      <Link>Content\Animations\Bitmap Animations\Explosion_strip12.xnb</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Weapons.ini">
+      <Link>Content\Racing\Racing Weapons.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Weapon Distributions.ini">
+      <Link>Content\Racing\Racing Weapon Distributions.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Customization.ini">
+      <Link>Content\Racing\Racing Customization.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Quick Race.ini">
+      <Link>Content\Racing\Racing Quick Race.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Ship Select.ini">
+      <Link>Content\Racing\Racing Ship Select.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Sounds.ini">
+      <Link>Content\Racing\Racing Sounds.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Control Sets.ini">
+      <Link>Content\Racing\Racing Control Sets.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Credits.ini">
+      <Link>Content\Racing\Racing Credits.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Game Types.ini">
+      <Link>Content\Racing\Racing Game Types.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Racing\Racing Loading Tips.ini">
+      <Link>Content\Racing\Racing Loading Tips.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street Lobby Default Characters.ini">
+      <Link>Content\Sorcerer Street Lobby Default Characters.ini</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street Terrains.bin">
       <Link>Content\Sorcerer Street Terrains.bin</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -77,33 +140,53 @@
       <Link>Content\Sorcerer Street\Item Cards\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Effects\**\*.pefx">
-      <Link>Content\Sorcerer Street\Effects\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    <None Include="Content\Life Sim\Combat Relations\Relations.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Project EternityContent\Life Sim\Assets\Textures\Prepared\Heights.bin">
+      <Link>Content\Life Sim\Assets\Textures\Prepared\Heights.bin</Link>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Assets\BGM\Fountain.mp3">
+      <Link>Content\Assets\BGM\Fountain.mp3</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Include="Content\Life Sim\Combat Relations\Relations.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Project EternityContent\Assets\BGM\Fortune Teller.mp3">
+      <Link>Content\Assets\BGM\Fortune Teller.mp3</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Project EternityContent\SFX\Sorcerer Street\**\*.wav">
       <Link>Content\SFX\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Creature Death Sounds.json">
-      <Link>Content\Sorcerer Street\Creature Death Sounds.json</Link>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Characters\**\*.pec">
+      <Link>Content\Sorcerer Street\Characters\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Terrain Change Effects.json">
-      <Link>Content\Sorcerer Street\Terrain Change Effects.json</Link>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Tilesets Presets\**\*.pet">
+      <Link>Content\Sorcerer Street\Tilesets Presets\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Book Covers.json">
-      <Link>Content\Sorcerer Street\Book Covers.json</Link>
+    <Content Include="..\Project EternityContent\Assets\Tilesets\Culdcept.xnb;..\Project EternityContent\Assets\Tilesets\Default.xnb;..\Project EternityContent\Assets\Tilesets\Gray 128.xnb;..\Project EternityContent\Assets\Tilesets\RAD.xnb">
+      <Link>Content\Assets\Tilesets\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Asset Names.json">
-      <Link>Content\Sorcerer Street\Asset Names.json</Link>
+    <Content Include="..\Project EternityContent\Assets\BGM\Colosseum*.mp3">
+      <Link>Content\Assets\BGM\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\Project EternityContent\Sorcerer Street\Characters\Begins\Gantz.pec">
-      <Link>Content\Sorcerer Street\Characters\Begins\Gantz.pec</Link>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Maps\**\*.pem">
+      <Link>Content\Sorcerer Street\Maps\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Maps\**\*.xnb">
+      <Link>Content\Sorcerer Street\Maps\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Map Sprites\**\*.xnb">
+      <Link>Content\Sorcerer Street\Map Sprites\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Shop Sprites\Characters\**\*.xnb">
+      <Link>Content\Sorcerer Street\Shop Sprites\Characters\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street\Models\Creatures\**\*.glb">
@@ -118,8 +201,28 @@
       <Link>Content\Sorcerer Street\Models\Battle\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Models\Maps\**\*.glb">
+      <Link>Content\Sorcerer Street\Models\Maps\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Models\Cutscenes\**\*.glb">
+      <Link>Content\Sorcerer Street\Models\Cutscenes\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Animations\Sorcerer Street\Cutscenes\**\*.pea">
+      <Link>Content\Animations\Sorcerer Street\Cutscenes\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street\Book Covers\**\*.png">
       <Link>Content\Sorcerer Street\Book Covers\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Direction Arrows\*.png">
+      <Link>Content\Sorcerer Street\Direction Arrows\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Movies\*.wmv;..\Project EternityContent\Sorcerer Street\Movies\*.xnb">
+      <Link>Content\Sorcerer Street\Movies\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street\Battle Messages\*.png">
@@ -132,6 +235,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\Project EternityContent\Animations\Sorcerer Street\Textures\*.png">
+      <Link>Content\Animations\Sorcerer Street\Textures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Animations\Sorcerer Street\Meshes\*.glb">
+      <Link>Content\Animations\Sorcerer Street\Meshes\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Project EternityContent\Animations\Sorcerer Street\**\*.pea">
       <Link>Content\Animations\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -144,12 +255,30 @@
       <Link>Content\Sorcerer Street\Skill Chains\Saga\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Spells\Culdcept 2\**\*.pes">
+      <Link>Content\Sorcerer Street\Spells\Culdcept 2\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Sorcerer Street\Skill Chains\Culdcept 2\**\*.pesc">
+      <Link>Content\Sorcerer Street\Skill Chains\Culdcept 2\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street\Spell Cards\**\*.pec">
       <Link>Content\Sorcerer Street\Spell Cards\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\Project EternityContent\Sorcerer Street\**\*.mp3">
       <Link>Content\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\Project EternityContent\Animations\Sprite Sheets\Original\Observatory Portraits.xnb">
+      <Link>Content\Animations\Sprite Sheets\Original\Observatory Portraits.xnb</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Project EternityContent\Scenes\Sorcerer Street\**\*.pes;..\Project EternityContent\Scenes\Sorcerer Street\**\*.glb;..\Project EternityContent\Scenes\Sorcerer Street\**\*.wav;..\Project EternityContent\Scenes\Sorcerer Street\**\*.ogg;..\Project EternityContent\Scenes\Sorcerer Street\**\*.mp3;..\Project EternityContent\Scenes\Sorcerer Street\**\*.png;..\Project EternityContent\Scenes\Sorcerer Street\**\*.jpg;..\Project EternityContent\Scenes\Sorcerer Street\**\*.jpeg">
+      <Link>Content\Scenes\Sorcerer Street\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

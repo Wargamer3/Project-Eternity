@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -19,7 +18,7 @@ namespace ProjectEternity.Editors.CardEditor
         private ItemSelectionChoices ItemSelectionChoice;
         private readonly List<string> AdditionalSpells;
         private readonly List<string> AdditionalSpellAnimations;
-        private SpellPresentation TerritoryPresentation;
+        private SpellAnimationSettings TerritoryAnimationSettings;
 
         public CreatureCardEditor()
         {
@@ -28,7 +27,7 @@ namespace ProjectEternity.Editors.CardEditor
             InitializeComponent();
             Button PresentationButton = new Button
             {
-                Text = "Presentation...",
+                Text = "AnimationSettings...",
                 Location = new System.Drawing.Point(7, 367),
                 Size = new System.Drawing.Size(130, 20)
             };
@@ -46,6 +45,8 @@ namespace ProjectEternity.Editors.CardEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
+                string CardPath = FilePath.Substring(0, FilePath.Length - 4).Substring(39);
+                txtBoardModel.Text = "Sorcerer Street/Models/Creatures/" + CardPath + "/" + Path.GetFileName(CardPath);
                 FileStream fs = File.Create(FilePath);
                 fs.Close();
                 SaveItem(FilePath, FilePath);
@@ -66,15 +67,15 @@ namespace ProjectEternity.Editors.CardEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
-            if (TerritoryPresentation != null)
+            if (TerritoryAnimationSettings != null)
             {
                 if (string.IsNullOrWhiteSpace(txtSpell.Text))
                 {
                     throw new InvalidDataException("A territory presentation requires a territory ability.");
                 }
 
-                TerritoryPresentation.Visual = txtSpellAnimation.Text;
-                TerritoryPresentation.ResolveAssets();
+                TerritoryAnimationSettings.Visual = txtSpellAnimation.Text;
+                TerritoryAnimationSettings.ResolveAssets();
             }
 
             //Create the Part file.
@@ -86,6 +87,24 @@ namespace ProjectEternity.Editors.CardEditor
             BW.Write((byte)txtCardSacrificed.Value);
             BW.Write((byte)cboRarity.SelectedIndex);
             BW.Write(txtAttackAnimation.Text);
+            if (chkInvaderDeathVoiceOnly.Checked)
+            {
+                BW.Write(BattleCardDeathAnimation.VoiceOnlyAnimationPath);
+            }
+            else
+            {
+                BW.Write(txtInvaderDeathAnimation.Text);
+            }
+            if (chkDefenderDeathVoiceOnly.Checked)
+            {
+                BW.Write(BattleCardDeathAnimation.VoiceOnlyAnimationPath);
+            }
+            else
+            {
+                BW.Write(txtDefenderDeathAnimation.Text);
+            }
+            BW.Write(txtDeathSound.Text);
+            BW.Write(txtBoardModel.Text);
             BW.Write((int)txtMaxHP.Value);
             BW.Write((int)txtMaxST.Value);
             BW.Write(cboSubtype.Text);
@@ -217,10 +236,8 @@ namespace ProjectEternity.Editors.CardEditor
             BW.Write((int)txtEarth.Value);
             BW.Write((byte)ElementalAffinity.Air);
             BW.Write((int)txtAir.Value);
-            if (TerritoryPresentation != null)
-            {
-                SpellPresentation.WriteCardData(BW, TerritoryPresentation);
-            }
+            SpellAnimationSettings.WriteCardData(BW, TerritoryAnimationSettings);
+            BW.Write((float)txtBoardScale.Value);
 
             FS.Close();
             BW.Close();
@@ -230,7 +247,7 @@ namespace ProjectEternity.Editors.CardEditor
         {
             Name = UnitPath.Substring(0, UnitPath.Length - 4).Substring(39);
             CreatureCard LoadedCard = new CreatureCard(Name, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, Core.Skill.ManualSkillTarget.DicDefaultTarget);
-            TerritoryPresentation = LoadedCard.TerritoryPresentation;
+            TerritoryAnimationSettings = LoadedCard.TerritoryAnimationSettings;
             AdditionalSpells.Clear();
             AdditionalSpellAnimations.Clear();
             for (int S = 1; S < LoadedCard.ListSpellName.Count; S++)
@@ -246,6 +263,20 @@ namespace ProjectEternity.Editors.CardEditor
             cboRarity.SelectedIndex = (int)LoadedCard.Rarity;
             txtCardSacrificed.Value = LoadedCard.DiscardCardRequired;
             txtAttackAnimation.Text = LoadedCard.AttackAnimationPath;
+            txtInvaderDeathAnimation.Text = string.Empty;
+            chkInvaderDeathVoiceOnly.Checked = LoadedCard.InvaderDeathAnimationPath == BattleCardDeathAnimation.VoiceOnlyAnimationPath;
+            if (!chkInvaderDeathVoiceOnly.Checked)
+            {
+                txtInvaderDeathAnimation.Text = LoadedCard.InvaderDeathAnimationPath;
+            }
+            txtDefenderDeathAnimation.Text = string.Empty;
+            chkDefenderDeathVoiceOnly.Checked = LoadedCard.DefenderDeathAnimationPath == BattleCardDeathAnimation.VoiceOnlyAnimationPath;
+            if (!chkDefenderDeathVoiceOnly.Checked)
+            {
+                txtDefenderDeathAnimation.Text = LoadedCard.DefenderDeathAnimationPath;
+            }
+            txtDeathSound.Text = LoadedCard.DeathSoundPath;
+            txtBoardModel.Text = LoadedCard.ModelPath;
             txtMaxHP.Value = LoadedCard.MaxHP;
             txtMaxST.Value = LoadedCard.CurrentST;
             if (!cboSubtype.Items.Contains(LoadedCard.Subtype))
@@ -256,6 +287,7 @@ namespace ProjectEternity.Editors.CardEditor
             cboSubtype.SelectedItem = LoadedCard.Subtype;
             txtSkill.Text = LoadedCard.SkillChainName;
             txtManualSpellCost.Value = LoadedCard.TerritoryAbilityCost;
+            txtBoardScale.Value = (decimal)LoadedCard.BoardScale;
             if (LoadedCard.ListSpellName.Count > 0)
             {
                 txtSpell.Text = LoadedCard.ListSpellName[0];
@@ -263,76 +295,76 @@ namespace ProjectEternity.Editors.CardEditor
             }
 
         #region Affinities
-            if (LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Contains(ElementalAffinity.Neutral))
+            if (Array.IndexOf(LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity, ElementalAffinity.Neutral) >= 0)
             {
                 cbAffinityNeutral.Checked = true;
             }
 
-            if (LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Contains(ElementalAffinity.Fire))
+            if (Array.IndexOf(LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity, ElementalAffinity.Fire) >= 0)
             {
                 cbAffinityFire.Checked = true;
             }
 
-            if (LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Contains(ElementalAffinity.Water))
+            if (Array.IndexOf(LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity, ElementalAffinity.Water) >= 0)
             {
                 cbAffinityWater.Checked = true;
             }
 
-            if (LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Contains(ElementalAffinity.Earth))
+            if (Array.IndexOf(LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity, ElementalAffinity.Earth) >= 0)
             {
                 cbAffinityEarth.Checked = true;
             }
 
-            if (LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity.Contains(ElementalAffinity.Air))
+            if (Array.IndexOf(LoadedCard.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity, ElementalAffinity.Air) >= 0)
             {
                 cbAffinityAir.Checked = true;
             }
 
         #endregion
         #region Land Limits
-            if (LoadedCard.ArrayLandLimit.Contains(ElementalAffinity.Neutral))
+            if (Array.IndexOf(LoadedCard.ArrayLandLimit, ElementalAffinity.Neutral) >= 0)
             {
                 cbLandLimitNeutral.Checked = true;
             }
 
-            if (LoadedCard.ArrayLandLimit.Contains(ElementalAffinity.Fire))
+            if (Array.IndexOf(LoadedCard.ArrayLandLimit, ElementalAffinity.Fire) >= 0)
             {
                 cbLandLimitFire.Checked = true;
             }
 
-            if (LoadedCard.ArrayLandLimit.Contains(ElementalAffinity.Water))
+            if (Array.IndexOf(LoadedCard.ArrayLandLimit, ElementalAffinity.Water) >= 0)
             {
                 cbLandLimitWater.Checked = true;
             }
 
-            if (LoadedCard.ArrayLandLimit.Contains(ElementalAffinity.Earth))
+            if (Array.IndexOf(LoadedCard.ArrayLandLimit, ElementalAffinity.Earth) >= 0)
             {
                 cbLandLimitEarth.Checked = true;
             }
 
-            if (LoadedCard.ArrayLandLimit.Contains(ElementalAffinity.Air))
+            if (Array.IndexOf(LoadedCard.ArrayLandLimit, ElementalAffinity.Air) >= 0)
             {
                 cbLandLimitAir.Checked = true;
             }
 
         #endregion
         #region Item Limits
-            if (LoadedCard.ArrayItemLimit.Contains(ItemTypes.Weapon))
+            if (Array.IndexOf(LoadedCard.ArrayItemLimit, ItemTypes.Weapon) >= 0)
             {
                 cbItemLimitWeapon.Checked = true;
             }
 
-            if (LoadedCard.ArrayItemLimit.Contains(ItemTypes.Armor))
+            if (Array.IndexOf(LoadedCard.ArrayItemLimit, ItemTypes.Armor) >= 0)
             {
                 cbItemLimitArmor.Checked = true;
             }
 
-            if (LoadedCard.ArrayItemLimit.Contains(ItemTypes.Tools))
+            if (Array.IndexOf(LoadedCard.ArrayItemLimit, ItemTypes.Tools) >= 0)
             {
                 cbItemLimitTools.Checked = true;
             }
 
-            if (LoadedCard.ArrayItemLimit.Contains(ItemTypes.Scrolls))
+            if (Array.IndexOf(LoadedCard.ArrayItemLimit, ItemTypes.Scrolls) >= 0)
             {
                 cbItemLimitScrolls.Checked = true;
             }
@@ -390,13 +422,68 @@ namespace ProjectEternity.Editors.CardEditor
             ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations));
         }
 
+        private void btnSetDeathSound_Click(object sender, EventArgs e)
+        {
+            string ContentFolder = Path.GetFullPath("Content");
+            using OpenFileDialog Picker = new OpenFileDialog
+            {
+                InitialDirectory = Path.Combine(ContentFolder, "SFX"),
+                Filter = "Audio (*.wav;*.mp3;*.ogg)|*.wav;*.mp3;*.ogg",
+            };
+            if (Picker.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            string SoundPath = Path.GetRelativePath(ContentFolder, Picker.FileName);
+            if (Path.IsPathRooted(SoundPath) || SoundPath == ".." || SoundPath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                MessageBox.Show(this, "Choose a sound inside the game's Content folder.", "Creature Death Sound", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            txtDeathSound.Text = SoundPath.Replace(Path.DirectorySeparatorChar, '/');
+        }
+
+        private void btnSetBoardModel_Click(object sender, EventArgs e)
+        {
+            string ContentFolder = Path.GetFullPath("Content");
+            using OpenFileDialog Picker = new OpenFileDialog
+            {
+                InitialDirectory = Path.Combine(ContentFolder, "Sorcerer Street", "Models", "Creatures"),
+                Filter = "Board models (*.glb;*.xnb)|*.glb;*.xnb",
+            };
+            if (Picker.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            string ModelPath = Path.GetRelativePath(ContentFolder, Picker.FileName);
+            if (Path.IsPathRooted(ModelPath) || ModelPath == ".." || ModelPath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                MessageBox.Show(this, "Choose a model inside the game's Content folder.", "Creature Board Model", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            txtBoardModel.Text = Path.ChangeExtension(ModelPath, null).Replace(Path.DirectorySeparatorChar, '/');
+        }
+
         private void EditTerritoryPresentation(object Sender, EventArgs Args)
         {
-            SpellPresentation Draft = TerritoryPresentation?.Copy() ?? new SpellPresentation();
+            SpellAnimationSettings Draft;
+            if (TerritoryAnimationSettings == null)
+            {
+                Draft = new SpellAnimationSettings();
+            }
+            else
+            {
+                Draft = TerritoryAnimationSettings.Copy();
+            }
+
             Draft.Visual = txtSpellAnimation.Text;
             using Form Dialog = new Form
             {
-                Text = "Territory Ability Presentation",
+                Text = "Territory Ability AnimationSettings",
                 StartPosition = FormStartPosition.CenterParent,
                 ClientSize = new System.Drawing.Size(440, 360)
             };
@@ -442,8 +529,13 @@ namespace ProjectEternity.Editors.CardEditor
             Visual.Click += (_, _) => BrowseAsset(null);
             Audio.Click += (_, _) =>
             {
-                string Property = Grid.SelectedGridItem?.PropertyDescriptor?.Name;
-                if (Property != nameof(SpellPresentation.Sound) && Property != nameof(SpellPresentation.Announcement))
+                GridItem SelectedProperty = Grid.SelectedGridItem;
+                string Property = null;
+                if (SelectedProperty != null && SelectedProperty.PropertyDescriptor != null)
+                {
+                    Property = SelectedProperty.PropertyDescriptor.Name;
+                }
+                if (Property != nameof(SpellAnimationSettings.Sound) && Property != nameof(SpellAnimationSettings.Announcement))
                 {
                     MessageBox.Show(Dialog, "Select Sound or Announcement first.");
                     return;
@@ -454,10 +546,16 @@ namespace ProjectEternity.Editors.CardEditor
             void BrowseAsset(string Property)
             {
                 string Content = Path.GetFullPath("Content");
+                string AssetFilter = "Audio|*.wav;*.mp3;*.ogg";
+                if (Property == null)
+                {
+                    AssetFilter = "Effects|*.pea;*.glb";
+                }
+
                 using OpenFileDialog Picker = new OpenFileDialog
                 {
                     InitialDirectory = Content,
-                    Filter = Property == null ? "Effects|*.pefx;*.glb" : "Audio|*.wav;*.mp3;*.ogg"
+                    Filter = AssetFilter
                 };
                 if (Picker.ShowDialog(Dialog) != DialogResult.OK)
                 {
@@ -471,11 +569,11 @@ namespace ProjectEternity.Editors.CardEditor
                     return;
                 }
 
-                if (Property == nameof(SpellPresentation.Sound))
+                if (Property == nameof(SpellAnimationSettings.Sound))
                 {
                     Draft.Sound = Relative;
                 }
-                else if (Property == nameof(SpellPresentation.Announcement))
+                else if (Property == nameof(SpellAnimationSettings.Announcement))
                 {
                     Draft.Announcement = Relative;
                 }
@@ -502,12 +600,40 @@ namespace ProjectEternity.Editors.CardEditor
             DialogResult Result = Dialog.ShowDialog(this);
             if (Result == DialogResult.OK)
             {
-                TerritoryPresentation = Draft;
+                TerritoryAnimationSettings = Draft;
                 txtSpellAnimation.Text = Draft.Visual;
             }
             else if (Result == DialogResult.No)
             {
-                TerritoryPresentation = null;
+                TerritoryAnimationSettings = null;
+            }
+        }
+
+        private void chkDeathVoiceOnly_CheckedChanged(object sender, EventArgs e)
+        {
+            txtInvaderDeathAnimation.Enabled = !chkInvaderDeathVoiceOnly.Checked;
+            btnSetInvaderDeathAnimation.Enabled = !chkInvaderDeathVoiceOnly.Checked;
+            txtDefenderDeathAnimation.Enabled = !chkDefenderDeathVoiceOnly.Checked;
+            btnSetDefenderDeathAnimation.Enabled = !chkDefenderDeathVoiceOnly.Checked;
+        }
+
+        private void btnSetInvaderDeathAnimation_Click(object sender, EventArgs e)
+        {
+            List<string> ListAnimationFile = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations);
+            if (ListAnimationFile != null && ListAnimationFile.Count > 0 && ListAnimationFile[0] != null)
+            {
+                string AnimationFile = ListAnimationFile[0];
+                txtInvaderDeathAnimation.Text = AnimationFile.Substring(19, AnimationFile.Length - 23);
+            }
+        }
+
+        private void btnSetDefenderDeathAnimation_Click(object sender, EventArgs e)
+        {
+            List<string> ListAnimationFile = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations);
+            if (ListAnimationFile != null && ListAnimationFile.Count > 0 && ListAnimationFile[0] != null)
+            {
+                string AnimationFile = ListAnimationFile[0];
+                txtDefenderDeathAnimation.Text = AnimationFile.Substring(19, AnimationFile.Length - 23);
             }
         }
 

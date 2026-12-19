@@ -19,14 +19,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int PointsRemaning;//Used if Free Boosts
         public PlayerCharacter.CharacterStats[] ArrayStatToChoose;
         public List<PlayerCharacter.CharacterStats> ListStatChoosen;
+        // An attribute flaw, such as an elf's Constitution: the attribute is lowered instead of boosted.
+        public bool IsFlaw;
     }
 
+    [FirstUpdateMethods(nameof(Update), nameof(UpdateLife))]
     public class PlayerCharacter : Object3D
     {
         public enum CharacterStats { STR, DEX, CON, INT, WIS, CHA, Free }
         public enum CharacterSexes { Male, Female }
 
         public enum SurfaceType { Normal, Ice, Mud }
+
+        private sealed class LevelUpProficiency
+        {
+            public readonly ProficiencyLink Original;
+            public ProficiencyLink Applied;
+
+            public LevelUpProficiency(ProficiencyLink Original)
+            {
+                this.Original = Original;
+            }
+        }
         public ActionPanelHolderLifeSim ListActionMenuChoice;
 
 
@@ -55,6 +69,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterAncestry Ancestry;
         public CharacterBackground Background;
         public CharacterClass Class;
+        // The arena class the character wears in an Outpost match, or null outside one.
+        public ArenaClass Costume;
+        public CharacterStats KeyAttribute { get; private set; } = CharacterStats.Free;
         public CharacterDeity Deity;
         public CharacterHeritage Heritage;
         public int Age;
@@ -68,7 +85,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int MaxHP;
         public int BonusHP;
         public int Mana;
-        public int Money;
         public int Hunger;
         public int Hygiene;
         public int Sleep;
@@ -83,6 +99,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int WIS;
         public int CHA;
         public Dictionary<string, ProficiencyLink> DicProficiencyLevelByName;
+        private readonly Dictionary<string, int> DicProficiencyItemBonus;
+        private readonly Dictionary<string, string> DicLevelUpSelection;
+        private readonly Dictionary<string, LevelUpProficiency> DicLevelUpProficiency;
+        // The feats the character has taken. Its level-up choices give them, so reading the traits from nothing gives them again.
+        public readonly List<Feat> ListFeat;
+        private readonly List<Trait> ListGrantedLevelUpTrait;
+        private readonly List<LevelUpChoice> ListLevelUpChoice;
+        private readonly List<string> ListAppliedLevelUpChoiceName;
+        private readonly List<CharacterCapability> ListTraitCapability;
+        private readonly List<StatsToAsign> ListTraitStatBoost;
+        // Attributes that received one boost at +4 or more: the next boost to the same attribute raises it.
+        private readonly List<CharacterStats> ListPartialBoostAttribute;
+        private readonly Dictionary<string, ProficiencyLink> DicTraitProficiencyByName;
+        // Per reading of the unlockables: how many rules train each proficiency, and how many of them give way to a skill of the
+        // character's choice when the proficiency is already trained by another source.
+        private readonly Dictionary<string, int> DicTrainingSourceCountByPath;
+        private readonly Dictionary<string, int> DicReplaceableTrainingCountByPath;
+        // Whether the traits unlocked something since they were last read: a feat, a capability, a rank or a choice applied.
+        private bool TraitUnlockGranted;
         public Dictionary<string, int> DicExtraStatByName;
         public Dictionary<string, CharacterSkill> DicSkillByName;
 
@@ -96,6 +131,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CharacterInventory Inventory;
         private KnowledgeContainer RootKnowledgeContainer;
         public ActionLogHolder Logs;
+        // The line the character is saying out loud, or null.
+        public SpeechBubble Speech;
 
         public readonly LifeSimCharacterParams SharedMapContex;
 
@@ -106,11 +143,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Happiness => Motives.Happiness(this);
 
         public readonly LifeSheet Life;
-        public double SwingRemaining;
         public double SimHour;
         public int DayAttackBonus;
         public int DayCraftBonus;
         public string PartyId = "";
+        internal Guid CharacterSaveId;
         public string TownPersonId = "";
         public int CityId = -1;
 
@@ -119,6 +156,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CharacterRendering Rendering;
         public DungeonCharacterMind DungeonMind { get; internal set; }
         public readonly CharacterHealthRecovery HealthRecovery;
+        public readonly CharacterCompanions Companions;
+        public readonly CharacterSize CreatureSize;
+        public readonly CharacterMasterStatistics MasterStatistics;
+        // The actions this character takes as a minion on its master's turn without being commanded. Its traits give them.
+        public readonly UncommandedActions Uncommanded;
+        public readonly KnownSpells Spells;
+        public readonly StudiedSpells StudiedSpells;
+        public readonly CharacterBattleForm BattleForm;
+        public readonly CharacterActiveSpells ActiveSpells;
+        public readonly CharacterAfflictions Afflictions;
+        public readonly CharacterWorldRounds WorldRounds;
+        public readonly List<NaturalAttack> ListNaturalAttack;
+        public int ExtraHitPointsPerLevel;
         internal readonly CharacterFurniturePrivacy FurniturePrivacy;
 
         public readonly CharacterAI AI;
@@ -128,6 +178,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CharacterMovement Movement;
         public readonly CharacterAnimation Animation;
         public readonly CharacterCombat Combat;
+        public readonly CharacterRealTimeAction RealTimeAction;
 
         public PlayerCharacter(NavMapGameManager MapManager, MapInfo CurrentMapInfo, Vector3 WorldPosition)
         {
@@ -138,9 +189,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Movement = new CharacterMovement(this);
             Animation = new CharacterAnimation(this);
             Combat = new CharacterCombat(this);
+            RealTimeAction = new CharacterRealTimeAction(this);
             Rendering = new CharacterRendering(this);
             HealthRecovery = new CharacterHealthRecovery(this);
             FurniturePrivacy = new CharacterFurniturePrivacy(this);
+            Companions = new CharacterCompanions(this);
+            CreatureSize = new CharacterSize(this);
+            MasterStatistics = new CharacterMasterStatistics(this);
+            Uncommanded = new UncommandedActions();
+            Spells = new KnownSpells();
+            StudiedSpells = new StudiedSpells();
+            BattleForm = new CharacterBattleForm(this);
+            ActiveSpells = new CharacterActiveSpells(this);
+            Afflictions = new CharacterAfflictions(this);
+            WorldRounds = new CharacterWorldRounds(this);
+            ListNaturalAttack = new List<NaturalAttack>();
             DicRelationshipByCharacter = new Dictionary<PlayerCharacter, CharacterRelationship>();
             ArrayBaseQuoteSet = new QuoteSet[6];
             Life = new LifeSheet();
@@ -150,10 +213,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicExtraStatByName = new Dictionary<string, int>();
             ListActionMenuChoice = new ActionPanelHolderLifeSim(MapManager);
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
+            DicProficiencyItemBonus = new Dictionary<string, int>();
+            DicLevelUpSelection = new Dictionary<string, string>(StringComparer.Ordinal);
+            ListPartialBoostAttribute = new List<CharacterStats>();
+            DicLevelUpProficiency = new Dictionary<string, LevelUpProficiency>(StringComparer.Ordinal);
+            DicTrainingSourceCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
+            DicReplaceableTrainingCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
+            ListFeat = new List<Feat>();
+            ListGrantedLevelUpTrait = new List<Trait>();
+            ListLevelUpChoice = new List<LevelUpChoice>();
+            ListAppliedLevelUpChoiceName = new List<string>();
+            ListTraitCapability = new List<CharacterCapability>();
+            ListTraitStatBoost = new List<StatsToAsign>();
+            DicTraitProficiencyByName = new Dictionary<string, ProficiencyLink>();
 
             ArrayRelationshipBonus = new BaseAutomaticSkill[0];
 
-            Inventory = new CharacterInventory();
+            Inventory = new CharacterInventory(this);
             RootKnowledgeContainer = new KnowledgeContainer("Root");
             Logs = new ActionLogHolder();
 
@@ -161,6 +237,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Background = new CharacterBackground();
             Class = new CharacterClass();
             Deity = new CharacterDeity();
+        }
+
+        // A creature of the bestiary loaded as a character: its strikes become its weapons and its abilities its feats.
+        public PlayerCharacter(BestiaryEntry Creature, ContentManager Content, NavMapGameManager MapManager, MapInfo CurrentMapInfo)
+            : this(MapManager, CurrentMapInfo, Vector3.Zero)
+        {
+            RelativePath = Creature.RelativePath;
+            Name = Creature.Name;
+            Description = Creature.Description;
+            Model3DPath = Creature.ModelPath;
+            Level = Creature.Level;
+            Ancestry.Name = Creature.Name;
+            Ancestry.Size = Creature.Size;
+            Ancestry.Speed = Convert.ToByte(Creature.SpeedFeet);
+            Combat.Creature = Creature;
+            Combat.Side = SkirmishSide.Monster;
+            Combat.CombatFactionId = Creature.FactionId;
+            Combat.CreatureTrait = Creature.CreatureTrait;
+            for (int S = 0; S < Creature.ListStrike.Count; S++)
+            {
+                if (S == 0)
+                {
+                    Combat.Equip(Creature.ListStrike[S].CreateWeapon());
+                }
+                else if (S == 1)
+                {
+                    Combat.Hold(Creature.ListStrike[S].CreateWeapon());
+                }
+            }
+            foreach (string AbilityPath in Creature.GetAbilityPaths())
+            {
+                Combat.ListCombatTrait.Add(new Trait(AbilityPath));
+            }
+            UpdateCreatureStats();
+            CurrentHP = MaxHP;
+            LoadAppearance(Creature.Name, Content);
         }
 
         public PlayerCharacter(string CharacterPath, ContentManager Content, NavMapGameManager MapManager = null, MapInfo CurrentMapInfo = null)
@@ -172,9 +284,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Movement = new CharacterMovement(this);
             Animation = new CharacterAnimation(this);
             Combat = new CharacterCombat(this);
+            RealTimeAction = new CharacterRealTimeAction(this);
             Rendering = new CharacterRendering(this);
             HealthRecovery = new CharacterHealthRecovery(this);
             FurniturePrivacy = new CharacterFurniturePrivacy(this);
+            Companions = new CharacterCompanions(this);
+            CreatureSize = new CharacterSize(this);
+            MasterStatistics = new CharacterMasterStatistics(this);
+            Uncommanded = new UncommandedActions();
+            Spells = new KnownSpells();
+            StudiedSpells = new StudiedSpells();
+            BattleForm = new CharacterBattleForm(this);
+            ActiveSpells = new CharacterActiveSpells(this);
+            Afflictions = new CharacterAfflictions(this);
+            WorldRounds = new CharacterWorldRounds(this);
+            ListNaturalAttack = new List<NaturalAttack>();
             DicRelationshipByCharacter = new Dictionary<PlayerCharacter, CharacterRelationship>();
             ArrayBaseQuoteSet = new QuoteSet[6];
             Life = new LifeSheet();
@@ -184,22 +308,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicExtraStatByName = new Dictionary<string, int>();
             ListActionMenuChoice = new ActionPanelHolderLifeSim(MapManager);
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
+            DicProficiencyItemBonus = new Dictionary<string, int>();
+            DicLevelUpSelection = new Dictionary<string, string>(StringComparer.Ordinal);
+            ListPartialBoostAttribute = new List<CharacterStats>();
+            DicLevelUpProficiency = new Dictionary<string, LevelUpProficiency>(StringComparer.Ordinal);
+            DicTrainingSourceCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
+            DicReplaceableTrainingCountByPath = new Dictionary<string, int>(StringComparer.Ordinal);
+            ListFeat = new List<Feat>();
+            ListGrantedLevelUpTrait = new List<Trait>();
+            ListLevelUpChoice = new List<LevelUpChoice>();
+            ListAppliedLevelUpChoiceName = new List<string>();
+            ListTraitCapability = new List<CharacterCapability>();
+            ListTraitStatBoost = new List<StatsToAsign>();
+            DicTraitProficiencyByName = new Dictionary<string, ProficiencyLink>();
         
             ArrayRelationshipBonus = new BaseAutomaticSkill[0];
         
-            Inventory = new CharacterInventory();
+            Inventory = new CharacterInventory(this);
             RootKnowledgeContainer = new KnowledgeContainer("Root");
             Logs = new ActionLogHolder();
         
             string CharacterFilePath = Path.Combine("Content", "Life Sim", "Characters", CharacterPath + ".pec");
             Combat.CombatFactionId = CombatRelations.LoadCharacterFactionId(CharacterFilePath);
-            Combat.CombatSpellLoadout = SpellLoadout.Load(CharacterFilePath);
-            Combat.StartingCombatLoadout = CharacterCombatLoadout.Load(CharacterFilePath);
             FileStream FS = new FileStream(CharacterFilePath, FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
         
             Name = BR.ReadString();
             Description = BR.ReadString();
+            Combat.StartingCombatLoadout = CharacterCombatLoadout.Read(BR);
             ID = string.Empty;
         
             SpritPortraitPath = BR.ReadString();
@@ -208,9 +344,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tags = BR.ReadString();
         
             string AncestryPath = BR.ReadString();
+            string HeritagePath = BR.ReadString();
             string BackgroundPath = BR.ReadString();
             string ClassPath = BR.ReadString();
             string DeityPath = BR.ReadString();
+            Enum.TryParse(BR.ReadByte().ToString(), out CharacterStats SelectedKeyAttribute);
+            Level = BR.ReadInt32();
+            ReadLevelUpSelections(BR);
         
             if (string.IsNullOrEmpty(AncestryPath))
             {
@@ -219,6 +359,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 Ancestry = new CharacterAncestry(AncestryPath, Content);
+            }
+
+            Heritage = null;
+            if (!string.IsNullOrEmpty(HeritagePath))
+            {
+                Heritage = new CharacterHeritage(HeritagePath);
             }
         
             if (string.IsNullOrEmpty(BackgroundPath))
@@ -238,6 +384,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Class = new CharacterClass(ClassPath, Content);
             }
+            SetKeyAttribute(SelectedKeyAttribute);
         
             if (string.IsNullOrEmpty(DeityPath))
             {
@@ -312,16 +459,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FS.Close();
             BR.Close();
         
+            LoadAppearance(CharacterPath, Content);
+        }
+
+        // The tags of a character file, read without loading the character, for the editor's folders.
+        public static string ReadTemplateTags(string CharacterPath)
+        {
+            string CharacterFilePath = Path.Combine("Content", "Life Sim", "Characters", CharacterPath + ".pec");
+            FileStream FS = new FileStream(CharacterFilePath, FileMode.Open, FileAccess.Read);
+            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            BR.ReadString();
+            BR.ReadString();
+            CharacterCombatLoadout.Read(BR);
+            BR.ReadString();
+            BR.ReadString();
+            BR.ReadString();
+            string Tags = BR.ReadString();
+            FS.Close();
+            BR.Close();
+            return Tags;
+        }
+
+        internal void LoadAppearance(string DefaultSpritePath, ContentManager Content)
+        {
             if (Content != null)
             {
-                string FinalSpriteMapPath = "\\Map Sprites\\" + CharacterPath;
+                string FinalSpriteMapPath = "\\Map Sprites\\" + DefaultSpritePath;
                 if (!string.IsNullOrEmpty(SpriteMapPath))
                 {
                     FinalSpriteMapPath = "\\Map Sprites\\" + SpriteMapPath;
                 }
         
         
-                string FinalSpriteUnitPath = "\\Unit Sprites\\" + CharacterPath;
+                string FinalSpriteUnitPath = "\\Unit Sprites\\" + DefaultSpritePath;
                 if (!string.IsNullOrEmpty(SpritPortraitPath))
                 {
                     FinalSpriteUnitPath = "\\Unit Sprites\\" + SpritPortraitPath;
@@ -353,22 +523,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 if (GameScreen.GraphicsDevice != null)
                 {
-                    Animation.WearSelectedBodyModel(GameScreen.GraphicsDevice);
+                    Animation.LoadSelectedBodyModel(GameScreen.GraphicsDevice);
                     RotationMatrix = Matrix.CreateFromAxisAngle(Vector3.UnitY, 0);
                 }
             }
-        
-        
-            BR.Close();
-            FS.Close();
         }
 
         public void Init()
         {
             RotationMatrix = Matrix.CreateFromAxisAngle(Vector3.UnitY, 0f);
 
-            Ancestry.Init(SharedMapContex);
-            Background.Init(SharedMapContex);
             Class.Init(SharedMapContex);
             Deity.Init(SharedMapContex);
 
@@ -383,17 +547,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveCapability.Init(SharedMapContex);
             }
 
-            if (Level < 1 && Combat.StartingCombatLoadout != null && Combat.StartingCombatLoadout.Level > 0)
-            {
-                Level = Combat.StartingCombatLoadout.Level;
-            }
-
             Combat.PrintedArmor = false;
             UpdateStats();
-            if (Combat.StartingCombatLoadout != null && !Combat.StartingCombatLoadoutApplied)
+            if (!Combat.StartingStateApplied)
             {
-                Combat.StartingCombatLoadout.Apply(this);
-                Combat.StartingCombatLoadoutApplied = true;
+                if (Combat.StartingCombatLoadout != null)
+                {
+                    Combat.StartingCombatLoadout.Apply(this);
+                }
+
+                Combat.PrepareSpellSlots();
+                Combat.StartingStateApplied = true;
             }
             if (CurrentHP == 0 && MaxHP > 0)
             {
@@ -401,6 +565,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AI.InitAI();
+        }
+
+        public void GrantCapability(string CapabilityPath)
+        {
+            if (ArrayCapability == null)
+            {
+                ArrayCapability = new CharacterCapability[0];
+            }
+
+            foreach (CharacterCapability ActiveCapability in ArrayCapability)
+            {
+                if (ActiveCapability != null && ActiveCapability.RelativePath == CapabilityPath)
+                {
+                    return;
+                }
+            }
+
+            CharacterCapability GrantedCapability = new CharacterCapability(CapabilityPath, null);
+            Array.Resize(ref ArrayCapability, ArrayCapability.Length + 1);
+            ArrayCapability[ArrayCapability.Length - 1] = GrantedCapability;
         }
 
         public void UpdateStats()
@@ -411,111 +595,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DicProficiencyLevelByName.Clear();
-            STR = 0;
-            DEX = 0;
-            CON = 0;
-            INT = 0;
-            WIS = 0;
-            CHA = 0;
-
-            foreach (StatsToAsign ActiveStatBoost in Ancestry.ListStatBoosts)
+            if (Combat.Creature != null)
             {
-                foreach (CharacterStats ActiveStat in ActiveStatBoost.ArrayStatToChoose)
-                {
-                    switch (ActiveStat)
-                    {
-                        case CharacterStats.STR:
-                            ++STR;
-                            break;
-
-                        case CharacterStats.DEX:
-                            ++DEX;
-                            break;
-
-                        case CharacterStats.CON:
-                            ++CON;
-                            break;
-
-                        case CharacterStats.INT:
-                            ++INT;
-                            break;
-
-                        case CharacterStats.WIS:
-                            ++WIS;
-                            break;
-
-                        case CharacterStats.CHA:
-                            ++CHA;
-                            break;
-                    }
-                }
+                UpdateCreatureStats();
+                return;
             }
-
-            foreach (StatsToAsign ActiveStatBoost in Background.ListStatBoosts)
+            // A requirement on an attribute, such as Charisma +2, reads the boosts of the previous pass,
+            // so the unlockables are read again from nothing until the attributes stop changing.
+            ApplyKeyAttribute();
+            List<int> ListPreviousAttributeModifier;
+            do
             {
-                foreach (CharacterStats ActiveStat in ActiveStatBoost.ArrayStatToChoose)
-                {
-                    switch (ActiveStat)
-                    {
-                        case CharacterStats.STR:
-                            ++STR;
-                            break;
-
-                        case CharacterStats.DEX:
-                            ++DEX;
-                            break;
-
-                        case CharacterStats.CON:
-                            ++CON;
-                            break;
-
-                        case CharacterStats.INT:
-                            ++INT;
-                            break;
-
-                        case CharacterStats.WIS:
-                            ++WIS;
-                            break;
-
-                        case CharacterStats.CHA:
-                            ++CHA;
-                            break;
-                    }
-                }
+                DicProficiencyLevelByName.Clear();
+                MergeProficiencies(Class.DicProficiencyLevelByName);
+                ApplyTraitUnlockables();
+                ListPreviousAttributeModifier = GetAttributeModifiers();
+                ApplyKeyAttribute();
+                ApplyFixedStatBoosts(ListTraitStatBoost);
             }
+            while (HasAttributeModifiersChanged(ListPreviousAttributeModifier));
 
-            foreach (StatsToAsign ActiveStatBoost in Class.ListStatBoosts)
-            {
-                foreach (CharacterStats ActiveStat in ActiveStatBoost.ArrayStatToChoose)
-                {
-                    switch (ActiveStat)
-                    {
-                        case CharacterStats.STR:
-                            ++STR;
-                            break;
-
-                        case CharacterStats.DEX:
-                            ++DEX;
-                            break;
-
-                        case CharacterStats.CON:
-                            ++CON;
-                            break;
-
-                        case CharacterStats.INT:
-                            ++INT;
-                            break;
-
-                        case CharacterStats.WIS:
-                            ++WIS;
-                            break;
-
-                        case CharacterStats.CHA:
-                            ++CHA;
-                            break;
-                    }
-                }
-            }
+            RefreshPassiveBonuses();
 
             int AncestryHP;
             if (Ancestry == null)
@@ -535,40 +635,1096 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ClassHP = Class.BaseHP;
             }
-            MaxHP = PracticeMath.LevelHitPoints(AncestryHP, ClassHP, CON, Level);
+            MaxHP = PracticeMath.LevelHitPoints(AncestryHP, ClassHP, CON, Level) + Level * ExtraHitPointsPerLevel - Combat.DrainedHitPoints;
 
-            foreach (KeyValuePair<string, ProficiencyLink> ActiveProficiency in Ancestry.DicProficiencyLevelByName)
-            {
-                DicProficiencyLevelByName.Add(ActiveProficiency.Key, ActiveProficiency.Value);
-            }
+            ComputeProficiencyScores();
+            Combat.Focus.UpdateCapacity(Spells.CountSpellsOfType(Spell.SpellTypes.Focus));
+            Companions.ComputeCreatureScores();
+        }
 
-            foreach (KeyValuePair<string, ProficiencyLink> ActiveProficiency in Background.DicProficiencyLevelByName)
-            {
-                DicProficiencyLevelByName.Add(ActiveProficiency.Key, ActiveProficiency.Value);
-            }
-
-            foreach (KeyValuePair<string, ProficiencyLink> ActiveProficiency in Class.DicProficiencyLevelByName)
-            {
-                DicProficiencyLevelByName.Add(ActiveProficiency.Key, ActiveProficiency.Value);
-            }
-
+        // The values of the proficiencies and the combat scores, from the attributes, the level and the master's statistics, once those are known.
+        public void ComputeProficiencyScores()
+        {
             foreach (ProficiencyLink ActiveProficiency in DicProficiencyLevelByName.Values)
             {
                 ActiveProficiency.ComputeStatBonuses(this);
             }
-            if (Combat.StartingCombatLoadout != null)
-            {
-                Combat.StartingCombatLoadout.RefreshCasting(this);
-            }
+
             Combat.WriteCombatScores();
+        }
+
+        // A bestiary creature takes its printed attributes and Hit Points; passive trait bonuses still apply on top.
+        void UpdateCreatureStats()
+        {
+            BestiaryEntry Creature = Combat.Creature;
+            Level = Creature.Level;
+            STR = Creature.Strength;
+            DEX = Creature.Dexterity;
+            CON = Creature.Constitution;
+            INT = Creature.Intelligence;
+            WIS = Creature.Wisdom;
+            CHA = Creature.Charisma;
+            RefreshPassiveBonuses();
+            MaxHP = Creature.HitPoints - Combat.DrainedHitPoints;
+            Combat.WriteCombatScores();
+        }
+
+        public void SetKeyAttribute(CharacterStats Attribute)
+        {
+            KeyAttribute = CharacterStats.Free;
+            if (Class.ListKeyAttribute.Contains(Attribute))
+            {
+                KeyAttribute = Attribute;
+            }
+        }
+
+        /// <summary>
+        /// Gives the character what each of its capabilities grants, starting from nothing.
+        /// </summary>
+        private void EquipCapabilities()
+        {
+            Combat.ClearKnownStances();
+            foreach (CharacterCapability EquippedCapability in GetEncounterCapabilities())
+            {
+                EquipCapability(EquippedCapability);
+            }
+        }
+
+        private void EquipCapability(CharacterCapability EquippedCapability)
+        {
+            CharacterCapability PreviousActivatedAction = SharedMapContex.ActivationContext.ActivatedAction;
+            SharedMapContex.ActivationContext.ActivatedAction = EquippedCapability;
+            EquippedCapability.Init(SharedMapContex);
+            foreach (ActionEffect EquippedEffect in EquippedCapability.ListActionEffect)
+            {
+                EquippedEffect.OnEquip();
+            }
+
+            SharedMapContex.ActivationContext.ActivatedAction = PreviousActivatedAction;
+        }
+
+        // The choices the traits of the character offered the last time its stats were updated.
+        public List<LevelUpChoice> GetLevelUpChoices()
+        {
+            return new List<LevelUpChoice>(ListLevelUpChoice);
+        }
+
+        // A trait offers its choice each time it is read: the latest offer replaces the one of the same name.
+        public void OfferLevelUpChoice(LevelUpChoice OfferedChoice)
+        {
+            for (int C = 0; C < ListLevelUpChoice.Count; C++)
+            {
+                if (ListLevelUpChoice[C].Name == OfferedChoice.Name)
+                {
+                    ListLevelUpChoice[C] = OfferedChoice;
+                    return;
+                }
+            }
+
+            ListLevelUpChoice.Add(OfferedChoice);
+        }
+
+        public string GetLevelUpSelection(string ChoiceName)
+        {
+            DicLevelUpSelection.TryGetValue(ChoiceName, out string Selection);
+            return Selection;
+        }
+
+        // The selection counts once UpdateStats gave the character what it grants.
+        public void SetLevelUpSelection(LevelUpChoice Choice, string Selection)
+        {
+            if (string.IsNullOrEmpty(Selection))
+            {
+                DicLevelUpSelection.Remove(Choice.Name);
+            }
+            else if (Choice.Allows(Selection))
+            {
+                DicLevelUpSelection[Choice.Name] = Selection;
+            }
+        }
+
+        public void ClearLevelUpSelections()
+        {
+            DicLevelUpSelection.Clear();
+        }
+
+        public void CopyLevelUpSelections(Dictionary<string, string> DicSelectionCopy)
+        {
+            foreach (KeyValuePair<string, string> SourceSelection in DicLevelUpSelection)
+            {
+                DicSelectionCopy[SourceSelection.Key] = SourceSelection.Value;
+            }
+        }
+
+        public void ReplaceLevelUpSelections(Dictionary<string, string> DicNewSelection)
+        {
+            DicLevelUpSelection.Clear();
+            foreach (KeyValuePair<string, string> SourceSelection in DicNewSelection)
+            {
+                DicLevelUpSelection[SourceSelection.Key] = SourceSelection.Value;
+            }
+        }
+
+        public void WriteLevelUpSelections(BinaryWriter BW)
+        {
+            BW.Write(Convert.ToByte(DicLevelUpSelection.Count));
+            foreach (KeyValuePair<string, string> ActiveSelection in DicLevelUpSelection)
+            {
+                BW.Write(ActiveSelection.Key);
+                BW.Write(ActiveSelection.Value);
+            }
+        }
+
+        internal void ReadLevelUpSelections(BinaryReader BR)
+        {
+            byte SelectionCount = BR.ReadByte();
+            for (int S = 0; S < SelectionCount; S++)
+            {
+                string ChoiceName = BR.ReadString();
+                DicLevelUpSelection[ChoiceName] = BR.ReadString();
+            }
+        }
+
+        public bool IsLevelUpChoiceApplied(string ChoiceName)
+        {
+            return ListAppliedLevelUpChoiceName.Contains(ChoiceName);
+        }
+
+        // An applied choice keeps what it offered: its trait leaves it alone when it is read again in the same update.
+        public void RecordAppliedLevelUpChoice(string ChoiceName)
+        {
+            ListAppliedLevelUpChoiceName.Add(ChoiceName);
+            TraitUnlockGranted = true;
+        }
+
+        /// <summary>
+        /// Gives the character what its ancestry, heritage, background, class, traits and feats unlock, starting from nothing.
+        /// A feat, a capability or a rank can open other unlocks, so they are read again until reading them grants nothing more.
+        /// The selections are never changed here.
+        /// </summary>
+        public void ApplyTraitUnlockables()
+        {
+            RestoreLevelUpProficiencies();
+            foreach (Trait GrantedTrait in ListGrantedLevelUpTrait)
+            {
+                Combat.ListCombatTrait.Remove(GrantedTrait);
+            }
+
+            ListGrantedLevelUpTrait.Clear();
+            ListFeat.Clear();
+            ListTraitCapability.Clear();
+            ListLevelUpChoice.Clear();
+            ListAppliedLevelUpChoiceName.Clear();
+            Uncommanded.Clear();
+            EquipCapabilities();
+            Combat.ClearSaveOutcomeChanges();
+            Combat.ClearSpellcastingSources();
+            Combat.ClearSpellSlots();
+            Companions.ClearDefinitions();
+            Spells.Clear();
+
+            do
+            {
+                TraitUnlockGranted = false;
+                ListTraitStatBoost.Clear();
+                CreatureSize.ClearTraitSizes();
+                MasterStatistics.ClearMasterStatistics();
+                ListNaturalAttack.Clear();
+                ExtraHitPointsPerLevel = 0;
+                DicTraitProficiencyByName.Clear();
+                DicTrainingSourceCountByPath.Clear();
+                DicReplaceableTrainingCountByPath.Clear();
+                foreach (Unlockable ActiveUnlockable in GetCharacterOptionUnlockables())
+                {
+                    ActiveUnlockable.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
+                    ActiveUnlockable.CheckUnlocks();
+                }
+
+                foreach (Trait OwnedTrait in GetOwnedTraits())
+                {
+                    foreach (Unlockable ActiveUnlockable in OwnedTrait.ListUnlockable)
+                    {
+                        ActiveUnlockable.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
+                        ActiveUnlockable.CheckUnlocks();
+                    }
+                }
+
+                // A copy: reading the feats can grant other feats.
+                List<Feat> ListOwnedFeat = new List<Feat>(ListFeat);
+                foreach (Feat OwnedFeat in ListOwnedFeat)
+                {
+                    SharedMapContex.UnlockingFeatSubject = OwnedFeat.Subject;
+                    foreach (Unlockable ActiveUnlockable in OwnedFeat.ListUnlockable)
+                    {
+                        ActiveUnlockable.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
+                        ActiveUnlockable.CheckUnlocks();
+                    }
+                }
+
+                SharedMapContex.UnlockingFeatSubject = string.Empty;
+                StudiedSpells.LearnStudiedSpells(this);
+
+                // A spell known from several sources gives what it gives once.
+                List<string> ListReadSpellPath = new List<string>();
+                foreach (KnownSpell OwnedSpell in Spells.GetSpells())
+                {
+                    if (ListReadSpellPath.Contains(OwnedSpell.LearnedSpell.RelativePath))
+                    {
+                        continue;
+                    }
+
+                    ListReadSpellPath.Add(OwnedSpell.LearnedSpell.RelativePath);
+                    foreach (Unlockable ActiveUnlockable in OwnedSpell.LearnedSpell.ListUnlockable)
+                    {
+                        ActiveUnlockable.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
+                        ActiveUnlockable.CheckUnlocks();
+                    }
+                }
+
+                // A prepared spell gives what it gives, such as its capability, while it is prepared.
+                foreach (Spell PreparedSpell in Combat.PreparedSlots.GetPreparedSpells())
+                {
+                    if (ListReadSpellPath.Contains(PreparedSpell.RelativePath))
+                    {
+                        continue;
+                    }
+
+                    ListReadSpellPath.Add(PreparedSpell.RelativePath);
+                    foreach (Unlockable ActiveUnlockable in PreparedSpell.ListUnlockable)
+                    {
+                        ActiveUnlockable.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
+                        ActiveUnlockable.CheckUnlocks();
+                    }
+                }
+
+                OfferDuplicateTrainingReplacements();
+
+                foreach (KeyValuePair<string, ProficiencyLink> UnlockedProficiency in DicTraitProficiencyByName)
+                {
+                    if (!DicProficiencyLevelByName.TryGetValue(UnlockedProficiency.Key, out ProficiencyLink CurrentProficiency)
+                        || UnlockedProficiency.Value.ProficiencyRank > CurrentProficiency.ProficiencyRank)
+                    {
+                        TraitUnlockGranted = true;
+                    }
+                }
+
+                MergeProficiencies(DicTraitProficiencyByName);
+                if (Combat.HasSpellSlotChanges())
+                {
+                    TraitUnlockGranted = true;
+                }
+
+                Combat.CompleteSpellSlotPass();
+                if (Companions.CompletePass())
+                {
+                    TraitUnlockGranted = true;
+                }
+
+                if (Spells.CompletePass())
+                {
+                    TraitUnlockGranted = true;
+                }
+            }
+            while (TraitUnlockGranted);
+        }
+
+        // A proficiency rank given by an unlockable, counted so a training that duplicates another source can be replaced.
+        public void RecordProficiencyGrant(string ProficiencyPath, Proficiency.ProficiencyRanks Rank, bool ReplacedWhenAlreadyTrained)
+        {
+            if (Rank < Proficiency.ProficiencyRanks.Trained)
+            {
+                return;
+            }
+
+            int SourceCount;
+            DicTrainingSourceCountByPath.TryGetValue(ProficiencyPath, out SourceCount);
+            DicTrainingSourceCountByPath[ProficiencyPath] = SourceCount + 1;
+            if (ReplacedWhenAlreadyTrained && Rank == Proficiency.ProficiencyRanks.Trained)
+            {
+                int ReplaceableCount;
+                DicReplaceableTrainingCountByPath.TryGetValue(ProficiencyPath, out ReplaceableCount);
+                DicReplaceableTrainingCountByPath[ProficiencyPath] = ReplaceableCount + 1;
+            }
+        }
+
+        // When a rule would train a skill another source already trains, the character is trained in a skill of its choice instead.
+        // Every source is counted once the unlockables are read, so the order they are read in does not matter.
+        private void OfferDuplicateTrainingReplacements()
+        {
+            foreach (KeyValuePair<string, int> ReplaceableTraining in DicReplaceableTrainingCountByPath)
+            {
+                int ReplacementCount = Math.Min(ReplaceableTraining.Value, GetTrainingSourceCount(ReplaceableTraining.Key) - 1);
+                for (int R = 1; R <= ReplacementCount; ++R)
+                {
+                    OfferTrainingReplacement(Path.GetFileName(ReplaceableTraining.Key) + " Training Replacement (" + R + ")");
+                }
+            }
+        }
+
+        // The unlockables counted in this reading, the class's own proficiencies and the skills trained by a level-up choice.
+        private int GetTrainingSourceCount(string ProficiencyPath)
+        {
+            int SourceCount;
+            DicTrainingSourceCountByPath.TryGetValue(ProficiencyPath, out SourceCount);
+            if (Class != null && Class.DicProficiencyLevelByName.TryGetValue(ProficiencyPath, out ProficiencyLink ClassProficiency) && ClassProficiency.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained)
+            {
+                ++SourceCount;
+            }
+
+            if (DicLevelUpProficiency.TryGetValue(ProficiencyPath, out LevelUpProficiency Progression) && Progression.Applied != null
+                && Progression.Applied.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained
+                && (Progression.Original == null || Progression.Original.ProficiencyRank == Proficiency.ProficiencyRanks.None))
+            {
+                ++SourceCount;
+            }
+
+            return SourceCount;
+        }
+
+        private void OfferTrainingReplacement(string ChoiceName)
+        {
+            if (IsLevelUpChoiceApplied(ChoiceName))
+            {
+                return;
+            }
+
+            LevelUpChoice ReplacementChoice = new LevelUpChoice(ChoiceName);
+            foreach (KeyValuePair<string, Proficiency> LoadedProficiency in LifeSimCharacterParams.DicProficiencyByPath)
+            {
+                bool IsSkill = LoadedProficiency.Value.Category == Proficiency.ProficiencyCategories.Skill || LoadedProficiency.Value.Category == Proficiency.ProficiencyCategories.Lore;
+                if (IsSkill && !IsTrainedThisReading(LoadedProficiency.Key))
+                {
+                    ReplacementChoice.ListOption.Add(new LevelUpChoiceOption(LoadedProficiency.Key, Path.GetFileName(LoadedProficiency.Key)));
+                }
+            }
+
+            OfferLevelUpChoice(ReplacementChoice);
+            string Selection = GetLevelUpSelection(ChoiceName);
+            if (ReplacementChoice.Allows(Selection))
+            {
+                RaiseLevelUpProficiency(Selection, Proficiency.ProficiencyRanks.Trained);
+                RecordAppliedLevelUpChoice(ChoiceName);
+            }
+        }
+
+        private bool IsTrainedThisReading(string ProficiencyPath)
+        {
+            if (DicProficiencyLevelByName.TryGetValue(ProficiencyPath, out ProficiencyLink CurrentLink) && CurrentLink.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained)
+            {
+                return true;
+            }
+
+            return DicTraitProficiencyByName.TryGetValue(ProficiencyPath, out ProficiencyLink UnlockedLink) && UnlockedLink.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained;
+        }
+
+        // The unlockables of the ancestry, heritage, background, class and deity, such as the class advancement table.
+        private List<Unlockable> GetCharacterOptionUnlockables()
+        {
+            List<Unlockable> ListCharacterOptionUnlockable = new List<Unlockable>();
+            if (Ancestry != null)
+            {
+                ListCharacterOptionUnlockable.AddRange(Ancestry.ListUnlockable);
+            }
+
+            if (Heritage != null)
+            {
+                ListCharacterOptionUnlockable.AddRange(Heritage.ListUnlockable);
+            }
+
+            if (Background != null)
+            {
+                ListCharacterOptionUnlockable.AddRange(Background.ListUnlockable);
+            }
+
+            if (Class != null)
+            {
+                ListCharacterOptionUnlockable.AddRange(Class.ListUnlockable);
+            }
+
+            ListCharacterOptionUnlockable.AddRange(Deity.DevoteeBenefits.ListUnlockable);
+
+            return ListCharacterOptionUnlockable;
+        }
+
+        // The traits the character has now. The list is a copy: reading the traits can grant feats.
+        private List<Trait> GetOwnedTraits()
+        {
+            List<Trait> ListOwnedTrait = new List<Trait>();
+            if (Ancestry != null)
+            {
+                ListOwnedTrait.AddRange(Ancestry.ListTraits);
+            }
+
+            if (Heritage != null)
+            {
+                ListOwnedTrait.AddRange(Heritage.ListTraits);
+            }
+
+            if (Background != null)
+            {
+                ListOwnedTrait.AddRange(Background.ListTraits);
+            }
+
+            if (Class != null)
+            {
+                ListOwnedTrait.AddRange(Class.ListTraits);
+            }
+
+            foreach (Trait OwnedCombatTrait in Combat.ListCombatTrait)
+            {
+                if (!ListOwnedTrait.Contains(OwnedCombatTrait))
+                {
+                    ListOwnedTrait.Add(OwnedCombatTrait);
+                }
+            }
+
+            return ListOwnedTrait;
+        }
+
+        // Raises a rank for a level-up choice. The rank it replaced comes back when the traits are read from nothing again.
+        public void RaiseLevelUpProficiency(string ProficiencyPath, Proficiency.ProficiencyRanks Rank)
+        {
+            if (!DicLevelUpProficiency.TryGetValue(ProficiencyPath, out LevelUpProficiency Progression))
+            {
+                DicProficiencyLevelByName.TryGetValue(ProficiencyPath, out ProficiencyLink Original);
+                Progression = new LevelUpProficiency(Original);
+                DicLevelUpProficiency.Add(ProficiencyPath, Progression);
+            }
+
+            RaiseProficiencyRank(ProficiencyPath, Rank);
+            Progression.Applied = DicProficiencyLevelByName[ProficiencyPath];
+        }
+
+        private void RestoreLevelUpProficiencies()
+        {
+            foreach (KeyValuePair<string, LevelUpProficiency> ProgressionEntry in DicLevelUpProficiency)
+            {
+                if (!DicProficiencyLevelByName.TryGetValue(ProgressionEntry.Key, out ProficiencyLink Current) || Current != ProgressionEntry.Value.Applied)
+                {
+                    continue;
+                }
+                if (ProgressionEntry.Value.Original == null)
+                {
+                    DicProficiencyLevelByName.Remove(ProgressionEntry.Key);
+                }
+                else
+                {
+                    DicProficiencyLevelByName[ProgressionEntry.Key] = ProgressionEntry.Value.Original;
+                }
+            }
+            DicLevelUpProficiency.Clear();
+        }
+
+        // A trait a level-up choice gives. It leaves the character when the traits are read from nothing again.
+        public void GrantLevelUpTrait(Trait GrantedTrait)
+        {
+            foreach (Trait OwnedTrait in Combat.ListCombatTrait)
+            {
+                if (OwnedTrait == GrantedTrait || (!string.IsNullOrEmpty(GrantedTrait.AssetPath) && string.Equals(OwnedTrait.AssetPath, GrantedTrait.AssetPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return;
+                }
+            }
+
+            Combat.ListCombatTrait.Add(GrantedTrait);
+            ListGrantedLevelUpTrait.Add(GrantedTrait);
+            TraitUnlockGranted = true;
+        }
+
+        // An attack the character's ancestry or traits give its body. A second attack of the same name is ignored.
+        public void GrantNaturalAttack(NaturalAttack GrantedAttack)
+        {
+            foreach (NaturalAttack OwnedAttack in ListNaturalAttack)
+            {
+                if (OwnedAttack.AttackName == GrantedAttack.AttackName)
+                {
+                    return;
+                }
+            }
+
+            ListNaturalAttack.Add(GrantedAttack);
+        }
+
+        // A feat a level-up choice gives. It leaves the character when the traits are read from nothing again.
+        public void GrantLevelUpFeat(Feat GrantedFeat)
+        {
+            if (HasFeat(GrantedFeat.RelativePath, GrantedFeat.Subject))
+            {
+                return;
+            }
+
+            ListFeat.Add(GrantedFeat);
+            TraitUnlockGranted = true;
+        }
+
+        // FeatPath is the feat's path under Life Sim/Feats, without the extension.
+        public bool HasFeat(string FeatPath)
+        {
+            foreach (Feat OwnedFeat in ListFeat)
+            {
+                if (string.Equals(OwnedFeat.RelativePath, FeatPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The feat taken for this subject, such as Additional Lore for Elf Lore. An empty subject is the feat without subjects.
+        public bool HasFeat(string FeatPath, string Subject)
+        {
+            foreach (Feat OwnedFeat in ListFeat)
+            {
+                if (string.Equals(OwnedFeat.RelativePath, FeatPath, StringComparison.OrdinalIgnoreCase) && string.Equals(OwnedFeat.Subject, Subject, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A capability a trait gives for as long as the character has the trait. It is not saved with the character: the trait gives it again.
+        public void GrantTraitCapability(CharacterCapability GrantedCapability)
+        {
+            foreach (CharacterCapability OwnedCapability in GetEncounterCapabilities())
+            {
+                if (OwnedCapability == GrantedCapability || string.Equals(OwnedCapability.RelativePath, GrantedCapability.RelativePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+
+            ListTraitCapability.Add(GrantedCapability);
+            EquipCapability(GrantedCapability);
+            TraitUnlockGranted = true;
+        }
+
+        // The capabilities of the character itself, then the ones its traits give.
+        public IEnumerable<CharacterCapability> GetEncounterCapabilities()
+        {
+            HashSet<string> CapabilityPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (ArrayCapability != null)
+            {
+                foreach (CharacterCapability ActiveCapability in ArrayCapability)
+                {
+                    if (ActiveCapability != null && (string.IsNullOrEmpty(ActiveCapability.RelativePath) || CapabilityPaths.Add(ActiveCapability.RelativePath)))
+                    {
+                        yield return ActiveCapability;
+                    }
+                }
+            }
+
+            foreach (CharacterCapability TraitCapability in ListTraitCapability)
+            {
+                if (CapabilityPaths.Add(TraitCapability.RelativePath))
+                {
+                    yield return TraitCapability;
+                }
+            }
+        }
+
+        public int GetAttributeModifier(CharacterStats Attribute)
+        {
+            switch (Attribute)
+            {
+                case CharacterStats.STR:
+                    return STR;
+
+                case CharacterStats.DEX:
+                    return DEX;
+
+                case CharacterStats.CON:
+                    return CON;
+
+                case CharacterStats.INT:
+                    return INT;
+
+                case CharacterStats.WIS:
+                    return WIS;
+
+                case CharacterStats.CHA:
+                    return CHA;
+
+                default:
+                    return 0;
+            }
+        }
+
+        // Every attribute modifier at 0, then the class's key attribute boost.
+        private void ApplyKeyAttribute()
+        {
+            STR = 0;
+            DEX = 0;
+            CON = 0;
+            INT = 0;
+            WIS = 0;
+            CHA = 0;
+            ListPartialBoostAttribute.Clear();
+
+            if (Class.ListKeyAttribute.Contains(KeyAttribute))
+            {
+                ApplyStatBoost(KeyAttribute);
+            }
+        }
+
+        private List<int> GetAttributeModifiers()
+        {
+            List<int> ListAttributeModifier = new List<int>();
+            ListAttributeModifier.Add(STR);
+            ListAttributeModifier.Add(DEX);
+            ListAttributeModifier.Add(CON);
+            ListAttributeModifier.Add(INT);
+            ListAttributeModifier.Add(WIS);
+            ListAttributeModifier.Add(CHA);
+            ListAttributeModifier.Add(ListPartialBoostAttribute.Count);
+            return ListAttributeModifier;
+        }
+
+        private bool HasAttributeModifiersChanged(List<int> ListPreviousAttributeModifier)
+        {
+            List<int> ListAttributeModifier = GetAttributeModifiers();
+            for (int A = 0; A < ListAttributeModifier.Count; ++A)
+            {
+                if (ListAttributeModifier[A] != ListPreviousAttributeModifier[A])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ApplyFixedStatBoosts(List<StatsToAsign> ListStatBoost)
+        {
+            foreach (StatsToAsign ActiveStatBoost in ListStatBoost)
+            {
+                if (ActiveStatBoost.PointsRemaning > 0)
+                {
+                    continue;
+                }
+
+                foreach (CharacterStats ActiveStat in ActiveStatBoost.ArrayStatToChoose)
+                {
+                    if (ActiveStatBoost.IsFlaw)
+                    {
+                        ApplyStatFlaw(ActiveStat);
+                    }
+                    else
+                    {
+                        ApplyStatBoost(ActiveStat);
+                    }
+                }
+            }
+        }
+
+        // A boost raises an attribute modifier by one. From +4, each boost is partial and two of them raise it by one.
+        private void ApplyStatBoost(CharacterStats Attribute)
+        {
+            if (GetAttributeModifier(Attribute) >= 4 && !ListPartialBoostAttribute.Remove(Attribute))
+            {
+                ListPartialBoostAttribute.Add(Attribute);
+                return;
+            }
+
+            switch (Attribute)
+            {
+                case CharacterStats.STR:
+                    ++STR;
+                    break;
+
+                case CharacterStats.DEX:
+                    ++DEX;
+                    break;
+
+                case CharacterStats.CON:
+                    ++CON;
+                    break;
+
+                case CharacterStats.INT:
+                    ++INT;
+                    break;
+
+                case CharacterStats.WIS:
+                    ++WIS;
+                    break;
+
+                case CharacterStats.CHA:
+                    ++CHA;
+                    break;
+            }
+        }
+
+        // A flaw lowers an attribute modifier by one.
+        private void ApplyStatFlaw(CharacterStats Attribute)
+        {
+            switch (Attribute)
+            {
+                case CharacterStats.STR:
+                    --STR;
+                    break;
+
+                case CharacterStats.DEX:
+                    --DEX;
+                    break;
+
+                case CharacterStats.CON:
+                    --CON;
+                    break;
+
+                case CharacterStats.INT:
+                    --INT;
+                    break;
+
+                case CharacterStats.WIS:
+                    --WIS;
+                    break;
+
+                case CharacterStats.CHA:
+                    --CHA;
+                    break;
+            }
+        }
+
+        internal void MergeProficiencies(Dictionary<string, ProficiencyLink> DicSourceProficiency)
+        {
+            if (DicSourceProficiency == null)
+            {
+                return;
+            }
+
+            if (DicProficiencyLevelByName == null)
+            {
+                DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
+            }
+
+            foreach (KeyValuePair<string, ProficiencyLink> ActiveProficiency in DicSourceProficiency)
+            {
+                if (!DicProficiencyLevelByName.TryGetValue(ActiveProficiency.Key, out ProficiencyLink CurrentProficiency) ||
+                    ActiveProficiency.Value.ProficiencyRank > CurrentProficiency.ProficiencyRank)
+                {
+                    DicProficiencyLevelByName[ActiveProficiency.Key] = ActiveProficiency.Value;
+                }
+            }
+        }
+
+        public bool HasCreatureTrait(string Path)
+        {
+            if (string.IsNullOrWhiteSpace(Path))
+            {
+                return false;
+            }
+
+            if (HasInnateCreatureTrait(Path))
+            {
+                return true;
+            }
+
+            foreach (Trait AppliedTrait in Combat.ListCombatTrait)
+            {
+                if (string.Equals(AppliedTrait.AssetPath, Path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A trait the ancestry, heritage, background or class lists in its own file, such as an ancestry's low-light vision, and not one an unlockable granted.
+        public bool HasInnateCreatureTrait(string Path)
+        {
+            return Ancestry != null && HasCreatureTraitPath(Ancestry.ListTraitsRelativePath, Path)
+                || Heritage != null && HasCreatureTraitPath(Heritage.ListTraitsRelativePath, Path)
+                || Background != null && HasCreatureTraitPath(Background.ListTraitsRelativePath, Path)
+                || Class != null && HasCreatureTraitPath(Class.ListTraitsRelativePath, Path);
+        }
+
+        // The character's traits that belong to the group, such as Elf and Nephilim in the Ancestry group.
+        public List<string> GetCreatureTraitPathsInGroup(string Group)
+        {
+            List<string> ListGroupTraitPath = new List<string>();
+            if (Ancestry != null)
+            {
+                AddTraitPathsInGroup(Ancestry.ListTraits, Group, ListGroupTraitPath);
+            }
+
+            if (Heritage != null)
+            {
+                AddTraitPathsInGroup(Heritage.ListTraits, Group, ListGroupTraitPath);
+            }
+
+            if (Background != null)
+            {
+                AddTraitPathsInGroup(Background.ListTraits, Group, ListGroupTraitPath);
+            }
+
+            if (Class != null)
+            {
+                AddTraitPathsInGroup(Class.ListTraits, Group, ListGroupTraitPath);
+            }
+
+            AddTraitPathsInGroup(Combat.ListCombatTrait, Group, ListGroupTraitPath);
+            return ListGroupTraitPath;
+        }
+
+        private static void AddTraitPathsInGroup(List<Trait> ListOwnedTrait, string Group, List<string> ListGroupTraitPath)
+        {
+            foreach (Trait OwnedTrait in ListOwnedTrait)
+            {
+                if (OwnedTrait.IsInGroup(Group) && !ListGroupTraitPath.Contains(OwnedTrait.AssetPath))
+                {
+                    ListGroupTraitPath.Add(OwnedTrait.AssetPath);
+                }
+            }
+        }
+
+        private static bool HasCreatureTraitPath(List<string> ListTraitPath, string Path)
+        {
+            foreach (string TraitPath in ListTraitPath)
+            {
+                if (string.Equals(TraitPath.Replace('\\', '/'), Path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void RefreshPassiveBonuses()
+        {
+            Inventory.ResetPassiveBonuses();
+            DicProficiencyItemBonus.Clear();
+            Combat.StatusSpeedBonusFeet = 0;
+            Movement.ResetPassiveMovement();
+            Combat.Hardness = 0;
+            Combat.ClearSaveStatusBonuses();
+            Combat.ClearQuickenedActions();
+            Combat.Focus.FullRefocusRecovery = false;
+            Combat.Focus.GrantedPoints = 0;
+            Combat.Focus.AmpRefocusPoints = 0;
+            Combat.UnarmedAttack = null;
+            Combat.LeapHorizontalBonusFeet = 0;
+            Combat.LeapVerticalBonusFeet = 0;
+            Combat.JumpDistanceBonusFeet = 0;
+            Combat.FallWallAdjacencyFeet = 0;
+            Combat.TemporaryStrideSupport = false;
+            Combat.InitiativeStanceChoice = false;
+            Combat.StartTurnStanceChoice = false;
+            Combat.AthleticsManeuverSizeLimit = 1;
+            Combat.FirstStrikeFortuneFloor = 0;
+            Combat.MovementReactionArmor = 0;
+            Combat.ClearWeaponTrainings();
+            Combat.ClearMeleeStrikeSubstitutions();
+            Combat.ClearStanceDexterityCaps();
+            Combat.ClearStanceBonuses();
+            Combat.Vision = CreatureVision.Visions.Normal;
+            EquipCapabilities();
+
+            HashSet<Trait> AppliedTraits = new HashSet<Trait>();
+            HashSet<string> AppliedTraitPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Ancestry != null)
+            {
+                ApplyPassiveTraits(Ancestry.ListTraits, AppliedTraits, AppliedTraitPaths);
+            }
+            if (Heritage != null)
+            {
+                ApplyPassiveTraits(Heritage.ListTraits, AppliedTraits, AppliedTraitPaths);
+            }
+            if (Background != null)
+            {
+                ApplyPassiveTraits(Background.ListTraits, AppliedTraits, AppliedTraitPaths);
+            }
+            if (Class != null)
+            {
+                ApplyPassiveTraits(Class.ListTraits, AppliedTraits, AppliedTraitPaths);
+            }
+            if (Costume != null)
+            {
+                ApplyPassiveTraits(Costume.ListTrait, AppliedTraits, AppliedTraitPaths);
+            }
+            ApplyPassiveTraits(Combat.ListCombatTrait, AppliedTraits, AppliedTraitPaths);
+            List<Trait> ListWornTrait = new List<Trait>();
+            Inventory.CopyWornTraits(ListWornTrait);
+            ApplyPassiveTraits(ListWornTrait, AppliedTraits, AppliedTraitPaths);
+            foreach (Feat OwnedFeat in ListFeat)
+            {
+                ApplyPassiveSkills(OwnedFeat.ListActiveSkill);
+            }
+        }
+
+        private void ApplyPassiveTraits(List<Trait> ListTraits, HashSet<Trait> AppliedTraits, HashSet<string> AppliedTraitPaths)
+        {
+            if (ListTraits == null)
+            {
+                return;
+            }
+
+            foreach (Trait ActiveTrait in ListTraits)
+            {
+                if (ActiveTrait == null || !AppliedTraits.Add(ActiveTrait))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(ActiveTrait.AssetPath) && !AppliedTraitPaths.Add(ActiveTrait.AssetPath))
+                {
+                    continue;
+                }
+
+                ApplyPassiveSkills(ActiveTrait.ListActiveSkill);
+            }
+        }
+
+        private void ApplyPassiveSkills(List<BaseAutomaticSkill> ListPassiveSkill)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in ListPassiveSkill)
+            {
+                // Written before each skill: an effect can refresh the bonuses of another character.
+                BattleContext.Self = this;
+                BattleContext.Opponent = null;
+                BattleContext.Roll = null;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.RefreshPassiveBonusesRequirementName);
+            }
+        }
+
+        // Every automatic skill the traits and feats of the character give it. A trait the character has from two sources counts once.
+        public List<BaseAutomaticSkill> GetTraitSkills()
+        {
+            List<BaseAutomaticSkill> ListTraitSkill = new List<BaseAutomaticSkill>();
+            HashSet<Trait> AddedTraits = new HashSet<Trait>();
+            HashSet<string> AddedTraitPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Ancestry != null)
+            {
+                AddTraitSkills(Ancestry.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            }
+
+            if (Heritage != null)
+            {
+                AddTraitSkills(Heritage.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            }
+
+            if (Background != null)
+            {
+                AddTraitSkills(Background.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            }
+
+            if (Class != null)
+            {
+                AddTraitSkills(Class.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            }
+
+            if (Costume != null)
+            {
+                AddTraitSkills(Costume.ListTrait, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            }
+
+            AddTraitSkills(Combat.ListCombatTrait, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            List<Trait> ListWornTrait = new List<Trait>();
+            Inventory.CopyWornTraits(ListWornTrait);
+            AddTraitSkills(ListWornTrait, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            foreach (Feat OwnedFeat in ListFeat)
+            {
+                ListTraitSkill.AddRange(OwnedFeat.ListActiveSkill);
+            }
+
+            return ListTraitSkill;
+        }
+
+        // True when a trait gives the character a skill for the moment, whether or not its other requirements are met now.
+        public bool HasTraitSkillForMoment(string MomentRequirementName)
+        {
+            foreach (BaseAutomaticSkill ActiveSkill in GetTraitSkills())
+            {
+                foreach (BaseSkillActivation ActiveActivation in ActiveSkill.CurrentSkillLevel.ListActivation)
+                {
+                    foreach (BaseSkillRequirement ActiveRequirement in ActiveActivation.ListRequirement)
+                    {
+                        if (ActiveRequirement.SkillRequirementName == MomentRequirementName)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private void AddTraitSkills(List<Trait> ListTraits, HashSet<Trait> AddedTraits, HashSet<string> AddedTraitPaths, List<BaseAutomaticSkill> ListTraitSkill)
+        {
+            if (ListTraits == null)
+            {
+                return;
+            }
+
+            foreach (Trait SourceTrait in ListTraits)
+            {
+                if (SourceTrait == null || !AddedTraits.Add(SourceTrait))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(SourceTrait.AssetPath) && !AddedTraitPaths.Add(SourceTrait.AssetPath))
+                {
+                    continue;
+                }
+
+                ListTraitSkill.AddRange(SourceTrait.ListActiveSkill);
+            }
+        }
+
+        public int GetProficiencyItemBonus(string ProficiencyPath)
+        {
+            DicProficiencyItemBonus.TryGetValue(ProficiencyPath, out int Bonus);
+            return Bonus;
+        }
+
+        public void RaiseProficiencyRank(string ProficiencyPath, Proficiency.ProficiencyRanks Rank)
+        {
+            Proficiency ProficiencyDefinition;
+            if (DicProficiencyLevelByName.TryGetValue(ProficiencyPath, out ProficiencyLink CurrentLink))
+            {
+                if (CurrentLink.ProficiencyRank >= Rank)
+                {
+                    return;
+                }
+                ProficiencyDefinition = CurrentLink.LinkedProficiency;
+            }
+            else
+            {
+                ProficiencyDefinition = new Proficiency(ProficiencyPath);
+            }
+
+            ProficiencyLink UpgradedLink = new ProficiencyLink(ProficiencyPath)
+            {
+                LinkedProficiency = ProficiencyDefinition,
+                ProficiencyRank = Rank,
+            };
+            UpgradedLink.ComputeStatBonuses(this);
+            DicProficiencyLevelByName[ProficiencyPath] = UpgradedLink;
+        }
+
+        public void RaiseProficiencyItemBonus(string ProficiencyPath, int Bonus)
+        {
+            if (!string.IsNullOrEmpty(ProficiencyPath) && Bonus > GetProficiencyItemBonus(ProficiencyPath))
+            {
+                DicProficiencyItemBonus[ProficiencyPath] = Bonus;
+            }
         }
 
         public void Update(GameTime gameTime)
         {
+            Animation.AdvanceBodyLoad();
+            Combat.Focus.UpdateRefocus(this);
+            StudiedSpells.UpdateStudy(this);
             if (DungeonMind != null)
             {
                 return;
             }
+
+            Companions.UpdatePresence();
         
             HealthRecovery.SleepingSeconds = 0d;
             if (gameTime != null)
@@ -584,6 +1740,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (gameTime != null)
             {
                 HealthRecovery.AdvanceMealRecovery(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
+                Inventory.BurnLights(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
+                Afflictions.AdvanceWorldTime(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
+                WorldRounds.AdvanceWorldTime(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
+                ConditionRules.EndConditionsWithoutAnchor(this);
+                ConditionRules.FollowSpellAnchors(this, false);
+                ConditionRules.RefreshDrainedHitPoints(this);
             }
         
             UpdateLife(gameTime);
@@ -598,7 +1760,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (gameTime != null)
             {
-                DungeonCombat.Tick(this, gameTime.ElapsedGameTime.TotalSeconds);
+                RealTimeCombat.Tick(this, gameTime.ElapsedGameTime.TotalSeconds);
+                HealthRecovery.AdvanceWaking(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
             }
 
             if (CurrentHP <= 0 && (MaxHP > 0 || Combat.Dying || Combat.KnockedOut))
@@ -713,10 +1876,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.Name = Name;
             Body.Combat.Side = Combat.Side;
             Body.Combat.PrintedArmor = Combat.PrintedArmor;
+            Body.Combat.Creature = Combat.Creature;
             Body.Combat.AC = Combat.AC;
+            Body.Combat.Hardness = Combat.Hardness;
             Body.MaxHP = MaxHP;
             Body.CurrentHP = MaxHP;
             Body.Combat.SpeedFeet = Combat.SpeedFeet;
+            Body.Combat.StatusSpeedBonusFeet = Combat.StatusSpeedBonusFeet;
             Body.Combat.Perception = Combat.Perception;
             Body.Combat.Fortitude = Combat.Fortitude;
             Body.Combat.Reflex = Combat.Reflex;
@@ -736,9 +1902,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.DicProficiencyLevelByName = DicProficiencyLevelByName;
             Body.Ancestry = Ancestry;
             Body.Class = Class;
+            Body.KeyAttribute = KeyAttribute;
+            foreach (KeyValuePair<string, string> ActiveSelection in DicLevelUpSelection)
+            {
+                Body.DicLevelUpSelection.Add(ActiveSelection.Key, ActiveSelection.Value);
+            }
+            Body.Combat.CopySaveModifiers(Combat);
             Body.Combat.Weapon = FightRoll.CopyWeapon(Combat.Weapon);
             Body.Combat.OtherWeapon = FightRoll.CopyWeapon(Combat.OtherWeapon);
-            Body.Combat.Feats = Combat.Feats;
+            Body.Combat.ListCombatTrait = new List<Trait>(Combat.ListCombatTrait);
+            Body.ListGrantedLevelUpTrait.AddRange(ListGrantedLevelUpTrait);
+            Body.ListFeat.AddRange(ListFeat);
+            Body.ListTraitCapability.AddRange(ListTraitCapability);
+            Body.Uncommanded.CopyFrom(Uncommanded);
+            Body.Spells.CopyFrom(Spells);
+            Body.StudiedSpells.CopyFrom(StudiedSpells);
             for (int C = 0; C < Combat.Conditions.Count; C++)
             {
                 ActiveCondition Source = Combat.Conditions[C];
@@ -747,19 +1925,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Copy.Value = Source.Value;
                 Copy.Floor = Source.Floor;
                 Copy.Status = Source.Status;
+                Copy.StatusAmount = Source.StatusAmount;
                 Copy.Circumstance = Source.Circumstance;
                 Copy.CircumstanceValue = Source.CircumstanceValue;
                 Copy.Actions = Source.Actions;
                 Copy.FlatCheck = Source.FlatCheck;
                 Copy.CastCheck = Source.CastCheck;
+                Copy.SightCheck = Source.SightCheck;
                 Copy.Clock = Source.Clock;
                 Copy.Rounds = Source.Rounds;
                 Copy.Flag = Source.Flag;
                 Copy.Speed = Source.Speed;
                 Copy.LosesReaction = Source.LosesReaction;
+                Copy.ActionLossOverlap = Source.ActionLossOverlap;
                 Copy.Help = Source.Help;
                 Copy.Weight = Source.Weight;
+                Copy.WeaknessTypes = Source.WeaknessTypes;
+                Copy.InteractionsToEnd = Source.InteractionsToEnd;
+                Copy.LastsWithCondition = Source.LastsWithCondition;
+                Copy.NoHostileActionsAgainstSource = Source.NoHostileActionsAgainstSource;
+                Copy.PenaltiesAgainstSourceOnly = Source.PenaltiesAgainstSourceOnly;
+                Copy.RecoverySave = Source.RecoverySave;
+                Copy.RecoveryDifficulty = Source.RecoveryDifficulty;
+                Copy.RecoveryReducesRounds = Source.RecoveryReducesRounds;
+                Copy.RecoveryIncapacitationRank = Source.RecoveryIncapacitationRank;
+                Copy.RecoveryAtSourceTurnStart = Source.RecoveryAtSourceTurnStart;
+                Copy.StatusPenaltyTraitPaths = Source.StatusPenaltyTraitPaths;
+                Copy.SourceDifficulty = Source.SourceDifficulty;
+                Copy.FloorNeedsSourceSight = Source.FloorNeedsSourceSight;
+                Copy.InteractionCheck = Source.InteractionCheck;
+                Copy.QuickenedActions = Source.QuickenedActions;
                 Copy.Source = Source.Source;
+                Copy.OriginSpell = Source.OriginSpell;
+                Copy.OriginCreature = Source.OriginCreature;
+                Copy.Asset = Source.Asset;
                 Body.Combat.Conditions.Add(Copy);
             }
 
@@ -771,6 +1970,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Body.Combat.SpeedPenaltyFeet = Combat.SpeedPenaltyFeet;
             Body.Combat.SeesConcealed = Combat.SeesConcealed;
+            Body.Combat.Vision = Combat.Vision;
+            Body.Combat.DrainedHitPoints = Combat.DrainedHitPoints;
             return Body;
         }
     }

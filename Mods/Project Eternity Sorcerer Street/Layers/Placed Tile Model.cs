@@ -3,7 +3,6 @@ using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>One model of a square's terrain type, placed on that square.</summary>
     public class PlacedTileModel
     {
         public readonly Animated3DModel Model;

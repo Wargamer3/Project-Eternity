@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What the item of a defeated creature leaves behind, once the creature's own rewards were given. The victory abilities follow.</summary>
     public sealed class ActionPanelBattleItemDefeatRewardsPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleItemDefeatRewardsPhase";

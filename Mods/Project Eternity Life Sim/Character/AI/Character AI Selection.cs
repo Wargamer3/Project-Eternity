@@ -87,13 +87,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public void MarkTieSet(List<AIBehavior> TieSet)
+        public void MarkTieSet(List<AIBehavior> ListTiedBehavior)
         {
             foreach (AIBehaviorEvaluation ConsideredBehavior in ListBehaviorEvaluation)
             {
-                foreach (AIBehavior ActiveTiedBehavior in TieSet)
+                foreach (AIBehavior TiedBehavior in ListTiedBehavior)
                 {
-                    if (ConsideredBehavior.SourceBehavior == ActiveTiedBehavior)
+                    if (ConsideredBehavior.SourceBehavior == TiedBehavior)
                     {
                         ConsideredBehavior.InSelectionTieSet = true;
                         break;
@@ -118,6 +118,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void PickIdleAIGoal(GameTime gameTime)
         {
             if (Character.Combat.InPractice)
+            {
+                return;
+            }
+            if (Character.SharedMapContex != null && Character.SharedMapContex.RootMapContainer != null && Character.SharedMapContex.RootMapContainer.DefersIdleGoalAI(Character))
             {
                 return;
             }
@@ -150,15 +154,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Character.AI.AITimer = CharacterAI.IdleRetrySeconds;
                 }
-                NavMapGameManager Manager = Character.SharedMapContex.RootMapContainer;
-                if (Character.AI.AIProfile == null && Manager != null && !TownLife.Riding(Character))
-                {
-                    HouseholdMind.Act(Character, Manager.Home, Character.SimHour);
-                    if (Character.Orders.TopObjective() != null || Character.Life.Away.Busy)
-                    {
-                        Decision.Select(null, "No eligible behavior; started default household work.");
-                    }
-                }
 
                 return;
             }
@@ -183,18 +178,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<AIBehavior> ListConsideredBehavior = AutonomousBehaviors(out ListForbidden);
             ListConsideredBehavior.RemoveAll(ActiveBehavior => !(ActiveBehavior is OverworldCombatBehavior));
             ListForbidden.RemoveAll(ActiveBehavior => !(ActiveBehavior is OverworldCombatBehavior));
+            // A condition such as fleeing or confused leaves only the behavior it forces.
+            string ForcedBehaviorName = ConditionRules.GetForcedBehaviorName(Character);
+            if (ForcedBehaviorName.Length > 0)
+            {
+                for (int B = ListConsideredBehavior.Count - 1; B >= 0; B--)
+                {
+                    if (ListConsideredBehavior[B].BehaviorName != ForcedBehaviorName)
+                    {
+                        ListConsideredBehavior.RemoveAt(B);
+                    }
+                }
+            }
+
             AIDecisionTrace Decision = ScoreAIBehaviors(ListConsideredBehavior, "Combat action", ListForbidden);
             LastAIDecision = Decision;
             return SelectBestAIBehavior(ListConsideredBehavior, Decision);
-        }
-
-        internal bool HasEligibleCombatStrike()
-        {
-            List<AIBehavior> ListForbidden;
-            List<AIBehavior> ListConsideredBehavior = AutonomousBehaviors(out ListForbidden);
-            ListConsideredBehavior.RemoveAll(ActiveBehavior => !(ActiveBehavior is OverworldCombatBehavior CombatBehavior) || CombatBehavior.CombatAction != OverworldCombatAction.Strike);
-            ScoreAIBehaviors(ListConsideredBehavior, "Strike opportunity", new List<AIBehavior>());
-            return ListConsideredBehavior.Exists(ActiveBehavior => ActiveBehavior.EligibilityWeight > 0);
         }
 
         AIBehavior SelectBestAIBehavior(List<AIBehavior> ListBehaviorEvaluation, AIDecisionTrace Decision)
@@ -203,29 +202,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int BestWeight = 0;
             int BestUrgency = 0;
 
-            foreach (AIBehavior ConsideredBehavior in ListBehaviorEvaluation)
+            foreach (AIBehavior EvaluatedBehavior in ListBehaviorEvaluation)
             {
-                if (ConsideredBehavior.EligibilityWeight <= 0)
+                if (EvaluatedBehavior.EligibilityWeight <= 0)
                 {
                     continue;
                 }
 
-                if (ConsideredBehavior.EligibilityWeight > BestWeight)
+                if (EvaluatedBehavior.EligibilityWeight > BestWeight)
                 {
                     ListBest.Clear();
-                    ListBest.Add(ConsideredBehavior);
-                    BestWeight = ConsideredBehavior.EligibilityWeight;
-                    BestUrgency = EffectiveUrgency(ConsideredBehavior);
+                    ListBest.Add(EvaluatedBehavior);
+                    BestWeight = EvaluatedBehavior.EligibilityWeight;
+                    BestUrgency = EffectiveUrgency(EvaluatedBehavior);
                 }
-                else if (ConsideredBehavior.EligibilityWeight == BestWeight && EffectiveUrgency(ConsideredBehavior) > BestUrgency)
+                else if (EvaluatedBehavior.EligibilityWeight == BestWeight && EffectiveUrgency(EvaluatedBehavior) > BestUrgency)
                 {
                     ListBest.Clear();
-                    ListBest.Add(ConsideredBehavior);
-                    BestUrgency = EffectiveUrgency(ConsideredBehavior);
+                    ListBest.Add(EvaluatedBehavior);
+                    BestUrgency = EffectiveUrgency(EvaluatedBehavior);
                 }
-                else if (ConsideredBehavior.EligibilityWeight == BestWeight && EffectiveUrgency(ConsideredBehavior) == BestUrgency)
+                else if (EvaluatedBehavior.EligibilityWeight == BestWeight && EffectiveUrgency(EvaluatedBehavior) == BestUrgency)
                 {
-                    ListBest.Add(ConsideredBehavior);
+                    ListBest.Add(EvaluatedBehavior);
                 }
             }
 
@@ -241,7 +240,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Chosen;
         }
 
-        internal List<AIBehavior> AutonomousBehaviors(out List<AIBehavior> Forbidden)
+        // Picks the behavior that answers a sub-goal: the highest weight among the goal's behaviors, after the authored adjustment and the personality deltas.
+        // The first listed keeps a tie, so a replan makes the same choice.
+        public AIBehavior PickAIBehaviorForGoal(string GoalName)
+        {
+            List<AIBehavior> ListGoalBehavior = new List<AIBehavior>();
+            List<AIBehavior> ListOwnBehavior;
+            if (Character.AI.DicBehaviorsByGoal.TryGetValue(GoalName, out ListOwnBehavior))
+            {
+                ListGoalBehavior.AddRange(ListOwnBehavior);
+            }
+
+            foreach (AIBehavior ActiveGrantedBehavior in Character.AI.ListGrantedAutonomousBehaviors)
+            {
+                if (ActiveGrantedBehavior.GoalName == GoalName)
+                {
+                    ListGoalBehavior.Add(ActiveGrantedBehavior);
+                }
+            }
+
+            AIBehavior PreferredBehavior = null;
+            long HighestWeight = 0;
+            foreach (AIBehavior ConsideredBehavior in ListGoalBehavior)
+            {
+                if (IsForbidden(ConsideredBehavior.BehaviorName))
+                {
+                    continue;
+                }
+
+                ConsideredBehavior.UpdatePrecondition(CharacterAI.PickEvent, Character.SharedMapContex.RootMapContainer);
+                if (ConsideredBehavior.EligibilityWeight <= 0)
+                {
+                    continue;
+                }
+
+                long AdjustedWeight = (long)ConsideredBehavior.EligibilityWeight + ConsideredBehavior.WeightAdjustment + WeightDelta(ConsideredBehavior.BehaviorName);
+                if (AdjustedWeight > HighestWeight)
+                {
+                    HighestWeight = AdjustedWeight;
+                    PreferredBehavior = ConsideredBehavior;
+                }
+            }
+
+            return PreferredBehavior;
+        }
+
+        public List<AIBehavior> AutonomousBehaviors(out List<AIBehavior> Forbidden)
         {
             AcceptGrants();
 
@@ -352,7 +396,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        internal AIDecisionTrace ScoreAIBehaviors(List<AIBehavior> ListBehaviorEvaluation, string DecisionType, List<AIBehavior> Forbidden)
+        public AIDecisionTrace ScoreAIBehaviors(List<AIBehavior> ListBehaviorEvaluation, string DecisionType, List<AIBehavior> Forbidden)
         {
             AIDecisionTrace Decision = new AIDecisionTrace(DecisionType);
             Dictionary<AIBehavior, int> DicBaseWeights = new Dictionary<AIBehavior, int>();
@@ -364,7 +408,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DicEligibleWeights.Add(ConsideredBehavior, Weight);
                 if (Weight > 0)
                 {
-                    long AdjustedWeight = (long)Weight + ConsideredBehavior.WeightAdjustment + NeedSeverity(ConsideredBehavior.GoalName);
+                    long AdjustedWeight = (long)Weight + ConsideredBehavior.WeightAdjustment + ConsideredBehavior.NeedSeverity;
                     if (AdjustedWeight < 0)
                     {
                         Weight = 0;
@@ -407,25 +451,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 string SuppressionReason = string.Empty;
-                bool MissedRealTimeWindow = MissesRealTimeWindow(ConsideredBehavior);
-                bool MissedTurnPoints = MissesTurnPoints(ConsideredBehavior);
-                if (MissedRealTimeWindow || MissedTurnPoints)
+                if (MissesTurnPoints(ConsideredBehavior))
                 {
                     Adjusted = 0;
-                    if (MissedRealTimeWindow)
-                    {
-                        SuppressionReason = "Exceeds available real-time window.";
-                    }
-
-                    if (MissedTurnPoints)
-                    {
-                        if (!string.IsNullOrEmpty(SuppressionReason))
-                        {
-                            SuppressionReason += " ";
-                        }
-
-                        SuppressionReason += "Exceeds remaining turn action points.";
-                    }
+                    SuppressionReason = "Exceeds remaining turn action points.";
                 }
                 else if (Adjusted == 0)
                 {
@@ -436,48 +465,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Decision.ListBehaviorEvaluation.Add(new AIBehaviorEvaluation(ConsideredBehavior, BaseWeight, Delta, Adjusted, SuppressionReason, true, EffectiveUrgency(ConsideredBehavior)));
             }
 
-            foreach (AIBehavior ActiveBehavior in Forbidden)
+            foreach (AIBehavior ForbiddenBehavior in Forbidden)
             {
-                Decision.ListBehaviorEvaluation.Add(new AIBehaviorEvaluation(ActiveBehavior, 0, 0, 0, "Forbidden by personality.", false));
+                Decision.ListBehaviorEvaluation.Add(new AIBehaviorEvaluation(ForbiddenBehavior, 0, 0, 0, "Forbidden by personality.", false));
             }
 
             return Decision;
         }
 
-        int NeedSeverity(string GoalName)
-        {
-            int Need;
-            int Threshold;
-            switch (GoalName)
-            {
-                case CharacterAI.EatGoal: Need = Character.Hunger; Threshold = Character.AI.HungerBehaviorThreshold; break;
-
-                case CharacterAI.SleepGoal: Need = Character.Sleep; Threshold = Character.AI.SleepBehaviorThreshold; break;
-
-                case CharacterAI.HygieneGoal: Need = Character.Hygiene; Threshold = Character.AI.HygieneBehaviorThreshold; break;
-
-                case CharacterAI.BladderGoal: Need = Character.Bladder; Threshold = Character.AI.BladderBehaviorThreshold; break;
-
-                case CharacterAI.SocialGoal: Need = Character.Social; Threshold = Character.AI.SocialBehaviorThreshold; break;
-
-                case "Fun": Need = Character.Fun; Threshold = Character.AI.FunBehaviorThreshold; break;
-
-                case "Comfort": Need = Character.Comfort; Threshold = Character.AI.ComfortBehaviorThreshold; break;
-
-                default: return 0;
-            }
-
-            return System.Math.Max(0, System.Math.Min(100, Need) - Threshold);
-        }
-
         internal int EffectiveUrgency(AIBehavior Behavior)
         {
-            return (int)System.Math.Min(int.MaxValue, (long)Behavior.Urgency + NeedSeverity(Behavior.GoalName));
+            return (int)System.Math.Min(int.MaxValue, (long)Behavior.Urgency + Behavior.NeedSeverity);
         }
 
         bool IsOnlyCriticalOption(AIBehavior Behavior, List<AIBehavior> ListBehaviorEvaluation, Dictionary<AIBehavior, int> BaseWeights)
         {
-            if (!IsCriticalGoal(Behavior.GoalName))
+            if (!Behavior.AnswersCriticalNeed)
             {
                 return false;
             }
@@ -492,36 +495,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Available == 1;
-        }
-
-        bool IsCriticalGoal(string GoalName)
-        {
-            if (GoalName == CharacterAI.EatGoal && Character.Hunger >= Character.AI.HungerBehaviorThreshold)
-            {
-                return true;
-            }
-
-            if (GoalName == CharacterAI.SleepGoal && Character.Sleep >= Character.AI.SleepBehaviorThreshold)
-            {
-                return true;
-            }
-
-            if (GoalName == CharacterAI.HygieneGoal && Character.Hygiene >= Character.AI.HygieneBehaviorThreshold)
-            {
-                return true;
-            }
-
-            if (GoalName == CharacterAI.BladderGoal && Character.Bladder >= Character.AI.BladderBehaviorThreshold)
-            {
-                return true;
-            }
-
-            if (GoalName == CharacterAI.SocialGoal && Character.Social >= Character.AI.SocialBehaviorThreshold)
-            {
-                return true;
-            }
-
-            return false;
         }
 
         int WeightDelta(string BehaviorName)
@@ -541,40 +514,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Delta;
         }
 
-        internal int DurationAdjust()
-        {
-            int Adjust = 0;
-            foreach (Personality ActivePersonality in Character.AI.ListPersonality)
-            {
-                Adjust += ActivePersonality.DurationAdjustSeconds;
-            }
-
-            return Adjust;
-        }
-
-        internal bool WaivesRealTimeBudget()
-        {
-            foreach (Personality ActivePersonality in Character.AI.ListPersonality)
-            {
-                if (ActivePersonality.WaiveRealTimeBudget)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        bool MissesRealTimeWindow(AIBehavior Behavior)
-        {
-            if (Character.Combat.CombatEncounter != null || !Character.AI.HasAffordableWindow || WaivesRealTimeBudget())
-            {
-                return false;
-            }
-
-            return Character.AI.EstimateDuration(Behavior) > Character.AI.AffordableSeconds;
-        }
-
         bool MissesTurnPoints(AIBehavior Behavior)
         {
             if (!Character.AI.TurnBased)
@@ -582,25 +521,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            int ActionPointsRemaining2;
+            int ActionPointsRemaining;
 
             if (Character.Combat.CombatEncounter == null)
             {
-                ActionPointsRemaining2 = Character.AI.ActionPointsRemaining;
+                ActionPointsRemaining = Character.AI.ActionPointsRemaining;
             }
             else
             {
-                ActionPointsRemaining2 = Character.Combat.ActionsLeft;
+                ActionPointsRemaining = Character.Combat.ActionsLeft;
+                if (Behavior is OverworldCombatBehavior && (Character.Combat.CanSpendQuickenedStride(1) || Character.Combat.CanSpendQuickenedStrike()))
+                {
+                    ActionPointsRemaining++;
+                }
             }
 
-            return Character.AI.BillActionCost(Behavior) > (ActionPointsRemaining2);
+            return Character.AI.BillActionCost(Behavior) > ActionPointsRemaining;
         }
 
         internal bool IsBehaviorAlreadyQueued(AIBehavior Behavior)
         {
-            foreach (AIObjective ActiveLevel in Character.Orders.ListAIObjective)
+            foreach (AIObjective ActiveObjective in Character.Orders.ListAIObjective)
             {
-                if (ActiveLevel.ChosenBehavior == Behavior)
+                if (ActiveObjective.ChosenBehavior == Behavior)
                 {
                     return true;
                 }
@@ -623,24 +566,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool CanUseDungeonCombatBehavior(AIBehavior Behavior)
         {
             List<AIBehavior> ListForbidden;
-            return AutonomousBehaviors(out ListForbidden).Contains(Behavior) && (!(Behavior is DungeonSpellPositionBehaviorBase) || HasDungeonSpellCapability());
-        }
-
-        internal bool HasDungeonSpellCapability()
-        {
-            List<AIBehavior> ListForbidden;
-            return AutonomousBehaviors(out ListForbidden).Exists(ActiveBehavior => ActiveBehavior is DungeonSpellBehaviorBase
-                && (long)DungeonSpellBehaviorBase.CastingWeight + ActiveBehavior.WeightAdjustment + WeightDelta(ActiveBehavior.BehaviorName) > 0 && !MissesRealTimeWindow(ActiveBehavior)
-                && !MissesTurnPoints(ActiveBehavior));
-        }
-
-        internal bool HasEligibleDungeonMelee()
-        {
-            List<AIBehavior> ListForbidden;
-            List<AIBehavior> ListConsideredBehavior = AutonomousBehaviors(out ListForbidden);
-            ListConsideredBehavior.RemoveAll(ActiveBehavior => !(ActiveBehavior is DungeonMeleeBehaviorBase));
-            ScoreAIBehaviors(ListConsideredBehavior, "Dungeon melee opportunity", new List<AIBehavior>());
-            return ListConsideredBehavior.Exists(ActiveBehavior => ActiveBehavior.EligibilityWeight > 0);
+            return AutonomousBehaviors(out ListForbidden).Contains(Behavior);
         }
     }
 }

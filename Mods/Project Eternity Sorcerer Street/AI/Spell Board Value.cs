@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return 0;
             }
 
-            AISpellPreview Preview = new AISpellPreview(SpellContext)
+            AIEffectPreview Preview = new AIEffectPreview(SpellContext)
             {
                 ExpectedPlayerState = new AIExpectedPlayerState(SpellContext.Target),
                 ResourceEstimates = new AISpellResourcesEstimates(Params, SpellContext),

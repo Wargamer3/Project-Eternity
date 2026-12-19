@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
@@ -8,10 +9,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class CharacterRendering
     {
         private readonly PlayerCharacter Character;
+        private readonly List<Weapon> ListShownWeapon;
 
         internal CharacterRendering(PlayerCharacter Character)
         {
             this.Character = Character;
+            ListShownWeapon = new List<Weapon>();
         }
 
         public void Draw2DOnMap(CustomSpriteBatch g, Vector3 Position, int SizeX, int SizeY, Color UnitColor)
@@ -35,7 +38,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Physics keeps the cylinder StandClearance above the mesh so it does not snag.
             // The skeleton is already at full length, so the feet cannot reach down across that gap.
             Place.Y -= GetGroundClearance();
-            return Character.ScaleMatrix * Character.RotationMatrix * Matrix.CreateTranslation(Place);
+            Matrix Facing = Character.ScaleMatrix * Character.RotationMatrix;
+            Place += Vector3.TransformNormal(Character.Animation.LadderRootOffset(), Facing);
+            return Facing * Matrix.CreateTranslation(Place);
         }
 
         // How far the posed body is being held above the ground it is standing on.
@@ -67,7 +72,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection, Vector3 ChunkShift)
+        // DrawsBody is false for the body the camera looks out of: only what it holds is drawn.
+        public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection, Vector3 ChunkShift, bool DrawsBody)
         {
             if (Character.Life.Away.Busy)
             {
@@ -95,21 +101,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float WetWorld = Character.WorldMatrix.Translation.Y + Character.Movement.WetLine;
             if (Character.Animation.BodyModel != null)
             {
-                Character.Animation.BodyModel.Light = SkyDraw.CharacterLight(Character.WorldMatrix);
+                ModelLight BodyLight = SkyDraw.CharacterLight(Character.WorldMatrix);
+                float HiddenSky = RockCover.GetHiddenSky(Character.SharedMapContex.CurrentMapInfo, Character.Position.X, Character.Position.Y, Character.Position.Z + PracticeMath.UnitsPerMeter);
+                BodyLight = LifeSimModelLighting.UnderRock(BodyLight, HiddenSky);
+                BodyLight.Ambient += Character.ActiveSpells.GetGlowColor();
+                Character.Animation.BodyModel.Light = BodyLight;
 
                 Character.Animation.BodyModel.SetWet(WetWorld, Character.Movement.WetAmount);
-                Character.Animation.BodyModel.Draw(View, Projection, Character.WorldMatrix);
-                LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice, Character.Animation.BodyModel.ModelContent);
-                Weapon HeldWeapon = Character.Combat.CurrentWeapon();
-                if (HeldWeapon != null && HeldWeapon.Visual != null)
+                if (DrawsBody)
                 {
-                    HeldWeapon.Visual.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, HeldWeapon.Visual, Character.WorldMatrix), Character.Animation.BodyModel.Light);
+                    Character.Animation.BodyModel.Draw(View, Projection, Character.WorldMatrix);
                 }
 
+                DrinkBottle.Draw(GraphicsDevice, Character, View, Projection, Character.WorldMatrix);
+                LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice, Character.Animation.BodyModel.ModelContent);
                 WeaponVisual Shield = Character.Combat.CarriedShieldVisual();
+                Character.Animation.CopyShownWeapons(ListShownWeapon, Shield);
+                foreach (Weapon ShownWeapon in ListShownWeapon)
+                {
+                    ShownWeapon.Visual.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, ShownWeapon.Visual, Character.WorldMatrix), Character.Animation.BodyModel.Light);
+                }
+
                 if (Shield != null)
                 {
                     Shield.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, Shield, Character.WorldMatrix), Character.Animation.BodyModel.Light);
+                }
+
+                foreach (ArrowFlight ShotArrow in Character.Animation.ListArrowFlight)
+                {
+                    ShotArrow.Draw(Character, RenderResources, View, Projection, Character.Animation.BodyModel.Light);
                 }
 
                 return;

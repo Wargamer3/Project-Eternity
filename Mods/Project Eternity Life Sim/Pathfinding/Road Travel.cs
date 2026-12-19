@@ -18,11 +18,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Piece.Interaction)
             {
                 case "Dirt Road":
+                case RoadTile.FrontPathName:
                     return NavArea.DirtRoad;
+
+                case "Ford":
+                    return NavArea.ShallowWater;
 
                 case "Gravel Road":
                     return NavArea.GravelRoad;
 
+                case "Bridge":
                 case "Paved Road":
                     return NavArea.PavedRoad;
             }
@@ -34,11 +39,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             switch (Area)
             {
-                case NavArea.DirtRoad: return 1.1f;
+                case NavArea.DirtRoad:
+                    return 1.1f;
 
-                case NavArea.GravelRoad: return 1.2f;
+                case NavArea.GravelRoad:
+                    return 1.2f;
 
-                case NavArea.PavedRoad: return 1.3f;
+                case NavArea.PavedRoad:
+                    return 1.3f;
             }
             return 1f;
         }
@@ -214,6 +222,115 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             return ListFound;
+        }
+
+        internal static List<BoxVolume> FordBeds(MapInfo Chunk)
+        {
+            List<BoxVolume> ListBeds = new List<BoxVolume>();
+            if (Chunk.MapMapContainer == null || Chunk.Water == null || Chunk.Water.Count == 0)
+            {
+                return ListBeds;
+            }
+            foreach (RoadPatch Road in Collect(Chunk, 0f, 0f, Chunk.MapMapContainer.SpanX, Chunk.MapMapContainer.SpanY))
+            {
+                if (Road.Area == NavArea.ShallowWater)
+                {
+                    ListBeds.Add(Road.Box);
+                }
+            }
+            foreach (MapInfo Neighbor in Chunk.DicNeighbourByName.Values)
+            {
+                if (Neighbor == null || Neighbor == Chunk)
+                {
+                    continue;
+                }
+                foreach (BuildingItem Piece in Neighbor.LooseBuildings)
+                {
+                    if (Piece.Interaction == "Ford")
+                    {
+                        BoxVolume Bed = Piece.Body;
+                        Bed.Position = ChunkOrigin.Rebase(Bed.Position, Neighbor, Chunk);
+                        ListBeds.Add(Bed);
+                    }
+                }
+            }
+            return ListBeds;
+        }
+
+        // Retain only the part of a submerged terrain triangle inside the surveyed ford.
+        // Interpolating the cut vertices preserves the actual riverbed height and slope.
+        internal static void AddFordBed(MapInfo Chunk, List<BoxVolume> ListBeds, NavSourceGeometry Geometry, Vector3 A, Vector3 B, Vector3 C)
+        {
+            if (ListBeds.Count == 0)
+            {
+                return;
+            }
+            Span<Vector3> Input = stackalloc Vector3[8];
+            Span<Vector3> Output = stackalloc Vector3[8];
+            foreach (BoxVolume Bed in ListBeds)
+            {
+                Vector3 Right = new Vector3(MathF.Cos(Bed.Angle), MathF.Sin(Bed.Angle), 0f);
+                Vector3 Along = new Vector3(-Right.Y, Right.X, 0f);
+                Input[0] = A;
+                Input[1] = B;
+                Input[2] = C;
+                int Count = 3;
+                for (int S = 0; S < 4 && Count >= 3; S++)
+                {
+                    Vector3 Axis = Right;
+                    float Half = Bed.Width * .5f;
+                    if (S >= 2)
+                    {
+                        Axis = Along;
+                        Half = Bed.Length * .5f - RoadTile.DirtOverhang;
+                    }
+                    if ((S & 1) != 0)
+                    {
+                        Axis = -Axis;
+                    }
+                    int Written = 0;
+                    Vector3 Previous = Input[Count - 1];
+                    float PreviousGap = Half - Vector3.Dot(Previous - Bed.Position, Axis);
+                    for (int V = 0; V < Count; V++)
+                    {
+                        Vector3 Vertex = Input[V];
+                        float Gap = Half - Vector3.Dot(Vertex - Bed.Position, Axis);
+                        if ((PreviousGap > 0f && Gap < 0f) || (Gap > 0f && PreviousGap < 0f))
+                        {
+                            Output[Written++] = Vector3.Lerp(Previous, Vertex, PreviousGap / (PreviousGap - Gap));
+                        }
+                        if (Gap >= 0f)
+                        {
+                            Output[Written++] = Vertex;
+                        }
+                        Previous = Vertex;
+                        PreviousGap = Gap;
+                    }
+                    Output.Slice(0, Written).CopyTo(Input);
+                    Count = Written;
+                }
+                for (int V = 0; V < Count; V++)
+                {
+                    Vector3 Vertex = Input[V];
+                    float Surface = Ocean.Level;
+                    foreach (WaterVolume Water in Chunk.Water)
+                    {
+                        if (Water.Footprint(Vertex.X, Vertex.Y, out float Level, out _))
+                        {
+                            Surface = Math.Max(Surface, Level);
+                        }
+                    }
+                    if (Surface - Vertex.Z > RoadCrossing.MaximumFordDepth + .01f)
+                    {
+                        Count = 0;
+                        break;
+                    }
+                }
+                for (int V = 2; V < Count; V++)
+                {
+                    Geometry.Triangles.Add(new NavTriangle(Input[0], Input[V - 1], Input[V], NavArea.ShallowWater));
+                }
+            }
         }
 
         internal static void Mark(MapInfo Chunk, NavSourceGeometry Geometry)

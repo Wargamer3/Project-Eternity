@@ -18,8 +18,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasFocus;
         public int ShownFloor;
         public bool HideAbove;
+        internal SceneVisibility Visibility;
     }
 
+    [FirstUpdateMethods(nameof(Update))]
     public static partial class PlacedBoxDraw
     {
         static BasicEffect Effect;
@@ -27,6 +29,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static IndexBuffer Indices;
         static GraphicsDevice Device;
         static float Soak;
+        // The share of the sky the rock hides from the piece being drawn, in a cave dug into the ground.
+        static float PieceHiddenSky;
+        // The paint of the piece being drawn. Its model and box are multiplied by it; the loops set it back to white after.
+        static Vector3 PaintTint = Vector3.One;
+        static BoundingFrustum PlacedFrustum;
+        static Matrix PlacedView;
+        static Matrix PlacedProjection;
+        // Where the drawn pieces count their detail levels while the editor shows render costs, or null.
+        static PieceLodCounts LodCounts;
 
         public static void All(GraphicsDevice GraphicsDevice, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, Matrix View, Matrix Projection, int ShownFloor, bool HideAbove)
         {
@@ -101,24 +112,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Ensure(GraphicsDevice);
             Brighten();
+            SelectLodCounts(GraphicsDevice);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
+            TavernEffects Effects = LifeSimRenderResources.Get(GraphicsDevice).TavernEffects;
+            HouseLightAtlas HouseLight = LifeSimRenderResources.Get(GraphicsDevice).HouseLight;
             if (Furniture != null)
             {
-                foreach (FurnitureItem ActiveFurniture in Furniture)
+                foreach (FurnitureItem PlacedFurniture in Furniture)
                 {
-                    if (ActiveFurniture.Brushes != null && ActiveFurniture.Brushes.Count > 0)
+                    FurnitureItem ActiveFurniture = PlacedFurniture;
+                    if (Sight.Visibility != null && Sight.Visibility.Replacement != null && Sight.Visibility.Replacement.DicPreview.TryGetValue(PlacedFurniture, out FurnitureItem Preview))
+                    {
+                        ActiveFurniture = Preview;
+                    }
+                    bool HasBrushes = ActiveFurniture.Brushes != null && ActiveFurniture.Brushes.Count > 0;
+                    if (!HasBrushes)
+                    {
+                        Sit(ActiveFurniture, Ground, Owner);
+                    }
+                    if (Sight.Visibility != null && !Sight.Visibility.Shows(PlacedFurniture))
+                    {
+                        continue;
+                    }
+                    HouseLight.SelectLightmapPiece(Owner, ActiveFurniture, Shift);
+                    PaintTint = ActiveFurniture.Paint;
+                    if (HasBrushes)
                     {
                         PropBrushMesh.Draw(GraphicsDevice, ActiveFurniture, Sight.View, Sight.Projection, Shift);
                         continue;
                     }
 
-                    Sit(ActiveFurniture, Ground, Owner);
-                    DrawPiece(ActiveFurniture.Body, ActiveFurniture.Swatch, Tint(ActiveFurniture), false, false, ActiveFurniture.Model, ActiveFurniture.ModelMeters, ActiveFurniture.ModelShift, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus,
-                        Sight.HasFocus, Sight.View, Sight.Projection);
+                    if (!Sight.HideAbove || ActiveFurniture.Floor <= Sight.ShownFloor)
+                    {
+                        Effects.Add(ActiveFurniture, Shift);
+                    }
+                    int AuthoredLod = CounterEndLod(ActiveFurniture, Furniture, Shift, Sight);
+                    if (AuthoredLod == GltfModel.AutomaticLod)
+                    {
+                        AuthoredLod = HangingLod(ActiveFurniture, Shift, Sight.View, Sight.Projection, Device.Viewport.Height);
+                    }
+                    DrawPiece(ActiveFurniture.VisibleBody(), ActiveFurniture.Swatch, Tint(ActiveFurniture), false, false, ActiveFurniture.Model, ActiveFurniture.ModelMeters, ActiveFurniture.ModelShift,
+                        Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus && Sight.Visibility == null, Sight.View, Sight.Projection, false,
+                        SecretaryDeskInteraction.Opening(ActiveFurniture), AuthoredLod);
                 }
             }
 
+            HouseLight.ClearLightmapPiece();
+            PaintTint = Vector3.One;
             if (Buildings == null)
             {
                 return;
@@ -126,16 +167,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (BuildingItem ActiveBuilding in Buildings)
             {
-                bool Shell = ActiveBuilding.Kind == BuildingKind.Wall || ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.Window;
-                bool Opening = ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.Window;
-                if (!Shell && HidesHouse(ActiveBuilding, Shift, Sight.Eye, Sight.Forward, Sight.Focus, Sight.HasFocus))
+                if (Sight.Visibility != null && !Sight.Visibility.Shows(ActiveBuilding))
+                {
+                    continue;
+                }
+                if (RoadTile.IsDirtStrip(ActiveBuilding))
                 {
                     continue;
                 }
 
-                DrawPiece(ActiveBuilding.Body, ActiveBuilding.Swatch, Tint(ActiveBuilding), Shell, Opening, ActiveBuilding.Model, ActiveBuilding.ModelMeters, ActiveBuilding.ModelShift, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus,
-                    Sight.View, Sight.Projection);
+                HouseLight.SelectLightmapPiece(Owner, ActiveBuilding, Shift);
+                PaintTint = ActiveBuilding.Paint;
+                if (RoadTile.IsTile(ActiveBuilding) && DrawRoadTile(ActiveBuilding, Shift, Ground, Owner, Sight))
+                {
+                    continue;
+                }
+
+                bool Shell = ActiveBuilding.Kind == BuildingKind.Wall || ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.Window;
+                bool Opening = ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.Window;
+                if (!Shell && Sight.Visibility == null && HidesHouse(ActiveBuilding, Shift, Sight.Eye, Sight.Forward, Sight.Focus, Sight.HasFocus))
+                {
+                    continue;
+                }
+
+                if (WallPlan.Shows(ActiveBuilding, Sight.ShownFloor, Sight.HideAbove))
+                {
+                    Effects.Add(ActiveBuilding, Shift);
+                }
+                DrawPiece(ActiveBuilding.Body, ActiveBuilding.Swatch, Tint(ActiveBuilding), Shell, Opening, ActiveBuilding.Model, ActiveBuilding.ModelMeters, ActiveBuilding.ModelShift, Sight.ShownFloor, Sight.HideAbove, Shift, Sight.Eye, Sight.Forward, Sight.Look, Sight.Focus, Sight.HasFocus && Sight.Visibility == null,
+                    Sight.View, Sight.Projection, ActiveBuilding.Kind == BuildingKind.OverheadBeam);
             }
+
+            HouseLight.ClearLightmapPiece();
+            PaintTint = Vector3.One;
         }
 
         public static void StandIn(GraphicsDevice GraphicsDevice, BoundingBox Bounds, in PieceSight Sight)
@@ -165,6 +229,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Ensure(GraphicsDevice);
             Brighten();
+            SelectLodCounts(GraphicsDevice);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             foreach (GatherNode ActiveNode in Chunk.ResourceNodes)
@@ -245,7 +310,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void Sit(FurnitureItem Box, HeightField Ground, Structure Owner)
         {
-            if (Box == null || Box.Floor > 0)
+            if (Box == null || Box.Floor > 0 || Box.Kind == BoxKind.Passable || Box.Interaction == BuiltLadder.Name)
             {
                 return;
             }
@@ -293,7 +358,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         static void DrawPiece(BoxVolume Box, Vector3 Swatch, Vector3 Ink, bool Shell, bool Opening, string Model, float ModelMeters, Vector3 ModelShift, int ShownFloor, bool HideAbove, Vector3 Shift,
-            Vector3 Eye, Vector3 Forward, Vector2 Look, Vector3 Focus, bool HasFocus, Matrix View, Matrix Projection)
+            Vector3 Eye, Vector3 Forward, Vector2 Look, Vector3 Focus, bool HasFocus, Matrix View, Matrix Projection, bool Overhead = false, float FurnitureOpening = -1f, int AuthoredLod = GltfModel.AutomaticLod)
         {
             if (HideAbove && Box.Floor > ShownFloor)
             {
@@ -313,20 +378,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (HideAbove && Shell && InFront(Box, Shift, Eye, Forward, Look))
+            if (HideAbove && Shell && CutawayShell(Box, Opening, Shift, Eye, Forward, Look, out BoxVolume Stub))
             {
-                if (Opening)
-                {
-                    return;
-                }
-
-                float StubTop = BuildFloor.Surface(Box.Floor) + 14f;
-                if (Base >= StubTop - 0.5f)
-                {
-                    return;
-                }
-
-                DrawnHeight = System.Math.Min(Base + Box.Height, StubTop) - Base;
+                DrawnHeight = Stub.Height;
                 if (DrawnHeight < 1f)
                 {
                     return;
@@ -346,6 +400,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            PieceHiddenSky = RockCover.GetHiddenSkyAt(Box.Position.X + Shift.X + (float)WorldAnchor.X, Box.Position.Y + Shift.Z + (float)WorldAnchor.Z, Base + DrawnHeight * .5f + Shift.Y);
             Soak = 0f;
             if (!Shell && Climate.Now.WetGround > 0.04f)
             {
@@ -357,18 +412,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            Ink *= PaintTint;
             if (Soak > 0.04f)
             {
                 Ink = Vector3.Lerp(Ink, Ink * new Vector3(0.42f, 0.48f, 0.52f), Soak);
             }
 
-            if (Prop(Model, ModelMeters, ModelShift, Box, View, Projection, Shift) || Mesh(Model, ModelMeters, ModelShift, Box, View, Projection, Shift))
+            if (Prop(Model, ModelMeters, ModelShift, Box, View, Projection, Shift) || Mesh(Model, ModelMeters, ModelShift, Box, View, Projection, Shift, Overhead, FurnitureOpening, AuthoredLod))
             {
                 return;
             }
 
             Vector3 Center = new Vector3(Box.Position.X, Base + DrawnHeight * 0.5f, Box.Position.Y) + Shift;
             Solid(Center, DrawnWidth, DrawnHeight, Box.Length, Ink, Box.Angle, 1f, View, Projection);
+            if (LodCounts != null)
+            {
+                LodCounts.AddBox(Center);
+            }
+        }
+
+        // The next pieces count their detail levels into the render costs' open group while the editor shows them.
+        static void SelectLodCounts(GraphicsDevice GraphicsDevice)
+        {
+            RenderCostFrame Costs = LifeSimRenderResources.Get(GraphicsDevice).Costs;
+            if (Costs.Enabled)
+            {
+                LodCounts = Costs.PieceLods;
+            }
+            else
+            {
+                LodCounts = null;
+            }
         }
 
         static bool BlocksView(BoxVolume Box, Vector3 Shift, Vector3 Eye, Vector3 Focus, bool HasFocus, Vector2 Look)
@@ -441,6 +515,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Hull.FootprintContains(Point.X, Point.Y);
+        }
+
+        internal static bool CutawayShell(BoxVolume Box, bool Opening, Vector3 Shift, Vector3 Eye, Vector3 Forward, Vector2 Look, out BoxVolume Stub)
+        {
+            Stub = Box;
+            if (!InFront(Box, Shift, Eye, Forward, Look))
+            {
+                return false;
+            }
+            if (Box.Width > BuildFloor.Thickness * 2f)
+            {
+                Stub.Width += BuildFloor.Thickness;
+            }
+            Stub.Height = 0f;
+            if (!Opening)
+            {
+                Stub.Height = System.Math.Min(Box.Height, BuildFloor.Surface(Box.Floor) + 14f - Box.Position.Z);
+            }
+            return true;
         }
 
         static bool InFront(BoxVolume Box, Vector3 Shift, Vector3 Eye, Vector3 Forward, Vector2 Look)

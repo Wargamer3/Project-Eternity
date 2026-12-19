@@ -7,11 +7,6 @@ using ProjectEternity.GameScreens.BattleMapScreen.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// Opens while the player taking the turn has negative magic.
-    /// The player gives up a territory or sells symbols, then comes back here until the magic is zero or more.
-    /// With no territory and no symbol left, the player is exhausted.
-    /// </summary>
     public class ActionPanelMagicDeficiencyPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "MagicDeficiencyPhase";
@@ -43,8 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (ActivePlayer.Gold >= 0)
             {
-                RemoveAllActionPanels();
-                AddToPanelListAndSelect(new ActionPanelPlayerDefault(Map));
+                Map.EndPlayerPhase();
                 return;
             }
 

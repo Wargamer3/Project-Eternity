@@ -6,7 +6,6 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //Compares the number of players still in the game who are not imprisoned.
     public sealed class SorcererStreetFreePlayerCountRequirement : SorcererStreetRequirement
     {
         private Operators.LogicOperators _LogicOperator = Operators.LogicOperators.GreaterOrEqual;

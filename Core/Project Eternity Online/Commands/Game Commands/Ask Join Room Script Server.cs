@@ -45,7 +45,10 @@ namespace ProjectEternity.Core.Online
                 {
                     Owner.DicLocalRoom[RoomID].Room.AddOnlinePlayerServer(Sender, "Player");
                     Owner.Database.UpdatePlayerCountInRoom(RoomID, (byte)LocalRoom.Room.ListOnlinePlayer.Count);
-                    Owner.ListPlayerToRemove.Add(Sender);
+                    lock (Owner.ListPlayerToRemove)
+                    {
+                        Owner.ListPlayerToRemove.Add(Sender);
+                    }
 
                     OnJoinRoomLocal(Sender, RoomID, Owner.DicLocalRoom[RoomID]);
                 }

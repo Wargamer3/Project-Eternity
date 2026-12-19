@@ -5,7 +5,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on every creature of the board at once, or only on the spell user's or the defensive ones.</summary>
     public sealed class SorcererStreetAllCreaturesTargetType : ManualSkillActivationSorcererStreet
     {
         public enum CreatureTypes { All, Defensive, Own }
@@ -63,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (TerrainSorcererStreet AffectedTerritory in GetAffectedTerritories(Spell, SpellContext))
             {
@@ -74,7 +73,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every territory whose creature the spell affects.
         public List<TerrainSorcererStreet> GetAffectedTerritories(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<TerrainSorcererStreet> ListAffectedTerritory = new List<TerrainSorcererStreet>();

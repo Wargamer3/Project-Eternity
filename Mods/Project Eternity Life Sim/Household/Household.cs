@@ -258,6 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    [FirstUpdateMethods(nameof(Tick))]
     public static class Kitchen
     {
         public static PreparedMeal FromNothing()
@@ -616,6 +617,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    [FirstUpdateMethods(nameof(Tick))]
     public class HouseholdState
     {
         public const string Id = "House";
@@ -633,9 +635,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<string, int> Pouch;
         public bool RoadOpen;
         public DungeonRun Dungeon;
+        internal DungeonEntrances Entrances;
 
         public HouseholdState()
         {
+            Entrances = new DungeonEntrances();
             Party = new DungeonParty();
             Pantry = new Dictionary<string, int>();
             Meals = new List<PreparedMeal>();
@@ -655,6 +659,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Workers.Add(Sheet);
             }
+        }
+
+        internal DungeonRun RunFor(PlaySession Session)
+        {
+            if (Session.EnteredDungeon != null)
+            {
+                return Session.EnteredDungeon;
+            }
+            foreach (DungeonRun ActiveRun in Entrances.DicOpen.Values)
+            {
+                if (ActiveRun.FloorOf.ContainsKey(Session.PartyId))
+                {
+                    return ActiveRun;
+                }
+            }
+            return Run();
         }
 
         public DungeonRun Run()
@@ -868,9 +888,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Writer.AppendInt32(Home.Pantry.Count);
-            foreach (KeyValuePair<string, int> Item in Home.Pantry)
+            foreach (KeyValuePair<string, int> PantryStack in Home.Pantry)
             {
-                string Key2 = Item.Key;
+                string Key2 = PantryStack.Key;
 
                 string KeyOrDefault;
 
@@ -884,7 +904,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Writer.AppendString(KeyOrDefault);
-                Writer.AppendInt32(Item.Value);
+                Writer.AppendInt32(PantryStack.Value);
             }
 
             Writer.AppendInt32(Home.Meals.Count);
@@ -911,6 +931,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             WorkBook.Write(Writer, Home);
+            if (Home.Entrances.Count > 0)
+            {
+                Writer.AppendBoolean(true);
+                Writer.AppendInt32(0);
+                Writer.AppendInt32(0);
+                Writer.AppendInt32(-3);
+                using System.IO.MemoryStream Stream = new System.IO.MemoryStream();
+                using System.IO.BinaryWriter Binary = new System.IO.BinaryWriter(Stream);
+                Home.Entrances.Write(Binary, true);
+                Writer.AppendByteArray(Stream.ToArray());
+            }
             Writer.AppendBoolean(Run != null);
             if (Run == null)
             {
@@ -983,6 +1014,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Run.Seed = Reader.ReadInt32();
             Run.FloorCount = Reader.ReadInt32();
             int Floors = Reader.ReadInt32();
+            if (Floors == -3)
+            {
+                using System.IO.BinaryReader Binary = new System.IO.BinaryReader(new System.IO.MemoryStream(Reader.ReadByteArray(), false));
+                Home.Entrances.Read(Binary);
+                Home.Entrances.OpenSaved(Home);
+                if (!Reader.ReadBoolean())
+                {
+                    Run = null;
+                    return;
+                }
+                Run.Seed = Reader.ReadInt32();
+                Run.FloorCount = Reader.ReadInt32();
+                Floors = Reader.ReadInt32();
+            }
             if (Floors == -2)
             {
                 DungeonSnapshot.Read(Reader.ReadByteArray(), Run);
@@ -1025,13 +1070,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class HouseholdMind
     {
-        public static void Act(PlayerCharacter Who, HouseholdState Home, double Now)
+        // Brings the member's trade, skills and stock up to date, then gives the steps of the household work the member does now.
+        // No step when no work is open to the member.
+        public static List<AutomatedAction> PlanWorkAI(PlayerCharacter Who, HouseholdState Home, double Now)
         {
-            if (Who == null || Home == null)
-            {
-                return;
-            }
-
             Trades.Apply(Who, Home);
             SkillBook.ReadOnto(Home, Who);
             Dictionary<string, int> DicPile = TownLife.Pile(Who, Home.Pantry);
@@ -1042,76 +1084,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TaskPick Pick = Work.Choose(Who.Life, Who.Hunger >= Who.AI.HungerBehaviorThreshold, Who.Sleep >= Who.AI.SleepBehaviorThreshold, Home.Stations);
             if (!Pick.Act)
             {
-                return;
+                return new List<AutomatedAction>();
             }
 
-            if (Pick.Skill == LifeSkill.Mining)
+            List<AutomatedAction> ListStep = WorkJob.StepsFor(Who, Home, Pick.Skill, Now);
+            if (ListStep.Count > 0 || Pick.Skill == LifeSkill.Mining)
             {
-                WorkJob.Assign(Who, Home, Pick.Skill, Now);
-                return;
+                return ListStep;
             }
 
-            if (WorkJob.Assign(Who, Home, Pick.Skill, Now))
-            {
-                return;
-            }
-
+            // No station to walk to: the member works where it stands.
             if (Pick.Skill == LifeSkill.Hunting || Pick.Skill == LifeSkill.Foraging)
             {
-                if (Who.CityId >= 0)
-                {
-                    TownBook.DepositAway(Who.Life, Pick.Skill, DicPile);
-                }
-                else
-                {
-                    DungeonOrders.SendAway(Who, Pick.Skill, Home, Now);
-                }
-
-                return;
+                ListStep.Add(new AwayWorkStep(Who, Home, Pick.Skill));
             }
-
-            if (Pick.Skill == LifeSkill.Gardening || Pick.Skill == LifeSkill.Fishing)
+            else
             {
-                Work.Tend(Who.Life, Pick.Skill, DicPile);
-                return;
+                ListStep.Add(new StationStep(Who, Home, Pick.Skill));
             }
 
-            if (Pick.Skill == LifeSkill.Cooking)
-            {
-                PreparedMeal Meal = Kitchen.Cook(Who.Life.Cooking, Cookbook.Stew, DicPile);
-                if (Meal == null)
-                {
-                    Meal = Kitchen.FromNothing();
-                }
-
-                Kitchen.PlaceOnTable(Meal, Now);
-                Home.Meals.Add(Meal);
-                Who.Life.AddRank(LifeSkill.Cooking);
-                return;
-            }
-
-            if (Pick.Skill == LifeSkill.Blacksmithing)
-            {
-                Recipe Next = Cookbook.BestSmith(Who.Life, DicPile);
-                Recipe Next2 = Next;
-
-                Recipe NextOrDefault;
-
-                if (Next2 != null)
-                {
-                    NextOrDefault = Next2;
-                }
-                else
-                {
-                    NextOrDefault = Cookbook.Blade;
-                }
-
-                Work.Craft(Who.Life, NextOrDefault, DicPile, Home.Reserved);
-            }
-            else if (Pick.Skill == LifeSkill.Alchemy)
-            {
-                Work.Craft(Who.Life, Cookbook.Tonic, DicPile, Home.Reserved);
-            }
+            return ListStep;
         }
     }
 }

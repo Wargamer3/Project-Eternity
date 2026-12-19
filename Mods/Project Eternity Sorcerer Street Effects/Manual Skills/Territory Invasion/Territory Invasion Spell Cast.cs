@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for an invasion spell and applies its effects on the invaded territory.</summary>
     public sealed class TerritoryInvasionSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;

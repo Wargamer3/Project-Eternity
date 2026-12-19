@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature receives land effect from lands of any element.
-    public sealed class EnchantMimicryEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantMimicryEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Mimicry";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             string Element = Params.Map.TerrainHolder.ListTerrainType[ExpectedCreatureState.Territory.TerrainTypeIndex];
             int ExistingLandHP = BattleTerrainBonuses.GetLandBonus(ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None), Element, ExpectedCreatureState.LandLevel);
 

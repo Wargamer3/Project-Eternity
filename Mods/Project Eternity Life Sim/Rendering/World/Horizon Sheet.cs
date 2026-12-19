@@ -1,4 +1,5 @@
-﻿using System;
+using System.Collections.Generic;
+using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,19 +10,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class HorizonSheet
     {
-        const int Format = 1;
-        const float SampleMeters = 128f;
+        // Each sample keeps the ground's height, its paint, and the level of the water over it, so the far ground shows the lakes and
+        // rivers of the chunks past the loaded ones.
+        const int Format = 4;
+        // Where no water covers a sample, its water level sits this far under the ground. The far water's shore then falls between a wet
+        // sample and a dry one.
+        const float DryDepth = 8f;
+        // The most samples along a side. The generators' grids stay within it, so the sheet keeps their spacing.
+        const int MaximumSamples = 4097;
 
+        static WorldSlot LoadedSlot;
         static float[] Samples;
+        static Color[] ArrayGroundPaint;
+        static float[] ArrayWaterLevel;
         static int CountX;
         static int CountZ;
         static float OriginX;
         static float OriginZ;
         static float StepX;
         static float StepZ;
-        static VertexBuffer Vertices;
-        static IndexBuffer Indices;
-        static int Triangles;
         static VertexBuffer ReflectionVertices;
         static IndexBuffer ReflectionIndices;
         static int ReflectionTriangles;
@@ -39,9 +46,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         }
-        static bool MeshReady;
+        // The ground's own grid spacing, which sheets drawn over the far ground follow.
+        public static float SampleSpacing
+        {
+            get
+            {
+                return Math.Min(StepX, StepZ);
+            }
+        }
+        static bool SavePending;
 
         public static bool Ready { get; private set; }
+        // The projection the horizon drew with this frame, from 4 units to its far plane.
+        public static Matrix GroundProjection { get; private set; }
 
         static HorizonSheet()
         {
@@ -49,28 +66,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
-        public static int Cells(float Span)
+        // How many samples cover Span at Spacing, the spacing of the ground's own grid.
+        public static int Cells(float Span, float Spacing)
         {
-            float Target = SampleMeters * PracticeMath.UnitsPerMeter;
-            if (Span <= Target)
-            {
-                return 2;
-            }
-
-            int Count = (int)Math.Floor(Span / Target) + 1;
-            if (Count > 513)
-            {
-                return 513;
-            }
-            else
-            {
-                return Count;
-            }
+            int Count = Convert.ToInt32(Math.Round(Span / Spacing)) + 1;
+            return Math.Clamp(Count, 2, MaximumSamples);
         }
 
         public static float[] Downsample(float[,] Grid, int Size, float Origin, float Spacing, float Span, out int Count, out float Step)
         {
-            Count = Cells(Span);
+            Count = Cells(Span, Spacing);
             if (Count > 1)
             {
                 Step = Span / (Count - 1);
@@ -97,39 +102,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ArrayDown;
         }
 
-        public static void Write(WorldSlot Slot, float[,] Heights, int Size, float Origin, float Spacing, float Span)
-        {
-            if (Slot == null || string.IsNullOrEmpty(Slot.Folder) || Heights == null)
-            {
-                return;
-            }
-
-            float[] ArrayDown = Downsample(Heights, Size, Origin, Spacing, Span, out int Count, out float Step);
-            Save(Slot, Count, Count, Origin, Origin, Step, Step, ArrayDown);
-        }
-
         public static void Load(WorldSlot Slot)
         {
+            LoadedSlot = Slot;
+            SavePending = false;
             Ready = false;
-            MeshReady = false;
             Release();
             if (Slot == null || string.IsNullOrEmpty(Slot.Folder))
             {
                 return;
             }
 
-            if (!File.Exists(Slot.HorizonPath))
+            if (File.Exists(Slot.HorizonPath))
             {
-                if (!BuildFromChunks(Slot))
-                {
-                    return;
-                }
+                Read(Slot.HorizonPath);
             }
-
-            Read(Slot.HorizonPath);
+            if (!Ready && BuildFromChunks(Slot))
+            {
+                Read(Slot.HorizonPath);
+            }
         }
 
         public static void Draw(GraphicsDevice Device, Camera3D Camera, WorldClock Clock, NavMapGameManager World, PlayerCharacter Who)
+        {
+            Draw(Device, Camera, Clock, World, Who, null, null);
+        }
+
+        internal static void Draw(GraphicsDevice Device, Camera3D Camera, WorldClock Clock, NavMapGameManager World, PlayerCharacter Who,
+            HashSet<Structure> Detailed, SceneVisibility Visibility)
         {
             if (!Ready || Device == null || Camera == null)
             {
@@ -140,13 +140,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Near = 800f;
             float Far = Math.Max(20000f, Span * 2f);
             float Scale = Far * 0.92f / 8000f;
+            LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(Device).PassTimings;
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.HorizonSky);
             SkyDraw.Draw(Device, Camera, Clock, World, Near, Far, Scale);
-            EnsureMesh(Device);
-            if (!MeshReady)
-            {
-                return;
-            }
-
+            // The sky writes its depth with its own projection, from Near. The far ground and the sea use a projection from 4 units, whose
+            // depth would put them behind the sky past about a hundred units, so the sky's depth is dropped.
+            Device.Clear(ClearOptions.DepthBuffer, Color.Black, 1f, 0);
+            PassTimings.EndPass();
             Viewport Pane = Device.Viewport;
             float Aspect;
             if (Pane.Height > 0)
@@ -157,17 +157,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1.6f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, Near, Far);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 4f, Far);
+            GroundProjection = Projection;
             Vector3 Origin = new Vector3(-(float)WorldAnchor.X, 0f, -(float)WorldAnchor.Z);
             SkyDraw.FarFogSpan = Math.Max(24000f, Span * 0.35f);
             float Haze = SkyDraw.FogSpan;
-            HeightDraw.DrawSheet(Device, Vertices, Indices, Triangles, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor, Vector3.One, true);
-            ForestCanopy.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+            // In a closed cave, the rock hides the far ground and the forests' roofs.
+            if (!UndergroundView.IsEnclosed)
+            {
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.HorizonGround);
+                FarGround.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+                PassTimings.EndPass();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Roofs);
+                ForestCanopy.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+                PassTimings.EndPass();
+            }
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Roads);
             RoadRibbon.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+            PassTimings.EndPass();
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.RideGuide);
             RideGuide.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor, Who);
-            TownMass.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
+            PassTimings.EndPass();
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Towns);
+            TownMass.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor, Detailed, Visibility);
+            PassTimings.EndPass();
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Ocean);
             Ocean.HazeSpan = Haze;
             Ocean.DrawHorizon(Device, Camera.View, Projection, Far * 0.92f);
+            PassTimings.EndPass();
         }
 
         public static int DrawReflection(GraphicsDevice Device, Matrix View, Matrix Projection)
@@ -175,6 +192,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Ready)
             {
                 return 0;
+            }
+            WarmReflection(Device);
+            HeightDraw.DrawSheet(Device, ReflectionVertices, ReflectionIndices, ReflectionTriangles, View, Projection, new Vector3(-(float)WorldAnchor.X, 0, -(float)WorldAnchor.Z), SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor, Vector3.One, true);
+            return ReflectionTriangles;
+        }
+
+        internal static void WarmReflection(GraphicsDevice Device)
+        {
+            if (!Ready)
+            {
+                return;
             }
         
             if (ReflectionVertices == null || ReflectionVertices.GraphicsDevice != Device)
@@ -202,8 +230,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         HeightAt(AtX, Math.Max(OriginZ, AtZ - ZStep), out float Down);
                         HeightAt(AtX, Math.Min(OriginZ + StepZ * (CountZ - 1), AtZ + ZStep), out float Up);
                         Vector3 Normal = Vector3.Normalize(new Vector3((Left - Right) / Math.Max(XStep * 2, 1), 1, (Down - Up) / Math.Max(ZStep * 2, 1)));
-                        float Slope = new Vector2(Normal.X, Normal.Z).Length() / Math.Max(Normal.Y, 0.001f);
-                        ArrayPoints[Z * XCount + X] = new HeightVertex(new Vector3(AtX, Height, AtZ), Normal, Paint(Height, Slope));
+
+                        ArrayPoints[Z * XCount + X] = new HeightVertex(new Vector3(AtX, Height, AtZ), Normal, PaintAt(AtX, AtZ));
                     }
                 }
         
@@ -230,8 +258,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReflectionTriangles = ArrayFaces.Length / 3;
             }
         
-            HeightDraw.DrawSheet(Device, ReflectionVertices, ReflectionIndices, ReflectionTriangles, View, Projection, new Vector3(-(float)WorldAnchor.X, 0, -(float)WorldAnchor.Z), SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor, Vector3.One, true);
-            return ReflectionTriangles;
         }
 
         static void Read(string PathName)
@@ -240,6 +266,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 using (BinaryReader BR = new BinaryReader(Stream))
                 {
+                    if (Stream.Length < 32)
+                    {
+                        return;
+                    }
                     byte[] ArrayMagic = BR.ReadBytes(4);
                     if (ArrayMagic.Length < 4 || ArrayMagic[0] != (byte)'L' || ArrayMagic[1] != (byte)'S' || ArrayMagic[2] != (byte)'H' || ArrayMagic[3] != (byte)'1')
                     {
@@ -260,13 +290,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     float AtZ = BR.ReadSingle();
                     float Across = BR.ReadSingle();
                     float Along = BR.ReadSingle();
-                    if (Wide < 2 || Deep < 2 || Wide > 513 || Deep > 513)
+                    if (Wide < 2 || Deep < 2 || Wide > MaximumSamples || Deep > MaximumSamples)
                     {
                         return;
                     }
         
         
                     int Count = Wide * Deep;
+                    if (Stream.Length - Stream.Position != 12L * Count)
+                    {
+                        return;
+                    }
                     float[] ArrayDown = new float[Count];
                     for (int D = 0; D < Count; D++)
                     {
@@ -274,7 +308,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
         
         
-                    Hold(Wide, Deep, AtX, AtZ, Across, Along, ArrayDown);
+                    Color[] ArrayPaint = new Color[Count];
+                    for (int P = 0; P < Count; P++)
+                    {
+                        ArrayPaint[P].PackedValue = BR.ReadUInt32();
+                    }
+
+                    float[] ArrayWater = new float[Count];
+                    for (int W = 0; W < Count; W++)
+                    {
+                        ArrayWater[W] = BR.ReadSingle();
+                    }
+                    Hold(Wide, Deep, AtX, AtZ, Across, Along, ArrayDown, ArrayPaint, ArrayWater);
                 }
             }
         }
@@ -290,8 +335,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float AtZ = Slot.ChunkMinZ * Slot.ChunkSize;
             float SpanX = (Slot.ChunkMaxX - Slot.ChunkMinX + 1) * Slot.ChunkSize;
             float SpanZ = (Slot.ChunkMaxZ - Slot.ChunkMinZ + 1) * Slot.ChunkSize;
-            int Wide = Cells(SpanX);
-            int Deep = Cells(SpanZ);
+            int Wide = Cells(SpanX, Slot.Spacing);
+            int Deep = Cells(SpanZ, Slot.Spacing);
             float Across = SpanX / (Wide - 1);
             float Along = SpanZ / (Deep - 1);
             float[] ArrayDown = new float[Wide * Deep];
@@ -300,128 +345,188 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            MapInfo Info = new MapInfo(new MapContainer("Horizon", null), null, null);
-            int CachedX = int.MinValue;
-            int CachedZ = int.MinValue;
-            HeightField Field = null;
+            MapInfo Chunk = new MapInfo(new MapContainer("Horizon", null), null, null);
+            Color[] ArrayPaint = new Color[ArrayDown.Length];
+            float[] ArrayWater = new float[ArrayDown.Length];
             bool Found = false;
-            int Total = Wide * Deep;
-            int Done = 0;
-            for (int Z = 0; Z < Deep; Z++)
+            for (int Z = Slot.ChunkMinZ; Z <= Slot.ChunkMaxZ; Z++)
             {
-                float WorldZ = AtZ + Z * Along;
-                for (int X = 0; X < Wide; X++)
+                LifeSimLoadScreen.Report("Sampling horizon ground", Z - Slot.ChunkMinZ + 1, Slot.ChunkMaxZ - Slot.ChunkMinZ + 1);
+                int FirstZ = Math.Max(0, Convert.ToInt32(Math.Ceiling((Z * Slot.ChunkSize - AtZ) / Along)));
+                int EndZ = SampleEnd(Z, Slot.ChunkMaxZ, Slot.ChunkSize, AtZ, Along, Deep);
+                if (FirstZ >= EndZ)
                 {
-                    Done++;
-                    if ((Done & 63) == 0)
+                    continue;
+                }
+                for (int X = Slot.ChunkMinX; X <= Slot.ChunkMaxX; X++)
+                {
+                    int FirstX = Math.Max(0, Convert.ToInt32(Math.Ceiling((X * Slot.ChunkSize - AtX) / Across)));
+                    int EndX = SampleEnd(X, Slot.ChunkMaxX, Slot.ChunkSize, AtX, Across, Wide);
+                    if (FirstX >= EndX)
                     {
-                        LifeSimLoadScreen.Report("Horizon", Done, Total);
+                        continue;
                     }
-
-                    float Height = SampleChunk(Slot, Info, ref Field, ref CachedX, ref CachedZ, AtX + X * Across, WorldZ);
-                    if (Field != null)
+                    Chunk.ChunkX = X;
+                    Chunk.ChunkZ = Z;
+                    Chunk.Heights = null;
+                    Chunk.Structures = new StructureWorld();
+                    if (!ChunkFile.Read(Slot, Chunk, true, false) || Chunk.Heights == null)
                     {
-                        Found = true;
+                        continue;
                     }
-
-                    ArrayDown[Z * Wide + X] = Height;
+                    Found = true;
+                    Rectangle Region = new Rectangle(FirstX, FirstZ, EndX - FirstX, EndZ - FirstZ);
+                    SampleGround(Chunk, Region, AtX - X * Slot.ChunkSize, AtZ - Z * Slot.ChunkSize, Across, Along, Wide, ArrayDown, ArrayPaint, ArrayWater);
                 }
             }
-
-            if (!Found)
+            if (Found)
             {
-                return false;
+                Save(Slot, Wide, Deep, AtX, AtZ, Across, Along, ArrayDown, ArrayPaint, ArrayWater);
             }
-
-            Save(Slot, Wide, Deep, AtX, AtZ, Across, Along, ArrayDown);
-            return true;
+            return Found;
         }
 
-        static float SampleChunk(WorldSlot Slot, MapInfo Info, ref HeightField Field, ref int CachedX, ref int CachedZ, float WorldX, float WorldZ)
+        static bool SampleGround(MapInfo Chunk, Rectangle Region, float OffsetX, float OffsetZ, float Across, float Along, int Wide, float[] ArrayHeights, Color[] ArrayPaint,
+            float[] ArrayWater)
         {
-            int ChunkX = (int)Math.Floor(WorldX / Slot.ChunkSize);
-            int ChunkZ = (int)Math.Floor(WorldZ / Slot.ChunkSize);
-            if (ChunkX < Slot.ChunkMinX)
+            HeightField Field = Chunk.Heights;
+            bool Changed = false;
+            for (int R = Region.Top; R < Region.Bottom; R++)
             {
-                ChunkX = Slot.ChunkMinX;
-            }
-
-            if (ChunkZ < Slot.ChunkMinZ)
-            {
-                ChunkZ = Slot.ChunkMinZ;
-            }
-
-            if (ChunkX > Slot.ChunkMaxX)
-            {
-                ChunkX = Slot.ChunkMaxX;
-            }
-
-            if (ChunkZ > Slot.ChunkMaxZ)
-            {
-                ChunkZ = Slot.ChunkMaxZ;
-            }
-
-            if (Field == null || CachedX != ChunkX || CachedZ != ChunkZ)
-            {
-                Field = null;
-                CachedX = ChunkX;
-                CachedZ = ChunkZ;
-                Info.ChunkX = ChunkX;
-                Info.ChunkZ = ChunkZ;
-                Info.Heights = null;
-                if (ChunkFile.Read(Slot, Info, true, false) && Info.Kind == GroundKind.Heightmap)
+                for (int C = Region.Left; C < Region.Right; C++)
                 {
-                    Field = Info.Heights;
+                    float X = OffsetX + C * Across;
+                    float Z = OffsetZ + R * Along;
+                    int Index = R * Wide + C;
+                    Field.Sample(X, Z, out float Height, out _, out _);
+                    Color Paint = new Color(Field.ReadBlend(X, Z));
+                    float Water = WaterLevelAt(Chunk.Water, X, Z, Height);
+                    if (Height != ArrayHeights[Index] || Paint != ArrayPaint[Index] || Water != ArrayWater[Index])
+                    {
+                        ArrayHeights[Index] = Height;
+                        ArrayPaint[Index] = Paint;
+                        ArrayWater[Index] = Water;
+                        Changed = true;
+                    }
+                }
+            }
+            return Changed;
+        }
+
+        // The level of the highest water over a point of a chunk, from the chunk's own frame, or DryDepth under Ground where none covers it.
+        public static float WaterLevelAt(List<WaterVolume> ListWater, float X, float Z, float Ground)
+        {
+            float Level = Ground - DryDepth;
+            foreach (WaterVolume CoveringWater in ListWater)
+            {
+                if (CoveringWater.Kind == WaterKind.Waterfall)
+                {
+                    continue;
+                }
+
+                if (CoveringWater.Footprint(X, Z, out float Surface, out _) && Surface > Ground && Surface > Level)
+                {
+                    Level = Surface;
                 }
             }
 
-            if (Field == null)
-            {
-                return 0f;
-            }
+            return Level;
+        }
 
-            float Height;
-            float SlopeX;
-            float SlopeZ;
-            float LocalX = WorldX - ChunkX * Slot.ChunkSize;
-            float LocalZ = WorldZ - ChunkZ * Slot.ChunkSize;
-            if (Field.Sample(LocalX, LocalZ, out Height, out SlopeX, out SlopeZ))
+        public static void UpdateSavedGround(WorldSlot Slot, MapInfo Chunk)
+        {
+            if (!Ready || Slot == null || Slot != LoadedSlot || Chunk.Heights == null)
             {
-                return Height;
+                return;
             }
-            else
+            float OffsetX = OriginX - Chunk.ChunkX * Slot.ChunkSize;
+            float OffsetZ = OriginZ - Chunk.ChunkZ * Slot.ChunkSize;
+            int FirstX = Math.Max(0, Convert.ToInt32(Math.Ceiling(-OffsetX / StepX)));
+            int FirstZ = Math.Max(0, Convert.ToInt32(Math.Ceiling(-OffsetZ / StepZ)));
+            int EndX = SampleEnd(Chunk.ChunkX, Slot.ChunkMaxX, Slot.ChunkSize, OriginX, StepX, CountX);
+            int EndZ = SampleEnd(Chunk.ChunkZ, Slot.ChunkMaxZ, Slot.ChunkSize, OriginZ, StepZ, CountZ);
+            Rectangle Region = new Rectangle(FirstX, FirstZ, EndX - FirstX, EndZ - FirstZ);
+            if (SampleGround(Chunk, Region, OffsetX, OffsetZ, StepX, StepZ, CountX, Samples, ArrayGroundPaint, ArrayWaterLevel))
             {
-                return 0f;
+                SavePending = true;
+                ReleaseReflection();
+                FarGround.MarkSamplesChanged();
             }
         }
 
-        static void Save(WorldSlot Slot, int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down)
+        // Writes the samples the saved chunks changed, once for all the chunks a save wrote.
+        internal static void WritePreview(WorldSlot Destination)
+        {
+            if (SavePending && LoadedSlot == WorldStream.Slot)
+            {
+                Save(Destination, CountX, CountZ, OriginX, OriginZ, StepX, StepZ, Samples, ArrayGroundPaint, ArrayWaterLevel);
+            }
+        }
+
+        public static void WritePending(WorldSlot Slot)
+        {
+            if (!SavePending || Slot == null || Slot != LoadedSlot)
+            {
+                return;
+            }
+
+            Save(Slot, CountX, CountZ, OriginX, OriginZ, StepX, StepZ, Samples, ArrayGroundPaint, ArrayWaterLevel);
+            SavePending = false;
+        }
+
+        static int SampleEnd(int Chunk, int Last, float Size, float Origin, float Step, int Count)
+        {
+            if (Chunk == Last)
+            {
+                return Count;
+            }
+            return Math.Min(Count, Convert.ToInt32(Math.Ceiling(((Chunk + 1) * Size - Origin) / Step)));
+        }
+
+        internal static void Save(WorldSlot Slot, int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down, Color[] ArrayPaint, float[] ArrayWater)
         {
             Directory.CreateDirectory(Slot.Folder);
-            using (FileStream Stream = new FileStream(Slot.HorizonPath, FileMode.Create, FileAccess.Write))
+            string Temporary = Slot.HorizonPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                using (BinaryWriter BW = new BinaryWriter(Stream))
+                using (FileStream Stream = new FileStream(Temporary, FileMode.CreateNew, FileAccess.Write))
                 {
-                    BW.Write((byte)'L');
-                    BW.Write((byte)'S');
-                    BW.Write((byte)'H');
-                    BW.Write((byte)'1');
-                    BW.Write(Format);
-                    BW.Write(Wide);
-                    BW.Write(Deep);
-                    BW.Write(AtX);
-                    BW.Write(AtZ);
-                    BW.Write(Across);
-                    BW.Write(Along);
-                    for (int D = 0; D < Down.Length; D++)
+                    using (BinaryWriter BW = new BinaryWriter(Stream))
                     {
-                        BW.Write(Down[D]);
+                        BW.Write((byte)'L');
+                        BW.Write((byte)'S');
+                        BW.Write((byte)'H');
+                        BW.Write((byte)'1');
+                        BW.Write(Format);
+                        BW.Write(Wide);
+                        BW.Write(Deep);
+                        BW.Write(AtX);
+                        BW.Write(AtZ);
+                        BW.Write(Across);
+                        BW.Write(Along);
+                        for (int D = 0; D < Down.Length; D++)
+                        {
+                            BW.Write(Down[D]);
+                        }
+                        foreach (Color GroundPaint in ArrayPaint)
+                        {
+                            BW.Write(GroundPaint.PackedValue);
+                        }
+                        foreach (float WaterLevel in ArrayWater)
+                        {
+                            BW.Write(WaterLevel);
+                        }
                     }
                 }
+                File.Move(Temporary, Slot.HorizonPath, true);
+            }
+            finally
+            {
+                File.Delete(Temporary);
             }
         }
 
-        static void Hold(int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down)
+        static void Hold(int Wide, int Deep, float AtX, float AtZ, float Across, float Along, float[] Down, Color[] ArrayPaint, float[] ArrayWater)
         {
             CountX = Wide;
             CountZ = Deep;
@@ -430,192 +535,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StepX = Across;
             StepZ = Along;
             Samples = Down;
+            ArrayGroundPaint = ArrayPaint;
+            ArrayWaterLevel = ArrayWater;
             Ready = Down != null && Down.Length == Wide * Deep;
-            MeshReady = false;
             Release();
+            if (Ready)
+            {
+                FarGround.Hold(Wide, Deep, AtX, AtZ, Across, Along, Down, ArrayPaint, ArrayWater);
+            }
         }
 
-        static void EnsureMesh(GraphicsDevice Device)
+        static Vector4 PaintAt(float WorldX, float WorldZ)
         {
-            if (MeshReady || !Ready || Device == null)
-            {
-                return;
-            }
-
-            Release();
-            int Count = CountX * CountZ;
-            HeightVertex[] ArrayPoints = new HeightVertex[Count];
-            for (int Z = 0; Z < CountZ; Z++)
-            {
-                for (int X = 0; X < CountX; X++)
-                {
-                    int At = Z * CountX + X;
-                    float Height = Samples[At];
-                    float Left;
-                    if (X > 0)
-                    {
-                        Left = Samples[At - 1];
-                    }
-                    else
-                    {
-                        Left = Height;
-                    }
-                    float Right;
-                    if (X + 1 < CountX)
-                    {
-                        Right = Samples[At + 1];
-                    }
-                    else
-                    {
-                        Right = Height;
-                    }
-                    float Down;
-                    if (Z > 0)
-                    {
-                        Down = Samples[At - CountX];
-                    }
-                    else
-                    {
-                        Down = Height;
-                    }
-                    float Up;
-                    if (Z + 1 < CountZ)
-                    {
-                        Up = Samples[At + CountX];
-                    }
-                    else
-                    {
-                        Up = Height;
-                    }
-                    Vector3 Normal = new Vector3(Left - Right, StepX * 2f, Down - Up);
-                    if (Normal.LengthSquared() < 0.0001f)
-                    {
-                        Normal = Vector3.Up;
-                    }
-                    else
-                    {
-                        Normal.Normalize();
-                    }
-
-                    float Slope = (float)Math.Sqrt((Right - Left) * (Right - Left) + (Up - Down) * (Up - Down)) / Math.Max(StepX * 2f, 1f);
-                    Vector3 Position = new Vector3(OriginX + X * StepX, Height, OriginZ + Z * StepZ);
-                    HeightVertex Vertex = new HeightVertex(Position, Normal, Paint(Height, Slope));
-                    if (Height < Ocean.Level + 1f)
-                    {
-                        Vertex.Wet = 1f;
-                    }
-                    else
-                    {
-                        Vertex.Wet = 0f;
-                    }
-                    Vertex.Shade = 1f;
-                    Vertex.Open = 1f;
-                    ArrayPoints[At] = Vertex;
-                }
-            }
-
-            int QuadsX = CountX - 1;
-            int QuadsZ = CountZ - 1;
-            int[] ArrayTris = new int[QuadsX * QuadsZ * 6];
-            int Write = 0;
-            for (int Z = 0; Z < QuadsZ; Z++)
-            {
-                for (int X = 0; X < QuadsX; X++)
-                {
-                    int A = Z * CountX + X;
-                    int B = A + 1;
-                    int C = A + CountX;
-                    int D = C + 1;
-                    ArrayTris[Write++] = A;
-                    ArrayTris[Write++] = C;
-                    ArrayTris[Write++] = B;
-                    ArrayTris[Write++] = B;
-                    ArrayTris[Write++] = C;
-                    ArrayTris[Write++] = D;
-                }
-            }
-
-            Vertices = new VertexBuffer(Device, HeightVertex.Declaration, ArrayPoints.Length, BufferUsage.WriteOnly);
-            Vertices.SetData(ArrayPoints);
-            Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ArrayTris.Length, BufferUsage.WriteOnly);
-            Indices.SetData(ArrayTris);
-            Triangles = ArrayTris.Length / 3;
-            MeshReady = true;
-        }
-
-        static Vector4 Paint(float Height, float Slope)
-        {
-            WorldSlot Slot2 = WorldStream.Slot;
-
-            float? ElevationScale2 = null;
-
-            if (Slot2 != null)
-            {
-                ElevationScale2 = Slot2.ElevationScale;
-            }
-
-            float? ElevationScale3 = ElevationScale2;
-
-            float ElevationScaleOrDefault;
-
-            if (ElevationScale3 != null)
-            {
-                ElevationScaleOrDefault = ElevationScale3.Value;
-            }
-            else
-            {
-                ElevationScaleOrDefault = 1f;
-            }
-
-            Height = Ocean.Level + (Height - Ocean.Level) / (ElevationScaleOrDefault);
-            float Snow = Fade(Height, 26f, 46f);
-            float Rock = Fade(Slope, 0.22f, 0.7f) * (1f - Snow);
-            float Beach = (1f - Fade(Height, Ocean.Level + 0.3f, Ocean.Level + 4.5f)) * (1f - Fade(Slope, 0.1f, 0.38f));
-            Beach *= 1f - Snow;
-            float Cover = 1f - Snow - Rock;
-            if (Cover < 0f)
-            {
-                Cover = 0f;
-            }
-
-            float Grass = Cover * (1f - Beach);
-            float Dirt = Cover * Beach;
-            float Sum = Grass + Dirt + Rock + Snow;
-            if (Sum < 0.001f)
-            {
-                return new Vector4(1f, 0f, 0f, 0f);
-            }
-
-            return new Vector4(Grass / Sum, Dirt / Sum, Rock / Sum, Snow / Sum);
-        }
-
-        static float Fade(float Value, float Edge0, float Edge1)
-        {
-            float Span = Edge1 - Edge0;
-            if (Span < 0.0001f)
-            {
-                if (Value >= Edge1)
-                {
-                    return 1f;
-                }
-                else
-                {
-                    return 0f;
-                }
-            }
-
-            float T = (Value - Edge0) / Span;
-            if (T < 0f)
-            {
-                T = 0f;
-            }
-
-            if (T > 1f)
-            {
-                T = 1f;
-            }
-
-            return T * T * (3f - 2f * T);
+            float X = MathHelper.Clamp((WorldX - OriginX) / StepX, 0, CountX - 1);
+            float Z = MathHelper.Clamp((WorldZ - OriginZ) / StepZ, 0, CountZ - 1);
+            int Column = Math.Min(Convert.ToInt32(Math.Floor(X)), CountX - 2);
+            int Row = Math.Min(Convert.ToInt32(Math.Floor(Z)), CountZ - 2);
+            int North = Row * CountX + Column;
+            int South = North + CountX;
+            Vector4 Top = Vector4.Lerp(ArrayGroundPaint[North].ToVector4(), ArrayGroundPaint[North + 1].ToVector4(), X - Column);
+            Vector4 Bottom = Vector4.Lerp(ArrayGroundPaint[South].ToVector4(), ArrayGroundPaint[South + 1].ToVector4(), X - Column);
+            return Vector4.Lerp(Top, Bottom, Z - Row);
         }
 
         public static bool HeightAt(float WorldX, float WorldZ, out float Height)
@@ -685,17 +625,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new Color(28, 78, 148);
             }
 
-            float Left;
-            float Right;
-            float Down;
-            float Up;
-            HeightAt(WorldX - StepX, WorldZ, out Left);
-            HeightAt(WorldX + StepX, WorldZ, out Right);
-            HeightAt(WorldX, WorldZ - StepZ, out Down);
-            HeightAt(WorldX, WorldZ + StepZ, out Up);
-            float Rise = (float)Math.Sqrt((Right - Left) * (Right - Left) + (Up - Down) * (Up - Down));
-            float Slope = Rise / Math.Max(StepX * 2f, 1f);
-            Vector4 Ink = Paint(Height, Slope);
+            Vector4 Ink = PaintAt(WorldX, WorldZ);
             return new Color(Channel(62f * Ink.X + 150f * Ink.Y + 120f * Ink.Z + 236f * Ink.W), Channel(130f * Ink.X + 118f * Ink.Y + 122f * Ink.Z + 240f * Ink.W), Channel(54f * Ink.X + 64f * Ink.Y + 118f * Ink.Z + 244f * Ink.W));
         }
 
@@ -763,28 +693,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void Release()
         {
-            if (Vertices != null)
-            {
-                Vertices.Dispose();
-                Vertices = null;
-            }
+            ReleaseReflection();
+            FarGround.Release();
+        }
 
-            if (Indices != null)
-            {
-                Indices.Dispose();
-                Indices = null;
-            }
-
+        static void ReleaseReflection()
+        {
             if (ReflectionVertices != null)
             {
                 ReflectionVertices.Dispose();
-            } ReflectionVertices = null;
+                ReflectionVertices = null;
+            }
+
             if (ReflectionIndices != null)
             {
                 ReflectionIndices.Dispose();
-            } ReflectionIndices = null;
+                ReflectionIndices = null;
+            }
+
             ReflectionTriangles = 0;
-            Triangles = 0;
         }
     }
 }

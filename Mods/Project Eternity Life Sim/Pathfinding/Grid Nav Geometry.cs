@@ -7,6 +7,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class GridNavGeometry
     {
+        public const byte DifficultTerrainIndex = 23;
+        public const byte GreaterDifficultTerrainIndex = 24;
+
+        internal static int GetExtraStrideCost(LifeSimMap Map, Vector3 Position)
+        {
+            int X = Convert.ToInt32(Math.Floor(Position.X / Map.TileSize.X));
+            int Y = Convert.ToInt32(Math.Floor(Position.Y / Map.TileSize.Y));
+            Terrain Floor = null;
+            float HeightDifference = float.MaxValue;
+            for (int L = 0; L < Map.LayerManager.ListLayer.Count; L++)
+            {
+                Terrain Tile = FloorAt(Map, L, X, Y);
+                if (!IsWalkableFloor(Tile, true))
+                {
+                    continue;
+                }
+
+                float Difference = Math.Abs(Tile.WorldPosition.Z - Position.Z);
+                if (Difference < HeightDifference)
+                {
+                    HeightDifference = Difference;
+                    Floor = Tile;
+                }
+            }
+
+            if (Floor == null)
+            {
+                return 0;
+            }
+            switch (Floor.TerrainTypeIndex)
+            {
+                case DifficultTerrainIndex:
+                    return 1;
+
+                case GreaterDifficultTerrainIndex:
+                    return 2;
+
+                default:
+                    return 0;
+            }
+        }
+
         public static NavSourceGeometry Build(LifeSimMap Map)
         {
             return Build(Map, false);

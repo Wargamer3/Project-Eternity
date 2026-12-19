@@ -40,7 +40,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             CreatureCard Replacement = new CreatureCard(CreaturePath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
             long Gain = 0;
 
@@ -50,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Gain += Defender.EstimateBattleStatChangeInGold(Params.Map, Replacement.CurrentHP - Defender.HP, Replacement.CurrentST - Defender.ST);
             }
 
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Gain));
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Gain));
             return true;
         }
 

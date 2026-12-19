@@ -149,6 +149,11 @@ namespace ProjectEternity.Core.Units
             effectViewParameter.SetValue(View);
         }
 
+        public void SetProjectionMatrix(Matrix Projection)
+        {
+            effectProjectionParameter.SetValue(Projection);
+        }
+
         public void SetScale(Vector2 Scale)
         {
             parameters["Size"].SetValue(Scale);
@@ -194,6 +199,13 @@ namespace ProjectEternity.Core.Units
                 // we can draw them all in a single call.
                 GraphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, 4, 0, 2);
             }
+        }
+
+        public void Unload()
+        {
+            UnitEffect3D.Dispose();
+            vertexBuffer.Dispose();
+            indexBuffer.Dispose();
         }
     }
 }

@@ -5,11 +5,15 @@
     <RuntimeShaderOutput>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\RuntimeContent</RuntimeShaderOutput>
   </PropertyGroup>
   <ItemGroup>
-    <RuntimeShaderInput Include="$(RuntimeShaderSource)*.fx;$(RuntimeShaderSource)*.fxh;$(MSBuildThisFileFullPath);$(RuntimeShaderCompiler)" />
+    <RuntimeShaderInput Include="$(RuntimeShaderSource)*.fx;$(RuntimeShaderSource)*.fxh;$(RuntimeShaderSource)../Animations/Masks/Sorcerer Street/*.png;$(MSBuildThisFileFullPath);$(RuntimeShaderCompiler)" />
     <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\Default Shader 3D.xnb" AssetPath="Shaders\Default Shader 3D.xnb" />
     <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\SkinnedBones.xnb" AssetPath="Shaders\SkinnedBones.xnb" />
     <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\AnimatedMesh.xnb" AssetPath="Shaders\AnimatedMesh.xnb" />
     <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)\Shaders\RawOpacity.xnb" AssetPath="Shaders\RawOpacity.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)/Shaders/Layer Mask.xnb" AssetPath="Shaders/Layer Mask.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)/Shaders/Particle shader.xnb" AssetPath="Shaders/Particle shader.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)/Animations/Sprites/Masks/Sorcerer Street/Rising Dissolve Opacity.xnb" AssetPath="Animations/Sprites/Masks/Sorcerer Street/Rising Dissolve Opacity.xnb" />
+    <RuntimeShaderOutputFile Include="$(RuntimeShaderOutput)/Animations/Sprites/Masks/Sorcerer Street/Rising Dissolve Darkness.xnb" AssetPath="Animations/Sprites/Masks/Sorcerer Street/Rising Dissolve Darkness.xnb" />
     <Content Include="@(RuntimeShaderOutputFile)">
       <Link>Content\%(AssetPath)</Link>
     </Content>
@@ -18,6 +22,7 @@
   </ItemGroup>
   <Target Name="BuildXboxRuntimeShaders" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(RuntimeShaderInput)" Outputs="@(RuntimeShaderOutputFile)">
     <Error Condition="!Exists('$(RuntimeShaderCompiler)')" Text="The Xbox rendering test needs MonoGame 3.8.1 mgcb.exe at .tools/mgcb381/mgcb.exe." />
-    <Exec Command="&quot;$(RuntimeShaderCompiler)&quot; /platform:WindowsStoreApp /profile:HiDef /importer:EffectImporter /processor:EffectProcessor /processorParam:DebugMode=Auto /outputDir:&quot;$(RuntimeShaderOutput)&quot; /intermediateDir:&quot;$(RuntimeShaderOutput)\obj&quot; /build:&quot;$(RuntimeShaderSource)Default Shader 3D.fx;Shaders/Default Shader 3D&quot; /build:&quot;$(RuntimeShaderSource)SkinnedBones.fx;Shaders/SkinnedBones&quot; /build:&quot;$(RuntimeShaderSource)AnimatedMesh.fx;Shaders/AnimatedMesh&quot; /build:&quot;$(RuntimeShaderSource)RawOpacity.fx;Shaders/RawOpacity&quot;" />
+    <Exec Command="&quot;$(RuntimeShaderCompiler)&quot; /platform:WindowsStoreApp /profile:HiDef /importer:EffectImporter /processor:EffectProcessor /processorParam:DebugMode=Auto /outputDir:&quot;$(RuntimeShaderOutput)&quot; /intermediateDir:&quot;$(RuntimeShaderOutput)\obj&quot; /build:&quot;$(RuntimeShaderSource)Default Shader 3D.fx;Shaders/Default Shader 3D&quot; /build:&quot;$(RuntimeShaderSource)SkinnedBones.fx;Shaders/SkinnedBones&quot; /build:&quot;$(RuntimeShaderSource)AnimatedMesh.fx;Shaders/AnimatedMesh&quot; /build:&quot;$(RuntimeShaderSource)RawOpacity.fx;Shaders/RawOpacity&quot; /build:&quot;$(RuntimeShaderSource)Layer Mask.fx;Shaders/Layer Mask&quot; /build:&quot;$(RuntimeShaderSource)Particle shader.fx;Shaders/Particle shader&quot;" />
+    <Exec Command="&quot;$(RuntimeShaderCompiler)&quot; /platform:WindowsStoreApp /profile:HiDef /importer:TextureImporter /processor:TextureProcessor /processorParam:TextureFormat=Color /processorParam:ColorKeyEnabled=False /outputDir:&quot;$(RuntimeShaderOutput)&quot; /intermediateDir:&quot;$(RuntimeShaderOutput)\obj\MaskBitmaps&quot; /build:&quot;$(RuntimeShaderSource)../Animations/Masks/Sorcerer Street/Rising Dissolve Opacity.png;Animations/Sprites/Masks/Sorcerer Street/Rising Dissolve Opacity&quot; /build:&quot;$(RuntimeShaderSource)../Animations/Masks/Sorcerer Street/Rising Dissolve Darkness.png;Animations/Sprites/Masks/Sorcerer Street/Rising Dissolve Darkness&quot;" />
   </Target>
 </Project>

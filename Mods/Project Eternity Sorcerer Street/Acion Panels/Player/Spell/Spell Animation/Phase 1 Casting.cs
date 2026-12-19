@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Plays the spell's effect animation and its sound, and starts the target's hit reaction on the hit frame.</summary>
     public sealed class ActionPanelSpellCastingPhase : ActionPanelSpellAnimation
     {
         public ActionPanelSpellCastingPhase(SorcererStreetMap Map, SpellAnimationContent ActiveSpellAnimation)

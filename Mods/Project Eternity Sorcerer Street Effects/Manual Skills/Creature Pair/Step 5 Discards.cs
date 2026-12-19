@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the cards discarded to pay for a spell cast on two creatures.</summary>
     public sealed class ActionPanelCreaturePairDiscards : ActionPanelSpellDiscards
     {
         private readonly SorcererStreetCreaturePairTarget CreaturePairTarget;

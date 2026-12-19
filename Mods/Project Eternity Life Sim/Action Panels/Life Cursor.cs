@@ -73,7 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DungeonCursorFloor = -1;
                 EnsureCamera();
-                DungeonView.Frame(Owner.Camera, MapManager.Home.Run(), Owner.Session.PartyId);
+                DungeonView.Frame(Owner.Camera, MapManager.Home.RunFor(Owner.Session), Owner.Session.PartyId);
                 Owner.Session.DungeonCursorPosition = Owner.Camera.LookAtTarget;
                 return;
             }
@@ -341,6 +341,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static int FloorUnder(MapInfo Home, Vector3 Local)
         {
+            if (Home != null)
+            {
+                List<Structure> ListNearby = new List<Structure>();
+                List<PieceGroup> ListGroups = new List<PieceGroup>();
+                StructureWorld.Near(Home, Local.X, Local.Y, Local.X, Local.Y, ListNearby, ListGroups);
+                foreach (PieceGroup ActiveGroup in ListGroups)
+                {
+                    Vector3 WithinGroup = Local - ActiveGroup.Shift;
+                    foreach (BuildingItem ActiveBuilding in ActiveGroup.Buildings)
+                    {
+                        if (ActiveBuilding.WalkTriangleCount() > 0)
+                        {
+                            float Height = ActiveBuilding.WalkHeightAt(WithinGroup.X, WithinGroup.Y);
+                            if (System.Math.Abs(WithinGroup.Z - Height) <= NavMeshLimits.CellHeight + PhysicsManager.CharacterMargin)
+                            {
+                                return ActiveBuilding.Floor;
+                            }
+                        }
+                        foreach (BoxVolume ActiveSurface in ActiveBuilding.FloorSurfaces())
+                        {
+                            float SurfaceHeight = ActiveSurface.Position.Z + ActiveSurface.Height;
+                            if (System.Math.Abs(WithinGroup.Z - SurfaceHeight) <= NavMeshLimits.CellHeight + PhysicsManager.CharacterMargin
+                                && ActiveSurface.FootprintContains(WithinGroup.X, WithinGroup.Y))
+                            {
+                                return ActiveSurface.Floor;
+                            }
+                        }
+                    }
+                }
+            }
+
             int Story = BuildFloor.Index(Local.Z);
             if (Home == null || Home.Heights == null)
             {

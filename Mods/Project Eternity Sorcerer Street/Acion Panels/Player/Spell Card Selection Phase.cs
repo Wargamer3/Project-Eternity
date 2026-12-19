@@ -1,4 +1,6 @@
+using System;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.ControlHelper;
@@ -8,6 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelSpellCardSelectionPhase : ActionPanelCardSelectionPhase
     {
         private const string PanelName = "SpellCard";
+        private static readonly int[] ArrayUncertainSpellRoll = new int[] { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
 
         private double ArrowAnimationTime;
         private SpellActivationContext AISelectedSpellContext;
@@ -52,6 +55,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             AISelectedSpellContext = null;
             PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.Count;
+            if (!PlayerAIParameter.IsWillingToCastSpell(ActivePlayer.ListCardInHand.Count))
+            {
+                return;
+            }
+
             long BestScore = 0;
             AISpellForecast Forecast = new AISpellForecast(Map, ActivePlayer, PlayerAIParameter.GetGoldReserve());
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
@@ -63,13 +71,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 long SpellScore = Forecast.GetSpellValueForAI(ActiveCard, out SpellActivationContext SpellContext);
-                if (SpellContext != null && SpellScore > BestScore)
+                if (SpellContext != null && SpellScore > BestScore && IsEffectiveEnoughAI(SpellScore, ActivePlayer.GetFinalCardCost(ActiveCard, Map)))
                 {
                     BestScore = SpellScore;
                     PlayerAICardToUseIndex = C;
                     AISelectedSpellContext = SpellContext;
                 }
             }
+        }
+
+        private bool IsEffectiveEnoughAI(long SpellScore, int SpellCost)
+        {
+            if (SpellScore >= SpellCost)
+            {
+                return true;
+            }
+
+            int PreferenceIndex = Math.Clamp(Convert.ToInt32(PlayerAIParameter.SpellEffectiveness), 1, 9) - 1;
+            return RandomHelper.Next(100) >= ArrayUncertainSpellRoll[PreferenceIndex];
         }
 
         public override void OnCardSelected(Card CardSelected)

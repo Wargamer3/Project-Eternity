@@ -25,9 +25,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private StructureWorld PrivacyWorld;
 
         internal bool UsingFurniture { get; private set; }
-        internal FurnitureItem FurnitureTarget => RequiredFurniture;
-        internal MapInfo FurnitureTargetChunk => FurnitureChunk;
-        internal Vector3 FurnitureUsePosition => UsePosition;
+        public FurnitureItem FurnitureTarget => RequiredFurniture;
+        public MapInfo FurnitureTargetChunk => FurnitureChunk;
+        public Vector3 FurnitureUsePosition => UsePosition;
 
         internal FurnitureItem ReservedFurniture
         {
@@ -136,11 +136,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             HashSet<Point> Outside = new HashSet<Point>();
             Point[] ArrayOffsets = { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) };
-            foreach (Point ActiveCell in PrivateRoom)
+            foreach (Point PrivateRoomCell in PrivateRoom)
             {
                 foreach (Point ActiveOffset in ArrayOffsets)
                 {
-                    Point Next = new Point(ActiveCell.X + ActiveOffset.X * 2, ActiveCell.Y + ActiveOffset.Y * 2);
+                    Point Next = new Point(PrivateRoomCell.X + ActiveOffset.X * 2, PrivateRoomCell.Y + ActiveOffset.Y * 2);
                     if (!PrivateRoom.Contains(Next))
                     {
                         Outside.Add(Next);
@@ -149,9 +149,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<Vector3> ListGoals = new List<Vector3>();
-            foreach (Point ActivePoint in Outside)
+            foreach (Point OutsideCell in Outside)
             {
-                ListGoals.Add(ChunkOrigin.Rebase(new Vector3((ActivePoint.X + 0.5f) * PrivacyTile, (ActivePoint.Y + 0.5f) * PrivacyTile, Who.Position.Z), FurnitureChunk, Here));
+                ListGoals.Add(ChunkOrigin.Rebase(new Vector3((OutsideCell.X + 0.5f) * PrivacyTile, (OutsideCell.Y + 0.5f) * PrivacyTile, Who.Position.Z), FurnitureChunk, Here));
             }
 
             ListGoals.Sort((A, B) => Vector3.DistanceSquared(Who.Position, A).CompareTo(Vector3.DistanceSquared(Who.Position, B)));
@@ -257,41 +257,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal override SeatMotion.Target GetSeatTarget()
         {
             FurnitureItem Furniture = ReservedFurniture;
-            if (Furniture == null || !FurnitureUse.IsSeat(Furniture) || LiesDown(Furniture))
+            if (Furniture == null || !FurnitureUse.IsSeat(Furniture))
             {
                 return null;
             }
             return new SeatMotion.Target(Furniture, FurnitureChunk, ChunkOrigin.PieceToChunk(FurnitureChunk, Furniture, ReservedPosition));
-        }
-
-        internal override string RestingClip()
-        {
-            if (Owner.Movement.CurrentPose != Pose.Sit)
-            {
-                return null;
-            }
-
-            if (LiesDown(ReservedFurniture))
-            {
-                return "Female Laying Pose";
-            }
-
-            return "Sitting Idle";
-        }
-
-        static bool LiesDown(FurnitureItem Seat)
-        {
-            if (Seat == null || string.IsNullOrEmpty(Seat.Interaction))
-            {
-                return false;
-            }
-
-            if (Seat.Interaction.IndexOf("Couch", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return true;
-            }
-
-            return Seat.Interaction.IndexOf("Sofa", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public override void OnStarted()
@@ -327,7 +297,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (RequiredFurniture != null && (!LifeKnowledge.FurniturePresent(FurnitureChunk, RequiredFurniture)
                 || LifeKnowledge.FurniturePosition(FurnitureChunk, RequiredFurniture, RequiredFurniture.Position) != FurniturePosition || ShapeOf(RequiredFurniture) != FurnitureShape
-                || Owner.SharedMapContex == null || Owner.SharedMapContex.CurrentMapInfo != FurnitureChunk || Vector3.DistanceSquared(Owner.Position, UsePosition) > LifeOrder.Reach * LifeOrder.Reach
+                || !WithinUseReach(FurnitureChunk, UsePosition)
                 || (Seat != null && (!LifeKnowledge.FurniturePresent(FurnitureChunk, Seat) || Seat.Position != SeatOrigin || ShapeOf(Seat) != SeatShape)) || !CanUseFurniture(RequiredFurniture)))
             {
                 Finished = true;
@@ -428,6 +398,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Remaining > 0d;
         }
 
+        protected virtual bool WithinUseReach(MapInfo Map, Vector3 Spot)
+        {
+            return Owner.SharedMapContex != null && Owner.SharedMapContex.CurrentMapInfo == Map && Vector3.DistanceSquared(Owner.Position, Spot) <= LifeOrder.Reach * LifeOrder.Reach;
+        }
+
         protected virtual bool CanUseFurniture(FurnitureItem Furniture)
         {
             return true;
@@ -459,11 +434,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class EatMealAction : LifeSimStep
     {
         private readonly string ConsumedFoodName;
+        private readonly Pose MealPose;
+
+        public override Pose PoseNeeded => MealPose;
+        public override Pose PoseLeft => MealPose;
 
         public EatMealAction(PlayerCharacter Owner, string ConsumedFoodName)
+            : this(Owner, ConsumedFoodName, Pose.Stand)
+        {
+        }
+
+        public EatMealAction(PlayerCharacter Owner, string ConsumedFoodName, Pose MealPose)
             : base("Eat", Owner, 0.4)
         {
             this.ConsumedFoodName = ConsumedFoodName;
+            this.MealPose = MealPose;
+        }
+
+        protected override bool CanUseFurniture(FurnitureItem Furniture)
+        {
+            if (MealPose == Pose.Sit)
+            {
+                SeatMotion Seating = Owner.Movement.Seating;
+                return Owner.Movement.CurrentPose == Pose.Sit && !Seating.Transition && Seating.Chair != null && Seating.Chair.Furniture == ReservedFurniture;
+            }
+            return true;
         }
 
         protected override void OnFinished()
@@ -510,7 +505,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            return new EatMealAction(Owner, ConsumedFoodName);
+            return new EatMealAction(Owner, ConsumedFoodName, MealPose);
         }
     }
 
@@ -542,30 +537,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ItemName = ItemName;
         }
 
+        // The item's height against the floor under the body picks the clip only on arrival, so both are read.
+        internal override void PrepareClips()
+        {
+            Owner.Animation.BodyModel.PrepareAnimation(PickupMotion.TablePickupClip);
+            Owner.Animation.BodyModel.PrepareAnimation(PickupMotion.GroundPickupClip);
+        }
+
         protected override void OnFinished()
         {
             if (Animated)
             {
                 return;
             }
-            if (Source == null)
-            {
-                AddFoodToInventory();
-                return;
-            }
-
-            if (LifeKnowledge.TakeKnownFood(Owner, Source))
-            {
-                AddFoodToInventory();
-            }
+            TakeFoodToInventory();
         }
 
-        void AddFoodToInventory()
+        bool TakeFoodToInventory()
         {
             Item Carried = new Item();
             Carried.Name = ItemName;
             Carried.ArrayTags = new string[] { ItemName, "Food" };
-            Owner.Inventory.AddItem(new ItemInfo(Carried, 1));
+            ItemInfo Stack = new ItemInfo(Carried, 1);
+            if (!Owner.Inventory.CanAddItem(Stack))
+            {
+                Owner.Logs.AddLog("Cannot carry " + ItemName + ": inventory limit reached.");
+                return false;
+            }
+
+            if (Source != null && !LifeKnowledge.TakeKnownFood(Owner, Source))
+            {
+                return false;
+            }
+
+            return Owner.Inventory.AddItem(Stack);
         }
 
         protected override bool AdvanceUse(GameTime Time)
@@ -607,9 +612,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Owner.Movement.Pickup.ContactGap <= .35f)
                 {
                     TransferAttempted = true;
-                    if (LifeKnowledge.TakeKnownFood(Owner, Source))
+                    if (TakeFoodToInventory())
                     {
-                        AddFoodToInventory();
                         Owner.Movement.Pickup.Grasp();
                     }
                     else
@@ -697,9 +701,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             List<ItemInfo> ListCarried = new List<ItemInfo>();
             Owner.Inventory.CopyCarried(ListCarried);
-            foreach (ItemInfo Item in ListCarried)
+            foreach (ItemInfo CarriedStack in ListCarried)
             {
-                if (Item.OwnedItem == Carried.OwnedItem && Item.QuantityOwned > 0)
+                if (CarriedStack.OwnedItem == Carried.OwnedItem && CarriedStack.QuantityOwned > 0)
                 {
                     return true;
                 }
@@ -723,6 +727,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Transferred = true;
             Owner.AI.Belief.Perceive(Destination.Chunk, Owner.Position, Owner.AI.PerceptionRadius, Owner);
             return true;
+        }
+
+        internal override void PrepareClips()
+        {
+            Owner.Animation.BodyModel.PrepareAnimation(PickupMotion.TablePutDownClip);
         }
 
         protected override void OnFinished()
@@ -750,7 +759,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Owner.Logs.AddLog("Could not put down " + Destination.Name + ": the item or table position is unavailable.");
                     return false;
                 }
-                Animated = Owner.Animation.BodyModel != null && CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Table Put Down") != null;
+                Animated = Owner.Animation.BodyModel != null && CharacterAnimation.FindClip(Owner.Animation.BodyModel, PickupMotion.TablePutDownClip) != null;
                 if (Animated)
                 {
                     Owner.Movement.Pickup.BeginPlacement(Owner, this, Destination.LocalPosition);
@@ -1003,7 +1012,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.Movement.StepBody(Offset / Distance * Step);
-            Owner.Animation.PlayClip("Walking");
             return true;
         }
 

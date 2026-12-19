@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on any creature on the board.</summary>
     public sealed class SorcererStreetCreatureTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street Creature";
@@ -50,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (TerrainSorcererStreet TargetTerritory in GetTargetTerritories(Spell, SpellContext))
             {
@@ -61,7 +60,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every territory the spell can be cast on.
         public List<TerrainSorcererStreet> GetTargetTerritories(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();

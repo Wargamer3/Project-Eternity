@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The end-of-battle abilities of a creature that is still alive once the recovery is over. They play for the creature that attacked first, then for the other. The rewards follow.</summary>
     public sealed class ActionPanelBattleAfterRecoveryPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleAfterRecoveryPhase";

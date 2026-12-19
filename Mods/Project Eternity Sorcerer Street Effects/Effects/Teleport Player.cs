@@ -11,50 +11,82 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class TeleportPlayerEffect : SorcererStreetEffect
     {
-        public enum Destinations { Vacant, Fire, Water, Earth, Air, Special, Castle }
+        public enum Destinations { Vacant, Fire, Water, Earth, Air, Special, Castle, RandomLand }
 
         public static string Name = "Sorcerer Street Teleport Player";
 
+        private const int MaximumSearchDistance = 83;
 
         private Destinations _Destination;
+        private bool _SearchWithinArea;
+        private string _TravelAnimationPath;
+
+        private sealed class SearchStep
+        {
+            public readonly TerrainSorcererStreet Territory;
+            public readonly float Direction;
+
+            public SearchStep(TerrainSorcererStreet Territory, float Direction)
+            {
+                this.Territory = Territory;
+                this.Direction = Direction;
+            }
+        }
 
         public TeleportPlayerEffect()
             : base(Name, false)
         {
+            _TravelAnimationPath = string.Empty;
         }
 
         public TeleportPlayerEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
+            _TravelAnimationPath = string.Empty;
         }
 
         protected override void Load(BinaryReader BR)
         {
-            Destination = (Destinations)BR.ReadByte();
+            _Destination = (Destinations)BR.ReadByte();
+            _SearchWithinArea = BR.ReadBoolean();
+            _TravelAnimationPath = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            BW.Write((byte)Destination);
+            BW.Write((byte)_Destination);
+            BW.Write(_SearchWithinArea);
+            BW.Write(_TravelAnimationPath);
         }
 
         public override bool CanActivate()
         {
-            SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            return (Destination == Destinations.Castle || SpellContext.Target == SpellContext.SpellUser) && EligibleDestinations(SpellContext.Target).Count > 0;
-        }
-
-        public override bool PreviewForAI()
-        {
-            AISpellPreview Preview = Params.AISpellPreview;
-            Player TargetPlayer = Preview.SpellContext.Target;
-            Player SpellUser = Preview.SpellContext.SpellUser;
-            if (Destination != Destinations.Castle && TargetPlayer != SpellUser)
+            SorcererStreetBattleContext Context = Params.GlobalContext;
+            SpellActivationContext SpellContext = Context.SpellContext;
+            if (SpellContext != null && _Destination != Destinations.Castle && SpellContext.Target != SpellContext.SpellUser)
             {
                 return false;
             }
 
-            IReadOnlyList<TerrainSorcererStreet> ListDestination = EligibleDestinations(TargetPlayer);
+            return GetDestinations(Params.Map, Context.SelfCreature.Owner).Count > 0;
+        }
+
+        public override bool PreviewForAI()
+        {
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            Player TargetPlayer = Preview.SpellContext.Target;
+            Player SpellUser = Preview.SpellContext.SpellUser;
+            if (_Destination != Destinations.Castle && TargetPlayer != SpellUser)
+            {
+                return false;
+            }
+
+            List<TerrainSorcererStreet> ListDestination = GetDestinations(Params.Map, TargetPlayer);
             if (ListDestination.Count == 0)
             {
                 return true;
@@ -70,8 +102,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // What the spell user gains when the target lands on one of the destinations instead of rolling from where it stands.
-        private decimal GetLandingGoldValueForAI(AISpellPreview Preview, IReadOnlyList<TerrainSorcererStreet> ListDestination)
+        private decimal GetLandingGoldValueForAI(AIEffectPreview Preview, List<TerrainSorcererStreet> ListDestination)
         {
             SorcererStreetMap Map = Params.Map;
             Player TargetPlayer = Preview.SpellContext.Target;
@@ -79,10 +110,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AIMovementForecast SpellUserForecast = Preview.GetMovementForecastForAI(Map, SpellUser);
             Player.PlayerAbilities SpellUserAbilities = SpellUser.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
             decimal SpellUserRollValue = SpellUserForecast.GetExpectedRollValue(SpellUserAbilities);
-            int SpellUserGoldAfterCast = Preview.ResourceEstimates.SpellUserGold;
             if (TargetPlayer == SpellUser)
             {
-                return SpellUserForecast.GetExpectedTransportValue(ListDestination, SpellUserGoldAfterCast) - SpellUserRollValue;
+                return SpellUserForecast.GetExpectedTransportValue(ListDestination) - SpellUserRollValue;
             }
 
             AIMovementForecast TargetForecast = Preview.GetMovementForecastForAI(Map, TargetPlayer);
@@ -94,77 +124,106 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             TerrainSorcererStreet SpellUserTerritory = Map.GetTerrain(SpellUser.GamePiece.Position);
-            decimal SpellUserLandingValue = SpellUserForecast.GetImmediateLandingValue(SpellUserTerritory, SpellUserGoldAfterCast);
+            decimal SpellUserLandingValue = SpellUserForecast.GetImmediateLandingValue(SpellUserTerritory);
 
             return SpellUserLandingValue - SpellUserRollValue + TargetForecast.GetExpectedRollValue(TargetAbilities) - RelocatedRollValue / ListDestination.Count;
         }
 
-        public IReadOnlyList<TerrainSorcererStreet> EligibleDestinations(Player Target)
+        public List<TerrainSorcererStreet> GetDestinations(SorcererStreetMap Map, Player TransportedPlayer)
         {
-            return EligibleDestinations(Params.Map, Target, Destination);
-        }
-
-        public static IReadOnlyList<TerrainSorcererStreet> EligibleDestinations(SorcererStreetMap Map, Player Target, Destinations Destination)
-        {
-            if (Destination == Destinations.Castle)
+            List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
+            if (_Destination == Destinations.Castle)
             {
                 TerrainSorcererStreet Castle = CastleTerrain.FindCastle(Map);
-                if (Castle == null)
+                if (Castle != null)
                 {
-                    return Array.Empty<TerrainSorcererStreet>();
+                    ListDestination.Add(Castle);
                 }
-                return new TerrainSorcererStreet[] { Castle };
+
+                return ListDestination;
             }
 
-            TerrainSorcererStreet StartingTerritory = Map.GetTerrain(Target.GamePiece.Position);
-            if (StartingTerritory == null)
+            if (_Destination == Destinations.RandomLand)
             {
-                return Array.Empty<TerrainSorcererStreet>();
-            }
-
-            Area StartingArea = null;
-            if (Destination != Destinations.Special)
-            {
-                StartingArea = Map.GetTerrainArea(StartingTerritory);
-                if (StartingArea == null)
+                foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
                 {
-                    return Array.Empty<TerrainSorcererStreet>();
-                }
-            }
-
-            HashSet<TerrainSorcererStreet> VisitedTerritory = new HashSet<TerrainSorcererStreet> { StartingTerritory };
-            List<TerrainSorcererStreet> ListTerritoryAtDistance = new List<TerrainSorcererStreet> { StartingTerritory };
-            while (ListTerritoryAtDistance.Count > 0)
-            {
-                List<TerrainSorcererStreet> ListNextTerritory = new List<TerrainSorcererStreet>();
-                List<TerrainSorcererStreet> ListEligibleTerritory = new List<TerrainSorcererStreet>();
-                foreach (TerrainSorcererStreet Territory in ListTerritoryAtDistance)
-                {
-                    foreach (TerrainSorcererStreet NextTerritory in ActionPanelMovementPhase.GetNextTerrains(Map, Territory.WorldPosition, DirectionNone, false).Values)
+                    foreach (TerrainSorcererStreet Territory in ActiveLayer.ArrayTerrain)
                     {
-                        if ((StartingArea == null || StartingArea.ListTerrainInArea.Contains(NextTerritory)) && VisitedTerritory.Add(NextTerritory))
+                        if (Territory.TerrainTypeIndex != 0 && Territory is ElementalTerrain)
                         {
-                            ListNextTerritory.Add(NextTerritory);
-                            if (IsEligibleTeleportDestination(Map, NextTerritory, Destination))
-                            {
-                                ListEligibleTerritory.Add(NextTerritory);
-                            }
+                            ListDestination.Add(Territory);
                         }
                     }
                 }
-                if (ListEligibleTerritory.Count > 0)
-                {
-                    return ListEligibleTerritory;
-                }
-                ListTerritoryAtDistance = ListNextTerritory;
+
+                return ListDestination;
             }
-            return Array.Empty<TerrainSorcererStreet>();
+
+            TerrainSorcererStreet Origin = Map.GetTerrain(TransportedPlayer.GamePiece.Position);
+            if (Origin == null)
+            {
+                return ListDestination;
+            }
+
+            Area StartingArea = null;
+            if (_SearchWithinArea)
+            {
+                StartingArea = Map.GetTerrainArea(Origin);
+            }
+
+            List<SearchStep> ListCurrentStep = new List<SearchStep>();
+            ListCurrentStep.Add(new SearchStep(Origin, DirectionNone));
+            Dictionary<float, HashSet<TerrainSorcererStreet>> DicVisitedTerritoryByDirection = new Dictionary<float, HashSet<TerrainSorcererStreet>>();
+            for (int D = 1; D <= MaximumSearchDistance && ListCurrentStep.Count != 0 && ListDestination.Count == 0; D++)
+            {
+                List<SearchStep> ListNextStep = new List<SearchStep>();
+                foreach (SearchStep CurrentStep in ListCurrentStep)
+                {
+                    foreach (KeyValuePair<float, TerrainSorcererStreet> NextTerrainEntry in ActionPanelMovementPhase.GetNextTerrains(Map, CurrentStep.Territory.WorldPosition, CurrentStep.Direction, false))
+                    {
+                        TerrainSorcererStreet NextTerritory = NextTerrainEntry.Value;
+                        float Direction = NextTerrainEntry.Key;
+                        TerrainSorcererStreet LinkedTerritory = NextTerritory.GetTransportDestination(Map, 1, out float LinkedDirection);
+                        if (LinkedTerritory != null)
+                        {
+                            NextTerritory = LinkedTerritory;
+                            Direction = LinkedDirection;
+                        }
+
+                        if (StartingArea != null && !StartingArea.ListTerrainInArea.Contains(NextTerritory))
+                        {
+                            continue;
+                        }
+
+                        if (!DicVisitedTerritoryByDirection.TryGetValue(Direction, out HashSet<TerrainSorcererStreet> SetVisitedTerritory))
+                        {
+                            SetVisitedTerritory = new HashSet<TerrainSorcererStreet>();
+                            DicVisitedTerritoryByDirection.Add(Direction, SetVisitedTerritory);
+                        }
+
+                        if (!SetVisitedTerritory.Add(NextTerritory))
+                        {
+                            continue;
+                        }
+
+                        ListNextStep.Add(new SearchStep(NextTerritory, Direction));
+                        if (NextTerritory != Origin && IsEligibleDestination(Map, NextTerritory) && !ListDestination.Contains(NextTerritory))
+                        {
+                            ListDestination.Add(NextTerritory);
+                        }
+                    }
+                }
+
+                ListCurrentStep = ListNextStep;
+            }
+
+            return ListDestination;
         }
 
-        private static bool IsEligibleTeleportDestination(SorcererStreetMap Map, TerrainSorcererStreet Terrain, Destinations Destination)
+        private bool IsEligibleDestination(SorcererStreetMap Map, TerrainSorcererStreet Terrain)
         {
             string Type = Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex];
-            switch (Destination)
+            switch (_Destination)
             {
                 case Destinations.Fire:
                     return Type == TerrainSorcererStreet.FireElement;
@@ -191,44 +250,60 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
-            Player TransportedPlayer = TargetSpellContext.Target;
-            IReadOnlyList<TerrainSorcererStreet> ListDestination = EligibleDestinations(TransportedPlayer);
-            if ((Destination != Destinations.Castle && TransportedPlayer != TargetSpellContext.SpellUser) || ListDestination.Count == 0)
+            SorcererStreetMap Map = Params.Map;
+            Player TransportedPlayer = LocalContext.SelfCreature.Owner;
+            SpellActivationContext SpellContext = LocalContext.SpellContext;
+            if (SpellContext != null && _Destination != Destinations.Castle && TransportedPlayer != SpellContext.SpellUser)
+            {
+                return null;
+            }
+
+            List<TerrainSorcererStreet> ListDestination = GetDestinations(Map, TransportedPlayer);
+            if (ListDestination.Count == 0)
             {
                 return null;
             }
 
             TerrainSorcererStreet DestinationTerritory = ListDestination[RandomHelper.Next(ListDestination.Count)];
-            TransportedPlayer.GamePiece.SetPosition(Params.Map.GetFinalPosition(DestinationTerritory.WorldPosition) + new Vector3(Params.Map.TileSize.X / 2, Params.Map.TileSize.Y / 2, 0));
-
+            TransportedPlayer.GamePiece.SetPosition(Map.GetFinalPosition(DestinationTerritory.WorldPosition) + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
             TransportedPlayer.GamePiece.Direction = DirectionNone;
-            if (ListDestination.Count > 1)
+            if (_TravelAnimationPath.Length == 0)
             {
-                SorcererStreetAudio.PlayWarp(Params.Map);
+                if (ListDestination.Count > 1)
+                {
+                    SorcererStreetAudio.PlayWarp(Map);
+                }
+                else
+                {
+                    SorcererStreetAudio.PlayRouteChanged(Map);
+                }
             }
-            else
-            {
-                SorcererStreetAudio.PlayRouteChanged(Params.Map);
-            }
-            TargetSpellContext.FollowUp.QueueSpellUserLanding();
+
+            Map.SetPendingArrival(_TravelAnimationPath);
             return "Transported to " + DestinationTerritory.GridPosition;
         }
 
         protected override BaseEffect DoCopy()
         {
-            return new TeleportPlayerEffect(Params) { Destination = Destination };
+            TeleportPlayerEffect NewEffect = new TeleportPlayerEffect(Params);
+            NewEffect._Destination = _Destination;
+            NewEffect._SearchWithinArea = _SearchWithinArea;
+            NewEffect._TravelAnimationPath = _TravelAnimationPath;
+            return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
-            Destination = ((TeleportPlayerEffect)Copy).Destination;
+            TeleportPlayerEffect SourceEffect = (TeleportPlayerEffect)Copy;
+            _Destination = SourceEffect._Destination;
+            _SearchWithinArea = SourceEffect._SearchWithinArea;
+            _TravelAnimationPath = SourceEffect._TravelAnimationPath;
         }
 
         #region Properties
 
         [Category("Effects")]
-        [Description("The type of map space the player can teleport to.")]
+        [Description("Where the player goes: the nearest vacant land, land of an element or special terrain, the castle, or any land picked at random.")]
         [DefaultValue(Destinations.Vacant)]
         public Destinations Destination
         {
@@ -239,6 +314,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Destination = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("Limits the nearest-land search to the player's current area.")]
+        [DefaultValue(false)]
+        public bool SearchWithinArea
+        {
+            get
+            {
+                return _SearchWithinArea;
+            }
+            set
+            {
+                _SearchWithinArea = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The travel animation played before the player lands. Leave empty to play the warp sound instead.")]
+        [DefaultValue("")]
+        public string TravelAnimationPath
+        {
+            get
+            {
+                return _TravelAnimationPath;
+            }
+            set
+            {
+                _TravelAnimationPath = value;
             }
         }
 

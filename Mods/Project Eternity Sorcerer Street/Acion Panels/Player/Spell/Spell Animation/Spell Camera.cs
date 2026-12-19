@@ -3,13 +3,10 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Frames a spell on the board and adjusts the viewing distance along the current line of sight.</summary>
     public sealed class SpellCamera
     {
         private readonly Camera3D Camera;
-        // Where the board's camera was looking when the spell started.
         public readonly Vector3 StartTarget;
-        // The point of the board the camera looks at during the spell.
         public readonly Vector3 SpellTarget;
         private readonly Vector3 Offset;
         private readonly float DistanceChange;

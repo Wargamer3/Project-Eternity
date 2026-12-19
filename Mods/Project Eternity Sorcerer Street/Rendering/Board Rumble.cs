@@ -10,7 +10,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static int GetStep(double Seconds)
         {
-            // Each motor value lasts for ten frames at 60 frames per second.
             return Math.Min(EndStep, Convert.ToInt32(Math.Floor(Seconds * 6)));
         }
 

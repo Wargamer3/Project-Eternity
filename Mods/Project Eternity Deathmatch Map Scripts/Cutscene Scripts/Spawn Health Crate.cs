@@ -34,8 +34,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             public override void Update(GameTime gameTime)
             {
-                int PosX = RandomHelper.Random.Next(Map.MapSize.X);
-                int PosY = RandomHelper.Random.Next(Map.MapSize.Y);
+                int PosX = RandomHelper.Next(Map.MapSize.X);
+                int PosY = RandomHelper.Next(Map.MapSize.Y);
                 HealthCrate NewCrate = new HealthCrate(new Vector3(5, 10, 0), Map);
                 NewCrate.LoadPreset(Map.Content);
                 Map.LayerManager[0].ListProp.Add(NewCrate);
@@ -81,6 +81,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 {
                     sprCrate = Content.Load<Texture2D>("Maps/Props/HP Crate");
                     Unit3D = new UnitMap3D(GameScreen.GraphicsDevice, Content.Load<Effect>("Shaders/Billboard 3D"), sprCrate, 1, 0f);
+                }
+
+                public override void Unload()
+                {
+                    Unit3D.Unload();
                 }
 
                 public override void DoLoad(BinaryReader BR)

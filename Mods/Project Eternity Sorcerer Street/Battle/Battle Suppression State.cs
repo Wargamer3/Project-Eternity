@@ -26,7 +26,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static BattleSuppressionState Capture(BattleCreatureInfo Invader, BattleCreatureInfo Defender)
         {
-            // Invading entry suppression remains active even if that creature is paralyzed.
             bool BattleEffectsAllowed = true;
             if (Invader != null && Invader.Creature != null && Invader.Creature.GetCurrentAbilities(EffectActivationPhases.None).EffectLimit)
             {
@@ -90,13 +89,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Abilities.CriticalHit = false;
             Abilities.DamageMultiplier = 1f;
             Abilities.DamageModifier = -1;
-            Abilities.ItemProtection = Abilities.Recycle = false;
+            Abilities.ItemProtection = false;
             Abilities.ScrollAttack = Abilities.ScrollCriticalHit = false;
             Abilities.ArrayPenetrateAffinity = null;
             Abilities.ScrollValue = 0;
             Abilities.AttackDamageDisabled = false;
             Abilities.ListNeutralizeType.Clear();
-            Abilities.ListReflectType.Clear();
+            Abilities.ListReflection.Clear();
         }
     }
 }

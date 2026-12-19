@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks which territory of the target player a spell is cast through. The confirmation comes next.</summary>
     public sealed class ActionPanelPlayerCreatureTerritoryChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetPlayerCreatureTarget PlayerCreatureTarget;
@@ -22,7 +21,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListTargetTerritory = ListTargetTerritory;
         }
 
-        // The AI goes to the territory its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

@@ -8,6 +8,7 @@ using ProjectEternity.Core.Editor;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    // A proficiency raised to a rank. With ReplacedWhenAlreadyTrained, a training another source already gives becomes a skill of the character's choice.
     public class UnlockableProficiency : UnlcokableItemType
     {
         public class CreatureSelector : UITypeEditor
@@ -35,6 +36,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string UnlockableTypeName = "Proficiency";
 
         private ProficiencyLink Proficiency;
+        private bool _ReplacedWhenAlreadyTrained = false;
+        private bool _UsesFeatSubject = false;
+        // The rank given to the subject of the feat that has this unlockable, loaded for that subject.
+        private ProficiencyLink SubjectProficiency;
 
         public UnlockableProficiency()
             : base(UnlockableTypeName)
@@ -45,35 +50,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected UnlockableProficiency(BinaryReader BR)
             : this()
         {
-            Proficiency = new ProficiencyLink(BR);
+            // Same layout as ProficiencyLink. The path is empty when the rank goes to the feat's subject: there is no file to load.
+            Proficiency = new ProficiencyLink(BR.ReadString());
+            Proficiency.ProficiencyRank = (Proficiency.ProficiencyRanks)BR.ReadByte();
+            _ReplacedWhenAlreadyTrained = BR.ReadBoolean();
+            _UsesFeatSubject = BR.ReadBoolean();
+            if (!_UsesFeatSubject)
+            {
+                Proficiency.LinkedProficiency = new Proficiency(Proficiency.LinkedProficiencyRelativePath);
+            }
         }
 
         public override void DoWrite(BinaryWriter BW)
         {
             Proficiency.Write(BW);
+            BW.Write(_ReplacedWhenAlreadyTrained);
+            BW.Write(_UsesFeatSubject);
         }
 
         public override void Unlock()
         {
-            if (Parent.GetType() == typeof(CharacterAncestry))
+            ProficiencyLink GrantedProficiency = Proficiency;
+            if (_UsesFeatSubject)
             {
-                Params.Owner.Ancestry.DicProficiencyLevelByName.Add(Proficiency.LinkedProficiencyRelativePath, Proficiency);
-            }
-            else if (Parent.GetType() == typeof(CharacterBackground))
-            {
-                Params.Owner.Background.DicProficiencyLevelByName.Add(Proficiency.LinkedProficiencyRelativePath, Proficiency);
-            }
-            else if (Parent.GetType() == typeof(CharacterClass))
-            {
-                Params.Owner.Class.DicProficiencyLevelByName.Add(Proficiency.LinkedProficiencyRelativePath, Proficiency);
+                string FeatSubject = Params.UnlockingFeatSubject;
+                if (SubjectProficiency == null || SubjectProficiency.LinkedProficiencyRelativePath != FeatSubject)
+                {
+                    SubjectProficiency = new ProficiencyLink(FeatSubject);
+                    SubjectProficiency.LinkedProficiency = new Proficiency(FeatSubject);
+                }
+
+                SubjectProficiency.ProficiencyRank = Proficiency.ProficiencyRank;
+                GrantedProficiency = SubjectProficiency;
             }
 
-            Proficiency.ComputeStatBonuses(Params.Owner);
+            string ProficiencyPath = GrantedProficiency.LinkedProficiencyRelativePath;
+            Params.Owner.RecordProficiencyGrant(ProficiencyPath, GrantedProficiency.ProficiencyRank, _ReplacedWhenAlreadyTrained);
+            if (!DicSourceProficiency.TryGetValue(ProficiencyPath, out ProficiencyLink CurrentProficiency) || CurrentProficiency.ProficiencyRank < GrantedProficiency.ProficiencyRank)
+            {
+                GrantedProficiency.ComputeStatBonuses(Params.Owner);
+                DicSourceProficiency[ProficiencyPath] = GrantedProficiency;
+            }
         }
 
         public override UnlcokableItemType Copy()
         {
-            return new UnlockableProficiency();
+            UnlockableProficiency NewUnlockable = new UnlockableProficiency();
+            NewUnlockable.Proficiency = new ProficiencyLink(Proficiency.LinkedProficiencyRelativePath);
+            NewUnlockable.Proficiency.LinkedProficiency = Proficiency.LinkedProficiency;
+            NewUnlockable.Proficiency.ProficiencyRank = Proficiency.ProficiencyRank;
+            NewUnlockable._ReplacedWhenAlreadyTrained = _ReplacedWhenAlreadyTrained;
+            NewUnlockable._UsesFeatSubject = _UsesFeatSubject;
+            return NewUnlockable;
         }
 
         public override UnlcokableItemType LoadCopy(BinaryReader BR)
@@ -86,7 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         
         [CategoryAttribute("Effect Attributes"),
-        DescriptionAttribute("Used if the boost is a free type.")]
+        DescriptionAttribute("Rank the proficiency is raised to.")]
         public Proficiency.ProficiencyRanks ProficiencyRank
         {
             get
@@ -102,7 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         [Editor(typeof(CreatureSelector), typeof(UITypeEditor)),
         CategoryAttribute("Effect Attributes"),
-        DescriptionAttribute("Used if the boost is a free type.")]
+        DescriptionAttribute("Proficiency path relative to Life Sim/Proficiencies, without the file extension.")]
         public string NumberType
         {
             get
@@ -113,6 +141,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 Proficiency.LinkedProficiencyRelativePath = value;
+            }
+        }
+
+        [CategoryAttribute("Effect Attributes"),
+        DescriptionAttribute("PF2e rule for automatic trainings, such as an ancestry lore feat: when another source already trains the character in this proficiency, it is trained in a skill of its choice instead. Only a Trained rank is replaced.")]
+        [DefaultValue(false)]
+        public bool ReplacedWhenAlreadyTrained
+        {
+            get
+            {
+                return _ReplacedWhenAlreadyTrained;
+            }
+
+            set
+            {
+                _ReplacedWhenAlreadyTrained = value;
+            }
+        }
+
+        [CategoryAttribute("Effect Attributes"),
+        DescriptionAttribute("Gives the rank to the subject of the feat that has this unlockable instead of the proficiency above, such as the Lore of Additional Lore.")]
+        [DefaultValue(false)]
+        public bool UsesFeatSubject
+        {
+            get
+            {
+                return _UsesFeatSubject;
+            }
+
+            set
+            {
+                _UsesFeatSubject = value;
             }
         }
 

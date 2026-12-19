@@ -52,7 +52,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TextureSeconds = Model.TextureSeconds;
         }
 
-        // The GPU model is shared. Restore this creature's two clocks before sampling or drawing it.
         internal void ApplyPose()
         {
             if (ActiveClip == Clips.CreatureIdle)

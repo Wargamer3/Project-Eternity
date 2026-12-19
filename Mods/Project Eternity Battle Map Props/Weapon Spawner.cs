@@ -68,6 +68,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         {
         }
 
+        public override void Unload()
+        {
+            if (Unit3D != null)
+            {
+                Unit3D.Unload();
+            }
+        }
+
         public override void DoLoad(BinaryReader BR)
         {
             _WeaponName = BR.ReadString();

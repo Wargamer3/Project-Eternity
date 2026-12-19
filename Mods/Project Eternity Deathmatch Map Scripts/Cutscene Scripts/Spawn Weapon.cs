@@ -198,6 +198,14 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                     }
                 }
 
+                public override void Unload()
+                {
+                    if (Unit3D != null)
+                    {
+                        Unit3D.Unload();
+                    }
+                }
+
                 public override void DoLoad(BinaryReader BR)
                 {
                     throw new NotImplementedException();

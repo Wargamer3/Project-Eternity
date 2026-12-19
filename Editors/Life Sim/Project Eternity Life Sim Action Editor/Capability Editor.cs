@@ -27,9 +27,10 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
-                FileStream fs = File.Create(FilePath);
-                fs.Close();
+                LifeSimCharacterParams.Init();
+                AddExtraAction(null);
                 SaveItem(FilePath, FilePath);
+                tabControlActions.TabPages[0].Dispose();
             }
 
             LoadCapability(this.FilePath);
@@ -302,7 +303,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

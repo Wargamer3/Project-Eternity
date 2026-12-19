@@ -91,7 +91,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
 
             SpellActivationContext SpellContext = ResourceEstimates.SpellContext;
             if (_CardDestroyType == CardDestroyTypes.SelectedCopiesGlobal || _CardDestroyType == CardDestroyTypes.DuplicateGlobal)
@@ -115,6 +120,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UseReturnedResult = false;
             if (_RedrawCards)
             {
+                if (_CardLocation == CardLocations.Hand && _CardDestroyType == CardDestroyTypes.Specific)
+                {
+                    if (SpellContext.SelectedCard == null)
+                    {
+                        return 0;
+                    }
+
+                    UseReturnedResult = true;
+                    return SpellBoardValue.GetExpectedDrawValue(GetDrawBook(SpellContext.Target)) - SpellBoardValue.GetCardValueForAI(SpellContext.SelectedCard);
+                }
+
                 if (_CardLocation != CardLocations.Hand || _CardDestroyType != CardDestroyTypes.All)
                 {
                     return 0;
@@ -132,16 +148,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                List<Card> ListBook = SpellContext.Target.ListRemainingCardInDeck;
-
-                if (ListBook.Count == 0)
-                {
-                    ListBook = SpellContext.Target.ListCardInDeck;
-                }
-
                 UseReturnedResult = true;
 
-                return (SpellBoardValue.GetExpectedDrawValue(ListBook) - ExistingValue / Math.Max(1, CardCount)) * Math.Min(CardCount, HandSizeAfterPayment);
+                return (SpellBoardValue.GetExpectedDrawValue(GetDrawBook(SpellContext.Target)) - ExistingValue / Math.Max(1, CardCount)) * Math.Min(CardCount, HandSizeAfterPayment);
             }
 
             if (_CardDestroyType == CardDestroyTypes.Specific)
@@ -186,6 +195,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UseReturnedResult = true;
 
             return EstimatedCardValueChange;
+        }
+
+        private static List<Card> GetDrawBook(Player CardOwner)
+        {
+            if (CardOwner.ListRemainingCardInDeck.Count == 0)
+            {
+                return CardOwner.ListCardInDeck;
+            }
+
+            return CardOwner.ListRemainingCardInDeck;
         }
 
         private bool PreviewGlobalCardDestruction(SpellActivationContext SpellContext, AISpellResourcesEstimates ResourceEstimates)
@@ -323,7 +342,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Player TargetPlayer = TargetCreature.Owner;
-            // The target picker supplies the card to destroy or the card whose copies are destroyed.
             if (_CardDestroyType == CardDestroyTypes.Specific || _CardDestroyType == CardDestroyTypes.SelectedCopiesGlobal)
             {
                 return DestroySelectedCard(TargetPlayer);
@@ -387,7 +405,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (ListCardToDestroy.Count > 0 && LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && !string.IsNullOrWhiteSpace(BattleAnimation))
             {
-                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(TargetCreature, BattleAnimation, ListCardToDestroy[0]);
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(TargetCreature, BattleAnimation, ListCardToDestroy[0]));
             }
             return "Destroy " + ListCardToDestroy.Count + " Cards";
         }

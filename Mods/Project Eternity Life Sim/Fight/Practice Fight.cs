@@ -141,7 +141,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Distance = PracticeMath.DistanceToEdge(ChunkOrigin.ChunkToPiece(Fighter, Dummy, Fighter.Position), Dummy);
             StrikeRoll Roll = PracticeMath.Prepare(Fighter, Weapon, StrikesThisTurn, WithThis, Missed, Distance);
             Roll.RequestedType = RequestedType;
+            Roll.Attacker = Fighter;
             PracticeMath.AlterAttack(Roll);
+            int RolledNatural = Natural;
+            Natural = Fighter.Combat.ApplyStrikeFortune(Natural, StrikesThisTurn == 0);
             MissedByWeapon[Key] = false;
             StrikesThisTurn++;
             StrikesByWeapon[Key] = WithThis + 1;
@@ -176,6 +179,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             LastResult = PracticeMath.Describe(Natural, Bonus, Penalty, ArmorClass, Result, Dealt, HP, Roll.CircumstanceBonus, Roll.CircumstancePenalty, Roll.DamageType);
+            if (RolledNatural != Natural)
+            {
+                LastResult += " Fortune changed " + RolledNatural + " to " + Natural + ".";
+            }
             if (Fighter.Logs != null)
             {
                 string Equation = PracticeMath.Equation(Natural, Bonus, Penalty, Roll.CircumstanceBonus, Roll.CircumstancePenalty);

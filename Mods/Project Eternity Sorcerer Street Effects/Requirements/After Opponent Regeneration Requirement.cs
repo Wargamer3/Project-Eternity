@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            return Params.GlobalContext.SelfCreature.FinalHP > 0 && !Params.GlobalContext.SelfCreature.Creature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Battle);
+            return Params.GlobalContext.SelfCreature.FinalHP > 0;
         }
 
         public override bool CanActivatePassive()

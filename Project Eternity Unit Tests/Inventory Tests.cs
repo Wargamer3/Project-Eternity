@@ -61,9 +61,9 @@ namespace ProjectEternity.UnitTests
                 Source.ListUnlockedMission.Add(SorcererStreetPlayerUnlockInventory.GetOrAddMission(MissionPath));
 
                 MemoryStream Stream = new MemoryStream();
-                BinaryWriter Writer = new BinaryWriter(Stream, Encoding.UTF8, true);
-                Source.WriteUnlocks(Writer);
-                Writer.Flush();
+                BinaryWriter BW = new BinaryWriter(Stream, Encoding.UTF8, true);
+                Source.WriteUnlocks(BW);
+                BW.Flush();
                 Stream.Position = 0;
 
                 SorcererStreetPlayerUnlockInventory Loaded = new SorcererStreetPlayerUnlockInventory();
@@ -76,10 +76,10 @@ namespace ProjectEternity.UnitTests
             }
             finally
             {
-                SorcererStreetPlayerUnlockInventory.BookLoader.Database.Remove(BookPath);
-                SorcererStreetPlayerUnlockInventory.CardLoader.Database.Remove(CardPath);
-                SorcererStreetPlayerUnlockInventory.CharacterLoader.Database.Remove(CharacterPath);
-                SorcererStreetPlayerUnlockInventory.MissionLoader.Database.Remove(MissionPath);
+                SorcererStreetPlayerUnlockInventory.BookLoader.DicUnlockableBook.Remove(BookPath);
+                SorcererStreetPlayerUnlockInventory.CardLoader.DicUnlockableCard.Remove(CardPath);
+                SorcererStreetPlayerUnlockInventory.CharacterLoader.DicUnlockableCharacter.Remove(CharacterPath);
+                SorcererStreetPlayerUnlockInventory.MissionLoader.DicUnlockableMission.Remove(MissionPath);
             }
         }
 

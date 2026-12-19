@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target territory cannot be targeted by spells or territory abilities (except those that dispel Single Enchant effects).
-    public sealed class EnchantLandProtectionEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantLandProtectionEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Land Protection";
 
@@ -31,10 +31,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Territory.PlayerOwner) * 2);
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Owner) * 2);
             return true;
         }
 

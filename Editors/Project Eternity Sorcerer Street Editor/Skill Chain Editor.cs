@@ -1,7 +1,6 @@
 using ProjectEternity.GameScreens.SorcererStreetScreen;
 using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -14,8 +13,6 @@ namespace ProjectEternity.Editors.SorcererStreetSkillChainEditor
         public SorcererStreetSkillChainEditor()
             : base()
         {
-            List<string> ListAllowedRequirements = new List<string>() { "SorcererStreetRequirement" };
-            List<string> ListAllowedEffect = new List<string>() { "SorcererStreetEffect" };
 
             tvSkills.NodeMouseClick += (sender, args) => tvSkills.SelectedNode = args.Node;
             List<BaseSkillRequirement> ListRequirement = new List<BaseSkillRequirement>();
@@ -28,7 +25,18 @@ namespace ProjectEternity.Editors.SorcererStreetSkillChainEditor
             }
             ListRequirement.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
             cboRequirementType.Items.AddRange(ListRequirement.ToArray());
-            cboEffectType.Items.AddRange(BaseEffect.DicDefaultEffect.Values.Where(E => E is SorcererStreetEffect).OrderBy(E => E.ToString()).ToArray());
+
+            List<BaseEffect> ListEffect = new List<BaseEffect>();
+            foreach (BaseEffect AvailableEffect in BaseEffect.DicDefaultEffect.Values)
+            {
+                if (AvailableEffect is SorcererStreetEffect)
+                {
+                    ListEffect.Add(AvailableEffect);
+                }
+            }
+
+            ListEffect.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
+            cboEffectType.Items.AddRange(ListEffect.ToArray());
         }
 
         public SorcererStreetSkillChainEditor(string FilePath, object[] Params)

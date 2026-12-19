@@ -100,7 +100,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

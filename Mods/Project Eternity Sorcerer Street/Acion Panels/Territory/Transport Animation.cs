@@ -68,9 +68,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Animation.AdvanceTo(0);
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
-            Seconds += GameTime.ElapsedGameTime.TotalSeconds;
+            Seconds += gameTime.ElapsedGameTime.TotalSeconds;
             Animation.AdvanceTo(Seconds);
 
             if (CrossingBridge)

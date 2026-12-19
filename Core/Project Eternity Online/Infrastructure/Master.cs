@@ -2,7 +2,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Collections.Generic;
 
 namespace ProjectEternity.Core.Online
@@ -46,7 +45,6 @@ namespace ProjectEternity.Core.Online
         private TcpListener MastersListener;
 
         private CancellationTokenSource CancelToken;
-        private OnlineWriter SharedWriteBuffer;
 
         private string LatestServerVersion;
 
@@ -54,9 +52,6 @@ namespace ProjectEternity.Core.Online
         {
             ListOtherMaster = new List<IOnlineConnection>();
             ListServerManager = new List<ServerManagerInfo>();
-
-            SharedWriteBuffer = new OnlineWriter();
-            SharedWriteBuffer.ClearWriteBuffer();
 
             DicOnlineScripts = new Dictionary<string, OnlineScript>();
 
@@ -67,17 +62,17 @@ namespace ProjectEternity.Core.Online
 
         public IOnlineConnection CreateNewConnection(TcpClient ActiveClient, NetworkStream ActiveStream)
         {
-            return new OnlineConnection(ActiveClient, ActiveStream, DicOnlineScripts, SharedWriteBuffer);
+            return new OnlineConnection(ActiveClient, ActiveStream, DicOnlineScripts);
         }
 
         public void ConnectToExistingMaster(IOnlineConnection NewMaster)
         {
-            SharedWriteBuffer.ClearWriteBuffer();
-            SharedWriteBuffer.WriteScript(new MasterAddedScriptServer(NewMaster.IP));
+            OnlineWriter MasterAddedWriteBuffer = new OnlineWriter();
+            MasterAddedWriteBuffer.WriteScript(new MasterAddedScriptServer(NewMaster.IP));
 
             foreach (IOnlineConnection ActiveMaster in ListOtherMaster)
             {
-                ActiveMaster.SendWriteBuffer();
+                ActiveMaster.SendWriteBuffer(MasterAddedWriteBuffer);
             }
 
             NewMaster.Send(new MasterListScriptServer(ListOtherMaster));
@@ -86,12 +81,12 @@ namespace ProjectEternity.Core.Online
 
         public void ConnectToExistingServerManager(IOnlineConnection NewServerManager)
         {
-            SharedWriteBuffer.ClearWriteBuffer();
-            SharedWriteBuffer.WriteScript(new ServerManagerAddedScriptServer(NewServerManager.IP));
+            OnlineWriter ServerManagerAddedWriteBuffer = new OnlineWriter();
+            ServerManagerAddedWriteBuffer.WriteScript(new ServerManagerAddedScriptServer(NewServerManager.IP));
 
             foreach (IOnlineConnection ActiveMaster in ListOtherMaster)
             {
-                ActiveMaster.SendWriteBuffer();
+                ActiveMaster.SendWriteBuffer(ServerManagerAddedWriteBuffer);
             }
 
             //Don't send idle masters
@@ -146,6 +141,9 @@ namespace ProjectEternity.Core.Online
                     IOnlineConnection NewConnection = CreateNewConnection(ConnectingMaster, MasterStream);
                     OnMasterConnected(NewConnection);
                 }
+
+                //Leave the core to other threads instead of spinning.
+                Thread.Sleep(1);
             }
 
             ClientsListener.Stop();
@@ -169,10 +167,10 @@ namespace ProjectEternity.Core.Online
                 MastersListener = new TcpListener(ListeningEndPointMaster);
                 MastersListener.Start();
 
-                Task.Run(() =>
-                {
-                    WaitForConnections();
-                });
+                //A dedicated thread lets an exception stop the server visibly instead of being kept in an unobserved Task.
+                Thread UpdateThread = new Thread(WaitForConnections);
+                UpdateThread.Name = "WaitForConnections";
+                UpdateThread.Start();
             }
             catch (Exception)
             {

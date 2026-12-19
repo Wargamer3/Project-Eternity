@@ -1,11 +1,12 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
+using System.Text.Json.Nodes;
+using ProjectEternity.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
 using SharpGLTF.Runtime;
+using SharpGLTF.Schema2;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -53,13 +54,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static WeaponVisual FromJson(string Json)
+        public WeaponVisual Copy()
         {
-            WeaponVisual Visual = JsonSerializer.Deserialize<WeaponVisual>(Json);
-            if (Visual != null)
+            return new WeaponVisual
             {
-                Visual.Validate();
+                ModelPath = ModelPath,
+                BoneName = BoneName,
+                Scale = Scale,
+                Pitch = Pitch,
+                Yaw = Yaw,
+                Roll = Roll,
+                OffsetX = OffsetX,
+                OffsetY = OffsetY,
+                OffsetZ = OffsetZ,
+            };
+        }
+
+        public static WeaponVisual Read(BinaryReader BR)
+        {
+            if (!BR.ReadBoolean())
+            {
+                return null;
             }
+
+            WeaponVisual Visual = new WeaponVisual
+            {
+                ModelPath = BR.ReadString(),
+                BoneName = BR.ReadString(),
+                Scale = BR.ReadSingle(),
+                Pitch = BR.ReadSingle(),
+                Yaw = BR.ReadSingle(),
+                Roll = BR.ReadSingle(),
+                OffsetX = BR.ReadSingle(),
+                OffsetY = BR.ReadSingle(),
+                OffsetZ = BR.ReadSingle(),
+            };
+            Visual.Validate();
+            return Visual;
+        }
+
+        public void Write(BinaryWriter BW)
+        {
+            Validate();
+            BW.Write(ModelPath);
+            BW.Write(BoneName);
+            BW.Write(Scale);
+            BW.Write(Pitch);
+            BW.Write(Yaw);
+            BW.Write(Roll);
+            BW.Write(OffsetX);
+            BW.Write(OffsetY);
+            BW.Write(OffsetZ);
+        }
+
+        public static WeaponVisual LoadModelGrip(string ModelFilePath)
+        {
+            ModelRoot WeaponModel = ModelRoot.Load(ContentPaths.GetReadPath(ModelFilePath));
+            JsonNode Grip = WeaponModel.Extras["weaponGrip"];
+            WeaponVisual Visual = new WeaponVisual
+            {
+                ModelPath = Path.GetFileName(ModelFilePath),
+                BoneName = Grip["BoneName"].GetValue<string>(),
+                Scale = Grip["Scale"].GetValue<float>(),
+                Pitch = Grip["Pitch"].GetValue<float>(),
+                Yaw = Grip["Yaw"].GetValue<float>(),
+                Roll = Grip["Roll"].GetValue<float>(),
+                OffsetX = Grip["OffsetX"].GetValue<float>(),
+                OffsetY = Grip["OffsetY"].GetValue<float>(),
+                OffsetZ = Grip["OffsetZ"].GetValue<float>(),
+            };
+            Visual.Validate();
             return Visual;
         }
 

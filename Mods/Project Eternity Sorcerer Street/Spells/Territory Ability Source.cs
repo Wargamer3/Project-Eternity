@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             return Map.PendingTerritoryAbility == this && Terrain.PlayerOwner == CreatureOwner && Terrain.DefendingCreature == AbilityCreature && Map.ListSummonedCreature.Contains(Terrain)
                 && CreatureOwner.ListSummonedCreature.Contains(Terrain) && Spell.ActivationCost >= 0 && !Map.GetGlobalCreatureAbilities().DisableTerritoryAbilities
-                && Map.GlobalSorcererStreetBattleContext.SkillActivation.CanCreatureUseEffect(AbilityCreature, SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+                && Map.GlobalSorcererStreetBattleContext.SkillActivation.CanCreatureUseEffect(AbilityCreature);
         }
 
         public override void PayCosts(SorcererStreetMap Map, int CastingCost, Card[] ArrayCardToDiscard)

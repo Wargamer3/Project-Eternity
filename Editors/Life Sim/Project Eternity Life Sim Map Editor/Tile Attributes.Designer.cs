@@ -63,10 +63,12 @@
             "Card Shop",
             "Magic Trap",
             "Siege Tower",
-            "Gem Store"});
+            "Gem Store",
+            "Difficult Terrain",
+            "Greater Difficult Terrain"});
             this.cboTerrainType.Location = new System.Drawing.Point(12, 47);
             this.cboTerrainType.Name = "cboTerrainType";
-            this.cboTerrainType.Size = new System.Drawing.Size(121, 21);
+            this.cboTerrainType.Size = new System.Drawing.Size(198, 21);
             this.cboTerrainType.TabIndex = 0;
             this.cboTerrainType.SelectedIndexChanged += new System.EventHandler(this.cboTerrainType_SelectedIndexChanged);
             // 

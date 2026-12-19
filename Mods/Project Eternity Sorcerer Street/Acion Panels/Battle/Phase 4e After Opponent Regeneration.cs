@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What a creature does to an opponent that was able to regenerate, once that regeneration is over. The other creature's regeneration follows, then the defeat damage after recovery.</summary>
     public sealed class ActionPanelBattleAfterOpponentRegenerationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleAfterOpponentRegenerationPhase";

@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Creatures that combine with their item. It ends one creature's transformations: the defender's follow the invader's, then the attack order.</summary>
     public sealed class ActionPanelBattleCreatureCombinationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleCreatureCombinationPhase";

@@ -450,13 +450,14 @@ namespace ProjectEternity.Core.Attacks
 
         public int GetPower(Unit Owner, FormulaParser ActiveParser)
         {
+            double FormulaPower = Math.Truncate(Convert.ToDouble(ActiveParser.Evaluate(PowerFormula), System.Globalization.CultureInfo.InvariantCulture));
             if (Owner != null)
             {
-                return (int)(Convert.ToInt32(ActiveParser.Evaluate(PowerFormula)) * (1 + Owner.UnitStat.AttackUpgrades.Value * 0.05));
+                return Convert.ToInt32(Math.Truncate(FormulaPower * (1 + Owner.UnitStat.AttackUpgrades.Value * 0.05)));
             }
             else
             {
-                return Convert.ToInt32(ActiveParser.Evaluate(PowerFormula));
+                return Convert.ToInt32(FormulaPower);
             }
         }
 

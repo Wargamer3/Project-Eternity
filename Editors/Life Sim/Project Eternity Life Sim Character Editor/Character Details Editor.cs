@@ -38,7 +38,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -56,8 +58,11 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                         break;
 
                     case ItemSelectionChoices.Model:
-                        txt3DModel.Text = Items[I] == null ? string.Empty
-                            : Path.GetRelativePath(Path.Combine("Content", "Life Sim", "Characters", "Models"), Items[I]);
+                        txt3DModel.Text = string.Empty;
+                        if (Items[I] != null)
+                        {
+                            txt3DModel.Text = Path.GetRelativePath(Path.Combine("Content", "Life Sim", "Characters", "Models"), Items[I]);
+                        }
                         break;
                 }
             }

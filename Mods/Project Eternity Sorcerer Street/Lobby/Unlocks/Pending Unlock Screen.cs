@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Collections.Generic;
 using FMOD;
 using Microsoft.Xna.Framework;
@@ -18,6 +19,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private DynamicText Text;
 
         public BattleMapPlayerShopUnlockInventory UnlockInventory;
+        private readonly string UnlockScenePath;
+        private readonly Player StoryPlayer;
 
         public static List<GameScreen> ListPendingUnlocks = new List<GameScreen>();
         private static DateTime LastUpdate = DateTime.UtcNow;
@@ -38,6 +41,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Text.ListProcessor.Add(new IconProcessor(Text));
             Text.ListProcessor.Add(new DefaultTextProcessor(Text));
             Text.SetDefaultProcessor(new DefaultTextProcessor(Text));
+        }
+
+        public PendingUnlockScreen(string Message, string UnlockScenePath, Player StoryPlayer)
+            : this(Message)
+        {
+            this.UnlockScenePath = UnlockScenePath;
+            this.StoryPlayer = StoryPlayer;
         }
 
         public static void CheckForUnlocks(GameScreen Owner)
@@ -64,6 +74,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Text.Load(Content);
             Text.ParseText(Message);
+
+            if (!string.IsNullOrEmpty(UnlockScenePath))
+            {
+                PushScreen(new SorcererStreetCinematicScreen(ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", UnlockScenePath)), StoryPlayer));
+            }
         }
 
         public override void Update(GameTime gameTime)

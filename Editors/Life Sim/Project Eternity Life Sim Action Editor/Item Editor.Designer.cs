@@ -42,17 +42,45 @@
             this.groupBox1 = new System.Windows.Forms.GroupBox();
             this.txtBulk = new System.Windows.Forms.TextBox();
             this.lblBulk = new System.Windows.Forms.Label();
+            this.lblHeldSpellRank = new System.Windows.Forms.Label();
+            this.txtHeldSpellRank = new System.Windows.Forms.NumericUpDown();
+            this.lblHeldSpellPath = new System.Windows.Forms.Label();
+            this.gbStaffSpells = new System.Windows.Forms.GroupBox();
+            this.txtStaffSpells = new System.Windows.Forms.TextBox();
+            this.txtHeldSpellPath = new System.Windows.Forms.TextBox();
+            this.lblUsesPerDay = new System.Windows.Forms.Label();
+            this.txtUsesPerDay = new System.Windows.Forms.NumericUpDown();
+            ((System.ComponentModel.ISupportInitialize)(this.txtUsesPerDay)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtHeldSpellRank)).BeginInit();
             this.gbCapabilities = new System.Windows.Forms.GroupBox();
             this.btnDeleteCapability = new System.Windows.Forms.Button();
             this.lsCapabilities = new System.Windows.Forms.ListBox();
             this.btnAddCapability = new System.Windows.Forms.Button();
             this.txtTags = new System.Windows.Forms.TextBox();
             this.lblTags = new System.Windows.Forms.Label();
+            this.gbLight = new System.Windows.Forms.GroupBox();
+            this.lblLightBright = new System.Windows.Forms.Label();
+            this.txtLightBright = new System.Windows.Forms.NumericUpDown();
+            this.lblLightDim = new System.Windows.Forms.Label();
+            this.txtLightDim = new System.Windows.Forms.NumericUpDown();
+            this.cbLightCone = new System.Windows.Forms.CheckBox();
+            this.lblLightBurnHours = new System.Windows.Forms.Label();
+            this.txtLightBurnHours = new System.Windows.Forms.NumericUpDown();
+            this.lblLightFuel = new System.Windows.Forms.Label();
+            this.txtLightFuel = new System.Windows.Forms.TextBox();
+            this.cbLightConsumed = new System.Windows.Forms.CheckBox();
+            this.lblLightRank = new System.Windows.Forms.Label();
+            this.txtLightRank = new System.Windows.Forms.NumericUpDown();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightBright)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightDim)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightBurnHours)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightRank)).BeginInit();
             this.menuStrip1.SuspendLayout();
             this.gbItemInformation.SuspendLayout();
             this.groupBox2.SuspendLayout();
             this.groupBox1.SuspendLayout();
             this.gbCapabilities.SuspendLayout();
+            this.gbLight.SuspendLayout();
             this.SuspendLayout();
             //
             // menuStrip1
@@ -164,9 +192,15 @@
             this.groupBox1.Controls.Add(this.lblTags);
             this.groupBox1.Controls.Add(this.txtBulk);
             this.groupBox1.Controls.Add(this.lblBulk);
+            this.groupBox1.Controls.Add(this.lblHeldSpellRank);
+            this.groupBox1.Controls.Add(this.txtHeldSpellRank);
+            this.groupBox1.Controls.Add(this.lblHeldSpellPath);
+            this.groupBox1.Controls.Add(this.txtHeldSpellPath);
+            this.groupBox1.Controls.Add(this.lblUsesPerDay);
+            this.groupBox1.Controls.Add(this.txtUsesPerDay);
             this.groupBox1.Location = new System.Drawing.Point(12, 269);
             this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(395, 133);
+            this.groupBox1.Size = new System.Drawing.Size(395, 163);
             this.groupBox1.TabIndex = 79;
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "Base Stats";
@@ -186,6 +220,78 @@
             this.lblBulk.Size = new System.Drawing.Size(31, 13);
             this.lblBulk.TabIndex = 73;
             this.lblBulk.Text = "Bulk:";
+            //
+            // lblHeldSpellRank
+            //
+            this.lblHeldSpellRank.AutoSize = true;
+            this.lblHeldSpellRank.Location = new System.Drawing.Point(180, 22);
+            this.lblHeldSpellRank.Name = "lblHeldSpellRank";
+            this.lblHeldSpellRank.Size = new System.Drawing.Size(81, 13);
+            this.lblHeldSpellRank.TabIndex = 81;
+            this.lblHeldSpellRank.Text = "Held spell rank:";
+            //
+            // txtHeldSpellRank
+            //
+            this.txtHeldSpellRank.Location = new System.Drawing.Point(270, 19);
+            this.txtHeldSpellRank.Maximum = new decimal(new int[] {
+            10,
+            0,
+            0,
+            0});
+            this.txtHeldSpellRank.Name = "txtHeldSpellRank";
+            this.txtHeldSpellRank.Size = new System.Drawing.Size(60, 20);
+            this.txtHeldSpellRank.TabIndex = 82;
+            //
+            // lblHeldSpellPath
+            //
+            this.lblHeldSpellPath.AutoSize = true;
+            this.lblHeldSpellPath.Location = new System.Drawing.Point(6, 137);
+            this.lblHeldSpellPath.Name = "lblHeldSpellPath";
+            this.lblHeldSpellPath.Size = new System.Drawing.Size(58, 13);
+            this.lblHeldSpellPath.TabIndex = 83;
+            this.lblHeldSpellPath.Text = "Held spell:";
+            //
+            // txtHeldSpellPath
+            //
+            this.txtHeldSpellPath.Location = new System.Drawing.Point(70, 134);
+            this.txtHeldSpellPath.Name = "txtHeldSpellPath";
+            this.txtHeldSpellPath.Size = new System.Drawing.Size(200, 20);
+            this.txtHeldSpellPath.TabIndex = 84;
+            //
+            // lblUsesPerDay
+            //
+            this.lblUsesPerDay.AutoSize = true;
+            this.lblUsesPerDay.Location = new System.Drawing.Point(280, 137);
+            this.lblUsesPerDay.Name = "lblUsesPerDay";
+            this.lblUsesPerDay.Size = new System.Drawing.Size(54, 13);
+            this.lblUsesPerDay.TabIndex = 85;
+            this.lblUsesPerDay.Text = "Uses/day:";
+            //
+            // txtUsesPerDay
+            //
+            this.txtUsesPerDay.Location = new System.Drawing.Point(340, 134);
+            this.txtUsesPerDay.Name = "txtUsesPerDay";
+            this.txtUsesPerDay.Size = new System.Drawing.Size(48, 20);
+            this.txtUsesPerDay.TabIndex = 86;
+            //
+            // gbStaffSpells
+            //
+            this.gbStaffSpells.Controls.Add(this.txtStaffSpells);
+            this.gbStaffSpells.Location = new System.Drawing.Point(413, 208);
+            this.gbStaffSpells.Name = "gbStaffSpells";
+            this.gbStaffSpells.Size = new System.Drawing.Size(275, 224);
+            this.gbStaffSpells.TabIndex = 87;
+            this.gbStaffSpells.TabStop = false;
+            this.gbStaffSpells.Text = "Staff spells (one \"rank path\" per line, 0 for a cantrip)";
+            //
+            // txtStaffSpells
+            //
+            this.txtStaffSpells.Location = new System.Drawing.Point(6, 19);
+            this.txtStaffSpells.Multiline = true;
+            this.txtStaffSpells.Name = "txtStaffSpells";
+            this.txtStaffSpells.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+            this.txtStaffSpells.Size = new System.Drawing.Size(263, 199);
+            this.txtStaffSpells.TabIndex = 88;
             //
             // gbCapabilities
             //
@@ -244,12 +350,141 @@
             this.lblTags.TabIndex = 75;
             this.lblTags.Text = "Tags:";
             //
+            // gbLight
+            //
+            this.gbLight.Controls.Add(this.lblLightBright);
+            this.gbLight.Controls.Add(this.txtLightBright);
+            this.gbLight.Controls.Add(this.lblLightDim);
+            this.gbLight.Controls.Add(this.txtLightDim);
+            this.gbLight.Controls.Add(this.cbLightCone);
+            this.gbLight.Controls.Add(this.lblLightBurnHours);
+            this.gbLight.Controls.Add(this.txtLightBurnHours);
+            this.gbLight.Controls.Add(this.lblLightFuel);
+            this.gbLight.Controls.Add(this.txtLightFuel);
+            this.gbLight.Controls.Add(this.cbLightConsumed);
+            this.gbLight.Controls.Add(this.lblLightRank);
+            this.gbLight.Controls.Add(this.txtLightRank);
+            this.gbLight.Location = new System.Drawing.Point(694, 27);
+            this.gbLight.Name = "gbLight";
+            this.gbLight.Size = new System.Drawing.Size(250, 245);
+            this.gbLight.TabIndex = 88;
+            this.gbLight.TabStop = false;
+            this.gbLight.Text = "Light";
+            //
+            // lblLightBright
+            //
+            this.lblLightBright.AutoSize = true;
+            this.lblLightBright.Location = new System.Drawing.Point(6, 24);
+            this.lblLightBright.Name = "lblLightBright";
+            this.lblLightBright.Size = new System.Drawing.Size(120, 13);
+            this.lblLightBright.TabIndex = 89;
+            this.lblLightBright.Text = "Bright light (feet):";
+            //
+            // txtLightBright
+            //
+            this.txtLightBright.Location = new System.Drawing.Point(160, 22);
+            this.txtLightBright.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            this.txtLightBright.Name = "txtLightBright";
+            this.txtLightBright.Size = new System.Drawing.Size(80, 20);
+            this.txtLightBright.TabIndex = 90;
+            //
+            // lblLightDim
+            //
+            this.lblLightDim.AutoSize = true;
+            this.lblLightDim.Location = new System.Drawing.Point(6, 50);
+            this.lblLightDim.Name = "lblLightDim";
+            this.lblLightDim.Size = new System.Drawing.Size(120, 13);
+            this.lblLightDim.TabIndex = 91;
+            this.lblLightDim.Text = "Dim light beyond (feet):";
+            //
+            // txtLightDim
+            //
+            this.txtLightDim.Location = new System.Drawing.Point(160, 48);
+            this.txtLightDim.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            this.txtLightDim.Name = "txtLightDim";
+            this.txtLightDim.Size = new System.Drawing.Size(80, 20);
+            this.txtLightDim.TabIndex = 92;
+            //
+            // cbLightCone
+            //
+            this.cbLightCone.AutoSize = true;
+            this.cbLightCone.Location = new System.Drawing.Point(9, 74);
+            this.cbLightCone.Name = "cbLightCone";
+            this.cbLightCone.Size = new System.Drawing.Size(200, 17);
+            this.cbLightCone.TabIndex = 93;
+            this.cbLightCone.Text = "Cone toward where the carrier faces";
+            this.cbLightCone.UseVisualStyleBackColor = true;
+            //
+            // lblLightBurnHours
+            //
+            this.lblLightBurnHours.AutoSize = true;
+            this.lblLightBurnHours.Location = new System.Drawing.Point(6, 102);
+            this.lblLightBurnHours.Name = "lblLightBurnHours";
+            this.lblLightBurnHours.Size = new System.Drawing.Size(120, 13);
+            this.lblLightBurnHours.TabIndex = 94;
+            this.lblLightBurnHours.Text = "Burn hours (0 = never):";
+            //
+            // txtLightBurnHours
+            //
+            this.txtLightBurnHours.Location = new System.Drawing.Point(160, 100);
+            this.txtLightBurnHours.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            this.txtLightBurnHours.Name = "txtLightBurnHours";
+            this.txtLightBurnHours.Size = new System.Drawing.Size(80, 20);
+            this.txtLightBurnHours.TabIndex = 95;
+            this.txtLightBurnHours.DecimalPlaces = 2;
+            this.txtLightBurnHours.Increment = new decimal(new int[] { 25, 0, 0, 131072 });
+            //
+            // lblLightFuel
+            //
+            this.lblLightFuel.AutoSize = true;
+            this.lblLightFuel.Location = new System.Drawing.Point(6, 128);
+            this.lblLightFuel.Name = "lblLightFuel";
+            this.lblLightFuel.Size = new System.Drawing.Size(120, 13);
+            this.lblLightFuel.TabIndex = 96;
+            this.lblLightFuel.Text = "Fuel item (empty = none):";
+            //
+            // txtLightFuel
+            //
+            this.txtLightFuel.Location = new System.Drawing.Point(9, 146);
+            this.txtLightFuel.Name = "txtLightFuel";
+            this.txtLightFuel.Size = new System.Drawing.Size(231, 20);
+            this.txtLightFuel.TabIndex = 97;
+            //
+            // cbLightConsumed
+            //
+            this.cbLightConsumed.AutoSize = true;
+            this.cbLightConsumed.Location = new System.Drawing.Point(9, 174);
+            this.cbLightConsumed.Name = "cbLightConsumed";
+            this.cbLightConsumed.Size = new System.Drawing.Size(200, 17);
+            this.cbLightConsumed.TabIndex = 98;
+            this.cbLightConsumed.Text = "Used up when it burns out";
+            this.cbLightConsumed.UseVisualStyleBackColor = true;
+            //
+            // lblLightRank
+            //
+            this.lblLightRank.AutoSize = true;
+            this.lblLightRank.Location = new System.Drawing.Point(6, 202);
+            this.lblLightRank.Name = "lblLightRank";
+            this.lblLightRank.Size = new System.Drawing.Size(120, 13);
+            this.lblLightRank.TabIndex = 99;
+            this.lblLightRank.Text = "Magical rank (0 = not):";
+            //
+            // txtLightRank
+            //
+            this.txtLightRank.Location = new System.Drawing.Point(160, 200);
+            this.txtLightRank.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            this.txtLightRank.Name = "txtLightRank";
+            this.txtLightRank.Size = new System.Drawing.Size(80, 20);
+            this.txtLightRank.TabIndex = 100;
+            //
             // ItemEditor
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(954, 414);
+            this.ClientSize = new System.Drawing.Size(954, 444);
+            this.Controls.Add(this.gbLight);
             this.Controls.Add(this.gbCapabilities);
+            this.Controls.Add(this.gbStaffSpells);
             this.Controls.Add(this.groupBox1);
             this.Controls.Add(this.groupBox2);
             this.Controls.Add(this.menuStrip1);
@@ -264,6 +499,14 @@
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();
             this.gbCapabilities.ResumeLayout(false);
+            this.gbLight.ResumeLayout(false);
+            this.gbLight.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightBright)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightDim)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightBurnHours)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLightRank)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtHeldSpellRank)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtUsesPerDay)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -283,6 +526,14 @@
         private System.Windows.Forms.ListBox lsTraits;
         private System.Windows.Forms.GroupBox groupBox1;
         private System.Windows.Forms.TextBox txtBulk;
+        private System.Windows.Forms.Label lblHeldSpellRank;
+        private System.Windows.Forms.NumericUpDown txtHeldSpellRank;
+        private System.Windows.Forms.Label lblHeldSpellPath;
+        private System.Windows.Forms.GroupBox gbStaffSpells;
+        private System.Windows.Forms.TextBox txtStaffSpells;
+        private System.Windows.Forms.TextBox txtHeldSpellPath;
+        private System.Windows.Forms.Label lblUsesPerDay;
+        private System.Windows.Forms.NumericUpDown txtUsesPerDay;
         private System.Windows.Forms.Label lblBulk;
         private System.Windows.Forms.TextBox txtTags;
         private System.Windows.Forms.Label lblTags;
@@ -290,5 +541,18 @@
         private System.Windows.Forms.Button btnDeleteCapability;
         private System.Windows.Forms.ListBox lsCapabilities;
         private System.Windows.Forms.Button btnAddCapability;
+        private System.Windows.Forms.GroupBox gbLight;
+        private System.Windows.Forms.Label lblLightBright;
+        private System.Windows.Forms.NumericUpDown txtLightBright;
+        private System.Windows.Forms.Label lblLightDim;
+        private System.Windows.Forms.NumericUpDown txtLightDim;
+        private System.Windows.Forms.CheckBox cbLightCone;
+        private System.Windows.Forms.Label lblLightBurnHours;
+        private System.Windows.Forms.NumericUpDown txtLightBurnHours;
+        private System.Windows.Forms.Label lblLightFuel;
+        private System.Windows.Forms.TextBox txtLightFuel;
+        private System.Windows.Forms.CheckBox cbLightConsumed;
+        private System.Windows.Forms.Label lblLightRank;
+        private System.Windows.Forms.NumericUpDown txtLightRank;
     }
 }

@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SamplesZ;
         public float Spacing;
         public int Revision;
+        // Grass samples the height and material fields directly. Border normal welds only affect the draw mesh.
+        public int SurfaceRevision { get; private set; }
         public TerrainExcavation Excavation;
         public float[] Heights;
         public Vector4[] Blends;
@@ -144,6 +146,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Ground;
         }
 
+        // The ground under Ceiling. A dug column can hold a cave floor below the surface, so a point in the cave finds the cave floor
+        // instead of the surface above it. Without ground under Ceiling, the surface stands in.
+        public static float FeetBelow(MapInfo Here, float LocalX, float LocalY, float Ceiling)
+        {
+            if (Here == null || Here.Heights == null)
+            {
+                return 0f;
+            }
+
+            float Ground;
+            float SlopeX;
+            float SlopeY;
+            if (!Here.Heights.SampleGround(LocalX, LocalY, Ceiling, out Ground, out SlopeX, out SlopeY))
+            {
+                return Feet(Here, LocalX, LocalY);
+            }
+
+            return Ground;
+        }
+
         public static float View(MapInfo Here, float LocalX, float LocalY, int Floor)
         {
             float Story = BuildFloor.Surface(Floor);
@@ -174,7 +196,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Ground + StandClearance;
         }
 
+        internal HeightField CopySamples()
+        {
+            HeightField Copy = new HeightField();
+            Copy.SamplesX = SamplesX;
+            Copy.SamplesZ = SamplesZ;
+            Copy.Spacing = Spacing;
+            Copy.Revision = Revision;
+            Copy.SurfaceRevision = SurfaceRevision;
+            Copy.Heights = (float[])Heights.Clone();
+            Copy.Blends = (Vector4[])Blends.Clone();
+            return Copy;
+        }
+
+        // Rebuilds the mesh and tells the grass, water and roads standing on the ground that it changed.
         public void Rebuild()
+        {
+            BuildMesh(false);
+            SurfaceRevision++;
+        }
+
+        // A brush stroke rebuilds the ground this way at every stamp: the dug cells whose corners the stamp left as they were keep their
+        // walls and shading, and what stands on the ground waits. The stroke calls Rebuild once it ends.
+        public void RebuildStamped()
+        {
+            BuildMesh(true);
+        }
+
+        void BuildMesh(bool KeepsUnstampedCuts)
         {
             Revision++;
             MinimumHeight = 0f;
@@ -255,11 +304,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PhysicsIndices = DrawIndices;
             if (Excavation != null && Excavation.ListCuts.Count > 0)
             {
-                Excavation.Rebuild(this);
-                foreach (Vector3 Position in PhysicsVertices)
+                Excavation.Rebuild(this, KeepsUnstampedCuts);
+                foreach (Vector3 PhysicsVertex in PhysicsVertices)
                 {
-                    MinimumHeight = Math.Min(MinimumHeight, Position.Y);
-                    MaximumHeight = Math.Max(MaximumHeight, Position.Y);
+                    MinimumHeight = Math.Min(MinimumHeight, PhysicsVertex.Y);
+                    MaximumHeight = Math.Max(MaximumHeight, PhysicsVertex.Y);
                 }
             }
         }
@@ -424,6 +473,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Flatten(LocalX, LocalY, Radius, Height);
+        }
+
+        internal void Flatten(float LocalX, float LocalY, float Radius, float Height)
+        {
             Stamp(LocalX, LocalY, Radius, delegate (int Index, float Weight)
             {
                 Heights[Index] += (Height - Heights[Index]) * Weight;
@@ -645,7 +699,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Revision++;
         }
 
-        void Window(float LocalX, float LocalY, float Radius, out int MinX, out int MaxX, out int MinZ, out int MaxZ)
+        internal void Window(float LocalX, float LocalY, float Radius, out int MinX, out int MaxX, out int MinZ, out int MaxZ)
         {
             MinX = Math.Max(0, (int)Math.Floor((LocalX - Radius) / Spacing));
             MaxX = Math.Min(SamplesX - 1, (int)Math.Ceiling((LocalX + Radius) / Spacing));
@@ -662,6 +716,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Wet;
         public float Shade;
         public float Open;
+        // How much of the sky the rock over a dug place hides: 0 on open ground, near 1 deep in a tunnel. TerrainExcavation sets it.
+        public float UnderRock;
 
         public static readonly VertexDeclaration Declaration;
 
@@ -677,7 +733,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0), new VertexElement(24, VertexElementFormat.Vector4,
                 VertexElementUsage.TextureCoordinate, 0), new VertexElement(40, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 1), new VertexElement(44, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 2), new VertexElement(48, VertexElementFormat.Single,
-                VertexElementUsage.TextureCoordinate, 3));
+                VertexElementUsage.TextureCoordinate, 3), new VertexElement(52, VertexElementFormat.Single, VertexElementUsage.TextureCoordinate, 4));
         }
 
 
@@ -689,6 +745,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Wet = 0f;
             Shade = 1f;
             Open = 1f;
+            UnderRock = 0f;
         }
     }
 }

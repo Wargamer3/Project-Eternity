@@ -49,7 +49,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Player.PlayerAbilities Abilities = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
             GetDiceRange(Map, Abilities, out MinimumDiceValue, out MaximumDiceValue);
             ForcedDiceValue = Abilities.DiceValue;
-            // Confirmation can arrive before the first animation tick.
             VisibleDiceValue = NextDiceValue();
         }
 

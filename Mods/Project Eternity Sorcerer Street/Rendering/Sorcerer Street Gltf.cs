@@ -1,8 +1,5 @@
 ﻿using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
 using ProjectEternity.Core.Rendering;
-using System;
-using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -13,50 +10,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public static class SorcererStreetGltf
     {
-        // Character select draws the compiled models at 2.5 and these GLBs at 8.5.
         public const float ScaleVersusXnb = 8.5f / 2.5f;
 
-        private sealed class BoardModels
-        {
-            public readonly Dictionary<string, Animated3DModel> DicModelByPath;
-
-            public BoardModels(Texture2D SourceTexture)
-            {
-                DicModelByPath = new Dictionary<string, Animated3DModel>(StringComparer.OrdinalIgnoreCase);
-                SourceTexture.Disposing += Unload;
-            }
-
-            private void Unload(object Sender, EventArgs e)
-            {
-                foreach (Animated3DModel LoadedModel in DicModelByPath.Values)
-                {
-                    LoadedModel.Dispose();
-                }
-                DicModelByPath.Clear();
-            }
-        }
-
-        private static readonly ConditionalWeakTable<Texture2D, BoardModels> ModelsBySourceTexture = new ConditionalWeakTable<Texture2D, BoardModels>();
         static AlphaTestEffect Effect;
         static readonly GameTime DrawTime = new GameTime();
 
-        public static Animated3DModel LoadBoardModel(ContentManager Content, Texture2D SourceTexture, string ModelPath)
+        public static Animated3DModel LoadBoardModel(ContentManager Content, string ModelPath)
         {
-            BoardModels LoadedModels;
-            if (!ModelsBySourceTexture.TryGetValue(SourceTexture, out LoadedModels))
-            {
-                LoadedModels = new BoardModels(SourceTexture);
-                ModelsBySourceTexture.Add(SourceTexture, LoadedModels);
-            }
-
-            Animated3DModel BoardModel;
-            if (!LoadedModels.DicModelByPath.TryGetValue(ModelPath, out BoardModel))
-            {
-                BoardModel = new Animated3DModel(SourceTexture.GraphicsDevice, Content, ModelPath, null, SorcererStreetModelLighting.Default);
-                BoardModel.Lighting = SorcererStreetModelLighting.CharacterSelection;
-                PlayCreatureIdle(BoardModel);
-                LoadedModels.DicModelByPath.Add(ModelPath, BoardModel);
-            }
+            Animated3DModel BoardModel = new Animated3DModel(GameScreen.GraphicsDevice, Content, ModelPath, null, SorcererStreetModelLighting.Default);
+            BoardModel.Lighting = SorcererStreetModelLighting.CharacterSelection;
+            PlayCreatureIdle(BoardModel);
             return BoardModel;
         }
 
@@ -99,8 +62,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static Matrix Board(Matrix Place)
         {
-            // Character select turns the model over because that camera's Y axis points down the screen.
-            // The board is Y-up. Yaw 180 faces the models in their direction of travel.
             return Matrix.CreateRotationY(MathHelper.ToRadians(0f)) * Matrix.CreateScale(ScaleVersusXnb) * Place;
         }
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using ProjectEternity.Core.Editor;
@@ -8,47 +7,12 @@ using ProjectEternity.GameScreens.LifeSimScreen;
 
 namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
-    public sealed class CombatRelationsEditor : BaseEditor
+    public sealed partial class CombatRelationsEditor : BaseEditor
     {
-        private readonly DataGridView RelationsGrid;
-
         public CombatRelationsEditor()
         {
-            Text = "Combat Relations Editor";
-            ClientSize = new Size(640, 400);
-
-            MenuStrip Menu = new MenuStrip();
-            ToolStripMenuItem SaveMenuItem = new ToolStripMenuItem("Save");
-            SaveMenuItem.Click += SaveMenuItem_Click;
-            Menu.Items.Add(SaveMenuItem);
-            MainMenuStrip = Menu;
-
-            RelationsGrid = new DataGridView();
-            RelationsGrid.AllowUserToAddRows = true;
-            RelationsGrid.AllowUserToDeleteRows = true;
-            RelationsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            RelationsGrid.Dock = DockStyle.Fill;
-            RelationsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "FirstFaction", HeaderText = "Faction A" });
-            RelationsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "SecondFaction", HeaderText = "Faction B" });
-            RelationsGrid.Columns.Add(new DataGridViewComboBoxColumn
-            {
-                Name = "Disposition",
-                HeaderText = "Disposition",
-                DataSource = Enum.GetNames(typeof(CombatDisposition)),
-            });
-
-            Panel Buttons = new Panel();
-            Buttons.Dock = DockStyle.Bottom;
-            Buttons.Height = 36;
-            Button RemoveRuleButton = new Button();
-            RemoveRuleButton.Text = "Remove selected rule";
-            RemoveRuleButton.Dock = DockStyle.Right;
-            RemoveRuleButton.Click += RemoveRuleButton_Click;
-            Buttons.Controls.Add(RemoveRuleButton);
-
-            Controls.Add(RelationsGrid);
-            Controls.Add(Buttons);
-            Controls.Add(Menu);
+            InitializeComponent();
+            Disposition.DataSource = Enum.GetNames(typeof(CombatDisposition));
         }
 
         public CombatRelationsEditor(string FilePath, object[] Params)
@@ -132,9 +96,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         private void RemoveRuleButton_Click(object sender, EventArgs e)
         {
-            for (int RowIndex = RelationsGrid.Rows.Count - 1; RowIndex >= 0; RowIndex--)
+            for (int R = RelationsGrid.Rows.Count - 1; R >= 0; R--)
             {
-                DataGridViewRow ActiveRow = RelationsGrid.Rows[RowIndex];
+                DataGridViewRow ActiveRow = RelationsGrid.Rows[R];
                 if (ActiveRow.Selected && !ActiveRow.IsNewRow)
                 {
                     RelationsGrid.Rows.Remove(ActiveRow);

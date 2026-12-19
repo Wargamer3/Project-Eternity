@@ -166,7 +166,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         if (!MonsterMinds.ContainsKey(ActiveSpawn))
                         {
-                            DungeonCombat.Tick(ActiveSpawn.Body, Time.ElapsedGameTime.TotalSeconds);
+                            RealTimeCombat.Tick(ActiveSpawn.Body, Time.ElapsedGameTime.TotalSeconds);
                             ActiveSpawn.Body.Animation.AdvanceDungeonAnimation(Time);
                         }
 
@@ -200,19 +200,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public sealed partial class DungeonCharacterMind
+    public sealed class DungeonCharacterMind
     {
-        private readonly struct CreatureHealth
-        {
-            public readonly int HP;
-            public readonly int TemporaryHP;
-
-            public CreatureHealth(int HP, int TemporaryHP)
-            {
-                this.HP = HP;
-                this.TemporaryHP = TemporaryHP;
-            }
-        }
         public readonly DungeonRun Run;
         public readonly PartyMember Member;
         public readonly DungeonSpawn Spawn;
@@ -220,19 +209,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter Owner { get; }
         public PlayerCharacter Target { get; private set; }
         public Vector3 LastSeenPosition { get; private set; }
-        public bool WindingUp => PendingTarget != null || PendingSpell != null;
-        public bool Casting => PendingSpell != null;
+
+        /// <summary>
+        /// Goes up whenever a plan made from what the character knew is stale: it perceived again, forgot its target or began a spell.
+        /// </summary>
+        public int PlanRevision { get; private set; }
+
+        public int ForgottenTargetCount { get; private set; }
+
+        /// <summary>
+        /// The behavior of the fight objective the mind is running, or null when it is not fighting.
+        /// </summary>
+        public AIBehavior CombatBehavior
+        {
+            get
+            {
+                if (Combat == null)
+                {
+                    return null;
+                }
+
+                return Combat.ChosenBehavior;
+            }
+        }
+
         public PlayerCharacter ActionTarget
         {
             get
             {
-                if (PendingTarget != null)
+                if (Owner.RealTimeAction.IsWindingUp())
                 {
-                    return PendingTarget;
-                }
-                if (PendingSpell != null && PendingSpell.Target != null)
-                {
-                    return PendingSpell.Target;
+                    return Owner.RealTimeAction.GetPendingTarget();
                 }
                 AIObjective CurrentObjective = Owner.Orders.TopObjective();
                 if (CurrentObjective != null && CurrentObjective.GoalName == "Fight")
@@ -242,27 +249,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
         }
-        public string SpellStatus { get; private set; } = "";
-        public string SpellFeedback
-        {
-            get
-            {
-                if (Casting)
-                {
-                    return "Casting " + PendingSpell.Name;
-                }
-                else
- if (FeedbackRemaining > 0d)
-                    {
-                        return FeedbackMessage;
-                    }
-                    else
-                    {
-                        return "";
-                    }
-            }
-        }
-        public Color SpellFeedbackColor { get; private set; } = Color.Gold;
         public string CombatFeedback
         {
             get
@@ -296,30 +282,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         string CombatFeedbackMessage = "";
         double CombatResultRemaining;
         string CombatResultMessage = "";
-        public string CastingStatus
+        public string RecoveryStatus
         {
             get
             {
-                if (Casting)
+                if (Owner.RealTimeAction.RecoveryRemaining > 0d)
                 {
-                    return "Casting " + PendingSpell.Name + ": " + Math.Max(0d, CastRemaining).ToString("0.0", CultureInfo.InvariantCulture) + "s";
+                    return "Recovery: " + Owner.RealTimeAction.RecoveryRemaining.ToString("0.0", CultureInfo.InvariantCulture) + "s";
                 }
-                else
- if (Owner.SwingRemaining > 0d)
-                    {
-                        return "Recovery: " + Owner.SwingRemaining.ToString("0.0", CultureInfo.InvariantCulture) + "s";
-                    }
-                    else
-                    {
-                        return SpellStatus;
-                    }
+
+                return "";
             }
         }
-        internal bool StationaryCasting => (PendingSpell != null && PendingSpell.Stationary == true);
-        internal bool StrikeAnimationPlaying { get; private set; }
-        internal bool SpellAnimationPlaying { get; private set; }
-        internal double SpellAnimationRate { get; private set; } = 1d;
-        public const double StrikeImpactFraction = 1d / 3d;
         public bool CanFollow => Member != null && Member != Run.Party.Lead() && LeaderPosition(out Vector3 Position);
         public bool CanFight => Target != null && Owner.Combat.CurrentWeapon() != null
             && Owner.Combat.CurrentWeapon().WeaponType != Weapon.WeaponTypes.Range;
@@ -328,18 +302,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly bool WasAIControlled;
         bool ControlChanged;
         AIObjective Combat;
-        PlayerCharacter PendingTarget;
-        PreparedSpellCast PendingSpell;
-        Skirmish SpellField;
-        SpellCard CastingCard;
-        double CastRemaining;
-        AIObjective CastObjective;
-        double FeedbackRemaining;
-        string FeedbackMessage = "";
-        bool SpellReleasing;
-        double WindupRemaining;
-        double RecoverySeconds;
-        double PerceptionRemaining;
         readonly List<Point> Route;
         Point RouteGoal;
         int RouteIndex;
@@ -372,7 +334,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Route = new List<Point>();
             RouteGoal = new Point(-1, -1);
             YieldRoute = new List<Vector3>();
-            PositionPath = new List<Point>();
             this.Run = Run;
             this.Member = Member;
             this.Spawn = Spawn;
@@ -385,9 +346,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Owner.AI.AIControlled = true;
             }
 
-            if (Owner.AI.AIProfile == null)
+            if (!Owner.AI.HasAnyBehavior())
             {
-                DefaultAI.ApplyDefaults(Owner);
+                Owner.AI.InitAI();
             }
 
             Root = new AIObjective { GoalName = "Dungeon", HasFixedPlan = true };
@@ -452,7 +413,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 && HasLineOfSight(Floor, Owner.Position, Other.Position);
         }
 
-        bool Hostile(PlayerCharacter Other)
+        public bool Hostile(PlayerCharacter Other)
         {
             if (Spawn == null)
             {
@@ -473,7 +434,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static bool AbleToFight(PlayerCharacter Character)
+        public static bool AbleToFight(PlayerCharacter Character)
         {
             return Character.CurrentHP > 0 && !Character.Combat.Dead && !Character.Combat.KnockedOut && !Character.Combat.Dying;
         }
@@ -602,9 +563,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ForgetTarget()
         {
             Target = null;
-            RememberedPositionSpell = null;
-            RememberedPositionTarget = null;
-            PositionPlanCurrent = false;
+            ForgottenTargetCount++;
+            PlanRevision++;
             Route.Clear();
             RouteGoal = new Point(-1, -1);
         }
@@ -612,11 +572,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void Update(GameTime Time)
         {
             double Seconds = Time.ElapsedGameTime.TotalSeconds;
-            FeedbackRemaining = Math.Max(0d, FeedbackRemaining - Seconds);
             CombatFeedbackRemaining = Math.Max(0d, CombatFeedbackRemaining - Seconds);
             CombatResultRemaining = Math.Max(0d, CombatResultRemaining - Seconds);
             BodyRetryRemaining = Math.Max(0d, BodyRetryRemaining - Seconds);
-            DungeonCombat.Tick(Owner, Seconds);
+            RealTimeCombat.Tick(Owner, Seconds);
             Owner.Animation.AdvanceDungeonAnimation(Time);
             if (Owner.Combat.Incapacitated)
             {
@@ -625,12 +584,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            PerceptionRemaining -= Seconds;
-            bool DecisionDue = PerceptionRemaining <= 0d;
+            bool DecisionDue = Owner.RealTimeAction.AdvanceDecisionClock(Seconds);
             if (DecisionDue)
             {
-                PositionPlanCurrent = false;
-                PerceptionRemaining = 0.25d;
+                PlanRevision++;
                 Perceive();
             }
 
@@ -643,23 +600,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            bool WasCasting = Casting;
-            TickSpell(Seconds);
             TickAttack(Seconds);
-            if (StrikeAnimationPlaying && !WindingUp && Owner.SwingRemaining <= 0d)
-            {
-                EndStrikeAnimation();
-            }
-            if (!Casting && Owner.SwingRemaining <= 0d)
-            {
-                SpellReleasing = false;
-                EndSpellAnimation();
-            }
-
-            if (WasCasting)
-            {
-                return;
-            }
+            Owner.RealTimeAction.EndFinishedStrikeAnimation();
 
             if (UpdateYield(Time))
             {
@@ -695,7 +637,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AIBehavior Chosen;
-            if (DecisionDue && !WindingUp && Owner.SwingRemaining <= 0d)
+            if (DecisionDue && Owner.RealTimeAction.IsFree())
             {
                 Chosen = Owner.AISelection.PickAIDungeonBehavior();
             }
@@ -703,7 +645,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Chosen = null;
             }
-            if (Chosen is DungeonMeleeBehaviorBase || Chosen is DungeonSpellBehaviorBase || Chosen is DungeonSpellPositionBehaviorBase)
+
+            bool ChoseFightBehavior = Chosen != null && Chosen.GoalName == "Fight";
+            if (ChoseFightBehavior)
             {
                 if (Combat == null || Combat.ChosenBehavior != Chosen)
                 {
@@ -726,7 +670,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Chosen != null && !(Chosen is DungeonMeleeBehaviorBase) && !(Chosen is DungeonSpellBehaviorBase) && !(Chosen is DungeonSpellPositionBehaviorBase) && Root.ListRemainingStep.Count == 0)
+            if (Chosen != null && !ChoseFightBehavior && Root.ListRemainingStep.Count == 0)
             {
                 Root.ChosenBehavior = Chosen;
                 Root.ListRemainingStep = Chosen.GetAIExecutionPlan(null);
@@ -784,7 +728,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Target == null)
             {
-                return WindingUp || Owner.SwingRemaining > 0d;
+                return !Owner.RealTimeAction.IsFree();
             }
 
             if (Visible(Target))
@@ -793,22 +737,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (InReach(Target))
                 {
                     Owner.Movement.MovementSpeed = Vector3.Zero;
-                    Owner.Animation.PlayClip("Idle");
-                    if (!WindingUp && Owner.SwingRemaining <= 0d)
+                    if (Owner.RealTimeAction.IsFree())
                     {
-                        BeginStrike(Target, 0.45d);
+                        BeginStrike(Target, CharacterRealTimeAction.FallbackActionSeconds);
                     }
 
                     return true;
                 }
             }
 
-            if (!MoveToward(LastSeenPosition, 2f, Time) && !WindingUp && Owner.SwingRemaining <= 0d)
+            if (!MoveToward(LastSeenPosition, 2f, Time) && Owner.RealTimeAction.IsFree())
             {
                 if (RouteFailed && Visible(Target))
                 {
                     Owner.Movement.MovementSpeed = Vector3.Zero;
-                    Owner.Animation.PlayClip("Idle");
                     return true;
                 }
 
@@ -819,7 +761,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        bool InReach(PlayerCharacter Other)
+        public bool InReach(PlayerCharacter Other)
         {
             Weapon Attack = Owner.Combat.CurrentWeapon();
             return Attack != null && Attack.WeaponType != Weapon.WeaponTypes.Range && Vector3.Distance(Owner.Position,
@@ -828,37 +770,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool BeginStrike(PlayerCharacter Other, double TotalSeconds)
         {
-            if (!double.IsFinite(TotalSeconds) || TotalSeconds <= 0d)
-            {
-                throw new ArgumentOutOfRangeException(nameof(TotalSeconds));
-            }
-
-            if (WindingUp || Owner.SwingRemaining > 0d || !AbleToFight(Owner) || !Visible(Other) || !AbleToFight(Other) || !Hostile(Other) || !InReach(Other))
+            if (!Owner.RealTimeAction.IsFree() || !AbleToFight(Owner) || !Visible(Other) || !AbleToFight(Other) || !Hostile(Other) || !InReach(Other))
             {
                 return false;
             }
 
-            double ClipSeconds = Owner.Animation.BeginDungeonStrikeAnimation();
+            Owner.RealTimeAction.BeginStrike(Other, TotalSeconds);
             Face(Other);
-
-            StrikeAnimationPlaying = ClipSeconds > 0d;
-            PendingTarget = Other;
-            if (StrikeAnimationPlaying)
-            {
-                WindupRemaining = ClipSeconds * StrikeImpactFraction;
-            }
-            else
-            {
-                WindupRemaining = Math.Min(0.15d, TotalSeconds);
-            }
-            if (StrikeAnimationPlaying)
-            {
-                RecoverySeconds = ClipSeconds - WindupRemaining;
-            }
-            else
-            {
-                RecoverySeconds = Math.Max(0.2d, TotalSeconds - WindupRemaining);
-            }
             return true;
         }
 
@@ -884,418 +802,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void CancelAttack()
         {
             StopYield();
-            SpellReleasing = false;
-            if (PendingSpell != null)
+            if (Owner.RealTimeAction.IsWindingUp())
             {
-                ShowSpellFeedback("Interrupted " + PendingSpell.Name, Color.Orange);
-                string SpellStatusAdjustment;
-
-                if (PendingSpell.Cantrip)
-                {
-                    SpellStatusAdjustment = "";
-                }
-                else
-                {
-                    SpellStatusAdjustment = " The committed slot is not refunded.";
-                }
-
-                SpellStatus = "Dungeon spell cancelled." + (SpellStatusAdjustment);
-                Owner.Logs.AddLog(SpellStatus);
-                PendingSpell = null;
-                SpellField = null;
-                CastingCard = null;
-                CastObjective = null;
-                Owner.SwingRemaining = Math.Max(Owner.SwingRemaining, DungeonCombat.SpellRecoverySeconds);
-            }
-
-            if (PendingTarget != null)
-            {
-                PendingTarget = null;
-                Owner.SwingRemaining = Math.Max(Owner.SwingRemaining, RecoverySeconds);
+                Owner.RealTimeAction.CancelWindup();
                 Owner.Logs.AddLog("Dungeon attack cancelled.");
             }
 
-            EndStrikeAnimation();
-            EndSpellAnimation();
-        }
-
-        public bool BeginSpell(PlayerCharacter Other, SpellCard Card)
-        {
-            if (!PrepareSpell(Other, Card, out Skirmish Field, out PreparedSpellCast Prepared, out string Result))
-            {
-                SpellStatus = Result;
-                Owner.Logs.AddLog(Result);
-                return false;
-            }
-
-            StopYield();
-            PositionPlanCurrent = false;
-            Field.Spells.Commit(Prepared, false);
-            PendingSpell = Prepared;
-            CastingCard = Card;
-            SpellField = Field;
-            CastRemaining = Prepared.Actions * DungeonCombat.SpellSecondsPerAction;
-            CastObjective = Owner.Orders.TopObjective();
-            if (Prepared.Stationary)
-            {
-                Owner.Movement.MovementSpeed = Vector3.Zero;
-                Owner.Animation.PlayClip("Idle");
-            }
-
-            Face(Other);
-            SpellReleasing = false;
-            SpellFeedbackColor = Color.Gold;
-            BeginSpellAnimation(false, CastRemaining);
-            SpellStatus = "Casting " + Prepared.Name + ".";
-            Owner.Logs.AddLog(SpellStatus);
-            return true;
-        }
-
-        public bool CanBeginSpell(PlayerCharacter Other, SpellCard Card, out string Result)
-        {
-            return PrepareSpell(Other, Card, out Skirmish Field, out PreparedSpellCast Prepared, out Result);
-        }
-
-        bool PrepareSpell(PlayerCharacter Other, SpellCard Card, out Skirmish Field, out PreparedSpellCast Prepared, out string Result, Vector3? Origin = null)
-        {
-            Field = null;
-            Prepared = null;
-            Result = "";
-            if (WindingUp || Owner.SwingRemaining > 0d || !AbleToFight(Owner) || Owner.DungeonMind != this || !Run.AwakeFloors().Contains(Floor.Index) || Card == null || Card.Spell == null
-                || !Owner.Combat.CombatSpellLoadout.Contains(Card))
-            {
-                if (Casting)
-                {
-                    Result = "Already casting.";
-                }
-                else
- if (WindingUp)
-                    {
-                        Result = "A melee attack is committed.";
-                    }
-                    else
- if (Owner.SwingRemaining > 0d)
-                        {
-                            Result = "Still recovering.";
-                        }
-                        else
- if (!AbleToFight(Owner))
-                            {
-                                Result = "Caster is incapacitated.";
-                            }
-                            else
-                            {
-                                Result = "Cannot cast that dungeon spell now.";
-                            }
-                return false;
-            }
-
-            Field = new Skirmish();
-            if (!Field.Spells.TryPrepare(Owner, Card, Other, Card.BaseRank, false, out Prepared, Origin))
-            {
-                Result = Field.LastResult;
-                return false;
-            }
-
-            StrikeRoll Roll = Prepared.Roll;
-            if (Roll.IsZone || Roll.UseSustain || !string.IsNullOrEmpty(Roll.SummonEntry) || !string.IsNullOrEmpty(Roll.FormName) || Roll.Sacrifice)
-            {
-                Result = "This spell requires persistent dungeon effects that are not supported yet.";
-                return false;
-            }
-
-            if (!ValidSpellTarget(Card, Prepared, Origin))
-            {
-                Result = "Invalid dungeon spell target: check visibility, range and relationship.";
-                return false;
-            }
-
-            return true;
-        }
-
-        public List<PlayerCharacter> SpellTargets(SpellCard Card)
-        {
-            List<PlayerCharacter> ListOptions = new List<PlayerCharacter>();
-            if (CanBeginSpell(null, Card, out string Result))
-            {
-                ListOptions.Add(null);
-                return ListOptions;
-            }
-
-            foreach (KeyValuePair<PlayerCharacter, Vector3> ActiveBody in Run.FloorBodies(Floor))
-            {
-                if ((ActiveBody.Key == Owner || Observable(ActiveBody.Key)) && !ListOptions.Contains(ActiveBody.Key) && CanBeginSpell(ActiveBody.Key, Card, out Result))
-                {
-                    ListOptions.Add(ActiveBody.Key);
-                }
-            }
-
-            return ListOptions;
-        }
-
-        internal bool ChooseSpell(out SpellCard Card, out PlayerCharacter Other)
-        {
-            Card = null;
-            Other = null;
-            if (Owner.Combat.CombatSpellLoadout.Count == 0 || WindingUp || Owner.SwingRemaining > 0d || !AbleToFight(Owner))
-            {
-                return false;
-            }
-
-            CombatSpellUtility Utility = KnownSpellUtility(out Skirmish Known);
-            CombatTaste Taste = FightStand.TasteOf(Owner);
-            float WeaponRange;
-            if (Owner.Combat.CurrentWeapon() == null)
-            {
-                WeaponRange = 0f;
-            }
-            else
-            {
-                WeaponRange = Owner.Combat.CurrentWeapon().FarRange / PracticeMath.FeetToMeters + Owner.Combat.ReachBonusFeet;
-            }
-            bool StrikeAvailable = Target != null && Visible(Target) && InReach(Target) && Owner.AISelection.HasEligibleDungeonMelee();
-            bool ThreatVisible = Target != null && Visible(Target);
-            float BestValue = 0f;
-            foreach (SpellCard ActiveCard in Owner.Combat.CombatSpellLoadout)
-            {
-                foreach (PlayerCharacter ActiveTarget in Known.Bodies)
-                {
-                    if (!PrepareSpell(ActiveTarget, ActiveCard, out Skirmish Field, out PreparedSpellCast Prepared, out string Result))
-                    {
-                        continue;
-                    }
-
-                    StrikeRoll Probe = Prepared.Roll;
-                    if (!ThreatVisible && Probe.HealAmount <= 0 && !Probe.ClearDying && string.IsNullOrEmpty(Probe.RecoverPersistent))
-                    {
-                        continue;
-                    }
-
-                    float Value = Utility.ScoreSpellTarget(Owner, ActiveCard, ActiveTarget, Probe, Hostile(ActiveTarget), Taste, WeaponRange);
-                    float StrikeOpportunity;
-                    if (StrikeAvailable)
-                    {
-                        StrikeOpportunity = CombatSpellUtility.StrikeValueForActions(Owner, Target, ActiveCard.Actions);
-                    }
-                    else
-                    {
-                        StrikeOpportunity = 0f;
-                    }
-                    float RequiredValueAdjustment;
-
-                    if (ActiveCard.Cantrip)
-                    {
-                        RequiredValueAdjustment = 0.25f;
-                    }
-                    else
-                    {
-                        RequiredValueAdjustment = 2f;
-                    }
-
-                    float RequiredValue = StrikeOpportunity + (RequiredValueAdjustment);
-                    if (Value > RequiredValue && (Value > BestValue || Value == BestValue && ActiveCard.Cantrip && (Card != null && Card.Cantrip == false)))
-                    {
-                        BestValue = Value;
-                        Card = ActiveCard;
-                        Other = ActiveTarget;
-                    }
-                }
-            }
-
-            return Card != null;
-        }
-
-        CombatSpellUtility KnownSpellUtility(out Skirmish Known)
-        {
-            Known = new Skirmish();
-            foreach (KeyValuePair<PlayerCharacter, Vector3> ActiveBody in Run.FloorBodies(Floor))
-            {
-                if (ActiveBody.Key == Owner || Observable(ActiveBody.Key))
-                {
-                    Known.Bodies.Add(ActiveBody.Key);
-                }
-            }
-
-            return new CombatSpellUtility(Known, (Caster, Target) => Hostile(Target), (Caster, Target) => Target == Owner
-                || Friendly(Target.DungeonMind), (From, To) => HasLineOfSight(Floor, From, To));
-        }
-
-        bool ValidSpellTarget(SpellCard Card, PreparedSpellCast Prepared, Vector3? Origin = null)
-        {
-            PlayerCharacter Other = Prepared.Target;
-            if (!Prepared.InRange(Origin) || Other != null && (Other.Combat.Dead || Other.CurrentHP <= 0 && !OverworldSpellTargeting.CanTargetAtZeroHP(Other, Prepared.Roll) || Other != Owner
-                && !Observable(Other)))
-            {
-                return false;
-            }
-
-            PlayerCharacter OwnerBeforeSelection = Owner;
-
-            StrikeRoll RollBeforeSelection = Prepared.Roll;
-
-            bool IsHostileTarget = Other != null && Hostile(Other);
-
-            bool OtherCondition = Other == Owner;
-
-            if (!OtherCondition)
-            {
-                PlayerCharacter Other2 = Other;
-                DungeonCharacterMind DungeonMind4 = null;
-                if (Other2 != null)
-                {
-                    DungeonMind4 = Other2.DungeonMind;
-                }
-            
-                OtherCondition = Friendly(DungeonMind4);
-            }
-
-            return OverworldSpellTargeting.IsValidRelationship(OwnerBeforeSelection, Card, Other, RollBeforeSelection, IsHostileTarget, OtherCondition);
-        }
-
-        void TickSpell(double Seconds)
-        {
-            if (PendingSpell == null)
-            {
-                return;
-            }
-        
-        
-            if (Owner.Orders.TopObjective() != CastObjective)
-            {
-                CancelAttack();
-                return;
-            }
-        
-        
-            CastRemaining -= Seconds;
-            if (CastRemaining > 0d)
-            {
-                return;
-            }
-        
-        
-            PreparedSpellCast Prepared = PendingSpell;
-            SpellCard Card = CastingCard;
-            Skirmish Field = SpellField;
-            PendingSpell = null;
-            SpellField = null;
-            CastingCard = null;
-            CastObjective = null;
-            bool Released = ValidSpellTarget(Card, Prepared);
-            if (Released)
-            {
-                Vector3 Center;
-                if (Prepared.Target == null)
-                {
-                    Center = Owner.Position;
-                }
-                else
-                {
-                    Center = Prepared.Target.Position;
-                }
-                foreach (KeyValuePair<PlayerCharacter, Vector3> ActiveBody in Run.FloorBodies(Floor))
-                {
-                    if (HasLineOfSight(Floor, Center, ActiveBody.Value))
-                    {
-                        Field.Add(ActiveBody.Key);
-                    }
-                }
-        
-        
-                Dictionary<PlayerCharacter, CreatureHealth> DicHealthBeforeSpell = new Dictionary<PlayerCharacter, CreatureHealth>();
-                foreach (PlayerCharacter ActiveBody in Field.Bodies)
-                {
-                    DicHealthBeforeSpell[ActiveBody] = new CreatureHealth(ActiveBody.CurrentHP, ActiveBody.Combat.TempHP);
-                }
-        
-                Field.Spells.Resolve(Prepared, null, RandomHelper.Next(20) + 1, 0);
-                foreach (KeyValuePair<PlayerCharacter, CreatureHealth> ActiveHealth in DicHealthBeforeSpell)
-                {
-                    if (ActiveHealth.Key.DungeonMind != null)
-                    {
-                        ActiveHealth.Key.DungeonMind.ShowHealthChange(ActiveHealth.Value.HP, ActiveHealth.Value.TemporaryHP);
-                    }
-                }
-        
-                ShowCombatResult(Field.LastResult);
-                if (Prepared.Target != null && DicHealthBeforeSpell.TryGetValue(Prepared.Target, out CreatureHealth Before) && Before.HP == Prepared.Target.CurrentHP
-                    && Before.TemporaryHP == Prepared.Target.Combat.TempHP && Prepared.Roll.IsSpellAttack)
-                {
-                    if (Prepared.Target.DungeonMind != null)
-                    {
-                        string SelectedMessage;
-
-                        if (Field.LastDegree == StrikeDegree.Failure || Field.LastDegree == StrikeDegree.CriticalFailure)
-                        {
-                            SelectedMessage = "Miss";
-                        }
-                        else
-                        {
-                            SelectedMessage = "No damage";
-                        }
-
-                        Prepared.Target.DungeonMind.ShowCombatFeedback(SelectedMessage, Color.LightGray);
-                    }
-                }
-        
-                ShowSpellFeedback("Released " + Prepared.Name, Color.LightGreen);
-                SpellStatus = Field.LastResult;
-                Owner.Logs.AddLog(SpellStatus);
-                if (Prepared.Target != null && Prepared.Target != Owner)
-                {
-                    Prepared.Target.Logs.AddLog(Field.LastResult);
-                }
-        
-        
-                foreach (DungeonSpawn ActiveSpawn in Floor.Spawns)
-                {
-                    if (ActiveSpawn.Body != null)
-                    {
-                        ActiveSpawn.HP = ActiveSpawn.Body.CurrentHP;
-                        if (ActiveSpawn.Kind == DungeonPersonKind.Monster)
-                        {
-                            DungeonPay.Claim(LifeSync.Home, ActiveSpawn);
-                        }
-                    }
-                }
-            }
-            else
-            {
-                ShowSpellFeedback("Failed " + Prepared.Name, Color.OrangeRed);
-                string SpellStatusAdjustment2;
-
-                if (Prepared.Cantrip)
-                {
-                    SpellStatusAdjustment2 = "";
-                }
-                else
-                {
-                    SpellStatusAdjustment2 = " The committed slot is not refunded.";
-                }
-
-                SpellStatus = "Dungeon spell failed: target is no longer valid, visible or within range." + (SpellStatusAdjustment2);
-                Owner.Logs.AddLog(SpellStatus);
-            }
-        
-        
-            Owner.SwingRemaining = Math.Max(0d, DungeonCombat.SpellRecoverySeconds + CastRemaining);
-            EndSpellAnimation();
-            SpellReleasing = Owner.SwingRemaining > 0d && Released;
-            if (SpellReleasing)
-            {
-                BeginSpellAnimation(true, DungeonCombat.SpellRecoverySeconds);
-                if (SpellAnimationPlaying && CastRemaining < 0d)
-                {
-                    Owner.Animation.AdvanceDungeonSpellAnimation(-CastRemaining);
-                }
-            }
-        }
-
-        void ShowSpellFeedback(string Message, Color Color)
-        {
-            FeedbackMessage = Message;
-            FeedbackRemaining = 1d;
-            SpellFeedbackColor = Color;
+            Owner.RealTimeAction.EndStrikeAnimation();
         }
 
         void ShowCombatResult(string Message)
@@ -1379,78 +892,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void BeginSpellAnimation(bool Release, double Seconds)
-        {
-            double Duration = Owner.Animation.BeginDungeonSpellAnimation(Release);
-            SpellAnimationPlaying = Duration > 0d;
-            if (SpellAnimationPlaying)
-            {
-                SpellAnimationRate = Duration / Seconds;
-            }
-            else
-            {
-                SpellAnimationRate = 1d;
-            }
-        }
-
-        internal void RefreshSpellAnimation()
-        {
-            SpellAnimationPlaying = false;
-            SpellAnimationRate = 1d;
-            double Seconds;
-            if (Casting)
-            {
-                Seconds = PendingSpell.Actions * DungeonCombat.SpellSecondsPerAction;
-            }
-            else
- if (SpellReleasing)
-                {
-                    Seconds = DungeonCombat.SpellRecoverySeconds;
-                }
-                else
-                {
-                    Seconds = 0d;
-                }
-            if (Seconds > 0d)
-            {
-                BeginSpellAnimation(SpellReleasing, Seconds);
-                if (SpellAnimationPlaying)
-                {
-                    double CastRemaining2;
-
-                    if (Casting)
-                    {
-                        CastRemaining2 = CastRemaining;
-                    }
-                    else
-                    {
-                        CastRemaining2 = Owner.SwingRemaining;
-                    }
-
-                    Owner.Animation.AdvanceDungeonSpellAnimation(Math.Max(0d, Seconds - (CastRemaining2)));
-                }
-            }
-        }
-
-        void EndSpellAnimation()
-        {
-            if (SpellAnimationPlaying)
-            {
-                SpellAnimationPlaying = false;
-                SpellAnimationRate = 1d;
-                Owner.Animation.EndDungeonActionAnimation();
-            }
-        }
-
-        void EndStrikeAnimation()
-        {
-            if (StrikeAnimationPlaying)
-            {
-                StrikeAnimationPlaying = false;
-                Owner.Animation.EndDungeonActionAnimation();
-            }
-        }
-
         internal void ChangeControl()
         {
             ControlChanged = true;
@@ -1459,26 +900,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void TickAttack(double Seconds)
         {
-            if (PendingTarget == null)
+            if (!Owner.RealTimeAction.AdvanceWindup(Seconds))
             {
                 return;
             }
-        
-        
-            WindupRemaining -= Seconds;
-            if (WindupRemaining > 0d)
-            {
-                return;
-            }
-        
-        
-            PlayerCharacter Victim = PendingTarget;
-            PendingTarget = null;
+
+            PlayerCharacter Victim = Owner.RealTimeAction.EndWindup();
             if (Visible(Victim) && AbleToFight(Victim) && Hostile(Victim) && InReach(Victim))
             {
                 int Before = Victim.CurrentHP;
                 int TemporaryBefore = Victim.Combat.TempHP;
-                LifeSimCombatOperations.TryBeginRealTimeStrike(Owner, Victim, RecoverySeconds, out string Result, out StrikeDegree? Degree);
+                LifeSimCombatOperations.TryBeginRealTimeStrike(Owner, Victim, Owner.RealTimeAction.GetRecoverySeconds(), out string Result, out StrikeDegree? Degree);
                 ShowCombatResult(Result);
                 if (Before == Victim.CurrentHP && TemporaryBefore == Victim.Combat.TempHP)
                 {
@@ -1512,7 +944,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            Owner.SwingRemaining = Math.Max(0d, RecoverySeconds + WindupRemaining);
+            Owner.RealTimeAction.FinishStrike();
             foreach (DungeonSpawn ActiveSpawn in Floor.Spawns)
             {
                 if (ActiveSpawn.Body == Victim)
@@ -1531,11 +963,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Owner.Logs.AddLog("Could not attack: the dungeon target is not visible.");
                 return false;
-            }
-
-            if (Casting)
-            {
-                CancelAttack();
             }
 
             Target = Spawn.Body;
@@ -1582,13 +1009,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Nearest;
         }
 
-        bool MoveToward(Vector3 Goal, float StopDistance, GameTime Time)
+        /// <summary>
+        /// Walks a route the caller planned instead of one the mind would build itself.
+        /// </summary>
+        public bool FollowRoute(List<Point> ListRouteCell, Vector3 RouteEnd, GameTime Time)
+        {
+            Point RouteEndCell = new Point((int)Math.Floor(RouteEnd.X / DungeonView.Cell), (int)Math.Floor(RouteEnd.Y / DungeonView.Cell));
+            if (RouteGoal != RouteEndCell || RouteFailed)
+            {
+                Route.Clear();
+                Route.AddRange(ListRouteCell);
+                RouteGoal = RouteEndCell;
+                RouteIndex = 0;
+                RouteFailed = false;
+            }
+
+            return MoveToward(RouteEnd, 1f, Time);
+        }
+
+        public bool MoveToward(Vector3 Goal, float StopDistance, GameTime Time)
         {
             Vector2 Delta = new Vector2(Goal.X - Owner.Position.X, Goal.Y - Owner.Position.Y);
             if (Delta.Length() <= StopDistance)
             {
                 Owner.Movement.MovementSpeed = Vector3.Zero;
-                Owner.Animation.PlayClip("Idle");
                 return false;
             }
 
@@ -1652,7 +1096,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool CanYield()
         {
             AIObjective Top = Owner.Orders.TopObjective();
-            bool ShouldUpdateCombatAI = Owner.DungeonMind == this && AbleToFight(Owner) && Owner.AI.AIControlled && (Member == null || Member.Seat < 0) && !WindingUp && Owner.SwingRemaining <= 0d
+            bool ShouldUpdateCombatAI = Owner.DungeonMind == this && AbleToFight(Owner) && Owner.AI.AIControlled && (Member == null || Member.Seat < 0) && Owner.RealTimeAction.IsFree()
                 && (Top == Root || Top == Combat || (Top != null && Top.IsPlayerOrder == true));
 
             if (ShouldUpdateCombatAI)
@@ -1699,12 +1143,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (KeyValuePair<PlayerCharacter, Vector3> ActiveBody in Run.FloorBodies(Floor))
+            foreach (KeyValuePair<PlayerCharacter, Vector3> FloorCharacterEntry in Run.FloorBodies(Floor))
             {
-                DungeonCharacterMind Other = ActiveBody.Key.DungeonMind;
-                Vector2 Offset = new Vector2(ActiveBody.Value.X - Owner.Position.X, ActiveBody.Value.Y - Owner.Position.Y);
+                DungeonCharacterMind Other = FloorCharacterEntry.Key.DungeonMind;
+                Vector2 Offset = new Vector2(FloorCharacterEntry.Value.X - Owner.Position.X, FloorCharacterEntry.Value.Y - Owner.Position.Y);
                 if (!Friendly(Other) || Other == this || Other == YieldingFor || Other.YieldingFor != null || Other.Passing != null || Offset.LengthSquared() > 24f * 24f
-                    || Math.Abs(ActiveBody.Value.Z - Owner.Position.Z) >= PhysicsManager.CharacterLength || Vector2.Dot(Offset, Direction) <= 0f || !Visible(Other.Owner) || !Other.CanYield())
+                    || Math.Abs(FloorCharacterEntry.Value.Z - Owner.Position.Z) >= PhysicsManager.CharacterLength || Vector2.Dot(Offset, Direction) <= 0f || !Visible(Other.Owner) || !Other.CanYield())
                 {
                     continue;
                 }
@@ -1811,7 +1255,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Entry;
         }
 
-        Vector3 CellPosition(Point Cell)
+        public Vector3 CellPosition(Point Cell)
         {
             float X = (Cell.X + 0.5f) * DungeonView.Cell;
             float Y = (Cell.Y + 0.5f) * DungeonView.Cell;
@@ -1867,7 +1311,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 Owner.Movement.MovementSpeed = Vector3.Zero;
-                Owner.Animation.PlayClip("Idle");
             }
 
             return true;
@@ -1965,7 +1408,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void Leave()
         {
             CancelAttack();
-            FeedbackRemaining = 0d;
             CombatFeedbackRemaining = 0d;
             CombatResultRemaining = 0d;
             if (!ControlChanged)
@@ -2023,174 +1465,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(Goal, Name)
         {
         }
-
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            throw new NotSupportedException("Dungeon behaviors execute through objective plans.");
-        }
     }
 
-    public abstract class DungeonMeleeBehaviorBase : DungeonBehavior
-    {
-        protected DungeonMeleeBehaviorBase()
-            : base("Fight", "Dungeon Melee")
-        {
-        }
-
-        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
-        {
-            if ((Params != null && Params.Owner != null && Params.Owner.DungeonMind != null && Params.Owner.DungeonMind.CanFight == true))
-            {
-                EligibilityWeight = 40;
-            }
-            else
-            {
-                EligibilityWeight = 0;
-            }
-        }
-
-        public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
-        {
-            if ((Params == null || Params.Owner == null || Params.Owner.DungeonMind == null))
-            {
-                return new List<AutomatedAction>();
-            }
-            else
-            {
-                return new List<AutomatedAction>
-                {
-                    new DungeonFightStep(Params.Owner)
-                };
-            }
-        }
-    }
-
-    public abstract class DungeonSpellBehaviorBase : DungeonBehavior
-    {
-        internal const int CastingWeight = 60;
-
-        protected DungeonSpellBehaviorBase()
-            : base("Fight", "Dungeon Spell")
-        {
-        }
-
-        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
-        {
-            DungeonCharacterMind Mind;
-
-            if (Params != null)
-            {
-                if (Params.Owner != null)
-                {
-                    Mind = Params.Owner.DungeonMind;
-                }
-                else
-                {
-                    Mind = null;
-                }
-            }
-            else
-            {
-                Mind = null;
-            }
-            if (Mind != null && Mind.ChooseSpell(out SpellCard Card, out PlayerCharacter Target))
-            {
-                EligibilityWeight = CastingWeight;
-            }
-            else
-            {
-                EligibilityWeight = 0;
-            }
-        }
-
-        public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
-        {
-            DungeonCharacterMind Mind;
-
-            if (Params != null)
-            {
-                if (Params.Owner != null)
-                {
-                    Mind = Params.Owner.DungeonMind;
-                }
-                else
-                {
-                    Mind = null;
-                }
-            }
-            else
-            {
-                Mind = null;
-            }
-            if (Mind != null && Mind.ChooseSpell(out SpellCard Card, out PlayerCharacter Target))
-            {
-                return new List<AutomatedAction>
-                {
-                    new DungeonSpellStep(Params.Owner, Card, Target)
-                };
-            }
-            else
-            {
-                return new List<AutomatedAction>();
-            }
-        }
-    }
-
-    sealed class DungeonSpellStep : LifeSimStep
-    {
-        readonly SpellCard Card;
-        readonly PlayerCharacter Target;
-        bool Started;
-
-        public DungeonSpellStep(PlayerCharacter Owner, SpellCard Card, PlayerCharacter Target)
-            : base("Dungeon Spell", Owner, 0d)
-        {
-            this.Card = Card;
-            this.Target = Target;
-        }
-
-        public override bool Update(GameTime gameTime)
-        {
-            if (Owner.DungeonMind == null)
-            {
-                return false;
-            }
-
-            if (!Started)
-            {
-                if (!Owner.DungeonMind.ChooseSpell(out SpellCard CurrentCard, out PlayerCharacter CurrentTarget) || CurrentCard != Card || CurrentTarget != Target)
-                {
-                    Owner.Logs.AddLog("Dungeon spell plan is no longer useful or available.");
-                    return false;
-                }
-
-                Started = Owner.DungeonMind.BeginSpell(Target, Card);
-                return Started;
-            }
-
-            return Owner.DungeonMind.Casting || Owner.SwingRemaining > 0d;
-        }
-
-        public override void OnCancel()
-        {
-            if (Started)
-            {
-                if (Owner.DungeonMind != null)
-                {
-                    Owner.DungeonMind.CancelAttack();
-                }
-            }
-
-            base.OnCancel();
-        }
-
-        protected override AutomatedAction Copy()
-        {
-            return new DungeonSpellStep(Owner, Card, Target);
-        }
-    }
-
-    sealed class DungeonFightStep : LifeSimStep
+    public sealed class DungeonFightStep : LifeSimStep
     {
         public DungeonFightStep(PlayerCharacter Owner)
             : base("Dungeon Melee", Owner, 0d)

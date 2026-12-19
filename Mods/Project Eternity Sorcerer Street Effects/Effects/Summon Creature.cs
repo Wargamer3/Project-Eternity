@@ -23,6 +23,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
 
         public static string Name = "Sorcerer Street Summon Creature";
+        private const int SourceLandEffectiveness = 4;
+        private const int HighLevelEffectiveness = 7;
+        private const int MinimumHighLevel = 2;
 
         public EmplacementTypes _EmplacementType;
         public SummonTypes _SummonType;
@@ -105,6 +108,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        private bool IsSummonDestinationWorthAI(SpellActivationContext SpellContext, TerrainSorcererStreet Destination)
+        {
+            SorcererStreetMap Map = Params.Map;
+            CardAbilities SummonedAbilities = CreatureTemplate.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+            if (!BattleTerrainBonuses.HasMatchingElement(SummonedAbilities, Map.TerrainHolder.ListTerrainType[Destination.TerrainTypeIndex]))
+            {
+                return false;
+            }
+
+            int Effectiveness = Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness;
+            if (Effectiveness >= SourceLandEffectiveness && SpellContext.TerritoryAbility != null
+                && BattleTerrainBonuses.HasMatchingElement(SummonedAbilities, Map.TerrainHolder.ListTerrainType[SpellContext.TerritoryAbility.Terrain.TerrainTypeIndex]))
+            {
+                return false;
+            }
+
+            return Effectiveness < HighLevelEffectiveness || Destination.LandLevel >= MinimumHighLevel;
+        }
+
         private List<TerrainSorcererStreet> GetVacantTerritories()
         {
             List<TerrainSorcererStreet> ListVacantTerritory = new List<TerrainSorcererStreet>();
@@ -133,7 +155,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             long EstimatedGoldValue = 0;
             if (_SummonType != SummonTypes.Specific || _CreatureName == "Random")
             {
@@ -141,6 +168,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories();
+            if (_EmplacementType == EmplacementTypes.ChoseVacant)
+            {
+                TerrainSorcererStreet ChosenTerritory = SpellContext.Terrain;
+                if (ChosenTerritory == null || !ListVacantTerritory.Contains(ChosenTerritory))
+                {
+                    return false;
+                }
+
+                PreloadContent();
+                if (!IsSummonDestinationWorthAI(SpellContext, ChosenTerritory))
+                {
+                    Params.AIEffectPreview.TargetExcludedByAI = true;
+                }
+
+                EstimatedGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, ChosenTerritory.CalculateValue(1));
+                Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+                return true;
+            }
+
             if (_EmplacementType == EmplacementTypes.PlayerPosition)
             {
                 TerrainSorcererStreet Destination = Params.Map.GetTerrain(SpellContext.Target.GamePiece.Position);
@@ -148,7 +194,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     EstimatedGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Destination.CalculateValue(1));
                 }
-                Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+                Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
                 return true;
             }
             if (_EmplacementType != EmplacementTypes.RandomVacant)
@@ -165,7 +211,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 EstimatedGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Total / ListVacantTerritory.Count);
             }
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
             return true;
         }
 

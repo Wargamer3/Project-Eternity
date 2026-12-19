@@ -15,6 +15,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "BattleItemSelection";
         private const float ItemCardScale = 0.4f;
+        private const int CheapLandChainCount = 3;
+        private const int CheapLandToll = 300;
+        private const int CheapLandLevel = 3;
+        private static readonly int[] ArrayOffElementDefensePercent = new int[] { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
         private bool ItemSelected;
         private double ItemAnimationTime;
         private BattleContent BattleAssets;
@@ -135,7 +139,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
-            AIBattleForecast Forecast = new AIBattleForecast(Battle, Map.SorcererStreetParams);
+            AIBattleForecast Forecast = new AIBattleForecast(Battle, Map.GetAIBattleSimulation());
             bool ChoosingForInvader = ItemUser == Battle.InvaderCreature;
             if (ChoosingForInvader)
             {
@@ -146,7 +150,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             BattleCreatureInfo Invader = Battle.InvaderCreature;
             List<Card> ListInvaderItem = GetItemChoices(Invader.Owner, Invader.Creature, Battle);
+            if (Forecast.IsLandLostWithoutDefenseItemAI(ListInvaderItem) && IsDefenseItemSkippedAI(Battle, ItemUser))
+            {
+                return null;
+            }
+
             return Forecast.ChooseItem(ListInvaderItem, ListItem, false).Item;
+        }
+
+        private bool IsDefenseItemSkippedAI(SorcererStreetBattleContext Battle, BattleCreatureInfo Defender)
+        {
+            TerrainSorcererStreet Territory = Battle.BattleTerritory;
+            if (Map.GetTerrainChainLevel(Territory) >= CheapLandChainCount || Territory.CurrentToll >= CheapLandToll || Territory.LandLevel >= CheapLandLevel)
+            {
+                return false;
+            }
+
+            string TerrainType = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
+            CardAbilities DefenderAbilities = Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+            if (ActionPanelPayTollPhase.IsSingleElement(TerrainType) && BattleTerrainBonuses.HasMatchingElement(DefenderAbilities, TerrainType))
+            {
+                return false;
+            }
+
+            byte DefendElement = Defender.Owner.Inventory.Character.Character.PlayerCharacterAIParameter.DefenceElement;
+            return RandomHelper.Next(100) > ArrayOffElementDefensePercent[Math.Clamp(Convert.ToInt32(DefendElement), 1, 9) - 1];
         }
 
         public static List<Card> GetItemChoices(Player Owner, CreatureCard Creature, SorcererStreetBattleContext Battle)
@@ -355,7 +383,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             const int CurveDegree = 2;
             double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
             double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
-            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
             CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
             CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
             CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
@@ -385,7 +412,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             const int CurveDegree = 2;
             double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
             double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
-            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
             CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
             CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
             CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
@@ -419,7 +445,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
             double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
             double CardScaleY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartScaleY;
-            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
             CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
             CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
             CardScaleY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionScaleY;
@@ -453,7 +478,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             const int CurveDegree = 2;
             double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
             double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
-            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
             CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
             CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
             CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;
@@ -487,7 +511,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
             double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
             double CardScaleY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartScaleY;
-            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
             CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
             CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
             CardScaleY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionScaleY;
@@ -521,7 +544,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             const int CurveDegree = 2;
             double CardX = Math.Pow(1 - AnimationProgress, CurveDegree) * StartX;
             double CardY = Math.Pow(1 - AnimationProgress, CurveDegree) * StartY;
-            //CurveDegree! / ((CurveDegree-i)!*i!) * ((1 - AnimationProgress)^(CurveDegree-1)) * (AnimationProgress ^ i) * Point[i]
             CardX += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionX;
             CardY += CurveDegree * (1 - AnimationProgress) * AnimationProgress * TransitionY;
             CardX += Math.Pow(AnimationProgress, CurveDegree) * FinalX;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -22,7 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public Vector3 Position;
             public Vector3 Normal;
             public Vector2 Uv;
-            public Vector2 Bend;
+            public Vector3 Bend;
+            public Color GroundColor;
 
             public static readonly VertexDeclaration Declaration;
 
@@ -37,7 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             static GrassVertex()
             {
                 Declaration = new VertexDeclaration(new VertexElement(0, VertexElementFormat.Vector3, VertexElementUsage.Position, 0), new VertexElement(12, VertexElementFormat.Vector3, VertexElementUsage.Normal, 0), new VertexElement(24, VertexElementFormat.Vector2,
-                    VertexElementUsage.TextureCoordinate, 0), new VertexElement(32, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 1));
+                    VertexElementUsage.TextureCoordinate, 0), new VertexElement(32, VertexElementFormat.Vector3, VertexElementUsage.TextureCoordinate, 1),
+                    new VertexElement(44, VertexElementFormat.Color, VertexElementUsage.Color, 0));
             }
 
         }
@@ -57,10 +59,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public VertexBuffer Vertices;
             public IndexBuffer Indices;
             public int Triangles;
-            public int Revision;
-            public int Spread;
+            public HeightField Surface;
+            public int SurfaceRevision;
+            public uint LastDraw;
             public int Grass;
-            public Vector3 Anchor;
 
             public void Dispose()
             {
@@ -80,16 +82,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        const float FadeEnd = 1250f;
-        const int Spread = 3;
+        const int TileSize = 256;
         const int StepSlots = 8;
         const float CrumbLife = 1.05f;
         const float CrumbGap = 8f;
+        static GraphicsDevice GrassDevice;
         static Effect Effect;
         static Texture2D Texture;
         static Tuft Dense;
+        static MeadowBlades MeadowMesh;
+        static readonly Color[] ArrayGroundColors;
+        static readonly List<MeadowBlades.Clump> ListMeadowClumps;
+        const float ClumpStart = 230f;
+        const float ClumpEnd = 385f;
+        const float GrassViewDistance = 1055f;
         static bool Failed;
-        static readonly Dictionary<MapInfo, Patch> Patches;
+        static readonly Dictionary<MapInfo, Dictionary<Point, Patch>> DicChunkPatches;
+        static readonly Dictionary<MapInfo, Dictionary<Point, Patch>> DicMeadowPatches;
+        static readonly List<Point> ListExpiredTiles;
+        static uint DrawNumber;
         static readonly List<MapInfo> Drop;
         static readonly List<GrassVertex> BuiltVerts;
         static readonly List<int> BuiltIndices;
@@ -129,7 +140,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static GrassDraw()
         {
-            Patches = new Dictionary<MapInfo, Patch>();
+            ArrayGroundColors = new Color[8];
+            DicChunkPatches = new Dictionary<MapInfo, Dictionary<Point, Patch>>();
+            ListMeadowClumps = new List<MeadowBlades.Clump>();
+            DicMeadowPatches = new Dictionary<MapInfo, Dictionary<Point, Patch>>();
+            ListExpiredTiles = new List<Point>();
             Drop = new List<MapInfo>();
             BuiltVerts = new List<GrassVertex>(8192);
             BuiltIndices = new List<int>(12288);
@@ -172,7 +187,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Retain(Maps);
+            DrawNumber++;
+            if ((DrawNumber & 63) == 0)
+            {
+                ReleaseUnusedTiles(DicChunkPatches);
+                ReleaseUnusedTiles(DicMeadowPatches);
+            }
             Matrix ViewProj = View * Projection;
             BoundingFrustum Frustum = new BoundingFrustum(ViewProj);
             Effect.Parameters["ViewProj"].SetValue(ViewProj);
@@ -181,7 +201,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["WindStrength"].SetValue(4f + Climate.Now.Strength);
             Effect.Parameters["SunDir"].SetValue(SkyDraw.KeyDirection);
             Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
-            Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
+            Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient + SkyDraw.FillColor);
             Effect.Parameters["Eye"].SetValue(Eye);
             float GrassReach = PictureOptions.Reach;
             EffectParameter FadeNear = Effect.Parameters["FadeStart"];
@@ -199,32 +219,99 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["StepCount"].SetValue(Steps);
             Effect.Parameters["Steps"].SetValue(StepPack);
             Effect.Parameters["StepMove"].SetValue(MovePack);
-            Effect.Parameters["Clump"].SetValue(Texture);
             LifeSimRenderResources.Get(Device).Shadows.Apply(Effect);
-            Effect.CurrentTechnique = Effect.Techniques["Grass"];
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
+            float Reach = GrassViewDistance * GrassReach;
+            if (MeadowMesh != null)
+            {
+                DrawLayer(Device, Maps, Frustum, Eye, Reach, true, false);
+            }
+            DrawLayer(Device, Maps, Frustum, Eye, Reach, false, false);
+        }
+
+        // Draws the blades within Reach of the eye into a sun cascade, bent by the wind as the view draws them, so the turf and the tufts
+        // shade the ground and each other. The footsteps are the ones the view drew last.
+        public static void DrawDepth(GraphicsDevice Device, IList<MapInfo> Maps, Matrix LightView, Matrix LightProjection, Vector3 Eye, float Reach)
+        {
+            if (Device == null || Maps == null || Maps.Count == 0 || PictureOptions.Grass <= 0)
+            {
+                return;
+            }
+
+            Ensure(Device);
+            if (Failed || Effect == null || Texture == null || Dense == null)
+            {
+                return;
+            }
+
+            Matrix LightViewProj = LightView * LightProjection;
+            BoundingFrustum LightSight = new BoundingFrustum(LightViewProj);
+            Effect.Parameters["ViewProj"].SetValue(LightViewProj);
+            Effect.Parameters["WindTime"].SetValue(VegetationWeather.Seconds);
+            Effect.Parameters["WindDir"].SetValue(VegetationWeather.GetWindDirection());
+            Effect.Parameters["WindStrength"].SetValue(4f + Climate.Now.Strength);
+            Effect.Parameters["Eye"].SetValue(Eye);
+            Effect.Parameters["FadeStart"].SetValue(860f * PictureOptions.Reach);
+            Effect.Parameters["FadeEnd"].SetValue(1250f * PictureOptions.Reach);
+            float DepthReach = Math.Min(Reach, GrassViewDistance * PictureOptions.Reach);
+            if (MeadowMesh != null)
+            {
+                DrawLayer(Device, Maps, LightSight, Eye, DepthReach, true, true);
+            }
+            DrawLayer(Device, Maps, LightSight, Eye, DepthReach, false, true);
+        }
+
+        static void DrawLayer(GraphicsDevice Device, IList<MapInfo> Maps, BoundingFrustum Frustum, Vector3 Eye, float Reach, bool Meadow, bool Depth)
+        {
+            float Band = ClumpEnd - ClumpStart;
+            Vector2 HeightFade = Vector2.UnitY;
+            string DepthSuffix = string.Empty;
+            if (Depth)
+            {
+                DepthSuffix = "Depth";
+            }
+            if (Meadow)
+            {
+                Effect.CurrentTechnique = Effect.Techniques["Meadow" + DepthSuffix];
+            }
+            else
+            {
+                Effect.CurrentTechnique = Effect.Techniques["Grass" + DepthSuffix];
+                if (MeadowMesh != null)
+                {
+                    HeightFade = new Vector2(-1f / Band, ClumpEnd / Band);
+                    Reach = Math.Min(ClumpEnd, Reach);
+                }
+                Effect.Parameters["Clump"].SetValue(Texture);
+                Effect.Parameters["HeightFade"].SetValue(HeightFade);
+            }
+            RenderCostFrame Costs = LifeSimRenderResources.Get(Device).Costs;
+            string CostPrefix = "Grass ";
+            if (Meadow)
+            {
+                CostPrefix = "Meadow ";
+            }
             foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
             {
-                Pass.Apply();
                 for (int M = 0; M < Maps.Count; M++)
                 {
                     MapInfo Info = Maps[M];
-                    if (!Seen(Frustum, Info))
+                    Vector3 Corner = ChunkOrigin.Shift(Info);
+                    Effect.Parameters["ChunkOffset"].SetValue(ChunkOrigin.Near(Info));
+                    Effect.Parameters["WorldCorner"].SetValue(new Vector2(Corner.X, Corner.Z));
+                    Pass.Apply();
+                    int DrawnPatches;
+                    if (Depth)
                     {
+                        PrepareTiles(Device, Frustum, Info, Eye, Reach, Meadow, true, out DrawnPatches);
                         continue;
                     }
 
-                    Patch Field = Ready(Device, Info, Eye);
-                    if (Field == null || Field.Triangles < 1)
-                    {
-                        continue;
-                    }
-
-                    Device.SetVertexBuffer(Field.Vertices);
-                    Device.Indices = Field.Indices;
-                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Field.Triangles);
+                    Costs.BeginChunkGroup(Device, CostPrefix, Info, RenderCostFrame.Categories.Grass, "Grass");
+                    PrepareTiles(Device, Frustum, Info, Eye, Reach, Meadow, true, out DrawnPatches);
+                    Costs.EndGroup(Device, DrawnPatches, false);
                 }
             }
         }
@@ -439,63 +526,101 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static bool Seen(BoundingFrustum Frustum, MapInfo Info)
+        // DrawnPatches tells how many patches Draw drew.
+        static void PrepareTiles(GraphicsDevice Device, BoundingFrustum Frustum, MapInfo Info, Vector3 Eye, float Reach, bool Meadow, bool Draw, out int DrawnPatches)
         {
-            float SpanX;
-            float SpanZ;
-            Vector3 Shift = ChunkOrigin.Near(Info);
-            if (!Span(Info, out SpanX, out SpanZ))
+            DrawnPatches = 0;
+            if (Info == null || !Span(Info, out float SpanX, out float SpanZ))
             {
-                return false;
+                return;
             }
 
-            BoundingBox Box = new BoundingBox(new Vector3(Shift.X, -80f, Shift.Z), new Vector3(Shift.X + SpanX, 480f, Shift.Z + SpanZ));
-            return Frustum.Contains(Box) != ContainmentType.Disjoint;
+            Vector3 Shift = ChunkOrigin.Near(Info);
+            Vector2 LocalEye = new Vector2(Eye.X - Shift.X, Eye.Z - Shift.Z);
+            // Include overhanging blades and their wind and foot displacement at tile edges.
+            const float Margin = 48f;
+            float Extent = Reach + Margin;
+            int FirstX = Math.Max(0, Convert.ToInt32(Math.Floor((LocalEye.X - Extent) / TileSize)));
+            int FirstZ = Math.Max(0, Convert.ToInt32(Math.Floor((LocalEye.Y - Extent) / TileSize)));
+            int LastX = Math.Min(Convert.ToInt32(Math.Ceiling(SpanX / TileSize)) - 1, Convert.ToInt32(Math.Floor((LocalEye.X + Extent) / TileSize)));
+            int LastZ = Math.Min(Convert.ToInt32(Math.Ceiling(SpanZ / TileSize)) - 1, Convert.ToInt32(Math.Floor((LocalEye.Y + Extent) / TileSize)));
+            float Bottom = Info.Heights.MinimumHeight - Margin;
+            float Top = Info.Heights.MaximumHeight + Margin;
+            for (int Z = FirstZ; Z <= LastZ; Z++)
+            {
+                for (int X = FirstX; X <= LastX; X++)
+                {
+                    Vector2 Min = new Vector2(X * TileSize, Z * TileSize);
+                    Vector2 Max = Vector2.Min(Min + new Vector2(TileSize), new Vector2(SpanX, SpanZ));
+                    float TileDistanceSquared = Vector2.DistanceSquared(LocalEye, Vector2.Clamp(LocalEye, Min, Max));
+                    if (TileDistanceSquared > Extent * Extent)
+                    {
+                        continue;
+                    }
+                    BoundingBox Bounds = new BoundingBox(Shift + new Vector3(Min.X - Margin, Bottom, Min.Y - Margin), Shift + new Vector3(Max.X + Margin, Top, Max.Y + Margin));
+                    if (Frustum.Contains(Bounds) == ContainmentType.Disjoint)
+                    {
+                        continue;
+                    }
+                    Patch Field = Ready(Device, Info, new Point(X, Z), Min, Max, Meadow);
+                    if (!Draw)
+                    {
+                        continue;
+                    }
+                    if (Meadow && Field.Vertices != null)
+                    {
+                        MeadowMesh.Draw(Device, Field.Vertices, TileDistanceSquared > ClumpEnd * ClumpEnd);
+                        DrawnPatches++;
+                    }
+                    else if (Field.Triangles > 0)
+                    {
+                        Device.SetVertexBuffer(Field.Vertices);
+                        Device.Indices = Field.Indices;
+                        Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Field.Triangles);
+                        DrawnPatches++;
+                    }
+                }
+            }
         }
 
-        static Patch Ready(GraphicsDevice Device, MapInfo Info, Vector3 Eye)
+        static Patch Ready(GraphicsDevice Device, MapInfo Info, Point Tile, Vector2 Min, Vector2 Max, bool Meadow)
         {
-            if (Info == null || Info.Heights == null)
+            Dictionary<MapInfo, Dictionary<Point, Patch>> DicPatches = DicChunkPatches;
+            if (Meadow)
             {
-                return null;
+                DicPatches = DicMeadowPatches;
             }
-
-            float SpanX;
-            float SpanZ;
-            if (!Span(Info, out SpanX, out SpanZ))
+            if (!DicPatches.TryGetValue(Info, out Dictionary<Point, Patch> DicTiles))
             {
-                return null;
+                DicTiles = new Dictionary<Point, Patch>();
+                DicPatches.Add(Info, DicTiles);
             }
-
-            Vector3 Shift = ChunkOrigin.Near(Info);
-            float NearX = Math.Max(Shift.X, Math.Min(Eye.X, Shift.X + SpanX)) - Eye.X;
-            float NearZ = Math.Max(Shift.Z, Math.Min(Eye.Z, Shift.Z + SpanZ)) - Eye.Z;
-            float FarGrass = 1055f * PictureOptions.Reach;
-            if (NearX * NearX + NearZ * NearZ > FarGrass * FarGrass)
+            if (!DicTiles.TryGetValue(Tile, out Patch Field))
             {
-                return null;
+                Field = new Patch();
+                DicTiles.Add(Tile, Field);
             }
-
-            Patch Field;
-            int Revision = Info.Heights.Revision;
-            int Mode = PictureOptions.Grass;
-            if (Patches.TryGetValue(Info, out Field) && Field.Revision == Revision && Field.Spread == Spread && Field.Grass == Mode && Field.Anchor == Shift)
+            else if (Field.Surface == Info.Heights && Field.SurfaceRevision == Info.Heights.SurfaceRevision && Field.Grass == PictureOptions.Grass)
             {
+                Field.LastDraw = DrawNumber;
                 return Field;
             }
 
-            if (Field == null)
-            {
-                Field = new Patch();
-                Patches[Info] = Field;
-            }
-
             Field.Dispose();
-            Field.Revision = Revision;
-            Field.Spread = Spread;
+            Field.LastDraw = DrawNumber;
+            Field.Surface = Info.Heights;
+            Field.SurfaceRevision = Info.Heights.SurfaceRevision;
             Field.Grass = PictureOptions.Grass;
-            Field.Anchor = Shift;
-            Fill(Info, Shift);
+            Fill(Info, Min, Max, Meadow);
+            if (Meadow)
+            {
+                if (ListMeadowClumps.Count > 0)
+                {
+                    Field.Vertices = new VertexBuffer(Device, MeadowBlades.Clump.Declaration, ListMeadowClumps.Count, BufferUsage.WriteOnly);
+                    Field.Vertices.SetData(ListMeadowClumps.ToArray());
+                }
+                return Field;
+            }
             if (BuiltVerts.Count < 3 || BuiltIndices.Count < 3)
             {
                 return Field;
@@ -509,45 +634,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Field;
         }
 
-        static void Fill(MapInfo Info, Vector3 Shift)
+        static void Fill(MapInfo Info, Vector2 Min, Vector2 Max, bool MeadowLayer)
         {
+            ListMeadowClumps.Clear();
             BuiltVerts.Clear();
             BuiltIndices.Clear();
             HeightField Field = Info.Heights;
+            Vector3 ChunkCorner = ChunkOrigin.Shift(Info);
+            float NorthWest = ForestCanopy.GroundShade(Info, ChunkCorner.X + Min.X, ChunkCorner.Z + Min.Y);
+            float NorthEast = ForestCanopy.GroundShade(Info, ChunkCorner.X + Max.X, ChunkCorner.Z + Min.Y);
+            float SouthWest = ForestCanopy.GroundShade(Info, ChunkCorner.X + Min.X, ChunkCorner.Z + Max.Y);
+            float SouthEast = ForestCanopy.GroundShade(Info, ChunkCorner.X + Max.X, ChunkCorner.Z + Max.Y);
             float SpanX = (Field.SamplesX - 1) * Field.Spacing;
             float SpanZ = (Field.SamplesZ - 1) * Field.Spacing;
             bool Woods = Info.Forest != null && Info.Forest.HasTrees && Info.Forest.Density >= 0.2f;
-            float PlaceAdjustment;
-
-            if (Woods)
+            int Rows = Convert.ToInt32(12f / PictureOptions.GrassGap);
+            if (MeadowLayer)
             {
-                PlaceAdjustment = 10f;
+                Rows += 2;
             }
-            else
-            {
-                PlaceAdjustment = 13f;
-            }
-
-            float Place = (PlaceAdjustment) * PictureOptions.GrassGap;
-            if (SpanX < Place || SpanZ < Place)
-            {
-                return;
-            }
-
-            int Across = (int)(Math.Max(SpanX, SpanZ) / Place);
-            if (Across > 36)
-            {
-                Place = Math.Max(SpanX, SpanZ) / 36f;
-            }
-
+            float Place = TileSize / Convert.ToSingle(Rows);
             int SeedX = Info.ChunkX * 13 + 3;
             int SeedZ = Info.ChunkZ * 29 + 7;
-            for (float Z = Place * 0.5f; Z < SpanZ; Z += Place)
+            for (float Z = Min.Y + Place * 0.5f; Z < Max.Y; Z += Place)
             {
-                for (float X = Place * 0.5f; X < SpanX; X += Place)
+                for (float X = Min.X + Place * 0.5f; X < Max.X; X += Place)
                 {
-                    int CellX = (int)X;
-                    int CellZ = (int)Z;
+                    int CellX = Convert.ToInt32(MathF.Floor(X));
+                    int CellZ = Convert.ToInt32(MathF.Floor(Z));
                     float LocalX = X + (Hash(SeedX + CellX, SeedZ + CellZ) - 0.5f) * Place * 0.7f;
                     float LocalZ = Z + (Hash(SeedZ + CellZ, SeedX + CellX) - 0.5f) * Place * 0.7f;
                     if (LocalX < 1f || LocalZ < 1f || LocalX >= SpanX - 1f || LocalZ >= SpanZ - 1f)
@@ -555,6 +669,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
+                    float Across = (LocalX - Min.X) / (Max.X - Min.X);
+                    float Down = (LocalZ - Min.Y) / (Max.Y - Min.Y);
+                    float CanopyShade = MathHelper.Lerp(MathHelper.Lerp(NorthWest, NorthEast, Across), MathHelper.Lerp(SouthWest, SouthEast, Across), Down);
+                    // Under the crowns the forest floor takes the ground: the grass thins with the open sky, to a few blades in the deepest shade.
+                    float Openness = MathHelper.Clamp((CanopyShade - ForestCanopy.DeepestGroundShade) / (1f - ForestCanopy.DeepestGroundShade), 0f, 1f);
+                    float KeptShare = MathHelper.Lerp(0.08f, 1f, Openness);
+                    if (CanopyShade < 1f && Hash(CellX + SeedX + 79, CellZ + SeedZ - 59) > KeptShare * KeptShare)
+                    {
+                        continue;
+                    }
+
+                    // Broad swathes of taller plants grade into short, open meadow.
+                    float GroundX = LocalX + Info.ChunkX * SpanX;
+                    float GroundZ = LocalZ + Info.ChunkZ * SpanZ;
+                    float Cover = 0.5f + 0.25f * MathF.Sin(GroundX * 0.012f + GroundZ * 0.014f) + 0.25f * MathF.Sin(GroundZ * 0.019f - GroundX * 0.007f);
+                    if (!MeadowLayer && Hash(CellX + SeedZ, CellZ - SeedX) > 0.24f + Cover * 0.76f)
+                    {
+                        continue;
+                    }
                     float Height;
                     float SlopeX;
                     float SlopeY;
@@ -578,14 +711,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
+                    float NormalY = 1f / MathF.Sqrt(1f + SlopeX * SlopeX + SlopeY * SlopeY);
+                    Vector4 Soil = TerrainMaterials.SoilMix(Height, NormalY, 0f) * Blend.Y;
+                    float Meadow = Soil.X * TerrainMaterials.MeadowWeight(Height, NormalY);
+                    float Grass = Blend.X + Meadow;
                     if (Woods)
                     {
-                        if (Blend.Y > 0.82f && Blend.X < 0.08f)
+                        if (Blend.Y - Meadow > 0.82f && Grass < 0.08f)
                         {
                             continue;
                         }
                     }
-                    else if (Blend.X < 0.18f)
+                    else if (Grass < 0.18f)
                     {
                         continue;
                     }
@@ -595,17 +732,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Tuft Mesh = Dense;
-                    float Scale = 24f + Hash(CellX * 3 + 1, CellZ * 5 + 2) * 7f;
+                    float Variation = Hash(CellX * 3 + 1, CellZ * 5 + 2);
+                    float TuftHeight = (0.14f + Cover * 0.14f + Variation * 0.04f) * PracticeMath.UnitsPerMeter;
                     float Yaw = Hash(CellZ + 11, CellX + 19) * 6.2831853f;
                     float Phase = Hash(CellX + 41, CellZ + 17) * 6.2831853f;
-                    Vector3 Feet = new Vector3(LocalX + Shift.X, Height + Shift.Y - 0.35f, LocalZ + Shift.Z);
-                    Plant(Mesh, Feet, Scale, Yaw, Phase);
+                    Vector3 Feet = new Vector3(LocalX, Height - 0.35f, LocalZ);
+                    Color GroundColor = TerrainMaterials.GrassGroundColor(ChunkCorner.X + LocalX, ChunkCorner.Z + LocalZ, ArrayGroundColors, Blend, Soil, Meadow);
+                    GroundColor *= CanopyShade;
+                    if (MeadowLayer)
+                    {
+                        ListMeadowClumps.Add(new MeadowBlades.Clump(Feet, TuftHeight, Place * 1.22f, Yaw, new Vector2(SlopeX, SlopeY), GroundColor));
+                    }
+                    else
+                    {
+                        float WidthScale = 27f + Cover * 26f + Variation * 11f;
+                        Plant(Dense, Feet, WidthScale, TuftHeight, Yaw, Phase, GroundColor, new Vector2(SlopeX, SlopeY));
+                    }
                 }
             }
         }
 
-        static void Plant(Tuft Mesh, Vector3 Feet, float Scale, float Yaw, float Phase)
+        static void Plant(Tuft Mesh, Vector3 Feet, float WidthScale, float TuftHeight, float Yaw, float Phase, Color GroundColor, Vector2 GroundSlope)
         {
             int Room = Mesh.Position.Length;
             if (BuiltVerts.Count + Room > 220000)
@@ -625,14 +772,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = 0; P < Room; P++)
             {
                 Vector3 Local = Mesh.Position[P];
-                float X = Local.X * Scale;
-                float Z = Local.Z * Scale;
+                float X = Local.X * WidthScale;
+                float Z = Local.Z * WidthScale;
                 Vector3 Normal = Mesh.Normal[P];
                 GrassVertex Vertex = new GrassVertex();
-                Vertex.Position = new Vector3(Feet.X + Turn * X + Spin * Z, Feet.Y + Local.Y * Scale, Feet.Z - Spin * X + Turn * Z);
+                float OffsetX = Turn * X + Spin * Z;
+                float OffsetZ = -Spin * X + Turn * Z;
+                float BladeFraction = (Local.Y - Mesh.MinY) / Tall;
+                float BladeHeight = BladeFraction * TuftHeight;
+                float RootHeight = Feet.Y + OffsetX * GroundSlope.X + OffsetZ * GroundSlope.Y;
+                Vertex.Position = new Vector3(Feet.X + OffsetX, RootHeight + BladeHeight, Feet.Z + OffsetZ);
                 Vertex.Normal = new Vector3(Turn * Normal.X + Spin * Normal.Z, Normal.Y, -Spin * Normal.X + Turn * Normal.Z);
                 Vertex.Uv = Mesh.Uv[P];
-                Vertex.Bend = new Vector2((Local.Y - Mesh.MinY) / Tall, Phase);
+                Vertex.GroundColor = GroundColor;
+                Vertex.Bend = new Vector3(BladeFraction, Phase, BladeHeight);
                 BuiltVerts.Add(Vertex);
             }
 
@@ -678,17 +831,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StructureWorld.Near(Info, X - 128f, Z - 128f, X + 128f, Z + 128f, NearStructures, NearGroups);
             foreach (PieceGroup ActiveGroup in NearGroups)
             {
-                foreach (BuildingItem Box in ActiveGroup.Buildings)
+                foreach (BuildingItem NearbyBuilding in ActiveGroup.Buildings)
                 {
-                    if (Box == null)
+                    if (NearbyBuilding == null)
                     {
                         continue;
                     }
 
                     float Reach = 48f;
-                    if (!string.IsNullOrEmpty(Box.Model) && Box.Model.IndexOf("Medieval Village Pack", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (!string.IsNullOrEmpty(NearbyBuilding.Model) && NearbyBuilding.Model.IndexOf("Medieval Village Pack", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        if (Box.Model.IndexOf("Props", StringComparison.OrdinalIgnoreCase) >= 0)
+                        if (NearbyBuilding.Model.IndexOf("Props", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             Reach = 36f;
                         }
@@ -698,8 +851,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
                     }
 
-                    float DX = Box.Position.X + ActiveGroup.Shift.X - X;
-                    float DZ = Box.Position.Y + ActiveGroup.Shift.Y - Z;
+                    float DX = NearbyBuilding.Position.X + ActiveGroup.Shift.X - X;
+                    float DZ = NearbyBuilding.Position.Y + ActiveGroup.Shift.Y - Z;
                     if (DX * DX + DZ * DZ < Reach * Reach)
                     {
                         return true;
@@ -726,46 +879,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Forget(MapInfo Info)
         {
-            Patch Field;
-            if (Info == null || !Patches.TryGetValue(Info, out Field))
-            {
-                return;
-            }
-
-            Field.Dispose();
-            Patches.Remove(Info);
+            Forget(Info, DicChunkPatches);
+            Forget(Info, DicMeadowPatches);
         }
 
-        static void Retain(IList<MapInfo> Maps)
+        static void Forget(MapInfo Info, Dictionary<MapInfo, Dictionary<Point, Patch>> DicPatches)
         {
-            if (Patches.Count == 0)
+            if (Info == null || !DicPatches.Remove(Info, out Dictionary<Point, Patch> DicTiles))
             {
                 return;
             }
-
-            Drop.Clear();
-            foreach (KeyValuePair<MapInfo, Patch> Pair in Patches)
+            foreach (Patch LoadedTile in DicTiles.Values)
             {
-                bool Keep = false;
-                for (int M = 0; M < Maps.Count; M++)
+                LoadedTile.Dispose();
+            }
+        }
+
+        static void ReleaseUnusedTiles(Dictionary<MapInfo, Dictionary<Point, Patch>> DicPatches)
+        {
+            Drop.Clear();
+            foreach (KeyValuePair<MapInfo, Dictionary<Point, Patch>> ChunkTiles in DicPatches)
+            {
+                ListExpiredTiles.Clear();
+                foreach (KeyValuePair<Point, Patch> Tile in ChunkTiles.Value)
                 {
-                    if (Maps[M] == Pair.Key)
+                    if (DrawNumber - Tile.Value.LastDraw > 128)
                     {
-                        Keep = true;
-                        break;
+                        Tile.Value.Dispose();
+                        ListExpiredTiles.Add(Tile.Key);
                     }
                 }
-
-                if (!Keep)
+                foreach (Point ExpiredTile in ListExpiredTiles)
                 {
-                    Drop.Add(Pair.Key);
+                    ChunkTiles.Value.Remove(ExpiredTile);
+                }
+                if (ChunkTiles.Value.Count == 0)
+                {
+                    Drop.Add(ChunkTiles.Key);
                 }
             }
-
-            for (int D = 0; D < Drop.Count; D++)
+            foreach (MapInfo EmptyChunk in Drop)
             {
-                Patches[Drop[D]].Dispose();
-                Patches.Remove(Drop[D]);
+                DicPatches.Remove(EmptyChunk);
             }
         }
 
@@ -781,8 +936,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ensure(Device);
         }
 
+        internal static void WarmView(GraphicsDevice Device, MapInfo Chunk, BoundingFrustum Sight, Vector3 Eye)
+        {
+            if (PictureOptions.Grass <= 0 || Effect == null || Failed || Texture == null || Dense == null)
+            {
+                return;
+            }
+
+            float Reach = GrassViewDistance * PictureOptions.Reach;
+            int DrawnPatches;
+            if (MeadowMesh != null)
+            {
+                PrepareTiles(Device, Sight, Chunk, Eye, Reach, true, false, out DrawnPatches);
+                Reach = Math.Min(ClumpEnd, Reach);
+            }
+            PrepareTiles(Device, Sight, Chunk, Eye, Reach, false, false, out DrawnPatches);
+        }
+
+        static void ReleaseGrass(object Sender, EventArgs Arguments)
+        {
+            GrassDevice.Disposing -= ReleaseGrass;
+            Drop.Clear();
+            Drop.AddRange(DicChunkPatches.Keys);
+            Drop.AddRange(DicMeadowPatches.Keys);
+            foreach (MapInfo LoadedChunk in Drop)
+            {
+                Forget(LoadedChunk);
+            }
+            Drop.Clear();
+            if (MeadowMesh != null)
+            {
+                MeadowMesh.Dispose();
+                MeadowMesh = null;
+            }
+            if (Texture != null)
+            {
+                Texture.Dispose();
+                Texture = null;
+            }
+            if (Effect != null)
+            {
+                Effect.Dispose();
+                Effect = null;
+            }
+            Dense = null;
+            Failed = false;
+            GrassDevice = null;
+        }
+
         static void Ensure(GraphicsDevice Device)
         {
+            if (GrassDevice != Device)
+            {
+                if (GrassDevice != null)
+                {
+                    ReleaseGrass(GrassDevice, EventArgs.Empty);
+                }
+                GrassDevice = Device;
+                GrassDevice.Disposing += ReleaseGrass;
+            }
             if ((Effect != null && Texture != null && Dense != null) || Failed)
             {
                 return;
@@ -805,6 +1017,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Dense == null)
                 {
+                    TerrainMaterials.ReadMaterialColors(Device, ArrayGroundColors);
                     byte[] ArrayImage;
                     Dense = Load(Model, out ArrayImage);
                     if (Dense == null || ArrayImage == null)
@@ -827,6 +1040,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             catch (Exception)
             {
                 Failed = true;
+                return;
+            }
+
+            try
+            {
+                MeadowMesh = new MeadowBlades(Device);
+            }
+            catch (Exception)
+            {
+                MeadowMesh = null;
             }
         }
 

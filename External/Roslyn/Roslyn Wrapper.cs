@@ -50,11 +50,7 @@ namespace Roslyn
             {
                 if (Files[F].StartsWith(".\\Content")
                     || Files[F].StartsWith(".\\Editors")
-                    || Files[F].StartsWith(".\\External")
-                    || Files[F] == ".\\External\\fmodex.dll"
-                    || Files[F] == ".\\External\\fmodex64.dll"
-                    || Files[F] == ".\\External\\fmodexL.dll"
-                    || Files[F] == ".\\External\\fmodexL64.dll")
+                    || Files[F].StartsWith(".\\External"))
                 {
                     continue;
                 }

@@ -4,7 +4,6 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>One phase of the animation played when a spell is cast. Each phase is a panel: it plays, then puts the next phase in its place.</summary>
     public abstract class ActionPanelSpellAnimation : ActionPanelSorcererStreet
     {
         protected readonly SpellAnimationContent ActiveSpellAnimation;

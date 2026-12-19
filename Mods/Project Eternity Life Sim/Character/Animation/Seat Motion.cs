@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -9,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class SeatMotion
     {
+        const string SittingClip = "Sitting Idle";
         bool Rising;
         bool Prepared;
         float StartYaw;
@@ -58,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public Xna.Vector3 Approach()
             {
-                return SeatMotion.Approach(Furniture.Interaction, Point, Furniture.Angle, Furniture.Length);
+                return SeatMotion.Approach(Furniture.Interaction, Point, Furniture.Angle, Furniture.Length, Furniture.Width, Map);
             }
         }
 
@@ -73,11 +75,77 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static Xna.Vector3 Approach(string FurnitureName, Xna.Vector3 Point, float Angle, float Length)
         {
-            if (Length <= 0f || FurnitureName.IndexOf("Couch", StringComparison.OrdinalIgnoreCase) >= 0 || FurnitureName.IndexOf("Sofa", StringComparison.OrdinalIgnoreCase) >= 0)
+            // A couch's seat lies inside its solid footprint like a chair's, so a sitter stops in front of it too; the sit motion carries the hips back onto the seat.
+            if (Length <= 0f)
             {
                 return Point;
             }
             return Point + new Xna.Vector3(-MathF.Sin(Angle), MathF.Cos(Angle), 0f) * (Length * .5f + PhysicsManager.CharacterRadius + 1f);
+        }
+
+        public static Xna.Vector3 Approach(string FurnitureName, Xna.Vector3 Point, float Angle, float Length, float Width, MapInfo Map, FurnitureItem OmittedObstacle = null)
+        {
+            CatalogItem Card = BuildCatalog.Find(FurnitureName);
+            float ApproachLength = Length;
+            if (Card != null)
+            {
+                ApproachLength -= Length * Card.SeatForward * 2f;
+            }
+            Xna.Vector3 Front = Approach(FurnitureName, Point, Angle, ApproachLength);
+            if (Map == null || Front == Point || Card == null || !Card.Seat || Card.Approach != ApproachSide.Front)
+            {
+                return Front;
+            }
+
+            float SearchRadius = MathF.Max(Width, Length) * .5f + PhysicsManager.CharacterRadius * 2f + 1f;
+            List<BoxVolume> ListSolids = new List<BoxVolume>();
+            StructureWorld.SolidsWithin(Map, Point.X - SearchRadius, Point.Y - SearchRadius, Point.X + SearchRadius, Point.Y + SearchRadius, ListSolids, null, OmittedObstacle);
+            if (RoomToStand(Front, ListSolids))
+            {
+                return Front;
+            }
+
+            // Use a clear aisle when a table occupies the space in front of the seat.
+            Xna.Vector3 Side = new Xna.Vector3(MathF.Cos(Angle), MathF.Sin(Angle), 0f) * (Width * .5f + PhysicsManager.CharacterRadius + 1f);
+            if (RoomToStand(Point - Side, ListSolids))
+            {
+                return Point - Side;
+            }
+            if (RoomToStand(Point + Side, ListSolids))
+            {
+                return Point + Side;
+            }
+            Xna.Vector3 Behind = Point - (Front - Point);
+            if (FurnitureName == "Stool" && RoomToStand(Behind, ListSolids))
+            {
+                return Behind;
+            }
+            return Front;
+        }
+
+        internal static bool RoomToStand(Xna.Vector3 Feet, List<BoxVolume> ListSolids)
+        {
+            foreach (BoxVolume Obstacle in ListSolids)
+            {
+                if (Feet.Z + PhysicsManager.CharacterLength <= Obstacle.Position.Z || Feet.Z + .1f >= Obstacle.Position.Z + Obstacle.Height)
+                {
+                    continue;
+                }
+                Obstacle.MapToLocal(Feet.X, Feet.Y, out float Along, out float Across);
+                float GapX = MathF.Max(0f, MathF.Abs(Along) - Obstacle.Width * .5f);
+                float GapY = MathF.Max(0f, MathF.Abs(Across) - Obstacle.Length * .5f);
+                if (GapX * GapX + GapY * GapY < PhysicsManager.CharacterRadius * PhysicsManager.CharacterRadius)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Starts reading the sitting clip in the background.
+        internal void PrepareClips(GltfModel Body)
+        {
+            Body.PrepareAnimation(SittingClip);
         }
 
         public void BeginSit(PlayerCharacter Owner, Target Destination)
@@ -92,7 +160,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IdleTime = 0f;
             StartYaw = ThirdPersonRig.YawOf(Owner.RotationMatrix);
             Owner.Movement.MovementSpeed = Xna.Vector3.Zero;
-            Owner.Animation.PlayMotion("Idle", true);
         }
 
         public void BeginStand(PlayerCharacter Owner)
@@ -111,6 +178,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             BeginStand(Owner);
             FromInput = true;
+        }
+
+        // Sitting still on the furniture, neither sitting down nor rising.
+        public bool SitsOn(FurnitureItem Furniture)
+        {
+            return Active && !Transition && Chair != null && Chair.Furniture == Furniture;
         }
 
         public bool Advance(PlayerCharacter Owner, float Seconds)
@@ -140,7 +213,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Transition = false;
                 Owner.Movement.CurrentPose = Pose.Sit;
-                Owner.Animation.PlayMotion("Sitting Idle", true);
                 return false;
             }
             return true;
@@ -152,7 +224,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Transition = false;
             Chair = null;
             Owner.Movement.CurrentPose = Pose.Stand;
-            Owner.Animation.PlayMotion("Idle", true);
         }
 
         public void PoseBody(PlayerCharacter Owner, float Seconds)
@@ -171,7 +242,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
             if (!Prepared)
             {
-                SittingTrack = new List<string>(Model.AnimationNames).IndexOf("Sitting Idle");
+                SittingTrack = new List<string>(Model.AnimationNames).IndexOf(SittingClip);
                 if (SittingTrack < 0)
                 {
                     return;
@@ -180,7 +251,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             float Lower = Smooth((Progress - .30f) / .64f);
             IdleTime += Seconds;
-            Armature.SetAnimationFrame(SittingTrack, IdleTime, true);
+            Armature.SampleMotionFrame(SittingTrack, IdleTime, true);
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 Armature.SetLocalMatrix(ListNodes[N].Name, Blend(ListStanding[N], ListNodes[N].LocalMatrix, Lower));
@@ -247,9 +318,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFeet.Clear();
             ListFootRotations.Clear();
             ListSeatedFeet.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance StandingPoseNode in ListNodes)
             {
-                ListStanding.Add(Node.LocalMatrix);
+                ListStanding.Add(StandingPoseNode.LocalMatrix);
             }
             StandingHip = ListNodes[Find(ListNodes, "Hips")].ModelMatrix.Translation;
             foreach (string Side in new List<string> { "Left", "Right" })
@@ -262,7 +333,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Matrix4x4.Decompose(Foot, out Scale, out Rotation, out Translation);
                 ListFootRotations.Add(Rotation);
             }
-            Armature.SetAnimationFrame(SittingTrack, 0f, false);
+            Armature.SampleMotionFrame(SittingTrack, 0f, false);
             SeatedHip = ListNodes[Find(ListNodes, "Hips")].ModelMatrix.Translation;
             foreach (string Side in new List<string> { "Left", "Right" })
             {
@@ -271,13 +342,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListSeatedFeet.Add(Foot);
             }
             SeatOffset = Vector3.Zero;
+            float ShinDirection = 1f;
             if (Chair != null)
             {
+                if (Chair.Furniture.Interaction == "Stool" && Chair.Approach() != Approach("Stool", Chair.Point, Chair.Furniture.Angle, Chair.Furniture.Length))
+                {
+                    // Leave the space ahead of a close-set stool clear for the table pedestal.
+                    ShinDirection = -1f;
+                }
                 Xna.Vector3 Point = ChunkOrigin.Rebase(Chair.Point, Chair.Map, Owner.SharedMapContex.CurrentMapInfo);
                 Xna.Vector3 SeatWorld = ChunkOrigin.ModelWorld(Point, Xna.Vector3.Zero);
-                // Measured horizontal seat surfaces in the chair meshes are
-                // approximately 44 percent of the full backrest height.
-                SeatWorld.Y += Chair.Furniture.Height * .44f + 1.2f;
+                CatalogItem Card = BuildCatalog.Find(Chair.Furniture.Interaction);
+                float SeatSurface = .44f;
+                if (Card != null)
+                {
+                    SeatSurface = Card.SeatSurface;
+                }
+                SeatWorld.Y += Chair.Furniture.Height * SeatSurface + 1.2f;
                 Xna.Matrix Aligned = Xna.Matrix.CreateScale(Owner.Animation.BodyScale) * Xna.Matrix.CreateRotationY(-Chair.Furniture.Angle) * Xna.Matrix.CreateTranslation(Owner.Rendering.GetBodyWorld(
                     Xna.Vector3.Zero).Translation);
                 Matrix4x4 Inverse;
@@ -301,7 +382,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float KneeRise = Math.Clamp(ListFeet[SideIndex].Y + ShinRise - Hip.Y - HipDrop, -Thigh * .8f, Thigh * .8f);
                 Vector3 Foot = ListSeatedFeet[SideIndex];
                 Foot.X = Hip.X + (Foot.X - Hip.X) * .45f;
-                Foot.Z = Hip.Z + MathF.Sqrt(Thigh * Thigh - KneeRise * KneeRise) + MathF.Sqrt(Shin * Shin - ShinRise * ShinRise);
+                Foot.Z = Hip.Z + MathF.Sqrt(Thigh * Thigh - KneeRise * KneeRise) + ShinDirection * MathF.Sqrt(Shin * Shin - ShinRise * ShinRise);
                 ListSeatedFeet[SideIndex] = Foot;
                 SideIndex++;
             }
@@ -328,43 +409,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Upper = Find(ListNodes, UpperName);
             int Lower = Find(ListNodes, LowerName);
             int End = Find(ListNodes, EndName);
-            Matrix4x4 Hip = ListNodes[Upper].ModelMatrix;
-            Matrix4x4 Knee = ListNodes[Lower].ModelMatrix;
-            Matrix4x4 Foot = ListNodes[End].ModelMatrix;
-            Vector3 NewKnee;
-            Vector3 NewFoot;
-            Vector3 GuideKnee = Knee.Translation;
-            Vector3 GuideFoot = Foot.Translation;
-            if (BendDirection.LengthSquared() > .000001f)
-            {
-                GuideKnee = Hip.Translation + Vector3.Normalize(BendDirection) * Vector3.Distance(Hip.Translation, Knee.Translation);
-                GuideFoot = GuideKnee + Foot.Translation - Knee.Translation;
-            }
-            if (!FootPlant.Solve(Hip.Translation, GuideKnee, GuideFoot, Target, out NewKnee, out NewFoot))
-            {
-                return;
-            }
-            Quaternion UpperSwing = FootPlant.FromTo(Knee.Translation - Hip.Translation, NewKnee - Hip.Translation);
-            Quaternion LowerSwing = FootPlant.FromTo(Foot.Translation - Knee.Translation, NewFoot - NewKnee);
-            MoveFrom(Armature, ListNodes[Upper].Name, Hip, UpperSwing, Hip.Translation);
-            MoveFrom(Armature, ListNodes[Lower].Name, Knee, LowerSwing, NewKnee);
-            Vector3 Scale;
-            Quaternion Rotation;
-            Vector3 Position;
-            Matrix4x4.Decompose(Foot, out Scale, out Rotation, out Position);
-            FootPlant.Write(Armature, ListNodes[End].Name, Scale, EndRotation, NewFoot);
-            bool[] ArrayPosed = new bool[ListNodes.Count];
-            ArrayPosed[Upper] = true;
-            ArrayPosed[Lower] = true;
-            ArrayPosed[End] = true;
-            FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
+            FootPlant.PlaceLimb(Armature, ListNodes, Upper, Lower, End, Target, EndRotation, BendDirection);
         }
 
         internal static int Find(IReadOnlyList<NodeInstance> ListNodes, string Name)
         {
+            string BoneName = "mixamorig:" + Name;
             for (int N = 0; N < ListNodes.Count; N++)
             {
-                if (ListNodes[N].Name == "mixamorig:" + Name)
+                if (ListNodes[N].Name == BoneName)
                 {
                     return N;
                 }
@@ -394,16 +447,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static Matrix4x4 Blend(Matrix4x4 Start, Matrix4x4 End, float Weight)
         {
-            Vector3 StartScale;
-            Vector3 EndScale;
-            Vector3 StartPosition;
-            Vector3 EndPosition;
-            Quaternion StartRotation;
-            Quaternion EndRotation;
-            Matrix4x4.Decompose(Start, out StartScale, out StartRotation, out StartPosition);
-            Matrix4x4.Decompose(End, out EndScale, out EndRotation, out EndPosition);
-            return Matrix4x4.CreateScale(Vector3.Lerp(StartScale, EndScale, Weight)) * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(StartRotation, EndRotation,
-                Weight)) * Matrix4x4.CreateTranslation(Vector3.Lerp(StartPosition, EndPosition, Weight));
+            return FootPlant.BlendPose(Start, End, Weight);
         }
     }
 }

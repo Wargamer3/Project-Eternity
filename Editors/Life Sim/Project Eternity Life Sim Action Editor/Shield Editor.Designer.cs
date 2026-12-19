@@ -40,8 +40,6 @@
             this.menuStrip1 = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.gbItemInformation = new System.Windows.Forms.GroupBox();
-            this.numericUpDown9 = new System.Windows.Forms.NumericUpDown();
-            this.label3 = new System.Windows.Forms.Label();
             this.txtDescription = new System.Windows.Forms.TextBox();
             this.lblDescription = new System.Windows.Forms.Label();
             this.lblName = new System.Windows.Forms.Label();
@@ -73,25 +71,26 @@
             this.label13 = new System.Windows.Forms.Label();
             this.label14 = new System.Windows.Forms.Label();
             this.groupBox1 = new System.Windows.Forms.GroupBox();
-            this.numericUpDown11 = new System.Windows.Forms.NumericUpDown();
+            this.txtSpeedPenalty = new System.Windows.Forms.NumericUpDown();
             this.label8 = new System.Windows.Forms.Label();
-            this.numericUpDown10 = new System.Windows.Forms.NumericUpDown();
-            this.numericUpDown2 = new System.Windows.Forms.NumericUpDown();
+            this.txtArmorClass = new System.Windows.Forms.NumericUpDown();
+            this.txtHitPoints = new System.Windows.Forms.NumericUpDown();
             this.label4 = new System.Windows.Forms.Label();
-            this.numericUpDown1 = new System.Windows.Forms.NumericUpDown();
+            this.txtHardness = new System.Windows.Forms.NumericUpDown();
+            this.txtBrokenThreshold = new System.Windows.Forms.NumericUpDown();
+            this.lblBrokenThreshold = new System.Windows.Forms.Label();
             this.label1 = new System.Windows.Forms.Label();
             this.label7 = new System.Windows.Forms.Label();
             this.comboBox3 = new System.Windows.Forms.ComboBox();
             this.label6 = new System.Windows.Forms.Label();
             this.comboBox2 = new System.Windows.Forms.ComboBox();
-            this.textBox2 = new System.Windows.Forms.TextBox();
-            this.label5 = new System.Windows.Forms.Label();
+            this.txtBulk = new System.Windows.Forms.TextBox();
+            this.lblBulk = new System.Windows.Forms.Label();
             this.label2 = new System.Windows.Forms.Label();
             this.gbSpells.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtSpellCost)).BeginInit();
             this.menuStrip1.SuspendLayout();
             this.gbItemInformation.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown9)).BeginInit();
             this.tabControl1.SuspendLayout();
             this.tabSkills.SuspendLayout();
             this.gbPassiveSkills.SuspendLayout();
@@ -104,10 +103,11 @@
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDown4)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDown3)).BeginInit();
             this.groupBox1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown11)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown10)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown2)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown1)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtSpeedPenalty)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtArmorClass)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtHitPoints)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtHardness)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtBrokenThreshold)).BeginInit();
             this.SuspendLayout();
             // 
             // gbSpells
@@ -220,8 +220,6 @@
             // 
             // gbItemInformation
             // 
-            this.gbItemInformation.Controls.Add(this.numericUpDown9);
-            this.gbItemInformation.Controls.Add(this.label3);
             this.gbItemInformation.Controls.Add(this.txtDescription);
             this.gbItemInformation.Controls.Add(this.lblDescription);
             this.gbItemInformation.Controls.Add(this.lblName);
@@ -232,22 +230,6 @@
             this.gbItemInformation.TabIndex = 67;
             this.gbItemInformation.TabStop = false;
             this.gbItemInformation.Text = "Basic Information";
-            // 
-            // numericUpDown9
-            // 
-            this.numericUpDown9.Location = new System.Drawing.Point(319, 19);
-            this.numericUpDown9.Name = "numericUpDown9";
-            this.numericUpDown9.Size = new System.Drawing.Size(70, 20);
-            this.numericUpDown9.TabIndex = 75;
-            // 
-            // label3
-            // 
-            this.label3.AutoSize = true;
-            this.label3.Location = new System.Drawing.Point(279, 22);
-            this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(34, 13);
-            this.label3.TabIndex = 74;
-            this.label3.Text = "Price:";
             // 
             // txtDescription
             // 
@@ -592,19 +574,21 @@
             // 
             // groupBox1
             // 
-            this.groupBox1.Controls.Add(this.numericUpDown11);
+            this.groupBox1.Controls.Add(this.txtSpeedPenalty);
             this.groupBox1.Controls.Add(this.label8);
-            this.groupBox1.Controls.Add(this.numericUpDown10);
-            this.groupBox1.Controls.Add(this.numericUpDown2);
+            this.groupBox1.Controls.Add(this.txtArmorClass);
+            this.groupBox1.Controls.Add(this.txtHitPoints);
             this.groupBox1.Controls.Add(this.label4);
-            this.groupBox1.Controls.Add(this.numericUpDown1);
+            this.groupBox1.Controls.Add(this.txtHardness);
+            this.groupBox1.Controls.Add(this.txtBrokenThreshold);
+            this.groupBox1.Controls.Add(this.lblBrokenThreshold);
             this.groupBox1.Controls.Add(this.label1);
             this.groupBox1.Controls.Add(this.label7);
             this.groupBox1.Controls.Add(this.comboBox3);
             this.groupBox1.Controls.Add(this.label6);
             this.groupBox1.Controls.Add(this.comboBox2);
-            this.groupBox1.Controls.Add(this.textBox2);
-            this.groupBox1.Controls.Add(this.label5);
+            this.groupBox1.Controls.Add(this.txtBulk);
+            this.groupBox1.Controls.Add(this.lblBulk);
             this.groupBox1.Controls.Add(this.label2);
             this.groupBox1.Location = new System.Drawing.Point(12, 269);
             this.groupBox1.Name = "groupBox1";
@@ -613,22 +597,22 @@
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "Base Stats";
             // 
-            // numericUpDown11
+            // txtSpeedPenalty
             // 
-            this.numericUpDown11.Location = new System.Drawing.Point(97, 71);
-            this.numericUpDown11.Maximum = new decimal(new int[] {
-            10,
+            this.txtSpeedPenalty.Location = new System.Drawing.Point(97, 71);
+            this.txtSpeedPenalty.Maximum = new decimal(new int[] {
+            20,
             0,
             0,
             0});
-            this.numericUpDown11.Minimum = new decimal(new int[] {
+            this.txtSpeedPenalty.Minimum = new decimal(new int[] {
             10,
             0,
             0,
             -2147483648});
-            this.numericUpDown11.Name = "numericUpDown11";
-            this.numericUpDown11.Size = new System.Drawing.Size(70, 20);
-            this.numericUpDown11.TabIndex = 86;
+            this.txtSpeedPenalty.Name = "txtSpeedPenalty";
+            this.txtSpeedPenalty.Size = new System.Drawing.Size(70, 20);
+            this.txtSpeedPenalty.TabIndex = 86;
             // 
             // label8
             // 
@@ -639,39 +623,39 @@
             this.label8.TabIndex = 85;
             this.label8.Text = "Speed Penality:";
             // 
-            // numericUpDown10
+            // txtArmorClass
             // 
-            this.numericUpDown10.Location = new System.Drawing.Point(97, 19);
-            this.numericUpDown10.Maximum = new decimal(new int[] {
+            this.txtArmorClass.Location = new System.Drawing.Point(97, 19);
+            this.txtArmorClass.Maximum = new decimal(new int[] {
             10,
             0,
             0,
             0});
-            this.numericUpDown10.Minimum = new decimal(new int[] {
+            this.txtArmorClass.Minimum = new decimal(new int[] {
             10,
             0,
             0,
             -2147483648});
-            this.numericUpDown10.Name = "numericUpDown10";
-            this.numericUpDown10.Size = new System.Drawing.Size(70, 20);
-            this.numericUpDown10.TabIndex = 85;
+            this.txtArmorClass.Name = "txtArmorClass";
+            this.txtArmorClass.Size = new System.Drawing.Size(70, 20);
+            this.txtArmorClass.TabIndex = 85;
             // 
-            // numericUpDown2
+            // txtHitPoints
             // 
-            this.numericUpDown2.Location = new System.Drawing.Point(97, 45);
-            this.numericUpDown2.Maximum = new decimal(new int[] {
-            10,
+            this.txtHitPoints.Location = new System.Drawing.Point(97, 45);
+            this.txtHitPoints.Maximum = new decimal(new int[] {
+            200,
             0,
             0,
             0});
-            this.numericUpDown2.Minimum = new decimal(new int[] {
+            this.txtHitPoints.Minimum = new decimal(new int[] {
             10,
             0,
             0,
             -2147483648});
-            this.numericUpDown2.Name = "numericUpDown2";
-            this.numericUpDown2.Size = new System.Drawing.Size(70, 20);
-            this.numericUpDown2.TabIndex = 84;
+            this.txtHitPoints.Name = "txtHitPoints";
+            this.txtHitPoints.Size = new System.Drawing.Size(70, 20);
+            this.txtHitPoints.TabIndex = 84;
             // 
             // label4
             // 
@@ -682,22 +666,22 @@
             this.label4.TabIndex = 83;
             this.label4.Text = "Hit Points:";
             // 
-            // numericUpDown1
+            // txtHardness
             // 
-            this.numericUpDown1.Location = new System.Drawing.Point(319, 45);
-            this.numericUpDown1.Maximum = new decimal(new int[] {
-            10,
+            this.txtHardness.Location = new System.Drawing.Point(319, 45);
+            this.txtHardness.Maximum = new decimal(new int[] {
+            50,
             0,
             0,
             0});
-            this.numericUpDown1.Minimum = new decimal(new int[] {
+            this.txtHardness.Minimum = new decimal(new int[] {
             10,
             0,
             0,
             -2147483648});
-            this.numericUpDown1.Name = "numericUpDown1";
-            this.numericUpDown1.Size = new System.Drawing.Size(70, 20);
-            this.numericUpDown1.TabIndex = 82;
+            this.txtHardness.Name = "txtHardness";
+            this.txtHardness.Size = new System.Drawing.Size(70, 20);
+            this.txtHardness.TabIndex = 82;
             // 
             // label1
             // 
@@ -707,6 +691,27 @@
             this.label1.Size = new System.Drawing.Size(55, 13);
             this.label1.TabIndex = 81;
             this.label1.Text = "Hardness:";
+            // 
+            // txtBrokenThreshold
+            // 
+            this.txtBrokenThreshold.Location = new System.Drawing.Point(319, 71);
+            this.txtBrokenThreshold.Maximum = new decimal(new int[] {
+            200,
+            0,
+            0,
+            0});
+            this.txtBrokenThreshold.Name = "txtBrokenThreshold";
+            this.txtBrokenThreshold.Size = new System.Drawing.Size(70, 20);
+            this.txtBrokenThreshold.TabIndex = 87;
+            // 
+            // lblBrokenThreshold
+            // 
+            this.lblBrokenThreshold.AutoSize = true;
+            this.lblBrokenThreshold.Location = new System.Drawing.Point(211, 73);
+            this.lblBrokenThreshold.Name = "lblBrokenThreshold";
+            this.lblBrokenThreshold.Size = new System.Drawing.Size(93, 13);
+            this.lblBrokenThreshold.TabIndex = 88;
+            this.lblBrokenThreshold.Text = "Broken Threshold:";
             // 
             // label7
             // 
@@ -744,21 +749,21 @@
             this.comboBox2.Size = new System.Drawing.Size(121, 21);
             this.comboBox2.TabIndex = 75;
             // 
-            // textBox2
+            // txtBulk
             // 
-            this.textBox2.Location = new System.Drawing.Point(284, 19);
-            this.textBox2.Name = "textBox2";
-            this.textBox2.Size = new System.Drawing.Size(105, 20);
-            this.textBox2.TabIndex = 74;
+            this.txtBulk.Location = new System.Drawing.Point(284, 19);
+            this.txtBulk.Name = "txtBulk";
+            this.txtBulk.Size = new System.Drawing.Size(105, 20);
+            this.txtBulk.TabIndex = 74;
             // 
-            // label5
+            // lblBulk
             // 
-            this.label5.AutoSize = true;
-            this.label5.Location = new System.Drawing.Point(231, 22);
-            this.label5.Name = "label5";
-            this.label5.Size = new System.Drawing.Size(31, 13);
-            this.label5.TabIndex = 73;
-            this.label5.Text = "Bulk:";
+            this.lblBulk.AutoSize = true;
+            this.lblBulk.Location = new System.Drawing.Point(231, 22);
+            this.lblBulk.Name = "lblBulk";
+            this.lblBulk.Size = new System.Drawing.Size(31, 13);
+            this.lblBulk.TabIndex = 73;
+            this.lblBulk.Text = "Bulk:";
             // 
             // label2
             // 
@@ -789,7 +794,6 @@
             this.menuStrip1.PerformLayout();
             this.gbItemInformation.ResumeLayout(false);
             this.gbItemInformation.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown9)).EndInit();
             this.tabControl1.ResumeLayout(false);
             this.tabSkills.ResumeLayout(false);
             this.gbPassiveSkills.ResumeLayout(false);
@@ -805,10 +809,11 @@
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDown3)).EndInit();
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown11)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown10)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown2)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.numericUpDown1)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtSpeedPenalty)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtArmorClass)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtHitPoints)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtHardness)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.txtBrokenThreshold)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -857,22 +862,22 @@
         private System.Windows.Forms.NumericUpDown numericUpDown5;
         private System.Windows.Forms.NumericUpDown numericUpDown4;
         private System.Windows.Forms.NumericUpDown numericUpDown3;
-        private System.Windows.Forms.NumericUpDown numericUpDown9;
-        private System.Windows.Forms.Label label3;
         private System.Windows.Forms.GroupBox groupBox1;
-        private System.Windows.Forms.NumericUpDown numericUpDown1;
+        private System.Windows.Forms.NumericUpDown txtHardness;
+        private System.Windows.Forms.NumericUpDown txtBrokenThreshold;
+        private System.Windows.Forms.Label lblBrokenThreshold;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Label label7;
         private System.Windows.Forms.ComboBox comboBox3;
         private System.Windows.Forms.Label label6;
         private System.Windows.Forms.ComboBox comboBox2;
-        private System.Windows.Forms.TextBox textBox2;
-        private System.Windows.Forms.Label label5;
+        private System.Windows.Forms.TextBox txtBulk;
+        private System.Windows.Forms.Label lblBulk;
         private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.NumericUpDown numericUpDown2;
+        private System.Windows.Forms.NumericUpDown txtHitPoints;
         private System.Windows.Forms.Label label4;
-        private System.Windows.Forms.NumericUpDown numericUpDown11;
+        private System.Windows.Forms.NumericUpDown txtSpeedPenalty;
         private System.Windows.Forms.Label label8;
-        private System.Windows.Forms.NumericUpDown numericUpDown10;
+        private System.Windows.Forms.NumericUpDown txtArmorClass;
     }
 }

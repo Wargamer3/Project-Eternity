@@ -166,7 +166,7 @@
         private System.Windows.Forms.ToolStripMenuItem tsmMapProperties;
         private System.Windows.Forms.StatusStrip statusStrip;
         private System.Windows.Forms.ToolStripStatusLabel tslInformation;
-        private System.Windows.Forms.MenuStrip mnuToolBar;
+        protected System.Windows.Forms.MenuStrip mnuToolBar;
         protected GameScreens.BattleMapScreen.BattleMapViewerControl BattleMapViewer;
         private System.Windows.Forms.ToolStripMenuItem tsmGlobalEnvironment;
         public System.Windows.Forms.SplitContainer splitContainer;

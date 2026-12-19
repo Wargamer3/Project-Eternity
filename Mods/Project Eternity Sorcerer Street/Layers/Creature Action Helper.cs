@@ -3,7 +3,6 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The board actions playing on the board's creatures. A creature with no action left is drawn at its normal size.</summary>
     public sealed class CreatureActionHelper
     {
         private readonly Dictionary<CreatureCard, CreatureAction> DicActionByCreature;
@@ -18,12 +17,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicActionByCreature[ActingCreature] = Action;
         }
 
-        public void Update(GameTime GameTime)
+        public void Update(GameTime gameTime)
         {
             List<CreatureCard> ListFinishedCreature = new List<CreatureCard>();
             foreach (KeyValuePair<CreatureCard, CreatureAction> ActiveActionEntry in DicActionByCreature)
             {
-                ActiveActionEntry.Value.Update(GameTime);
+                ActiveActionEntry.Value.Update(gameTime);
                 if (ActiveActionEntry.Value.IsFinished && !ActiveActionEntry.Value.LeavesCreatureHidden)
                 {
                     ListFinishedCreature.Add(ActiveActionEntry.Key);

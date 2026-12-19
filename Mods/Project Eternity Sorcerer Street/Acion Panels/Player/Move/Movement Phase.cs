@@ -132,7 +132,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendFloat(ActivePlayer.GamePiece.Position.X);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Y);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Z);
-            // Without a next land, the copy reads the land the piece stands on, as it did from the piece position.
             if (NextTerrain == null)
             {
                 Map.WriteTerritory(BW, Map.GetTerrain(ActivePlayer.GamePiece.Position));
@@ -152,7 +151,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.AppendFloat(ActivePlayer.GamePiece.Position.X);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Y);
             BW.AppendFloat(ActivePlayer.GamePiece.Position.Z);
-            // Without a next land, the copy reads the land the piece stands on, as it did from the piece position.
             if (NextTerrain == null)
             {
                 Map.WriteTerritory(BW, Map.GetTerrain(ActivePlayer.GamePiece.Position));
@@ -244,6 +242,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ContinueAfterTerrainArrival(bool ChangedPosition)
         {
+            if (Map.IsMatchOver())
+            {
+                return;
+            }
+
             if (ChangedPosition)
             {
                 TravelDirection = ActivePlayer.GamePiece.Direction;
@@ -257,7 +260,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 RemoveFromPanelList(this);
 
-                // A transport that closes the move leaves the player on the destination with the territory commands.
                 if (ChangedPosition)
                 {
                     AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
@@ -312,10 +314,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MoveToNextTerrain();
         }
 
-        // Runs after the terrain opened its commands, so a dialogue the map scripts open shows before them.
         private void UpdatePlayerStoppedEvent()
         {
-            if (!Map.Alive)
+            if (Map.IsMatchOver())
             {
                 return;
             }

@@ -284,24 +284,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 case "name":
                     ReturnExpression = "0";
-                    for (int X = 0; X < Params.Map.MapSize.X; ++X)
+                    foreach (TerrainSorcererStreet SummonedTerrain in Params.Map.ListSummonedCreature)
                     {
-                        for (int Y = 0; Y < Params.Map.MapSize.Y; ++Y)
+                        CreatureCard DefendingCreature = SummonedTerrain.DefendingCreature;
+                        if (DefendingCreature != null && ListPlayer.Contains(SummonedTerrain.PlayerOwner) && DefendingCreature.Name.ToLower().Replace(" ", "") == ArrayExpressionPart[2])
                         {
-                            TerrainSorcererStreet Terrain = Params.Map.GetTerrain(new Microsoft.Xna.Framework.Vector3(X, Y, 0));
-                            CreatureCard DefendingCreature = Terrain.DefendingCreature;
-                            if (DefendingCreature != null && ListPlayer.Contains(Terrain.PlayerOwner) && DefendingCreature.Name.ToLower().Replace(" ", "") == ArrayExpressionPart[2])
+                            if (UnitCount)
                             {
-                                if (UnitCount)
-                                {
-                                    ++UnitNumber;
-                                }
-                                else
-                                {
-                                    ActiveCreature = DefendingCreature;
-                                    ActivePlayer = Terrain.PlayerOwner;
-                                    ReturnExpression = "1";
-                                }
+                                ++UnitNumber;
+                            }
+                            else
+                            {
+                                ActiveCreature = DefendingCreature;
+                                ActivePlayer = SummonedTerrain.PlayerOwner;
+                                ReturnExpression = "1";
                             }
                         }
                     }

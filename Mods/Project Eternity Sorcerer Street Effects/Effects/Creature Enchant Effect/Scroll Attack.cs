@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string Name = "Sorcerer Street Scroll Attack";
 
         private byte _ST;
+        private bool _DealsDamage = true;
 
         public ScrollAttackEffect()
             : base(Name, false)
@@ -24,11 +25,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _ST = BR.ReadByte();
+            _DealsDamage = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_ST);
+            BW.Write(_DealsDamage);
         }
 
         public override bool CanActivate()
@@ -38,10 +41,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ScrollAttack = true;
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ScrollValue = _ST;
+            CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
+            Abilities.ScrollAttack = true;
+            Abilities.ScrollValue = _ST;
+            if (!_DealsDamage)
+            {
+                Abilities.AttackDamageDisabled = true;
+            }
 
-            // The scroll itself is never announced, so this effect shows no text.
             return string.Empty;
         }
 
@@ -50,6 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ScrollAttackEffect NewEffect = new ScrollAttackEffect(Params);
 
             NewEffect._ST = _ST;
+            NewEffect._DealsDamage = _DealsDamage;
 
             return NewEffect;
         }
@@ -59,6 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ScrollAttackEffect NewEffect = (ScrollAttackEffect)Copy;
 
             _ST = NewEffect._ST;
+            _DealsDamage = NewEffect._DealsDamage;
         }
 
         #region Properties
@@ -75,6 +84,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _ST = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("False for a scroll that only carries its abilities, such as Death or Sleep: the attack deals no damage.")]
+        [DefaultValue(true)]
+        public bool DealsDamage
+        {
+            get
+            {
+                return _DealsDamage;
+            }
+            set
+            {
+                _DealsDamage = value;
             }
         }
 

@@ -6,7 +6,6 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Draws the ability being activated in battle: the pulsing creature card that activates it, then the text of each effect it applied. An item is announced by its own animation instead of a card.</summary>
     public sealed class BattleAbilityActivationDisplay
     {
         private const float CreatureCardScale = 1f;

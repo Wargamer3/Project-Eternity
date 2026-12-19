@@ -133,7 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return Step.AtSeat(ActiveFurniture, Who.Movement.Seating.Chair.Point - ChunkOrigin.PieceToChunk(Who.Movement.Seating.Chair.Map, ActiveFurniture, ActiveFurniture.Position) + ActiveFurniture.Position);
                     }
                     Vector3 Position = ChunkOrigin.ChunkToPiece(Who, ActiveFurniture, Who.Position);
-                    foreach (Vector3 ActiveSpot in SeatSpots(ActiveFurniture.Position, ActiveFurniture.Width, ActiveFurniture.Angle, Card.Seats))
+                    foreach (Vector3 ActiveSpot in SeatSpots(ActiveFurniture.Position, ActiveFurniture.Width, ActiveFurniture.Length, ActiveFurniture.Angle, Card))
                     {
                         if (GroundController.IsAtGroundDestination(Position, ActiveSpot, 1f))
                         {
@@ -259,7 +259,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    List<Vector3> ListCandidateSpots = SeatSpots(Seat.Position, Seat.Width, Seat.Angle, Card.Seats);
+                    List<Vector3> ListCandidateSpots = SeatSpots(Seat.Position, Seat.Width, Seat.Length, Seat.Angle, Card);
                     for (int C = 0; C < ListCandidateSpots.Count; C++)
                     {
                         Vector3 Point = ListCandidateSpots[C];
@@ -306,6 +306,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListSeats;
         }
 
+        public static List<Vector3> SeatSpots(Vector3 Position, float Width, float Length, float Angle, CatalogItem Card)
+        {
+            int Count = 1;
+            if (Card != null)
+            {
+                Count = Card.Seats;
+                Position += new Vector3(-MathF.Sin(Angle), MathF.Cos(Angle), 0f) * (Length * Card.SeatForward);
+            }
+
+            return SeatSpots(Position, Width, Angle, Count);
+        }
+
         public static List<Vector3> SeatSpots(Vector3 Position, float Width, float Angle, int Count)
         {
             List<Vector3> ListSpots = new List<Vector3>();
@@ -349,12 +361,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        public static bool Taken(Vector3 Spot, IList<PlayerCharacter> People, PlayerCharacter Self, float Tile)
+        // The spot is in the frame of the chunk given; the people may stand in any chunk.
+        public static bool Taken(Vector3 Spot, MapInfo SpotChunk, IList<PlayerCharacter> People, PlayerCharacter Self, float Tile)
         {
-            return Taken(Spot, People, Self, Tile, null);
+            return Taken(Spot, People, Self, Tile, null, SpotChunk);
         }
 
+        // The spot is in the frame of the piece given.
         public static bool Taken(Vector3 Spot, IList<PlayerCharacter> People, PlayerCharacter Self, float Tile, PlacedPiece Frame)
+        {
+            return Taken(Spot, People, Self, Tile, Frame, null);
+        }
+
+        static bool Taken(Vector3 Spot, IList<PlayerCharacter> People, PlayerCharacter Self, float Tile, PlacedPiece Frame, MapInfo SpotChunk)
         {
             if (People == null || Tile <= 0f)
             {
@@ -388,6 +407,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Frame != null)
                 {
                     Position = ChunkOrigin.ChunkToPiece(Who, Frame, Position);
+                }
+                else if (SpotChunk != null)
+                {
+                    Position = ChunkOrigin.Rebase(Position, Who.SharedMapContex.CurrentMapInfo, SpotChunk);
                 }
                 if (BuildFloor.Index(Position.Z) != BuildFloor.Index(Spot.Z))
                 {
@@ -458,7 +481,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Card != null && Card.Seat;
         }
 
-        internal static IList<FurnitureItem> GetRoomFurniture(MapInfo Area, FurnitureItem Furniture)
+        public static IList<FurnitureItem> GetRoomFurniture(MapInfo Area, FurnitureItem Furniture)
         {
             if (Furniture != null && Furniture.Structure != null)
             {
@@ -473,33 +496,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        internal static void QueueUse(PlayerCharacter Character, FurnitureItem Furniture, MapInfo Map, string Goal, LifeSimStep Use)
-        {
-            if (Character == null || Furniture == null)
-            {
-                return;
-            }
-
-            if (Map == null)
-            {
-                Map = Character.SharedMapContex.CurrentMapInfo;
-            }
-            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
-            Vector3 Spot = ChunkOrigin.PieceToChunk(Map, Furniture, Furniture.Beside());
-            if (IsBed(Furniture))
-            {
-                Spot = ChunkOrigin.PieceToChunk(Map, Furniture, BedMotion.Approach(Character, Furniture));
-            }
-            if (!CharacterJourney.AppendTravelSteps(Character, Map, Spot, ListSteps, GetFurnitureNavigationCuts(Furniture, Map)))
-            {
-                return;
-            }
-
-            ListSteps.Add(Use.AtFurniture(Furniture, Map, Spot));
-            Character.Orders.GiveOrder(Goal, ListSteps);
-        }
-
-        internal static List<NavCut> GetFurnitureNavigationCuts(FurnitureItem Furniture, MapInfo Map)
+        public static List<NavCut> GetFurnitureNavigationCuts(FurnitureItem Furniture, MapInfo Map)
         {
             if (Furniture == null)
             {

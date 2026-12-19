@@ -16,18 +16,15 @@ using ProjectEternity.Core;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
 
+    [FirstUpdateMethods(nameof(UpdatePerception), nameof(AdvanceNeeds), nameof(AdvanceNeed))]
     public sealed class CharacterAI
     {
         private enum Needs { Hunger, Hygiene, Sleep, Social, Comfort, Fun, Bladder }
 
         private readonly PlayerCharacter Character;
 
-        internal const string MoveGoal = "Move";
-        internal const string EatGoal = "Eat";
-        internal const string HygieneGoal = "Hygiene";
-        internal const string BladderGoal = "Bladder";
-        internal const string SocialGoal = "Social";
-        internal const string SleepGoal = "Sleep";
+        public const string MoveGoal = "Move";
+        public const string MoveChunkObjective = "Move Chunk";
         internal const string PickEvent = "Pick";
         internal double UrgencyCooldown;
         double DungeonHygieneCost;
@@ -49,8 +46,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float PerceptionRadius;
         public bool TurnBased;
         public int ActionPointsRemaining;
-        public bool HasAffordableWindow;
-        public double AffordableSeconds;
         public const double IdleRetrySeconds = 60;
         public const int ShortTermUrgencyMargin = 10;
         public const int HighPrecisionUrgencyMargin = 20;
@@ -61,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const int CriticalComfort = 80;
         public const int CriticalFun = 80;
         public const int CriticalBladder = 80;
+        public const string DefaultAIProfilePath = "Default";
         public string AIProfilePath = string.Empty;
         public CharacterAIProfile AIProfile;
         double HungerRemainder;
@@ -99,15 +95,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PerceptionRadius = 64;
         }
 
-        public int EstimateDuration(AIBehavior Behavior)
+        // How far past the threshold a need is, for the behaviors that answer it.
+        public static int GetNeedSeverity(int NeedValue, int BehaviorThreshold)
         {
-            int Estimate = Behavior.TimeRequired + Character.AISelection.DurationAdjust();
-            if (Estimate < 0)
-            {
-                Estimate = 0;
-            }
-
-            return Estimate;
+            return Math.Max(0, Math.Min(100, NeedValue) - BehaviorThreshold);
         }
 
         public int BillActionCost(AIBehavior Behavior)
@@ -218,15 +209,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Margin = ShortTermUrgencyMargin;
             }
-            int CurrentUrgency;
-            if (Top.ChosenBehavior == null)
-            {
-                CurrentUrgency = Top.Urgency;
-            }
-            else
-            {
-                CurrentUrgency = Character.AISelection.EffectiveUrgency(Top.ChosenBehavior);
-            }
+            int CurrentUrgency = Top.Urgency;
             List<AIBehavior> ListConsideredBehavior = new List<AIBehavior>();
             List<AIBehavior> ListForbidden;
             foreach (AIBehavior ConsideredBehavior in Character.AISelection.AutonomousBehaviors(out ListForbidden))
@@ -297,40 +280,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void InitAI()
         {
-            if (AIProfile != null)
+            // A character with no profile of its own lives by the default profile.
+            CharacterAIProfile ActiveProfile = AIProfile;
+            if (ActiveProfile == null)
             {
-                HashSet<string> UniqueBehaviors = new HashSet<string>();
-                foreach (Personality ActivePersonality in AIProfile.ListPersonality)
-                {
-                    ListPersonality.Add(ActivePersonality.Copy());
-                }
-
-                foreach (CharacterBehaviorSet ActiveBehaviorSet in AIProfile.ListBehaviorSets)
-                {
-                    foreach (LifeSimBehavior LoadedBehavior in ActiveBehaviorSet.ListBehaviors)
-                    {
-                        if (!UniqueBehaviors.Add(LoadedBehavior.BehaviorName))
-                        {
-                            throw new InvalidDataException("AI profile includes a behavior more than once: " + LoadedBehavior.BehaviorName);
-                        }
-
-                        LifeSimBehavior ActiveBehavior = (LifeSimBehavior)LoadedBehavior.Copy();
-
-                        if (!DicBehaviorsByGoal.ContainsKey(ActiveBehavior.GoalName))
-                        {
-                            DicBehaviorsByGoal.Add(ActiveBehavior.GoalName, new List<AIBehavior>());
-                        }
-
-                        ActiveBehavior.Init(Character.SharedMapContex);
-
-                        DicBehaviorsByGoal[ActiveBehavior.GoalName].Add(ActiveBehavior);
-                    }
-                }
+                ActiveProfile = new CharacterAIProfile(DefaultAIProfilePath);
+                ActiveProfile.LoadBehaviorSets();
             }
 
-            else
+            HashSet<string> UniqueBehaviors = new HashSet<string>();
+            foreach (Personality ActivePersonality in ActiveProfile.ListPersonality)
             {
-                DefaultAI.ApplyDefaults(Character);
+                ListPersonality.Add(ActivePersonality.Copy());
+            }
+
+            foreach (CharacterBehaviorSet ActiveBehaviorSet in ActiveProfile.ListBehaviorSets)
+            {
+                foreach (LifeSimBehavior LoadedBehavior in ActiveBehaviorSet.ListBehaviors)
+                {
+                    if (!UniqueBehaviors.Add(LoadedBehavior.BehaviorName))
+                    {
+                        throw new InvalidDataException("AI profile includes a behavior more than once: " + LoadedBehavior.BehaviorName);
+                    }
+
+                    LifeSimBehavior ActiveBehavior = (LifeSimBehavior)LoadedBehavior.Copy();
+
+                    if (!DicBehaviorsByGoal.ContainsKey(ActiveBehavior.GoalName))
+                    {
+                        DicBehaviorsByGoal.Add(ActiveBehavior.GoalName, new List<AIBehavior>());
+                    }
+
+                    ActiveBehavior.Init(Character.SharedMapContex);
+
+                    DicBehaviorsByGoal[ActiveBehavior.GoalName].Add(ActiveBehavior);
+                }
             }
         }
 
@@ -385,9 +368,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HasAnyBehavior()
         {
-            foreach (List<AIBehavior> ListActiveBehaviors in DicBehaviorsByGoal.Values)
+            foreach (List<AIBehavior> ListBehaviorForGoal in DicBehaviorsByGoal.Values)
             {
-                if (ListActiveBehaviors.Count > 0)
+                if (ListBehaviorForGoal.Count > 0)
                 {
                     return true;
                 }
@@ -404,9 +387,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int BehaviorCount(string BehaviorName)
         {
             int Count = 0;
-            foreach (List<AIBehavior> ListActiveBehaviors in DicBehaviorsByGoal.Values)
+            foreach (List<AIBehavior> ListBehaviorForGoal in DicBehaviorsByGoal.Values)
             {
-                foreach (AIBehavior ActiveBehavior in ListActiveBehaviors)
+                foreach (AIBehavior ActiveBehavior in ListBehaviorForGoal)
                 {
                     if (ActiveBehavior.BehaviorName == BehaviorName)
                     {
@@ -502,19 +485,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new InterMapMovementAlgorithm().FindHops(Start, DestinationName, Belief);
         }
 
+        // The plan of the behavior the character prefers for this goal. A behavior calls it for a sub-goal right after setting that goal's objective.
         public List<AutomatedAction> GetPlanForGoal(string Goal)
         {
-            List<AutomatedAction> ListAction = new List<AutomatedAction>();
-            foreach (AIBehavior ActiveBehavior in DicBehaviorsByGoal[Goal])
+            AIBehavior PreferredBehavior = Character.AISelection.PickAIBehaviorForGoal(Goal);
+            if (PreferredBehavior == null)
             {
-                ActiveBehavior.UpdatePrecondition(null, Character.SharedMapContex.RootMapContainer);
-                if (ActiveBehavior.EligibilityWeight > 0)
-                {
-                    ListAction.AddRange(ActiveBehavior.GetAIExecutionPlan(Character.SharedMapContex.RootMapContainer));
-                }
+                return new List<AutomatedAction>();
             }
 
-            return ListAction;
+            return PreferredBehavior.GetAIExecutionPlan(Character.SharedMapContex.RootMapContainer);
         }
 
         public void SetObjective(string ObjectiveName, object ObjectiveValue)

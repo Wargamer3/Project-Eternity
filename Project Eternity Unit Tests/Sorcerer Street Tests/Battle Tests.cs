@@ -7,6 +7,7 @@ using ProjectEternity.GameScreens.SorcererStreetScreen;
 namespace ProjectEternity.UnitTests.SorcererStreetTests
 {
     [TestClass]
+    [DoNotParallelize]
     public class SorcererStreetBattleTests
     {
         [ClassInitialize]
@@ -34,13 +35,15 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             SorcererStreetTestHelper.GiveCharacter(DummyPlayer2);
             DummyMap.AddPlayer(DummyPlayer1);
             DummyMap.AddPlayer(DummyPlayer2);
+            DummyMap.DicTeam.Add(0, new Team(0));
+            DummyMap.DicTeam[0].ListPlayer.AddRange(new[] { DummyPlayer1, DummyPlayer2 });
 
             TerrainSorcererStreet DummyTerrain = DummyMap.GetTerrain(DummyPlayer2.GamePiece.Position);
             DummyTerrain.DefendingCreature = DummyDefenderCard;
             DummyTerrain.PlayerOwner = DummyPlayer2;
 
-            ActionPanelBattleStartPhase BattleStartPhase = new ActionPanelBattleStartPhase(DummyMap, 0, DummyInvaderCard);
-            BattleStartPhase.OnSelect();
+            ActionPanelBattleIntroPhase BattleIntroPhase = new ActionPanelBattleIntroPhase(DummyMap, 0, DummyInvaderCard);
+            BattleIntroPhase.OnSelect();
 
             Assert.AreEqual(DummyInvaderCard, DummyMap.GlobalSorcererStreetBattleContext.SelfCreature.Creature);
             Assert.AreEqual(DummyDefenderCard, DummyMap.GlobalSorcererStreetBattleContext.OpponentCreature.Creature);
@@ -67,32 +70,93 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             SorcererStreetTestHelper.GiveCharacter(DummyPlayer2);
             DummyMap.AddPlayer(DummyPlayer1);
             DummyMap.AddPlayer(DummyPlayer2);
+            DummyMap.DicTeam.Add(0, new Team(0));
+            DummyMap.DicTeam[0].ListPlayer.AddRange(new[] { DummyPlayer1, DummyPlayer2 });
 
             TerrainSorcererStreet DummyTerrain = DummyMap.GetTerrain(DummyPlayer2.GamePiece.Position);
             DummyTerrain.DefendingCreature = DummyDefenderCard;
             DummyTerrain.PlayerOwner = DummyPlayer2;
 
-            ActionPanelBattleStartPhase BattleStartPhase = new ActionPanelBattleStartPhase(DummyMap, 0, DummyInvaderCard);
-            BattleStartPhase.OnSelect();
+            ActionPanelBattleIntroPhase BattleIntroPhase = new ActionPanelBattleIntroPhase(DummyMap, 0, DummyInvaderCard);
+            BattleIntroPhase.OnSelect();
 
-            ActionPanelBattleAttackPhase BattleAttackPhase = new ActionPanelBattleAttackPhase(DummyMap, null);
-            BattleAttackPhase.OnSelect();
+            bool PreviousAnimations = ActionPanelBattleAttackPhase.PlayAnimations;
+            ActionPanelBattleAttackPhase.PlayAnimations = false;
+            try
+            {
+                DummyMap.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelBattlePreparationPhase(DummyMap, null));
+                GameTime Frame = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1));
+                for (int FrameIndex = 0; FrameIndex < 100 && !(DummyMap.ListActionMenuChoice.Last() is ActionPanelBattleAttackPhase); FrameIndex++)
+                {
+                    DummyMap.ListActionMenuChoice.Last().DoUpdate(Frame);
+                }
+                Assert.IsInstanceOfType(DummyMap.ListActionMenuChoice.Last(), out ActionPanelBattleAttackPhase BattleAttackPhase);
 
-            Assert.AreEqual(DummyInvaderCard, BattleAttackPhase.FirstAttacker.Creature);
-            Assert.AreEqual(DummyDefenderCard, BattleAttackPhase.SecondAttacker.Creature);
+                Assert.AreEqual(DummyInvaderCard, BattleAttackPhase.FirstAttacker.Creature);
+                Assert.AreEqual(DummyDefenderCard, BattleAttackPhase.SecondAttacker.Creature);
 
+                Assert.AreEqual(40, BattleAttackPhase.FirstAttacker.Creature.CurrentHP);
+                Assert.AreEqual(40, BattleAttackPhase.SecondAttacker.Creature.CurrentHP);
+                SorcererStreetTestHelper.ApplyAttack(new SimulatedBattleAttack(DummyMap.GlobalSorcererStreetBattleContext, BattleAttackPhase.FirstAttacker, BattleAttackPhase.SecondAttacker));
+                Assert.AreEqual(40, BattleAttackPhase.FirstAttacker.Creature.CurrentHP);
+                Assert.AreEqual(20, BattleAttackPhase.SecondAttacker.Creature.CurrentHP);
 
-            Assert.AreEqual(40, BattleAttackPhase.FirstAttacker.Creature.CurrentHP);
-            Assert.AreEqual(20, BattleAttackPhase.SecondAttacker.Creature.CurrentHP);
+                SorcererStreetTestHelper.ApplyAttack(new SimulatedBattleAttack(DummyMap.GlobalSorcererStreetBattleContext, BattleAttackPhase.SecondAttacker, BattleAttackPhase.FirstAttacker));
+                Assert.AreEqual(20, BattleAttackPhase.FirstAttacker.Creature.CurrentHP);
+                Assert.AreEqual(20, BattleAttackPhase.SecondAttacker.Creature.CurrentHP);
+            }
+            finally { ActionPanelBattleAttackPhase.PlayAnimations = PreviousAnimations; }
+        }
 
+        [DataTestMethod]
+        [DataRow(false, 20, 20)]
+        [DataRow(true, 40, 0)]
+        public void LiveAttackPhaseChecksForSecondAttackBeforeCounter(bool AttackTwice, int InvaderHP, int DefenderHP)
+        {
+            SorcererStreetMap Map = DirectSpellTests.CreateMap();
+            bool PreviousAnimations = ActionPanelBattleAttackPhase.PlayAnimations;
+            ActionPanelBattleAttackPhase.PlayAnimations = false;
+            try
+            {
+                Player InvaderOwner = Map.ListPlayer[0];
+                Player DefenderOwner = Map.ListPlayer[1];
+                CreatureCard Invader = new CreatureCard(40, 20);
+                CreatureCard Defender = new CreatureCard(40, 20);
+                SorcererStreetTestHelper.PrepareCreature(Invader);
+                SorcererStreetTestHelper.PrepareCreature(Defender);
+                Invader.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).AttackTwice = AttackTwice;
+                SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
+                Battle.SetBeforeBattle(new BattleCreatureInfo(Invader, InvaderOwner, Map.DicTeam[0]),
+                    new BattleCreatureInfo(Defender, DefenderOwner, Map.DicTeam[1]));
+                Battle.InvaderHPBar = Battle.InvaderCreature.FinalHP;
+                Battle.InvaderSTBar = Battle.InvaderCreature.FinalST;
+                Battle.DefenderHPBar = Battle.DefenderCreature.FinalHP;
+                Battle.DefenderSTBar = Battle.DefenderCreature.FinalST;
 
-            Assert.AreEqual(20, BattleAttackPhase.FirstAttacker.Creature.CurrentHP);
-            Assert.AreEqual(20, BattleAttackPhase.SecondAttacker.Creature.CurrentHP);
+                ActionPanelBattleAttackPhase Attack = new ActionPanelBattleAttackPhase(Map, null);
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(Attack);
+                GameTime Frame = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1));
+                // The attack panel stays under the panels of each attack's steps and leaves once no creature attacks any more.
+                for (int FrameIndex = 0; FrameIndex < 120 && Map.ListActionMenuChoice.GetActionPanels().Contains(Attack); FrameIndex++)
+                {
+                    Map.ListActionMenuChoice.Last().DoUpdate(Frame);
+                }
+
+                Assert.IsInstanceOfType(Map.ListActionMenuChoice.Last(), typeof(ActionPanelBattleEndPhase));
+                Assert.AreEqual(InvaderHP, Invader.CurrentHP);
+                Assert.AreEqual(DefenderHP, Defender.CurrentHP);
+            }
+            finally
+            {
+                ActionPanelBattleAttackPhase.PlayAnimations = PreviousAnimations;
+                Map.Unload();
+            }
         }
 
         private static SorcererStreetMap CreateDummyMap()
         {
             SorcererStreetMap DummyMap = new SorcererStreetMap();
+            DummyMap.TerrainHolder.ListTerrainType.AddRange(new List<string>() { "Void", "Neutral", "Fire", "Water", "Earth", "Air", "Multi-Element", "Castle" });
             DummyMap.GameTurn = 1;
             DummyMap.LayerManager.ListLayer.Add(new MapLayer(DummyMap, 0));
             DummyMap.ListGameScreen = new List<GameScreens.GameScreen>();

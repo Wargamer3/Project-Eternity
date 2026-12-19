@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What a defeated creature leaves behind. Its item's rewards follow: the creature that attacked first gets all of its rewards before the other gets any.</summary>
     public sealed class ActionPanelBattleDefeatRewardsPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleDefeatRewardsPhase";

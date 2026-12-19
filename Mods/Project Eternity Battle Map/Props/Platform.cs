@@ -42,6 +42,28 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             PlatformMap.SetWorld(ToOrigin * YawMatrix * PitchMatrix * RollMatrix * ToFinalPosition);
         }
 
+        /// <summary>
+        /// Converts a position of the parent map (X, Y on the grid plane, Z up) into the platform map's own space.
+        /// </summary>
+        public Vector3 ConvertToLocalPosition(Vector3 WorldPosition)
+        {
+            Vector3 LocalPosition3D = Vector3.Transform(new Vector3(WorldPosition.X, WorldPosition.Z, WorldPosition.Y), Matrix.Invert(PlatformMap.World));
+
+            return new Vector3(LocalPosition3D.X, LocalPosition3D.Z, LocalPosition3D.Y);
+        }
+
+        /// <summary>
+        /// Center of the parent map's cell that holds the position, in the platform map's own space.
+        /// The center stays inside the same cell after a quarter turn, where a cell corner would land on a neighbor's edge.
+        /// </summary>
+        public Vector3 ConvertToLocalCellCenter(Vector3 WorldPosition)
+        {
+            float CellCenterX = (float)Math.Floor(WorldPosition.X / PlatformMap.TileSize.X) * PlatformMap.TileSize.X + PlatformMap.TileSize.X / 2f;
+            float CellCenterY = (float)Math.Floor(WorldPosition.Y / PlatformMap.TileSize.Y) * PlatformMap.TileSize.Y + PlatformMap.TileSize.Y / 2f;
+
+            return ConvertToLocalPosition(new Vector3(CellCenterX, CellCenterY, WorldPosition.Z));
+        }
+
         public void AddLocalPlayer(BattleMapPlayer ActivePlayer)
         {
             PlatformMap.AddLocalPlayer(ActivePlayer);

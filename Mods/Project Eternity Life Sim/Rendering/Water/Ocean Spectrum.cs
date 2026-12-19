@@ -43,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool Ready;
         static bool Shaped;
         static bool Pending;
+        static bool CpuFieldsDirty;
         static bool SpectrumDirty;
         static bool FftFailed;
         static float SimTime = float.NaN;
@@ -124,6 +125,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Ocean.Level;
             }
 
+            if (CpuFieldsDirty)
+            {
+                long Start = Stopwatch.GetTimestamp();
+                BuildCpuFields();
+                CpuMilliseconds = (Stopwatch.GetTimestamp() - Start) * 1000d / Stopwatch.Frequency;
+                CpuFieldsDirty = false;
+            }
+
             float X = WorldX, Z = WorldZ;
             // The renderer moves vertices horizontally as well as vertically.
             // Invert that displacement to sample the surface under a world point.
@@ -193,9 +202,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            long Start = Stopwatch.GetTimestamp();
-            BuildCpuFields();
-            CpuMilliseconds = (Stopwatch.GetTimestamp() - Start) * 1000d / Stopwatch.Frequency;
+            CpuFieldsDirty = true;
+            CpuMilliseconds = 0d;
             Pending = true;
         }
 

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.Editors.BrightSkyItemEditor</RootNamespace>
+    <AssemblyName>Project Eternity Bright Sky Item Editor</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Editors\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
+    <ProjectReference Include="..\..\..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
+    <ProjectReference Include="..\..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Attachment Editor.cs" />
+    <Compile Include="Attachment Editor.Designer.cs" DependentUpon="Attachment Editor.cs" />
+    <Compile Include="Item Editor.cs" />
+    <Compile Include="Item Editor.Designer.cs" DependentUpon="Item Editor.cs" />
+    <Compile Include="Weapon Editor.cs" />
+    <Compile Include="Weapon Editor.Designer.cs" DependentUpon="Weapon Editor.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

@@ -35,7 +35,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            // Every step of an attack opens the next one. The last one closes and leaves this panel choose the next attack.
             SimulatedBattleAttack NextAttack = AttackSequence.GetNextAttack();
             if (NextAttack != null)
             {

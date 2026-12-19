@@ -1,0 +1,270 @@
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using ProjectEternity.Core.Item;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// Casts a spell the capability names. The spell's own data and skill chain say what it reaches and what it does.
+    /// The capability's action cost is the actions spent on the spell; a spell cast with a choice of actions also offers the others its skills do something with.
+    /// </summary>
+    public sealed class CastSpellEffect : ActionEffect
+    {
+        private string _SpellPath = "";
+        // The spell at SpellPath, loaded with the capability.
+        private Spell LoadedSpell;
+
+        public CastSpellEffect()
+            : base("Cast Spell")
+        {
+        }
+
+        private CastableSpell CreateCastableSpell()
+        {
+            return new CastableSpell(Params.Owner, LoadedSpell);
+        }
+
+        private CastSpellManeuver CreateManeuver(CharacterCapability Capability)
+        {
+            return new CastSpellManeuver(CreateCastableSpell(), Capability.ActionCost);
+        }
+
+        // The spell with the option the AI casts it with: the first one the spell offers. It amps a psi cantrip while it has a Focus Point, as it spends the most actions.
+        private CastableSpell CreateAICastableSpell()
+        {
+            CastableSpell SpellToCast = CreateCastableSpell();
+            if (SpellToCast.CanAmp())
+            {
+                SpellToCast = SpellToCast.CreateAmped();
+            }
+
+            List<string> ListCastChoice = SpellToCast.GetCastChoices();
+            if (ListCastChoice.Count > 0)
+            {
+                return SpellToCast.CreateWithChoice(ListCastChoice[0]);
+            }
+
+            return SpellToCast;
+        }
+
+        // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast. Outside one, a spell that detects what is around its user
+        // or lights an item it carries can be cast, and a spell that travels can be cast when a town is within its distance.
+        public override bool CanActivate(CharacterCapability Capability)
+        {
+            PlayerCharacter SpellUser = Params.Owner;
+            if (SpellUser.Combat.CombatEncounter == null)
+            {
+                CastableSpell SpellToCast = CreateCastableSpell();
+                if (!SpellToCast.CanCast())
+                {
+                    return false;
+                }
+
+                return SpellToCast.CanCastOutsideEncounter() || SpellToCast.GetTravelDistanceFeet() > 0 && WorldTravel.GetTownsWithin(SpellUser, SpellToCast.GetTravelDistanceFeet()).Count > 0;
+            }
+
+            return LoadedSpell.CastingTime != Spell.CastingTimes.Minutes && SpellUser.Combat.ActionsLeft >= SpellUser.Combat.GetDiscountedActionCost(Capability)
+                && CreateManeuver(Capability).CanUse(SpellUser);
+        }
+
+        public override void ActivateFromMenu(CharacterCapability Capability)
+        {
+            PlayerCharacter SpellUser = Params.Owner;
+            OverworldEncounter Encounter = SpellUser.Combat.CombatEncounter;
+            CastableSpell SpellToCast = CreateCastableSpell();
+            if (Encounter == null)
+            {
+                if (!SpellToCast.CanCastOutsideEncounter())
+                {
+                    OpenTravelTowns(Capability, SpellToCast);
+                    return;
+                }
+
+                List<string> ListOutsideChoice = SpellToCast.GetCastChoices();
+                if (ListOutsideChoice.Count == 0)
+                {
+                    SpellToCast.CastOutsideEncounter();
+                    return;
+                }
+
+                List<ActionPanel> ListOutsideChoicePanel = new List<ActionPanel>();
+                foreach (string CastChoice in ListOutsideChoice)
+                {
+                    ListOutsideChoicePanel.Add(new ActionPanelSpellCastOutsideEncounter(Params.User, Params.RootMapContainer, Params.User.ActionHolder, SpellToCast.CreateWithChoice(CastChoice)));
+                }
+
+                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelExplorationChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
+                    Capability.Name + "    Choose an option", ListOutsideChoicePanel));
+                return;
+            }
+
+            int ActionCost = SpellUser.Combat.GetDiscountedActionCost(Capability);
+            if (SpellToCast.NeedsDestination())
+            {
+                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellDestination(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
+                    Encounter, SpellUser, Capability, SpellToCast, ActionCost));
+                return;
+            }
+
+            List<string> ListCastChoice = SpellToCast.GetCastChoices();
+            List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
+            bool CanAmp = SpellToCast.CanAmp();
+            if (ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp)
+            {
+                Params.User.ActionHolder.AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
+                    Encounter, SpellUser, Capability, SpellToCast, ListActionsSpent[0], ActionCost));
+                return;
+            }
+
+            string Prompt = Capability.Name + "    Choose an option";
+            if (ListActionsSpent.Count > 1)
+            {
+                Prompt = Capability.Name + "    Choose how to cast it";
+            }
+
+            if (ListCastChoice.Count == 0)
+            {
+                ListCastChoice.Add(string.Empty);
+            }
+
+            // The actions the spell is cast with cost its user as many, less what makes the cast quicker.
+            int Discount = Capability.ActionCost - ActionCost;
+            List<ActionPanel> ListChoicePanel = new List<ActionPanel>();
+            foreach (int ActionsSpent in ListActionsSpent)
+            {
+                foreach (string CastChoice in ListCastChoice)
+                {
+                    ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
+                        Capability, SpellToCast.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
+                }
+            }
+
+            // The amp may offer its own options, such as the size of an amped cone.
+            if (CanAmp)
+            {
+                CastableSpell AmpedSpell = SpellToCast.CreateAmped();
+                List<string> ListAmpedChoice = AmpedSpell.GetCastChoices();
+                if (ListAmpedChoice.Count == 0)
+                {
+                    ListAmpedChoice.Add(string.Empty);
+                }
+
+                foreach (int ActionsSpent in ListActionsSpent)
+                {
+                    foreach (string CastChoice in ListAmpedChoice)
+                    {
+                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
+                            Capability, AmpedSpell.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
+                    }
+                }
+            }
+
+            Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
+                Encounter, SpellUser, Prompt, ListChoicePanel));
+        }
+
+        // The numbers of actions the spell can be cast with: those of the spell its skills do something with and its user has left to pay, from the capability's.
+        private List<int> GetActionsSpentChoices(CharacterCapability Capability, CastableSpell SpellToCast)
+        {
+            PlayerCharacter SpellUser = Params.Owner;
+            int Discount = Capability.ActionCost - SpellUser.Combat.GetDiscountedActionCost(Capability);
+            List<int> ListActionsSpent = new List<int>();
+            ListActionsSpent.Add(Capability.ActionCost);
+            for (int A = LoadedSpell.MinActions; A <= LoadedSpell.MaxActions; A++)
+            {
+                if (A != Capability.ActionCost && A - Discount <= SpellUser.Combat.ActionsLeft && SpellToCast.CanCastWithActions(A))
+                {
+                    ListActionsSpent.Add(A);
+                }
+            }
+
+            ListActionsSpent.Sort();
+            return ListActionsSpent;
+        }
+
+        // The AI casts a spell with a choice of actions with as many as it can: more actions make the spell stronger.
+        private int GetAIActionsSpent(CharacterCapability Capability, CastableSpell SpellToCast)
+        {
+            List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
+            return ListActionsSpent[ListActionsSpent.Count - 1];
+        }
+
+        // The towns the spell can take its user to, one line each.
+        private void OpenTravelTowns(CharacterCapability Capability, CastableSpell SpellToCast)
+        {
+            List<ActionPanel> ListTownPanel = new List<ActionPanel>();
+            foreach (TownRecord DestinationTown in WorldTravel.GetTownsWithin(Params.Owner, SpellToCast.GetTravelDistanceFeet()))
+            {
+                ListTownPanel.Add(new ActionPanelSpellTravelTown(Params.User, Params.RootMapContainer, Params.User.ActionHolder, SpellToCast, DestinationTown));
+            }
+
+            Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelExplorationChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Capability.Name + "    Choose a town",
+                ListTownPanel));
+        }
+
+        // The AI does not cast a spell that needs a destination it would choose.
+        public override void ActivateAutomatedAction()
+        {
+            CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
+            CastableSpell SpellToCast = CreateAICastableSpell();
+            if (SpellToCast.NeedsDestination())
+            {
+                return;
+            }
+
+            int ActionsSpent = GetAIActionsSpent(Capability, SpellToCast);
+            int ActionCost = ActionsSpent - Capability.ActionCost + Params.Owner.Combat.GetDiscountedActionCost(Capability);
+            EncounterManeuverAI.QueueAIManeuver(Params, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionCost);
+        }
+
+        /// <summary>
+        /// Tells the AI what the spell does, as Spell Cast AI Preview estimates it.
+        /// </summary>
+        public override bool PreviewForAI()
+        {
+            CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
+            CastableSpell SpellToCast = CreateAICastableSpell();
+            int ActionsSpent = GetAIActionsSpent(Capability, SpellToCast);
+            return SpellCastAIPreview.PreviewSpellCastAI(Params, SpellToCast, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionsSpent);
+        }
+
+        public override void OnEquip()
+        {
+        }
+
+        public override void DoWrite(BinaryWriter BW)
+        {
+            BW.Write(_SpellPath);
+        }
+
+        public override ActionEffect LoadCopy(BinaryReader BR)
+        {
+            CastSpellEffect LoadedEffect = new CastSpellEffect();
+            LoadedEffect._SpellPath = BR.ReadString();
+            LoadedEffect.LoadedSpell = new Spell(LoadedEffect._SpellPath);
+
+            return LoadedEffect;
+        }
+
+        #region Properties
+
+        [Category("Spell")]
+        [Description("Path of the spell under Life Sim/Spells, without the extension.")]
+        [DefaultValue("")]
+        public string SpellPath
+        {
+            get
+            {
+                return _SpellPath;
+            }
+            set
+            {
+                _SpellPath = value;
+            }
+        }
+
+        #endregion
+    }
+}

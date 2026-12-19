@@ -4,14 +4,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class BattleItems
     {
-        /// <summary>The item a combatant chose for a battle and the gold its owner will pay for it once both creatures have chosen.</summary>
         public sealed class BattleItemPayment
         {
             public readonly Player Owner;
             public readonly Card Item;
             public readonly int Cost;
 
-            /// <summary>Quotes the item at its current price for this battle. A creature without an item pays nothing.</summary>
             public BattleItemPayment(Player Owner, Card Item, SorcererStreetBattleContext Battle)
             {
                 this.Owner = Owner;
@@ -22,7 +20,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            /// <summary>Keeps a price that was already quoted, such as the one received with a copy of the battle panel.</summary>
             public BattleItemPayment(Player Owner, Card Item, int QuotedCost)
             {
                 this.Owner = Owner;
@@ -75,7 +72,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            // Repeated delivery of the same selection retains its original quoted cost.
             BattleItemPayment Payment = new BattleItemPayment(EquippingCreature.Owner, Item, Context);
             if (EquippingCreature == Context.InvaderCreature)
             {
@@ -102,7 +98,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.DefenderItemPayment = DefenderQuote;
         }
 
-        /// <summary>Commit both selections before any modifiers.</summary>
         public void CommitBattleItems()
         {
             if (Context.BattleItemsCommitted)
@@ -128,7 +123,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.BattleItemsCommitted = true;
         }
 
-        // Each owner pays for its item and loses the card. One player owning both creatures pays both prices at once.
         private static void PayBattleItems(BattleItemPayment InvaderPayment, BattleItemPayment DefenderPayment)
         {
             bool InvaderUsesItem = InvaderPayment.Item != null;
@@ -173,7 +167,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Context.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle || !Context.CanUseBattleEffects || Context.ActiveSkillActivation == null
                 || Context.ActiveSkillSource == null || ItemHolder == null || ItemHolder.FinalHP <= 0 || ItemHolder.DisplacedFromBattle
-                || SorcererStreetBattleContext.IsBattleParalyzed(ItemHolder) || ItemHolder.Item == null || ItemHolder.Owner == null || ItemHolder.PendingReturnToHand
+                || ItemHolder.Item == null || ItemHolder.Owner == null || ItemHolder.PendingReturnToHand
                 || ItemHolder.DefeatReturnSucceeded)
             {
                 return false;

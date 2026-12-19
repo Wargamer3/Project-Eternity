@@ -103,6 +103,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             };
         }
 
+        public override void Unload()
+        {
+            SoundSystem.ReleaseSound(sndButtonOver);
+            SoundSystem.ReleaseSound(sndButtonClick);
+        }
+
         public override void Update(GameTime gameTime)
         {
             foreach (IUIElement ActiveButton in ListMenuButton)

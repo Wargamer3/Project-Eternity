@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the enemy territory to invade. The choice of the invading creature comes next.</summary>
     public sealed class ActionPanelTerritoryInvasionTerritoryChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetTerritoryInvasionTarget InvasionTarget;
@@ -20,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListTargetTerritory = ListTargetTerritory;
         }
 
-        // The AI goes to the territory its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

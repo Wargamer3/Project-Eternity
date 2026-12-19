@@ -9,36 +9,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class Ocean
     {
         public const float Level = 8f;
+        internal const float MaximumWaveDepthFraction = 0.25f;
         public static float HazeSpan = 1800f;
-        const int Cells = 128;
-        const float Step = 8f;
-        const int FarCells = 160;
         const float FarStep = 40f;
 
         static Effect Effect;
-        static VertexBuffer Vertices;
-        static IndexBuffer Indices;
-        static VertexBuffer FarVertices;
-        static IndexBuffer FarIndices;
         static VertexBuffer HorizonVertices;
         static IndexBuffer HorizonIndices;
         static int HorizonTriangles;
         static float HorizonHalf;
         static bool Failed;
-        static readonly int[] Live;
-        static readonly int[] FarLive;
-        static readonly int[] NearSeen;
-        static readonly int[] FarSeen;
-        static int SeenToken;
-
-        static Ocean()
+        // The world's sea colors, which the Environment tab's sea panel edits.
+        static void BindColors(SeaColors Sea)
         {
-            Live = new int[Cells * Cells * 6];
-            FarLive = new int[FarCells * FarCells * 6];
-            NearSeen = new int[Cells * Cells];
-            FarSeen = new int[FarCells * FarCells];
+            Effect.Parameters["SeaShallow"].SetValue(Sea.Shallow);
+            Effect.Parameters["SeaMiddle"].SetValue(Sea.Middle);
+            Effect.Parameters["SeaDeep"].SetValue(Sea.Deep);
+            Effect.Parameters["SeaClarity"].SetValue(Sea.Clarity);
         }
-
 
         public static bool Covers(float TerrainHeight)
         {
@@ -72,15 +60,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Moved;
             }
         
-            float Surface = HeightAt(Feet.X + Shift.X, Feet.Y + Shift.Z);
             float Terrain;
             float SlopeX;
             float SlopeY;
-            if (!Ground.Sample(Feet.X, Feet.Y, out Terrain, out SlopeX, out SlopeY) || Terrain >= Surface || Feet.Z >= Surface || Feet.Z + BodyHeight <= Terrain)
+            if (!Ground.Sample(Feet.X, Feet.Y, out Terrain, out SlopeX, out SlopeY) || Terrain >= Level || Feet.Z + BodyHeight <= Terrain)
             {
                 return Moved;
             }
         
+            float Depth = Level - Terrain;
+            float Limit = Depth * MaximumWaveDepthFraction;
+            if (Feet.Z >= Level + Limit)
+            {
+                return Moved;
+            }
+            float Wave = HeightAt(Feet.X + Shift.X, Feet.Y + Shift.Z) - Level;
+            float Surface = Level + Math.Clamp(Wave, -Limit, Limit);
+            if (Feet.Z >= Surface)
+            {
+                return Moved;
+            }
             float Draft = Density * BodyHeight;
             float Target;
             if (Density >= 1f)
@@ -90,6 +89,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 Target = Surface - Draft;
+                if (Surface - Terrain < Draft)
+                {
+                    Target = Feet.Z;
+                }
             }
             if (Target < Terrain)
             {
@@ -134,28 +137,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Ensure(Device);
-            if (Failed || Effect == null || Indices == null)
+            if (Failed || Effect == null || Terrain == null)
             {
                 return;
             }
 
             Vector3 Eye = Matrix.Invert(View).Translation;
-            float OriginX = (float)Math.Floor(Eye.X / Step) * Step;
-            float OriginZ = (float)Math.Floor(Eye.Z / Step) * Step;
-            int Drawn = Select(Terrain, OriginX, OriginZ, Cells, Step, Live, 0f);
-            int FarDrawn = Select(Terrain, OriginX, OriginZ, FarCells, FarStep, FarLive, Cells * Step * 0.5f);
-            if (Drawn < 3 && FarDrawn < 3)
-            {
-                return;
-            }
-
             if (OceanField.Far == null)
             {
                 return;
             }
 
             Effect.Parameters["WorldViewProj"].SetValue(View * Projection);
-            Effect.Parameters["Origin"].SetValue(new Vector3(OriginX, Level, OriginZ));
+            Effect.Parameters["CoastalMesh"].SetValue(1f);
+            Effect.CurrentTechnique = Effect.Techniques["Coast"];
+            BindColors(WorldStream.Slot.Sea);
+            Effect.Parameters["MaximumWaveDepthFraction"].SetValue(MaximumWaveDepthFraction);
             Effect.Parameters["Eye"].SetValue(Eye);
             Effect.Parameters["Sizes"].SetValue(OceanField.Sizes);
             WaterDraw.Warm(Device, null);
@@ -165,6 +162,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Disp2"].SetValue(OceanField.Near);
             Effect.Parameters["SunDir"].SetValue(SkyDraw.SunDirection);
             Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["MoonDir"].SetValue(SkyDraw.MoonDirection);
+            Effect.Parameters["MoonShine"].SetValue(SkyDraw.MoonShine);
             Effect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);
             EffectParameter FogNear = Effect.Parameters["FogStart"];
             if (FogNear != null)
@@ -178,35 +177,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FogFar.SetValue(SkyDraw.FogSpan);
             }
 
-            Device.BlendState = BlendState.Opaque;
+            Device.BlendState = BlendState.NonPremultiplied;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
-            if (FarDrawn >= 3 && FarVertices != null)
+            Effect.Parameters["DepthBias"].SetValue(0f);
+            BoundingFrustum Sight = new BoundingFrustum(View * Projection);
+            OceanReach.Update(Device, Terrain);
+            foreach (MapInfo CoastalChunk in Terrain)
             {
-                FarIndices.SetData(FarLive, 0, FarDrawn);
-                Effect.Parameters["MeshStep"].SetValue(FarStep);
-                Effect.Parameters["DepthBias"].SetValue(0.00002f);
-                Device.SetVertexBuffer(FarVertices);
-                Device.Indices = FarIndices;
-                foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
+                HeightField Ground = CoastalChunk.Heights;
+                if (Ground == null || Ground.MinimumHeight >= Level || Ground.DrawIndices == null || Ground.DrawIndices.Length == 0)
                 {
-                    Pass.Apply();
-                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, FarDrawn / 3);
+                    continue;
                 }
-            }
 
-            if (Drawn >= 3)
-            {
-                Indices.SetData(Live, 0, Drawn);
-                Effect.Parameters["MeshStep"].SetValue(Step);
-                Effect.Parameters["DepthBias"].SetValue(0f);
-                Device.SetVertexBuffer(Vertices);
-                Device.Indices = Indices;
-                foreach (EffectPass Pass in Effect.CurrentTechnique.Passes)
+                // Past the detail reach the far ground draws this chunk's ground, and the horizon sea its water, from the same heights.
+                if (HeightDraw.IsLeftToFarGround(CoastalChunk, Eye, HorizonSheet.Ready))
                 {
-                    Pass.Apply();
-                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Drawn / 3);
+                    continue;
                 }
+                Vector3 Origin = ChunkOrigin.Near(CoastalChunk);
+                Origin.Y = Level;
+                float Crest = (Level - Ground.MinimumHeight) * MaximumWaveDepthFraction;
+                float Margin = Ground.Spacing + Crest;
+                Vector3 Minimum = Origin - new Vector3(Margin, Crest, Margin);
+                Vector3 Maximum = Origin + new Vector3((Ground.SamplesX - 1) * Ground.Spacing + Margin, Crest, (Ground.SamplesZ - 1) * Ground.Spacing + Margin);
+                if (!Sight.Intersects(new BoundingBox(Minimum, Maximum)))
+                {
+                    continue;
+                }
+                Effect.Parameters["Origin"].SetValue(Origin);
+                Effect.Parameters["MeshStep"].SetValue(Ground.Spacing);
+                IndexBuffer SeaIndices = OceanReach.GetSeaIndices(CoastalChunk);
+                if (SeaIndices == null)
+                {
+                    continue;
+                }
+
+                HeightDraw.DrawOceanBed(Device, CoastalChunk, Effect, SeaIndices);
             }
         }
 
@@ -223,6 +231,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Effect.Parameters["CoastalMesh"].SetValue(0f);
+            Effect.CurrentTechnique = Effect.Techniques["Ocean"];
+            BindColors(WorldStream.Slot.Sea);
+            FarGround.BindSeaBed(Effect);
+            Effect.Parameters["MaximumWaveDepthFraction"].SetValue(MaximumWaveDepthFraction);
             EnsureHorizon(Device, Half);
             if (HorizonVertices == null || HorizonTriangles < 1)
             {
@@ -242,6 +255,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Disp2"].SetValue(OceanField.Near);
             Effect.Parameters["SunDir"].SetValue(SkyDraw.SunDirection);
             Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["MoonDir"].SetValue(SkyDraw.MoonDirection);
+            Effect.Parameters["MoonShine"].SetValue(SkyDraw.MoonShine);
             Effect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);
             Effect.Parameters["DepthBias"].SetValue(0.00002f);
             EffectParameter FogNear = Effect.Parameters["FogStart"];
@@ -283,7 +298,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Effect.Parameters["SurfaceTime"].SetValue(WaterDraw.Time);
             }
             WaterReflection.Apply(Effect);
+            LifeSimRenderResources.Get(Effect.GraphicsDevice).Shadows.Apply(Effect);
             Effect.Parameters["Zenith"].SetValue(SkyDraw.ZenithColor);
+            Effect.Parameters["SkyLight"].SetValue(SkyDraw.SkyAmbient + SkyDraw.FillColor);
+            Effect.Parameters["SunLight"].SetValue(SkyDraw.KeyColor);
             Effect.Parameters["HorizonStep"].SetValue(Math.Max(FarStep, HorizonHalf / 32f));
         }
 
@@ -329,126 +347,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HorizonHalf = Half;
         }
 
-        static int Select(IList<MapInfo> Terrain, float OriginX, float OriginZ, int Grid, float Cell, int[] Into, float Hole)
-        {
-            if (Terrain == null || Terrain.Count == 0)
-            {
-                return 0;
-            }
-
-            int[] ArraySeen;
-            if (Grid == Cells)
-            {
-                ArraySeen = NearSeen;
-            }
-            else
-            {
-                ArraySeen = FarSeen;
-            }
-            SeenToken++;
-            if (SeenToken == int.MaxValue)
-            {
-                Array.Clear(NearSeen, 0, NearSeen.Length);
-                Array.Clear(FarSeen, 0, FarSeen.Length);
-                SeenToken = 1;
-            }
-
-            float Half = Grid * Cell * 0.5f;
-            float MinX = OriginX - Half;
-            float MinZ = OriginZ - Half;
-            int Row = Grid + 1;
-            int At = 0;
-            float Shore = Level + Math.Max(0.4f, OceanField.WaveReach);
-            for (int T = 0; T < Terrain.Count; T++)
-            {
-                MapInfo Info = Terrain[T];
-                if (Info == null || Info.Heights == null || !Dips(Info.Heights, Shore))
-                {
-                    continue;
-                }
-
-                Vector3 Shift = ChunkOrigin.Near(Info);
-                float SpanX = (Info.Heights.SamplesX - 1) * Info.Heights.Spacing;
-                float SpanZ = (Info.Heights.SamplesZ - 1) * Info.Heights.Spacing;
-                int XStart = (int)Math.Floor((Shift.X - MinX) / Cell);
-                int ZStart = (int)Math.Floor((Shift.Z - MinZ) / Cell);
-                int XEnd = (int)Math.Ceiling((Shift.X + SpanX - MinX) / Cell);
-                int ZEnd = (int)Math.Ceiling((Shift.Z + SpanZ - MinZ) / Cell);
-                if (XStart < 0)
-                {
-                    XStart = 0;
-                }
-
-                if (ZStart < 0)
-                {
-                    ZStart = 0;
-                }
-
-                if (XEnd > Grid)
-                {
-                    XEnd = Grid;
-                }
-
-                if (ZEnd > Grid)
-                {
-                    ZEnd = Grid;
-                }
-
-                for (int Z = ZStart; Z < ZEnd; Z++)
-                {
-                    float Z0 = MinZ + Z * Cell;
-                    float Z1 = Z0 + Cell;
-                    int RowSeen = Z * Grid;
-                    for (int X = XStart; X < XEnd; X++)
-                    {
-                        int Mark = RowSeen + X;
-                        if (ArraySeen[Mark] == SeenToken)
-                        {
-                            continue;
-                        }
-
-                        float X0 = MinX + X * Cell;
-                        float X1 = X0 + Cell;
-                        if (Hole > 0f && X0 >= OriginX - Hole && X1 <= OriginX + Hole && Z0 >= OriginZ - Hole && Z1 <= OriginZ + Hole)
-                        {
-                            ArraySeen[Mark] = SeenToken;
-                            continue;
-                        }
-
-                        if (!Wet(Info.Heights, Shift, X0, Z0, Shore) && !Wet(Info.Heights, Shift, X1, Z0, Shore) && !Wet(Info.Heights, Shift, X0, Z1, Shore)
-                            && !Wet(Info.Heights, Shift, X1, Z1, Shore))
-                        {
-                            continue;
-                        }
-
-                        ArraySeen[Mark] = SeenToken;
-                        int A = Z * Row + X;
-                        Into[At++] = A;
-                        Into[At++] = A + Row;
-                        Into[At++] = A + 1;
-                        Into[At++] = A + 1;
-                        Into[At++] = A + Row;
-                        Into[At++] = A + Row + 1;
-                    }
-                }
-            }
-
-            return At;
-        }
-
-        static bool Dips(HeightField Field, float Shore)
-        {
-            return Field.Heights != null && Field.MinimumHeight < Shore;
-        }
-
-        static bool Wet(HeightField Field, Vector3 Shift, float WorldX, float WorldZ, float Shore)
-        {
-            float Height;
-            float SlopeX;
-            float SlopeY;
-            return Field.Sample(WorldX - Shift.X, WorldZ - Shift.Z, out Height, out SlopeX, out SlopeY) && Height < Shore;
-        }
-
         public static void Warm(GraphicsDevice Device)
         {
             Ensure(Device);
@@ -471,8 +369,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Effect = new Effect(Device, File.ReadAllBytes(PathName));
-                BuildGrid(Device, Cells, Step, out Vertices, out Indices);
-                BuildGrid(Device, FarCells, FarStep, out FarVertices, out FarIndices);
             }
             catch (Exception)
             {

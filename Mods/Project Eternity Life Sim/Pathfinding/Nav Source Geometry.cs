@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public const float MaxWalkableSlope = 45f;
         public const float AgentMaxClimb = 16f;
-        public const float StandingHeight = 48f;
+        public const float StandingHeight = PhysicsManager.CharacterLength;
         public const float CrouchHeight = 28f;
         public const float CrawlHeight = 12f;
         public const float AgentRadius = 4f;
@@ -60,12 +60,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<NavTriangle> Triangles;
         public List<NavOffMeshLink> Links;
         public List<BoxVolume> Blockers;
+        internal readonly List<TreeTrunk> Trunks;
 
         public NavSourceGeometry()
         {
             Triangles = new List<NavTriangle>();
             Links = new List<NavOffMeshLink>();
             Blockers = new List<BoxVolume>();
+            Trunks = new List<TreeTrunk>();
         }
     }
 }

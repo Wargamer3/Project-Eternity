@@ -2,7 +2,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Collections.Generic;
 
 namespace ProjectEternity.Core.Online
@@ -46,10 +45,11 @@ namespace ProjectEternity.Core.Online
 
             CancelToken = new CancellationTokenSource();
 
-            Task.Run(() =>
-            {
-                UpdateLoop();
-            });
+            //Background thread: closing the game does not wait for it, and an exception stops the game visibly.
+            Thread UpdateThread = new Thread(UpdateLoop);
+            UpdateThread.IsBackground = true;
+            UpdateThread.Name = "Game client update";
+            UpdateThread.Start();
         }
 
         public void ChangeHost(IPAddress HostAddress, int HostPort)
@@ -88,6 +88,8 @@ namespace ProjectEternity.Core.Online
         {
             while (!CancelToken.IsCancellationRequested)
             {
+                //Sleeps until the host sends something, waking up regularly to notice cancellation and lost connections.
+                Host.WaitForReceivedScripts(100);
                 Update();
             }
 
@@ -97,10 +99,7 @@ namespace ProjectEternity.Core.Online
 
         public void Update()
         {
-            foreach (OnlineScript ActiveScript in Host.ReadScripts())
-            {
-                ActiveScript.Execute(Host);
-            }
+            Host.ExecuteReceivedScripts();
 
             if (!Host.IsConnected())
             {
@@ -112,9 +111,8 @@ namespace ProjectEternity.Core.Online
         {
             if (LastTopLevel != null)
             {
-                Host = LastTopLevel;
+                Host = LastTopLevel.ReOpen();
                 LastTopLevel = null;
-                Host.ReOpen();
             }
             else
             {
@@ -124,7 +122,7 @@ namespace ProjectEternity.Core.Online
 
         public void ConnectToRoom(IRoomInformations RoomToConnect)
         {
-            if (RoomToConnect.OwnerServerIP != Host.IP)
+            if (RoomToConnect.OwnerServerIP + ":" + RoomToConnect.OwnerServerPort != Host.IP)
             {
                 ChangeHost(IPAddress.Parse(RoomToConnect.OwnerServerIP), RoomToConnect.OwnerServerPort);
             }

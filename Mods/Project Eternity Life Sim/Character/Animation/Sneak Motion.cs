@@ -1,3 +1,5 @@
+using ProjectEternity.Core.Graphics.Importing;
+using ProjectEternity.Core.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -8,6 +10,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class SneakMotion
     {
+        const string IdleClip = "Sneak Idle";
+        const string WalkClip = "Sneak Walk";
+        const string EnterClip = "Sneak Enter";
+        const string ExitClip = "Sneak Exit";
         public float Blend { get; private set; }
         public bool Active
         {
@@ -70,11 +76,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        // Starts reading the crouched idle, walk, entry and exit clips in the background.
+        internal void PrepareClips(GltfModel Body)
+        {
+            Body.PrepareAnimation(IdleClip);
+            Body.PrepareAnimation(WalkClip);
+            Body.PrepareAnimation(EnterClip);
+            Body.PrepareAnimation(ExitClip);
+        }
+
         public void PoseBody(PlayerCharacter Owner, float Seconds, Xna.Vector3 Shift, GroundSample Ground)
         {
-            if (Owner.Animation.BodyModel == null || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.Movement.Swimming.Active || Owner.Movement.OnBike || Owner.Combat.KnockedOut
-                || Owner.Combat.Dying || (Owner.Movement.CurrentPose != Pose.Crouch && Owner.Movement.CurrentPose != Pose.Stand) || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || (Owner.DungeonMind != null
-                && (Owner.DungeonMind.StrikeAnimationPlaying || Owner.DungeonMind.SpellAnimationPlaying)))
+            if (Owner.Animation.BodyModel == null || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem
+                || Owner.Movement.Swimming.Active || Owner.Movement.OnBike || Owner.Combat.KnockedOut
+                || Owner.Combat.Dying || (Owner.Movement.CurrentPose != Pose.Crouch && Owner.Movement.CurrentPose != Pose.Stand) || (Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive) || Owner.RealTimeAction.StrikeAnimationPlaying)
             {
                 Reset();
                 return;
@@ -84,8 +99,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            if (CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Sneak Idle") == null || CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Sneak Walk") == null
-                || CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Sneak Enter") == null || CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Sneak Exit") == null)
+            if (CharacterAnimation.FindClip(Owner.Animation.BodyModel, IdleClip) == null || CharacterAnimation.FindClip(Owner.Animation.BodyModel, WalkClip) == null
+                || CharacterAnimation.FindClip(Owner.Animation.BodyModel, EnterClip) == null || CharacterAnimation.FindClip(Owner.Animation.BodyModel, ExitClip) == null)
             {
                 return;
             }
@@ -99,17 +114,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix4x4 Inverse;
             Matrix4x4.Invert(World, out Inverse);
             ListBase.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance BasePoseNode in ListNodes)
             {
-                ListBase.Add(Node.LocalMatrix);
+                ListBase.Add(BasePoseNode.LocalMatrix);
             }
             if (Rig != Armature || ListFeet.Count == 0)
             {
                 Prepare(Owner, Armature, ListNodes, World, Shift, Ground);
             }
-            foreach (Foot Foot in ListFeet)
+            foreach (Foot FootToInitialize in ListFeet)
             {
-                Foot.GroundPose = ListNodes[SeatMotion.Find(ListNodes, Foot.Side + "Foot")].ModelMatrix;
+                FootToInitialize.GroundPose = ListNodes[SeatMotion.Find(ListNodes, FootToInitialize.Side + "Foot")].ModelMatrix;
             }
             Vector3 Travel = World.Translation - PreviousWorld;
             PreviousWorld = World.Translation;
@@ -128,10 +143,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool Moving = Speed > 1f;
             Pause = MathF.Max(0f, Pause - Seconds);
             bool FeetHome = true;
-            foreach (Foot Foot in ListFeet)
+            foreach (Foot SwingFoot in ListFeet)
             {
-                Vector3 Neutral = Vector3.Transform(Foot.Neutral.Translation, World);
-                Vector3 Difference = Neutral - Foot.Point;
+                Vector3 Neutral = Vector3.Transform(SwingFoot.Neutral.Translation, World);
+                Vector3 Difference = Neutral - SwingFoot.Point;
                 Difference.Y = 0f;
                 if (Difference.LengthSquared() > .36f)
                 {
@@ -220,22 +235,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Crouching)
                 {
-                    Armature.SetAnimationFrame(EnterTrack, Blend * EnterDuration, false);
+                    Armature.SampleMotionFrame(EnterTrack, Blend * EnterDuration, false);
                 }
                 else
                 {
-                    Armature.SetAnimationFrame(ExitTrack, (1f - Blend) * ExitDuration, false);
+                    Armature.SampleMotionFrame(ExitTrack, (1f - Blend) * ExitDuration, false);
                 }
             }
             else
             {
-                Armature.SetAnimationFrame(IdleTrack, IdleSeconds % IdleDuration, false);
+                Armature.SampleMotionFrame(IdleTrack, IdleSeconds % IdleDuration, false);
                 ListIdle.Clear();
-                foreach (NodeInstance Node in ListNodes)
+                foreach (NodeInstance IdlePoseNode in ListNodes)
                 {
-                    ListIdle.Add(Node.LocalMatrix);
+                    ListIdle.Add(IdlePoseNode.LocalMatrix);
                 }
-                Armature.SetAnimationFrame(WalkTrack, Phase * WalkDuration, false);
+                Armature.SampleMotionFrame(WalkTrack, Phase * WalkDuration, false);
                 for (int N = 0; N < ListNodes.Count; N++)
                 {
                     Armature.SetLocalMatrix(ListNodes[N].Name, SeatMotion.Blend(ListIdle[N], ListNodes[N].LocalMatrix, WalkBlend));
@@ -283,9 +298,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SeatMotion.PlaceLimb(Armature, ListNodes, Foot.Side + "UpLeg", Foot.Side + "Leg", Foot.Side + "Foot", Target, Rotation, Bend);
             }
             ListLast.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PreviousPoseNode in ListNodes)
             {
-                ListLast.Add(Node.LocalMatrix);
+                ListLast.Add(PreviousPoseNode.LocalMatrix);
             }
             if (Blend == 0f)
             {
@@ -329,15 +344,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Reset();
             Rig = Armature;
             List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
-            IdleTrack = ListNames.IndexOf("Sneak Idle");
-            WalkTrack = ListNames.IndexOf("Sneak Walk");
-            EnterTrack = ListNames.IndexOf("Sneak Enter");
-            ExitTrack = ListNames.IndexOf("Sneak Exit");
-            IdleDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration("Sneak Idle"));
-            WalkDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration("Sneak Walk"));
-            EnterDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration("Sneak Enter"));
-            ExitDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration("Sneak Exit"));
-            Armature.SetAnimationFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Idle")), 0f, false);
+            IdleTrack = ListNames.IndexOf(IdleClip);
+            WalkTrack = ListNames.IndexOf(WalkClip);
+            EnterTrack = ListNames.IndexOf(EnterClip);
+            ExitTrack = ListNames.IndexOf(ExitClip);
+            IdleDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(IdleClip));
+            WalkDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(WalkClip));
+            EnterDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(EnterClip));
+            ExitDuration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(ExitClip));
+            Armature.SampleMotionFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Owner.Animation.BodyModel, "Idle")), 0f, false);
             StandingHip = ListNodes[SeatMotion.Find(ListNodes, "Hips")].ModelMatrix.Translation;
             foreach (string Side in new List<string> { "Left", "Right" })
             {
@@ -353,7 +368,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Foot.Rotation = GroundRotation(Rotation, Foot.Point, Shift, Ground);
                 ListFeet.Add(Foot);
             }
-            Armature.SetAnimationFrame(EnterTrack, 0f, false);
+            Armature.SampleMotionFrame(EnterTrack, 0f, false);
             ClipHip = ListNodes[SeatMotion.Find(ListNodes, "Hips")].ModelMatrix.Translation;
             PreviousWorld = World.Translation;
         }

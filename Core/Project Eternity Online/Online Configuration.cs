@@ -27,6 +27,7 @@ namespace ProjectEternity.Core.Online
         {
             DicOnlineScripts = new Dictionary<string, OnlineScript>();
             ListPlayerClient = new List<IOnlineConnection>();
+            WriteBuffer = new OnlineWriter();
             Host = null;
         }
 
@@ -80,7 +81,7 @@ namespace ProjectEternity.Core.Online
                     // Get a stream object for reading and writing
                     NetworkStream PlayerStream = PlayerClient.GetStream();
 
-                    OnlineConnection NewPlayer = new OnlineConnection(PlayerClient, PlayerStream, DicOnlineScripts, WriteBuffer);
+                    OnlineConnection NewPlayer = new OnlineConnection(PlayerClient, PlayerStream, DicOnlineScripts);
                     ListPlayerClient.Add(NewPlayer);
                 }
             }
@@ -121,11 +122,9 @@ namespace ProjectEternity.Core.Online
             {
                 IOnlineConnection Sender = ListPlayerClient[C];
 
-                foreach (OnlineScript ActiveScript in Sender.ReadScripts())
+                foreach (OnlineScript ExecutedScript in Sender.ExecuteReceivedScripts())
                 {
-                    ActiveScript.Execute(Sender);
-
-                    SendToClients(ActiveScript, Sender);
+                    SendToClients(ExecutedScript, Sender);
                 }
             }
         }
@@ -143,7 +142,7 @@ namespace ProjectEternity.Core.Online
                 }
 
 
-                OnlinePlayer.SendWriteBuffer();
+                OnlinePlayer.SendWriteBuffer(WriteBuffer);
             }
         }
 

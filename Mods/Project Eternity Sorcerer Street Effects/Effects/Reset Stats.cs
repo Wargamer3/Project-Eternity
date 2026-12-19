@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ResetStatsEffect : SorcererStreetCreatureEffect
+    public sealed class ResetStatsEffect : SorcererStreetEffect
     {
         public enum Targets { Self, Opponent }
 
@@ -40,9 +40,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             ExpectedCreatureState.ST = ExpectedCreatureState.Creature.OriginalST;
             ExpectedCreatureState.MaxHP = ExpectedCreatureState.Creature.OriginalMaxHP;
             ExpectedCreatureState.HP = ExpectedCreatureState.MaxHP;

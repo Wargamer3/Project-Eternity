@@ -30,6 +30,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            AIExpectedCreatureState ExpectedCreatureState = Preview.ExpectedCreatureState;
+            if (Preview.SpellContext == null || ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            long TerritoryGold = ExpectedCreatureState.Territory.CurrentValue;
+            if (ExpectedCreatureState.Owner.TeamIndex != Preview.SpellContext.SpellUser.TeamIndex)
+            {
+                TerritoryGold = -TerritoryGold;
+            }
+
+            Preview.ResourceEstimates.AddBoardGoldEstimate(TerritoryGold);
+            ExpectedCreatureState.HP = 0;
+            return true;
+        }
+
         protected override string DoExecuteSorcererStreetEffect()
         {
             TerrainSorcererStreet ReleasedTerritory = LocalContext.ActiveTerrain;

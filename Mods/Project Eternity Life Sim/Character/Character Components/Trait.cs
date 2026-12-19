@@ -2,24 +2,34 @@
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class Trait
     {
+        public readonly string AssetPath = string.Empty;
         public string Name;
         public string Description;
-        public List<TraitEffect> ListEffect;
+        public string SkillChainName;
+        public List<BaseAutomaticSkill> ListActiveSkill;
+        public List<Unlockable> ListUnlockable;
+        // The PF2e trait groups the trait belongs to, such as Ancestry for Elf or Class for Monk.
+        public List<string> ListGroup;
 
         public Trait()
         {
             Name = string.Empty;
             Description = string.Empty;
-            ListEffect = new List<TraitEffect>();
+            SkillChainName = string.Empty;
+            ListActiveSkill = new List<BaseAutomaticSkill>();
+            ListUnlockable = new List<Unlockable>();
+            ListGroup = new List<string>();
         }
 
         public Trait(string FilePath)
         {
+            AssetPath = FilePath.Replace('\\', '/');
             FileStream FS = new FileStream("Content/Life Sim/Traits/" + FilePath + ".pet", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             Read(BR);
@@ -31,28 +41,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Name = BR.ReadString();
             Description = BR.ReadString();
-            ListEffect = new List<TraitEffect>();
-            int ListEffectCount;
-            try
+            SkillChainName = BR.ReadString();
+            ListActiveSkill = new List<BaseAutomaticSkill>();
+            if (!string.IsNullOrEmpty(SkillChainName))
             {
-                ListEffectCount = BR.ReadByte();
-            }
-            catch (EndOfStreamException)
-            {
-                return;
+                LoadSkillChain();
             }
 
-
-            for (int I = 0; I < ListEffectCount; I++)
+            byte ListUnlockableCount = BR.ReadByte();
+            ListUnlockable = new List<Unlockable>(ListUnlockableCount);
+            for (int U = 0; U < ListUnlockableCount; ++U)
             {
-                string TraitEffectType = BR.ReadString();
-                TraitEffect Prototype;
-                if (!TraitEffect.DicEffect.TryGetValue(TraitEffectType, out Prototype))
+                ListUnlockable.Add(new Unlockable(BR));
+            }
+
+            byte ListGroupCount = BR.ReadByte();
+            ListGroup = new List<string>(ListGroupCount);
+            for (int G = 0; G < ListGroupCount; ++G)
+            {
+                ListGroup.Add(BR.ReadString());
+            }
+        }
+
+        public bool IsInGroup(string Group)
+        {
+            foreach (string ActiveGroup in ListGroup)
+            {
+                if (string.Equals(ActiveGroup, Group, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidDataException("Missing trait effect " + TraitEffectType);
+                    return true;
                 }
+            }
 
-                ListEffect.Add(Prototype.LoadCopy(BR));
+            return false;
+        }
+
+        private void LoadSkillChain()
+        {
+            FileStream FS = new FileStream("Content/Life Sim/Effect Chains/" + SkillChainName + ".pesc", FileMode.Open, FileAccess.Read);
+            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            int SkillCount = BR.ReadInt32();
+            for (int S = 0; S < SkillCount; ++S)
+            {
+                BaseAutomaticSkill LoadedSkill = new BaseAutomaticSkill(BR, LifeSimCharacterParams.DicRequirement, LifeSimCharacterParams.DicEffect, LifeSimCharacterParams.DicAutomaticSkillTarget);
+                InitSkillChainTarget(LoadedSkill);
+                ListActiveSkill.Add(LoadedSkill);
+            }
+
+            BR.Close();
+            FS.Close();
+        }
+
+        // The chain editor leaves the targets empty: every effect of a trait applies to its owner.
+        private void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill)
+        {
+            foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
+            {
+                foreach (BaseSkillActivation ActiveSkillActivation in ActiveSkillLevel.ListActivation)
+                {
+                    for (int E = 0; E < ActiveSkillActivation.ListEffect.Count; ++E)
+                    {
+                        ActiveSkillActivation.ListEffectTarget[E].Add(LifeSimAutomaticTargetType.SelfTargetName);
+                        ActiveSkillActivation.ListEffectTargetReal[E].Add(LifeSimCharacterParams.DicAutomaticSkillTarget[LifeSimAutomaticTargetType.SelfTargetName]);
+
+                        foreach (BaseAutomaticSkill ActiveFollowingSkill in ActiveSkillActivation.ListEffect[E].ListFollowingSkill)
+                        {
+                            InitSkillChainTarget(ActiveFollowingSkill);
+                        }
+                    }
+                }
             }
         }
 
@@ -86,19 +143,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BW.Write(DescriptionOrDefault);
-            int Count;
-            if (ListEffect == null)
+            BW.Write(SkillChainName);
+            BW.Write((byte)ListUnlockable.Count);
+            foreach (Unlockable ActiveUnlockable in ListUnlockable)
             {
-                Count = 0;
+                ActiveUnlockable.Write(BW);
             }
-            else
+
+            BW.Write((byte)ListGroup.Count);
+            foreach (string ActiveGroup in ListGroup)
             {
-                Count = ListEffect.Count;
-            }
-            BW.Write((byte)Count);
-            for (int E = 0; E < Count; E++)
-            {
-                ListEffect[E].Write(BW);
+                BW.Write(ActiveGroup);
             }
         }
     }

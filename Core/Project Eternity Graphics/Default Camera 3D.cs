@@ -10,7 +10,12 @@ namespace ProjectEternity.Core.Graphics
         public float CameraDistance;
 
         public DefaultCamera(GraphicsDevice g)
-            : base(g)
+            : this(g, DefaultFieldOfView, DefaultNearPlane, DefaultFarPlane)
+        {
+        }
+
+        public DefaultCamera(GraphicsDevice g, float FieldOfView, float NearPlane, float FarPlane)
+            : base(g, FieldOfView, NearPlane, FarPlane)
         {
             CameraHeight = 400;
             CameraDistance = 300;

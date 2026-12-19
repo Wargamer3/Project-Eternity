@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What the attacking creature does before its attack is made. The attacked creature's abilities before the hit follow.</summary>
     public sealed class ActionPanelBattleBeforeAttackPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleBeforeAttackPhase";

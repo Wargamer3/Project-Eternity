@@ -57,17 +57,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Registers a new lot, levels the ground under it and saves the lots.
+        /// Registers a new lot and levels the ground under it.
         /// </summary>
         public static void Add(LotWorld World, BuildingZone Zone, IEnumerable<MapInfo> Loaded)
         {
-            World.Add(Zone, Loaded);
-            Grade(Zone);
-            Rebuild(Zone);
-            WorldStream.SaveLots(World);
+            Add(World, Zone, Loaded, null);
         }
 
-        static void Grade(BuildingZone Zone)
+        internal static void Add(LotWorld World, BuildingZone Zone, IEnumerable<MapInfo> Loaded, WorldTerrainStroke Grading)
+        {
+            World.Add(Zone, Loaded);
+            Grade(Zone, Grading);
+            Rebuild(Zone);
+            WorldStream.QueueLotsSave(World);
+        }
+
+        static void Grade(BuildingZone Zone, WorldTerrainStroke Grading)
         {
             double LotMinX;
             double LotMinY;
@@ -98,6 +103,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (Grading != null)
+                {
+                    Grading.CapturePad(Chunk, MinX, MinY, MaxX, MaxY, PadBlend);
+                }
                 Chunk.Kind = GroundKind.Heightmap;
                 Chunk.Heights.LevelPad(Chunk.MapMapContainer.OffsetX, Chunk.MapMapContainer.OffsetY, MinX, MinY, MaxX, MaxY, Height, PadBlend, Zone.SignedDistanceWorld);
                 ListChanged.Add(Chunk);
@@ -129,6 +138,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            RefreshGround(ListChanged);
+        }
+
+        /// <summary>
+        /// Levels the ground under a building placed outside a lot to the height of its base, so the terrain does not come through its
+        /// floor, and blends it into the land around like a lot's pad. Grading keeps the old ground so the placement can be undone.
+        /// </summary>
+        internal static void GradeFootprint(LotRect WorldFootprint, float Height, WorldTerrainStroke Grading)
+        {
+            float MinX;
+            float MinY;
+            float MaxX;
+            float MaxY;
+            WorldFootprint.Bounds(out MinX, out MinY, out MaxX, out MaxY);
+            List<MapInfo> ListLand = new List<MapInfo>();
+            KeepChunksAround(ListLand, MinX, MinY, MaxX, MaxY, PadBlend);
+            List<MapInfo> ListChanged = new List<MapInfo>();
+            foreach (MapInfo Land in ListLand)
+            {
+                if (Land.Heights == null || Land.MapMapContainer == null)
+                {
+                    continue;
+                }
+
+                Grading.CapturePad(Land, MinX, MinY, MaxX, MaxY, PadBlend);
+                Land.Kind = GroundKind.Heightmap;
+                Land.Heights.LevelPad(Land.MapMapContainer.OffsetX, Land.MapMapContainer.OffsetY, MinX, MinY, MaxX, MaxY, Height, PadBlend, WorldFootprint.SignedDistance);
+                ListChanged.Add(Land);
+            }
+
+            RefreshGround(ListChanged);
+        }
+
+        static void RefreshGround(List<MapInfo> ListChanged)
+        {
             for (int C = 0; C < ListChanged.Count; C++)
             {
                 MapInfo Chunk = ListChanged[C];
@@ -140,7 +184,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 WorldStream.OpenView(Chunk);
                 WorldStream.Submit(Chunk);
-                WorldStream.Save(Chunk);
+                WorldStream.QueueChunkSave(Chunk);
             }
         }
 
@@ -163,26 +207,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Keep(ListFound, SelectedChunk);
             }
 
-            if (WorldStream.Slot != null && WorldStream.Slot.ChunkSize > 1f)
+            KeepChunksAround(ListFound, MinX, MinY, MaxX, MaxY, Blend);
+            return ListFound;
+        }
+
+        // Adds the chunks the rectangle and its blend reach, loading them, to those already found.
+        static void KeepChunksAround(List<MapInfo> ListFound, float MinX, float MinY, float MaxX, float MaxY, float Blend)
+        {
+            if (WorldStream.Slot == null || WorldStream.Slot.ChunkSize <= 1f)
             {
-                float Size = WorldStream.Slot.ChunkSize;
-                int X0 = (int)Math.Floor((MinX - Blend) / Size);
-                int X1 = (int)Math.Floor((MaxX + Blend) / Size);
-                int Z0 = (int)Math.Floor((MinY - Blend) / Size);
-                int Z1 = (int)Math.Floor((MaxY + Blend) / Size);
-                for (int Z = Z0; Z <= Z1; Z++)
+                return;
+            }
+
+            float Size = WorldStream.Slot.ChunkSize;
+            int X0 = (int)Math.Floor((MinX - Blend) / Size);
+            int X1 = (int)Math.Floor((MaxX + Blend) / Size);
+            int Z0 = (int)Math.Floor((MinY - Blend) / Size);
+            int Z1 = (int)Math.Floor((MaxY + Blend) / Size);
+            for (int Z = Z0; Z <= Z1; Z++)
+            {
+                for (int X = X0; X <= X1; X++)
                 {
-                    for (int X = X0; X <= X1; X++)
+                    if (!Holds(ListFound, X, Z, Size))
                     {
-                        if (!Holds(ListFound, X, Z, Size))
-                        {
-                            Keep(ListFound, WorldStream.ChunkAt(X, Z, true));
-                        }
+                        Keep(ListFound, WorldStream.ChunkAt(X, Z, true));
                     }
                 }
             }
-
-            return ListFound;
         }
 
         static bool Holds(List<MapInfo> Found, int X, int Z, float Size)
@@ -267,7 +318,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Removes a lot and every piece standing inside it, then saves the lots.
+        /// Removes a lot and every piece standing inside it.
         /// </summary>
         public static void Delete(LotWorld World, BuildingZone Zone, PlaySession Session = null)
         {
@@ -278,7 +329,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ClearFoot(ListFeet[F], Session);
             }
 
-            WorldStream.SaveLots(World);
+            WorldStream.QueueLotsSave(World);
         }
 
         public static bool Allows(MapInfo Chunk, float LocalX, float LocalY)
@@ -567,19 +618,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StructureWorld.Near(Foot.Chunk, Foot.Min.X, Foot.Min.Y, Foot.Max.X, Foot.Max.Y, ListNearby, ListGroups);
             foreach (PieceGroup ActiveGroup in ListGroups)
             {
-                foreach (FurnitureItem Box in ActiveGroup.Furniture)
+                foreach (FurnitureItem FurnitureToCheck in ActiveGroup.Furniture)
                 {
-                    if (Box != null && Inside(Foot, Box.Position.X + ActiveGroup.Shift.X, Box.Position.Y + ActiveGroup.Shift.Y))
+                    if (FurnitureToCheck != null && Inside(Foot, FurnitureToCheck.Position.X + ActiveGroup.Shift.X, FurnitureToCheck.Position.Y + ActiveGroup.Shift.Y))
                     {
-                        ListInsideFurniture.Add(Box);
+                        ListInsideFurniture.Add(FurnitureToCheck);
                     }
                 }
 
-                foreach (BuildingItem Box in ActiveGroup.Buildings)
+                foreach (BuildingItem BuildingToCheck in ActiveGroup.Buildings)
                 {
-                    if (Box != null && Inside(Foot, Box.Position.X + ActiveGroup.Shift.X, Box.Position.Y + ActiveGroup.Shift.Y))
+                    if (BuildingToCheck != null && Inside(Foot, BuildingToCheck.Position.X + ActiveGroup.Shift.X, BuildingToCheck.Position.Y + ActiveGroup.Shift.Y))
                     {
-                        ListInsideBuildings.Add(Box);
+                        ListInsideBuildings.Add(BuildingToCheck);
                     }
                 }
             }
@@ -694,33 +745,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<Structure> ListNearby = new List<Structure>();
-            List<PieceGroup> ListGroups = new List<PieceGroup>();
-            StructureWorld.Near(Foot.Chunk, Foot.Min.X, Foot.Min.Y, Foot.Max.X, Foot.Max.Y, ListNearby, ListGroups);
-            foreach (PieceGroup ActiveGroup in ListGroups)
-            {
-                Vector3 Shift = ActiveGroup.Shift;
-                foreach (FurnitureItem Box in ActiveGroup.Furniture)
-                {
-                    if (Box != null && Box.BlocksBody() && Inside(Foot, Box.Position.X + Shift.X, Box.Position.Y + Shift.Y))
-                    {
-                        BoxVolume Body = Box.Body;
-                        Body.Position += new Vector3(Shift.X, Shift.Y, 0f);
-                        Geometry.Blockers.Add(Body);
-                    }
-                }
-
-                foreach (BuildingItem Box in ActiveGroup.Buildings)
-                {
-                    if (Box != null && Box.BlocksBody() && Inside(Foot, Box.Position.X + Shift.X, Box.Position.Y + Shift.Y))
-                    {
-                        BoxVolume Body = Box.Body;
-                        Body.Position += new Vector3(Shift.X, Shift.Y, 0f);
-                        Geometry.Blockers.Add(Body);
-                    }
-                }
-            }
-
+            // A wall or closed leaf can extend into this footprint from the adjoining chunk.
+            StructureWorld.SolidsWithin(Foot.Chunk, Foot.Min.X, Foot.Min.Y, Foot.Max.X, Foot.Max.Y, Geometry.Blockers);
             return Geometry;
         }
 

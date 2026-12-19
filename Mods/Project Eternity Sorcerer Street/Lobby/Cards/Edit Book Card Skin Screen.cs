@@ -34,7 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private readonly Player ActivePlayer;
         private CardInfo ActiveCard;
-        private AnimatedModelTransparent Map3DModel;
         private SorcererStreetUnit PreviewCreaturePiece;
 
         protected TextButton CancelButton;
@@ -86,6 +85,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             };
         }
 
+        public override void Unload()
+        {
+            ReleasePreviewCreature();
+        }
+
         private void InitCard(CardInfo ActiveCard)
         {
             this.ActiveCard = ActiveCard;
@@ -98,11 +102,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowCreature(CreatureCard Card)
         {
-            PreviewCreaturePiece = Card.GamePiece;
-            Map3DModel = null;
-            if (Card.GamePiece.Unit3DModel != null)
+            PreviewCreaturePiece = new SorcererStreetUnit();
+            PreviewCreaturePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Content, Card.GamePiece.GltfPath));
+        }
+
+        private void ReleasePreviewCreature()
+        {
+            if (PreviewCreaturePiece != null)
             {
-                Map3DModel = new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
+                PreviewCreaturePiece.UnitGltfModel.Dispose();
+                PreviewCreaturePiece = null;
             }
         }
 
@@ -141,14 +150,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
 
                     case 2:
-                        Thread ChangeTextureThread = new Thread(ChangeTexture);
+                        System.Threading.Thread ChangeTextureThread = new System.Threading.Thread(ChangeTexture);
                         ChangeTextureThread.SetApartmentState(ApartmentState.STA); //Set the thread to STA
                         ChangeTextureThread.Start();
                         ChangeTextureThread.Join(); //Wait for the thread to end
                         break;
 
                     case 3:
-                        Thread ChangeModelThread = new Thread(ChangeModel);
+                        System.Threading.Thread ChangeModelThread = new System.Threading.Thread(ChangeModel);
                         ChangeModelThread.SetApartmentState(ApartmentState.STA); //Set the thread to STA
                         ChangeModelThread.Start();
                         ChangeModelThread.Join(); //Wait for the thread to end
@@ -276,45 +285,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             OpenFileDialog ModelFileDialog = new OpenFileDialog()
             {
                 FileName = "Select a model to import",
-                Filter = "Sprite files (*.fbx)|*.fbx",
+                Filter = "Board models (*.glb)|*.glb",
                 Title = "Open model file"
             };
             if (ModelFileDialog.ShowDialog() == DialogResult.OK)
             {
-                string NewSkinRootFolder = "Content/Sorcerer Street/Models/Creatures";
-                string NewSkinFileFolder = Path.GetDirectoryName(ActiveCard.Card.Path.Substring(0,
-                    ActiveCard.Card.Path.Length - ActiveCard.Card.Name.Length)) + "\\" + ActiveCard.Card.Name + ActiveCard.SelectedSkinIndex;
-                string FinalFolder = NewSkinRootFolder + "\\" + NewSkinFileFolder;
-                string ModelFilePath = ModelFileDialog.FileName;
-                string ModelFileName = ModelFileDialog.SafeFileName;
-                ModelFileName = ModelFileName.Substring(0, ModelFileName.Length - 4);
-                ContentBuilder Builder = new ContentBuilder();
-                Builder.Add(ModelFilePath, ModelFileName, "FbxImporter", "AnimationProcessor");
-                OpenFileDialog SpriteFileDialog = new OpenFileDialog()
-                {
-                    FileName = "Select a sprite to import",
-                    Filter = "Sprite files (*.png)|*.png",
-                    Title = "Open sprite file"
-                };
-                if (SpriteFileDialog.ShowDialog() == DialogResult.OK)
-                {
-                    for (int F = 0; F < SpriteFileDialog.FileNames.Length; F++)
-                    {
-                        string SpriteFilePath = SpriteFileDialog.FileNames[F];
-                        string SpriteFileName = SpriteFileDialog.SafeFileNames[F];
-                        SpriteFileName = SpriteFileName.Substring(0, SpriteFileName.Length - 4);
-                        Builder.Add(SpriteFilePath, SpriteFileName, "TextureImporter", "TextureProcessor");
-                    }
-
-                    string buildError = Builder.Build();
-                    Builder.CopyBuildOutput(FinalFolder);
-                }
-
-                ((CreatureCard)ActiveCard.CardSkin).GamePiece.SetCreatureBoardModel(null);
-                ((CreatureCard)ActiveCard.CardSkin).GamePiece.GltfPath = null;
-                ((CreatureCard)ActiveCard.CardSkin).GamePiece.Unit3DModel = AnimatedModelTransparent.Load(Content, "Sorcerer Street/Models/Creatures/" + NewSkinFileFolder + "/" + ModelFileName);
-                ShowCreature((CreatureCard)ActiveCard.CardSkin);
-                Map3DModel.DisableLights();
+                CreatureCard SkinCard = (CreatureCard)ActiveCard.CardSkin;
+                string SkinName = ActiveCard.Card.Name + ActiveCard.SelectedSkinIndex;
+                string CardFolder = Path.GetDirectoryName(ActiveCard.Card.Path.Substring(0, ActiveCard.Card.Path.Length - ActiveCard.Card.Name.Length)).Replace('\\', '/');
+                SkinCard.ModelPath = "Sorcerer Street/Models/Creatures/" + CardFolder + "/" + SkinName + "/" + SkinName;
+                string SkinModelFile = Path.Combine("Content", SkinCard.ModelPath + ".glb");
+                Directory.CreateDirectory(Path.GetDirectoryName(SkinModelFile));
+                File.Copy(ModelFileDialog.FileName, SkinModelFile, true);
+                SkinCard.GamePiece.SetCreatureBoardModel(null);
+                SkinCard.GamePiece.GltfPath = ContentPaths.GetReadPath(SkinModelFile);
+                ReleasePreviewCreature();
+                ShowCreature(SkinCard);
             }
         }
 
@@ -406,7 +392,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 45)) * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
             float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 600, -700);
-            // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
             if (GraphicsDevice.UseHalfPixelOffset)
             {
                 Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
@@ -420,10 +405,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
                 PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
-            }
-            else if (Map3DModel != null)
-            {
-                Map3DModel.Draw3D(GraphicsDevice, Matrix.Identity, Projection, World);
             }
         }
     }

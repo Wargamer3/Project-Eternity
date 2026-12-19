@@ -12,6 +12,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelTerrainLevelUpCommands : ActionPanelSorcererStreet
     {
         private const string PanelName = "Terrain Commands";
+        private const int MaximumLandLevel = 5;
+        private const int OffElementMinimumHP = 30;
+        private const int SingleElementScoreDivisor = 8;
+        private const int MultiElementScoreDivisor = 16;
+        private const int LevelChoicePercent = 50;
+        private static readonly int[] ArrayOffElementLevelUpPercent = new int[] { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
 
 
         private int ActivePlayerIndex;
@@ -149,7 +155,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActiveTerrain.LandLevel = UpgradeLevel;
             Map.RefreshLandBorders();
             Map.UpdateTotalMagic();
-            // A map script's dialogue takes the place of the character's level up quote.
             WaitingForLevelUpDialogue = UpdateActionDoneEvent();
             if (!WaitingForLevelUpDialogue && ActionPanelDialogPhase.CanShowQuotes(Map) && ActionPanelDialogPhase.CanSpeak(ActivePlayer) && RandomHelper.Next(100) < 40)
             {
@@ -208,6 +213,211 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static int GetFinalUpgradePrice(TerrainSorcererStreet Territory, int UpgradeLevel)
         {
             return (int)(Territory.BaseValue * (Math.Pow(2, UpgradeLevel - 1) - Math.Pow(2, Territory.LandLevel - 1)));
+        }
+
+        public static bool CanUpgradeForAI(AITerritoryCommands Decision)
+        {
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
+            {
+                if (CanUpgrade(Decision.ActivePlayer, OwnedTerritory) && GetFinalUpgradePrice(OwnedTerritory, OwnedTerritory.LandLevel + 1) <= Decision.SpendableGold
+                    && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory.DefendingCreature))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static TerrainSorcererStreet GetUpgradeForAI(AITerritoryCommands Decision, out int UpgradeLevel)
+        {
+            UpgradeLevel = 0;
+            List<AIScoredTerritory> ListScoredTerritory = new List<AIScoredTerritory>();
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
+            {
+                if (CanUpgrade(Decision.ActivePlayer, OwnedTerritory) && GetFinalUpgradePrice(OwnedTerritory, OwnedTerritory.LandLevel + 1) <= Decision.SpendableGold
+                    && IsLandElementKeptForUpgradeAI(Decision, OwnedTerritory))
+                {
+                    AIScoredTerritory.InsertByScore(ListScoredTerritory, new AIScoredTerritory(OwnedTerritory, GetUpgradeScoreAI(Decision, OwnedTerritory)));
+                }
+            }
+
+            for (int S = 0; S < ListScoredTerritory.Count; S++)
+            {
+                TerrainSorcererStreet ScoredTerritory = ListScoredTerritory[S].Territory;
+                int ChosenLevel = GetUpgradeLevelAI(Decision, ScoredTerritory);
+                if (ChosenLevel > 0 && !AITerritoryCommands.IsScoredTerritorySkippedAI(S, ListScoredTerritory.Count))
+                {
+                    UpgradeLevel = ChosenLevel;
+                    return ScoredTerritory;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsLandElementKeptForUpgradeAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            string TerrainType = Decision.GetTerrainType(Territory);
+            CreatureCard LandCreature = Territory.DefendingCreature;
+            CardAbilities CreatureAbilities = LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            if (AITerritoryCommands.IsSingleElementLand(TerrainType))
+            {
+                if (AITerritoryCommands.HasLandElementAI(CreatureAbilities, TerrainType))
+                {
+                    return true;
+                }
+
+                return IsOffElementUpgradeKeptAI(Decision) && LandCreature.CurrentHP >= OffElementMinimumHP;
+            }
+
+            if (!IsOffElementUpgradeKeptAI(Decision))
+            {
+                return false;
+            }
+
+            if (TerrainType == TerrainSorcererStreet.NeutralElement || !AITerritoryCommands.HasElementAI(CreatureAbilities))
+            {
+                return LandCreature.CurrentHP >= OffElementMinimumHP;
+            }
+
+            return true;
+        }
+
+        private static bool IsOffElementUpgradeKeptAI(AITerritoryCommands Decision)
+        {
+            return RandomHelper.Next(100) <= ArrayOffElementLevelUpPercent[Decision.Preferences.DefenceElement - 1];
+        }
+
+        private static long GetUpgradeScoreAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            string TerrainType = Decision.GetTerrainType(Territory);
+            CreatureCard LandCreature = Territory.DefendingCreature;
+            CardAbilities CreatureAbilities = LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            bool IsSingleElement = AITerritoryCommands.IsSingleElementLand(TerrainType);
+            long LandChain = 1;
+            if (IsSingleElement)
+            {
+                LandChain = Math.Max(1, Decision.GetTeamLandCountAI(Territory, TerrainType));
+            }
+
+            long Score = Convert.ToInt64(MaximumLandLevel - Territory.LandLevel) * AITerritoryCommands.GetLandValueAI(Territory) * LandCreature.CurrentHP * LandChain;
+            int ElementPreference = Decision.Preferences.DefenceElement - 1;
+            if (IsSingleElement && AITerritoryCommands.HasLandElementAI(CreatureAbilities, TerrainType))
+            {
+                Score += Score * ElementPreference / SingleElementScoreDivisor;
+            }
+            else if (!IsSingleElement && TerrainType != TerrainSorcererStreet.NeutralElement && AITerritoryCommands.HasElementAI(CreatureAbilities))
+            {
+                Score += Score * ElementPreference / MultiElementScoreDivisor;
+            }
+
+            return Score;
+        }
+
+        private static int GetUpgradeLevelAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            int CurrentLevel = Territory.LandLevel;
+            int HighestLevel = 0;
+            for (int L = MaximumLandLevel; L > CurrentLevel && HighestLevel == 0; L--)
+            {
+                if (GetFinalUpgradePrice(Territory, L) <= Decision.SpendableGold)
+                {
+                    HighestLevel = L;
+                }
+            }
+
+            if (HighestLevel == 0)
+            {
+                return 0;
+            }
+
+            int GoldAboveDoubleReserve = Decision.ActivePlayer.Gold - Decision.GoldReserve * 2;
+            byte LevelingUpLand = Decision.Preferences.LevelingUpLand;
+            switch (LevelingUpLand)
+            {
+                case 1:
+                    return CurrentLevel + 1;
+
+                case 2:
+                    if (CurrentLevel + 1 < HighestLevel)
+                    {
+                        if (GetFinalUpgradePrice(Territory, CurrentLevel + 2) <= GoldAboveDoubleReserve)
+                        {
+                            return CurrentLevel + 2;
+                        }
+
+                        return CurrentLevel + 1;
+                    }
+
+                    return HighestLevel;
+
+                case 3:
+                case 4:
+                case 5:
+                    if (CurrentLevel + 2 < HighestLevel)
+                    {
+                        if (LevelingUpLand == 5 && GetFinalUpgradePrice(Territory, CurrentLevel + 3) <= GoldAboveDoubleReserve)
+                        {
+                            return CurrentLevel + 3;
+                        }
+
+                        return CurrentLevel + 2;
+                    }
+
+                    if (HighestLevel == CurrentLevel + 1)
+                    {
+                        if (LevelingUpLand == 3 && RandomHelper.Next(100) < LevelChoicePercent)
+                        {
+                            return CurrentLevel + 1;
+                        }
+
+                        return 0;
+                    }
+
+                    return HighestLevel;
+
+                case 6:
+                case 7:
+                case 8:
+                    if (CurrentLevel + 3 < HighestLevel)
+                    {
+                        if (LevelingUpLand == 8 && GetFinalUpgradePrice(Territory, MaximumLandLevel) <= GoldAboveDoubleReserve)
+                        {
+                            return MaximumLandLevel;
+                        }
+
+                        return CurrentLevel + 3;
+                    }
+
+                    if (HighestLevel <= CurrentLevel + 2)
+                    {
+                        if (HighestLevel == CurrentLevel + 2 && LevelingUpLand == 6 && RandomHelper.Next(100) < LevelChoicePercent)
+                        {
+                            return CurrentLevel + 2;
+                        }
+
+                        return 0;
+                    }
+
+                    return HighestLevel;
+
+                case 9:
+                    if (HighestLevel == MaximumLandLevel)
+                    {
+                        return MaximumLandLevel;
+                    }
+
+                    if (CurrentLevel + 3 <= HighestLevel && RandomHelper.Next(100) < LevelChoicePercent)
+                    {
+                        return CurrentLevel + 3;
+                    }
+
+                    return 0;
+
+                default:
+                    return HighestLevel;
+            }
         }
 
         public override void Draw(CustomSpriteBatch g)

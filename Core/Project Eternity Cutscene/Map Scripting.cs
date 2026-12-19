@@ -54,15 +54,9 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, MapCondition> LoadConditions<T>(params object[] Args) where T : MapCondition
         {
             Dictionary<string, MapCondition> DicMapCondition = new Dictionary<string, MapCondition>();
-            string[] ArrayFiles = ReflectionHelper.GetPluginAssemblyFiles("Scripts", SearchOption.TopDirectoryOnly);
-            for (int F = 0; F < ArrayFiles.Length; F++)
+            foreach (System.Reflection.Assembly ScriptAssembly in ReflectionHelper.GetPluginAssemblies("Scripts", SearchOption.TopDirectoryOnly))
             {
-                System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
-                if (ActiveAssembly == null)
-                {
-                    continue;
-                }
-                List<T> ListBattleCondition = ReflectionHelper.GetObjectsFromBaseTypes<T>(typeof(T), ActiveAssembly.GetTypes(), Args);
+                List<T> ListBattleCondition = ReflectionHelper.GetObjectsFromBaseTypes<T>(typeof(T), ScriptAssembly.GetTypes(), Args);
 
                 foreach (MapCondition Instance in ListBattleCondition)
                 {
@@ -76,15 +70,9 @@ namespace ProjectEternity.Core.Scripts
         public static Dictionary<string, MapTrigger> LoadTriggers<T>(params object[] Args) where T : MapTrigger
         {
             Dictionary<string, MapTrigger> DicMapTrigger = new Dictionary<string, MapTrigger>();
-            string[] ArrayFiles = ReflectionHelper.GetPluginAssemblyFiles("Scripts", SearchOption.TopDirectoryOnly);
-            for (int F = 0; F < ArrayFiles.Length; F++)
+            foreach (System.Reflection.Assembly ScriptAssembly in ReflectionHelper.GetPluginAssemblies("Scripts", SearchOption.TopDirectoryOnly))
             {
-                System.Reflection.Assembly ActiveAssembly = ReflectionHelper.LoadPluginAssembly(ArrayFiles[F]);
-                if (ActiveAssembly == null)
-                {
-                    continue;
-                }
-                List<T> ListBattleTrigger = ReflectionHelper.GetObjectsFromBaseTypes<T>(typeof(T), ActiveAssembly.GetTypes(), Args);
+                List<T> ListBattleTrigger = ReflectionHelper.GetObjectsFromBaseTypes<T>(typeof(T), ScriptAssembly.GetTypes(), Args);
 
                 foreach (MapTrigger Instance in ListBattleTrigger)
                 {

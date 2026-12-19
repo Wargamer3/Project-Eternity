@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell cast on every player and applies its effects on each player that meets its requirements.</summary>
     public sealed class AllPlayersSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;

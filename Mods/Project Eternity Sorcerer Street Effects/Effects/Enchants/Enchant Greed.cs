@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Raises target territory's toll value to 1.5x. / In Battle: HP-10
-    public sealed class EnchantGreedEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantGreedEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Greed";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.GetTollValue(Params.Map) / 2 + ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -10, 0));
             return true;
         }

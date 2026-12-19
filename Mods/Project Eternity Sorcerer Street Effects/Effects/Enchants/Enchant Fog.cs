@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//	Decreases target territory's toll value by 1/2.
-    public sealed class EnchantFogEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantFogEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Fog";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, -ExpectedCreatureState.GetTollValue(Params.Map) / 2);
             return true;
         }

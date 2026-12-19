@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Plays the death of the cards that were defeated, then the discard of their items. The transformed creatures get their original card back next.</summary>
     public sealed class ActionPanelBattleCardDeathPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleCardDeathPhase";

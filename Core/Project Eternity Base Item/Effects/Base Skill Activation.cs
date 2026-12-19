@@ -101,13 +101,6 @@ namespace ProjectEternity.Core.Item
         public bool CanActivate(string SkillRequirementToActivate, string SkillName)
         {
             bool CanActivate = true;
-            //Check if you can attack with ActivationPercentage.
-            if (!RandomHelper.RandomActivationCheck(ActivationPercentage))
-            {
-                return false;
-            }
-
-
             for (int R = 0; R < ListRequirement.Count && CanActivate; R++)
             {
                 bool IsManuallyActivated = ListRequirement[R].CanActicateManually(SkillRequirementToActivate);
@@ -138,8 +131,18 @@ namespace ProjectEternity.Core.Item
             return false;
         }
 
+        public bool RollActivationChance()
+        {
+            return RandomHelper.RandomActivationCheck(_ActivationPercentage);
+        }
+
         public void Activate(string SkillName)
         {
+            if (!RollActivationChance())
+            {
+                return;
+            }
+
             for (int E = 0; E < ListEffect.Count; E++)
             {
                 foreach (AutomaticSkillTargetType ActiveActivation in ListEffectTargetReal[E])
@@ -191,7 +194,7 @@ namespace ProjectEternity.Core.Item
         }
 
         [CategoryAttribute("Activation Attributes"),
-        DescriptionAttribute(".")]
+        DescriptionAttribute("Chance in percent that the activation runs. Rolled once when the activation executes, never while its requirements are only checked.")]
         public byte ActivationPercentage
         {
             get

@@ -18,7 +18,7 @@ namespace ProjectEternity
     {
         private enum MenuChoices { Normal, SuperTreeWar, Intermission, MultiplayerClassic, MultiplayerLobby, MultiplayerLobbyOffline,
             WorldMap, Conquest, SorcererStreet, SorcererStreetLobby, Racing, SuperTank, TripleThunderOnline, TripleThunderOffline,
-            LifeSimOffline };
+            LifeSimOffline, BrightSky, BrightSky2 };
 
         private int SelectedChoice = 0;
 
@@ -48,14 +48,14 @@ namespace ProjectEternity
                 sndSelection.Play();
 
                 if (SelectedChoice == -1)
-                    SelectedChoice = 14;
+                    SelectedChoice = 16;
             }
             else if (InputHelper.InputDownPressed())
             {
                 SelectedChoice++;
                 sndSelection.Play();
 
-                if (SelectedChoice > 14)
+                if (SelectedChoice > 16)
                     SelectedChoice = 0;
             }
             else if (InputHelper.InputConfirmPressed())
@@ -204,7 +204,6 @@ namespace ProjectEternity
                         break;
 
                     case MenuChoices.SorcererStreetLobby:
-                        BattleContext.LoadDefaultValues();
                         Constants.Width = 1920;
                         Constants.Height = 1080;
                         Constants.ScreenSize = 0;
@@ -216,7 +215,7 @@ namespace ProjectEternity
                         break;
 
                     case MenuChoices.Racing:
-                        PushScreen(new RacingMap());
+                        PushScreen(new RacingTitleScreen());
                         break;
 
                     case MenuChoices.SuperTank:
@@ -251,7 +250,15 @@ namespace ProjectEternity
                         break;
 
                     case MenuChoices.LifeSimOffline:
-                        PushScreen(new GameScreens.LifeSimScreen.LifeSimLoadScreen());
+                        PushScreen(new GameScreens.LifeSimScreen.LifeSimLaunchScreen());
+                        break;
+
+                    case MenuChoices.BrightSky:
+                        PushScreen(new GameScreens.BrightSkyScreen.BrightSkyScreen());
+                        break;
+
+                    case MenuChoices.BrightSky2:
+                        PushScreen(new GameScreens.BrightSkyScreen.BrightSky2Screen());
                         break;
                 }
             }
@@ -283,6 +290,8 @@ namespace ProjectEternity
             TextHelper.DrawText(g, "Triple Thunder Online", new Vector2(50, 50 + LineHeight * 12), Color.White);
             TextHelper.DrawText(g, "Triple Thunder Offline", new Vector2(50, 50 + LineHeight * 13), Color.White);
             TextHelper.DrawText(g, "Life Sim Offline", new Vector2(50, 50 + LineHeight * 14), Color.White);
+            TextHelper.DrawText(g, "Bright Sky", new Vector2(50, 50 + LineHeight * 15), Color.White);
+            TextHelper.DrawText(g, "Bright Sky 2", new Vector2(50, 50 + LineHeight * 16), Color.White);
 
             g.Draw(sprPixel, new Rectangle(50, 50 + SelectedChoice * LineHeight, Constants.Width - 100, LineHeight), Color.FromNonPremultiplied(255, 255, 255, 127));
         }

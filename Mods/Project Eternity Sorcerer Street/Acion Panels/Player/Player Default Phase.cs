@@ -14,18 +14,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelPlayerDefault : ActionPanelSorcererStreet
     {
         private const string PanelName = "PlayerDefault";
+        public const string TurnStartRequirementName = "Sorcerer Street On Turn Start";
 
         private int OriginalPlayerIndex;
         protected Player ActivePlayer;
         private double AITimer;
         private bool WaitingForGoalQuote;
         private bool WaitingForTurnDialogue;
+        private readonly TextWrapCache TurnBannerWrap;
 
         public ActionPanelPlayerDefault(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
             OriginalPlayerIndex = Map.ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[OriginalPlayerIndex];
+            TurnBannerWrap = new TextWrapCache();
         }
 
         public override void OnSelect()
@@ -45,14 +48,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             PlayerCharacter Character = ActivePlayer.Inventory.Character.Character;
-            if (Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic >= Map.MagicGoal)
+            if (Map.HasTeamReachedMagicGoal(ActivePlayer))
             {
                 return RandomHelper.Next(100) < 60 && ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.AchieveObjective);
             }
 
             foreach (Player Opponent in Map.ListPlayer)
             {
-                if (Opponent.TeamIndex >= 0 && Opponent.TeamIndex != ActivePlayer.TeamIndex && Map.DicTeam[Opponent.TeamIndex].TotalMagic >= Map.MagicGoal)
+                if (Opponent.TeamIndex != ActivePlayer.TeamIndex && Map.HasTeamReachedMagicGoal(Opponent))
                 {
                     return RandomHelper.Next(100) < 40 && ActionPanelDialogPhase.ShowQuote(Map, ActivePlayer, Character.OpponentAchieveObjective, Opponent);
                 }
@@ -68,7 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Map.Camera3DOverride = null;
             Map.GameRule.OnTurnEnd(Map.ActivePlayerIndex);
-            if (!Map.Alive)
+            if (Map.IsMatchOver())
             {
                 return;
             }
@@ -133,7 +136,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Context.InitializeForMapEffects(Map, null, Map.ActivePlayerIndex, null, null, Map.ActivePlayerIndex);
                 Map.GlobalPlayerContext.SetPlayer(Map.ActivePlayerIndex, ActivePlayer);
-                foreach (BaseSkillActivation Activation in ActivePlayer.Enchant.Skill.GetAvailableActivation("Sorcerer Street On Turn Start"))
+                foreach (BaseSkillActivation Activation in ActivePlayer.Enchant.Skill.GetAvailableActivation(TurnStartRequirementName))
                 {
                     Activation.Activate(ActivePlayer.Enchant.Skill.Name);
                 }
@@ -142,11 +145,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void OnNewTurn(SorcererStreetMap Map)
         {
-            Map.ActivePlayerIndex = 0;
-            Map.GameTurn++;
-            Map.SpeakNewRound = true;
-
-            Map.UpdateMapEvent(SorcererStreetMap.EventTypeTurn, 0);
+            Map.OnNewTurn();
 
             foreach (Player BoardPlayer in Map.ListPlayer)
             {
@@ -272,7 +271,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void ConfirmStartOfTurn()
         {
-            // A map script's dialogue takes the place of the character's quote for this turn.
             WaitingForTurnDialogue = UpdateTurnStartEvent();
             if (!WaitingForTurnDialogue)
             {
@@ -404,7 +402,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int BoxWidth = 400;
             //Draw Player Name's turn
-            System.Collections.Generic.List<string> ListLine = TextHelper.FitToWidth(Map.fntMenuText, Map.ListPlayer[Map.ActivePlayerIndex].Name + "'s turn", BoxWidth);
+            System.Collections.Generic.List<string> ListLine = TurnBannerWrap.WrapToWidth(Map.fntMenuText, Map.ListPlayer[Map.ActivePlayerIndex].Name + "'s turn", BoxWidth);
             BoxHeight = 62 + Map.fntMenuText.LineSpacing + Map.fntMenuText.LineSpacing * ListLine.Count;
             float X = (Constants.Width - BoxWidth) / 2;
             float Y = 830 - BoxHeight / 2;

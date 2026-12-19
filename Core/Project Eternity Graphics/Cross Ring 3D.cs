@@ -80,7 +80,7 @@ namespace ProjectEternity.Core.Graphics
             //FrontBottomLeft
             ArrayFace[1] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) - Right * 0.1f + Up * 0.1f;
             //FrontTopRight
-            ArrayFace[2] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) + Right * 0.1f - Up * 0.1f;
+            ArrayFace[2] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) - Right * 0.1f - Up * 0.1f;
             //FrontBottomRight
             ArrayFace[3] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) + Right * 0.1f - Up * 0.1f;
 
@@ -89,7 +89,7 @@ namespace ProjectEternity.Core.Graphics
             //BottomBottomLeft
             ArrayFace[5] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) - Right * 0.1f + Up * 0.1f;
             //BottomTopRight
-            ArrayFace[6] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) + Right * 0.1f - Up * 0.1f;
+            ArrayFace[6] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) - Right * 0.1f - Up * 0.1f;
             //BottomBottomRight
             ArrayFace[7] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) + Right * 0.1f - Up * 0.1f;
 

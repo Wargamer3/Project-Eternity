@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the player whose cards a spell is cast on. The card choice comes next.</summary>
     public sealed class ActionPanelCardSpellPlayerChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetCardSpellTarget CardSpellTarget;
@@ -20,7 +19,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListTargetPlayer = ListTargetPlayer;
         }
 
-        // The AI goes to the player its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

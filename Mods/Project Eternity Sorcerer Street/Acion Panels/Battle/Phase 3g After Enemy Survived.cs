@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What the attacking creature does when the creature it hit is still standing. It is the last step of an attack: the attack panel underneath picks the next attack.</summary>
     public sealed class ActionPanelBattleAfterEnemySurvivedPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleAfterEnemySurvivedPhase";

@@ -13,6 +13,7 @@
     <Assembly Name="Project Eternity Battle Map" Dynamic="Required All" />
     <Assembly Name="Project Eternity Sorcerer Street" Dynamic="Required All" />
     <Assembly Name="Project Eternity Sorcerer Street Effects" Dynamic="Required All" />
+    <Assembly Name="Project Eternity Sorcerer Street Mutators" Dynamic="Required All" />
     <Assembly Name="Project Eternity Sorcerer Street Scripts" Dynamic="Required All" />
   </Application>
 </Directives>

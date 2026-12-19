@@ -12,13 +12,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
-        private static CardBook AllCardsBook;
         private EditBookCardListFilterScreen CardSelectionScreen;
 
         public ActionPanelDrawAnyCardPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
-            AllCardsBook = CardBook.LoadGlobalBook();
         }
 
         public ActionPanelDrawAnyCardPhase(SorcererStreetMap Map, int ActivePlayerIndex)
@@ -30,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            AllCardsBook = CardBook.LoadGlobalBook();
+            CardBook AllCardsBook = CardBook.LoadAllCardsBook(Map.Content);
             CardSelectionScreen = new EditBookCardListFilterScreen(AllCardsBook, EditBookCardListFilterScreen.Filters.Spell, null, false, Map.Params.DicUnitType, Map.Params.DicRequirement, Map.Params.DicEffect, Map.Params.DicAutomaticSkillTarget, Map.Params.DicManualSkillTarget);
             CardSelectionScreen.DicUnitType = SorcererStreetBattleParams.DicParams[string.Empty].DicUnitType;
             CardSelectionScreen.DicRequirement = SorcererStreetBattleParams.DicParams[string.Empty].DicRequirement;

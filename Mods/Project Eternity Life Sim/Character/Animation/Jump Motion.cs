@@ -1,3 +1,5 @@
+using ProjectEternity.Core.Graphics.Importing;
+using ProjectEternity.Core.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -8,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public enum JumpPhases { Grounded, Preparing, Rising, Falling, Landing }
 
+    [FirstUpdateMethods(nameof(Save))]
     public sealed class JumpMotion
     {
         public JumpPhases Phase { get; private set; }
@@ -19,6 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
         public bool Airborne { get; private set; }
+        public int AirJumpsUsed { get; private set; }
         public float VerticalSpeed { get; private set; }
         public float ImpactSpeed { get; private set; }
         public float FlightSeconds { get; private set; }
@@ -42,9 +46,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly List<Matrix4x4> ListAir;
         readonly List<Vector3> ListContacts;
         readonly List<string> ListSides;
+        // Takeoff, rise, air, fall, land and hard land, in the order the jump's tracks are read.
+        readonly List<string> ListClipName;
 
         public JumpMotion()
         {
+            ListClipName = new List<string> { "Jump Takeoff", "Jump Rise", "Jump Air", "Jump Fall", "Jump Land", "Jump Hard Land" };
             ListTracks = new List<int>();
             ListBase = new List<Matrix4x4>();
             ListLast = new List<Matrix4x4>();
@@ -55,15 +62,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        // Starts reading the jump clips in the background.
+        internal void PrepareClips(GltfModel Body)
+        {
+            foreach (string JumpClipName in ListClipName)
+            {
+                Body.PrepareAnimation(JumpClipName);
+            }
+        }
+
         public void BeginJump(PlayerCharacter Owner, float Speed)
         {
+            Owner.Movement.WallRun.BeginJump(Speed);
             RenderOffset = Owner.Position.Z - Owner.Rendering.GetBodyWorld(Xna.Vector3.Zero).Translation.Y;
             Phase = JumpPhases.Preparing;
             PreparationSeconds = 0f;
             LaunchSpeed = Speed;
             Airborne = false;
+            AirJumpsUsed = 0;
             FallSpeed = 0f;
             Owner.Movement.CurrentPose = Pose.Stand;
+        }
+
+        // A jump made in the air: it counts against the character's air jumps until it lands.
+        public void BeginAirJump()
+        {
+            AirJumpsUsed++;
+            Phase = JumpPhases.Rising;
         }
 
         public bool AdvanceLaunch(float Seconds)
@@ -122,6 +147,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Airborne)
             {
                 Airborne = false;
+                AirJumpsUsed = 0;
                 ImpactSpeed = FallSpeed;
                 LandingSeconds = 0f;
                 Phase = JumpPhases.Landing;
@@ -185,16 +211,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rig = Armature;
                 ListTracks.Clear();
                 List<string> ListNames = new List<string>(Owner.Animation.BodyModel.AnimationNames);
-                foreach (string Name in new List<string> { "Jump Takeoff", "Jump Rise", "Jump Air", "Jump Fall", "Jump Land", "Jump Hard Land" })
+                foreach (string JumpClipName in ListClipName)
                 {
-                    ListTracks.Add(ListNames.IndexOf(Name));
+                    ListTracks.Add(ListNames.IndexOf(JumpClipName));
                 }
                 ListLast.Clear();
                 ListTransition.Clear();
                 ArrayPosed = new bool[ListNodes.Count];
             }
             Save(ListBase, ListNodes);
-            if (!Active || (Owner.DungeonMind != null && (Owner.DungeonMind.StrikeAnimationPlaying || Owner.DungeonMind.SpellAnimationPlaying)))
+            if (!Active || Owner.RealTimeAction.StrikeAnimationPlaying)
             {
                 ShownPhase = JumpPhases.Grounded;
                 AirLean = 0f;
@@ -224,18 +250,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Phase)
             {
                 case JumpPhases.Preparing:
-                    Armature.SetAnimationFrame(ListTracks[0], MathF.Min(1f, PreparationSeconds / .18f) * .2f, false);
+                    Armature.SampleMotionFrame(ListTracks[0], MathF.Min(1f, PreparationSeconds / .18f) * .2f, false);
                     Weight = SeatMotion.Smooth(PreparationSeconds / .07f);
                     break;
 
                 case JumpPhases.Rising:
-                    Armature.SetAnimationFrame(ListTracks[1], Math.Clamp(1f - VerticalSpeed / CharacterMotion.JumpVelocity, 0f, 1f) * .5f, false);
+                    Armature.SampleMotionFrame(ListTracks[1], Math.Clamp(1f - VerticalSpeed / CharacterMotion.JumpVelocity, 0f, 1f) * .5f, false);
                     break;
 
                 case JumpPhases.Falling:
-                    Armature.SetAnimationFrame(ListTracks[2], FlightSeconds % .6f, false);
+                    Armature.SampleMotionFrame(ListTracks[2], FlightSeconds % .6f, false);
                     Save(ListAir, ListNodes);
-                    Armature.SetAnimationFrame(ListTracks[3], FlightSeconds % .6f, false);
+                    Armature.SampleMotionFrame(ListTracks[3], FlightSeconds % .6f, false);
                     Blend(Armature, ListNodes, ListAir, Math.Clamp(-VerticalSpeed / 65f, 0f, 1f));
                     break;
 
@@ -247,7 +273,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Track = ListTracks[5];
                         Duration = .65f;
                     }
-                    Armature.SetAnimationFrame(Track, MathF.Min(LandingSeconds, Duration), false);
+                    Armature.SampleMotionFrame(Track, MathF.Min(LandingSeconds, Duration), false);
                     Weight = (1f - SeatMotion.Smooth((LandingSeconds - .12f) / (Duration - .12f))) * Math.Clamp(ImpactSpeed / 70f, .25f, 1f);
                     break;
             }
@@ -255,7 +281,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 float UsedWeight = Weight;
                 string Name = ListNodes[N].Name;
-                if (Phase == JumpPhases.Preparing && LaunchSpeed > Owner.Movement.BaseMoveSpeed * .5f && (Name.EndsWith("Leg", StringComparison.Ordinal) || Name.Contains("Foot") || Name.Contains("Toe")))
+                if (Phase == JumpPhases.Preparing && LaunchSpeed > Owner.Movement.BaseMoveSpeed * .5f && (Name.EndsWith("Leg", StringComparison.Ordinal) || Name.Contains("Foot")
+                    || Name.Contains("Toe")))
                 {
                     UsedWeight = 0f;
                 }
@@ -306,9 +333,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void Save(List<Matrix4x4> ListPose, IReadOnlyList<NodeInstance> ListNodes)
         {
             ListPose.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PoseNode in ListNodes)
             {
-                ListPose.Add(Node.LocalMatrix);
+                ListPose.Add(PoseNode.LocalMatrix);
             }
         }
 
@@ -331,6 +358,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Phase = JumpPhases.Grounded;
             Airborne = false;
+            AirJumpsUsed = 0;
             VerticalSpeed = 0f;
             UnsupportedSeconds = 0f;
             AirLean = 0f;

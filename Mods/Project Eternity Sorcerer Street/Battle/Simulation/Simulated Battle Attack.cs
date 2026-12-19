@@ -1,19 +1,15 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>One attack of a battle. The game plays its steps with the attack panels; the battle tester and the AI's battle forecast, which have no panels, play the same steps here in the order those panels open each other.</summary>
     public sealed class SimulatedBattleAttack
     {
-        public enum AttackSteps { BeforeAttack, BeforeDefense, AttackDamage, BeforeDamage, ApplyDamage, AfterDefense, AttackBonus, AfterEnemySurvived }
+        public enum AttackSteps { BeforeAttack, BeforeDefense, AttackDamage, ApplyDamage, AfterDefense, AttackBonus, AfterEnemySurvived }
 
         public readonly SorcererStreetBattleContext Battle;
         public readonly BattleCreatureInfo Attacker;
         public readonly BattleCreatureInfo Defender;
-        // The step the next advance will play. Read it only while IsComplete is false.
         public AttackSteps NextStep;
         public bool IsComplete;
-        // True for the step in which the hit landed: the host shows the attack then.
         public bool HitLandedThisStep;
-        // True for the step in which the damage was taken: the host shows the reflection and the confusion then.
         public bool DamageAppliedThisStep;
         private int DamageDealt;
 
@@ -26,7 +22,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NextStep = AttackSteps.BeforeAttack;
         }
 
-        // The host advances only after its bars, its attack animations and the abilities of the previous step have finished.
         public void StartNextPhase()
         {
             HitLandedThisStep = false;
@@ -49,14 +44,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case AttackSteps.AttackDamage:
                     HitLandedThisStep = true;
                     ActionPanelBattleAttackDamagePhase.StartHit(Attacker, Defender, out bool HitFollows);
-                    NextStep = AttackSteps.BeforeDamage;
-                    IsComplete = !HitFollows;
-                    return;
-
-                case AttackSteps.BeforeDamage:
-                    Battle.SetBattleAbilityOwner(Defender, Attacker);
-                    Battle.AbilitySequence.StartAbilities(ActionPanelBattleBeforeDamagePhase.RequirementName);
                     NextStep = AttackSteps.ApplyDamage;
+                    IsComplete = !HitFollows;
                     return;
 
                 case AttackSteps.ApplyDamage:

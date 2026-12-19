@@ -237,9 +237,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ActiveAssembly != null)
             {
                 Dictionary<string, BattleMapActionPanel> DicActionPanelMap = BattleMapActionPanel.LoadFromAssembly(ActiveAssembly, typeof(ActionPanelLifeSimPlayer), this);
-                foreach (KeyValuePair<string, BattleMapActionPanel> ActiveRequirement in DicActionPanelMap)
+                foreach (KeyValuePair<string, BattleMapActionPanel> MapActionPanelEntry in DicActionPanelMap)
                 {
-                    DicActionPanel.Add(ActiveRequirement.Key, ActiveRequirement.Value);
+                    DicActionPanel.Add(MapActionPanelEntry.Key, MapActionPanelEntry.Value);
                 }
             }
 

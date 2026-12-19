@@ -5,11 +5,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// The one player for board music, menu clicks, relocation stings, and the narrator.
-    /// Load points it at the map that just opened and swaps that map's board track in.
-    /// Spoken lines and their order stay on <see cref="Narrator"/>.
-    /// </summary>
     public sealed class SorcererStreetAudio
     {
         private static SorcererStreetAudio Audio;
@@ -17,8 +12,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SorcererStreetMap Map;
         private readonly Narrator Voice;
         private bool CreatureBattleMusicActive;
-        private bool KeepNarrator;
-        private bool Detached;
 
         private FMOD.FMODSound SpecialTerrainBookDrawTheme;
         private FMOD.FMODSound CreatureDepartureSound;
@@ -63,35 +56,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Audio.ReleaseArrivalSounds();
             Audio.ReleaseMenuSounds();
             Audio.ReleaseBoardRotationSounds();
-            if (Audio.KeepNarrator)
-            {
-                Audio.Detached = true;
-                if (GameScreen.FMODSystem != null && GameScreen.FMODSystem.sndActiveBGM != null)
-                {
-                    GameScreen.FMODSystem.sndActiveBGM.Stop();
-                }
-                return;
-            }
             Audio.Voice.Stop();
             Audio = null;
-        }
-
-        public static void UpdateDetached()
-        {
-            if (Audio == null || !Audio.Detached)
-            {
-                return;
-            }
-            Audio.Update();
-            if (!Audio.Voice.IsSpeaking())
-            {
-                Audio = null;
-            }
-        }
-
-        public static bool CeremonyPlaying()
-        {
-            return Audio != null && Audio.KeepNarrator && Audio.Voice.IsSpeaking();
         }
 
         public static void Update(SorcererStreetMap Map)
@@ -214,29 +180,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Current.Voice.Play(Narrator.Single(Narrator.InsufficientMagicPath));
         }
 
-        public static void PlayMatchEnd(SorcererStreetMap Map)
+        public static void PlayMatchEnd(SorcererStreetMap Map, Player Winner)
         {
             SorcererStreetAudio Current = For(Map);
             if (Current == null)
             {
                 return;
             }
-            Current.KeepNarrator = true;
-            int WinningTeam = -1;
-            if (Map.ActivePlayerIndex >= 0 && Map.ActivePlayerIndex < Map.ListPlayer.Count)
-            {
-                WinningTeam = Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex;
-            }
             bool LocalWon = false;
             bool LocalLost = false;
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
-                Player ActivePlayer = Map.ListPlayer[P];
-                if (!ActivePlayer.IsPlayerControlled || ActivePlayer.TeamIndex < 0)
+                Player ControlledPlayer = Map.ListPlayer[P];
+                if (!ControlledPlayer.IsPlayerControlled || ControlledPlayer.TeamIndex < 0)
                 {
                     continue;
                 }
-                if (ActivePlayer.TeamIndex == WinningTeam)
+                if (ControlledPlayer.TeamIndex == Winner.TeamIndex)
                 {
                     LocalWon = true;
                 }
@@ -478,7 +438,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static SorcererStreetAudio For(SorcererStreetMap Map)
         {
-            if (Audio == null || Audio.Detached || Audio.Map != Map)
+            if (Audio == null || Audio.Map != Map)
             {
                 return null;
             }
@@ -742,7 +702,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureRelocationLandChangeSound.Play(0.75f);
         }
 
-        // The story boards that turn play their own sound with the turn.
         public void PlayBoardRotation(string RotationSoundPath)
         {
             if (Map.IsServer || Map.Content == null || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
@@ -856,7 +815,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             string FullPath = "Content/Assets/BGM/" + MusicPath;
-            FMOD.FMODSound Theme = new FMOD.FMODSound(GameScreen.FMODSystem, FullPath);
+            FMOD.FMODSound Theme = new FMOD.FMODSound(GameScreen.FMODSystem, FullPath, true);
             Theme.SetLoop(true);
             return Theme;
         }

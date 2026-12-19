@@ -23,7 +23,7 @@ if ($TaskMachine -ne 0x8664 -or ($TaskDllCharacteristics -band 0x1000) -eq 0) {
     throw 'The selected DLL must be an x64 AppContainer/UWP binary. Desktop FMOD binaries cannot be used.'
 }
 
-$TaskDestination = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\External\FMOD 2.03 UWP\x64'))
+$TaskDestination = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\External\FMOD\UWP x64'))
 New-Item -ItemType Directory -Force -Path $TaskDestination | Out-Null
 Copy-Item -LiteralPath $TaskSourceLibrary -Destination (Join-Path $TaskDestination 'fmod.dll') -Force
 Get-FileHash -LiteralPath (Join-Path $TaskDestination 'fmod.dll') -Algorithm SHA256

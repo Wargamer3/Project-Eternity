@@ -22,6 +22,8 @@ namespace ProjectEternity
 
         private CustomSpriteBatch spriteBatch;
         private List<GameScreen> ListGameScreen;
+        private TimeSpan PreviousElapsedTimeLimit;
+        private bool RestoreElapsedTimeLimit;
 
         public Game()
         {
@@ -63,7 +65,11 @@ namespace ProjectEternity
             if (SoundSystem.AudioFound)
                 SoundEffect.MasterVolume = 1;
             //Create a new Title screen.
-            GameScreen FirstScreen = new FanprestoScreen();
+            GameScreen FirstScreen = GameScreens.LifeSimScreen.LifeSimLoadScreen.OpenScenePlaytest(Environment.GetCommandLineArgs());
+            if (FirstScreen == null)
+            {
+                FirstScreen = new FanprestoScreen();
+            }
             FirstScreen.Load();
             FirstScreen.ListGameScreen = ListGameScreen;
             ListGameScreen.Add(FirstScreen);
@@ -88,9 +94,15 @@ namespace ProjectEternity
         /// <param name="gameTime">Provides a snapshot of timing values.</param>
         protected override void Update(GameTime gameTime)
         {
+            if (RestoreElapsedTimeLimit)
+            {
+                MaxElapsedTime = PreviousElapsedTimeLimit;
+                RestoreElapsedTimeLimit = false;
+            }
             Constants.TotalGameTime = gameTime.TotalGameTime.TotalSeconds;
             KeyboardHelper.UpdateKeyboardStatus();
             MouseHelper.MouseStateCurrent = Mouse.GetState();
+            MouseHelper.WindowActive = IsActive;
             CheatCodeHelper.Update(gameTime);
 
             if (GameScreen.FMODSystem != null)
@@ -126,7 +138,26 @@ namespace ProjectEternity
                     else
                     {
                         //Update everything in the GameScreen List and delete it if not Alive.
-                        ListGameScreen[S].Update(gameTime);
+                        GameScreen UpdatedScreen = ListGameScreen[S];
+                        bool LoadingContent = UpdatedScreen.NextUpdateLoadsContent;
+                        if (LoadingContent)
+                        {
+                            UpdatedScreen.NextUpdateLoadsContent = false;
+                            ResetElapsedTime();
+                        }
+                        UpdatedScreen.Update(gameTime);
+                        if (LoadingContent && IsFixedTimeStep && !RestoreElapsedTimeLimit)
+                        {
+                            // The load already took real time. Allow one fixed step on the next
+                            // tick and discard the rest of the load without waiting another frame.
+                            PreviousElapsedTimeLimit = MaxElapsedTime;
+                            MaxElapsedTime = TargetElapsedTime;
+                            RestoreElapsedTimeLimit = true;
+                        }
+                        else if (LoadingContent && !IsFixedTimeStep)
+                        {
+                            ResetElapsedTime();
+                        }
                     }
                 }
             }

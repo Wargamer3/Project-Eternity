@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //Activated by For Each Creature once for every creature it places in the context.
     public sealed class SorcererStreetEachCreatureRequirement : SorcererStreetRequirement
     {
         public SorcererStreetEachCreatureRequirement()

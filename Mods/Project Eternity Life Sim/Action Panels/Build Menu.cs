@@ -10,27 +10,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class ActionPanelBuildMenu : ActionPanelLifeSimPlayer
     {
         private const string PanelName = "BuildMenu";
+        private const int SaveGameOption = 3;
 
         int Tab;
         int Cursor;
         int Category;
         int Focus;
         int Assign;
-        readonly string[] Tabs;
-        readonly string[] PausePage;
-        readonly string[] AssignLabels;
-        readonly string[] SideLabels;
+        readonly string[] ArrayTabLabel;
+        readonly string[] ArrayPauseOption;
+        readonly string[] ArrayDeviceLabel;
+        readonly string[] ArraySplitSideLabel;
         int Side;
-        readonly PlayerOneDevices[] AssignChoices;
+        readonly PlayerOneDevices[] ArrayDeviceChoice;
 
         public ActionPanelBuildMenu(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, false)
         {
-            Tabs = new string[] { "Pause", "Buy", "Build", "Character" };
-            PausePage = new string[] { "Resume", "Player assignation", "Split side" };
-            AssignLabels = new string[] { "Keyboard", "Gamepad 1", "Keyboard and Gamepad 1" };
-            SideLabels = new string[] { "Second player on the right", "Second player on the left" };
-            AssignChoices = new PlayerOneDevices[] { PlayerOneDevices.Keyboard, PlayerOneDevices.Pad1, PlayerOneDevices.KeyboardAndPad1 };
+            ArrayTabLabel = new string[] { "Pause", "Buy", "Build", "Character" };
+            ArrayPauseOption = new string[] { "Resume", "Player assignation", "Split side", "Save Game" };
+            ArrayDeviceLabel = new string[] { "Keyboard", "Gamepad 1", "Keyboard and Gamepad 1" };
+            ArraySplitSideLabel = new string[] { "Second player on the right", "Second player on the left" };
+            ArrayDeviceChoice = new PlayerOneDevices[] { PlayerOneDevices.Keyboard, PlayerOneDevices.Pad1, PlayerOneDevices.KeyboardAndPad1 };
         }
 
         public override void OnSelect()
@@ -63,12 +64,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.F1))
+            if (Owner.KeyPressed(Microsoft.Xna.Framework.Input.Keys.F1) || Owner.EditorPressed())
             {
                 Owner.Session.ApplyKey(Microsoft.Xna.Framework.Input.Keys.F1);
                 if (Owner.Session.AdminOpen)
                 {
-                    AddToPanelListAndSelect(new ActionPanelAdminMenu(Owner, MapManager, ListActionMenuChoice));
+                    AddToPanelListAndSelect(ActionPanelAdminMenu.Open(Owner, MapManager, ListActionMenuChoice));
                 }
 
                 Owner.EndKeys();
@@ -95,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Tab--;
                 if (Tab < 0)
                 {
-                    Tab = Tabs.Length - 1;
+                    Tab = ArrayTabLabel.Length - 1;
                 }
 
                 Cursor = 0;
@@ -104,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (ActiveInputManager.InputRightPressed())
             {
-                Tab = (Tab + 1) % Tabs.Length;
+                Tab = (Tab + 1) % ArrayTabLabel.Length;
                 Cursor = 0;
                 Category = 0;
                 Focus = 0;
@@ -155,7 +156,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Side--;
                 }
-                else if (ActiveInputManager.InputDownPressed() && Side < SideLabels.Length - 1)
+                else if (ActiveInputManager.InputDownPressed() && Side < ArraySplitSideLabel.Length - 1)
                 {
                     Side++;
                 }
@@ -182,13 +183,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Assign--;
                 }
-                else if (ActiveInputManager.InputDownPressed() && Assign < AssignChoices.Length - 1)
+                else if (ActiveInputManager.InputDownPressed() && Assign < ArrayDeviceChoice.Length - 1)
                 {
                     Assign++;
                 }
                 else if (Chose())
                 {
-                    MapManager.SetPlayerOne(AssignChoices[Assign]);
+                    MapManager.SetPlayerOne(ArrayDeviceChoice[Assign]);
                     Focus = 1;
                     Cursor = 1;
                 }
@@ -203,7 +204,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Tab--;
                     if (Tab < 0)
                     {
-                        Tab = Tabs.Length - 1;
+                        Tab = ArrayTabLabel.Length - 1;
                     }
 
                     Cursor = 0;
@@ -211,7 +212,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else if (ActiveInputManager.InputRightPressed())
                 {
-                    Tab = (Tab + 1) % Tabs.Length;
+                    Tab = (Tab + 1) % ArrayTabLabel.Length;
                     Cursor = 0;
                     Focus = 0;
                 }
@@ -246,7 +247,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ActiveInputManager.InputDownPressed())
             {
-                if (Cursor < PausePage.Length - 1)
+                if (Cursor < ArrayPauseOption.Length - 1)
                 {
                     Cursor++;
                 }
@@ -256,6 +257,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Chose())
             {
+                if (Cursor == SaveGameOption)
+                {
+                    MapManager.RequestManualSave();
+                    return;
+                }
+
                 if (Cursor <= 0)
                 {
                     Owner.Session.CloseBuild();
@@ -279,9 +286,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Focus = 2;
                 Assign = 0;
-                for (int A = 0; A < AssignChoices.Length; A++)
+                for (int A = 0; A < ArrayDeviceChoice.Length; A++)
                 {
-                    if (AssignChoices[A] == MapManager.PlayerOneChoice)
+                    if (ArrayDeviceChoice[A] == MapManager.PlayerOneChoice)
                     {
                         Assign = A;
                     }
@@ -299,7 +306,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                PageCount = BuildCatalog.Pages.Length;
+                PageCount = BuildCatalog.HouseholdPages.Length;
             }
             if (Category < 0 || Category >= PageCount)
             {
@@ -313,7 +320,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                Last = BuildCatalog.In(BuildCatalog.Pages[Category], MapManager.Home).Count - 1;
+                Last = BuildCatalog.In(BuildCatalog.HouseholdPages[Category], MapManager.Home).Count - 1;
             }
             if (Cursor > Last)
             {
@@ -477,7 +484,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListStock[Cursor].Name;
             }
 
-            List<CatalogItem> ListCards = BuildCatalog.In(BuildCatalog.Pages[Category], MapManager.Home);
+            List<CatalogItem> ListCards = BuildCatalog.In(BuildCatalog.HouseholdPages[Category], MapManager.Home);
             if (Cursor < 0 || Cursor >= ListCards.Count)
             {
                 return null;
@@ -517,7 +524,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             int X = 40;
-            for (int T = 0; T < Tabs.Length; T++)
+            for (int T = 0; T < ArrayTabLabel.Length; T++)
             {
                 Color Ink;
                 if (T == Tab)
@@ -528,7 +535,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Ink = Color.White;
                 }
-                TextHelper.DrawText(g, Tabs[T], new Vector2(X, 20), Ink);
+                TextHelper.DrawText(g, ArrayTabLabel[T], new Vector2(X, 20), Ink);
                 X += 140;
             }
 
@@ -544,7 +551,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Tab == 1 && Focus != 0)
             {
-                BuildCatalog.Draw(g, BuildCatalog.Pages[Category], Cursor, Focus == 3, Funds, false);
+                BuildCatalog.Draw(g, BuildCatalog.HouseholdPages[Category], Cursor, Focus == 3, Funds, false);
                 TextHelper.DrawText(g, "Left Right categories    Up Down items    Enter buy    G grab    Cancel back", new Vector2(80, 40), Color.White);
                 return;
             }
@@ -577,16 +584,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Focus == 3)
                 {
                     int Y = 70;
-                    for (int S = 0; S < SideLabels.Length; S++)
+                    for (int S = 0; S < ArraySplitSideLabel.Length; S++)
                     {
                         string Line;
                         if (S == Side)
                         {
-                            Line = "> " + SideLabels[S];
+                            Line = "> " + ArraySplitSideLabel[S];
                         }
                         else
                         {
-                            Line = SideLabels[S];
+                            Line = ArraySplitSideLabel[S];
                         }
                         TextHelper.DrawText(g, Line, new Vector2(40, Y), Color.White);
                         Y += 28;
@@ -597,16 +604,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else if (Focus == 2)
                 {
                     int Y = 70;
-                    for (int A = 0; A < AssignLabels.Length; A++)
+                    for (int A = 0; A < ArrayDeviceLabel.Length; A++)
                     {
                         string Line;
                         if (A == Assign)
                         {
-                            Line = "> " + AssignLabels[A];
+                            Line = "> " + ArrayDeviceLabel[A];
                         }
                         else
                         {
-                            Line = AssignLabels[A];
+                            Line = ArrayDeviceLabel[A];
                         }
                         TextHelper.DrawText(g, Line, new Vector2(40, Y), Color.White);
                         Y += 28;
@@ -617,16 +624,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else
                 {
                     int Y = 70;
-                    for (int P = 0; P < PausePage.Length; P++)
+                    for (int P = 0; P < ArrayPauseOption.Length; P++)
                     {
                         string Line;
                         if (Focus != 0 && P == Cursor)
                         {
-                            Line = "> " + PausePage[P];
+                            Line = "> " + ArrayPauseOption[P];
                         }
                         else
                         {
-                            Line = PausePage[P];
+                            Line = ArrayPauseOption[P];
                         }
                         TextHelper.DrawText(g, Line, new Vector2(40, Y), Color.White);
                         Y += 28;

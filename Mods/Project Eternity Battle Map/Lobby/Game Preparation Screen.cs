@@ -102,6 +102,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         protected Color BackgroundColor = Color.FromNonPremultiplied(65, 70, 65, 255);
 
         public GamePreparationScreen(BattleMapOnlineClient OnlineGameClient, CommunicationClient OnlineCommunicationClient, RoomInformations Room)
+            : base(ContentFallback)
         {
             this.OnlineGameClient = OnlineGameClient;
             this.OnlineCommunicationClient = OnlineCommunicationClient;
@@ -206,6 +207,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             SoundSystem.ReleaseSound(sndBGM);
             SoundSystem.ReleaseSound(sndButtonOver);
             SoundSystem.ReleaseSound(sndButtonClick);
+            SoundSystem.ReleaseSound(sndButtonDeny);
+            CubeBackground.Unload();
         }
 
         public override void Update(GameTime gameTime)
@@ -528,6 +531,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             else
             {
                 sndButtonClick.Play();
+                //The waiting room music ends with the room. Update plays it again when this screen is back on top.
+                sndBGM.Stop();
 
                 BattleMap NewMap;
 
@@ -549,9 +554,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 AddPlayersToMap(NewMap);
 
+                //The map goes on the screen list first so the screens its Init pushes, such as an opening scene, stay above it.
+                ListGameScreen.Insert(0, NewMap);
                 NewMap.Init();
                 NewMap.TogglePreview(true);
-                ListGameScreen.Insert(0, NewMap);
             }
         }
 

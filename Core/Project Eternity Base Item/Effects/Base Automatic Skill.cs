@@ -199,35 +199,59 @@ namespace ProjectEternity.Core.Item
             }
 
 
-            BaseSkillActivation SkillActivation = null;
+            List<BaseSkillActivation> ListWeightedActivation = new List<BaseSkillActivation>();
             for (int A = 0; A < CurrentSkillLevel.ListActivation.Count; A++)
             {
-                bool HasActivated = CurrentSkillLevel.ListActivation[A].CanActivate(SkillRequirementToActivate, Name);
-
-                if (HasActivated)
+                BaseSkillActivation ActiveActivation = CurrentSkillLevel.ListActivation[A];
+                if (!ActiveActivation.CanActivate(SkillRequirementToActivate, Name))
                 {
-                    if (CurrentSkillLevel.ListActivation[A].Weight == -1)
-                    {
-                        CurrentSkillLevel.ListActivation[A].Activate(Name);
-                    }
-                    else if (SkillActivation == null || CurrentSkillLevel.ListActivation[A].Weight > SkillActivation.Weight)
-                    {
-                        SkillActivation = CurrentSkillLevel.ListActivation[A];
-                    }
+                    continue;
+                }
 
-
-                    if (CurrentSkillLevel.ActivationsCount > 0)
-                    {
-                        CurrentSkillLevel.ActivationsCount--;
-                    }
+                if (ActiveActivation.Weight == -1)
+                {
+                    ActivateRolledActivation(ActiveActivation);
+                }
+                else
+                {
+                    ListWeightedActivation.Add(ActiveActivation);
                 }
             }
 
-
-            if (SkillActivation != null)
+            while (ListWeightedActivation.Count > 0)
             {
-                SkillActivation.Activate(Name);
+                BaseSkillActivation HeaviestActivation = ListWeightedActivation[0];
+                foreach (BaseSkillActivation WeightedActivation in ListWeightedActivation)
+                {
+                    if (WeightedActivation.Weight > HeaviestActivation.Weight)
+                    {
+                        HeaviestActivation = WeightedActivation;
+                    }
+                }
+
+                if (ActivateRolledActivation(HeaviestActivation))
+                {
+                    return;
+                }
+
+                ListWeightedActivation.Remove(HeaviestActivation);
             }
+        }
+
+        private bool ActivateRolledActivation(BaseSkillActivation RolledActivation)
+        {
+            if (!RolledActivation.RollActivationChance())
+            {
+                return false;
+            }
+
+            RolledActivation.ForceActivate(Name);
+            if (CurrentSkillLevel.ActivationsCount > 0)
+            {
+                CurrentSkillLevel.ActivationsCount--;
+            }
+
+            return true;
         }
     }
 }

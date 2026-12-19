@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public string ActiveCharacterName;
         public List<string> ActiveText;
         public SimpleAnimation ActiveCharacterSprite;
+        public CharacterQuote SelectedCharacterQuote;
         public string PortraitPath;
 
         public Quote()

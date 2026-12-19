@@ -53,6 +53,20 @@
             this.txtSacredColors = new System.Windows.Forms.TextBox();
             this.gbPanthenon = new System.Windows.Forms.GroupBox();
             this.gbDivineBenefit = new System.Windows.Forms.GroupBox();
+            this.gbUnlockableRequirements = new System.Windows.Forms.GroupBox();
+            this.cbRequirementType = new System.Windows.Forms.ComboBox();
+            this.pgRequirement = new System.Windows.Forms.PropertyGrid();
+            this.btnDeleteUnlockRequirement = new System.Windows.Forms.Button();
+            this.lsUnlockRequirements = new System.Windows.Forms.ListBox();
+            this.lblRequirementType = new System.Windows.Forms.Label();
+            this.btnAddUnlockRequirement = new System.Windows.Forms.Button();
+            this.gbUnlockables = new System.Windows.Forms.GroupBox();
+            this.cbUnlockableType = new System.Windows.Forms.ComboBox();
+            this.lblUnlockableType = new System.Windows.Forms.Label();
+            this.pgUnlockable = new System.Windows.Forms.PropertyGrid();
+            this.btnDeleteUnlockable = new System.Windows.Forms.Button();
+            this.lsUnlockables = new System.Windows.Forms.ListBox();
+            this.btnAddUnlockable = new System.Windows.Forms.Button();
             this.gbDivineIntercession = new System.Windows.Forms.GroupBox();
             this.txtMinorBoon = new System.Windows.Forms.TextBox();
             this.btnSetMinorBoon = new System.Windows.Forms.Button();
@@ -75,11 +89,6 @@
             this.txtDivineAttribute = new System.Windows.Forms.TextBox();
             this.btnSetDivineAttribute = new System.Windows.Forms.Button();
             this.lblDivineAttribute = new System.Windows.Forms.Label();
-            this.txtDivineFont = new System.Windows.Forms.TextBox();
-            this.btnSetDivineFont = new System.Windows.Forms.Button();
-            this.lblDivineFont = new System.Windows.Forms.Label();
-            this.lblDivineSanctification = new System.Windows.Forms.Label();
-            this.txtDivineSanctification = new System.Windows.Forms.TextBox();
             this.txtDivineSkill = new System.Windows.Forms.TextBox();
             this.btnSetDivineSkill = new System.Windows.Forms.Button();
             this.lblDivineSkill = new System.Windows.Forms.Label();
@@ -115,6 +124,8 @@
             this.txtCategory.SuspendLayout();
             this.gbPanthenon.SuspendLayout();
             this.gbDivineBenefit.SuspendLayout();
+            this.gbUnlockableRequirements.SuspendLayout();
+            this.gbUnlockables.SuspendLayout();
             this.gbDivineIntercession.SuspendLayout();
             this.txtMinorBoon.SuspendLayout();
             this.txtModerateBoon.SuspendLayout();
@@ -123,7 +134,6 @@
             this.txtModerateCurse.SuspendLayout();
             this.txtMinorCurse.SuspendLayout();
             this.txtDivineAttribute.SuspendLayout();
-            this.txtDivineFont.SuspendLayout();
             this.txtDivineSkill.SuspendLayout();
             this.txtFavoredWeapon.SuspendLayout();
             this.gbDomains.SuspendLayout();
@@ -371,10 +381,6 @@
             this.gbDivineBenefit.Controls.Add(this.lblFavoredWeapon);
             this.gbDivineBenefit.Controls.Add(this.txtDivineSkill);
             this.gbDivineBenefit.Controls.Add(this.lblDivineSkill);
-            this.gbDivineBenefit.Controls.Add(this.lblDivineSanctification);
-            this.gbDivineBenefit.Controls.Add(this.txtDivineSanctification);
-            this.gbDivineBenefit.Controls.Add(this.txtDivineFont);
-            this.gbDivineBenefit.Controls.Add(this.lblDivineFont);
             this.gbDivineBenefit.Controls.Add(this.txtDivineAttribute);
             this.gbDivineBenefit.Controls.Add(this.lblDivineAttribute);
             this.gbDivineBenefit.Location = new System.Drawing.Point(413, 178);
@@ -631,59 +637,11 @@
             this.lblDivineAttribute.TabIndex = 75;
             this.lblDivineAttribute.Text = "Divine Attribute:";
             // 
-            // txtDivineFont
-            // 
-            this.txtDivineFont.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtDivineFont.Controls.Add(this.btnSetDivineFont);
-            this.txtDivineFont.Location = new System.Drawing.Point(325, 19);
-            this.txtDivineFont.Name = "txtDivineFont";
-            this.txtDivineFont.ReadOnly = true;
-            this.txtDivineFont.Size = new System.Drawing.Size(110, 20);
-            this.txtDivineFont.TabIndex = 78;
-            // 
-            // btnSetDivineFont
-            // 
-            this.btnSetDivineFont.Dock = System.Windows.Forms.DockStyle.Right;
-            this.btnSetDivineFont.FlatStyle = System.Windows.Forms.FlatStyle.System;
-            this.btnSetDivineFont.Location = new System.Drawing.Point(85, 0);
-            this.btnSetDivineFont.Margin = new System.Windows.Forms.Padding(0);
-            this.btnSetDivineFont.Name = "btnSetDivineFont";
-            this.btnSetDivineFont.Size = new System.Drawing.Size(21, 16);
-            this.btnSetDivineFont.TabIndex = 33;
-            this.btnSetDivineFont.TabStop = false;
-            this.btnSetDivineFont.Text = "...";
-            this.btnSetDivineFont.UseVisualStyleBackColor = true;
-            // 
-            // lblDivineFont
-            // 
-            this.lblDivineFont.AutoSize = true;
-            this.lblDivineFont.Location = new System.Drawing.Point(255, 22);
-            this.lblDivineFont.Name = "lblDivineFont";
-            this.lblDivineFont.Size = new System.Drawing.Size(64, 13);
-            this.lblDivineFont.TabIndex = 77;
-            this.lblDivineFont.Text = "Divine Font:";
-            // 
-            // lblDivineSanctification
-            // 
-            this.lblDivineSanctification.AutoSize = true;
-            this.lblDivineSanctification.Location = new System.Drawing.Point(7, 48);
-            this.lblDivineSanctification.Name = "lblDivineSanctification";
-            this.lblDivineSanctification.Size = new System.Drawing.Size(107, 13);
-            this.lblDivineSanctification.TabIndex = 81;
-            this.lblDivineSanctification.Text = "Divine Sanctification:";
-            // 
-            // txtDivineSanctification
-            // 
-            this.txtDivineSanctification.Location = new System.Drawing.Point(149, 45);
-            this.txtDivineSanctification.Name = "txtDivineSanctification";
-            this.txtDivineSanctification.Size = new System.Drawing.Size(285, 20);
-            this.txtDivineSanctification.TabIndex = 80;
-            // 
             // txtDivineSkill
             // 
             this.txtDivineSkill.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.txtDivineSkill.Controls.Add(this.btnSetDivineSkill);
-            this.txtDivineSkill.Location = new System.Drawing.Point(94, 71);
+            this.txtDivineSkill.Location = new System.Drawing.Point(94, 45);
             this.txtDivineSkill.Name = "txtDivineSkill";
             this.txtDivineSkill.ReadOnly = true;
             this.txtDivineSkill.Size = new System.Drawing.Size(110, 20);
@@ -705,7 +663,7 @@
             // lblDivineSkill
             // 
             this.lblDivineSkill.AutoSize = true;
-            this.lblDivineSkill.Location = new System.Drawing.Point(6, 73);
+            this.lblDivineSkill.Location = new System.Drawing.Point(6, 48);
             this.lblDivineSkill.Name = "lblDivineSkill";
             this.lblDivineSkill.Size = new System.Drawing.Size(62, 13);
             this.lblDivineSkill.TabIndex = 82;
@@ -715,7 +673,7 @@
             // 
             this.txtFavoredWeapon.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.txtFavoredWeapon.Controls.Add(this.btnSetFavoredWeapon);
-            this.txtFavoredWeapon.Location = new System.Drawing.Point(324, 72);
+            this.txtFavoredWeapon.Location = new System.Drawing.Point(324, 45);
             this.txtFavoredWeapon.Name = "txtFavoredWeapon";
             this.txtFavoredWeapon.ReadOnly = true;
             this.txtFavoredWeapon.Size = new System.Drawing.Size(110, 20);
@@ -737,7 +695,7 @@
             // lblFavoredWeapon
             // 
             this.lblFavoredWeapon.AutoSize = true;
-            this.lblFavoredWeapon.Location = new System.Drawing.Point(225, 75);
+            this.lblFavoredWeapon.Location = new System.Drawing.Point(225, 48);
             this.lblFavoredWeapon.Name = "lblFavoredWeapon";
             this.lblFavoredWeapon.Size = new System.Drawing.Size(93, 13);
             this.lblFavoredWeapon.TabIndex = 84;
@@ -959,11 +917,154 @@
             this.txtDivineIntercessionDescription.Size = new System.Drawing.Size(285, 20);
             this.txtDivineIntercessionDescription.TabIndex = 87;
             // 
+            // gbUnlockableRequirements
+            // 
+            this.gbUnlockableRequirements.Controls.Add(this.cbRequirementType);
+            this.gbUnlockableRequirements.Controls.Add(this.pgRequirement);
+            this.gbUnlockableRequirements.Controls.Add(this.btnDeleteUnlockRequirement);
+            this.gbUnlockableRequirements.Controls.Add(this.lsUnlockRequirements);
+            this.gbUnlockableRequirements.Controls.Add(this.lblRequirementType);
+            this.gbUnlockableRequirements.Controls.Add(this.btnAddUnlockRequirement);
+            this.gbUnlockableRequirements.Enabled = false;
+            this.gbUnlockableRequirements.Location = new System.Drawing.Point(1381, 27);
+            this.gbUnlockableRequirements.Name = "gbUnlockableRequirements";
+            this.gbUnlockableRequirements.Size = new System.Drawing.Size(256, 422);
+            this.gbUnlockableRequirements.TabIndex = 86;
+            this.gbUnlockableRequirements.TabStop = false;
+            this.gbUnlockableRequirements.Text = "Unlockable Requirements";
+            // 
+            // cbRequirementType
+            // 
+            this.cbRequirementType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbRequirementType.FormattingEnabled = true;
+            this.cbRequirementType.Location = new System.Drawing.Point(6, 120);
+            this.cbRequirementType.Name = "cbRequirementType";
+            this.cbRequirementType.Size = new System.Drawing.Size(244, 21);
+            this.cbRequirementType.TabIndex = 73;
+            this.cbRequirementType.SelectedIndexChanged += new System.EventHandler(this.cbRequirementType_SelectedIndexChanged);
+            // 
+            // pgRequirement
+            // 
+            this.pgRequirement.Location = new System.Drawing.Point(6, 147);
+            this.pgRequirement.Name = "pgRequirement";
+            this.pgRequirement.Size = new System.Drawing.Size(244, 255);
+            this.pgRequirement.TabIndex = 69;
+            // 
+            // btnDeleteUnlockRequirement
+            // 
+            this.btnDeleteUnlockRequirement.Location = new System.Drawing.Point(163, 48);
+            this.btnDeleteUnlockRequirement.Name = "btnDeleteUnlockRequirement";
+            this.btnDeleteUnlockRequirement.Size = new System.Drawing.Size(87, 23);
+            this.btnDeleteUnlockRequirement.TabIndex = 68;
+            this.btnDeleteUnlockRequirement.Text = "Delete";
+            this.btnDeleteUnlockRequirement.UseVisualStyleBackColor = true;
+            this.btnDeleteUnlockRequirement.Click += new System.EventHandler(this.btnDeleteUnlockRequirement_Click);
+            // 
+            // lsUnlockRequirements
+            // 
+            this.lsUnlockRequirements.FormattingEnabled = true;
+            this.lsUnlockRequirements.Location = new System.Drawing.Point(9, 19);
+            this.lsUnlockRequirements.Name = "lsUnlockRequirements";
+            this.lsUnlockRequirements.Size = new System.Drawing.Size(148, 82);
+            this.lsUnlockRequirements.TabIndex = 65;
+            this.lsUnlockRequirements.SelectedIndexChanged += new System.EventHandler(this.lsUnlockRequirements_SelectedIndexChanged);
+            // 
+            // lblRequirementType
+            // 
+            this.lblRequirementType.AutoSize = true;
+            this.lblRequirementType.Location = new System.Drawing.Point(6, 104);
+            this.lblRequirementType.Name = "lblRequirementType";
+            this.lblRequirementType.Size = new System.Drawing.Size(94, 13);
+            this.lblRequirementType.TabIndex = 28;
+            this.lblRequirementType.Text = "Requirement Type";
+            // 
+            // btnAddUnlockRequirement
+            // 
+            this.btnAddUnlockRequirement.Location = new System.Drawing.Point(163, 19);
+            this.btnAddUnlockRequirement.Name = "btnAddUnlockRequirement";
+            this.btnAddUnlockRequirement.Size = new System.Drawing.Size(87, 23);
+            this.btnAddUnlockRequirement.TabIndex = 25;
+            this.btnAddUnlockRequirement.Text = "Add";
+            this.btnAddUnlockRequirement.UseVisualStyleBackColor = true;
+            this.btnAddUnlockRequirement.Click += new System.EventHandler(this.btnAddUnlockRequirement_Click);
+            // 
+            // gbUnlockables
+            // 
+            this.gbUnlockables.Controls.Add(this.cbUnlockableType);
+            this.gbUnlockables.Controls.Add(this.lblUnlockableType);
+            this.gbUnlockables.Controls.Add(this.pgUnlockable);
+            this.gbUnlockables.Controls.Add(this.btnDeleteUnlockable);
+            this.gbUnlockables.Controls.Add(this.lsUnlockables);
+            this.gbUnlockables.Controls.Add(this.btnAddUnlockable);
+            this.gbUnlockables.Location = new System.Drawing.Point(1119, 27);
+            this.gbUnlockables.Name = "gbUnlockables";
+            this.gbUnlockables.Size = new System.Drawing.Size(256, 422);
+            this.gbUnlockables.TabIndex = 85;
+            this.gbUnlockables.TabStop = false;
+            this.gbUnlockables.Text = "Devotee Unlockables";
+            // 
+            // cbUnlockableType
+            // 
+            this.cbUnlockableType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbUnlockableType.FormattingEnabled = true;
+            this.cbUnlockableType.Location = new System.Drawing.Point(6, 120);
+            this.cbUnlockableType.Name = "cbUnlockableType";
+            this.cbUnlockableType.Size = new System.Drawing.Size(244, 21);
+            this.cbUnlockableType.TabIndex = 72;
+            this.cbUnlockableType.SelectedIndexChanged += new System.EventHandler(this.cbUnlockableType_SelectedIndexChanged);
+            // 
+            // lblUnlockableType
+            // 
+            this.lblUnlockableType.AutoSize = true;
+            this.lblUnlockableType.Location = new System.Drawing.Point(6, 104);
+            this.lblUnlockableType.Name = "lblUnlockableType";
+            this.lblUnlockableType.Size = new System.Drawing.Size(88, 13);
+            this.lblUnlockableType.TabIndex = 70;
+            this.lblUnlockableType.Text = "Unlockable Type";
+            // 
+            // pgUnlockable
+            // 
+            this.pgUnlockable.Location = new System.Drawing.Point(6, 147);
+            this.pgUnlockable.Name = "pgUnlockable";
+            this.pgUnlockable.Size = new System.Drawing.Size(244, 255);
+            this.pgUnlockable.TabIndex = 69;
+            // 
+            // btnDeleteUnlockable
+            // 
+            this.btnDeleteUnlockable.Location = new System.Drawing.Point(163, 48);
+            this.btnDeleteUnlockable.Name = "btnDeleteUnlockable";
+            this.btnDeleteUnlockable.Size = new System.Drawing.Size(87, 23);
+            this.btnDeleteUnlockable.TabIndex = 68;
+            this.btnDeleteUnlockable.Text = "Delete";
+            this.btnDeleteUnlockable.UseVisualStyleBackColor = true;
+            this.btnDeleteUnlockable.Click += new System.EventHandler(this.btnDeleteUnlockable_Click);
+            // 
+            // lsUnlockables
+            // 
+            this.lsUnlockables.FormattingEnabled = true;
+            this.lsUnlockables.Location = new System.Drawing.Point(9, 19);
+            this.lsUnlockables.Name = "lsUnlockables";
+            this.lsUnlockables.Size = new System.Drawing.Size(148, 82);
+            this.lsUnlockables.TabIndex = 65;
+            this.lsUnlockables.SelectedIndexChanged += new System.EventHandler(this.lsUnlockables_SelectedIndexChanged);
+            // 
+            // btnAddUnlockable
+            // 
+            this.btnAddUnlockable.Location = new System.Drawing.Point(163, 19);
+            this.btnAddUnlockable.Name = "btnAddUnlockable";
+            this.btnAddUnlockable.Size = new System.Drawing.Size(87, 23);
+            this.btnAddUnlockable.TabIndex = 25;
+            this.btnAddUnlockable.Text = "Add";
+            this.btnAddUnlockable.UseVisualStyleBackColor = true;
+            this.btnAddUnlockable.Click += new System.EventHandler(this.btnAddUnlockable_Click);
+            // 
             // DeityEditor
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(1130, 461);
+            this.ClientSize = new System.Drawing.Size(1649, 461);
+            this.Controls.Add(this.gbUnlockableRequirements);
+            this.Controls.Add(this.gbUnlockables);
             this.Controls.Add(this.gbClericSpells);
             this.Controls.Add(this.gbAlternateDomain);
             this.Controls.Add(this.gbDomains);
@@ -986,6 +1087,10 @@
             this.gbPanthenon.PerformLayout();
             this.gbDivineBenefit.ResumeLayout(false);
             this.gbDivineBenefit.PerformLayout();
+            this.gbUnlockableRequirements.ResumeLayout(false);
+            this.gbUnlockableRequirements.PerformLayout();
+            this.gbUnlockables.ResumeLayout(false);
+            this.gbUnlockables.PerformLayout();
             this.gbDivineIntercession.ResumeLayout(false);
             this.gbDivineIntercession.PerformLayout();
             this.txtMinorBoon.ResumeLayout(false);
@@ -995,7 +1100,6 @@
             this.txtModerateCurse.ResumeLayout(false);
             this.txtMinorCurse.ResumeLayout(false);
             this.txtDivineAttribute.ResumeLayout(false);
-            this.txtDivineFont.ResumeLayout(false);
             this.txtDivineSkill.ResumeLayout(false);
             this.txtFavoredWeapon.ResumeLayout(false);
             this.gbDomains.ResumeLayout(false);
@@ -1009,6 +1113,20 @@
         }
 
         #endregion
+        private System.Windows.Forms.GroupBox gbUnlockableRequirements;
+        private System.Windows.Forms.ComboBox cbRequirementType;
+        private System.Windows.Forms.PropertyGrid pgRequirement;
+        private System.Windows.Forms.Button btnDeleteUnlockRequirement;
+        private System.Windows.Forms.ListBox lsUnlockRequirements;
+        private System.Windows.Forms.Label lblRequirementType;
+        private System.Windows.Forms.Button btnAddUnlockRequirement;
+        private System.Windows.Forms.GroupBox gbUnlockables;
+        private System.Windows.Forms.ComboBox cbUnlockableType;
+        private System.Windows.Forms.Label lblUnlockableType;
+        private System.Windows.Forms.PropertyGrid pgUnlockable;
+        private System.Windows.Forms.Button btnDeleteUnlockable;
+        private System.Windows.Forms.ListBox lsUnlockables;
+        private System.Windows.Forms.Button btnAddUnlockable;
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
         private System.Windows.Forms.GroupBox gbItemInformation;
@@ -1035,9 +1153,6 @@
         private System.Windows.Forms.GroupBox gbPanthenon;
         private System.Windows.Forms.GroupBox gbDivineBenefit;
         private System.Windows.Forms.GroupBox gbDivineIntercession;
-        private System.Windows.Forms.TextBox txtDivineFont;
-        private System.Windows.Forms.Button btnSetDivineFont;
-        private System.Windows.Forms.Label lblDivineFont;
         private System.Windows.Forms.TextBox txtDivineAttribute;
         private System.Windows.Forms.Button btnSetDivineAttribute;
         private System.Windows.Forms.Label lblDivineAttribute;
@@ -1067,8 +1182,6 @@
         private System.Windows.Forms.TextBox txtDivineSkill;
         private System.Windows.Forms.Button btnSetDivineSkill;
         private System.Windows.Forms.Label lblDivineSkill;
-        private System.Windows.Forms.Label lblDivineSanctification;
-        private System.Windows.Forms.TextBox txtDivineSanctification;
         private System.Windows.Forms.Label lblParentPanthenon;
         private System.Windows.Forms.TextBox txtParentPanthenon;
         private System.Windows.Forms.ListBox lsPanthenonMembers;

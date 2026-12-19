@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The result of a battle. The game plays its steps with the result panels; the battle tester and the AI's battle forecast, which have no panels, play the same steps here in the order those panels open each other.</summary>
     public sealed class SimulatedBattleResult
     {
         public enum ResultSteps
@@ -15,7 +14,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public readonly SorcererStreetBattleContext Battle;
-        // Null in the AI's forecast, which plays on copies and has no board.
         public readonly SorcererStreetMap Map;
         private readonly List<ResultSteps> ListStep;
         private readonly List<int> ListStepAttackOrderIndex;
@@ -36,7 +34,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // The step the next advance will play. Read them only while IsComplete is false.
         public ResultSteps NextStep
         {
             get
@@ -111,7 +108,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListStepAttackOrderIndex.Add(AttackOrderIndex);
         }
 
-        // The host advances only after its bars and queued animations have finished.
         public void AdvanceBattleSequence()
         {
             Started = true;
@@ -175,7 +171,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return;
 
                 case ResultSteps.VictoryEnd:
-                    // The winner's victory abilities are over: a battle played without a board counts the creature it destroyed now.
                     VictoryCompletedThisStep = VictoryStepHasWinner;
                     return;
 

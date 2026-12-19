@@ -2,7 +2,6 @@
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Every card an end of match reward can give, sorted by reward category. Extra cards are never given.</summary>
     public class CardRewardPool
     {
         public List<Card> ListRewardCard;
@@ -13,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListRewardCard = new List<Card>();
             DicListRewardCardByCategory = new Dictionary<BoardCardReward.RewardCategories, List<Card>>();
 
-            foreach (CardInfo GlobalCard in CardBook.LoadGlobalBook().ListCard)
+            foreach (CardInfo GlobalCard in CardBook.LoadAllCardsBook(null).ListCard)
             {
                 if (GlobalCard.Card.Rarity == Card.CardRarities.Extra)
                 {

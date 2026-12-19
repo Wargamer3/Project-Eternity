@@ -18,7 +18,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         const float CameraHeight = 700;
         const float CameraDistance = 500;
-        // Width of one square in the tile models. The models are scaled so that it matches Map.TileSize.
         const float TileModelSize = 39.3701f;
 
         private SorcererStreetMap Map;
@@ -27,7 +26,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Effect ColorEffect;
         private BasicEffect PolygonEffect;
         private Texture2D sprCursor;
-        private Tile3D Cursor;
         private Tile3D CreatureMarker;
         private List<Tile3D> ListEditorCursorFace;
 
@@ -39,9 +37,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private List<Tile3D> ListPathArrow;
         private Dictionary<string, Vector3> DicDamageNumberByPosition;
         private Dictionary<string, Animated3DModel> DicTileModelByPath;
+        private Dictionary<string, Animated3DModel> DicCreatureModelByPath;
         private List<PlacedTileModel> ListPlacedTileModel;
         private AnimatedModelDrawBatch TileModelBatch;
         private AlphaTestEffect TileModelEffect;
+        private bool IsBoardRebuildPending;
 
         protected Point MapSize
         {
@@ -56,10 +56,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ListIgnoredTerrain = new List<DrawableTile>();
             DicTileModelByPath = new Dictionary<string, Animated3DModel>();
+            DicCreatureModelByPath = new Dictionary<string, Animated3DModel>();
             ListPlacedTileModel = new List<PlacedTileModel>();
+            DicTileBorder = new Dictionary<Texture2D, Tile3DHolder>();
+            ListTileBorderHolder = new List<Tile3DHolder>();
             this.Map = Map;
             sprCursor = Map.sprCursor;
-            // Tile construction accepts map X/Y ground coordinates and Z height, then converts to render coordinates.
             CreatureMarker = Terrain3D.CreateTile3D(0, new Vector3(-Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0),
                 new Vector3(-Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), Map.TileSize, Point.Zero, Map.TileSize.X, Map.TileSize.Y, 0);
             ListEditorCursorFace = new List<Tile3D>();
@@ -108,8 +110,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void CreateMap(SorcererStreetMap Map, LayerHolderSorcererStreet LayerManager)
         {
-            DicTileBorder = new Dictionary<Texture2D, Tile3DHolder>();
-            ListTileBorderHolder = new List<Tile3DHolder>();
+            foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
+            {
+                BorderHolder.Unload();
+            }
+
+            DicTileBorder.Clear();
+            ListTileBorderHolder.Clear();
 
             for (int L = 0; L < LayerManager.ListLayer.Count; L++)
             {
@@ -124,8 +131,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreateTileModels(Map, LayerManager);
         }
 
-        /// <summary>Places the models of each square's terrain type, centered on the square at its height, and loads each model once.
-        /// A terrain change rebuilds the map, which places the new type's models. The editor preview draws the same models.</summary>
         private void CreateTileModels(SorcererStreetMap Map, LayerHolderSorcererStreet LayerManager)
         {
             ListPlacedTileModel.Clear();
@@ -150,11 +155,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             continue;
                         }
 
-                        //Placed on the map's own grid. A platform map adds its world matrix when drawing.
                         float TerrainHeight = (ActiveTerrain.Height + L) * Map.LayerHeight;
                         Matrix World = Matrix.CreateScale(TileModelScale) * Matrix.CreateTranslation(X * Map.TileSize.X + Map.TileSize.X / 2f, TerrainHeight, Y * Map.TileSize.Y + Map.TileSize.Y / 2f);
 
-                        //Squares hiding a creature below are drawn see-through.
                         float Opacity = 1f;
                         if (ListIgnoredTerrain.Contains(ActiveLayer.ArrayTile[X, Y]))
                         {
@@ -189,6 +192,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return TileModel;
         }
 
+        private void BindCreatureModel(SorcererStreetUnit CreaturePiece)
+        {
+            Animated3DModel CreatureModel;
+            if (!DicCreatureModelByPath.TryGetValue(CreaturePiece.GltfPath, out CreatureModel))
+            {
+                CreatureModel = SorcererStreetGltf.LoadBoardModel(Map.Content, CreaturePiece.GltfPath);
+                DicCreatureModelByPath.Add(CreaturePiece.GltfPath, CreatureModel);
+            }
+
+            if (CreaturePiece.UnitGltfModel != CreatureModel)
+            {
+                CreaturePiece.SetCreatureBoardModel(CreatureModel);
+            }
+        }
+
         protected void CreateMap(SorcererStreetMap Map, MapLayer Owner, int LayerIndex)
         {
             foreach (SubMapLayer ActiveSubLayer in Owner.ListSubLayer)
@@ -209,11 +227,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     TerrainSorcererStreet ActiveTerrain = Owner.ArrayTerrain[X, Y];
                     AddLandBorder(ActiveTerrain, X, Y, (ActiveTerrain.Height + LayerIndex) * Map.LayerHeight + 0.05f);
                 }
-            }
-
-            for (int L = 0; L < Owner.ListSubLayer.Count; L++)
-            {
-                CreateMap(Map, Owner.ListSubLayer[L], LayerIndex);
             }
         }
 
@@ -361,16 +374,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Update(GameTime gameTime)
         {
-            if (Map.ActivePlatform == null && (!Map.IsAPlatform || Map.IsPlatformActive) && !Map.IsServer)
-            {
-                int X = (int)Map.CursorPositionVisible.X / Map.TileSize.X;
-                int Y = (int)Map.CursorPositionVisible.Y / Map.TileSize.Y;
-                float Z = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTerrain[X, Y].WorldPosition.Z + 0.3f;
-                DrawableTile ActiveTerrain = Map.LayerManager.ListLayer[(int)Map.CursorPosition.Z].ArrayTile[X, Y];
-                Terrain3D ActiveTerrain3D = ActiveTerrain.Terrain3DInfo;
-                Cursor = ActiveTerrain3D.CreateTile3D(0, Point.Zero, X, Y, Z, Map.CursorPosition.Z + 0.3f, Map.TileSize, Map.TileSize, new List<Texture2D>() { sprCursor }, Z, Z, Z, Z, 0)[0];
-            }
-
             if (!Map.IsAPlatform && !Map.IsServer)
             {
                 Vector3 ActivePlayerPosition = Map.CursorPosition;
@@ -416,10 +419,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (ActivePlayer.GamePiece.UnitGltfModel != null)
                 {
                     ActivePlayer.GamePiece.UnitGltfModel.Update(gameTime);
-                }
-                else if (ActivePlayer.GamePiece.Unit3DModel != null)
-                {
-                    ActivePlayer.GamePiece.Unit3DModel.Update(gameTime);
                 }
             }
 
@@ -691,7 +690,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Reset()
         {
-            CreateMap(Map, Map.LayerManager);
+            IsBoardRebuildPending = true;
+        }
+
+        public void Unload()
+        {
+            if (!Map.IsServer)
+            {
+                PolygonEffect.Dispose();
+                TileModelBatch.Dispose();
+                TileModelEffect.Dispose();
+
+                foreach (Tile3DHolder BorderHolder in ListTileBorderHolder)
+                {
+                    BorderHolder.Unload();
+                }
+
+                foreach (Animated3DModel TileModel in DicTileModelByPath.Values)
+                {
+                    TileModel.Dispose();
+                }
+
+                foreach (Animated3DModel CreatureModel in DicCreatureModelByPath.Values)
+                {
+                    CreatureModel.Dispose();
+                }
+            }
         }
 
         public void CursorMoved()
@@ -832,7 +856,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListPlayerFound;
         }
 
-        // Each board model is drawn at its own board scale.
         public static float GetBoardModelScale(SorcererStreetMap Map, float BoardScale)
         {
             return BoardScale * Map.GetNativeToBoardScale() / SorcererStreetGltf.ScaleVersusXnb;
@@ -856,6 +879,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Draw(CustomSpriteBatch g)
         {
+            if (IsBoardRebuildPending)
+            {
+                IsBoardRebuildPending = false;
+                CreateMap(Map, Map.LayerManager);
+            }
+
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.PointWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
@@ -865,7 +894,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DrawCamera = Map.Camera3DOverride;
             }
             Matrix View = DrawCamera.View;
-            //A platform map draws its own grid through its world matrix. A new drawable starts at identity, so the matrix is applied on each draw.
             SetWorld(Map.World);
             Matrix World = PolygonEffect.World;
             PolygonEffect.Projection = DrawCamera.Projection;
@@ -971,7 +999,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // The markers ignore depth, so they come after the land models or those would cover them.
         private void DrawLandMarkers(CustomSpriteBatch g)
         {
             g.GraphicsDevice.DepthStencilState = DepthStencilState.None;
@@ -1023,7 +1050,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             g.GraphicsDevice.SamplerStates[0] = SamplerState.PointWrap;
 
-            // Props such as the scenery use the board camera's projection so they stay on the squares.
             for (int P = 0; P < Owner.ListProp.Count; ++P)
             {
                 Owner.ListProp[P].Projection = PolygonEffect.Projection;
@@ -1086,7 +1112,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActivePlayer.GamePiece.ItemHeld.Item3D.Draw(GameScreen.GraphicsDevice);
                 }
 
-                if (ActivePlayer.GamePiece.UnitGltfModel != null || ActivePlayer.GamePiece.Unit3DModel != null)
+                if (ActivePlayer.GamePiece.UnitGltfModel != null)
                 {
                     DrawPlayerBody(g, View, ActivePlayer, CurrentPosition, new Vector3(Scale), true);
                 }
@@ -1134,7 +1160,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActivePlayer.GamePiece.ItemHeld.Item3D.Draw(GameScreen.GraphicsDevice);
                 }
 
-                if (ActivePlayer.GamePiece.UnitGltfModel != null || ActivePlayer.GamePiece.Unit3DModel != null)
+                if (ActivePlayer.GamePiece.UnitGltfModel != null)
                 {
                     DrawPlayerBody(g, View, ActivePlayer, CurrentPosition, BodyScale, Walking);
                 }
@@ -1171,7 +1197,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(270));
             }
 
-            //A player on a turning platform turns with it, then faces their travel direction again once the turn ends, as in the original.
             foreach (PlatformRotation ActiveRotation in Map.ListPlatformRotation)
             {
                 if (ActiveRotation.TurningPlatform.HasSquareUnder(ActivePlayer.GamePiece.Position))
@@ -1192,7 +1217,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 PlayerModel.PlayAnimation(AnimationIndex);
                 if (SpellReaction != null && SpellReaction.AnimationIndex >= 0)
                 {
-                    // Players can share a model. Sample the reaction only while drawing this piece.
                     double BoardAnimationSeconds = PlayerModel.AnimationSeconds;
                     PlayerModel.PlayAnimation(SpellReaction.AnimationIndex);
                     PlayerModel.SetAnimationSeconds(SpellReaction.Seconds);
@@ -1204,17 +1228,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     SorcererStreetGltf.Draw(PlayerModel, View, PolygonEffect.Projection, SorcererStreetGltf.Board(Place));
                 }
-            }
-            else
-            {
-                string AnimationName = "Idle";
-                if (Walking)
-                {
-                    AnimationName = "Walking";
-                }
-
-                ActivePlayer.GamePiece.Unit3DModel.ModelToDraw.PlayAnimation(AnimationName);
-                ActivePlayer.GamePiece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, Place);
             }
         }
 
@@ -1230,15 +1243,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 SorcererStreetUnit Piece = DefendingTerrain.DefendingCreature.GamePiece;
                 Matrix World = Matrix.CreateScale(Map.CreatureActions.GetScale(DefendingTerrain.DefendingCreature) * SpellScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature, GetBoardModelScale(Map, DefendingTerrain.DefendingCreature.BoardScale));
-                if (Piece.UnitGltfModel != null)
-                {
-                    Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World));
-                }
-                else
-                {
-                    Piece.Unit3DModel.DisableLights();
-                    Piece.Unit3DModel.Draw3D(g.GraphicsDevice, View, PolygonEffect.Projection, World);
-                }
+                BindCreatureModel(Piece);
+                Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World));
             }
 
             g.End();

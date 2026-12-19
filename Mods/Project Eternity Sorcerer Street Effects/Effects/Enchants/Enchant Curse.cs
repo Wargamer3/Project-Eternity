@@ -1,6 +1,5 @@
 using System.IO;
 using ProjectEternity.Core.Item;
-using ProjectEternity.Core.Effects;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Every creature of the player is paralyzed until the player's next turn.
@@ -34,17 +33,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             Player CreatureOwner = Params.GlobalPlayerContext.ActivePlayer;
-            string TurnLifetime = SkillEffect.LifetimeTypeTurns + Params.GlobalPlayerContext.ActivePlayerIndex;
-
             foreach (TerrainSorcererStreet OwnedTerritory in CreatureOwner.ListSummonedCreature)
             {
-                SetEnchantParalysisEffect NewParalysisEffect = new SetEnchantParalysisEffect(Params);
-                NewParalysisEffect.Lifetime[0].LifetimeType = TurnLifetime;
-                NewParalysisEffect.Lifetime[0].LifetimeTypeValue = 1;
-                NewParalysisEffect.Lifetime[0].Lifetime = 1;
-
-                OwnedTerritory.DefendingCreature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewParalysisEffect, IconHolder.Icons.sprCreatureParalysis);
-                OwnedTerritory.DefendingCreature.ApplyEnchantParalysis();
+                ApplyParalysisEnchantEffect.ParalyzeCreature(Params, OwnedTerritory.DefendingCreature, Params.GlobalPlayerContext.ActivePlayerIndex, 1);
             }
 
             return "Curse";

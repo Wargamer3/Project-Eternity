@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly Vector3[] ArraySurface;
         public Vector3 Center;
         public Vector3 Forward;
+        public Vector3 Up;
         public float Span;
 
         public GroundContactMask()
@@ -125,18 +126,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        // A body read in the background loads its soles on the same worker, so the game thread finds them here.
         public static FootprintSoles Load(string Path)
         {
             FootprintSoles Soles;
-            if (DicModels.TryGetValue(Path, out Soles))
+            lock (DicModels)
             {
-                return Soles;
+                if (DicModels.TryGetValue(Path, out Soles))
+                {
+                    return Soles;
+                }
             }
             ModelRoot Root = ModelRoot.Load(Path);
             Soles = new FootprintSoles();
             Soles.Left = Capture(Root, "Left");
             Soles.Right = Capture(Root, "Right");
-            DicModels.Add(Path, Soles);
+            lock (DicModels)
+            {
+                DicModels[Path] = Soles;
+            }
             return Soles;
         }
 
@@ -256,6 +264,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix4x4.Invert(Foot.WorldMatrix, out Inverse);
             Sole.Center = Vector3.Transform(Right * Center.X + Forward * Center.Y + Up * Minimum.Z, Inverse);
             Sole.Forward = Vector3.TransformNormal(Forward, Inverse);
+            Sole.Up = Vector3.Normalize(Vector3.TransformNormal(Up, Inverse));
             float[] ArraySurface = new float[GroundContactMask.Resolution * GroundContactMask.Resolution];
             Array.Fill(ArraySurface, float.MaxValue);
             for (int T = 0; T < ListTriangles.Count; T += 3)

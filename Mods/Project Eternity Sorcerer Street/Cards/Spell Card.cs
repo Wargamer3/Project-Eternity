@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             FS.Close();
             if (Content != null)
             {
-                sprCard = Content.Load<Texture2D>("Sorcerer Street/Spell Cards/" + Path);
+                LoadCardAssets(Content);
             }
         }
 
@@ -115,6 +115,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
             return new SpellCard(this, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+        }
+
+        public override void LoadCardAssets(ContentManager Content)
+        {
+            sprCard = Content.Load<Texture2D>("Sorcerer Street/Spell Cards/" + Path);
         }
 
         public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)

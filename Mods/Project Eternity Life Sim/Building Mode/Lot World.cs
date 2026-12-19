@@ -51,6 +51,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (float)Math.Sqrt(GapX * GapX + GapY * GapY);
         }
 
+        // The same distance for HeightField.LevelPad, which samples the ground in doubles.
+        public float SignedDistance(double X, double Y)
+        {
+            return SignedDistance(Convert.ToSingle(X), Convert.ToSingle(Y));
+        }
+
         public static bool TryFromThreePoints(Vector2 Start, Vector2 End, Vector2 Across, out LotRect Rectangle)
         {
             Rectangle = new LotRect();
@@ -173,9 +179,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (MapInfo ActiveChunk in Loaded)
+            foreach (MapInfo LoadedChunk in Loaded)
             {
-                Cover(Lot, ActiveChunk);
+                Cover(Lot, LoadedChunk);
+            }
+        }
+
+        internal void Refresh(BuildingZone Lot, IEnumerable<MapInfo> Loaded)
+        {
+            Forget(Lot);
+            foreach (MapInfo Chunk in Loaded)
+            {
+                Cover(Lot, Chunk);
             }
         }
 
@@ -195,6 +210,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public void Attach(MapInfo Chunk)
         {
+            if (Chunk != null)
+            {
+                Chunk.Lots = this;
+            }
             foreach (BuildingZone ActiveLot in ListLot)
             {
                 Cover(ActiveLot, Chunk);
@@ -276,11 +295,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void Forget(BuildingZone Lot)
         {
-            foreach (ZoneFootprint ActiveFoot in Lot.Footprints)
+            foreach (ZoneFootprint LotFootprint in Lot.Footprints)
             {
-                if (ActiveFoot.Chunk != null && ActiveFoot.Chunk.Zones != null)
+                if (LotFootprint.Chunk != null && LotFootprint.Chunk.Zones != null)
                 {
-                    ActiveFoot.Chunk.Zones.Remove(Lot);
+                    LotFootprint.Chunk.Zones.Remove(Lot);
                 }
             }
 

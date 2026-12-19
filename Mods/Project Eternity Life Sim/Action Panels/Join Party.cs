@@ -17,10 +17,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            ListNextChoice.Clear();
             DungeonParty Party = MapManager.Home.Party;
             JoinKind Kind = DungeonParty.Kind(Party.Started, false, Party.Uncontrolled());
             if (Kind == JoinKind.PickNew)
             {
+                foreach (CharacterSave SavedCharacter in CharacterSave.GetCharacters(CharacterSave.GetWorldName(WorldStream.Slot)))
+                {
+                    AddChoiceToCurrentPanel(new ActionPanelClaimCharacter(Owner, MapManager, ListActionMenuChoice, SavedCharacter));
+                }
                 int Added = 0;
                 try
                 {
@@ -112,18 +117,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         readonly string Key;
         readonly bool Existing;
+        readonly CharacterSave Save;
+        readonly TownPerson Resident;
 
         public ActionPanelClaimCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string Key, bool Existing)
+            : this(Owner, MapManager, ListActionMenuChoice, Key, Existing, null)
+        {
+        }
+
+        internal ActionPanelClaimCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, CharacterSave Save)
+            : this(Owner, MapManager, ListActionMenuChoice, Save.Name, false, Save)
+        {
+        }
+
+        internal ActionPanelClaimCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, TownPerson Resident)
+            : this(Owner, MapManager, ListActionMenuChoice, Resident.Name, false, null)
+        {
+            this.Resident = Resident;
+        }
+
+        private ActionPanelClaimCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string Key, bool Existing, CharacterSave Save)
             : base("ClaimCharacter", Owner, MapManager, ListActionMenuChoice, true)
         {
             this.Key = Key;
             this.Existing = Existing;
+            this.Save = Save;
         }
 
         public override void OnSelect()
         {
             PlayerCharacter Who;
-            if (Existing)
+            if (Save != null)
+            {
+                Who = LoadSavedCharacter();
+                if (Who == null)
+                {
+                    RemoveFromPanelList(this);
+                    return;
+                }
+            }
+            else if (Resident != null)
+            {
+                Who = TownLife.BodyForPlacement(MapManager, Resident);
+                if (Who != null)
+                {
+                    FinishClaim(Who);
+                }
+            }
+            else if (Existing)
             {
                 Who = TakeExisting();
             }
@@ -156,7 +197,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who = Spellcast.Unlisted(Key);
                 if (GameScreen.GraphicsDevice != null)
                 {
-                    Who.Animation.WearSelectedBodyModel(GameScreen.GraphicsDevice);
+                    Who.Animation.LoadSelectedBodyModel(GameScreen.GraphicsDevice);
                 }
                 if (Who.SharedMapContex != null)
                 {
@@ -166,8 +207,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Who.Combat.Side = SkirmishSide.Hero;
 
-            string Id = Who.Name + "#" + Owner.Session.Seat;
-            Who.PartyId = Id;
             LifeSimMap Map;
             if (Here == null || Here.MapMapContainer == null)
             {
@@ -195,11 +234,73 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who.Movement.SetPosition(Spot);
                 Who.Movement.Body.CanJump = true;
+                Who.Movement.Body.CanWallRun = true;
                 Who.AI.SeedBelief();
                 Who.Init();
                 Here.Adopt(Who);
             }
 
+            FinishClaim(Who);
+            return Who;
+        }
+
+        private PlayerCharacter LoadSavedCharacter()
+        {
+            WorldSlot Slot = WorldStream.Slot;
+            if (Save.World != CharacterSave.GetWorldName(Slot) || !Slot.Holds(Save.ChunkX, Save.ChunkZ))
+            {
+                Owner.ReportCharacterSave("The saved location is unavailable in this world.");
+                return null;
+            }
+
+            foreach (PartyMember PartyCharacter in MapManager.Home.Party.Roster)
+            {
+                if (PartyCharacter.Body != null && PartyCharacter.Body.CharacterSaveId == Save.Id)
+                {
+                    Owner.ReportCharacterSave("That character is already in the party.");
+                    return null;
+                }
+            }
+
+            PlayerCharacter Who = Save.Load(MapManager, MapManager.Content, out string Message);
+            if (Who == null)
+            {
+                Owner.ReportCharacterSave(Message);
+                return null;
+            }
+            if (!TownLife.AttachSavedCharacter(MapManager, Who))
+            {
+                Owner.ReportCharacterSave("That character is already in use.");
+                return null;
+            }
+            MapInfo Here = WorldStream.ChunkAt(Save.ChunkX, Save.ChunkZ, true);
+            MapManager.AwakeMap(Here);
+            LifeSimMap Map = null;
+            if (Here.MapMapContainer != null)
+            {
+                Map = Here.MapMapContainer.ActiveMap as LifeSimMap;
+            }
+            if (Map != null)
+            {
+                Map.PlaceCharacter(Who, Save.Position);
+            }
+            else
+            {
+                Here.Adopt(Who);
+                Who.Movement.Body.CanJump = true;
+                Who.Movement.Body.CanWallRun = true;
+            }
+            Who.AI.SeedBelief();
+            Owner.Cursor.Place(Here, Save.Position);
+            FinishClaim(Who);
+            Owner.ReportCharacterSave("Loaded " + Who.Name + ".");
+            return Who;
+        }
+
+        private void FinishClaim(PlayerCharacter Who)
+        {
+            string Id = Who.Name + "#" + Owner.Session.Seat;
+            Who.PartyId = Id;
             TownLife.FileStanding(Who);
 
             Who.AI.AIControlled = false;
@@ -211,7 +312,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Owner.Session.LifeSelection = Who;
             }
 
-            return Who;
         }
 
         PlayerCharacter TakeExisting()
@@ -251,7 +351,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelClaimCharacter(Owner, MapManager, ListActionMenuChoice, Key, Existing);
+            return new ActionPanelClaimCharacter(Owner, MapManager, ListActionMenuChoice, Key, Existing, Save);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -260,6 +360,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override string ToString()
         {
+            if (Save != null)
+            {
+                return "Load " + Save.Name;
+            }
             return Key;
         }
     }

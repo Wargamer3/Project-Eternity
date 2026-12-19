@@ -53,11 +53,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static NodeInstance GetAxe(GltfModel Tree)
         {
-            foreach (NodeInstance Node in Tree.Armature.LogicalNodes)
+            foreach (NodeInstance TreeNode in Tree.Armature.LogicalNodes)
             {
-                if (Node.Name == "Axe")
+                if (TreeNode.Name == "Axe")
                 {
-                    return Node;
+                    return TreeNode;
                 }
             }
             return null;

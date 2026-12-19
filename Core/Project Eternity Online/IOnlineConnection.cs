@@ -17,19 +17,15 @@ namespace ProjectEternity.Core.Online
 
         RoleManager Roles { get; set; }
 
-        List<OnlineScript> ListAsyncOnlineScript { get; }
-
         void AddOrReplaceScripts(Dictionary<string, OnlineScript> DicNewScript);
 
         void Send(OnlineScript ScriptToSend);
 
-        void SendWriteBuffer();
+        void SendWriteBuffer(OnlineWriter BroadcastWriteBuffer);
 
-        IEnumerable<OnlineScript> ReadScripts();
+        List<OnlineScript> ExecuteReceivedScripts();
 
-        void StartReadingScriptAsync();
-
-        void StopReadingScriptAsync();
+        void WaitForReceivedScripts(int MaximumWaitInMilliseconds);
 
         void Close();
 

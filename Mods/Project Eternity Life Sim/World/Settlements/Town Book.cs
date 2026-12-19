@@ -27,6 +27,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class TownPerson
     {
+        public enum Jobs { None, Innkeeper, Cook, Merchant, Smith, Farmer, Guard, Laborer }
+
+        public static readonly List<Jobs> ListJobOrder;
+
         public string Id = string.Empty;
         public string Name = string.Empty;
         public int Town = -1;
@@ -34,11 +38,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Z;
         public bool Traveling;
         public bool Playable = true;
+        public string Template = string.Empty;
+        public float StandingHeight;
+        internal byte[] SavedInventory;
+        public int HomeLotId;
+        public Vector3 HomeBedPosition;
         public int Destination = -1;
         public int Way;
         public List<float> WayX;
         public List<float> WayZ;
         public Dictionary<string, int> Bag;
+        // The work this person does, the lot they do it at and the hours of their shift, in the clock's hours of the day. A shift
+        // that ends before it starts runs past midnight.
+        public Jobs Job;
+        public int WorkLotId;
+        public float ShiftStart;
+        public float ShiftEnd;
+
+        static TownPerson()
+        {
+            ListJobOrder = new List<Jobs>();
+            ListJobOrder.Add(Jobs.None);
+            ListJobOrder.Add(Jobs.Innkeeper);
+            ListJobOrder.Add(Jobs.Cook);
+            ListJobOrder.Add(Jobs.Merchant);
+            ListJobOrder.Add(Jobs.Smith);
+            ListJobOrder.Add(Jobs.Farmer);
+            ListJobOrder.Add(Jobs.Guard);
+            ListJobOrder.Add(Jobs.Laborer);
+        }
 
         public TownPerson()
         {
@@ -47,6 +75,85 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Bag = new Dictionary<string, int>();
         }
 
+        public FurnitureItem GetHomeBed(LotWorld Lots)
+        {
+            if (HomeLotId == 0 || Lots == null)
+            {
+                return null;
+            }
+            BuildingZone Home = Lots.Find(HomeLotId);
+            if (Home == null || Home.Structure == null || !Home.Structure.PiecesLoaded)
+            {
+                return null;
+            }
+            foreach (FurnitureItem Fixture in Home.Structure.Furniture)
+            {
+                if (Fixture.Position == HomeBedPosition && FurnitureUse.IsBed(Fixture))
+                {
+                    return Fixture;
+                }
+            }
+            return null;
+        }
+
+        public bool HasJob()
+        {
+            return Job != Jobs.None && WorkLotId != 0;
+        }
+
+        public bool IsOnShift(double HourOfDay)
+        {
+            if (!HasJob())
+            {
+                return false;
+            }
+            if (ShiftStart <= ShiftEnd)
+            {
+                return HourOfDay >= ShiftStart && HourOfDay < ShiftEnd;
+            }
+            return HourOfDay >= ShiftStart || HourOfDay < ShiftEnd;
+        }
+
+        public static string GetJobName(Jobs Job)
+        {
+            switch (Job)
+            {
+                case Jobs.Innkeeper:
+                    return "Innkeeper";
+
+                case Jobs.Cook:
+                    return "Cook";
+
+                case Jobs.Merchant:
+                    return "Merchant";
+
+                case Jobs.Smith:
+                    return "Smith";
+
+                case Jobs.Farmer:
+                    return "Farmer";
+
+                case Jobs.Guard:
+                    return "Guard";
+
+                case Jobs.Laborer:
+                    return "Laborer";
+
+                default:
+                    return "No job";
+            }
+        }
+
+        public static string GetHourLabel(float Hour)
+        {
+            int Minutes = Convert.ToInt32(MathF.Round(Hour * 60f));
+            return (Minutes / 60).ToString("00") + ":" + (Minutes % 60).ToString("00");
+        }
+
+        public string GetShiftLabel()
+        {
+            return GetHourLabel(ShiftStart) + "-" + GetHourLabel(ShiftEnd);
+        }
     }
 
     public class TownMail
@@ -57,8 +164,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public double Arrive;
     }
 
+    [FirstUpdateMethods(nameof(Step), nameof(Deliver))]
     public class TownBook
     {
+        // Format 6 adds each person's job, work lot and shift. Format 7 saves the spell each item of a resident's inventory holds,
+        // format 8 its daily uses and whether it is broken, format 9 the charges of a staff and whether its carrier prepares it,
+        // format 10 whether its light is lit, the hours it still burns and the light a spell gave it.
+        public const int Format = 10;
         public const float MetersPerHour = 80f;
         public const float DefaultRadius = 220f;
 
@@ -207,6 +319,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
+            return AdmitAt(Name, Town, X, Z, Playable);
+        }
+
+        internal TownPerson AdmitAt(string Name, int Town, float X, float Z, bool Playable)
+        {
             TownPerson Person = new TownPerson();
             Person.Id = WorldIndex.ToString() + ":" + NextId.ToString();
             NextId++;
@@ -604,9 +721,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Directory.CreateDirectory(Folder);
             }
 
-            using (FileStream Stream = new FileStream(Path, FileMode.Create, FileAccess.Write))
+            string Temporary = Path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                Save(Stream);
+                using (FileStream Stream = new FileStream(Temporary, FileMode.CreateNew, FileAccess.Write))
+                {
+                    Save(Stream);
+                    Stream.Flush(true);
+                }
+                File.Move(Temporary, Path, true);
+            }
+            finally
+            {
+                File.Delete(Temporary);
             }
         }
 
@@ -617,7 +744,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write((byte)'W');
             BW.Write((byte)'N');
             BW.Write((byte)'1');
-            BW.Write(3);
+            BW.Write(Format);
             BW.Write(WorldIndex);
             BW.Write(NextId);
             BW.Write(Towns.Count);
@@ -711,6 +838,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 WritePile(BW, Person.Bag);
                 BW.Write(Person.Playable);
+                BW.Write(Person.HomeLotId);
+                if (Person.HomeLotId != 0)
+                {
+                    BW.Write(Person.HomeBedPosition.X);
+                    BW.Write(Person.HomeBedPosition.Y);
+                    BW.Write(Person.HomeBedPosition.Z);
+                }
+                BW.Write(Person.Template);
+                if (Person.Template.Length > 0)
+                {
+                    BW.Write(Person.StandingHeight);
+                }
+                int Bytes = 0;
+                if (Person.SavedInventory != null)
+                {
+                    Bytes = Person.SavedInventory.Length;
+                }
+                BW.Write(Bytes);
+                if (Bytes > 0)
+                {
+                    BW.Write(Person.SavedInventory);
+                }
+                BW.Write(TownPerson.ListJobOrder.IndexOf(Person.Job));
+                BW.Write(Person.WorkLotId);
+                BW.Write(Person.ShiftStart);
+                BW.Write(Person.ShiftEnd);
             }
 
             BW.Write(Mail.Count);
@@ -762,7 +915,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Version = BR.ReadInt32();
-            if (Version < 1 || Version > 3)
+            if (Version != Format)
             {
                 return new TownBook();
             }
@@ -779,10 +932,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Town.Ground = BR.ReadSingle();
                 Town.ChunkX = BR.ReadInt32();
                 Town.ChunkZ = BR.ReadInt32();
-                if (Version >= 3)
-                {
-                    Town.Radius = BR.ReadSingle();
-                }
+                Town.Radius = BR.ReadSingle();
 
                 int Roads = BR.ReadInt32();
                 for (int R = 0; R < Roads; R++)
@@ -814,7 +964,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Person.Bag = ReadPile(BR);
-                Person.Playable = Version < 2 || BR.ReadBoolean();
+                Person.Playable = BR.ReadBoolean();
+                Person.HomeLotId = BR.ReadInt32();
+                if (Person.HomeLotId != 0)
+                {
+                    Person.HomeBedPosition = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+                }
+                Person.Template = BR.ReadString();
+                if (Person.Template.Length > 0)
+                {
+                    Person.StandingHeight = BR.ReadSingle();
+                }
+                int Bytes = BR.ReadInt32();
+                if (Bytes > 0)
+                {
+                    Person.SavedInventory = BR.ReadBytes(Bytes);
+                }
+                Person.Job = TownPerson.ListJobOrder[BR.ReadInt32()];
+                Person.WorkLotId = BR.ReadInt32();
+                Person.ShiftStart = BR.ReadSingle();
+                Person.ShiftEnd = BR.ReadSingle();
                 Book.People.Add(Person);
             }
 
@@ -838,9 +1007,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Destination >= 0 && Destination < Towns.Count)
             {
                 Dictionary<string, int> DicPile = this.Pile(Destination, Home);
-                foreach (KeyValuePair<string, int> Item in Person.Bag)
+                foreach (KeyValuePair<string, int> BagStack in Person.Bag)
                 {
-                    Work.Add(DicPile, Item.Key, Item.Value);
+                    Work.Add(DicPile, BagStack.Key, BagStack.Value);
                 }
 
                 Person.X = Towns[Destination].X;
@@ -1005,9 +1174,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BW.Write(Pile.Count);
-            foreach (KeyValuePair<string, int> Item in Pile)
+            foreach (KeyValuePair<string, int> StockEntry in Pile)
             {
-                string Key2 = Item.Key;
+                string Key2 = StockEntry.Key;
 
                 string KeyOrDefault;
 
@@ -1021,7 +1190,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 BW.Write(KeyOrDefault);
-                BW.Write(Item.Value);
+                BW.Write(StockEntry.Value);
             }
         }
 

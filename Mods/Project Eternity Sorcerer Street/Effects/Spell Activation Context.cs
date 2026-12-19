@@ -2,7 +2,6 @@
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell being cast and the targets chosen for it so far. Each step copies the context of the previous step and writes the target it chooses.</summary>
     public sealed class SpellActivationContext
     {
         public enum CardLocations { Hand, Book }
@@ -65,7 +64,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Location = SourceSpellContext.Location;
         }
 
-        /// <summary>The same spell aimed at a territory: its owner becomes the target, or the spell user when nobody owns it.</summary>
         public SpellActivationContext(SpellActivationContext SourceSpellContext, TerrainSorcererStreet TargetTerritory)
             : this(SourceSpellContext)
         {

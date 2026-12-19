@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Hair, skirt, and chest chains lag behind the body. Positions are kept in world space
     // so a jump, stop, or turn moves the anchor while the chain catches up.
-    public partial class BodySprings
+    public class BodySprings
     {
         const float MaxStep = 0.05f;
         const float SnapDistance = 48f;
@@ -89,9 +89,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            foreach (FurnitureItem Furniture in Map.LooseFurniture)
+            foreach (FurnitureItem LooseFurniture in Map.LooseFurniture)
             {
-                AddFurniture(Owner, Map, Furniture);
+                AddFurniture(Owner, Map, LooseFurniture);
             }
             ListNearbyStructures.Clear();
             if (Map.Structures != null)
@@ -100,11 +100,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float X = Origin.X + Owner.Position.X;
                 float Y = Origin.Y + Owner.Position.Y;
                 Map.Structures.Overlapping(X - 48f, Y - 48f, X + 48f, Y + 48f, ListNearbyStructures);
-                foreach (Structure Structure in ListNearbyStructures)
+                foreach (Structure NearbyStructure in ListNearbyStructures)
                 {
-                    foreach (FurnitureItem Furniture in Structure.Furniture)
+                    foreach (FurnitureItem StructureFurniture in NearbyStructure.Furniture)
                     {
-                        AddFurniture(Owner, Map, Furniture);
+                        AddFurniture(Owner, Map, StructureFurniture);
                     }
                 }
             }
@@ -694,9 +694,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
         
-                foreach (JsonElement Item in Document.RootElement.EnumerateArray())
+                foreach (JsonElement ColliderEntry in Document.RootElement.EnumerateArray())
                 {
-                    if (!Item.TryGetProperty("bone", out JsonElement BoneName) || BoneName.ValueKind != JsonValueKind.String)
+                    if (!ColliderEntry.TryGetProperty("bone", out JsonElement BoneName) || BoneName.ValueKind != JsonValueKind.String)
                     {
                         continue;
                     }
@@ -710,7 +710,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                     string Shape;
-                    if (Item.TryGetProperty("shape", out JsonElement ShapeName) && ShapeName.ValueKind == JsonValueKind.String)
+                    if (ColliderEntry.TryGetProperty("shape", out JsonElement ShapeName) && ShapeName.ValueKind == JsonValueKind.String)
                     {
                         Shape = ShapeName.GetString();
                     }
@@ -721,17 +721,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Collider ShapeCollider = new Collider
                     {
                         Bone = Bone,
-                        Mode = ReadByte(Item, "mode"),
-                        Group = ReadByte(Item, "group"),
-                        Mask = (ushort)ReadInt(Item, "mask"),
+                        Mode = ReadByte(ColliderEntry, "mode"),
+                        Group = ReadByte(ColliderEntry, "group"),
+                        Mask = (ushort)ReadInt(ColliderEntry, "mask"),
                         Kind = ShapeKind(Shape),
-                        Center = ReadVector(Item, "center"),
-                        Axis = ReadVector(Item, "axis"),
-                        Radius = ReadFloat(Item, "radius"),
-                        HalfLength = ReadFloat(Item, "height") * 0.5f,
-                        Half = ReadVector(Item, "half"),
-                        Rotation = ReadRotation(Item),
-                        ProjectInside = Item.TryGetProperty("project_inside", out JsonElement Projection) && Projection.ValueKind == JsonValueKind.True,
+                        Center = ReadVector(ColliderEntry, "center"),
+                        Axis = ReadVector(ColliderEntry, "axis"),
+                        Radius = ReadFloat(ColliderEntry, "radius"),
+                        HalfLength = ReadFloat(ColliderEntry, "height") * 0.5f,
+                        Half = ReadVector(ColliderEntry, "half"),
+                        Rotation = ReadRotation(ColliderEntry),
+                        ProjectInside = ColliderEntry.TryGetProperty("project_inside", out JsonElement Projection) && Projection.ValueKind == JsonValueKind.True,
                     };
                     if (ShapeCollider.Axis.LengthSquared() > 0.00000001f)
                     {
@@ -799,21 +799,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            string Side = Path.ChangeExtension(SourcePath, ".physics.json");
-            if (File.Exists(Side))
-            {
-                try
-                {
-                    return File.ReadAllText(Side);
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
-            }
-
             if (!File.Exists(SourcePath))
             {
                 return null;
@@ -822,9 +807,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             try
             {
                 ModelRoot Root = ModelRoot.Load(SourcePath);
-                foreach (Node Node in Root.LogicalNodes)
+                foreach (Node ModelNode in Root.LogicalNodes)
                 {
-                    string Found = ColliderText(Node.Extras);
+                    string Found = ColliderText(ModelNode.Extras);
                     if (!string.IsNullOrEmpty(Found))
                     {
                         return Found;

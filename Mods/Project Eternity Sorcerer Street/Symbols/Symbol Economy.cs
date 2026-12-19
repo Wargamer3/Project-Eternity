@@ -9,6 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const int MaximumHolding = 999;
 
         private readonly Dictionary<ElementalAffinity, int> DicSymbolPrice;
+        private readonly Dictionary<ElementalAffinity, int> DicAnnouncedSymbolPrice;
         private readonly Dictionary<ElementalAffinity, int> DicLandValue;
 
         public static readonly IReadOnlyList<ElementalAffinity> Elements = Array.AsReadOnly(new[] {
@@ -18,11 +19,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SymbolMarket(Dictionary<ElementalAffinity, int> DicInitialLandValue)
         {
             DicSymbolPrice = new Dictionary<ElementalAffinity, int>();
+            DicAnnouncedSymbolPrice = new Dictionary<ElementalAffinity, int>();
             DicLandValue = new Dictionary<ElementalAffinity, int>();
             foreach (ElementalAffinity Element in Elements)
             {
                 int Value = DicInitialLandValue[Element];
                 DicSymbolPrice.Add(Element, Math.Max(10, Value / 40));
+                DicAnnouncedSymbolPrice.Add(Element, DicSymbolPrice[Element]);
                 DicLandValue.Add(Element, Value);
             }
         }
@@ -30,6 +33,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int GetPrice(ElementalAffinity Element)
         {
             return DicSymbolPrice[Element];
+        }
+
+        public int GetAnnouncedPrice(ElementalAffinity Element)
+        {
+            return DicAnnouncedSymbolPrice[Element];
+        }
+
+        public void SetAnnouncedPrice(ElementalAffinity Element, int Price)
+        {
+            DicAnnouncedSymbolPrice[Element] = Price;
         }
 
         public void SetPrice(ElementalAffinity Element, int Price)
@@ -50,15 +63,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
-        public void ReducePrice(ElementalAffinity Element, int Percent)
+        public void ChangePrice(ElementalAffinity Element, int Percent)
         {
             int Price = GetPrice(Element);
-            SetPrice(Element, Price - Price * Percent / 100);
+            SetPrice(Element, Price + Price * Percent / 100);
         }
 
         public void UpdateLandValue(ElementalAffinity Element, int NewValue)
         {
-            // Signed division truncates toward zero; each update replaces the cache.
             DicSymbolPrice[Element] = Math.Max(1, Math.Min(99, DicSymbolPrice[Element] + (NewValue - DicLandValue[Element]) / 100));
             DicLandValue[Element] = NewValue;
         }
@@ -108,32 +120,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void ReducePrices(int Percent)
-        {
-            ReducePrices(Percent, null);
-        }
-
-        public void ReducePrices(int Percent, ElementalAffinity? TargetElement)
-        {
-            Map.UpdateTotalMagic();
-            foreach (Area ActiveArea in Map.ListArea)
-            {
-                SymbolMarket Market = GetMarket(ActiveArea);
-                if (TargetElement.HasValue)
-                {
-                    Market.ReducePrice(TargetElement.Value, Percent);
-                }
-                else
-                {
-                    foreach (ElementalAffinity Element in SymbolMarket.Elements)
-                    {
-                        Market.ReducePrice(Element, Percent);
-                    }
-                }
-            }
-            Map.UpdateTotalMagic();
-        }
-
         public void Update()
         {
             foreach (Area ActiveArea in Map.ListArea)
@@ -172,7 +158,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return TotalSymbolHoldingValue;
         }
 
-        /// <summary>The symbols the owner holds across every area and element, as the magic deficiency menu counts them.</summary>
         public int GetHoldingCount(Player SymbolOwner)
         {
             int TotalSymbolCount = 0;

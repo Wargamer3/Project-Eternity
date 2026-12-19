@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ChangeTerrainLevelEffect : SorcererStreetCreatureEffect
+    public sealed class ChangeTerrainLevelEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Change Terrain Level";
 
@@ -37,11 +37,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             CardAbilities CreatureAbilities = ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            Player.PlayerAbilities TerrainOwnerAbilities = ExpectedCreatureState.Territory.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            Player.PlayerAbilities TerrainOwnerAbilities = ExpectedCreatureState.Owner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
 
             if (!TerrainOwnerAbilities.LandLevelLock && !CreatureAbilities.LandLevelLock && (_LevelIncrease >= 0 || !CreatureAbilities.LandLevelDowngradeLock))
             {

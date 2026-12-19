@@ -15,6 +15,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        public EatSpecificFoodEffect(LifeSimCharacterParams Params)
+            : base(Name, false, Params)
+        {
+        }
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -40,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override BaseEffect DoCopy()
         {
-            EatSpecificFoodEffect NewEffect = new EatSpecificFoodEffect();
+            EatSpecificFoodEffect NewEffect = new EatSpecificFoodEffect(Params);
 
             return NewEffect;
         }

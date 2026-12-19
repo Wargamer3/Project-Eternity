@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private string AttackAnimationPath;
         private readonly string DeathAnimationPath;
         private bool LeftSideAttackRightSide;
-        private BattleCardAnimation AttackAnimation;
+        private CreatureCardAnimation AttackAnimation;
         private SimpleAnimation PreviousAnimation;
         private bool Finished;
 
@@ -46,11 +46,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            BattleCardAnimation LoadedAttackAnimation = new BattleCardAnimation(AttackAnimationPath, Defender, LeftSideAttackRightSide, false, false, Map.Content);
+            CreatureCardAnimation LoadedAttackAnimation = new CreatureCardAnimation(AttackAnimationPath, Defender, LeftSideAttackRightSide, false, false, Map.Content);
             if (Map.Content != null)
             {
                 LoadedAttackAnimation.LoadOnBattleCard();
-                // The attack's damage is already applied, so a defeated target keeps the death animation chosen by this attack.
                 if (Defender.FinalHP <= 0 && DeathAnimationPath != null)
                 {
                     Defender.PendingCardDeathAnimationPath = DeathAnimationPath;

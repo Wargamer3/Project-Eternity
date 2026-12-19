@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly List<PlayerCharacter> Assigned;
         public bool AdminOpen;
+        // The world editor the admin menu opened last, for RemoteControlServer, which checks it is still among the player's panels.
+        public ActionPanelWorldEditor OpenedWorldEditor;
         public bool BuildOpen;
         public CameraStyle View = CameraStyle.Free;
         public CameraStyle ViewBeforeFight = CameraStyle.Eyes;
@@ -24,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public HouseholdState Home;
         public string HouseholdId = HouseholdState.Id;
         public bool InDungeon;
+        internal DungeonRun EnteredDungeon;
         public int DungeonAimX;
         public int DungeonAimY;
         public Vector3 DungeonCursorPosition;
@@ -228,6 +231,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TakeCharacter(Next);
         }
 
+        // Switches between the eyes and the orbit behind the body while keeping the body under control.
+        public void ToggleFirstPerson()
+        {
+            if (View == CameraStyle.Eyes)
+            {
+                View = CameraStyle.Orbit;
+            }
+            else if (View == CameraStyle.Orbit)
+            {
+                View = CameraStyle.Eyes;
+            }
+        }
+
         public void SwitchAssigned(int Direction)
         {
             if (Assigned.Count == 0)
@@ -251,17 +267,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Index %= Assigned.Count;
             }
 
-            TakeCharacter(Assigned[Index]);
+            for (int Tried = 0; Tried < Assigned.Count; Tried++)
+            {
+                if (TrySelectSlot(Index + 1))
+                {
+                    return;
+                }
+                Index = (Index + System.Math.Sign(Direction) + Assigned.Count) % Assigned.Count;
+            }
         }
 
         public void SelectSlot(int OneBased)
         {
+            TrySelectSlot(OneBased);
+        }
+
+        internal bool TrySelectSlot(int OneBased)
+        {
             if (OneBased < 1 || OneBased > Assigned.Count)
             {
-                return;
+                return false;
             }
-
-            TakeCharacter(Assigned[OneBased - 1]);
+            PlayerCharacter Member = Assigned[OneBased - 1];
+            if (User != null && !InDungeon)
+            {
+                if (Member.Movement.ResidentChunk == null)
+                {
+                    if (TownLife.Book == null || TownLife.Game == null || string.IsNullOrEmpty(Member.TownPersonId))
+                    {
+                        return false;
+                    }
+                    TownPerson Resident = TownLife.Book.Find(Member.TownPersonId);
+                    if (Resident == null || Resident.Traveling || TownLife.BodyForPlacement(TownLife.Game, Resident) != Member || Member.Movement.ResidentChunk == null)
+                    {
+                        return false;
+                    }
+                }
+                if (Member.SharedMapContex.User != null && Member.SharedMapContex.User != User)
+                {
+                    return false;
+                }
+            }
+            TakeCharacter(Member);
+            return true;
         }
 
         public bool ToggleAssigned(PlayerCharacter Who)
@@ -298,6 +346,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Controlled.Movement.Parkour.Cancel("Released by player");
                 return true;
+            }
+            if (Controlled.Movement.WallRun.Active)
+            {
+                return Controlled.Movement.Jump();
             }
             if (Controlled.Movement.StartParkour())
             {
@@ -503,9 +555,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListText.Add("WIS: " + Who.WIS);
             ListText.Add("CHA: " + Who.CHA);
             ListText.Add("Needs (100 = satisfied)");
-            foreach (MotiveBar ActiveBar in Motives.Bars(Who))
+            foreach (MotiveBar MotiveToDisplay in Motives.Bars(Who))
             {
-                ListText.Add(ActiveBar.Name + ": " + ActiveBar.Fill + "/100");
+                ListText.Add(MotiveToDisplay.Name + ": " + MotiveToDisplay.Fill + "/100");
             }
 
             ListText.Add("Personality");
@@ -520,9 +572,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListText.Add("Relationships");
             if (Who.DicRelationshipByCharacter != null)
             {
-                foreach (KeyValuePair<PlayerCharacter, CharacterRelationship> Pair in Who.DicRelationshipByCharacter)
+                foreach (KeyValuePair<PlayerCharacter, CharacterRelationship> RelationshipEntry in Who.DicRelationshipByCharacter)
                 {
-                    CharacterRelationship Bond = Pair.Value;
+                    CharacterRelationship Bond = RelationshipEntry.Value;
                     string Other;
                     if (Bond.Other != null && !string.IsNullOrEmpty(Bond.Other.Name))
                     {

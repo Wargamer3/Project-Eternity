@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
 
@@ -8,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public abstract class MapSpellCast
     {
+        private const int ForgetHostileSpellUserPercent = 50;
+
         private readonly SorcererStreetMap Map;
         public readonly Player SpellUser;
         private readonly int SpellUserIndex;
@@ -42,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellUserIndex = Map.ListPlayer.IndexOf(SpellUser);
             CastingSpellType = TargetSpellContext.SpellType;
             Source = TargetSpellContext.Source;
-            FollowUp = new SpellCastFollowUp(Map, SpellUser);
+            FollowUp = new SpellCastFollowUp(Map);
             TargetSpellContext.FollowUp = FollowUp;
             ArrayCardToDiscard = new Card[ListDiscardedCard.Count];
             for (int C = 0; C < ListDiscardedCard.Count; C++)
@@ -84,6 +87,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Source.PayCosts(Map, CastingCost, ArrayCardToDiscard);
                 Params.GlobalSpellContext = TargetSpellContext;
+                RememberHostileSpellAI();
                 ExecuteSpell();
                 Source.FinishCast(Map);
             }
@@ -107,7 +111,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard TargetCreature = TargetTerritory.DefendingCreature;
             CardAbilities TargetAbilities = TargetCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            if (IsSingleTarget && TargetAbilities.TargetProtection && !TargetCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
+            if (IsSingleTarget && IsProtectedFromSingleTargetSpells(TargetCreature))
             {
                 return false;
             }
@@ -122,6 +126,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && TargetTerritory.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CreatureEnchantProtection;
 
             return !TargetAbilities.TargetEnchantProtection && !HasOwnerProtection;
+        }
+
+        public static bool IsProtectedFromSingleTargetSpells(CreatureCard TargetCreature)
+        {
+            return TargetCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TargetProtection
+                && !TargetCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
         }
 
         public static bool MeetsSpellRequirements(SorcererStreetMap Map, ManualSkill Spell, SpellActivationContext SpellContext)
@@ -157,7 +167,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return SpellRequirementsMet;
         }
 
-        // Aims the spell at its targets and asks each of its effects whether it would do something there.
         public static bool CanActivateSpellEffects(SorcererStreetMap Map, ManualSkill Spell, SpellActivationContext SpellContext)
         {
             CreatureCard TargetCreature = null;
@@ -189,6 +198,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         protected abstract void ExecuteSpell();
+
+        private void RememberHostileSpellAI()
+        {
+            if (SpellUser.LastHostileSpellUser != null && RandomHelper.Next(100) < ForgetHostileSpellUserPercent)
+            {
+                SpellUser.LastHostileSpellUser = null;
+            }
+
+            Player SpellTarget = TargetSpellContext.Target;
+            if (TargetSpellContext.Terrain != null && TargetSpellContext.Terrain.PlayerOwner != null)
+            {
+                SpellTarget = TargetSpellContext.Terrain.PlayerOwner;
+            }
+
+            if (SpellTarget != null && SpellTarget.TeamIndex != SpellUser.TeamIndex)
+            {
+                SpellTarget.LastHostileSpellUser = SpellUser;
+            }
+        }
 
         public void ShowCastFailure()
         {

@@ -143,6 +143,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         {
             SoundSystem.ReleaseSound(sndButtonOver);
             SoundSystem.ReleaseSound(sndButtonClick);
+            CubeBackground.Unload();
         }
 
         public override void Update(GameTime gameTime)

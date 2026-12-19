@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         void BuildWater()
         {
+            ArrayWetSampleCounts = new int[Global + 1, Global + 1];
             EaseSeams();
             int[] ArrayDown = new int[Global * Global];
             float[] ArrayAccum = new float[Global * Global];
@@ -660,6 +661,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         int GZ = Cell(ChunkZ, Z);
                         if (GX >= 0 && GZ >= 0 && GX < Global && GZ < Global)
                         {
+                                ArrayWetSampleCounts[GX + 1, GZ + 1] = 1;
                             Picture[GZ * Global + GX] = new Color(40, 90, 170);
                         }
                     }

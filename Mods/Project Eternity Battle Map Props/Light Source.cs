@@ -61,6 +61,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
+        public override void Unload()
+        {
+            Unit3D.Unload();
+            Light.Unload();
+        }
+
         public override void DoLoad(BinaryReader BR)
         {
             LightType = (LightTypes)BR.ReadByte();

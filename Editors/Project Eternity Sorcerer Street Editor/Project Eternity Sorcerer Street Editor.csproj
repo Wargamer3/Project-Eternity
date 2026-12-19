@@ -30,6 +30,16 @@
 
   <ItemGroup>
     <Compile Include="Batch Quote Form.cs" />
+    <Compile Include="Board Import Dialog.cs" />
+    <Compile Include="Board Import Dialog.Designer.cs" DependentUpon="Board Import Dialog.cs" />
+    <Compile Include="Board Table Importer.cs" />
+    <Compile Include="RSE Cinematic.cs" />
+    <Compile Include="RSE Cinematic Media.cs" />
+    <Compile Include="RSE Cutscene Models.cs" />
+    <Compile Include="RSE Story Bank.cs" />
+    <Compile Include="RSE Lighting.cs" />
+    <Compile Include="Rotating Scenery.cs" />
+    <Compile Include="Rotating Scenery Model.cs" />
     <Compile Include="Batch Quote Form.Designer.cs" DependentUpon="Batch Quote Form.cs" />
     <Compile Include="Character AI Editor.cs" />
     <Compile Include="Character AI Editor.Designer.cs" DependentUpon="Character AI Editor.cs" />
@@ -51,15 +61,18 @@
     <Compile Include="Project Eternity Sorcerer Street Tileset Editor.Designer.cs" DependentUpon="Project Eternity Sorcerer Street Tileset Editor.cs" />
     <Compile Include="Spell Editor.cs" />
     <Compile Include="Spell Editor.Designer.cs" DependentUpon="Spell Editor.cs" />
-    <Compile Include="Projec Eternity Visual Effect Editor.cs" />
-    <Compile Include="Projec Eternity Visual Effect Editor.Designer.cs" DependentUpon="Projec Eternity Visual Effect Editor.cs" />
-    <Compile Include="Effect Preview.cs" />
     <Compile Include="Skill Chain Editor.cs" />
     <Compile Include="Skill Chain Editor.Designer.cs" DependentUpon="Skill Chain Editor.cs" />
     <Compile Include="Spell Card Editor.cs" />
     <Compile Include="Spell Card Editor.Designer.cs" DependentUpon="Spell Card Editor.cs" />
+    <Compile Include="Shrine Event Editor.cs" />
+    <Compile Include="Shrine Event Editor.Designer.cs" DependentUpon="Shrine Event Editor.cs" />
+    <Compile Include="Shrine Type Editor.cs" />
+    <Compile Include="Shrine Type Editor.Designer.cs" DependentUpon="Shrine Type Editor.cs" />
     <Compile Include="Item Card Editor.cs" />
     <Compile Include="Item Card Editor.Designer.cs" DependentUpon="Item Card Editor.cs" />
+    <Compile Include="Map Lighting Dialog.cs" />
+    <Compile Include="Map Lighting Dialog.Designer.cs" DependentUpon="Map Lighting Dialog.cs" />
     <Compile Include="Map Statistics.cs" />
     <Compile Include="Map Statistics.Designer.cs" DependentUpon="Map Statistics.cs" />
     <Compile Include="Project Eternity Sorcerer Street Editor.cs" />

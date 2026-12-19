@@ -12,7 +12,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //Draws different shrine events from a list and lets the player choose the one that happens.
     public sealed class ChooseShrineEventEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Choose Shrine Event";

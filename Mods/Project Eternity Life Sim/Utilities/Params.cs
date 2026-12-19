@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
 using ProjectEternity.GameScreens.BattleMapScreen;
@@ -14,6 +15,189 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public PlayerCharacter Self;
         public PlayerCharacter Opponent;
+        public StrikeRoll Roll;
+        public Skirmish Fight;
+        // The weapon whose trait is activated, when the trait belongs to a weapon the strike was not made with.
+        public Weapon TraitWeapon;
+        // The capability the character has just used.
+        public CharacterCapability UsedCapability;
+    }
+
+    // The two Strikes of a pair activity, once both are made. The first target is the opponent of the battle context.
+    public class LifeSimStrikePairContext
+    {
+        public PlayerCharacter SecondTarget;
+        public int HitDamage;
+        public string StrikePairPath;
+    }
+
+    // A roll made against the character, which one of its reactions can replace.
+    public class LifeSimDefensiveRollContext
+    {
+        public DefensiveRollKinds RollKind;
+        public StrikeDegree Degree;
+        public bool UsesFortune;
+        // The natural roll the defender keeps. An effect of the reaction replaces it.
+        public int SelectedNatural;
+    }
+
+    // The attack the character is the target of, and the reaction it uses against it.
+    public class LifeSimTargetedAttackContext
+    {
+        public TargetedAttackReaction UsedReaction;
+        // What the defender does once the attack missed, for the game to play. Written by an effect when the attack missed.
+        public EncounterSequence MissSequence;
+    }
+
+    // The move of an opponent the character reacts to.
+    public class LifeSimMovementReactionContext
+    {
+        public string ReactionName;
+        // The reaction Strike an effect started, for the game to wait for. Null when the character does not react.
+        public EncounterReactionStrike StartedStrike;
+        // Set by an effect once the reaction Strike is made, when it stops the move.
+        public bool DisruptsMovement;
+    }
+
+    // The end of the turn of the character, and the conditions its skills let it end then.
+    public class LifeSimTurnEndContext
+    {
+        // Filled by the effects of the moment. The character ends at most one of them.
+        public readonly List<ActiveCondition> ListEndableCondition;
+
+        public LifeSimTurnEndContext()
+        {
+            ListEndableCondition = new List<ActiveCondition>();
+        }
+    }
+
+    // The Outpost match whose aura pulse the character's skills are answering.
+    public class LifeSimArenaContext
+    {
+        public ArenaMatch Match;
+    }
+
+    // The damage of an area the character is about to take, and the Step its reaction offers against it.
+    public class LifeSimAreaDamageContext
+    {
+        public AreaDamageStepChoice OfferedStep;
+    }
+
+    // The push of the Shove the character makes.
+    public class LifeSimShovePushContext
+    {
+        public bool CriticalSuccess;
+        // Steps the effects add to the push before it is made.
+        public int ExtraSteps;
+        // How the push went, once it is made.
+        public CombatPushResult PushResult;
+    }
+
+    // The contest the character opposes to an opponent that moves away from it.
+    public class LifeSimMovementContestContext
+    {
+        // Written by an effect. The character contests nothing while the reach or the difficulty is 0.
+        public float Reach;
+        public int Difficulty;
+        // The checks the opponent chooses from.
+        public readonly List<MovementContestCheck> ListCheck;
+
+        public LifeSimMovementContestContext()
+        {
+            ListCheck = new List<MovementContestCheck>();
+        }
+    }
+
+    // The weapon whose traits give it its properties, as its traits are read.
+    public class LifeSimWeaponPropertiesContext
+    {
+        public Weapon Weapon;
+    }
+
+    // The spell a character casts, as its skill chain builds the cast at the Spell Cast moment and checks it at the Spell Cast Check moment.
+    public class LifeSimSpellCastContext
+    {
+        public Spell CastSpell;
+        public int CastRank;
+        // The heightened entries the cast rank reaches: one for each heighten interval above the rank of the spell.
+        public int HeightenSteps;
+        public int ActionsSpent;
+        public string SourceName;
+        public int DifficultyClass;
+        public int AttackBonus;
+        // Starts at the defense of the spell. An effect sets it for a moment whose roll differs, such as a zone whose creatures save with Fortitude.
+        public Spell.Defenses Defense;
+        // Null for a spell without a target, such as an emanation, and while the cast is checked before its target is chosen.
+        public PlayerCharacter Target;
+        // Starts at the range of the spell. An effect sets it for a spell whose range depends on the actions spent.
+        public int RangeFeet;
+        // Start at the area of the spell and 1 target. An effect sets them for a spell whose area or targets depend on the actions spent or the rank.
+        public Spell.Areas Area;
+        public int AreaFeet;
+        public int MaxTargets;
+        // Set by an effect at the Spell Cast Check moment. A spell with skills for that moment is cast only once one of them allows it.
+        public bool CastAllowed;
+        // Set by an effect at the Spell Target Check moment, run for each creature the spell could affect. A spell with skills for that moment affects a creature only once one of them allows it.
+        public bool TargetAllowed;
+        // Set with TargetAllowed by an effect that also lets a spell for willing creatures or allies affect a hostile one, such as a heal on an undead foe.
+        public bool HostileTargetAllowed;
+        // Set by an effect for a spell whose damage is nonlethal, such as one with the nonlethal trait: every damage packet of the moment is nonlethal.
+        public bool DealsNonlethalDamage;
+        // What the spell deals, gives and restores, added by the effects of the Spell Cast moment.
+        public readonly List<DamagePacket> ListDamage;
+        public readonly List<RollCondition> ListCondition;
+        public readonly List<DamageExpression> ListHealing;
+        // What a spell delivered by a Strike adds to each Strike: a status bonus to the attack and extra dice of one of the damage types, chosen for each Strike.
+        public int StrikeStatusBonus;
+        public int StrikeDiceCount;
+        public int StrikeDiceFaces;
+        public readonly List<string> ListStrikeDamageType;
+        // The creatures the spell's healing harms instead, such as undead creatures for a heal. Nothing when no effect asks for it.
+        public readonly SpellHealingHarm HealingHarm;
+        // The traits the version cast with the actions spent adds to the spell's, such as concentrate for the two-action Heal.
+        public readonly List<string> ListActionTraitPath;
+        // The option chosen for the cast, and the options an effect of the Spell Cast moment offers. An effect without its own damage type uses the chosen one.
+        public string Choice;
+        public readonly List<string> ListCastChoice;
+        // The cast spends a Focus Point for the spell's amp. PsiCantrip is true when the spell user knows the spell as a psi cantrip.
+        public bool Amped;
+        public bool PsiCantrip;
+        // Set by an effect of the Spell Cast moment for a spell that has an amp: a psi cantrip offers it.
+        public bool HasAmp;
+        // What lasts on the spell user after the cast, added by the effects of the Spell Cast moment. The spell keeps it only when one of them adds something.
+        public ActiveSpell LastingSpell;
+        // What the spell attempts to counteract on its target. Nothing when no effect asks for it.
+        public readonly SpellCounteract Counteract;
+        // What the spell teleports in an encounter, and how far it travels outside one.
+        public readonly SpellTeleport Teleport;
+        public readonly SpellTravel Travel;
+        public readonly SpellSummon Summon;
+        // What the spell detects around its user. Nothing when no effect asks for it.
+        public readonly SpellDetection Detection;
+        // The light the spell gives one item its user carries. Nothing when no effect asks for it.
+        public readonly SpellItemLight ItemLight;
+        // How the creatures the spell affects come out of it: its incapacitation and the temporary immunity it gives.
+        public readonly SpellOutcomeRules Outcome;
+
+        public LifeSimSpellCastContext()
+        {
+            Counteract = new SpellCounteract();
+            Teleport = new SpellTeleport();
+            Travel = new SpellTravel();
+            Summon = new SpellSummon();
+            Detection = new SpellDetection();
+            HealingHarm = new SpellHealingHarm();
+            ItemLight = new SpellItemLight();
+            Outcome = new SpellOutcomeRules();
+            SourceName = string.Empty;
+            ListDamage = new List<DamagePacket>();
+            ListCondition = new List<RollCondition>();
+            ListHealing = new List<DamageExpression>();
+            ListStrikeDamageType = new List<string>();
+            ListActionTraitPath = new List<string>();
+            Choice = string.Empty;
+            ListCastChoice = new List<string>();
+        }
     }
 
     public class EffectActivationContext
@@ -21,6 +205,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterCapability ActivatedAction;
         public PlayerCharacter User;
         public PlayerCharacter Target;
+        public Weapon Weapon;
+
+        // The world object the capability is used on, as its user knows it, and where the user stands to use it.
+        public BelievedObject TargetObject;
+        public Vector3 TargetUsePosition;
+
+        // The resource node the capability is used on.
+        public GatherNode TargetGatherNode;
+
+        // The play session of the player who activates the capability from a menu. Null when the AI activates it.
+        public PlaySession Session;
+
+        // The plan the activated effects add their steps to.
+        public List<AutomatedAction> ListPlannedStep;
 
         public EffectActivationContext()
         {
@@ -30,8 +228,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ActivatedAction = Clone.ActivatedAction;
             User = Clone.User;
-            Target = Clone.User;
+            Target = Clone.Target;
+            Weapon = Clone.Weapon;
+            TargetObject = Clone.TargetObject;
+            TargetUsePosition = Clone.TargetUsePosition;
+            TargetGatherNode = Clone.TargetGatherNode;
+            Session = Clone.Session;
+            ListPlannedStep = Clone.ListPlannedStep;
         }
+    }
+
+    /// <summary>
+    /// What the AI expects from activating a capability with the current activation context. Effects fill it in PreviewForAI.
+    /// </summary>
+    public class AIActionPreview
+    {
+        public int ExpectedHostileTargetCount;
+        public int ExpectedStrikeCount;
+        public Weapon ExpectedThrownWeapon;
+        // Average damage a spell or other capability deals to the target, and average Hit Points it restores to it.
+        public int ExpectedDamage;
+        public int ExpectedHealing;
     }
 
     public class LifeSimCharacterParams
@@ -39,7 +256,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PlayerCharacter Owner;
 
         public readonly LifeSimBattleContext BattleContext;
+        public readonly LifeSimStrikePairContext StrikePairContext;
+        public readonly LifeSimDefensiveRollContext DefensiveRollContext;
+        public readonly LifeSimTargetedAttackContext TargetedAttackContext;
+        public readonly LifeSimMovementReactionContext MovementReactionContext;
+        public readonly LifeSimTurnEndContext TurnEndContext;
+        public readonly LifeSimArenaContext ArenaContext;
+        public readonly LifeSimAreaDamageContext AreaDamageContext;
+        public readonly LifeSimShovePushContext ShovePushContext;
+        public readonly LifeSimMovementContestContext MovementContestContext;
+        public readonly LifeSimWeaponPropertiesContext WeaponPropertiesContext;
+        public readonly LifeSimSpellCastContext SpellCastContext;
         public readonly EffectActivationContext ActivationContext;
+        public AIActionPreview AIActionPreview;
 
         public PlayerOverseer User;
         public LifeSimMap ActiveMap => CurrentMapInfo.MapMapContainer.ActiveMap;
@@ -85,6 +314,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public static readonly ConcurrentDictionary<string, LifeSimCharacterParams> DicParams;
+        // Shared by every automatic skill. The game writes its battle context right before it activates a skill.
+        public static readonly LifeSimCharacterParams GlobalParams;
 
         public static readonly Dictionary<string, AIBehavior> DicBehaviorPrototypeByName;
         public static readonly Dictionary<string, BaseEffect> DicEffect;
@@ -93,7 +324,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static readonly Dictionary<string, ManualSkillTarget> DicManualSkillTarget;
         public static readonly Dictionary<string, Mutator> DicMutator;
         public static readonly Dictionary<string, ActionEffect> DicActionEffect;
+
+        // The life capabilities every character has, such as washing at a fixture, in the order a menu lists them.
+        public static readonly List<CharacterCapability> ListLifeCapability;
+        // The exploration activities every character has, such as Refocus or Learn a Spell. A menu shows the ones the character can activate.
+        public static readonly List<CharacterCapability> ListExplorationCapability;
         public static readonly Dictionary<string, UnlcokableItemType> DicUnlockableItemTypeByName;
+
+        private const string LifeCapabilityPathPrefix = "Life Actions/";
+        private const string ExplorationCapabilityPathPrefix = "Exploration Actions/";
+        // Every feat under Life Sim/Feats. A feat slot offers the ones that fit it.
+        public static readonly List<Feat> ListFeat = new List<Feat>();
+        // Every spell under Life Sim/Spells. A spell repertoire offers the ones of its tradition and rank.
+        public static readonly List<Spell> ListSpell = new List<Spell>();
+        // Every bestiary entry under Life Sim/Bestiary, loaded the first time a spell summons, as summoning is the only use of the whole list.
+        private static readonly List<BestiaryEntry> ListBestiaryEntry = new List<BestiaryEntry>();
+        // Every condition under Life Sim/Conditions, by its name: the rules a condition given by name follows.
+        public static readonly Dictionary<string, Condition> DicConditionByName = new Dictionary<string, Condition>(StringComparer.OrdinalIgnoreCase);
+        // Every affliction under Life Sim/Afflictions, by its path without the extension, such as Pathfinder 2e/Goblin Pox.
+        public static readonly Dictionary<string, Affliction> DicAfflictionByPath = new Dictionary<string, Affliction>(StringComparer.OrdinalIgnoreCase);
+        // Every proficiency under Life Sim/Proficiencies: its category, such as Lore for the subjects of Additional Lore, and its attributes.
+        public static readonly Dictionary<string, Proficiency> DicProficiencyByPath = new Dictionary<string, Proficiency>(StringComparer.Ordinal);
+        // The subject of the feat whose unlockables are being read, empty outside a feat. Unlockables that use the feat's subject read it.
+        public string UnlockingFeatSubject = string.Empty;
         public static readonly Dictionary<string, UnlockRequirementEvaluator> DicRequirementByName;
 
         static LifeSimCharacterParams()
@@ -106,8 +359,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicManualSkillTarget = new Dictionary<string, ManualSkillTarget>();
             DicMutator = new Dictionary<string, Mutator>();
             DicActionEffect = new Dictionary<string, ActionEffect>();
+            ListLifeCapability = new List<CharacterCapability>();
+            ListExplorationCapability = new List<CharacterCapability>();
             DicUnlockableItemTypeByName = new Dictionary<string, UnlcokableItemType>();
             DicRequirementByName = new Dictionary<string, UnlockRequirementEvaluator>();
+            GlobalParams = new LifeSimCharacterParams(null, null, null);
+            DicParams.TryAdd(string.Empty, GlobalParams);
         }
 
 
@@ -118,6 +375,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.CurrentMapInfo = CurrentMapInfo;
 
             BattleContext = new LifeSimBattleContext();
+            StrikePairContext = new LifeSimStrikePairContext();
+            DefensiveRollContext = new LifeSimDefensiveRollContext();
+            TargetedAttackContext = new LifeSimTargetedAttackContext();
+            MovementReactionContext = new LifeSimMovementReactionContext();
+            TurnEndContext = new LifeSimTurnEndContext();
+            ArenaContext = new LifeSimArenaContext();
+            AreaDamageContext = new LifeSimAreaDamageContext();
+            ShovePushContext = new LifeSimShovePushContext();
+            MovementContestContext = new LifeSimMovementContestContext();
+            WeaponPropertiesContext = new LifeSimWeaponPropertiesContext();
+            SpellCastContext = new LifeSimSpellCastContext();
             ActivationContext = new EffectActivationContext();
         }
 
@@ -128,6 +396,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.CurrentMapInfo = Clone.CurrentMapInfo;
 
             BattleContext = Clone.BattleContext;
+            StrikePairContext = Clone.StrikePairContext;
+            DefensiveRollContext = Clone.DefensiveRollContext;
+            TargetedAttackContext = Clone.TargetedAttackContext;
+            MovementReactionContext = Clone.MovementReactionContext;
+            TurnEndContext = Clone.TurnEndContext;
+            ArenaContext = Clone.ArenaContext;
+            AreaDamageContext = Clone.AreaDamageContext;
+            ShovePushContext = Clone.ShovePushContext;
+            MovementContestContext = Clone.MovementContestContext;
+            WeaponPropertiesContext = Clone.WeaponPropertiesContext;
+            SpellCastContext = Clone.SpellCastContext;
             ActivationContext = new EffectActivationContext(Clone.ActivationContext);
         }
 
@@ -149,35 +428,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LoadMutators();
                 LifeSimLoadScreen.Report("Loading actions");
                 LoadActionEffect();
-                LifeSimLoadScreen.Report("Loading traits");
-                LoadTraitEffect();
                 LifeSimLoadScreen.Report("Loading items");
                 LoadUnlcokableItemTypes();
                 LifeSimLoadScreen.Report("Loading unlocks");
                 LoadUnlockRequirementEvaluators();
+                LifeSimLoadScreen.Report("Loading life actions");
+                LoadLifeCapabilities();
+                LoadExplorationCapabilities();
+                LifeSimLoadScreen.Report("Loading proficiencies");
+                LoadProficiencies();
+                LifeSimLoadScreen.Report("Loading feats");
+                LoadFeats();
+                LifeSimLoadScreen.Report("Loading spells");
+                LoadSpells();
+                LifeSimLoadScreen.Report("Loading conditions");
+                LoadConditions();
+                LoadAfflictions();
             }
         }
 
         protected static void LoadBehavior()
         {
-            foreach (KeyValuePair<string, AIBehavior> ActiveEffect in AIBehavior.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(LifeSimBehavior)))
+            foreach (KeyValuePair<string, AIBehavior> LoadedBehaviorEntry in AIBehavior.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(LifeSimBehavior)))
             {
-                DicBehaviorPrototypeByName.Add(ActiveEffect.Key, ActiveEffect.Value);
+                DicBehaviorPrototypeByName.Add(LoadedBehaviorEntry.Key, LoadedBehaviorEntry.Value);
             }
 
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", "*.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                foreach (KeyValuePair<string, AIBehavior> ActiveEffect in AIBehavior.LoadFromAssembly(ActiveAssembly, typeof(LifeSimBehavior)))
+                foreach (KeyValuePair<string, AIBehavior> LoadedBehaviorEntry in AIBehavior.LoadFromAssembly(ActiveAssembly, typeof(LifeSimBehavior)))
                 {
-                    DicBehaviorPrototypeByName.Add(ActiveEffect.Key, ActiveEffect.Value);
+                    DicBehaviorPrototypeByName.Add(LoadedBehaviorEntry.Key, LoadedBehaviorEntry.Value);
                 }
             }
         }
 
         protected static void LoadEffects()
         {
-            foreach (KeyValuePair<string, BaseEffect> ActiveEffect in BaseEffect.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(LifeSimEffect)))
+            foreach (KeyValuePair<string, BaseEffect> ActiveEffect in BaseEffect.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(LifeSimEffect), GlobalParams))
             {
                 DicEffect.Add(ActiveEffect.Key, ActiveEffect.Value);
             }
@@ -185,7 +474,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", "*.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                foreach (KeyValuePair<string, BaseEffect> ActiveEffect in BaseEffect.LoadFromAssembly(ActiveAssembly, typeof(LifeSimEffect)))
+                foreach (KeyValuePair<string, BaseEffect> ActiveEffect in BaseEffect.LoadFromAssembly(ActiveAssembly, typeof(LifeSimEffect), GlobalParams))
                 {
                     DicEffect.Add(ActiveEffect.Key, ActiveEffect.Value);
                 }
@@ -194,7 +483,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected static void LoadSkillRequirements()
         {
-            Dictionary<string, BaseSkillRequirement> DicRequirementCore = BaseSkillRequirement.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(LifeSimRequirement));
+            Dictionary<string, BaseSkillRequirement> DicRequirementCore = BaseSkillRequirement.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(LifeSimRequirement), GlobalParams);
             foreach (KeyValuePair<string, BaseSkillRequirement> ActiveRequirement in DicRequirementCore)
             {
                 DicRequirement.Add(ActiveRequirement.Key, ActiveRequirement.Value);
@@ -203,7 +492,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", "*.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                Dictionary<string, BaseSkillRequirement> DicRequirementCoreAssembly = BaseSkillRequirement.LoadFromAssembly(ActiveAssembly, typeof(LifeSimRequirement));
+                Dictionary<string, BaseSkillRequirement> DicRequirementCoreAssembly = BaseSkillRequirement.LoadFromAssembly(ActiveAssembly, typeof(LifeSimRequirement), GlobalParams);
                 foreach (KeyValuePair<string, BaseSkillRequirement> ActiveRequirement in DicRequirementCoreAssembly)
                 {
                     DicRequirement.Add(ActiveRequirement.Key, ActiveRequirement.Value);
@@ -213,35 +502,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected static void LoadAutomaticSkillActivation()
         {
-            foreach (KeyValuePair<string, AutomaticSkillTargetType> ActiveAutomaticSkill in AutomaticSkillTargetType.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"),
-                typeof(LifeSimAutomaticTargetType)))
+            foreach (KeyValuePair<string, AutomaticSkillTargetType> LoadedAutomaticTarget in AutomaticSkillTargetType.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"),
+                typeof(LifeSimAutomaticTargetType), GlobalParams))
             {
-                DicAutomaticSkillTarget.Add(ActiveAutomaticSkill.Key, ActiveAutomaticSkill.Value);
+                DicAutomaticSkillTarget.Add(LoadedAutomaticTarget.Key, LoadedAutomaticTarget.Value);
             }
 
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", " *.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                foreach (KeyValuePair<string, AutomaticSkillTargetType> ActiveAutomaticSkill in AutomaticSkillTargetType.LoadFromAssembly(ActiveAssembly, typeof(LifeSimAutomaticTargetType)))
+                foreach (KeyValuePair<string, AutomaticSkillTargetType> LoadedAutomaticTarget in AutomaticSkillTargetType.LoadFromAssembly(ActiveAssembly, typeof(LifeSimAutomaticTargetType), GlobalParams))
                 {
-                    DicAutomaticSkillTarget.Add(ActiveAutomaticSkill.Key, ActiveAutomaticSkill.Value);
+                    DicAutomaticSkillTarget.Add(LoadedAutomaticTarget.Key, LoadedAutomaticTarget.Value);
                 }
             }
         }
 
         protected static void LoadManualSkillActivation()
         {
-            foreach (KeyValuePair<string, ManualSkillTarget> ActiveManualSkill in ManualSkillTarget.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll")))
+            foreach (KeyValuePair<string, ManualSkillTarget> LoadedManualTarget in ManualSkillTarget.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll")))
             {
-                DicManualSkillTarget.Add(ActiveManualSkill.Key, ActiveManualSkill.Value);
+                DicManualSkillTarget.Add(LoadedManualTarget.Key, LoadedManualTarget.Value);
             }
 
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", " *.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                foreach (KeyValuePair<string, ManualSkillTarget> ActiveManualSkill in ManualSkillTarget.LoadFromAssembly(ActiveAssembly))
+                foreach (KeyValuePair<string, ManualSkillTarget> LoadedManualTarget in ManualSkillTarget.LoadFromAssembly(ActiveAssembly))
                 {
-                    DicManualSkillTarget.Add(ActiveManualSkill.Key, ActiveManualSkill.Value);
+                    DicManualSkillTarget.Add(LoadedManualTarget.Key, LoadedManualTarget.Value);
                 }
             }
         }
@@ -280,54 +569,198 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        protected static void LoadTraitEffect()
+        protected static void LoadLifeCapabilities()
         {
-            foreach (KeyValuePair<string, TraitEffect> ActiveEffect in TraitEffect.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(TraitEffect)))
+            const string LifeCapabilityFolder = "Content/Life Sim/Capabilities/Life Actions";
+            if (!Directory.Exists(LifeCapabilityFolder))
             {
-                TraitEffect.Register(ActiveEffect.Value);
+                return;
             }
 
-            List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", "*.csx", SearchOption.TopDirectoryOnly);
-            foreach (Assembly ActiveAssembly in ListAssembly)
+            List<string> ListCapabilityPath = new List<string>(Directory.EnumerateFiles(LifeCapabilityFolder, "*.pecap"));
+            ListCapabilityPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListCapabilityPath)
             {
-                foreach (KeyValuePair<string, TraitEffect> ActiveEffect in TraitEffect.LoadFromAssembly(ActiveAssembly, typeof(TraitEffect)))
+                ListLifeCapability.Add(new CharacterCapability(LifeCapabilityPathPrefix + Path.GetFileNameWithoutExtension(ActivePath), null));
+            }
+        }
+
+        protected static void LoadExplorationCapabilities()
+        {
+            const string ExplorationCapabilityFolder = "Content/Life Sim/Capabilities/Exploration Actions";
+            if (!Directory.Exists(ExplorationCapabilityFolder))
+            {
+                return;
+            }
+
+            List<string> ListCapabilityPath = new List<string>(Directory.EnumerateFiles(ExplorationCapabilityFolder, "*.pecap"));
+            ListCapabilityPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListCapabilityPath)
+            {
+                ListExplorationCapability.Add(new CharacterCapability(ExplorationCapabilityPathPrefix + Path.GetFileNameWithoutExtension(ActivePath), null));
+            }
+        }
+
+        protected static void LoadFeats()
+        {
+            const string FeatFolder = "Content/Life Sim/Feats";
+            if (!Directory.Exists(FeatFolder))
+            {
+                return;
+            }
+
+            List<string> ListFeatPath = new List<string>(Directory.EnumerateFiles(FeatFolder, "*.peft", SearchOption.AllDirectories));
+            ListFeatPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListFeatPath)
+            {
+                string RelativePath = Path.ChangeExtension(Path.GetRelativePath(FeatFolder, ActivePath), null);
+                ListFeat.Add(new Feat(RelativePath));
+            }
+        }
+
+        protected static void LoadSpells()
+        {
+            const string SpellFolder = "Content/Life Sim/Spells";
+            if (!Directory.Exists(SpellFolder))
+            {
+                return;
+            }
+
+            List<string> ListSpellPath = new List<string>(Directory.EnumerateFiles(SpellFolder, "*.pesp", SearchOption.AllDirectories));
+            ListSpellPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListSpellPath)
+            {
+                ListSpell.Add(new Spell(Path.ChangeExtension(Path.GetRelativePath(SpellFolder, ActivePath), null)));
+            }
+        }
+
+        protected static void LoadConditions()
+        {
+            const string ConditionFolder = "Content/Life Sim/Conditions";
+            if (!Directory.Exists(ConditionFolder))
+            {
+                return;
+            }
+
+            List<string> ListConditionPath = new List<string>(Directory.EnumerateFiles(ConditionFolder, "*.pec", SearchOption.AllDirectories));
+            ListConditionPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListConditionPath)
+            {
+                Condition LoadedCondition = new Condition(Path.ChangeExtension(Path.GetRelativePath(ConditionFolder, ActivePath), null).Replace('\\', '/'));
+                DicConditionByName[LoadedCondition.Name] = LoadedCondition;
+            }
+        }
+
+        protected static void LoadAfflictions()
+        {
+            const string AfflictionFolder = "Content/Life Sim/Afflictions";
+            if (!Directory.Exists(AfflictionFolder))
+            {
+                return;
+            }
+
+            List<string> ListAfflictionPath = new List<string>(Directory.EnumerateFiles(AfflictionFolder, "*.peaf", SearchOption.AllDirectories));
+            ListAfflictionPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListAfflictionPath)
+            {
+                string RelativePath = Path.ChangeExtension(Path.GetRelativePath(AfflictionFolder, ActivePath), null).Replace('\\', '/');
+                DicAfflictionByPath[RelativePath] = new Affliction(RelativePath);
+            }
+        }
+
+        protected static void LoadProficiencies()
+        {
+            const string ProficiencyFolder = "Content/Life Sim/Proficiencies";
+            if (!Directory.Exists(ProficiencyFolder))
+            {
+                return;
+            }
+
+            List<string> ListProficiencyPath = new List<string>(Directory.EnumerateFiles(ProficiencyFolder, "*.pep", SearchOption.AllDirectories));
+            ListProficiencyPath.Sort(StringComparer.Ordinal);
+            foreach (string ActivePath in ListProficiencyPath)
+            {
+                string RelativePath = Path.ChangeExtension(Path.GetRelativePath(ProficiencyFolder, ActivePath), null).Replace('\\', '/');
+                DicProficiencyByPath.Add(RelativePath, new Proficiency(RelativePath));
+            }
+        }
+
+        // The proficiencies whose category is in the list, such as every Lore for a Lore subject.
+        public static List<string> GetProficiencyPathsInCategories(List<Proficiency.ProficiencyCategories> ListCategory)
+        {
+            List<string> ListCategoryPath = new List<string>();
+            foreach (KeyValuePair<string, Proficiency> LoadedProficiency in DicProficiencyByPath)
+            {
+                if (ListCategory.Contains(LoadedProficiency.Value.Category))
                 {
-                    TraitEffect.Register(ActiveEffect.Value);
+                    ListCategoryPath.Add(LoadedProficiency.Key);
                 }
             }
+
+            return ListCategoryPath;
+        }
+
+        public static List<BestiaryEntry> GetBestiaryEntries()
+        {
+            if (ListBestiaryEntry.Count == 0 && Directory.Exists(BestiaryEntry.FolderPath))
+            {
+                List<string> ListEntryPath = new List<string>(Directory.EnumerateFiles(BestiaryEntry.FolderPath, "*" + BestiaryEntry.Extension, SearchOption.AllDirectories));
+                ListEntryPath.Sort(StringComparer.Ordinal);
+                foreach (string ActivePath in ListEntryPath)
+                {
+                    ListBestiaryEntry.Add(new BestiaryEntry(Path.ChangeExtension(Path.GetRelativePath(BestiaryEntry.FolderPath, ActivePath), null).Replace('\\', '/')));
+                }
+            }
+
+            return ListBestiaryEntry;
+        }
+
+        // The life capability saved under this file name, such as "Wash".
+        public static CharacterCapability GetLifeCapability(string FileName)
+        {
+            foreach (CharacterCapability LifeCapability in ListLifeCapability)
+            {
+                if (LifeCapability.RelativePath == LifeCapabilityPathPrefix + FileName)
+                {
+                    return LifeCapability;
+                }
+            }
+
+            return null;
         }
 
         protected static void LoadUnlcokableItemTypes()
         {
-            foreach (KeyValuePair<string, UnlcokableItemType> ActiveEffect in UnlcokableItemType.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(UnlcokableItemType)))
+            foreach (KeyValuePair<string, UnlcokableItemType> LoadedUnlockableType in UnlcokableItemType.LoadFromAssemblyFiles(
+                Directory.GetFiles("Effects/Life Sim", "*.dll"), typeof(UnlcokableItemType)))
             {
-                DicUnlockableItemTypeByName.Add(ActiveEffect.Key, ActiveEffect.Value);
+                DicUnlockableItemTypeByName.Add(LoadedUnlockableType.Key, LoadedUnlockableType.Value);
             }
 
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", "*.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                foreach (KeyValuePair<string, UnlcokableItemType> ActiveEffect in UnlcokableItemType.LoadFromAssembly(ActiveAssembly, typeof(UnlcokableItemType)))
+                foreach (KeyValuePair<string, UnlcokableItemType> LoadedUnlockableType in UnlcokableItemType.LoadFromAssembly(ActiveAssembly, typeof(UnlcokableItemType)))
                 {
-                    DicUnlockableItemTypeByName.Add(ActiveEffect.Key, ActiveEffect.Value);
+                    DicUnlockableItemTypeByName.Add(LoadedUnlockableType.Key, LoadedUnlockableType.Value);
                 }
             }
         }
 
         protected static void LoadUnlockRequirementEvaluators()
         {
-            foreach (KeyValuePair<string, UnlockRequirementEvaluator> ActiveEffect in UnlockRequirementEvaluator.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"),
+            foreach (KeyValuePair<string, UnlockRequirementEvaluator> LoadedUnlockEvaluator in UnlockRequirementEvaluator.LoadFromAssemblyFiles(Directory.GetFiles("Effects/Life Sim", "*.dll"),
                 typeof(UnlockRequirementEvaluator)))
             {
-                DicRequirementByName.Add(ActiveEffect.Key, ActiveEffect.Value);
+                DicRequirementByName.Add(LoadedUnlockEvaluator.Key, LoadedUnlockEvaluator.Value);
             }
 
             List<Assembly> ListAssembly = RoslynWrapper.GetCompiledAssembliesFromFolder("Effects/Life Sim", "*.csx", SearchOption.TopDirectoryOnly);
             foreach (Assembly ActiveAssembly in ListAssembly)
             {
-                foreach (KeyValuePair<string, UnlockRequirementEvaluator> ActiveEffect in UnlockRequirementEvaluator.LoadFromAssembly(ActiveAssembly, typeof(LifeSimEffect)))
+                foreach (KeyValuePair<string, UnlockRequirementEvaluator> LoadedUnlockEvaluator in UnlockRequirementEvaluator.LoadFromAssembly(ActiveAssembly, typeof(LifeSimEffect)))
                 {
-                    DicRequirementByName.Add(ActiveEffect.Key, ActiveEffect.Value);
+                    DicRequirementByName.Add(LoadedUnlockEvaluator.Key, LoadedUnlockEvaluator.Value);
                 }
             }
         }

@@ -1,0 +1,448 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Graphics;
+
+namespace ProjectEternity.GameScreens.BrightSkyScreen
+{
+    /// <summary>
+    /// The game's message font: the glyphs of GaijiDataTbl, drawn from the gaiji sheet as ClsMes::DrawMesWin draws them. Each character takes
+    /// its cells (char_width each), is centred in them and drawn 3 pixels higher; letters get the window's outline first, then their colour.
+    /// A tilde followed by a hex digit sets the colour of the text after it, the way the messages' codes -0x400 to -0x3F1 do: ~0 goes back to the
+    /// window's default colour, ~1 to ~F pick that entry of FontColorTbl (~3 yellow, ~4 cyan, ~7 gold).
+    /// The icons (the pad's buttons and the like, codes -0x300 to -0x2E0) have no letter: a text writes one as a private-use character,
+    /// U+E000 plus its code's distance from -0x300 (GetIconLetter), and it is drawn in its own colours.
+    /// </summary>
+    public class GaijiFont
+    {
+        public const string FileExtension = ".bsf";
+        public const string FontPath = BrightSkyContent.InterfacePath + "gaiji" + FileExtension;
+        public const char ColorMark = '~';
+        public const int DefaultColor = 0;
+        public const int Brown = 1;
+        public const int White = 2;
+        public const int Yellow = 3;
+        public const int Cyan = 4;
+        public const int Green = 5;
+        public const int Gold = 7;
+        public const int Grey = 8;
+        public const int ScreenLift = 3;
+
+        public const int FirstIconCode = -0x300;
+        public const int FirstLetterCode = -0x2DF;
+
+        private const char IconLetterBase = '\uE000';
+        private const string ColorDigits = "0123456789ABCDEF";
+        private const int NarrowSetShift = 0x80;
+        private const int NarrowCellWidth = 11;
+        private const int NarrowLetterWidth = 5;
+        private const int NarrowLetterShift = 3;
+        private const int NarrowCodeI = -0x2BD;
+        private const int NarrowCodeL = -0x2BA;
+        private const int NarrowCodeApostrophe = -0x2AB;
+        private const int ShortCellHeight = 0x14;
+        private const int SingleEdgeAlpha = 0x40;
+        private const int TableEdgeDistance = 2;
+        private const int DoubleEdgeGrey = 0x40;
+        private const int WideScale = 2;
+
+        /// <summary>
+        /// DrawGaijiFont's colour of each FontColorTbl entry on the PS2 scale: 0 and 15 have none and fall to the dark default.
+        /// </summary>
+        private static readonly int[] ArrayColorRed;
+        private static readonly int[] ArrayColorGreen;
+        private static readonly int[] ArrayColorBlue;
+
+        /// <summary>
+        /// The dungeon menu's help window and leave question (CommonMenuMes1 to 3 after Preset(MES_PRESET_SYSTEM)): 11 by 20 cells, the narrow
+        /// set, a black outline, white.
+        /// </summary>
+        public static readonly GaijiTextStyle MenuStyle;
+
+        /// <summary>
+        /// The item and weapon pages' names and descriptions (AtoraNameMes, Btl_InitWeaponSelect): 11 by 20 cells, the narrow set with narrow
+        /// i, l and apostrophe, no outline, white.
+        /// </summary>
+        public static readonly GaijiTextStyle ItemStyle;
+
+        /// <summary>
+        /// The character's name on the item page (AtoraNameMes after Preset(MES_PRESET_NAME)): 11 by 20 cells, the narrow set, the four-way
+        /// black outline, gold.
+        /// </summary>
+        public static readonly GaijiTextStyle MenuNameStyle;
+
+        /// <summary>
+        /// The dungeon's message window (DngMes1): 11 by 22 cells, no outline, white.
+        /// </summary>
+        public static readonly GaijiTextStyle MessageStyle;
+
+        /// <summary>
+        /// The monster name over a monster (CharaNameMes, Preset(MES_PRESET_NAME)): 11 by 22 cells, the four-way black outline, gold.
+        /// </summary>
+        public static readonly GaijiTextStyle NameStyle;
+
+        /// <summary>
+        /// The event script's message window (window 1, BtEventMes0): 12 by 20 cells, no outline. The game writes it brown in a light speech
+        /// bubble; Bright Sky draws the dark stay frame instead, so its text is white.
+        /// </summary>
+        public static readonly GaijiTextStyle EventStyle;
+
+        /// <summary>
+        /// A talk balloon's letters (EditMes1: 11 by 20, no edge, clut 1).
+        /// </summary>
+        public static readonly GaijiTextStyle BalloonStyle;
+
+        /// <summary>
+        /// A shopkeeper's balloon's letters (CommonMenuMes3, English: 12 by 20, clut 1).
+        /// </summary>
+        public static readonly GaijiTextStyle ShopBalloonStyle;
+
+        public readonly List<GaijiGlyph> ListGlyph;
+        private readonly Dictionary<char, GaijiGlyph> DicGlyphByLetter;
+
+        static GaijiFont()
+        {
+            ArrayColorRed = new int[] { 0x28, 0x22, 0x5F, 0x5E, 0x20, 0x20, 0x22, 0x73, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x28 };
+            ArrayColorGreen = new int[] { 0x28, 0x20, 0x5F, 0x5E, 0x5E, 0x5E, 0x20, 0x67, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x28 };
+            ArrayColorBlue = new int[] { 0x20, 0x18, 0x5F, 0x20, 0x5E, 0x20, 0x18, 0x33, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x47, 0x20 };
+
+            MenuStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Black, White);
+            ItemStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.None, White);
+            MenuNameStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Table, Gold);
+            MessageStyle = new GaijiTextStyle(11, 22, false, false, GaijiTextStyle.Edges.None, White);
+            NameStyle = new GaijiTextStyle(11, 22, false, false, GaijiTextStyle.Edges.Table, Gold);
+            EventStyle = new GaijiTextStyle(12, 20, false, false, GaijiTextStyle.Edges.None, White);
+            BalloonStyle = new GaijiTextStyle(MessageBubble.CharWidth, MessageBubble.CharHeight, false, false, GaijiTextStyle.Edges.None, Brown);
+            ShopBalloonStyle = new GaijiTextStyle(ShopKeeper.LetterWidth, MessageBubble.CharHeight, false, false, GaijiTextStyle.Edges.None, Brown);
+        }
+
+        /// <summary>
+        /// An empty font, for the import to fill and save.
+        /// </summary>
+        public GaijiFont()
+        {
+            ListGlyph = new List<GaijiGlyph>();
+            DicGlyphByLetter = new Dictionary<char, GaijiGlyph>();
+        }
+
+        /// <summary>
+        /// The glyphs the import wrote to FontPath.
+        /// </summary>
+        public GaijiFont(string FontPath)
+        {
+            ListGlyph = new List<GaijiGlyph>();
+            DicGlyphByLetter = new Dictionary<char, GaijiGlyph>();
+
+            FileStream FS = new FileStream(FontPath, FileMode.Open, FileAccess.Read);
+            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            int ListGlyphCount = BR.ReadInt32();
+            for (int G = 0; G < ListGlyphCount; ++G)
+            {
+                ListGlyph.Add(new GaijiGlyph(BR));
+            }
+
+            BR.Close();
+            FS.Close();
+
+            foreach (GaijiGlyph ActiveGlyph in ListGlyph)
+            {
+                char Letter = ActiveGlyph.Letter;
+                if (Letter == GaijiGlyph.NoLetter && IsIconCode(ActiveGlyph.Code))
+                {
+                    Letter = GetIconLetter(ActiveGlyph.Code);
+                }
+
+                if (Letter != GaijiGlyph.NoLetter && !DicGlyphByLetter.ContainsKey(Letter))
+                {
+                    DicGlyphByLetter.Add(Letter, ActiveGlyph);
+                }
+            }
+        }
+
+        public static bool IsIconCode(int Code)
+        {
+            return Code >= FirstIconCode && Code < FirstLetterCode;
+        }
+
+        /// <summary>
+        /// The character a text writes an icon with.
+        /// </summary>
+        public static char GetIconLetter(int Code)
+        {
+            return (char)(IconLetterBase + Code - FirstIconCode);
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(ListGlyph.Count);
+            foreach (GaijiGlyph ActiveGlyph in ListGlyph)
+            {
+                ActiveGlyph.Save(BW);
+            }
+        }
+
+        /// <summary>
+        /// The glyph a message draws for Letter, or null for a space or a character the font does not have.
+        /// </summary>
+        public GaijiGlyph GetGlyph(char Letter)
+        {
+            GaijiGlyph Glyph;
+            if (DicGlyphByLetter.TryGetValue(Letter, out Glyph))
+            {
+                return Glyph;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// GetGaijiW: how far a character moves the next one. A glyph takes its cells; a space or a character without a glyph takes one cell.
+        /// </summary>
+        public int GetAdvance(char Letter, GaijiTextStyle Style)
+        {
+            GaijiGlyph Glyph = GetGlyph(Letter);
+            if (Glyph == null)
+            {
+                return Style.CharWidth;
+            }
+
+            if (Style.IsNarrowLetters && (Glyph.Code == NarrowCodeI || Glyph.Code == NarrowCodeL || Glyph.Code == NarrowCodeApostrophe))
+            {
+                return NarrowLetterWidth;
+            }
+
+            return Style.CharWidth * Glyph.Cells;
+        }
+
+        /// <summary>
+        /// The width of the widest line of Text, colour marks left out.
+        /// </summary>
+        public int MeasureWidth(string Text, GaijiTextStyle Style)
+        {
+            int Width = 0;
+            int LineWidth = 0;
+            for (int L = 0; L < Text.Length; ++L)
+            {
+                if (IsColorMark(Text, L))
+                {
+                    ++L;
+                    continue;
+                }
+
+                if (Text[L] == '\n')
+                {
+                    LineWidth = 0;
+                    continue;
+                }
+
+                LineWidth += GetAdvance(Text[L], Style);
+                if (LineWidth > Width)
+                {
+                    Width = LineWidth;
+                }
+            }
+
+            return Width;
+        }
+
+        /// <summary>
+        /// Text cut into lines no wider than Width: at its line breaks, then between words where a line would run past Width.
+        /// A colour mark carries over to the next line.
+        /// </summary>
+        public List<string> FitToWidth(string Text, int Width, GaijiTextStyle Style)
+        {
+            List<string> ListLine = new List<string>();
+            string CarriedMark = string.Empty;
+            foreach (string Paragraph in Text.Split('\n'))
+            {
+                StringBuilder ActiveLine = new StringBuilder(CarriedMark);
+                bool IsLineEmpty = true;
+                foreach (string Word in Paragraph.Split(' '))
+                {
+                    if (!IsLineEmpty && MeasureWidth(ActiveLine.ToString() + " " + Word, Style) > Width)
+                    {
+                        ListLine.Add(ActiveLine.ToString());
+                        ActiveLine = new StringBuilder(CarriedMark);
+                        IsLineEmpty = true;
+                    }
+
+                    if (!IsLineEmpty)
+                    {
+                        ActiveLine.Append(' ');
+                    }
+
+                    ActiveLine.Append(Word);
+                    IsLineEmpty = false;
+                    CarriedMark = GetLastColorMark(Word, CarriedMark);
+                }
+
+                ListLine.Add(ActiveLine.ToString());
+            }
+
+            return ListLine;
+        }
+
+        public void DrawText(CustomSpriteBatch g, Texture2D Sheet, string Text, int X, int Y, GaijiTextStyle Style, int Alpha)
+        {
+            DrawText(g, Sheet, Text, X, Y, Style, Style.DefaultColor, Alpha);
+        }
+
+        /// <summary>
+        /// DrawMesWin's text pass for Text laid out from X, Y (the window's text_x, text_y) as MakeMesWinTbl lays it out: a line break goes back
+        /// to X and down a cell. WindowColor is the window's default colour (clut_default) and Alpha its edge_alpha, which caps every pass.
+        /// Sheet is the gaiji picture, premultiplied.
+        /// </summary>
+        public void DrawText(CustomSpriteBatch g, Texture2D Sheet, string Text, int X, int Y, GaijiTextStyle Style, int WindowColor, int Alpha)
+        {
+            DrawText(g, Sheet, Text, X, Y, Style, WindowColor, Alpha, false);
+        }
+
+        /// <summary>
+        /// The same, IsWide drawing the letters at twice their colour (DrawGaijiFont's wide pass for the rows a cursor does or does not stand on).
+        /// </summary>
+        public void DrawText(CustomSpriteBatch g, Texture2D Sheet, string Text, int X, int Y, GaijiTextStyle Style, int WindowColor, int Alpha, bool IsWide)
+        {
+            int ColorIndex = WindowColor;
+            int LineX = 0;
+            int LineY = 0;
+            for (int L = 0; L < Text.Length; ++L)
+            {
+                char Letter = Text[L];
+                if (IsColorMark(Text, L))
+                {
+                    ColorIndex = ColorDigits.IndexOf(char.ToUpperInvariant(Text[L + 1]));
+                    if (ColorIndex == DefaultColor)
+                    {
+                        ColorIndex = WindowColor;
+                    }
+
+                    ++L;
+                    continue;
+                }
+
+                if (Letter == '\n')
+                {
+                    LineX = 0;
+                    LineY += Style.CharHeight;
+                    continue;
+                }
+
+                GaijiGlyph Glyph = GetGlyph(Letter);
+                if (Glyph != null)
+                {
+                    DrawGlyph(g, Sheet, Glyph, X + LineX, Y + LineY, Style, ColorIndex, Alpha, IsWide);
+                }
+
+                LineX += GetAdvance(Letter, Style);
+            }
+        }
+
+        private void DrawGlyph(CustomSpriteBatch g, Texture2D Sheet, GaijiGlyph Glyph, int CellX, int CellY, GaijiTextStyle Style, int ColorIndex, int Alpha,
+            bool IsWide)
+        {
+            bool IsLetter = Glyph.Code >= FirstLetterCode;
+            int U = Glyph.U;
+            if (IsLetter && (Style.IsNarrowSet || Style.CharWidth < NarrowCellWidth))
+            {
+                U += NarrowSetShift;
+            }
+
+            int OffsetX = (Style.CharWidth * Glyph.Cells - Glyph.Width) / 2 + Glyph.OffsetX;
+            if (Style.IsNarrowLetters && (Glyph.Code == NarrowCodeI || Glyph.Code == NarrowCodeL))
+            {
+                OffsetX -= NarrowLetterShift;
+            }
+
+            int OffsetY = (Style.CharHeight - Glyph.Height) / 2 + Glyph.OffsetY;
+            if (Style.CharHeight == ShortCellHeight)
+            {
+                OffsetY += 1;
+            }
+
+            int ScreenX = CellX + OffsetX;
+            int ScreenY = CellY + OffsetY - ScreenLift;
+            Rectangle Source = new Rectangle(U, Glyph.V, Glyph.Width, Glyph.Height);
+
+            if (!IsLetter)
+            {
+                DrawPass(g, Sheet, Source, ScreenX, ScreenY, BrightSkyInterface.GetAlpha(Math.Min(Alpha, BrightSkyInterface.FullIntensity)));
+                return;
+            }
+
+            DrawEdge(g, Sheet, Source, ScreenX, ScreenY, Style.Edge, Alpha);
+
+            if (ColorIndex < 0 || ColorIndex >= ArrayColorRed.Length)
+            {
+                ColorIndex = DefaultColor;
+            }
+
+            int Scale = 1;
+            if (IsWide)
+            {
+                Scale = WideScale;
+            }
+
+            DrawPass(g, Sheet, Source, ScreenX, ScreenY, BrightSkyInterface.GetColor(ArrayColorRed[ColorIndex] * Scale, ArrayColorGreen[ColorIndex] * Scale,
+                ArrayColorBlue[ColorIndex] * Scale, Math.Min(Alpha, BrightSkyInterface.FullIntensity)));
+        }
+
+        /// <summary>
+        /// Myset2DSprite_Fuchi: the outline passes drawn under a letter.
+        /// </summary>
+        private void DrawEdge(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int ScreenX, int ScreenY, GaijiTextStyle.Edges Edge, int Alpha)
+        {
+            int SingleAlpha = Math.Min(Alpha, SingleEdgeAlpha);
+            int FullAlpha = Math.Min(Alpha, BrightSkyInterface.FullIntensity);
+            switch (Edge)
+            {
+                case GaijiTextStyle.Edges.White:
+                    DrawPass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(0xFF, 0xFF, 0xFF, SingleAlpha));
+                    break;
+
+                case GaijiTextStyle.Edges.Black:
+                    DrawPass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(0, 0, 0, SingleAlpha));
+                    break;
+
+                case GaijiTextStyle.Edges.Table:
+                    Color TableColor = BrightSkyInterface.GetColor(0, 0, 0, FullAlpha);
+                    DrawPass(g, Sheet, Source, ScreenX, ScreenY - TableEdgeDistance, TableColor);
+                    DrawPass(g, Sheet, Source, ScreenX, ScreenY + TableEdgeDistance, TableColor);
+                    DrawPass(g, Sheet, Source, ScreenX + TableEdgeDistance, ScreenY, TableColor);
+                    DrawPass(g, Sheet, Source, ScreenX - TableEdgeDistance, ScreenY, TableColor);
+                    break;
+
+                case GaijiTextStyle.Edges.Double:
+                    DrawPass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(DoubleEdgeGrey, DoubleEdgeGrey, DoubleEdgeGrey, FullAlpha));
+                    DrawPass(g, Sheet, Source, ScreenX + 2, ScreenY + 2, BrightSkyInterface.GetColor(0, 0, 0, FullAlpha));
+                    break;
+            }
+        }
+
+        private void DrawPass(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int ScreenX, int ScreenY, Color PassColor)
+        {
+            g.Draw(Sheet, new Rectangle(ScreenX, ScreenY, Source.Width, Source.Height), Source, PassColor);
+        }
+
+        private static bool IsColorMark(string Text, int Index)
+        {
+            return Text[Index] == ColorMark && Index + 1 < Text.Length && ColorDigits.IndexOf(char.ToUpperInvariant(Text[Index + 1])) >= 0;
+        }
+
+        private static string GetLastColorMark(string Word, string PreviousMark)
+        {
+            string LastMark = PreviousMark;
+            for (int W = 0; W < Word.Length; ++W)
+            {
+                if (IsColorMark(Word, W))
+                {
+                    LastMark = Word.Substring(W, 2);
+                }
+            }
+
+            return LastMark;
+        }
+    }
+}

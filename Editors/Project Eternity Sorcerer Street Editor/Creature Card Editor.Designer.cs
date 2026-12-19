@@ -1,4 +1,4 @@
-﻿namespace ProjectEternity.Editors.CardEditor
+namespace ProjectEternity.Editors.CardEditor
 {
     partial class CreatureCardEditor
     {
@@ -33,6 +33,20 @@
             gbCardInformation = new System.Windows.Forms.GroupBox();
             txtCardSacrificed = new System.Windows.Forms.NumericUpDown();
             lblCardSacrificed = new System.Windows.Forms.Label();
+            lblInvaderDeathAnimation = new System.Windows.Forms.Label();
+            txtInvaderDeathAnimation = new System.Windows.Forms.TextBox();
+            chkInvaderDeathVoiceOnly = new System.Windows.Forms.CheckBox();
+            btnSetInvaderDeathAnimation = new System.Windows.Forms.Button();
+            lblDefenderDeathAnimation = new System.Windows.Forms.Label();
+            txtDefenderDeathAnimation = new System.Windows.Forms.TextBox();
+            lblDeathSound = new System.Windows.Forms.Label();
+            lblBoardModel = new System.Windows.Forms.Label();
+            txtBoardModel = new System.Windows.Forms.TextBox();
+            btnSetBoardModel = new System.Windows.Forms.Button();
+            txtDeathSound = new System.Windows.Forms.TextBox();
+            btnSetDeathSound = new System.Windows.Forms.Button();
+            chkDefenderDeathVoiceOnly = new System.Windows.Forms.CheckBox();
+            btnSetDefenderDeathAnimation = new System.Windows.Forms.Button();
             txtAttackAnimation = new System.Windows.Forms.TextBox();
             lblAttackAnimation = new System.Windows.Forms.Label();
             btnSetAttackAnimation = new System.Windows.Forms.Button();
@@ -90,6 +104,8 @@
             cbItemLimitWeapon = new System.Windows.Forms.CheckBox();
             txtManualSpellCost = new System.Windows.Forms.NumericUpDown();
             lblManuelSpellCost = new System.Windows.Forms.Label();
+            txtBoardScale = new System.Windows.Forms.NumericUpDown();
+            lblBoardScale = new System.Windows.Forms.Label();
             menuStrip1.SuspendLayout();
             gbCardInformation.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)txtCardSacrificed).BeginInit();
@@ -107,6 +123,7 @@
             groupBox3.SuspendLayout();
             groupBox4.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)txtManualSpellCost).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)txtBoardScale).BeginInit();
             SuspendLayout();
             // 
             // menuStrip1
@@ -131,6 +148,20 @@
             gbCardInformation.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
             gbCardInformation.Controls.Add(txtCardSacrificed);
             gbCardInformation.Controls.Add(lblCardSacrificed);
+            gbCardInformation.Controls.Add(lblInvaderDeathAnimation);
+            gbCardInformation.Controls.Add(txtInvaderDeathAnimation);
+            gbCardInformation.Controls.Add(chkInvaderDeathVoiceOnly);
+            gbCardInformation.Controls.Add(btnSetInvaderDeathAnimation);
+            gbCardInformation.Controls.Add(lblDefenderDeathAnimation);
+            gbCardInformation.Controls.Add(txtDefenderDeathAnimation);
+            gbCardInformation.Controls.Add(chkDefenderDeathVoiceOnly);
+            gbCardInformation.Controls.Add(btnSetDefenderDeathAnimation);
+            gbCardInformation.Controls.Add(lblDeathSound);
+            gbCardInformation.Controls.Add(txtDeathSound);
+            gbCardInformation.Controls.Add(btnSetDeathSound);
+            gbCardInformation.Controls.Add(lblBoardModel);
+            gbCardInformation.Controls.Add(txtBoardModel);
+            gbCardInformation.Controls.Add(btnSetBoardModel);
             gbCardInformation.Controls.Add(txtAttackAnimation);
             gbCardInformation.Controls.Add(lblAttackAnimation);
             gbCardInformation.Controls.Add(btnSetAttackAnimation);
@@ -146,7 +177,7 @@
             gbCardInformation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             gbCardInformation.Name = "gbCardInformation";
             gbCardInformation.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            gbCardInformation.Size = new System.Drawing.Size(238, 373);
+            gbCardInformation.Size = new System.Drawing.Size(238, 452);
             gbCardInformation.TabIndex = 28;
             gbCardInformation.TabStop = false;
             gbCardInformation.Text = "Card Information";
@@ -172,6 +203,97 @@
             // 
             // txtAttackAnimation
             // 
+            lblInvaderDeathAnimation.AutoSize = true;
+            lblInvaderDeathAnimation.Location = new System.Drawing.Point(7, 186);
+            lblInvaderDeathAnimation.Name = "lblInvaderDeathAnimation";
+            lblInvaderDeathAnimation.Text = "Invader death animation";
+
+            chkInvaderDeathVoiceOnly.AutoSize = true;
+            chkInvaderDeathVoiceOnly.Location = new System.Drawing.Point(151, 184);
+            chkInvaderDeathVoiceOnly.Name = "chkInvaderDeathVoiceOnly";
+            chkInvaderDeathVoiceOnly.TabIndex = 53;
+            chkInvaderDeathVoiceOnly.Text = "Voice only";
+            chkInvaderDeathVoiceOnly.UseVisualStyleBackColor = true;
+            chkInvaderDeathVoiceOnly.CheckedChanged += chkDeathVoiceOnly_CheckedChanged;
+
+            txtInvaderDeathAnimation.PlaceholderText = "Default";
+            txtInvaderDeathAnimation.Location = new System.Drawing.Point(7, 202);
+            txtInvaderDeathAnimation.Name = "txtInvaderDeathAnimation";
+            txtInvaderDeathAnimation.Size = new System.Drawing.Size(172, 23);
+            txtInvaderDeathAnimation.TabIndex = 49;
+
+            btnSetInvaderDeathAnimation.Location = new System.Drawing.Point(187, 201);
+            btnSetInvaderDeathAnimation.Name = "btnSetInvaderDeathAnimation";
+            btnSetInvaderDeathAnimation.Size = new System.Drawing.Size(44, 23);
+            btnSetInvaderDeathAnimation.TabIndex = 50;
+            btnSetInvaderDeathAnimation.Text = "Set";
+            btnSetInvaderDeathAnimation.UseVisualStyleBackColor = true;
+            btnSetInvaderDeathAnimation.Click += btnSetInvaderDeathAnimation_Click;
+
+            lblDefenderDeathAnimation.AutoSize = true;
+            lblDefenderDeathAnimation.Location = new System.Drawing.Point(7, 226);
+            lblDefenderDeathAnimation.Name = "lblDefenderDeathAnimation";
+            lblDefenderDeathAnimation.Text = "Defender death animation";
+
+            chkDefenderDeathVoiceOnly.AutoSize = true;
+            chkDefenderDeathVoiceOnly.Location = new System.Drawing.Point(151, 224);
+            chkDefenderDeathVoiceOnly.Name = "chkDefenderDeathVoiceOnly";
+            chkDefenderDeathVoiceOnly.TabIndex = 54;
+            chkDefenderDeathVoiceOnly.Text = "Voice only";
+            chkDefenderDeathVoiceOnly.UseVisualStyleBackColor = true;
+            chkDefenderDeathVoiceOnly.CheckedChanged += chkDeathVoiceOnly_CheckedChanged;
+
+            txtDefenderDeathAnimation.PlaceholderText = "Default";
+            txtDefenderDeathAnimation.Location = new System.Drawing.Point(7, 242);
+            txtDefenderDeathAnimation.Name = "txtDefenderDeathAnimation";
+            txtDefenderDeathAnimation.Size = new System.Drawing.Size(172, 23);
+            txtDefenderDeathAnimation.TabIndex = 51;
+
+            btnSetDefenderDeathAnimation.Location = new System.Drawing.Point(187, 241);
+            btnSetDefenderDeathAnimation.Name = "btnSetDefenderDeathAnimation";
+            btnSetDefenderDeathAnimation.Size = new System.Drawing.Size(44, 23);
+            btnSetDefenderDeathAnimation.TabIndex = 52;
+            btnSetDefenderDeathAnimation.Text = "Set";
+            btnSetDefenderDeathAnimation.UseVisualStyleBackColor = true;
+            btnSetDefenderDeathAnimation.Click += btnSetDefenderDeathAnimation_Click;
+
+            lblDeathSound.AutoSize = true;
+            lblDeathSound.Location = new System.Drawing.Point(7, 267);
+            lblDeathSound.Name = "lblDeathSound";
+            lblDeathSound.Text = "Death sound";
+
+            txtDeathSound.Location = new System.Drawing.Point(7, 285);
+            txtDeathSound.Name = "txtDeathSound";
+            txtDeathSound.PlaceholderText = "None";
+            txtDeathSound.Size = new System.Drawing.Size(172, 23);
+            txtDeathSound.TabIndex = 55;
+
+            btnSetDeathSound.Location = new System.Drawing.Point(187, 284);
+            btnSetDeathSound.Name = "btnSetDeathSound";
+            btnSetDeathSound.Size = new System.Drawing.Size(44, 23);
+            btnSetDeathSound.TabIndex = 56;
+            btnSetDeathSound.Text = "Set";
+            btnSetDeathSound.UseVisualStyleBackColor = true;
+            btnSetDeathSound.Click += btnSetDeathSound_Click;
+
+            lblBoardModel.AutoSize = true;
+            lblBoardModel.Location = new System.Drawing.Point(7, 311);
+            lblBoardModel.Name = "lblBoardModel";
+            lblBoardModel.Text = "Board model";
+
+            txtBoardModel.Location = new System.Drawing.Point(7, 329);
+            txtBoardModel.Name = "txtBoardModel";
+            txtBoardModel.Size = new System.Drawing.Size(172, 23);
+            txtBoardModel.TabIndex = 57;
+
+            btnSetBoardModel.Location = new System.Drawing.Point(187, 328);
+            btnSetBoardModel.Name = "btnSetBoardModel";
+            btnSetBoardModel.Size = new System.Drawing.Size(44, 23);
+            btnSetBoardModel.TabIndex = 58;
+            btnSetBoardModel.Text = "Set";
+            btnSetBoardModel.UseVisualStyleBackColor = true;
+            btnSetBoardModel.Click += btnSetBoardModel_Click;
+
             txtAttackAnimation.Location = new System.Drawing.Point(7, 158);
             txtAttackAnimation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             txtAttackAnimation.Name = "txtAttackAnimation";
@@ -245,7 +367,7 @@
             // lblDescription
             // 
             lblDescription.AutoSize = true;
-            lblDescription.Location = new System.Drawing.Point(7, 185);
+            lblDescription.Location = new System.Drawing.Point(7, 355);
             lblDescription.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             lblDescription.Name = "lblDescription";
             lblDescription.Size = new System.Drawing.Size(70, 15);
@@ -255,11 +377,11 @@
             // txtDescription
             // 
             txtDescription.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
-            txtDescription.Location = new System.Drawing.Point(7, 203);
+            txtDescription.Location = new System.Drawing.Point(7, 373);
             txtDescription.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             txtDescription.Multiline = true;
             txtDescription.Name = "txtDescription";
-            txtDescription.Size = new System.Drawing.Size(223, 160);
+            txtDescription.Size = new System.Drawing.Size(223, 69);
             txtDescription.TabIndex = 8;
             // 
             // txtName
@@ -283,6 +405,8 @@
             // gbCreatureInformation
             // 
             gbCreatureInformation.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            gbCreatureInformation.Controls.Add(txtBoardScale);
+            gbCreatureInformation.Controls.Add(lblBoardScale);
             gbCreatureInformation.Controls.Add(txtManualSpellCost);
             gbCreatureInformation.Controls.Add(lblManuelSpellCost);
             gbCreatureInformation.Controls.Add(btnSetActivationAnimation);
@@ -304,7 +428,7 @@
             gbCreatureInformation.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             gbCreatureInformation.Name = "gbCreatureInformation";
             gbCreatureInformation.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            gbCreatureInformation.Size = new System.Drawing.Size(166, 394);
+            gbCreatureInformation.Size = new System.Drawing.Size(166, 424);
             gbCreatureInformation.TabIndex = 29;
             gbCreatureInformation.TabStop = false;
             gbCreatureInformation.Text = "Creature Information";
@@ -813,11 +937,34 @@
             lblManuelSpellCost.TabIndex = 56;
             lblManuelSpellCost.Text = "Cost:";
             // 
+            // txtBoardScale
+            // 
+            txtBoardScale.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            txtBoardScale.DecimalPlaces = 2;
+            txtBoardScale.Increment = new decimal(new int[] { 1, 0, 0, 131072 });
+            txtBoardScale.Location = new System.Drawing.Point(73, 369);
+            txtBoardScale.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            txtBoardScale.Maximum = new decimal(new int[] { 10, 0, 0, 0 });
+            txtBoardScale.Name = "txtBoardScale";
+            txtBoardScale.Size = new System.Drawing.Size(85, 23);
+            txtBoardScale.TabIndex = 57;
+            txtBoardScale.Value = new decimal(new int[] { 8, 0, 0, 65536 });
+            // 
+            // lblBoardScale
+            // 
+            lblBoardScale.AutoSize = true;
+            lblBoardScale.Location = new System.Drawing.Point(6, 372);
+            lblBoardScale.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            lblBoardScale.Name = "lblBoardScale";
+            lblBoardScale.Size = new System.Drawing.Size(71, 15);
+            lblBoardScale.TabIndex = 58;
+            lblBoardScale.Text = "Board Scale:";
+            // 
             // CreatureCardEditor
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            ClientSize = new System.Drawing.Size(758, 430);
+            ClientSize = new System.Drawing.Size(758, 509);
             Controls.Add(groupBox4);
             Controls.Add(groupBox3);
             Controls.Add(gbAffinities);
@@ -850,6 +997,7 @@
             groupBox3.ResumeLayout(false);
             groupBox4.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)txtManualSpellCost).EndInit();
+            ((System.ComponentModel.ISupportInitialize)txtBoardScale).EndInit();
             ResumeLayout(false);
             PerformLayout();
 
@@ -901,6 +1049,20 @@
         private System.Windows.Forms.CheckBox cbItemLimitTools;
         private System.Windows.Forms.CheckBox cbItemLimitScrolls;
         private System.Windows.Forms.CheckBox cbItemLimitWeapon;
+        private System.Windows.Forms.Label lblInvaderDeathAnimation;
+        private System.Windows.Forms.TextBox txtInvaderDeathAnimation;
+        private System.Windows.Forms.CheckBox chkInvaderDeathVoiceOnly;
+        private System.Windows.Forms.Button btnSetInvaderDeathAnimation;
+        private System.Windows.Forms.Label lblDefenderDeathAnimation;
+        private System.Windows.Forms.TextBox txtDefenderDeathAnimation;
+        private System.Windows.Forms.Label lblDeathSound;
+        private System.Windows.Forms.TextBox txtDeathSound;
+        private System.Windows.Forms.Button btnSetDeathSound;
+        private System.Windows.Forms.Label lblBoardModel;
+        private System.Windows.Forms.TextBox txtBoardModel;
+        private System.Windows.Forms.Button btnSetBoardModel;
+        private System.Windows.Forms.CheckBox chkDefenderDeathVoiceOnly;
+        private System.Windows.Forms.Button btnSetDefenderDeathAnimation;
         private System.Windows.Forms.TextBox txtAttackAnimation;
         private System.Windows.Forms.Label lblAttackAnimation;
         private System.Windows.Forms.Button btnSetAttackAnimation;
@@ -919,5 +1081,7 @@
         private System.Windows.Forms.Button btnSetActivationAnimation;
         private System.Windows.Forms.NumericUpDown txtManualSpellCost;
         private System.Windows.Forms.Label lblManuelSpellCost;
+        private System.Windows.Forms.NumericUpDown txtBoardScale;
+        private System.Windows.Forms.Label lblBoardScale;
     }
 }

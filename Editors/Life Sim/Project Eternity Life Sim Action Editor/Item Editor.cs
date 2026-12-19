@@ -59,7 +59,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
 
             BW.Write(txtBulk.Text);
-            BW.Write((byte)0);
+            string[] ArrayTag = txtTags.Text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            BW.Write(Convert.ToByte(ArrayTag.Length));
+            foreach (string ActiveTag in ArrayTag)
+            {
+                BW.Write(ActiveTag);
+            }
 
             BW.Write((byte)lsCapabilities.Items.Count);
             foreach (string ActiveCapability in lsCapabilities.Items)
@@ -67,12 +72,40 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 BW.Write(ActiveCapability);
             }
 
+            BW.Write(Convert.ToInt32(txtHeldSpellRank.Value));
+            BW.Write(txtHeldSpellPath.Text);
+            BW.Write(Convert.ToInt32(txtUsesPerDay.Value));
+            List<string> ListStaffSpellLine = new List<string>();
+            foreach (string StaffSpellLine in txtStaffSpells.Lines)
+            {
+                if (StaffSpellLine.Trim().Length > 0)
+                {
+                    ListStaffSpellLine.Add(StaffSpellLine.Trim());
+                }
+            }
+
+            BW.Write(Convert.ToUInt16(ListStaffSpellLine.Count));
+            foreach (string StaffSpellLine in ListStaffSpellLine)
+            {
+                int Separator = StaffSpellLine.IndexOf(' ');
+                BW.Write(Convert.ToInt32(StaffSpellLine.Substring(0, Separator)));
+                BW.Write(StaffSpellLine.Substring(Separator + 1).Trim());
+            }
+
+            BW.Write(Convert.ToInt32(txtLightBright.Value));
+            BW.Write(Convert.ToInt32(txtLightDim.Value));
+            BW.Write(cbLightCone.Checked);
+            BW.Write(Convert.ToSingle(txtLightBurnHours.Value));
+            BW.Write(txtLightFuel.Text.Trim());
+            BW.Write(cbLightConsumed.Checked);
+            BW.Write(Convert.ToInt32(txtLightRank.Value));
             FS.Close();
             BW.Close();
         }
 
         private void LoadCharacter(string ItemPath)
         {
+            LifeSimCharacterParams.Init();
             Name = ItemPath.Substring(0, ItemPath.Length - 4).Substring(23);
 
             Item LoadedItem = new Item(Name, null);
@@ -88,6 +121,23 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
 
             txtBulk.Text = LoadedItem.Bulk;
+            txtHeldSpellRank.Value = LoadedItem.HeldSpellRank;
+            txtHeldSpellPath.Text = LoadedItem.HeldSpellPath;
+            txtUsesPerDay.Value = LoadedItem.UsesPerDay;
+            List<string> ListStaffSpellLine = new List<string>();
+            foreach (StaffSpell ListedSpell in LoadedItem.ListStaffSpell)
+            {
+                ListStaffSpellLine.Add(ListedSpell.Rank + " " + ListedSpell.SpellPath);
+            }
+
+            txtStaffSpells.Lines = ListStaffSpellLine.ToArray();
+            txtLightBright.Value = LoadedItem.Light.BrightRadiusFeet;
+            txtLightDim.Value = LoadedItem.Light.DimRadiusFeet;
+            cbLightCone.Checked = LoadedItem.Light.IsCone;
+            txtLightBurnHours.Value = Convert.ToDecimal(LoadedItem.Light.BurnHours);
+            txtLightFuel.Text = LoadedItem.Light.FuelItemPath;
+            cbLightConsumed.Checked = LoadedItem.Light.ConsumedWhenBurntOut;
+            txtLightRank.Value = LoadedItem.Light.Rank;
             txtTags.Text = string.Join(", ", LoadedItem.ArrayTags);
 
             for (int A = 0; A < LoadedItem.ArrayCapabilityPath.Length; ++A)
@@ -148,7 +198,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

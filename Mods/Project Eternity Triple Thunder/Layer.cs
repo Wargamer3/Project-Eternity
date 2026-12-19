@@ -408,14 +408,14 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
             if (Owner.IsServer)
             {
                 int LayerIndex = Owner.ListLayer.IndexOf(this);
-                Owner.OnlineServer.SharedWriteBuffer.ClearWriteBuffer();
+                OnlineWriter DamageWriteBuffer = new OnlineWriter();
 
-                Owner.OnlineServer.SharedWriteBuffer.WriteScript(new SendPlayerDamageScriptServer(LayerIndex, ActiveRobot.ID, TargetRobot.ID, Position,
+                DamageWriteBuffer.WriteScript(new SendPlayerDamageScriptServer(LayerIndex, ActiveRobot.ID, TargetRobot.ID, Position,
                     Damage, TargetRobot.HP, IsPlayerControlled));
 
                 foreach (IOnlineConnection ActivePlayer in Owner.GameGroup.Room.ListUniqueOnlineConnection)
                 {
-                    ActivePlayer.SendWriteBuffer();
+                    ActivePlayer.SendWriteBuffer(DamageWriteBuffer);
                 }
 
                 if (TargetRobot.HP <= 0)
@@ -798,7 +798,7 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
                 {
                     for (int i = 0; i < 30; ++i)
                     {
-                        AddVisualEffect(Owner.sprExplosionSplinter, ExplosionCenter, new Vector2(CollisionGroundResult.X - 3 + (float)RandomHelper.Random.NextDouble() * 6, CollisionGroundResult.Y * (2 + (float)RandomHelper.Random.NextDouble() * 4)));
+                        AddVisualEffect(Owner.sprExplosionSplinter, ExplosionCenter, new Vector2(CollisionGroundResult.X - 3 + (float)RandomHelper.NextDouble() * 6, CollisionGroundResult.Y * (2 + (float)RandomHelper.NextDouble() * 4)));
                     }
                 }
             }
@@ -822,7 +822,7 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
 
         public void AddVisualEffect(AnimatedSprite NewEffect, Vector2 Position, Vector2 Speed)
         {
-            MovingSimpleAnimation NewVisualEffect = new MovingSimpleAnimation(1, Position, Speed, GravityVector * Gravity * 0.5f, (float)(RandomHelper.Random.NextDouble() * Math.PI));
+            MovingSimpleAnimation NewVisualEffect = new MovingSimpleAnimation(1, Position, Speed, GravityVector * Gravity * 0.5f, (float)(RandomHelper.NextDouble() * Math.PI));
             NewVisualEffect.ActualSprite = NewEffect.Copy();
             NewVisualEffect.ActualSprite.SetRandomFrame();
 

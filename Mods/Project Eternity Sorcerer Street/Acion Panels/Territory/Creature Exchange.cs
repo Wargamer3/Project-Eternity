@@ -1,11 +1,27 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ActionPanelCreatureExchange : ActionPanelSpellChoice
     {
+        private const int NoElementSkipPercent = 70;
+        private const int ExchangeHPMargin = 20;
+        private const int ReplacementHPMargin = 30;
+        private const int MinimumOnElementReplacementHP = 21;
+        private const int LandCreatureOffElementScore = 10;
+        private const int ReplacementOnElementScore = 10;
+        private const int VulnerableLandCreatureScore = 20;
+        private const int TerritoryAbilityExchangeScore = 20;
+        private const int GlobalAbilityExchangeScore = 10;
+        private const int BoostExchangeScore = 10;
+        private const int EnchantedExchangeScore = 20;
+        private const int ArmorExchangeScore = 20;
+        private const int CostScoreDivisor = 4;
+
         private readonly int OwnerIndex;
         private readonly Player Owner;
         private readonly TerrainSorcererStreet Territory;
@@ -143,24 +159,148 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static double GetExchangeValue(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, CreatureCard Replacement)
+        public static bool CanExchangeCreatureForAI(AITerritoryCommands Decision)
         {
-            int Price = Owner.GetFinalCardCost(Replacement, Map);
-            int SacrificeCount = ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Replacement);
-            foreach (Card Sacrifice in ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Owner, Replacement, SacrificeCount))
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
-                Price += Sacrifice.MagicCost;
+                if (!IsLandExchangedForAI(Decision, OwnedTerritory))
+                {
+                    continue;
+                }
+
+                string TerrainType = Decision.GetTerrainType(OwnedTerritory);
+                foreach (CreatureCard Replacement in GetReplacements(Decision.Map, Decision.ActivePlayer, OwnedTerritory))
+                {
+                    CardAbilities ReplacementAbilities = Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+                    if (!IsReplacementElementKeptAI(ReplacementAbilities) || Decision.ActivePlayer.GetFinalCardCost(Replacement, Decision.Map) > Decision.SpendableGold)
+                    {
+                        continue;
+                    }
+
+                    if (OwnedTerritory.DefendingCreature.CurrentHP + ExchangeHPMargin < Replacement.CurrentHP || AITerritoryCommands.HasLandElementAI(ReplacementAbilities, TerrainType))
+                    {
+                        return true;
+                    }
+                }
             }
 
-            string TerrainType = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
-            CreatureCard Defender = Territory.DefendingCreature;
-            CardAbilities DefenderAbilities = Defender.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            return false;
+        }
+
+        public static TerrainSorcererStreet GetExchangeForAI(AITerritoryCommands Decision, out CreatureCard BestReplacement)
+        {
+            BestReplacement = null;
+            TerrainSorcererStreet ExchangeTerritory = null;
+            long BestExchangeScore = 0;
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
+            {
+                if (!IsLandExchangedForAI(Decision, OwnedTerritory))
+                {
+                    continue;
+                }
+
+                foreach (CreatureCard Replacement in GetReplacements(Decision.Map, Decision.ActivePlayer, OwnedTerritory))
+                {
+                    if (!IsReplacementElementKeptAI(Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None)))
+                    {
+                        continue;
+                    }
+
+                    AIEffectPreview ReplacementPreview = new AIEffectPreview(new AIExpectedCreatureState(OwnedTerritory, Decision.ActivePlayer, Replacement));
+                    ReplacementPreview.PreviewCardEffects(Decision.Map.SorcererStreetParams, Replacement);
+                    AIExpectedCreatureState ExpectedReplacement = ReplacementPreview.ExpectedCreatureState;
+                    if (!IsReplacementKeptAI(Decision, OwnedTerritory, Replacement, ExpectedReplacement.TargetProtection))
+                    {
+                        continue;
+                    }
+
+                    long ExchangeScore = GetExchangeScoreAI(Decision, OwnedTerritory, Replacement, ExpectedReplacement.ExchangeScore);
+                    if (ExchangeScore > BestExchangeScore)
+                    {
+                        ExchangeTerritory = OwnedTerritory;
+                        BestReplacement = Replacement;
+                        BestExchangeScore = ExchangeScore;
+                    }
+                }
+            }
+
+            return ExchangeTerritory;
+        }
+
+        private static bool IsLandExchangedForAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            string TerrainType = Decision.GetTerrainType(Territory);
+            if (!AITerritoryCommands.IsSingleElementLand(TerrainType))
+            {
+                return false;
+            }
+
+            CreatureCard LandCreature = Territory.DefendingCreature;
+            return !AITerritoryCommands.HasLandElementAI(LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), TerrainType) || AITerritoryCommands.IsVulnerableAI(LandCreature);
+        }
+
+        private static bool IsReplacementElementKeptAI(CardAbilities ReplacementAbilities)
+        {
+            return AITerritoryCommands.HasElementAI(ReplacementAbilities) || RandomHelper.Next(100) >= NoElementSkipPercent;
+        }
+
+        private static bool IsReplacementKeptAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory, CreatureCard Replacement, bool HasTargetProtection)
+        {
             CardAbilities ReplacementAbilities = Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
-            int OldLandHP = BattleTerrainBonuses.GetLandBonus(DefenderAbilities, TerrainType, Territory.LandLevel);
-            int NewLandHP = BattleTerrainBonuses.GetLandBonus(ReplacementAbilities, TerrainType, Territory.LandLevel);
-            int DefenseGain = 2 * (Replacement.CurrentHP + NewLandHP - Defender.CurrentHP - OldLandHP) + Replacement.CurrentST - Defender.CurrentST;
-            int LandValue = Territory.CalculateValue(Map.GetTerrainChainLevel(Territory));
-            return Convert.ToDouble(DefenseGain) * LandValue / 200 - Price;
+            if (AITerritoryCommands.HasLandElementAI(ReplacementAbilities, Decision.GetTerrainType(Territory)) && (Replacement.CurrentHP >= MinimumOnElementReplacementHP || HasTargetProtection))
+            {
+                return true;
+            }
+
+            return Replacement.CurrentHP > Territory.DefendingCreature.CurrentHP + ReplacementHPMargin;
+        }
+
+        private static long GetExchangeScoreAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory, CreatureCard Replacement, int EffectExchangeScore)
+        {
+            string TerrainType = Decision.GetTerrainType(Territory);
+            CreatureCard LandCreature = Territory.DefendingCreature;
+            long ExchangeScore = 2L * Replacement.CurrentHP + EffectExchangeScore;
+            if (!AITerritoryCommands.HasLandElementAI(LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), TerrainType))
+            {
+                ExchangeScore += LandCreatureOffElementScore * Territory.LandLevel;
+            }
+
+            if (AITerritoryCommands.HasLandElementAI(Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None), TerrainType))
+            {
+                ExchangeScore += ReplacementOnElementScore * Territory.LandLevel;
+            }
+
+            if (AITerritoryCommands.IsVulnerableAI(LandCreature))
+            {
+                ExchangeScore += VulnerableLandCreatureScore * Territory.LandLevel;
+            }
+
+            if (Replacement.TerritoryAbility != null)
+            {
+                ExchangeScore += TerritoryAbilityExchangeScore;
+            }
+
+            if (Replacement.GlobalAbilities.HasAnyAbility())
+            {
+                ExchangeScore += GlobalAbilityExchangeScore;
+            }
+
+            if (Replacement.HasActivationForRequirement(ActionPanelBattleBoostPhase.RequirementName))
+            {
+                ExchangeScore += BoostExchangeScore;
+            }
+
+            if (Replacement.HasActivationForRequirement(SorcererStreetMap.OnSummonedRequirementName))
+            {
+                ExchangeScore += EnchantedExchangeScore;
+            }
+
+            if (Array.IndexOf(Replacement.ArrayItemLimit, ItemCard.ItemTypes.Armor) < 0)
+            {
+                ExchangeScore += ArmorExchangeScore;
+            }
+
+            return ExchangeScore - Replacement.MagicCost / CostScoreDivisor;
         }
     }
 }

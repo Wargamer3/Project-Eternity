@@ -7,6 +7,9 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    // The daytime sky's colors, one choice per world.
+    public enum SkyLooks { Temperate, Tropical, Northern }
+
     public static class SkyDraw
     {
         public static Vector3 FogColor;
@@ -19,15 +22,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool Failed;
         static float Time;
         public static float FarFogSpan = 24000f;
+        // How far around the eye the air is weighed, and the weight of the eye's own sample against each of the four around it.
+        const float BlendReach = 24f * PracticeMath.UnitsPerMeter;
+        const float CenterWeight = .4f;
+        const float EdgeWeight = .15f;
+        const float IndoorFog = .2f;
+        static readonly SkyAir Air;
 
         public static Vector3 ZenithColor;
         public static Vector3 SunTint;
         public static Vector3 KeyDirection;
         public static Vector3 KeyColor;
         public static Vector3 SkyAmbient;
+        // How much daylight there is, from 0 at night to 1 once the sun is up: rain and snow catch less light at night.
+        public static float Daylight = 1f;
+        // MoonFullness is the lit part of the moon's face, from 0 when new to 1 when full.
+        public static Vector3 MoonDirection = new Vector3(-0.35f, 0.86f, -0.25f);
+        public static float MoonFullness;
+        // Where the night's light comes from once the sun is down: the moon while it is up, else straight above. The shaders that
+        // turn the key toward the sky at dusk turn it toward this.
+        public static Vector3 NightKeyDirection = new Vector3(0.2f, 1f, 0.15f);
+        // The moon's light where water mirrors it: none by day, under clouds or with a new moon.
+        public static Vector3 MoonShine;
         public static Vector3 FillDirection;
         public static Vector3 FillColor;
         static float CloudCover = 0.22f;
+        // How far the cloud layer has drifted with the wind, and its height in world units: the sky and the cloud shadows read both.
+        public static Vector2 CloudDrift;
+        public static float CloudBase = 38400f;
+        // World units in a metre, for the periods' cloud heights in metres.
+        const float UnitsPerMetre = 32f;
+        // How fast the cloud layer drifts for each unit of the ground wind's strength.
+        const float CloudDriftPerWind = 46f;
         public static float FogDensity { get; private set; }
         public static float FogStart => MathHelper.Lerp(520f, 114f, FogDensity);
         public static float FogSpan => MathHelper.Lerp(FarFogSpan, 1400f, FogDensity);
@@ -59,6 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SkyAmbient = new Vector3(0.32f, 0.34f, 0.38f);
             FillDirection = new Vector3(-0.2f, 0.92f, -0.15f);
             FillColor = new Vector3(0.14f, 0.15f, 0.17f);
+            Air = new SkyAir();
         }
 
 
@@ -67,6 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Seconds > 0d)
             {
                 Time += (float)Seconds;
+                CloudDrift += Climate.Now.Wind * (CloudDriftPerWind * (float)Seconds);
             }
         }
 
@@ -140,8 +168,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["Horizon"].SetValue(FogColor);
             Effect.Parameters["SunDir"].SetValue(SunDirection);
             Effect.Parameters["SunColor"].SetValue(SunTint);
+            Effect.Parameters["MoonDir"].SetValue(MoonDirection);
+            Effect.Parameters["MoonFullness"].SetValue(MoonFullness);
             Effect.Parameters["Cloud"].SetValue(CloudCover);
-            Effect.Parameters["Time"].SetValue(Time);
+            Effect.Parameters["CloudDrift"].SetValue(CloudDrift);
+            Effect.Parameters["CloudBase"].SetValue(CloudBase);
+            Effect.Parameters["CloudEye"].SetValue(new Vector3(Eye.X + Convert.ToSingle(WorldAnchor.X), Eye.Y, Eye.Z + Convert.ToSingle(WorldAnchor.Z)));
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = Depth;
             Device.RasterizerState = RasterizerState.CullNone;
@@ -155,49 +187,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void Paint(WorldClock Clock, NavMapGameManager World, Vector3 Eye)
         {
             double Hour;
+            int DayIndex;
             if (Clock == null)
             {
                 Hour = 12d;
+                DayIndex = 0;
             }
             else
             {
                 Hour = Clock.Hour;
+                DayIndex = Clock.Day;
             }
-            Outlook Outlook = Forecast.Look(World, Eye.X + (float)WorldAnchor.X, Eye.Z + (float)WorldAnchor.Z);
-            float FogDensityAdjustment;
-
-            if (Forecast.Foggy(Outlook.Period, false))
+            // The air is weighed around the eye so walking out of a weather zone fades its fog and cover over a few dozen metres.
+            float EyeX = Eye.X + Convert.ToSingle(WorldAnchor.X);
+            float EyeY = Eye.Z + Convert.ToSingle(WorldAnchor.Z);
+            Air.Clear();
+            AddAir(Forecast.Look(World, EyeX, EyeY), CenterWeight);
+            AddAir(Forecast.Look(World, EyeX + BlendReach, EyeY), EdgeWeight);
+            AddAir(Forecast.Look(World, EyeX - BlendReach, EyeY), EdgeWeight);
+            AddAir(Forecast.Look(World, EyeX, EyeY + BlendReach), EdgeWeight);
+            AddAir(Forecast.Look(World, EyeX, EyeY - BlendReach), EdgeWeight);
+            float Falling = Air.Falling;
+            FogDensity = Math.Max(Air.FogDensity, Falling);
+            // Under a roof the room holds little of the outside haze and no falling rain or snow.
+            if (WeatherDraw.IsCoveredAbove(EyeX, EyeY, Eye.Y))
             {
-                FogDensityAdjustment = 1f;
+                FogDensity *= IndoorFog;
             }
-            else
-            {
-                FogDensityAdjustment = 0f;
-            }
-
-            float SelectedSingleBeforeSelection = (FogDensityAdjustment) * (1f - Outlook.Strength);
-
-            float FogDensityAdjustment2;
-
-            if (Forecast.Foggy(Outlook.Dying, false))
-            {
-                FogDensityAdjustment2 = 1f;
-            }
-            else
-            {
-                FogDensityAdjustment2 = 0f;
-            }
-
-            FogDensity = SelectedSingleBeforeSelection + (FogDensityAdjustment2) * Outlook.Strength;
-            float Cover = Mix(CoverOf(Outlook.Period), CoverOf(Outlook.Dying), Outlook.Strength);
-            float Warm = Mix(Warmth(Outlook.Period), Warmth(Outlook.Dying), Outlook.Strength);
-            SunDirection = SunAt(Hour);
+            float Cover = Air.Cover;
+            float Warm = Air.Warm;
+            SunDirection = CelestialBodies.GetSunDirection(Hour);
+            PlaceMoon(DayIndex, Hour);
             float Day = MathHelper.Clamp(SunDirection.Y * 2.4f + 0.05f, 0f, 1f);
             float Golden = MathHelper.Clamp(1f - Math.Abs(SunDirection.Y) * 4.5f, 0f, 1f);
             Golden *= MathHelper.Clamp(SunDirection.Y + 0.25f, 0f, 1f) * (1f - Cover);
 
-            Vector3 ZenithDay = new Vector3(0.34f, 0.50f, 0.72f);
-            Vector3 HorizonDay = new Vector3(0.76f, 0.81f, 0.84f);
+            Vector3 ZenithDay;
+            Vector3 HorizonDay;
+            GetDayColors(WorldStream.Slot.SkyLook, out ZenithDay, out HorizonDay);
             if (Warm < 0f)
             {
                 float Arctic = -Warm;
@@ -214,28 +241,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FogColor = Vector3.Lerp(new Vector3(0.05f, 0.06f, 0.09f), HorizonDay, Day);
             FogColor = Vector3.Lerp(FogColor, new Vector3(0.90f, 0.50f, 0.32f), Golden * 0.75f);
             Vector3 Grey = new Vector3(0.62f, 0.66f, 0.70f);
+            // Clouds at night are dark: the overcast greys the horizon by day and only dims it at night.
+            Vector3 Overcast = Vector3.Lerp(new Vector3(0.05f, 0.06f, 0.08f), Grey, Day);
             ZenithColor = Vector3.Lerp(ZenithColor, Grey * 0.72f, Cover * Day);
-            FogColor = Vector3.Lerp(FogColor, Grey, Cover * 0.85f);
-            float Storm;
-            if (Forecast.Storm(Outlook.Period))
-            {
-                Storm = 1f;
-            }
-            else
- if (Forecast.Storm(Outlook.Dying))
-                {
-                    Storm = MathHelper.Clamp(Outlook.Strength, 0f, 1f);
-                }
-                else
-                {
-                    Storm = 0f;
-                }
+            FogColor = Vector3.Lerp(FogColor, Overcast, Cover * 0.85f);
+            FogColor = Vector3.Lerp(FogColor, FogColor * new Vector3(0.93f, 0.97f, 1.04f), Falling);
+            float Storm = Air.Storm;
             ZenithColor = Vector3.Lerp(ZenithColor, Grey * 0.42f, Storm * Day * 0.7f);
-            FogColor = Vector3.Lerp(FogColor, Grey * 0.5f, Storm * 0.45f);
+            FogColor = Vector3.Lerp(FogColor, Overcast * 0.5f, Storm * 0.45f);
+            Daylight = Day;
             SunTint = Vector3.Lerp(new Vector3(1f, 0.93f, 0.80f), new Vector3(1f, 0.55f, 0.28f), Golden);
-            SunTint *= 1f - Cover * 0.85f;
+            SunTint *= 1f - GetOvercast(Cover) * 0.9f;
             SunTint *= 1f - Storm * 0.35f;
             CloudCover = Cover;
+            CloudBase = Air.Height * UnitsPerMetre;
             RememberLight(Cover, Storm);
             float Bolt = WeatherDraw.Light;
             if (Bolt > 1.001f)
@@ -245,13 +264,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The clear daytime sky of the world's sky look, overhead and at the horizon, before weather, night and sunset tint it.
+        static void GetDayColors(SkyLooks SkyLook, out Vector3 ZenithDay, out Vector3 HorizonDay)
+        {
+            switch (SkyLook)
+            {
+                case SkyLooks.Tropical:
+                    ZenithDay = new Vector3(0.18f, 0.42f, 0.82f);
+                    HorizonDay = new Vector3(0.70f, 0.84f, 0.92f);
+                    return;
+
+                case SkyLooks.Northern:
+                    ZenithDay = new Vector3(0.40f, 0.52f, 0.66f);
+                    HorizonDay = new Vector3(0.80f, 0.84f, 0.86f);
+                    return;
+
+                default:
+                    ZenithDay = new Vector3(0.34f, 0.50f, 0.72f);
+                    HorizonDay = new Vector3(0.76f, 0.81f, 0.84f);
+                    return;
+            }
+        }
+
         // Same sun the ground shader uses. KeyDirection points toward the sun. BasicEffect wants the opposite.
         static void RememberLight(float Cover, float Storm)
         {
             float Lift = MathHelper.Clamp(SunDirection.Y * 1.6f + 0.05f, 0f, 1f);
             Vector3 Overhead = new Vector3(0.2f, 1f, 0.15f);
             Overhead.Normalize();
-            Vector3 Key = Vector3.Lerp(Overhead, SunDirection, Lift);
+            float MoonUp = MathHelper.Clamp(MoonDirection.Y * 4f, 0f, 1f);
+            NightKeyDirection = Vector3.Normalize(Vector3.Lerp(Overhead, MoonDirection, MoonUp));
+            Vector3 Key = Vector3.Lerp(NightKeyDirection, SunDirection, Lift);
             if (Key.LengthSquared() > 0.0001f)
             {
                 Key.Normalize();
@@ -269,10 +312,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Hue = Vector3.Lerp(Vector3.One, Vector3.Normalize(HueSource), 0.55f);
-            float Dim = (1f - Cover * 0.28f) * (1f - Storm * 0.4f);
+            // A cloud layer thick enough to hide the sun spreads its light over the sky, which grows brighter as the sun fades.
+            float Spread = (1f + GetOvercast(Cover) * 0.5f) * (1f - Storm * 0.4f);
             float Bolt = WeatherDraw.Light;
-            SkyAmbient = Hue * (MathHelper.Lerp(0.22f, 0.38f, Lift) * Dim) * Bolt;
-            KeyColor = SunTint * MathHelper.Lerp(0.25f, 0.62f, Lift) * Bolt;
+            // The sun is three to four times the sky on open ground, so the ground in shadow reads as shade and not as a dimmer sun.
+            SkyAmbient = Hue * (MathHelper.Lerp(0.24f, 0.40f, Lift) * Spread) * Bolt;
+            // At night the key is the moon's cold light, strong under a high full moon and faint starlight without one.
+            float Clear = (1f - GetOvercast(Cover) * 0.9f) * (1f - Storm * 0.35f);
+            float MoonLit = MoonUp * MoonFullness;
+            Vector3 NightColor = new Vector3(0.78f, 0.86f, 1f) * (MathHelper.Lerp(0.12f, 0.42f, MoonLit) * Clear);
+            KeyColor = Vector3.Lerp(NightColor, SunTint, Lift) * Bolt;
+            float Night = MathHelper.Clamp(-SunDirection.Y * 4f, 0f, 1f);
+            MoonShine = new Vector3(0.85f, 0.9f, 1f) * (MoonLit * Night * (1f - GetOvercast(Cover) * 0.95f) * (1f - Storm * 0.5f));
             Vector3 Flat = new Vector3(SunDirection.X, 0f, SunDirection.Z);
             if (Flat.LengthSquared() < 0.0001f)
             {
@@ -294,7 +345,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             FillDirection = Fill;
-            FillColor = Hue * (MathHelper.Lerp(0.08f, 0.16f, Lift) * (1f - Cover * 0.2f) * (1f - Storm * 0.35f)) * Bolt;
+            FillColor = Hue * (MathHelper.Lerp(0.06f, 0.12f, Lift) * (1f - Cover * 0.2f) * (1f - Storm * 0.35f)) * Bolt;
+        }
+
+        // How much of the sun a cloud cover hides: none under scattered clouds, whose shadows pass over the ground, and nearly all of it
+        // under a closed sky.
+        static float GetOvercast(float Cover)
+        {
+            float Closed = MathHelper.Clamp((Cover - 0.3f) / 0.65f, 0f, 1f);
+            return Closed * Closed * (3f - 2f * Closed);
         }
 
         // The character lamp reads the normal before the world rotation, and its W keeps the texture from blowing out.
@@ -342,6 +401,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             };
         }
 
+        // Adds one sample of the air, weighed, to Air.
+        static void AddAir(Outlook Outlook, float Weight)
+        {
+            float Fog = Mix(FogOf(Outlook.Period), FogOf(Outlook.Dying), Outlook.Strength);
+            // Falling rain and snow thicken the air, snow more than rain.
+            float Snowfall = Mix(Climate.Snowfall(Outlook.Period), Climate.Snowfall(Outlook.Dying), Outlook.Strength);
+            float Falling = Math.Max(Climate.RainOf(Outlook) * 0.45f, Snowfall * 0.65f);
+            float Storm = Mix(DarknessOf(Outlook.Period), DarknessOf(Outlook.Dying), MathHelper.Clamp(Outlook.Strength, 0f, 1f));
+            Air.FogDensity += Fog * Weight;
+            Air.Falling += Falling * Weight;
+            Air.Cover += Mix(CoverOf(Outlook.Period), CoverOf(Outlook.Dying), Outlook.Strength) * Weight;
+            Air.Warm += Mix(Warmth(Outlook.Period), Warmth(Outlook.Dying), Outlook.Strength) * Weight;
+            Air.Storm += Storm * Weight;
+            Air.Height += Mix(CloudHeightOf(Outlook.Period), CloudHeightOf(Outlook.Dying), Outlook.Strength) * Weight;
+        }
+
         static float Mix(float Now, float Was, float Strength)
         {
             if (Strength <= 0f)
@@ -359,30 +434,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0.22f;
             }
 
-            switch (Period.WeatherType)
+            return Period.CloudCover;
+        }
+
+        static float FogOf(TimePeriod Period)
+        {
+            if (Period == null)
             {
-                case TimePeriod.WeatherTypes.SomeClouds:
-                    return 0.48f;
-
-                case TimePeriod.WeatherTypes.Windy:
-                    return 0.38f;
-
-                case TimePeriod.WeatherTypes.Cloudy:
-                case TimePeriod.WeatherTypes.LightSnow:
-                    return 0.72f;
-
-                case TimePeriod.WeatherTypes.SmallRain:
-                case TimePeriod.WeatherTypes.Sandstorm:
-                    return 0.84f;
-
-                case TimePeriod.WeatherTypes.HeavyRain:
-                case TimePeriod.WeatherTypes.HeavySnow:
-                case TimePeriod.WeatherTypes.Thunderstorm:
-                    return 0.94f;
-
-                default:
-                    return 0.22f;
+                return 0f;
             }
+
+            return Period.FogDensity;
+        }
+
+        static float DarknessOf(TimePeriod Period)
+        {
+            if (Period == null)
+            {
+                return 0f;
+            }
+
+            return Period.CloudDarkness;
+        }
+
+        static float CloudHeightOf(TimePeriod Period)
+        {
+            if (Period == null)
+            {
+                return 1200f;
+            }
+
+            return Period.CloudHeight;
         }
 
         static float Warmth(TimePeriod Period)
@@ -405,25 +487,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return 0f;
         }
 
-        public static Vector3 SunAt(double Hour)
+        static void PlaceMoon(int DayIndex, double Hour)
         {
-            double Wrapped = Hour % 24d;
-            if (Wrapped < 0d)
-            {
-                Wrapped += 24d;
-            }
-
-            float Angle = (float)((Wrapped - 6d) / 12d * Math.PI);
-            float Elev = (float)Math.Sin(Angle) * 0.92f;
-            float Horizontal = (float)Math.Sqrt(Math.Max(0f, 1f - Elev * Elev));
-            Vector3 Sun = new Vector3((float)Math.Cos(Angle) * Horizontal, Elev, (float)Math.Sin(Angle) * Horizontal);
-            if (Sun.LengthSquared() < 0.0001f)
-            {
-                return Vector3.Up;
-            }
-
-            Sun.Normalize();
-            return Sun;
+            MoonDirection = CelestialBodies.GetMoonDirection(DayIndex, Hour);
+            MoonFullness = CelestialBodies.GetMoonFullness(DayIndex, Hour);
         }
 
         public static void Warm(GraphicsDevice Device)

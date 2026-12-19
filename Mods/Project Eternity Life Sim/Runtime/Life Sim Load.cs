@@ -25,10 +25,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool Started;
         bool Painting;
 
-        public LifeSimLoadScreen()
+        readonly LifeSimLaunchScreen Launcher;
+        readonly string WorldFolder;
+        readonly CharacterSave SavedCharacter;
+        readonly string Template;
+        readonly bool StartsArena;
+        readonly int ArenaTeamSize;
+        readonly string ArenaClassName;
+
+        internal LifeSimLoadScreen(LifeSimLaunchScreen Launcher, string WorldFolder, CharacterSave SavedCharacter, string Template, bool StartsArena, int ArenaTeamSize, string ArenaClassName)
         {
+            this.Launcher = Launcher;
+            this.WorldFolder = WorldFolder;
+            this.SavedCharacter = SavedCharacter;
+            this.Template = Template;
+            this.StartsArena = StartsArena;
+            this.ArenaTeamSize = ArenaTeamSize;
+            this.ArenaClassName = ArenaClassName;
             RequireDrawFocus = true;
             Live = this;
+        }
+
+        public static GameScreen OpenScenePlaytest(string[] ArrayArgs)
+        {
+            return ScenePlaySession.ReadLaunch(ArrayArgs);
         }
 
         public static void Report(string Line)
@@ -82,6 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Started = true;
+            NavMapGameManager Map = null;
             try
             {
                 OpenDisplay();
@@ -94,8 +115,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Ink = new SpriteBatch(GraphicsDevice);
                 LifeSimCharacterParams.Init();
-                NavMapGameManager Map = new NavMapGameManager();
+                Map = new NavMapGameManager(WorldSlot.ReadFolder(WorldFolder));
+                if (StartsArena)
+                {
+                    Map.Arena = new ArenaSession(WorldStream.Slot.Logic.ListArea, ArenaTeamSize, ArenaClassName);
+                }
+
                 PushScreen(Map);
+                PlayerOverseer Player = Map.ListLocalPlayer[0];
+                if (ScenePlaySession.InPreview)
+                {
+                    if (!ScenePlaySession.Enter(Map, Player))
+                    {
+                        Environment.ExitCode = 1;
+                        RemoveScreen(Map);
+                    }
+                    return;
+                }
+                ActionPanelClaimCharacter Choice;
+                if (SavedCharacter != null)
+                {
+                    Choice = new ActionPanelClaimCharacter(Player, Map, Player.ActionHolder, SavedCharacter);
+                }
+                else
+                {
+                    Choice = new ActionPanelClaimCharacter(Player, Map, Player.ActionHolder, Template, false);
+                }
+                Player.ActionHolder.AddToPanelListAndSelect(Choice);
+                RemoveScreen(Launcher);
+            }
+            catch (Exception Error) when (Error is System.IO.IOException || Error is System.IO.InvalidDataException || Error is UnauthorizedAccessException || Error is Microsoft.Xna.Framework.Content.ContentLoadException)
+            {
+                if (Map != null && ListGameScreen.Contains(Map))
+                {
+                    RemoveScreen(Map);
+                }
+                if (Launcher != null)
+                {
+                    Launcher.LoadFailed(Error.Message);
+                }
+                else
+                {
+                    Environment.ExitCode = 1;
+                }
             }
             finally
             {
@@ -111,6 +173,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             Drawn = true;
+            NextUpdateLoadsContent = !Started;
             g.End();
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             Show(g);
@@ -210,8 +273,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Constants.graphics.PreferMultiSampling = PictureOptions.Msaa;
             Constants.graphics.PreparingDeviceSettings -= Smooth;
             Constants.graphics.PreparingDeviceSettings += Smooth;
+            Constants.graphics.IsFullScreen = false;
             Constants.graphics.ApplyChanges();
-            OptionMenu.UpdateScreenSettings(null);
+            Constants.graphics.GraphicsDevice.Viewport = new Viewport(0, 0, Constants.Width, Constants.Height);
         }
 
         static void Smooth(object Sender, PreparingDeviceSettingsEventArgs Ready)

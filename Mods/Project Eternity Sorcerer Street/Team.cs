@@ -9,6 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int TotalMagic;
         public int TeamIndex;
         public List<Player> ListPlayer;
+        public List<int> ListTotalMagicByRound;
 
         public bool AllowSameTeamTerritoryCommand;
         public bool AllowSameTeamInfighting;
@@ -20,7 +21,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.TeamIndex = TeamIndex;
 
             ListPlayer = new List<Player>();
+            ListTotalMagicByRound = new List<int>();
             DicCreatureCountByElementType = new Dictionary<byte, byte>();
+        }
+
+        public void RecordTotalMagic(int Round)
+        {
+            while (ListTotalMagicByRound.Count <= Round)
+            {
+                ListTotalMagicByRound.Add(TotalMagic);
+            }
+
+            ListTotalMagicByRound[Round] = TotalMagic;
         }
 
         public void IncreaseChainLevels(byte TerrainTypeIndex)

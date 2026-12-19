@@ -10,16 +10,14 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class TransformCreatureEffect : SorcererStreetCreatureEffect
+    public sealed class TransformCreatureEffect : SorcererStreetEffect
     {
         public enum Targets { Self, Opponent }
 
         public const string Random = "Random";
         public const string RandomDifferent = "Random Different";
         public const string MatchingDefensive = "Matching Defensive";
-        public const string RandomDragon = "Random Dragon";
         public const string Opponent = "Opponent";
-        public const string HighestMHPCreature = "Highest MHP creature in play";
 
         public static string Name = "Sorcerer Street Transform Creature";
 
@@ -88,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void PreloadContent()
         {
-            if (ArrayRandomTemplate != null || (_CreatureName != MatchingDefensive && _CreatureName != RandomDifferent && _CreatureName != Random && _CreatureName != RandomDragon))
+            if (ArrayRandomTemplate != null || (_CreatureName != MatchingDefensive && _CreatureName != RandomDifferent && _CreatureName != Random))
             {
                 return;
             }
@@ -114,7 +112,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard[] ArrayTemplate = new CreatureCard[ArrayCreaturePath.Length];
             for (int T = 0; T < ArrayTemplate.Length; T++)
             {
-                ArrayTemplate[T] = LoadCreatureTemplate(ArrayCreaturePath[T], false);
+                ArrayTemplate[T] = LoadCreatureTemplate(ArrayCreaturePath[T]);
             }
             ArrayRandomTemplate = ArrayTemplate;
         }
@@ -164,9 +162,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTransformationCreature;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             if (_IsTemporary)
             {
                 return false;
@@ -189,8 +192,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case Opponent:
-                case RandomDragon:
-                case HighestMHPCreature:
                     return false;
 
                 default:
@@ -276,10 +277,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case Opponent:
                     return LocalContext.OpponentCreature.Creature;
 
-                case HighestMHPCreature:
-                    ListTransformationCreature = GetHighestMaxHPCreatures();
-                    break;
-
                 case RandomDifferent:
                     ListTransformationCreature = DifferentCreatures(Original);
                     break;
@@ -293,19 +290,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ListTransformationCreature = ArrayRandomTemplate;
                     break;
 
-                case RandomDragon:
-                    PreloadContent();
-                    List<CreatureCard> ListDragon = new List<CreatureCard>();
-                    foreach (CreatureCard TransformationCreature in ArrayRandomTemplate)
-                    {
-                        if (TransformationCreature.Subtype == "Dragon")
-                        {
-                            ListDragon.Add(TransformationCreature);
-                        }
-                    }
-                    ListTransformationCreature = ListDragon;
-                    break;
-
                 default:
                     return LoadCreatureTemplate(_CreatureName);
             }
@@ -316,38 +300,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTransformationCreature[RandomHelper.Next(ListTransformationCreature.Count)];
         }
 
-        private CreatureCard LoadCreatureTemplate(string CreaturePath, bool LoadBoardModel = true)
+        private CreatureCard LoadCreatureTemplate(string CreaturePath)
         {
             Microsoft.Xna.Framework.Content.ContentManager Content = GameScreen.ContentFallback;
             if (Params.Map != null && Params.Map.Content != null)
             {
                 Content = Params.Map.Content;
             }
-            return new CreatureCard(CreaturePath, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget, LoadBoardModel);
-        }
-
-        private List<CreatureCard> GetHighestMaxHPCreatures()
-        {
-            int HighestMaxHP = int.MinValue;
-            List<CreatureCard> ListHighestMaxHPCreature = new List<CreatureCard>();
-            foreach (TerrainSorcererStreet Territory in LocalContext.ListSummonedCreature)
-            {
-                CreatureCard SummonedCreature = Territory.DefendingCreature;
-                if (SummonedCreature == null)
-                {
-                    continue;
-                }
-                if (SummonedCreature.MaxHP > HighestMaxHP)
-                {
-                    HighestMaxHP = SummonedCreature.MaxHP;
-                    ListHighestMaxHPCreature.Clear();
-                }
-                if (SummonedCreature.MaxHP == HighestMaxHP)
-                {
-                    ListHighestMaxHPCreature.Add(SummonedCreature);
-                }
-            }
-            return ListHighestMaxHPCreature;
+            return new CreatureCard(CreaturePath, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
         }
 
         protected override BaseEffect DoCopy()

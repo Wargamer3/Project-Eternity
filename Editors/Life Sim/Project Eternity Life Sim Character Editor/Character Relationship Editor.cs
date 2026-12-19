@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -23,7 +22,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             InitializeComponent();
             AllowEvents = false;
-            cboRequirementType.Items.AddRange(BaseSkillRequirement.DicDefaultRequirement.Values.OrderBy(x => x.SkillRequirementName).ToArray());
+            List<BaseSkillRequirement> ListRequirement = new List<BaseSkillRequirement>(BaseSkillRequirement.DicDefaultRequirement.Values);
+            ListRequirement.Sort((First, Second) => string.Compare(First.SkillRequirementName, Second.SkillRequirementName, StringComparison.CurrentCulture));
+            cboRequirementType.Items.AddRange(ListRequirement.ToArray());
 
             ListRelationshipSkill = new List<BaseAutomaticSkill>();
             ListRelationshipSkillOriginal = new List<BaseAutomaticSkill>();
@@ -55,7 +56,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void lstCharacters_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             AllowEvents = false;
             if (lstCharacters.SelectedIndex >= 0)
@@ -112,7 +115,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void txtRelationshipLevel_ValueChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             //Copy requirement to the new selected level.
             ListRelationshipSkill[lstCharacters.SelectedIndex].ListSkillLevel[(int)txtRelationshipLevel.Value - 1].ListActivation[0].ListRequirement[0] 
@@ -124,7 +129,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void cboRequirementType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             BaseSkillRequirement NewSkillRequirement = ((BaseSkillRequirement)cboRequirementType.SelectedItem).Copy();
 
@@ -135,7 +142,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -144,7 +153,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 {
                     case ItemSelectionChoices.Bonus:
                         if (Items[I] == null)
+                        {
                             txtRelationshipBonus.Text = "None";
+                        }
                         else
                         {
                             AllowEvents = false;

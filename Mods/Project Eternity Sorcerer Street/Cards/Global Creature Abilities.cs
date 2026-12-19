@@ -37,6 +37,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleRegeneration |= Abilities.BattleRegeneration;
         }
 
+        public bool HasAnyAbility()
+        {
+            if (SpellDamageReduction > 0 || TurnDrawCount > 1 || DefenderAttacksFirst || PreventDuplicateSummoning || DisableEndBattleAbilities || ProtectPlayersFromSingleFlash)
+            {
+                return true;
+            }
+
+            return DisableMoveAndExchange || IgnoreSummoningRequirements || DisableTerritoryAbilities || IncreaseRareCardCosts || RestrictNormalDieToFourThroughSix || ProtectTerritoryElementAndLevel
+                || BattleRegeneration;
+        }
+
         public static GlobalCreatureAbilities GetAllActiveGlobalAbilities(List<TerrainSorcererStreet> ListSummonedCreature)
         {
             GlobalCreatureAbilities AllGlobalAbilities = new GlobalCreatureAbilities();

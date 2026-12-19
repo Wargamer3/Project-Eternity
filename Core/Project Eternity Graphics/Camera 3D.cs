@@ -8,6 +8,13 @@ namespace ProjectEternity.Core.Graphics
 {
     public abstract class Camera3D
     {
+        public const float DefaultFieldOfView = MathHelper.PiOver4;
+        public const float DefaultNearPlane = 1;
+        public const float DefaultFarPlane = 10000;
+
+        public readonly float FieldOfView;
+        public readonly float NearPlane;
+        public readonly float FarPlane;
         public Matrix View;
         public Matrix Projection;
         public Matrix CameraRotation;
@@ -18,16 +25,29 @@ namespace ProjectEternity.Core.Graphics
         public Vector3 Up => CameraRotation.Up;
 
         public Camera3D(GraphicsDevice g)
+            : this(g, DefaultFieldOfView, DefaultNearPlane, DefaultFarPlane)
         {
+        }
+
+        /// <param name="FieldOfView">Vertical field of view in radians.</param>
+        public Camera3D(GraphicsDevice g, float FieldOfView, float NearPlane, float FarPlane)
+        {
+            this.FieldOfView = FieldOfView;
+            this.NearPlane = NearPlane;
+            this.FarPlane = FarPlane;
             CameraPosition3D = new Vector3(607, 500, 659);
             CameraRotation = Matrix.Identity;
             RotateCameraPitch((float)-Math.PI / 8f);
             RotateCameraYaw((float)-Math.PI / 4f);
-            float aspectRatio = g.Viewport.Width / (float)g.Viewport.Height;
-            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 1, 10000);
+            SetAspectRatio(g.Viewport.Width / (float)g.Viewport.Height);
         }
 
         public abstract void Update(GameTime gameTime);
+
+        public void SetAspectRatio(float AspectRatio)
+        {
+            Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearPlane, FarPlane);
+        }
 
         public void MoveCamera(float Speed, Vector3 Direction)
         {
@@ -81,9 +101,9 @@ namespace ProjectEternity.Core.Graphics
 
         public override void Update(GameTime gameTime)
         {
-            CameraRotation.Forward.Normalize();
-            CameraRotation.Up.Normalize();
-            CameraRotation.Right.Normalize();
+            CameraRotation.Forward = Vector3.Normalize(CameraRotation.Forward);
+            CameraRotation.Up = Vector3.Normalize(CameraRotation.Up);
+            CameraRotation.Right = Vector3.Normalize(CameraRotation.Right);
 
             MouseStateCurrent = Mouse.GetState();
 

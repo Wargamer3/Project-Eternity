@@ -84,20 +84,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Reachable.Clear();
             Marked.Clear();
-            PlayerCharacter Actor;
+            PlayerCharacter SelectedCharacter;
             if (Owner.Session == null)
             {
-                Actor = null;
+                SelectedCharacter = null;
             }
             else
             {
-                Actor = Owner.Session.LifeSelection;
+                SelectedCharacter = Owner.Session.LifeSelection;
             }
-            InteractionContext Shared = new InteractionContext();
-            Shared.Area = CurrentInfo();
-            Shared.Home = MapManager.Home;
-            Shared.Session = Owner.Session;
-            Shared.EnterDungeon = EnterDungeon;
             MapInfo Stood = CurrentInfo();
             IList<PlayerCharacter> ListNearPeople;
 
@@ -109,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListNearPeople = null;
             }
-            List<InteractTarget> ListFound = LifeOrder.Nearby(Actor, Aim, Floor, CurrentBoxes(), ListNearPeople, Shared);
+            List<InteractTarget> ListFound = LifeOrder.Nearby(SelectedCharacter, Aim, Floor, CurrentBoxes(), ListNearPeople, Stood, Owner.Session);
             for (int F = 0; F < ListFound.Count; F++)
             {
                 Reachable.Add(ListFound[F]);

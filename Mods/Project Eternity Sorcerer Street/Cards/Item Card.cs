@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Content != null)
             {
-                sprCard = Content.Load<Texture2D>("Sorcerer Street/Item Cards/" + Path);
+                LoadCardAssets(Content);
             }
         }
 
@@ -133,6 +133,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             sprCard = Clone.sprCard;
+        }
+
+        public override void LoadCardAssets(ContentManager Content)
+        {
+            sprCard = Content.Load<Texture2D>("Sorcerer Street/Item Cards/" + Path);
         }
 
         public override bool IsEquipmentRestricted(CreatureCard Creature)

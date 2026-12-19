@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -14,9 +14,8 @@ using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.AnimationScreen
 {
-    public sealed class SceneKeyFrame : VisibleAnimationObjectKeyFrame
+    public sealed class SceneKeyFrame : SpatialAnimationKeyFrame
     {
-        private float _Z;
         private float _Pitch;
         private float _Yaw;
         private float _DepthScale;
@@ -35,7 +34,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public SceneKeyFrame(BinaryReader BR)
             : base(BR)
         {
-            _Z = BR.ReadSingle();
             _Pitch = BR.ReadSingle();
             _Yaw = BR.ReadSingle();
             _DepthScale = BR.ReadSingle();
@@ -45,7 +43,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             base.Save(BW);
 
-            BW.Write(_Z);
             BW.Write(_Pitch);
             BW.Write(_Yaw);
             BW.Write(_DepthScale);
@@ -56,7 +53,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             SceneKeyFrame NewSceneKeyFrame = new SceneKeyFrame();
 
             NewSceneKeyFrame.UpdateFrom(this);
-            NewSceneKeyFrame._Z = _Z;
             NewSceneKeyFrame._Pitch = _Pitch;
             NewSceneKeyFrame._Yaw = _Yaw;
             NewSceneKeyFrame._DepthScale = _DepthScale;
@@ -65,20 +61,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         #region Properties
-
-        [CategoryAttribute("3D transform"),
-        DescriptionAttribute(".")]
-        public float Z
-        {
-            get
-            {
-                return _Z;
-            }
-            set
-            {
-                _Z = value;
-            }
-        }
 
         [CategoryAttribute("3D transform"),
         DescriptionAttribute(".")]
@@ -125,7 +107,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         #endregion
     }
 
-    public sealed class SceneTimeline : CoreTimeline, IEffectTextureBindings
+    public class SceneTimeline : CoreTimeline
     {
         private const string TimelineType = "3D Scene";
 
@@ -139,7 +121,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private string LoadedClip;
         private string _ScenePath = "";
         private string _Clip = "";
-        private string _AnchorMarker = "";
         private bool _Loop;
         private bool _Mirror;
         private float _ModelScale = 1;
@@ -153,41 +134,48 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private float Yaw;
         private float DepthScale = 1;
         private int SampleFrame;
-        // Runtime bindings are per animation instance and never serialized into an effect asset.
-        private readonly Dictionary<string, Texture2D> DicMaterialTexture;
+        // Lent by the game for this playback. Never saved.
+        private readonly Dictionary<string, Texture2D> DicTextureByMaterialName;
+        private readonly Dictionary<int, ModelNodePose> DicNodePose;
+        private List<ModelNodeTrack> _ListNodeTrack;
+        private readonly Dictionary<int, ModelMaterialSample> DicMaterialSample;
+        private List<ModelMaterialTrack> _ListMaterialTrack;
 
         public SceneTimeline()
-            : base(TimelineType, "New 3D Scene")
+            : this(TimelineType)
         {
-            DicMaterialTexture = new Dictionary<string, Texture2D>();
+        }
+
+        protected SceneTimeline(string TimelineType)
+            : base(TimelineType, "New 3D Scene", true, true)
+        {
+            DicTextureByMaterialName = new Dictionary<string, Texture2D>();
+            DicNodePose = new Dictionary<int, ModelNodePose>();
+            _ListNodeTrack = new List<ModelNodeTrack>();
+            DicMaterialSample = new Dictionary<int, ModelMaterialSample>();
+            _ListMaterialTrack = new List<ModelMaterialTrack>();
             ScaleFactor = Vector2.One;
             Alpha = 255;
         }
 
-        private SceneTimeline(BinaryReader BR, ContentManager Content)
-            : base(BR, TimelineType)
+        protected SceneTimeline(BinaryReader BR, ContentManager Content, string TimelineType)
+            : base(BR, TimelineType, true, true)
         {
-            DicMaterialTexture = new Dictionary<string, Texture2D>();
+            DicTextureByMaterialName = new Dictionary<string, Texture2D>();
+            DicNodePose = new Dictionary<int, ModelNodePose>();
+            _ListNodeTrack = new List<ModelNodeTrack>();
+            DicMaterialSample = new Dictionary<int, ModelMaterialSample>();
+            _ListMaterialTrack = new List<ModelMaterialTrack>();
             this.Content = Content;
-            int Version = BR.ReadInt32();
-            if (Version != 1 && Version != 2)
-            {
-                throw new InvalidDataException("Unsupported 3D scene timeline version.");
-            }
-
             ScenePath = BR.ReadString();
             Clip = BR.ReadString();
-            AnchorMarker = BR.ReadString();
             Loop = BR.ReadBoolean();
             Mirror = BR.ReadBoolean();
             ModelScale = BR.ReadSingle();
             PlaybackSpeed = BR.ReadDouble();
             StartSeconds = BR.ReadDouble();
-            if (Version >= 2)
-            {
-                PerspectiveFieldOfView = BR.ReadSingle();
-                CameraDistance = BR.ReadSingle();
-            }
+            PerspectiveFieldOfView = BR.ReadSingle();
+            CameraDistance = BR.ReadSingle();
 
             ValidateCamera();
             int KeyFrameCount = BR.ReadInt32();
@@ -201,6 +189,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 int Key = BR.ReadInt32();
                 DicAnimationKeyFrame.Add(Key, new SceneKeyFrame(BR));
             }
+
+            int NodeTrackCount = BR.ReadInt32();
+            for (int N = 0; N < NodeTrackCount; N++)
+            {
+                _ListNodeTrack.Add(new ModelNodeTrack(BR));
+            }
+
+            int MaterialTrackCount = BR.ReadInt32();
+            for (int M = 0; M < MaterialTrackCount; M++)
+            {
+                _ListMaterialTrack.Add(new ModelMaterialTrack(BR));
+            }
         }
 
         public static string ResolvePath(string Relative)
@@ -208,10 +208,9 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             string Root = Path.GetFullPath(ContentPaths.GetReadPath("Content")) + Path.DirectorySeparatorChar;
             string Extension = Path.GetExtension(Relative);
 
-            if (string.IsNullOrWhiteSpace(Relative) || Path.IsPathRooted(Relative) || (!string.Equals(Extension, ".glb", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(Extension, ".pefx", StringComparison.OrdinalIgnoreCase)))
+            if (string.IsNullOrWhiteSpace(Relative) || Path.IsPathRooted(Relative) || !string.Equals(Extension, ".glb", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("A 3D scene must be a GLB or PEFX path relative to Content.");
+                throw new InvalidDataException("A 3D scene must be a GLB path relative to Content.");
             }
 
             string Full = Path.GetFullPath(Path.Combine(Root, Relative));
@@ -225,7 +224,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         protected override VisibleTimeline DoLoadCopy(BinaryReader BR, ContentManager Content, AnimationClass.AnimationLayer ActiveLayer)
         {
-            SceneTimeline LoadedSceneTimeline = new SceneTimeline(BR, Content);
+            SceneTimeline LoadedSceneTimeline = new SceneTimeline(BR, Content, TimelineType);
             LoadedSceneTimeline.Layer = ActiveLayer;
             return LoadedSceneTimeline;
         }
@@ -239,26 +238,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
 
             ValidateCamera();
-            int Version = 1;
-            if (PerspectiveFieldOfView != 0)
-            {
-                Version = 2;
-            }
-
-            BW.Write(Version);
             BW.Write(ScenePath);
             BW.Write(Clip);
-            BW.Write(AnchorMarker);
             BW.Write(Loop);
             BW.Write(Mirror);
             BW.Write(ModelScale);
             BW.Write(PlaybackSpeed);
             BW.Write(StartSeconds);
-            if (PerspectiveFieldOfView != 0)
-            {
-                BW.Write(PerspectiveFieldOfView);
-                BW.Write(CameraDistance);
-            }
+            BW.Write(PerspectiveFieldOfView);
+            BW.Write(CameraDistance);
 
             int[] ArrayKey = new int[DicAnimationKeyFrame.Count];
             int KeyIndex = 0;
@@ -274,6 +262,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 BW.Write(ArrayKey[K]);
                 DicAnimationKeyFrame[ArrayKey[K]].Save(BW);
+            }
+
+            BW.Write(_ListNodeTrack.Count);
+            foreach (ModelNodeTrack NodeTrack in _ListNodeTrack)
+            {
+                NodeTrack.Save(BW);
+            }
+
+            BW.Write(_ListMaterialTrack.Count);
+            foreach (ModelMaterialTrack MaterialTrack in _ListMaterialTrack)
+            {
+                MaterialTrack.Save(BW);
             }
         }
 
@@ -313,9 +313,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SceneTimeline NewSceneTimeline = new SceneTimeline();
 
+            CopySceneSettingsTo(NewSceneTimeline, ActiveLayer);
+
+            return NewSceneTimeline;
+        }
+
+        protected void CopySceneSettingsTo(SceneTimeline NewSceneTimeline, AnimationClass.AnimationLayer ActiveLayer)
+        {
             NewSceneTimeline.ScenePath = ScenePath;
             NewSceneTimeline.Clip = Clip;
-            NewSceneTimeline.AnchorMarker = AnchorMarker;
             NewSceneTimeline.Loop = Loop;
             NewSceneTimeline.Mirror = Mirror;
             NewSceneTimeline.PerspectiveFieldOfView = PerspectiveFieldOfView;
@@ -328,8 +334,14 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             NewSceneTimeline.Layer = ActiveLayer;
             NewSceneTimeline.GroupIndex = GroupIndex;
             NewSceneTimeline.UpdateFrom(this, ActiveLayer);
-
-            return NewSceneTimeline;
+            foreach (ModelNodeTrack NodeTrack in _ListNodeTrack)
+            {
+                NewSceneTimeline._ListNodeTrack.Add(NodeTrack.Copy());
+            }
+            foreach (ModelMaterialTrack MaterialTrack in _ListMaterialTrack)
+            {
+                NewSceneTimeline._ListMaterialTrack.Add(MaterialTrack.Copy());
+            }
         }
 
 #if !WINDOWS_UAP
@@ -344,61 +356,63 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public override List<VisibleTimeline> CreateNewEditorItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
         {
             List<VisibleTimeline> ListReturnValue = new List<VisibleTimeline>();
-            using (OpenFileDialog Dialog = new OpenFileDialog())
+            SceneTimeline NewSceneTimeline = new SceneTimeline();
+            if (NewSceneTimeline.PickEditorScene(ActiveAnimation, ActiveLayer, KeyFrame, MousePosition))
             {
-                Dialog.Title = "Select a scene inside Content";
-                Dialog.Filter = "Effect or glTF scene (*.pefx;*.glb)|*.pefx;*.glb";
-                Dialog.InitialDirectory = Path.GetFullPath(ContentPaths.GetReadPath("Content"));
-                if (Dialog.ShowDialog() != DialogResult.OK)
-                {
-                    return ListReturnValue;
-                }
-
-                string Relative = Path.GetRelativePath(Path.GetFullPath(ContentPaths.GetReadPath("Content")), Dialog.FileName);
-                SceneTimeline NewSceneTimeline = new SceneTimeline();
-                NewSceneTimeline.ScenePath = Relative;
-                NewSceneTimeline.Name = Path.GetFileNameWithoutExtension(Relative);
-                NewSceneTimeline.Owner = ActiveAnimation;
-                NewSceneTimeline.Layer = ActiveLayer;
-                NewSceneTimeline.Content = ActiveAnimation.Content;
-                NewSceneTimeline.SpawnFrame = KeyFrame;
-                NewSceneTimeline.IsUsed = true;
-                NewSceneTimeline.Position = new Vector2(MousePosition.X, MousePosition.Y);
-                try
-                {
-                    GraphicsDevice Graphics = GameScreen.GraphicsDevice;
-                    IGraphicsDeviceService Service = ActiveAnimation.Content.ServiceProvider.GetService(typeof(IGraphicsDeviceService)) as IGraphicsDeviceService;
-                    if (Service != null)
-                    {
-                        Graphics = Service.GraphicsDevice;
-                    }
-
-                    NewSceneTimeline.EnsureModel(Graphics);
-                    double Length = 1;
-                    if (NewSceneTimeline.Model.SelectedAnimationIndex >= 0)
-                    {
-                        Length = NewSceneTimeline.Model.AnimationDuration(NewSceneTimeline.Model.ActiveAnimationName);
-                    }
-
-                    int FrameCount = (int)Math.Ceiling(Length * FramesPerSeconds);
-                    if (FrameCount < 1)
-                    {
-                        FrameCount = 1;
-                    }
-
-                    NewSceneTimeline.DeathFrame = checked(KeyFrame + FrameCount);
-                    NewSceneTimeline.Add(KeyFrame, new SceneKeyFrame(NewSceneTimeline.Position, true, -1));
-                    NewSceneTimeline.UpdateAnimationObject(KeyFrame);
-                    ListReturnValue.Add(NewSceneTimeline);
-                }
-                catch
-                {
-                    NewSceneTimeline.ReleaseResources();
-                    throw;
-                }
+                ListReturnValue.Add(NewSceneTimeline);
             }
 
             return ListReturnValue;
+        }
+
+        /// <summary>Asks for the model file and places this new scene in the editor. False when the dialog is cancelled.</summary>
+        protected bool PickEditorScene(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame, System.Drawing.Point MousePosition)
+        {
+            using (OpenFileDialog Dialog = new OpenFileDialog())
+            {
+                Dialog.Title = "Select a scene inside Content";
+                Dialog.Filter = "glTF models (*.glb)|*.glb";
+                Dialog.InitialDirectory = Path.GetFullPath(ContentPaths.GetReadPath("Content"));
+                if (Dialog.ShowDialog() != DialogResult.OK)
+                {
+                    return false;
+                }
+
+                string Relative = Path.GetRelativePath(Path.GetFullPath(ContentPaths.GetReadPath("Content")), Dialog.FileName);
+                ScenePath = Relative;
+                Name = Path.GetFileNameWithoutExtension(Relative);
+                Owner = ActiveAnimation;
+                Layer = ActiveLayer;
+                Content = ActiveAnimation.Content;
+                SpawnFrame = KeyFrame;
+                IsUsed = true;
+                Position = new Vector2(MousePosition.X, MousePosition.Y);
+                GraphicsDevice Graphics = GameScreen.GraphicsDevice;
+                IGraphicsDeviceService Service = ActiveAnimation.Content.ServiceProvider.GetService(typeof(IGraphicsDeviceService)) as IGraphicsDeviceService;
+                if (Service != null)
+                {
+                    Graphics = Service.GraphicsDevice;
+                }
+
+                EnsureModel(Graphics);
+                double Length = 1;
+                if (Model.SelectedAnimationIndex >= 0)
+                {
+                    Length = Model.AnimationDuration(Model.ActiveAnimationName);
+                }
+
+                int FrameCount = (int)Math.Ceiling(Length * FramesPerSeconds);
+                if (FrameCount < 1)
+                {
+                    FrameCount = 1;
+                }
+
+                DeathFrame = checked(KeyFrame + FrameCount);
+                Add(KeyFrame, new SceneKeyFrame(Position, true, -1));
+                UpdateAnimationObject(KeyFrame);
+            }
+
+            return true;
         }
 #endif
 
@@ -415,12 +429,22 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             SampleFrame = KeyFrame;
             bool FoundPrevious = false;
             int Previous = int.MinValue;
-            foreach (int Key in Keys)
+            bool FoundNext = false;
+            int Next = int.MaxValue;
+            foreach (int Key in DicAnimationKeyFrame.Keys)
             {
-                if (Key <= KeyFrame && (!FoundPrevious || Key > Previous))
+                if (Key <= KeyFrame)
                 {
-                    Previous = Key;
-                    FoundPrevious = true;
+                    if (!FoundPrevious || Key > Previous)
+                    {
+                        Previous = Key;
+                        FoundPrevious = true;
+                    }
+                }
+                else if (!FoundNext || Key < Next)
+                {
+                    Next = Key;
+                    FoundNext = true;
                 }
             }
 
@@ -430,16 +454,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
 
             SceneKeyFrame From = (SceneKeyFrame)DicAnimationKeyFrame[Previous];
-            bool FoundNext = false;
-            int Next = int.MaxValue;
-            foreach (int Key in Keys)
-            {
-                if (Key > KeyFrame && (!FoundNext || Key < Next))
-                {
-                    Next = Key;
-                    FoundNext = true;
-                }
-            }
 
             SceneKeyFrame To = From;
             if (FoundNext)
@@ -497,44 +511,32 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             ReleaseResources();
             Device = Graphics;
-            try
+            Model = new EffectPlayer(Graphics, Content, Path);
+            Model.IsPaused = true;
+            Model.IsLooping = false;
+            Model.Lighting = SceneLighting.Unlit;
+            foreach (KeyValuePair<string, Texture2D> MaterialTexture in DicTextureByMaterialName)
             {
-                Model = new EffectPlayer(Graphics, Content, Path);
-                Model.IsPaused = true;
-                Model.IsLooping = false;
-                Model.Lighting = SceneLighting.Unlit;
-                foreach (KeyValuePair<string, Texture2D> Binding in DicMaterialTexture)
-                {
-                    Model.BindMaterialTexture(Binding.Key, Binding.Value);
-                }
-
-                if (!string.IsNullOrEmpty(Clip))
-                {
-                    Model.PlayAnimation(Clip);
-                }
-
-                Effect = new AlphaTestEffect(Graphics);
-                LoadedPath = Path;
-                LoadedClip = Clip;
+                Model.BindMaterialTexture(MaterialTexture.Key, MaterialTexture.Value);
             }
-            catch
+
+            if (!string.IsNullOrEmpty(Clip))
             {
-                ReleaseResources();
-                throw;
+                Model.PlayAnimation(Clip);
             }
+
+            Effect = new AlphaTestEffect(Graphics);
+            LoadedPath = Path;
+            LoadedClip = Clip;
         }
 
-        public void BindMaterialTexture(string MaterialName, Texture2D Texture)
+        /// <summary>Shows a texture lent by the caller on one of the model's materials, in place of the model's own. Kept when the model is loaded again.</summary>
+        protected void ShowTextureOnMaterial(string MaterialName, Texture2D MaterialTexture)
         {
-            if (Texture == null || Texture.IsDisposed)
-            {
-                throw new ArgumentException("A live texture is required.", nameof(Texture));
-            }
-
-            DicMaterialTexture[MaterialName] = Texture;
+            DicTextureByMaterialName[MaterialName] = MaterialTexture;
             if (Model != null)
             {
-                Model.BindMaterialTexture(MaterialName, Texture);
+                Model.BindMaterialTexture(MaterialName, MaterialTexture);
             }
         }
 
@@ -559,32 +561,72 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             }
 
             EnsureModel(g.GraphicsDevice);
-            // The clip-to-canvas Y reflection changes the face winding relative to ordinary scene playback.
-            Model.ReverseCullWinding = PerspectiveFieldOfView > 0;
-            Vector2 Anchor = Vector2.Zero;
-            Vector2 AnchorScale = Vector2.One;
-            float AnchorAngle = 0;
-            if (!string.IsNullOrEmpty(AnchorMarker))
+            // The canvas flips Y and the return to clip space flips it back, so the perspective path keeps the ordinary face winding.
+            Model.ReverseCullWinding = false;
+            SampleModel();
+            GraphicsDevice Graphics = g.GraphicsDevice;
+            Texture Texture = Graphics.Textures[0];
+            IndexBuffer Indices = Graphics.Indices;
+            try
             {
-                List<MarkerTimeline> ListMarker = new List<MarkerTimeline>();
-                for (int M = 0; M < Layer.ListActiveMarker.Count; M++)
-                {
-                    if (Layer.ListActiveMarker[M].MarkerType == AnchorMarker)
-                    {
-                        ListMarker.Add(Layer.ListActiveMarker[M]);
-                    }
-                }
+                DrawOnCanvas(Transform, Graphics);
+            }
+            finally
+            {
+                Graphics.Textures[0] = Texture;
+                Graphics.Indices = Indices;
+            }
+        }
 
-                if (ListMarker.Count != 1)
-                {
-                    throw new InvalidDataException("3D scene anchor requires exactly one active marker of type '" + AnchorMarker + "'.");
-                }
+        public override void DrawWorld(GraphicsDevice Graphics, Vector2 Origin, Matrix World, Matrix View, Matrix Projection, int Frame, SceneLighting Lighting, float WorldOpacity)
+        {
+            DrawWorldModel(Graphics, Origin, World, View, Projection, Frame, Lighting, null, WorldOpacity);
+        }
 
-                Anchor = ListMarker[0].Position;
-                AnchorScale = ListMarker[0].ScaleFactor;
-                AnchorAngle = ListMarker[0].Angle;
+        public override void QueueWorldModels(GraphicsDevice Graphics, Vector2 Origin, Matrix World, Matrix View, Matrix Projection, int Frame, SceneLighting Lighting, AnimatedModelDrawBatch ModelBatch, float WorldOpacity)
+        {
+            DrawWorldModel(Graphics, Origin, World, View, Projection, Frame, Lighting, ModelBatch, WorldOpacity);
+        }
+
+        private void DrawWorldModel(GraphicsDevice Graphics, Vector2 Origin, Matrix World, Matrix View, Matrix Projection, int Frame, SceneLighting Lighting, AnimatedModelDrawBatch ModelBatch, float WorldOpacity)
+        {
+            if (Frame < SpawnFrame || Frame >= DeathFrame)
+            {
+                return;
             }
 
+            UpdateAnimationObject(Frame);
+            EnsureModel(Graphics);
+            if (Model.Lighting != Lighting)
+            {
+                Model.Lighting = Lighting;
+            }
+
+            Model.ReverseCullWinding = false;
+            SampleModel();
+            float HorizontalSign = 1;
+            if (Mirror)
+            {
+                HorizontalSign = -1;
+            }
+
+            Vector3 Offset = new Vector3(Position.X - Origin.X, Origin.Y - Position.Y, Z);
+            Matrix Placement = Matrix.CreateScale(HorizontalSign * ModelScale * ScaleFactor.X, ModelScale * ScaleFactor.Y, ModelScale * DepthScale)
+                * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), Angle) * Matrix.CreateTranslation(Offset);
+            Matrix ModelWorld = Matrix.CreateScale(1, 1, -1) * Placement * World;
+            float Opacity = MathHelper.Clamp(Alpha / 255f, 0, 1) * WorldOpacity;
+            if (ModelBatch != null)
+            {
+                Model.AddToDrawBatch(ModelBatch, Effect, ModelWorld, Opacity);
+            }
+            else
+            {
+                Model.Draw(Graphics, new GameTime(), Effect, View, Projection, ModelWorld, Opacity);
+            }
+        }
+
+        private void SampleModel()
+        {
             double Time = ClipSeconds;
             if (Loop && Model.SelectedAnimationIndex >= 0)
             {
@@ -595,58 +637,100 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
             }
 
+            if (_ListNodeTrack.Count > 0 || DicNodePose.Count > 0)
+            {
+                DicNodePose.Clear();
+                foreach (ModelNodeTrack NodeTrack in _ListNodeTrack)
+                {
+                    ModelNodePose Pose = NodeTrack.Sample(SampleFrame - SpawnFrame);
+                    if (Pose != null)
+                    {
+                        DicNodePose[NodeTrack.NodeIndex] = Pose;
+                    }
+                }
+                Model.SetNodePoses(DicNodePose);
+            }
+            SampleMaterials(SampleFrame - SpawnFrame);
             Model.SetAnimationSeconds(Time, true);
-            GraphicsDevice Graphics = g.GraphicsDevice;
-            Texture Texture = Graphics.Textures[0];
-            IndexBuffer Indices = Graphics.Indices;
-            try
-            {
-                // Models use Y-up; the authored canvas and marker positions use Y-down.
-                float HorizontalSign = 1;
-                if (Mirror)
-                {
-                    HorizontalSign = -1;
-                }
-
-                Vector2 OffsetPosition = Vector2.Transform(Position * AnchorScale, Matrix.CreateRotationZ(AnchorAngle));
-                Vector2 Position2D = Anchor + OffsetPosition;
-                Matrix World = Matrix.CreateScale(HorizontalSign * ModelScale * ScaleFactor.X * AnchorScale.X, ModelScale * ScaleFactor.Y * AnchorScale.Y,
-                    ModelScale * DepthScale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), 0) * Matrix.CreateScale(1, -1,
-                    1) * Matrix.CreateRotationZ(Angle + AnchorAngle) * Matrix.CreateTranslation(Position2D.X, Position2D.Y, Z);
-                Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Graphics.Viewport.Width, Graphics.Viewport.Height, 0, -10000, 10000);
-                if (PerspectiveFieldOfView > 0)
-                {
-                    ValidateCamera();
-                    World = Matrix.CreateScale(HorizontalSign * ModelScale * ScaleFactor.X, ModelScale * ScaleFactor.Y,
-                        ModelScale * DepthScale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), Angle);
-                    Matrix View = Matrix.CreateLookAt(new Vector3(0, 0, CameraDistance), Vector3.Zero, Vector3.Up);
-                    Matrix Perspective = Matrix.CreatePerspectiveFieldOfView(PerspectiveFieldOfView, Owner.ScreenWidth / (float)Owner.ScreenHeight, 1, 12000);
-                    Matrix Canvas = Matrix.CreateScale(Owner.ScreenWidth / 2f, -Owner.ScreenHeight / 2f, 1) * Matrix.CreateTranslation(Position2D.X, Position2D.Y, Z) * Transform;
-                    Model.Draw(Graphics, new GameTime(), Effect, View, Perspective * Canvas * Projection, World, MathHelper.Clamp(Alpha / 255f, 0, 1));
-                }
-                else
-                {
-                    Model.Draw(Graphics, new GameTime(), Effect, Matrix.Identity, Projection, World * Transform, MathHelper.Clamp(Alpha / 255f, 0, 1));
-                }
-            }
-            finally
-            {
-                Graphics.Textures[0] = Texture;
-                Graphics.Indices = Indices;
-            }
         }
 
-        public override void OnDeathFrame(AnimationClass ActiveAnimation)
+        private void DrawOnCanvas(Matrix Transform, GraphicsDevice Graphics)
         {
-            ReleaseResources();
-            base.OnDeathFrame(ActiveAnimation);
+            // Models use Y-up; the authored canvas and marker positions use Y-down.
+            float HorizontalSign = 1;
+            if (Mirror)
+            {
+                HorizontalSign = -1;
+            }
+
+            Vector2 Position2D = Position;
+            Matrix World = Matrix.CreateScale(HorizontalSign * ModelScale * ScaleFactor.X, ModelScale * ScaleFactor.Y,
+                ModelScale * DepthScale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), 0) * Matrix.CreateScale(1, -1,
+                1) * Matrix.CreateRotationZ(Angle) * Matrix.CreateTranslation(Position2D.X, Position2D.Y, Z);
+            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Graphics.Viewport.Width, Graphics.Viewport.Height, 0, -10000, 10000);
+            if (PerspectiveFieldOfView > 0)
+            {
+                ValidateCamera();
+                World = Matrix.CreateScale(HorizontalSign * ModelScale * ScaleFactor.X, ModelScale * ScaleFactor.Y,
+                    ModelScale * DepthScale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), Angle);
+                Matrix View = Matrix.CreateLookAt(new Vector3(0, 0, CameraDistance), Vector3.Zero, Vector3.Up);
+                Matrix Perspective = Matrix.CreatePerspectiveFieldOfView(PerspectiveFieldOfView, Owner.ScreenWidth / (float)Owner.ScreenHeight, 1, 12000);
+                Matrix Canvas = Matrix.CreateScale(Owner.ScreenWidth / 2f, -Owner.ScreenHeight / 2f, 1) * Matrix.CreateTranslation(Position2D.X, Position2D.Y, 0) * Transform;
+                // Back to clip space without the orthographic depth range, which would squeeze the perspective depth into a few buffer steps.
+                // The perspective depth orders the model, so the canvas depth Z is not added.
+                Matrix CanvasToClip = Matrix.CreateScale(2f / Graphics.Viewport.Width, -2f / Graphics.Viewport.Height, 1) * Matrix.CreateTranslation(-1, 1, 0);
+                Model.Draw(Graphics, new GameTime(), Effect, View, Perspective * Canvas * CanvasToClip, World, MathHelper.Clamp(Alpha / 255f, 0, 1));
+            }
+            else
+            {
+                Model.Draw(Graphics, new GameTime(), Effect, Matrix.Identity, Projection, World * Transform, MathHelper.Clamp(Alpha / 255f, 0, 1));
+            }
         }
 
+        private void SampleMaterials(int Frame)
+        {
+            if (_ListMaterialTrack.Count == 0 && DicMaterialSample.Count == 0)
+            {
+                return;
+            }
+            DicMaterialSample.Clear();
+            foreach (ModelMaterialTrack MaterialTrack in _ListMaterialTrack)
+            {
+                if (!MaterialTrack.GetSample(Frame, out string TexturePath, out Vector2 TextureOffset, out float Opacity))
+                {
+                    continue;
+                }
+                Texture2D Texture = null;
+                if (!string.IsNullOrEmpty(TexturePath))
+                {
+                    Texture = Content.Load<Texture2D>(TexturePath);
+                }
+                DicMaterialSample[MaterialTrack.MaterialIndex] = new ModelMaterialSample(Texture, TextureOffset, Opacity, MaterialTrack.Additive, MaterialTrack.WriteOpaqueDepth);
+            }
+            Model.SetMaterialSamples(DicMaterialSample);
+        }
+
+        // The model and its textures stay loaded when the track dies or the animation restarts, so a loop or a replay does not read them again.
+        // The animation's Unload frees them.
         public override void ResetAnimationLayer()
         {
-            ReleaseResources();
             SampleFrame = int.MinValue;
             base.ResetAnimationLayer();
+        }
+
+        public override void LoadResources(GraphicsDevice Graphics)
+        {
+            EnsureModel(Graphics);
+            foreach (ModelMaterialTrack MaterialTrack in _ListMaterialTrack)
+            {
+                foreach (ModelMaterialKey MaterialKey in MaterialTrack.ListKey)
+                {
+                    if (!string.IsNullOrEmpty(MaterialKey.TexturePath))
+                    {
+                        Content.Load<Texture2D>(MaterialKey.TexturePath);
+                    }
+                }
+            }
         }
 
         public override void ReleaseResources()
@@ -661,6 +745,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 Effect.Dispose();
             }
 
+            DicMaterialSample.Clear();
+            DicNodePose.Clear();
             Model = null;
             Effect = null;
             Device = null;
@@ -669,6 +755,40 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         #region Properties
+
+        [Category("Model Animation")]
+        [Description("Keyframes for model nodes, skeleton joints, and morph targets.")]
+#if !WINDOWS_UAP
+        [Editor("System.ComponentModel.Design.CollectionEditor, System.Windows.Forms.Design", typeof(System.Drawing.Design.UITypeEditor))]
+#endif
+        public List<ModelNodeTrack> ListNodeTrack
+        {
+            get
+            {
+                return _ListNodeTrack;
+            }
+            set
+            {
+                _ListNodeTrack = value;
+            }
+        }
+
+        [Category("Model Animation")]
+        [Description("Texture, UV, and opacity keyframes for the model's materials.")]
+#if !WINDOWS_UAP
+        [Editor("System.ComponentModel.Design.CollectionEditor, System.Windows.Forms.Design", typeof(System.Drawing.Design.UITypeEditor))]
+#endif
+        public List<ModelMaterialTrack> ListMaterialTrack
+        {
+            get
+            {
+                return _ListMaterialTrack;
+            }
+            set
+            {
+                _ListMaterialTrack = value;
+            }
+        }
 
         [CategoryAttribute("3D camera"),
         DescriptionAttribute("Vertical field of view in radians; zero uses the canvas orthographic projection.")]
@@ -699,7 +819,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         [CategoryAttribute("3D scene"),
-        DescriptionAttribute("PEFX effect or GLB model path relative to Content.")]
+        DescriptionAttribute("GLB model path relative to Content.")]
         public string ScenePath
         {
             get
@@ -793,24 +913,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         [CategoryAttribute("3D scene"),
-        DescriptionAttribute("Optional MarkerType in this layer. Position keys become offsets from that marker.")]
-        public string AnchorMarker
-        {
-            get
-            {
-                return _AnchorMarker;
-            }
-            set
-            {
-                _AnchorMarker = value;
-                if (_AnchorMarker == null)
-                {
-                    _AnchorMarker = "";
-                }
-            }
-        }
-
-        [CategoryAttribute("3D scene"),
         DescriptionAttribute(".")]
         public double PlaybackSpeed
         {
@@ -845,15 +947,6 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 }
 
                 _StartSeconds = value;
-            }
-        }
-
-        [Browsable(false)]
-        public override bool HasSceneRendering
-        {
-            get
-            {
-                return true;
             }
         }
 

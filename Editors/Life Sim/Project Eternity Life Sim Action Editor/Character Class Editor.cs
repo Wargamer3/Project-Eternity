@@ -20,6 +20,13 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         public CharacterClassEditor()
         {
             InitializeComponent();
+            foreach (PlayerCharacter.CharacterStats Attribute in Enum.GetValues(typeof(PlayerCharacter.CharacterStats)))
+            {
+                if (Attribute != PlayerCharacter.CharacterStats.Free)
+                {
+                    lsKeyAttributes.Items.Add(Attribute);
+                }
+            }
         }
 
         public CharacterClassEditor(string FilePath, object[] Params)
@@ -48,7 +55,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
-            this.Text = ItemName + " - Ancestry Editor";
+            this.Text = ItemName + " - Class Editor";
 
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
@@ -56,6 +63,11 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             BW.Write(txtName.Text);
             BW.Write(txtDescription.Text);
             BW.Write((byte)txtBaseHP.Value);
+            BW.Write(Convert.ToByte(lsKeyAttributes.CheckedItems.Count));
+            foreach (PlayerCharacter.CharacterStats Attribute in lsKeyAttributes.CheckedItems)
+            {
+                BW.Write(Convert.ToByte(Attribute));
+            }
 
             BW.Write((byte)lsTraits.Items.Count);
             foreach (string ActiveTrait in lsTraits.Items)
@@ -107,6 +119,14 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtDescription.Text = LoadedClass.Description;
 
             txtBaseHP.Value = LoadedClass.BaseHP;
+            foreach (PlayerCharacter.CharacterStats Attribute in LoadedClass.ListKeyAttribute)
+            {
+                int Index = lsKeyAttributes.Items.IndexOf(Attribute);
+                if (Index >= 0)
+                {
+                    lsKeyAttributes.SetItemChecked(Index, true);
+                }
+            }
 
             foreach (string ActiveTrait in LoadedClass.ListTraitsRelativePath)
             {
@@ -233,7 +253,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void btnAddUnlockable_Click(object sender, EventArgs e)
         {
             Unlockable NewUnlockable = new Unlockable();
-            NewUnlockable.ItemToUnlock = (UnlcokableItemType)cbUnlockableType.Items[0];
+            NewUnlockable.ItemToUnlock = LifeSimCharacterParams.DicUnlockableItemTypeByName[cbUnlockableType.Items[0].ToString()].Copy();
             lsUnlockables.Items.Add(NewUnlockable);
             lsUnlockables.SelectedIndex = lsUnlockables.Items.Count - 1;
 
@@ -252,7 +272,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void lsUnlockables_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsUnlockables.SelectedItem != null)
             {
@@ -295,15 +317,17 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void cbUnlockableType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
-            if (lsUnlockables.SelectedItem != null)
+            if (lsUnlockables.SelectedItem != null && cbUnlockableType.SelectedItem != null)
             {
                 AllowEvents = false;
 
                 Unlockable SelectedUnlockable = (Unlockable)lsUnlockables.SelectedItem;
 
-                SelectedUnlockable.ItemToUnlock = (UnlcokableItemType)cbUnlockableType.SelectedItem;
+                SelectedUnlockable.ItemToUnlock = LifeSimCharacterParams.DicUnlockableItemTypeByName[cbUnlockableType.SelectedItem.ToString()].Copy();
                 lsUnlockables.Items[lsUnlockables.SelectedIndex] = lsUnlockables.Items[lsUnlockables.SelectedIndex];
                 pgUnlockable.SelectedObject = SelectedUnlockable.ItemToUnlock;
 
@@ -314,7 +338,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void lsUnlockRequirements_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsUnlockRequirements.SelectedItem != null)
             {
@@ -338,7 +364,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             if (lsUnlockables.SelectedItem != null)
             {
-                UnlockRequirementEvaluator NewRequirement = (UnlockRequirementEvaluator)cbRequirementType.Items[0];
+                UnlockRequirementEvaluator NewRequirement = LifeSimCharacterParams.DicRequirementByName[cbRequirementType.Items[0].ToString()].Copy();
 
                 Unlockable SelectedUnlockable = (Unlockable)lsUnlockables.SelectedItem;
 
@@ -362,15 +388,17 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void cbRequirementType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
-            if (lsUnlockRequirements.SelectedItem != null)
+            if (lsUnlockRequirements.SelectedItem != null && cbRequirementType.SelectedItem != null)
             {
                 AllowEvents = false;
 
                 Unlockable SelectedUnlockable = (Unlockable)lsUnlockables.SelectedItem;
 
-                SelectedUnlockable.ListUnlockRequirement[lsUnlockRequirements.SelectedIndex] = (UnlockRequirementEvaluator)cbRequirementType.SelectedItem;
+                SelectedUnlockable.ListUnlockRequirement[lsUnlockRequirements.SelectedIndex] = LifeSimCharacterParams.DicRequirementByName[cbRequirementType.SelectedItem.ToString()].Copy();
                 lsUnlockRequirements.Items[lsUnlockRequirements.SelectedIndex] = lsUnlockRequirements.Items[lsUnlockRequirements.SelectedIndex];
                 pgRequirement.SelectedObject = SelectedUnlockable.ListUnlockRequirement[lsUnlockRequirements.SelectedIndex];
 
@@ -383,29 +411,47 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
-                return;
-
-            string Name;
-            for (int I = 0; I < Items.Count; I++)
             {
+                return;
+            }
+
+            foreach (string SelectedPath in Items)
+            {
+                if (string.IsNullOrEmpty(SelectedPath))
+                {
+                    continue;
+                }
+
+                string RelativePath = Path.ChangeExtension(SelectedPath, null);
                 switch (ItemSelectionChoice)
                 {
                     case ItemSelectionChoices.Trait:
-                        Name = Items[I].Substring(0, Items[0].Length - 4).Substring(24);
-                        lsTraits.Items.Add(Name);
+                        lsTraits.Items.Add(RelativePath.Substring("Content/Life Sim/Traits/".Length));
                         break;
 
                     case ItemSelectionChoices.Language:
-                        Name = Items[I].Substring(0, Items[0].Length - 4).Substring(27);
-                        lsLanguages.Items.Add(Name);
+                        lsLanguages.Items.Add(RelativePath.Substring("Content/Life Sim/Languages/".Length));
                         break;
 
                     case ItemSelectionChoices.Proficiency:
-                        Name = Items[I].Substring(0, Items[0].Length - 4).Substring(31);
-                        lsProficiencies.Items.Add(new ProficiencyLink(Name));
+                        SelectOrAddProficiency(RelativePath.Substring("Content/Life Sim/Proficiencies/".Length));
                         break;
                 }
             }
+        }
+
+        private void SelectOrAddProficiency(string ProficiencyPath)
+        {
+            foreach (ProficiencyLink ActiveProficiency in lsProficiencies.Items)
+            {
+                if (ActiveProficiency.LinkedProficiencyRelativePath == ProficiencyPath)
+                {
+                    lsProficiencies.SelectedItem = ActiveProficiency;
+                    return;
+                }
+            }
+
+            lsProficiencies.SelectedIndex = lsProficiencies.Items.Add(new ProficiencyLink(ProficiencyPath));
         }
     }
 }

@@ -34,7 +34,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string EventTypeMatchStart = "Match Start";
         public const string EventTypePlayerTurnStart = "Player Turn Start";
         public const string EventTypePlayerStopped = "Player Stopped";
+        public const string OnLapBonusRequirementName = "Sorcerer Street On Lap Bonus";
+        public const string OtherPlayerLapBonusRequirementName = "Sorcerer Street Other Player Lap Bonus";
+        public const string OnSummonedRequirementName = "Sorcerer Street On Summoned";
         public const string EventTypePlayerActionDone = "Player Action Done";
+        public const string EventTypeMatchOver = "Match Over";
         public const int TurnStartOutput = 0;
         public const int TurnStartMagicGoalOutput = 1;
         public const int StoppedHasPassedFortOutput = 0;
@@ -49,14 +53,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private const float WalkTilesPerSecond = 2f * 60f / 39.370079f;
         private const float NativeSquareSize = 39.370079f;
-        // 30 degrees horizontal at 16:9, stored as the vertical field of view.
         private const float BoardCameraFieldOfView = 0.2991931f;
         private const float BoardCameraNearPlane = 1f;
         private const float BoardCameraFarPlane = 32767f;
         private const float BoardCameraDistance = 542.125977f;
-        // The eye is 35 degrees above the horizon. The follow camera measures its pitch from the vertical.
         private const float BoardCameraPitchAngle = 55f;
-        // The eye sits diagonally on the side of increasing X and Y, so the board is seen from its corner.
         private const float BoardCameraYawAngle = 45f;
 
         #region Ressources
@@ -71,9 +72,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprPlayerRed1;
         public Texture2D sprPlayerRed2;
 
-        public Texture2D sprPortraitStart;
-        public Texture2D sprPortraitMiddle;
-        public Texture2D sprPortraitEnd;
+        public DialogBox DialogBox;
+        public Dictionary<string, Timeline> DicDialogueTimelineByType;
 
         public Texture2D sprTerritory;
         public Texture2D sprMap;
@@ -131,6 +131,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SorcererStreetCinematicScreen OpeningCinematic;
         private SorcererStreetCinematicScreen ClosingCinematic;
         private Player MatchWinner;
+        public DateTime MatchStartTime;
         public bool SpokeCurtain;
         public int BoardMusicSlot;
         public string sndSecondBoardThemePath;
@@ -147,6 +148,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
         public int TotalCreaturesDestroyed;
         public string LastDestroyedCreaturePath;
+        public bool HasPendingArrival;
+        public string PendingArrivalAnimationPath;
         public Dictionary<ElementalAffinity, int> DicSymbolValue;
         public readonly MovementAlgorithm Pathfinder;
         public readonly SorcererStreetPlayerContext GlobalPlayerContext;
@@ -155,8 +158,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public LayerHolderSorcererStreet LayerManager;
         public List<Area> ListArea;
         public readonly List<BoardPlatform> ListBoardPlatform;
-        public readonly List<PlatformRotation> ListPlatformRotation;//Filled by the map scripts of a Map Change Switch, emptied when its turn ends.
-        public readonly List<ModelRotation> ListModelRotation;//Filled by the map scripts of a Map Change Switch, emptied when its turn ends.
+        public readonly List<PlatformRotation> ListPlatformRotation;
+        public readonly List<ModelRotation> ListModelRotation;
         public List<TerrainSorcererStreet> ListPassedTerrain;
         public List<TerrainSorcererStreet> ListHighlightedTerrain;
         public Dictionary<Vector3, TerrainSorcererStreet> DicTemporaryTerrain;//Temporary obstacles
@@ -212,6 +215,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly List<SpellCreatureResult> ListPendingCreatureHPChange;
 
         public TerritoryAbilitySource PendingTerritoryAbility;
+        private AIBattleSimulation AIBattleSimulation;
 
         public SorcererStreetMap()
             : this(new SorcererStreetBattleParams(new SorcererStreetBattleContext()))
@@ -227,6 +231,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetMap(SorcererStreetBattleParams Params)
             : base()
         {
+            PendingArrivalAnimationPath = string.Empty;
             ListActiveMutator = new List<SorcererStreetMutator>();
             ListPendingCreatureHPChange = new List<SpellCreatureResult>();
             SpellVisuals = new SpellVisuals(this);
@@ -396,9 +401,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicMapEvent.Add(EventTypePlayerTurnStart, new BattleEvent(EventTypePlayerTurnStart, new string[] { "Turn Start", "Magic Goal Reached" }));
             DicMapEvent.Add(EventTypePlayerStopped, new BattleEvent(EventTypePlayerStopped, new string[] { "Has Passed A Fort", "Stopped On Fort", "Stopped On Own Land", "Passed Own Land", "Stopped On Vacant Land", "Stopped On Enemy Land" }));
             DicMapEvent.Add(EventTypePlayerActionDone, new BattleEvent(EventTypePlayerActionDone, new string[] { "Chain Formed", "Land Level Raised", "Magic Goal Reached" }));
+            DicMapEvent.Add(EventTypeMatchOver, new BattleEvent(EventTypeMatchOver, new string[] { "Team 0 Won", "Team 1 Won", "Team 2 Won", "Team 3 Won" }));
             if (!IsServer)
             {
                 ChatInput = new TextInput(fntMenuText, sprPixel, sprPixel, new Vector2(15, Constants.Height - 26), new Vector2(470, 20), SendMessage);
+                ShakingRenderTraget = new RenderTarget2D(GraphicsDevice, Constants.Width, Constants.Height, false, GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24);
             }
 
             TerrainHolder.LoadData();
@@ -464,9 +471,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 sprReturn = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Cards/Return");
                 sprSuspend = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Cards/Suspend");
                 sprCheat = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Cards/Cheat");
-                sprPortraitStart = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Portrait Start");
-                sprPortraitMiddle = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Portrait Middle");
-                sprPortraitEnd = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Portrait End");
+                DialogBox = new DialogBox(Content);
+                DicDialogueTimelineByType = AnimationClass.LoadAllTimelines();
                 sprPlayerBackground = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Background");
                 sprPlayerBlue1 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Blue 1");
                 sprPlayerBlue2 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Blue 2");
@@ -492,10 +498,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ArrayTileBorderBlue = LoadTileBorderLevels("Blue");
                 ArrayTileBorderGreen = LoadTileBorderLevels("Green");
                 ArrayTileBorderYellow = LoadTileBorderLevels("Yellow");
-                if (Symbols != null)
-                {
-                    Card.InitTextParser(this, Content, Symbols, fntMenuText, TextColor);
-                }
             }
         }
 
@@ -638,7 +640,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardReward = new BoardCardReward(BR);
 
-            //The platforms were added while the layers loaded their props. The editor keeps them apart so the board saves only its own squares.
             if (!IsEditor)
             {
                 AddPlatformSquaresToAreas();
@@ -675,7 +676,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>A platform's squares join the board's area of the same name, so chains and area effects count them.</summary>
         private void AddPlatformSquaresToAreas()
         {
             foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
@@ -743,10 +743,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     NewPlayer.GamePiece.UnitGltfModel = NewPlayer.Inventory.Character.Character.GLTFModel;
                 }
-                else if (NewPlayer.Inventory.Character.Character.Unit3DModel != null)
-                {
-                    NewPlayer.GamePiece.Unit3DModel = NewPlayer.Inventory.Character.Character.Unit3DModel;
-                }
             }
 
             ListPlayer.Add(NewPlayer);
@@ -766,21 +762,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void EndPlayerPhase()
         {
             ListActionMenuChoice.RemoveAllActionPanels();
+            ListActionMenuChoice.Add(new ActionPanelMagicCheck(this));
+            ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelLandChainUpdate(this));
+        }
 
-            if (ListPlayer[ActivePlayerIndex].Gold < 0)
+        public void RecordRoundTotalMagic()
+        {
+            foreach (Team ActiveTeam in DicTeam.Values)
             {
-                SorcererStreetAudio.PlayInsufficientMagic(this);
-                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelMagicDeficiencyPhase(this, ActivePlayerIndex));
-                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelBankruptPopup(this, ActivePlayerIndex));
-            }
-            else
-            {
-                ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelPlayerDefault(this));
+                ActiveTeam.RecordTotalMagic(GameTurn);
             }
         }
 
         public void OnNewTurn()
         {
+            RecordRoundTotalMagic();
             ActivePlayerIndex = 0;
             GameTurn++;
             SpeakNewRound = true;
@@ -788,16 +784,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             UpdateMapEvent(EventTypeTurn, 0);
         }
 
+        public AIBattleSimulation GetAIBattleSimulation()
+        {
+            if (AIBattleSimulation == null)
+            {
+                AIBattleSimulation = new AIBattleSimulation(SorcererStreetParams);
+            }
+
+            return AIBattleSimulation;
+        }
+
         public GlobalCreatureAbilities GetGlobalCreatureAbilities()
         {
             return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature);
         }
 
-        /// <summary>
-        /// Runs the scripts linked to each output in order and stops after the first output whose scripts open a panel,
-        /// so one moment of the turn shows one dialogue at most. The outputs left behind show at a later moment.
-        /// </summary>
-        /// <returns>True when a script opened a panel.</returns>
         public bool UpdateMapEventUntilPanelOpens(string EventType, List<int> ListOutputIndex)
         {
             foreach (int OutputIndex in ListOutputIndex)
@@ -1069,7 +1070,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 LayerManager.Update(gameTime);
 
-                //The platform spawners place their platform while the layers update.
                 foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
                 {
                     ActivePlatform.MovePieces(ListPlayer);
@@ -1109,7 +1109,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
 
                     ClosingCinematic = null;
-                    MatchResults.GiveGainsAndShowResults(this, MatchWinner);
+                    LeaveMatch();
                     return;
                 }
 
@@ -1192,7 +1192,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             g.GraphicsDevice.SetRenderTarget(null);
-            // Render before the board; switching targets later can discard its queued or rendered contents.
             if (GlobalSorcererStreetBattleContext.Background != null)
             {
                 GlobalSorcererStreetBattleContext.Background.Prepare(Constants.Width, Constants.Height);
@@ -1234,8 +1233,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (IsShaking)
             {
                 g.End();
-                //Run during initialization
-                ShakingRenderTraget = new RenderTarget2D(GraphicsDevice, Constants.Width, Constants.Height, false, GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24);
                 GraphicsDevice.SetRenderTarget(ShakingRenderTraget);
                 g.Begin();
             }
@@ -1344,10 +1341,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #endregion
         }
 
-        /// <summary>
-        /// Online panels send a territory as the board cell under its world position and its world height.
-        /// GetTerrain reads them back, so a platform square is found where the platform currently puts it.
-        /// </summary>
         public void WriteTerritory(ByteWriter BW, MovementAlgorithmTile Territory)
         {
             BW.AppendInt32((int)Math.Floor(Territory.WorldPosition.X / TileSize.X));
@@ -1363,7 +1356,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GetTerrain(new Vector3(BoardCellX * TileSize.X, BoardCellY * TileSize.Y, WorldZ));
         }
 
-        /// <summary>The square of a platform placed on the board at the world position, or null when no platform has one there.</summary>
         public TerrainSorcererStreet GetPlatformSquare(Vector3 WorldPosition)
         {
             foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
@@ -1378,7 +1370,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
-        /// <summary>Takes a world position. A platform's square at that position comes before the board's own.</summary>
         public TerrainSorcererStreet GetTerrain(Vector3 GridPosition)
         {
             TerrainSorcererStreet PlatformSquare = GetPlatformSquare(GridPosition);
@@ -1407,7 +1398,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             out List<MovementAlgorithmTile> ListLayerPossibility)
         {
             ListLayerPossibility = new List<MovementAlgorithmTile>();
-            //A platform square's grid position is on its own map, so the board cell comes from its world position.
             int NextX = (int)Math.Floor(StartingPosition.WorldPosition.X / TileSize.X) + GridOffsetX;
             int NextY = (int)Math.Floor(StartingPosition.WorldPosition.Y / TileSize.Y) + GridOffsetY;
 
@@ -1651,7 +1641,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 foreach (MapAttackTarget FirstEnemy in ListMAPAttackTarget)
                 {
-                //ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelStartBattle(this, ActivePlayerIndex, CurrentAttack, ListMVHoverPoints, FirstEnemy.PlayerIndex, FirstEnemy.TerritoryIndex, false));
                 }
             }
         }
@@ -1747,7 +1736,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Init()
         {
-            //A platform map only holds squares. The board it is placed on runs the game.
             if (IsAPlatform)
             {
                 base.Init();
@@ -1773,7 +1761,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // A playing cinematic fills the screen, so the board under it is not drawn.
         private bool IsCinematicCoveringBoard()
         {
             if (OpeningCinematic != null && OpeningCinematic.Alive)
@@ -1802,45 +1789,88 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
-        public void PlayOpeningCinematic(string SceneFile)
+        public bool CanPlayOpeningCinematic()
         {
-            if (IsInit || IsServer || !IsOfflineOrServer || OpeningCinematic != null)
+            if (IsServer || !IsOfflineOrServer)
             {
-                return;
+                return false;
             }
 
+            if (OpeningCinematic != null)
+            {
+                return !OpeningCinematic.Alive;
+            }
+
+            return !IsInit;
+        }
+
+        public SorcererStreetCinematicScreen PlayOpeningCinematic(string SceneFile)
+        {
             string ScenePath = ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", SceneFile));
             OpeningCinematic = new SorcererStreetCinematicScreen(ScenePath, GetStoryPlayer());
             PushScreen(OpeningCinematic);
+            return OpeningCinematic;
         }
 
-        /// <summary>Plays a scene after the match, before the results. A map script linked to Game Over calls it.</summary>
-        public void PlayClosingCinematic(string SceneFile)
+        public bool CanPlayClosingCinematic()
         {
-            if (IsServer || !IsOfflineOrServer || ClosingCinematic != null)
+            if (IsServer || !IsOfflineOrServer)
             {
-                return;
+                return false;
             }
 
+            return ClosingCinematic == null || !ClosingCinematic.Alive;
+        }
+
+        public SorcererStreetCinematicScreen PlayClosingCinematic(string SceneFile)
+        {
             string ScenePath = ContentPaths.GetReadPath(Path.Combine("Content/Scenes/Sorcerer Street", SceneFile));
             ClosingCinematic = new SorcererStreetCinematicScreen(ScenePath, GetStoryPlayer());
             PushScreen(ClosingCinematic);
+            return ClosingCinematic;
         }
 
-        /// <summary>Shows the results of the match, after the closing scene when one is playing.</summary>
-        public void ShowMatchResults(Player Winner)
+        public void FinishMatch(Player Winner)
         {
-            if (ClosingCinematic == null)
+            MatchWinner = Winner;
+            ListActionMenuChoice.RemoveAllActionPanels();
+
+            switch (GameRule.Name)
             {
-                MatchResults.GiveGainsAndShowResults(this, Winner);
-                return;
+                case CampaignGameInfo.ModeName:
+                    CampaignGameRule.OpenMatchOverPhase(this, Winner);
+                    break;
+
+                default:
+                    MatchResults.GiveGainsAndShowResults(this, Winner, new List<BookCovers.Cover>());
+                    break;
+            }
+        }
+
+        public bool IsMatchOver()
+        {
+            return MatchWinner != null;
+        }
+
+        public bool IsClosingCinematicPlaying()
+        {
+            return ClosingCinematic != null;
+        }
+
+        public void LeaveMatch()
+        {
+            if (OnlineClient != null)
+            {
+                OnlineClient.Host.IsGameReady = false;
             }
 
-            MatchWinner = Winner;
+            RemoveScreen(this);
         }
 
         private void StartOpeningTurn()
         {
+            MatchStartTime = DateTime.Now;
+
             if (IsOnlineClient)
             {
                 if (ListAllPlayer[0].OnlinePlayerType == OnlinePlayerBase.PlayerTypePlayer)
@@ -2005,19 +2035,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CursorMoved;
         }
 
-        /// <summary>
-        /// Props build their projection from the current viewport, so the camera follows the new size to keep the squares on the scenery.
-        /// </summary>
         public override void Resize(int Width, int Height)
         {
             base.Resize(Width, Height);
             Camera3D.SetAspectRatio(Width / (float)Height);
         }
 
-        /// <summary>
-        /// A square's height can exceed a layer, so its world Z does not tell its layer.
-        /// The layer is the one whose square in the cell is nearest to the Z. A cell without a square in any layer uses its nearest empty cell.
-        /// </summary>
         public override Vector3 ConvertToGridPosition(Vector3 WorldPosition)
         {
             Vector3 GridPosition = base.ConvertToGridPosition(WorldPosition);
@@ -2325,19 +2348,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>
-        /// The players stay on the board. The platform's squares are found through GetTerrain, and the pieces on them follow it in Update.
-        /// </summary>
         public override void AddPlatform(BattleMapPlatform NewPlatform)
         {
             ListPlatform.Add(NewPlatform);
             ListBoardPlatform.Add(new BoardPlatform(NewPlatform, (SorcererStreetMap)NewPlatform.Map));
         }
 
-        /// <summary>
-        /// Places a platform map on the board. Each square keeps its grid position on the platform and gets the board position of its cell's center,
-        /// moved back to the cell's smallest corner, so a quarter turn keeps WorldPosition on the board grid. The drawable reads World when drawing.
-        /// </summary>
         public override void SetWorld(Matrix World)
         {
             if (World == _World)
@@ -2421,7 +2437,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RefreshLandBorders();
         }
 
-        /// <summary>Removes from the board the creatures of the current battle that are dead. A creature whose death a spell is still showing stays until the spell is done with it.</summary>
         public void RemoveDeadBattleCreatures()
         {
             SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
@@ -2452,7 +2467,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             KillCreature(Territory, null);
         }
 
-        /// <summary>The creature of a territory dies: its death abilities play first and may replace it, in which case it stays.</summary>
         public void KillCreature(TerrainSorcererStreet Territory, SpellActivationContext SpellContext)
         {
             CreatureCard KilledCreature = Territory.DefendingCreature;
@@ -2466,7 +2480,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RemoveSummonedCreature(Territory);
         }
 
-        /// <summary>A player received a lap bonus: every player's enchantment reacts, to its owner's bonus or to another player's.</summary>
+        public void SetPendingArrival(string ArrivalAnimationPath)
+        {
+            HasPendingArrival = true;
+            PendingArrivalAnimationPath = ArrivalAnimationPath;
+        }
+
         public void ActivateLapBonusEnchants(Player BonusRecipient, int BonusAmount)
         {
             SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
@@ -2483,10 +2502,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Context.LapBonusAmount = BonusAmount;
                 Context.EnchantmentSourcePlayer = OwnerEnchant.SourcePlayer;
                 GlobalPlayerContext.SetPlayer(P, EnchantOwner);
-                string RequirementName = "Sorcerer Street Other Player Lap Bonus";
+                string RequirementName = OtherPlayerLapBonusRequirementName;
                 if (EnchantOwner == BonusRecipient)
                 {
-                    RequirementName = "Sorcerer Street On Lap Bonus";
+                    RequirementName = OnLapBonusRequirementName;
                 }
 
                 foreach (BaseSkillActivation LapBonusActivation in OwnerEnchant.Skill.GetAvailableActivation(RequirementName))
@@ -2497,7 +2516,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         }
 
-        /// <summary>A creature was put on a territory: its summon abilities play when it was summoned, then its enchantment is applied again.</summary>
         public void ActivateCreaturePlacement(TerrainSorcererStreet Territory, bool ActivateSummonEffects)
         {
             SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
@@ -2507,7 +2525,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GlobalPlayerContext.SetPlayer(CreatureOwnerIndex, Territory.PlayerOwner);
             if (ActivateSummonEffects)
             {
-                Context.SkillActivation.ActivateSkill(PlacedCreature.GetAvailableActivation("Sorcerer Street On Summoned"));
+                Context.SkillActivation.ActivateSkill(PlacedCreature.GetAvailableActivation(OnSummonedRequirementName));
             }
 
             if (Territory.DefendingCreature == PlacedCreature)
@@ -2522,8 +2540,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         }
 
-        /// <summary>A player walks over a territory: its creature's abilities play.</summary>
-        /// <returns>True when an ability stops the player there.</returns>
         public bool ActivateCreatureWalkedOver(TerrainSorcererStreet Territory, Player WalkingPlayer)
         {
             CreatureCard WalkedOverCreature = Territory.DefendingCreature;
@@ -2544,7 +2560,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return StopMovement;
         }
 
-        /// <summary>A creature is destroyed outside a battle: its own abilities play, then its enchantment's.</summary>
         public void ActivateCreatureDestroyedOutsideBattle(TerrainSorcererStreet Territory, SpellActivationContext SpellContext)
         {
             SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
@@ -2592,7 +2607,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         }
 
-        /// <summary>A creature went from one territory to another: its movement abilities play.</summary>
         public void ActivateCreatureMoved(TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)
         {
             SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
@@ -2686,7 +2700,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (EndTurn)
             {
                 EndPlayerPhase();
+                return;
             }
+
+            ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelLandChainUpdate(this));
         }
 
 
@@ -2734,6 +2751,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             GlobalSorcererStreetBattleContext.Background = null;
             SpellVisuals.Unload();
+            ShakingRenderTraget.Dispose();
+            LayerManager.Unload();
+
+            foreach (Player BoardPlayer in ListPlayer)
+            {
+                if (BoardPlayer.GamePiece.Unit3DSprite != null)
+                {
+                    BoardPlayer.GamePiece.Unit3DSprite.Unload();
+                }
+            }
+
             base.Unload();
         }
 
@@ -2775,12 +2803,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return 1;
             }
             Area ActiveArea = GetTerrainArea(Terrain);
-            if (ActiveArea == null)
-            {
-                byte LegacyChain;
-                DicTeam[Terrain.PlayerOwner.TeamIndex].DicCreatureCountByElementType.TryGetValue(Terrain.TerrainTypeIndex, out LegacyChain);
-                return Math.Max(1, (int)LegacyChain);
-            }
             int ChainLevel = 0;
             foreach (TerrainSorcererStreet OtherTerritory in ActiveArea.ListTerrainInArea)
             {
@@ -2790,6 +2812,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ChainLevel++;
                 }
             }
+            return ChainLevel;
+        }
+
+        public int GetTeamChainLevel(Area ChainArea, int TeamIndex, ElementalAffinity Element)
+        {
+            int ChainLevel = 0;
+            foreach (TerrainSorcererStreet AreaTerritory in ChainArea.ListTerrainInArea)
+            {
+                if (AreaTerritory.DefendingCreature != null && AreaTerritory.PlayerOwner != null && AreaTerritory.PlayerOwner.TeamIndex == TeamIndex
+                    && SymbolEconomy.GetSymbolElement(AreaTerritory) == Element)
+                {
+                    ChainLevel++;
+                }
+            }
+
             return ChainLevel;
         }
     }

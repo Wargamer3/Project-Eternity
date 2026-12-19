@@ -2,54 +2,49 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public enum SkirmishSide { Hero, Monster, }
 
-    public class SpellCard
-    {
-        public string Name = "";
-        public string TraitRelativePath = "";
-        public Trait Spell;
-        public int Actions = 2;
-        public int BaseRank = 1;
-        public float RangeFeet;
-        public bool Cantrip;
-        public bool StationaryCasting;
-    }
-
-    public class FormCard
-    {
-        public string Name = "";
-        public int ArmorClass = 10;
-        public int SpeedFeet = 25;
-        public Weapon Strike;
-        public PlayerCharacter Who;
-    }
-
-    public class SkirmishZone
-    {
-        public PlayerCharacter Owner;
-        public Vector3 Position;
-        public float Feet;
-        public Trait Effect;
-        public int Rank = 1;
-        public int AutomaticCount = 1;
-        public bool HalveHeal;
-        public bool Renewed;
-    }
-
     public class Skirmish
     {
+        const int ResultLogLength = 200;
+
         public readonly List<PlayerCharacter> Bodies;
         public readonly List<PlayerCharacter> Order;
-        public readonly List<SkirmishZone> Zones;
-        public readonly List<FormCard> Forms;
-        public readonly List<PlayerCharacter> Summoned;
         public int Turn;
         public int Round = 1;
-        public string LastResult = "";
+        private string _LastResult = "";
+        // Every result the encounter showed, oldest first, under the title of its round. An outcome lies one step under its action.
+        public readonly ActionLogHolder ResultLog;
+        // The round whose title the logs got last, 0 before the first result.
+        private int LoggedRound;
+        // How deep the actions being reported lie inside the action that set them off, such as a Shove made by a Strike.
+        private int FollowUpDepth;
+        // The whole fight, kept after it ends: results with their rolls, and the decisions of the AI.
+        public readonly FightRecord Record;
+        // The rolls and the combatants of the next result, gathered while it is worked out.
+        private readonly List<string> ListPendingDetail;
+        private readonly List<PlayerCharacter> ListPendingInvolved;
+        public string LastResult
+        {
+            get
+            {
+                return _LastResult;
+            }
+            set
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    _LastResult = value;
+                    return;
+                }
+
+                Report(new CombatLogLine().AddText(value));
+            }
+        }
         public StrikeDegree? LastDegree;
         public int LastDamage;
         public int LastPenalty;
@@ -64,6 +59,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CombatRelations Relations;
         public bool HasBegun { get; private set; }
         public bool IsComplete { get; private set; }
+        // The minion its master commanded on the master's turn, such as an animal companion: it acts until it has used its actions, then the master goes on.
+        public PlayerCharacter CommandedMinion { get; private set; }
+        // Whether the minion that has the hand took it without being commanded, with the actions its uncommanded actions allow.
+        public bool MinionActsUncommanded { get; private set; }
+        // The minions that took their actions on the current turn: a minion acts once per turn of its master.
+        private readonly List<PlayerCharacter> ListMinionThatActed;
 
         public PlayerCharacter Active
         {
@@ -78,13 +79,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The combatant that acts now: the commanded minion while it has the hand, otherwise the combatant whose turn it is.
+        public PlayerCharacter Acting
+        {
+            get
+            {
+                if (CommandedMinion != null)
+                {
+                    return CommandedMinion;
+                }
+
+                return Active;
+            }
+        }
+
         public Skirmish(CombatRelations Relations = null)
         {
             Bodies = new List<PlayerCharacter>();
             Order = new List<PlayerCharacter>();
-            Zones = new List<SkirmishZone>();
-            Forms = new List<FormCard>();
-            Summoned = new List<PlayerCharacter>();
+            ResultLog = new ActionLogHolder();
+            Record = new FightRecord();
+            ListPendingDetail = new List<string>();
+            ListPendingInvolved = new List<PlayerCharacter>();
+            ListMinionThatActed = new List<PlayerCharacter>();
             if (Relations != null)
             {
                 this.Relations = Relations;
@@ -96,6 +113,131 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Strikes = new Strike(this);
             Actions = new Activities(this);
             Spells = new Spellcast(this);
+        }
+
+        // Writes an action in the logs and makes it the last result. Inside a follow-up, it lies under the action that set it off and adds
+        // to that action's result.
+        public void Report(CombatLogLine Line)
+        {
+            string Text = Line.GetPlainText();
+            if (FollowUpDepth > 0 && _LastResult.Length > 0)
+            {
+                _LastResult += " " + Text;
+            }
+            else
+            {
+                _LastResult = Text;
+            }
+
+            LogLine(Line, FollowUpDepth);
+        }
+
+        // Writes what the last action brought about, one step under it, and adds it to the last result.
+        public void ReportOutcome(CombatLogLine Line)
+        {
+            string Text = Line.GetPlainText();
+            if (_LastResult.Length > 0)
+            {
+                _LastResult += " " + Text;
+            }
+            else
+            {
+                _LastResult = Text;
+            }
+
+            LogLine(Line, FollowUpDepth + 1);
+        }
+
+        // The actions reported until EndFollowUp were set off by the last one: they lie under it and add to its result.
+        // Only for actions that play out at once: in real time, another combatant could report while a longer one waits.
+        public void StartFollowUp()
+        {
+            FollowUpDepth++;
+        }
+
+        public void EndFollowUp()
+        {
+            FollowUpDepth--;
+        }
+
+        void LogLine(CombatLogLine Line, int Indent)
+        {
+            if (Round != LoggedRound)
+            {
+                LoggedRound = Round;
+                AddLogLine(CombatLogLine.CreateRoundHeader(Round), 0);
+            }
+
+            AddLogLine(Line, Indent);
+            AddRecordEntry(Line, Indent);
+        }
+
+        // The encounter's log reads as the heroes see it; each combatant keeps the fight in its own log, so it can be read once the
+        // encounter is over.
+        void AddLogLine(CombatLogLine Line, int Indent)
+        {
+            ResultLog.AddLog(Line, Indent, SkirmishSide.Hero);
+            if (ResultLog.ListLog.Count > ResultLogLength)
+            {
+                ResultLog.RemoveOldestLog();
+            }
+
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Logs.AddLog(Line, Indent, Combatant.Combat.Side);
+            }
+        }
+
+        // The rolls and the combatants gathered for this result go with it in the fight record, the active combatant among them.
+        void AddRecordEntry(CombatLogLine Line, int Indent)
+        {
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Record.AddCombatant(Combatant);
+            }
+
+            FightRecordEntry Entry = new FightRecordEntry(Round, Line, Indent);
+            Record.ListEntry.Add(Entry);
+
+            if (Turn >= 0 && Turn < Order.Count)
+            {
+                Entry.AddInvolved(Order[Turn]);
+            }
+            foreach (PlayerCharacter InvolvedCombatant in ListPendingInvolved)
+            {
+                Entry.AddInvolved(InvolvedCombatant);
+            }
+            Entry.ListDetail.AddRange(ListPendingDetail);
+            ListPendingDetail.Clear();
+            ListPendingInvolved.Clear();
+        }
+
+        // A roll or a step of the damage behind the next result.
+        public void AddResultDetail(string Detail)
+        {
+            ListPendingDetail.Add(Detail);
+        }
+
+        // A combatant the next result concerns, besides the one taking its turn.
+        public void AddResultInvolved(PlayerCharacter Combatant)
+        {
+            if (!ListPendingInvolved.Contains(Combatant))
+            {
+                ListPendingInvolved.Add(Combatant);
+            }
+        }
+
+        // The body leaves the fight, such as a banished summoned creature. A commanded minion gives the hand back.
+        public void Remove(PlayerCharacter Body)
+        {
+            if (CommandedMinion == Body)
+            {
+                CommandedMinion = null;
+                MinionActsUncommanded = false;
+            }
+
+            Bodies.Remove(Body);
+            Order.Remove(Body);
         }
 
         public void Add(PlayerCharacter Body)
@@ -125,6 +267,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
 
         public void Begin(int[] Rolls)
+        {
+            RollInitiative(Rolls);
+            StartFirstTurn(null);
+        }
+
+        internal void RollInitiative(int[] Rolls)
         {
             if (HasBegun)
             {
@@ -172,22 +320,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             });
 
-            Turn = 0;
-            if (Active == null || !HasLivingHostilePair())
+            Turn = -1;
+            if (Order.Count == 0 || !HasLivingHostilePair())
             {
                 Complete();
+            }
+        }
+
+        internal void StartFirstTurn(PlayerCharacter OpeningPlayer)
+        {
+            if (!HasBegun || IsComplete || Turn >= 0)
+            {
                 return;
             }
-
-            if (Active != null)
+            Turn = 0;
+            if (OpeningPlayer != null && OpeningPlayer != Active)
             {
-                StartTurn(Active);
+                OfferOpening(OpeningPlayer);
+                return;
             }
+            StartTurn(Active);
         }
 
         public void OfferOpening(PlayerCharacter Who)
         {
-            if (!HasBegun || IsComplete || Who == null || Active == Who)
+            if (!HasBegun || IsComplete || Turn < 0 || Who == null || Active == Who)
             {
                 return;
             }
@@ -202,7 +359,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OpeningSlot = Slot;
             Turn = Slot;
             StartTurn(Who);
-            LastResult = Who.Name + " starts. " + Who.Combat.ActionsLeft + " actions.";
+            Report(new CombatLogLine().AddCombatant(Who).AddText(" starts with ").AddNumber(Who.Combat.ActionsLeft).AddText(" actions."));
         }
 
 
@@ -214,31 +371,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PlayerCharacter Who = Active;
-            if (Who != null)
+            OverworldEncounter Encounter = Who.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.Fight == this && (Encounter.GetAreaDamageStep() != null || Encounter.GetMovementContestChoice() != null))
             {
-                Who.Combat.TickEndConditions();
-                TickPersistent(Who, 0, 0);
-                Who.Combat.OffGuardMelee = false;
-                Who.Combat.OffGuardMeleeFrom = null;
+                return;
+            }
+            if (Encounter != null && Encounter.Fight == this && Encounter.OfferTurnEndCondition(Who))
+            {
+                return;
             }
 
-            for (int Z = 0; Z < Zones.Count; Z++)
+            CompleteTurn();
+        }
+
+        internal void CompleteTurn()
+        {
+            PlayerCharacter Who = Active;
+            string FlightResult = ApplyTurnEndEffects(Who);
+            if (!string.IsNullOrEmpty(FlightResult))
             {
-                if (Zones[Z].Owner != Who)
-                {
-                    continue;
-                }
-
-                if (!Zones[Z].Renewed)
-                {
-                    Zones.RemoveAt(Z);
-                    Z--;
-                    continue;
-                }
-
-                Zones[Z].Renewed = false;
+                LastResult = FlightResult;
             }
-
+            TickPersistent(Who, 0, 0);
+            EndMinionTurns(Who);
             if (!HasLivingHostilePair())
             {
                 Complete();
@@ -252,9 +407,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 OpeningReturn = -1;
             }
 
-            for (int Offset = 1; Offset <= Order.Count; Offset++)
+            for (int O = 1; O <= Order.Count; O++)
             {
-                int NextTurn = (PreviousTurn + Offset) % Order.Count;
+                int NextTurn = (PreviousTurn + O) % Order.Count;
                 if (NextTurn == OpeningSlot)
                 {
                     OpeningSlot = -1;
@@ -272,14 +427,117 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     StartTurn(Active);
                     if (Active.CurrentHP > 0)
                     {
-                        LastResult = Active.Name + " starts. " + Active.Combat.ActionsLeft + " actions.";
+                        Report(new CombatLogLine().AddCombatant(Active).AddText(" starts with ").AddNumber(Active.Combat.EncounterActionsLeft).AddText(" actions."));
                     }
 
                     return;
                 }
+
+                TickSourceStartConditions(Order[NextTurn]);
             }
 
             Complete();
+        }
+
+        // What ends with the turn of Who, persistent damage aside. Returns what its flight did, empty when it has none.
+        private string ApplyTurnEndEffects(PlayerCharacter Who)
+        {
+            OverworldEncounter Encounter = Who.Combat.CombatEncounter;
+            Who.Combat.ClearNextActionEffects();
+            string FlightResult = string.Empty;
+            if (Encounter != null)
+            {
+                if (Encounter.Fight == this)
+                {
+                    Encounter.FinishThrownWeapons(Who);
+                }
+                Encounter.FinishAirEndpoint(Who, true);
+            }
+            if (Who.Combat.Flight != null)
+            {
+                FlightResult = Who.Combat.Flight.EndTurn(Who);
+            }
+            ConditionRules.AttemptRecoverySaves(Who, this);
+            Who.Combat.TickEndConditions();
+            Who.Afflictions.AdvanceRound(this);
+            ConditionRules.EndConditionsWithoutAnchor(Who);
+            ConditionRules.FollowSpellAnchors(Who, true);
+            ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnEndRequirementName);
+            ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnEndRequirementName);
+            Who.ActiveSpells.EndUnsustainedSpells();
+            Who.ActiveSpells.EndSpellsAtTurnEnd();
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Combat.EndTurnStanceEffects(Who);
+                Combatant.Combat.TickSourceConditions(Who, "SourceEnd");
+                Combatant.Combat.TickGrappleHolds(Who);
+                Combatant.Combat.TickStrikeOpenings(Who);
+            }
+            Who.Combat.OffGuardMelee = false;
+            Who.Combat.OffGuardMeleeFrom = null;
+
+            return FlightResult;
+        }
+
+        // In real time every combatant acts at once. Its turn starts with the fight, and each 6 seconds make a round
+        // that ends then starts the turn of every combatant. Persistent damage and dying recovery count on their own, in RealTimeCombat.
+        internal void StartRealTime()
+        {
+            foreach (PlayerCharacter Combatant in Order)
+            {
+                StartRealTimeTurn(Combatant);
+            }
+        }
+
+        internal void AdvanceRealTimeRound()
+        {
+            Round++;
+            foreach (PlayerCharacter Combatant in Order)
+            {
+                if (Combatant.Combat.Dead)
+                {
+                    continue;
+                }
+
+                SetActing(Combatant);
+                string FlightResult = ApplyTurnEndEffects(Combatant);
+                if (!string.IsNullOrEmpty(FlightResult))
+                {
+                    LastResult = FlightResult;
+                }
+            }
+
+            if (!HasLivingHostilePair())
+            {
+                Complete();
+                return;
+            }
+
+            foreach (PlayerCharacter Combatant in Order)
+            {
+                StartRealTimeTurn(Combatant);
+            }
+        }
+
+        private void StartRealTimeTurn(PlayerCharacter Combatant)
+        {
+            if (Combatant.Combat.Dead)
+            {
+                return;
+            }
+
+            SetActing(Combatant);
+            ApplyTurnStartEffects(Combatant);
+            if (Combatant.CurrentHP > 0)
+            {
+                StartTurnActions(Combatant);
+            }
+        }
+
+        // Makes Who the combatant whose action the rules resolve now, in real time where every combatant acts at once.
+        internal void SetActing(PlayerCharacter Who)
+        {
+            Turn = Order.IndexOf(Who);
         }
 
         private bool HasLivingHostilePair()
@@ -307,11 +565,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void Complete()
         {
+            ClearSourceEndConditions();
             IsComplete = true;
             Turn = -1;
             LastResult = "Combat ended.";
+            Record.Ended = true;
         }
 
+        internal void ClearSourceEndConditions()
+        {
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Combat.ExpireTemporaryHitPoints();
+                Combatant.Combat.CountTimedSourceConditionsOnOwnTurns(Bodies);
+                Combatant.Combat.ClearStanceEffects();
+                Combatant.Combat.ClearStrikeOpenings();
+                Combatant.Combat.ClearEncounterCooldowns();
+                Combatant.Combat.ClearNextActionEffects();
+                Combatant.Combat.StanceDefenseArmor = 0;
+                Combatant.Combat.ClearGrappleHolds();
+            }
+        }
+
+
+        private void TickSourceStartConditions(PlayerCharacter Source)
+        {
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Combat.TickSourceConditions(Source, "SourceStart");
+            }
+        }
 
         public void StartTurn(PlayerCharacter Who)
         {
@@ -320,6 +603,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            ApplyTurnStartEffects(Who);
+            StartMinionTurns(Who);
             if (Who.CurrentHP <= 0)
             {
                 if (Who.Combat.DyingValue > 0)
@@ -330,23 +615,132 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int Lost = Who.Combat.ActionLoss();
-            if (Lost >= 3)
+            StartTurnActions(Who);
+        }
+
+        // What the start of the turn of Who changes, whether or not it can act.
+        private void ApplyTurnStartEffects(PlayerCharacter Who)
+        {
+            Who.Combat.ExpireTemporaryHitPoints();
+            TickSourceStartConditions(Who);
+            BattleCondition.TickTurnStart(Who.Combat);
+            Who.Combat.TookMoveAction = false;
+            Who.Combat.EnteredStanceThisTurn = Who.Combat.EnteredStanceAtInitiative;
+            Who.Combat.EnteredStanceAtInitiative = false;
+            Who.Combat.AdvanceEncounterCooldowns();
+            Who.ActiveSpells.AdvanceRound();
+            Who.Combat.AdvanceFlights();
+            Who.Combat.GrantedStrideFeet = 0;
+            Who.Combat.ClearWeaponStrikeHistory();
+            foreach (PlayerCharacter Combatant in Bodies)
             {
-                Who.Combat.ActionsLeft = 0;
+                Combatant.Combat.StartTurnStanceEffects(Who);
             }
-            else
+
+            ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnStartRequirementName);
+            ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnStartRequirementName);
+            ConditionRules.AttemptSourceTurnRecoverySaves(Who, this);
+        }
+
+        // The zones of the spells that last on the field.
+        public List<SpellZone> GetSpellZones()
+        {
+            List<SpellZone> ListZone = new List<SpellZone>();
+            foreach (PlayerCharacter SpellUser in Bodies)
             {
-                Who.Combat.ActionsLeft = 3 - Lost;
+                SpellUser.ActiveSpells.AddZonesTo(ListZone);
             }
+
+            return ListZone;
+        }
+
+        // Runs the moment of the skills of each zone the creature stands in, such as the start of its turn in it.
+        // Each spell affecting the creature acts at the start or the end of its turn, such as a save it attempts each turn against a spell's tentacle.
+        private void ApplyTargetMoments(PlayerCharacter Creature, string MomentRequirementName)
+        {
+            foreach (ActiveSpell AffectingSpell in Creature.ActiveSpells.GetAffectingSpells())
+            {
+                if (AffectingSpell.ActsOnTurns)
+                {
+                    AffectingSpell.SourceCastableSpell.ApplyMoment(this, AffectingSpell, Creature, MomentRequirementName, true);
+                }
+            }
+        }
+
+        private void ApplyZoneMoments(PlayerCharacter Creature, string MomentRequirementName)
+        {
+            foreach (SpellZone ActiveZone in GetSpellZones())
+            {
+                if (ActiveZone.Contains(this, Creature))
+                {
+                    ActiveZone.SourceSpell.SourceCastableSpell.ApplyMoment(this, ActiveZone.SourceSpell, Creature, MomentRequirementName, false);
+                }
+            }
+        }
+
+        // Updates the creatures standing in each zone. A zone that affects the creatures inside gives its spell to those that enter it and that the spell can affect,
+        // and takes it from those that leave it. The Spell Zone Enter moment runs for each creature that enters a zone, once per round for each zone.
+        public void UpdateSpellZones()
+        {
+            List<PlayerCharacter> ListEntered = new List<PlayerCharacter>();
+            List<PlayerCharacter> ListLeft = new List<PlayerCharacter>();
+            foreach (SpellZone ActiveZone in GetSpellZones())
+            {
+                ListEntered.Clear();
+                ListLeft.Clear();
+                ActiveZone.UpdateCreaturesInside(this, ListEntered, ListLeft);
+                ActiveSpell SourceSpell = ActiveZone.SourceSpell;
+                foreach (PlayerCharacter LeavingCreature in ListLeft)
+                {
+                    if (ActiveZone.AffectsCreaturesInside && SourceSpell.ListAffected.Contains(LeavingCreature))
+                    {
+                        SourceSpell.SpellUser.ActiveSpells.RemoveAffectedCreature(SourceSpell, LeavingCreature);
+                    }
+                }
+
+                foreach (PlayerCharacter EnteringCreature in ListEntered)
+                {
+                    if (ActiveZone.AffectsCreaturesInside && SourceSpell.SourceCastableSpell.CanAffect(this, EnteringCreature))
+                    {
+                        SourceSpell.SpellUser.ActiveSpells.AddAffectedCreature(SourceSpell, EnteringCreature);
+                    }
+
+                    if (!ActiveZone.HasEnteredDuringRound(EnteringCreature, Round))
+                    {
+                        ActiveZone.RecordEntry(EnteringCreature, Round);
+                        SourceSpell.SourceCastableSpell.ApplyMoment(this, SourceSpell, EnteringCreature, LifeSimRequirement.SpellZoneEnterRequirementName, false);
+                    }
+                }
+            }
+        }
+
+        // The actions, reactions and turn choices of a living combatant whose turn starts.
+        private void StartTurnActions(PlayerCharacter Who)
+        {
+            bool PlayerChoosesActionLoss = Who.Combat.CombatEncounter != null && OverworldEncounter.GetManualUser(Who) != null;
+            Who.Combat.StartEncounterActions(3, PlayerChoosesActionLoss);
+            ResetTurnState(Who);
+
+            OverworldEncounter Encounter = Who.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.Fight == this)
+            {
+                Encounter.OfferStartTurnStance(Who);
+            }
+        }
+
+        // What a turn clears for its combatant: its Strikes, its reaction, and the bonuses that last until its next turn.
+        private void ResetTurnState(PlayerCharacter Who)
+        {
             Who.Combat.StrikesThisTurn = 0;
             Who.Combat.Attacked = false;
             Who.Combat.FlourishUsed = false;
-            Who.Combat.Swapped = false;
             Who.Combat.CircumstanceArmor = 0;
+            Who.Combat.StanceResistanceFloor = 0;
+            Who.Combat.StanceDefenseArmor = 0;
             Who.Combat.RaisedShield = false;
             Who.Combat.ReachBonusFeet = 0;
-            if (Who.Combat.LosesReaction())
+            bool LosesReaction = Who.Combat.LosesReaction();
+            if (LosesReaction)
             {
                 Who.Combat.ReactionLeft = 0;
             }
@@ -354,7 +748,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who.Combat.ReactionLeft = 1;
             }
-            if (string.IsNullOrEmpty(Who.Combat.ExtraReaction))
+            if (LosesReaction || string.IsNullOrEmpty(Who.Combat.ExtraReaction))
             {
                 Who.Combat.ExtraReactionLeft = 0;
             }
@@ -366,20 +760,194 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Bodies[B].Combat.ReleaseFrom(Who);
             }
+        }
 
-            if (Who.Combat.Companion != null)
+        // A minion has no turn of its own: its turn starts with its master's, without actions until the master commands it, and a minion has no reaction.
+        private void StartMinionTurns(PlayerCharacter Master)
+        {
+            CommandedMinion = null;
+            MinionActsUncommanded = false;
+            ListMinionThatActed.Clear();
+            for (int B = 0; B < Bodies.Count; B++)
             {
-                if (Who.Combat.Companion.Combat.CompanionRank >= 1)
+                PlayerCharacter Minion = Bodies[B];
+                if (Minion.Combat.Owner != Master || Minion.Combat.Dead)
                 {
-                    Who.Combat.Companion.Combat.ActionsLeft = 1;
+                    continue;
                 }
-                else
+
+                ApplyTurnStartEffects(Minion);
+                if (Minion.CurrentHP > 0)
                 {
-                    Who.Combat.Companion.Combat.ActionsLeft = 0;
+                    ResetTurnState(Minion);
+                    Minion.Combat.ActionsLeft = 0;
+                    Minion.Combat.ReactionLeft = 0;
+                }
+            }
+        }
+
+        // What ends with the turn of the master ends for its minions too, such as their persistent damage.
+        private void EndMinionTurns(PlayerCharacter Master)
+        {
+            CommandedMinion = null;
+            MinionActsUncommanded = false;
+            for (int B = 0; B < Bodies.Count; B++)
+            {
+                PlayerCharacter Minion = Bodies[B];
+                if (Minion.Combat.Owner != Master || Minion.Combat.Dead)
+                {
+                    continue;
+                }
+
+                string FlightResult = ApplyTurnEndEffects(Minion);
+                if (!string.IsNullOrEmpty(FlightResult))
+                {
+                    LastResult = FlightResult;
+                }
+
+                TickPersistent(Minion, 0, 0);
+            }
+        }
+
+        // A living minion of the combatant whose turn it is, that has not acted on this turn, while no other minion has the hand.
+        public bool CanCommandMinion(PlayerCharacter Minion)
+        {
+            return CommandedMinion == null && Minion.Combat.Owner != null && Minion.Combat.Owner == Active && !Minion.Combat.Dead && Minion.CurrentHP > 0
+                && Bodies.Contains(Minion) && !ListMinionThatActed.Contains(Minion);
+        }
+
+        // The first minion of the master that it can command now, or null.
+        public PlayerCharacter GetCommandableMinion(PlayerCharacter Master)
+        {
+            for (int B = 0; B < Bodies.Count; B++)
+            {
+                PlayerCharacter Minion = Bodies[B];
+                if (Minion.Combat.Owner == Master && CanCommandMinion(Minion))
+                {
+                    return Minion;
                 }
             }
 
-            Spells.TickZones(Who);
+            return null;
+        }
+
+        // A minion that would act now without being commanded, such as a mature animal companion, or null.
+        public PlayerCharacter GetUncommandedMinion(PlayerCharacter Master)
+        {
+            for (int B = 0; B < Bodies.Count; B++)
+            {
+                PlayerCharacter Minion = Bodies[B];
+                if (Minion.Combat.Owner == Master && CanCommandMinion(Minion) && Minion.Uncommanded.Actions > 0)
+                {
+                    return Minion;
+                }
+            }
+
+            return null;
+        }
+
+        // The master gives the minion its actions and the hand: the minion acts now, and the master goes on once the minion is done.
+        public void CommandMinion(PlayerCharacter Minion, int Actions)
+        {
+            GiveMinionActions(Minion, Actions);
+            MinionActsUncommanded = false;
+        }
+
+        // The minion acts on its own with its uncommanded actions; its master can no longer command it on this turn.
+        public void LetMinionActUncommanded(PlayerCharacter Minion)
+        {
+            GiveMinionActions(Minion, Minion.Uncommanded.Actions);
+            MinionActsUncommanded = true;
+        }
+
+        // A minion gains its actions when it is given the hand, and the conditions that change actions, such as slowed or quickened, apply then.
+        private void GiveMinionActions(PlayerCharacter Minion, int Actions)
+        {
+            bool PlayerChoosesActionLoss = Minion.Combat.CombatEncounter != null && OverworldEncounter.GetManualUser(Minion) != null;
+            Minion.Combat.StartEncounterActions(Actions, PlayerChoosesActionLoss);
+            ListMinionThatActed.Add(Minion);
+            CommandedMinion = Minion;
+        }
+
+        // The commanded minion gives the hand back to its master, with the actions it did not use lost.
+        public void ReleaseMinion()
+        {
+            CommandedMinion.Combat.ActionsLeft = 0;
+            CommandedMinion = null;
+            MinionActsUncommanded = false;
+        }
+
+        // A minion acting uncommanded only takes the actions its uncommanded actions allow; anyone else takes any action.
+        public bool AllowsStrikeAction(PlayerCharacter Character)
+        {
+            return !IsUncommanded(Character) || Character.Uncommanded.AllowsStrikeAction();
+        }
+
+        public bool AllowsMoveAction(PlayerCharacter Character)
+        {
+            return !IsUncommanded(Character) || Character.Uncommanded.AllowsMoveAction();
+        }
+
+        public bool AllowsCapabilityAction(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            if (Character.BattleForm.PreventsCapability(Capability) || ConditionRules.DisablesCapability(Character, Capability))
+            {
+                return false;
+            }
+
+            return !IsUncommanded(Character) || Character.Uncommanded.AllowsCapability(Capability);
+        }
+
+        public bool AllowsOtherAction(PlayerCharacter Character)
+        {
+            return !IsUncommanded(Character) || Character.Uncommanded.AllowsOtherAction();
+        }
+
+        private bool IsUncommanded(PlayerCharacter Character)
+        {
+            return MinionActsUncommanded && CommandedMinion == Character;
+        }
+
+        // Activates what the traits of the attacker add once the two Strikes of a pair activity are made. HitDamage counts the Strikes that hit.
+        public void ActivateStrikePairSkills(PlayerCharacter Attacker, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget, int HitDamage, string StrikePairPath)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            LifeSimStrikePairContext StrikePairContext = LifeSimCharacterParams.GlobalParams.StrikePairContext;
+            foreach (BaseAutomaticSkill ActiveSkill in Attacker.GetTraitSkills())
+            {
+                // Written before each skill: an effect can start a save that activates other skills.
+                BattleContext.Self = Attacker;
+                BattleContext.Opponent = FirstTarget;
+                BattleContext.Roll = null;
+                BattleContext.Fight = this;
+                StrikePairContext.SecondTarget = SecondTarget;
+                StrikePairContext.HitDamage = HitDamage;
+                StrikePairContext.StrikePairPath = StrikePairPath;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStrikePairRequirementName);
+            }
+        }
+
+        public void OfferTemporaryHitPoints(PlayerCharacter Target, int Amount, string Source, bool ExpiresAtTurnStart)
+        {
+            if (Amount <= 0)
+            {
+                return;
+            }
+            OverworldEncounter Encounter = Target.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.Fight == this && Target.Combat.TempHP > 0 && OverworldEncounter.GetManualUser(Target) != null)
+            {
+                Encounter.OfferTemporaryHitPoints(Target, Amount, Source, ExpiresAtTurnStart);
+                return;
+            }
+            KeepBestTemporaryHitPoints(Target, Amount, ExpiresAtTurnStart);
+        }
+
+        internal static void KeepBestTemporaryHitPoints(PlayerCharacter Target, int Amount, bool ExpiresAtTurnStart)
+        {
+            if (Amount > Target.Combat.TempHP || (Amount == Target.Combat.TempHP && Target.Combat.TemporaryHitPointsExpireAtTurnStart && !ExpiresAtTurnStart))
+            {
+                Target.Combat.SetTemporaryHitPoints(Amount, ExpiresAtTurnStart);
+            }
         }
 
 
@@ -391,10 +959,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Move(Who, Dest, Who.Combat.SpeedFeet - Who.Combat.SpeedPenaltyFeet);
-            Who.Combat.ActionsLeft--;
-            Scuttle(Who);
-            LastResult = Who.Name + " strides.";
+            Move(Who, Dest, Who.Inventory.AdjustSpeedForEncumbrance(Who.Combat.GetSpeedFeet() - Who.Combat.SpeedPenaltyFeet));
+            Who.Combat.SpendEncounterActions(1);
+            Report(new CombatLogLine().AddCombatant(Who).AddText(" used ").AddAction("Stride").AddText("."));
         }
 
 
@@ -447,7 +1014,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            float Distance = Vector3.Distance(Monster.Position, Foe.Position);
+            float Distance = CombatFrame.Distance(Monster, Foe);
             Weapon Melee = null;
             Weapon Bow = null;
             List<Weapon> ListHands = FightRoll.WeaponsOf(Monster);
@@ -482,7 +1049,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Stride(Monster, Foe.Position);
+            Stride(Monster, CombatFrame.PositionSeenBy(Monster, Foe));
         }
 
 
@@ -510,7 +1077,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Who.Combat.ActionsLeft--;
+            if (!Who.Combat.HasShield)
+            {
+                LastResult = "You must be wielding a shield.";
+                return;
+            }
+
+            Who.Combat.SpendEncounterActions(1);
             Who.Combat.RaisedShield = true;
             Who.Combat.BlockHardness = Who.Combat.ShieldHardness;
             LastResult = "Shield raised.";
@@ -532,15 +1105,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Who.Combat.RaisedShield = false;
             Who.Combat.CircumstanceArmor = 0;
-            if (Who.Combat.BreakPackets.Count > 0 && Attacker != null && Vector3.Distance(Who.Position, Attacker.Position) <= PracticeMath.ToUnits(5f))
+            if (Who.Combat.BreakPackets.Count > 0 && Attacker != null && CombatFrame.Distance(Who, Attacker) <= PracticeMath.ToUnits(5f))
             {
                 int Shard = FightRoll.PacketAmount(Who.Combat.BreakPackets[0], 4, false);
-                Shard = FightRoll.BasicAmount(Shard, PracticeMath.Degree(10, Attacker.Combat.Reflex, 0, 10 + Spells.SpellBonus(Who)));
-                FightRoll.ApplyHurt(Attacker, Shard);
+                DefensiveSave ShardSave = RollDefensiveSave(Who, Attacker, "Reflex", 10, Attacker.Combat.Reflex, 0, Who.Combat.SpellDifficultyClass(Who.Combat.SlotSpellcastingSourceName), 0);
+                StartSequence(new EncounterShieldShardDamage(ShardSave, Attacker, Shard), Who);
             }
 
             Who.Combat.BreakPackets.Clear();
-            LastResult = "Shield block. " + Left + " gets through.";
+            Report(new CombatLogLine().AddCombatant(Who).AddText(" used ").AddAction("Shield Block").AddText(": ").AddNumber(Left).AddText(" damage gets through."));
             return Left;
         }
 
@@ -558,94 +1131,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
 
 
-        internal int OfferDefense(PlayerCharacter Target, string Trigger)
+
+
+        /// <summary>
+        /// Puts a yes or no question to the character. The question comes back answered when nobody has to choose.
+        /// </summary>
+        public EncounterDecision AskCombatDecision(PlayerCharacter Character, string Prompt, string AcceptLabel, string DeclineLabel)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.Fight == this)
+            {
+                return Encounter.AskEncounterDecision(Character, Prompt, AcceptLabel, DeclineLabel);
+            }
+
+            EncounterDecision Decision = new EncounterDecision(Character, Prompt, AcceptLabel, DeclineLabel);
+            Decision.Answer(Character.CurrentHP > 0);
+            return Decision;
+        }
+
+        /// <summary>
+        /// Circumstance bonus to the Armor Class of the target against an attack.
+        /// </summary>
+        public int GetDefenseBonus(PlayerCharacter Target, bool IsRangedAttack, bool TriggeredByMovement)
         {
             if (Target == null)
             {
                 return 0;
             }
 
-            StrikeRoll Roll = DefenseRoll(Target, Trigger);
-
-            if (Roll.SpendReaction && (Roll.GrantArmor > 0 || Roll.StepFeet > 0 || Roll.RaiseShield))
-            {
-                SpendReaction(Target, "Defense");
-            }
-
-            if (Roll.RaiseShield)
-            {
-                Target.Combat.RaisedShield = true;
-            }
-
-            if (Roll.StepFeet > 0)
-            {
-                Vector3 Stepped = Target.Position;
-                Stepped.X += PracticeMath.ToUnits(Roll.StepFeet);
-                Target.Position = Stepped;
-            }
-
-            if (Roll.FreeStrike && !InReaction)
-            {
-                InReaction = true;
-                int Made = Target.Combat.StrikesThisTurn;
-                Target.Combat.StrikesThisTurn = 0;
-                PlayerCharacter Foe = NearestHostile(Target);
-                if (Foe != null)
-                {
-                    Strikes.Make(Target, Foe, Target.Combat.CurrentWeapon(), 10, 4, false, "Nimble Strike", true);
-                }
-
-                Target.Combat.StrikesThisTurn = Made;
-                InReaction = false;
-            }
-
-            return DefenseBonus(Target, Roll);
-        }
-
-        internal int EstimateDefenseBonus(PlayerCharacter Target, string Trigger)
-        {
-            if (Target == null)
-            {
-                return 0;
-            }
-
-            return DefenseBonus(Target, DefenseRoll(Target, Trigger));
-        }
-
-        private static StrikeRoll DefenseRoll(PlayerCharacter Target, string Trigger)
-        {
-            StrikeRoll Roll = new StrikeRoll();
-            Roll.Trigger = Trigger;
-            Roll.ReactionAvailable = Target.Combat.ReactionLeft > 0 || Target.Combat.ExtraReactionLeft > 0;
-            FightRoll.RunTraits(Target.Combat.Feats, Roll);
-            if (Trigger == "Ranged")
-            {
-                Roll.Trigger = "Targeted";
-                FightRoll.RunTraits(Target.Combat.Feats, Roll);
-            }
-
-            return Roll;
-        }
-
-        private static int DefenseBonus(PlayerCharacter Target, StrikeRoll Roll)
-        {
-            int Bonus;
-            if (Target.Combat.RaisedShield || Roll.RaiseShield)
+            int Bonus = 0;
+            if (Target.Combat.RaisedShield)
             {
                 Bonus = Target.Combat.ShieldBonus;
             }
-            else
+
+            Bonus = Math.Max(Bonus, Target.Combat.CircumstanceArmor);
+            if (TriggeredByMovement)
             {
-                Bonus = 0;
-            }
-            if (Target.Combat.CircumstanceArmor > Bonus)
-            {
-                Bonus = Target.Combat.CircumstanceArmor;
+                Bonus = Math.Max(Bonus, Target.Combat.MovementReactionArmor);
             }
 
-            if (Roll.GrantArmor > Bonus)
+            if (IsRangedAttack)
             {
-                Bonus = Roll.GrantArmor;
+                Bonus = Math.Max(Bonus, Target.Combat.GetStanceRangedArmor());
             }
 
             return Bonus;
@@ -664,109 +1192,118 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ShieldBlock(Target, Attacker, Damage);
             }
 
-            for (int B = 0; B < Bodies.Count; B++)
-            {
-                PlayerCharacter Ally = Bodies[B];
-                if (Ally == Target || Ally.CurrentHP <= 0 || !Relations.IsAllied(Ally, Target))
-                {
-                    continue;
-                }
-
-                if (Vector3.Distance(Ally.Position, Target.Position) > PracticeMath.ToUnits(5f))
-                {
-                    continue;
-                }
-
-                if (!Actions.HasActivity(Ally, "Shield Warden") || Ally.Combat.BlockHardness <= 0)
-                {
-                    continue;
-                }
-
-                return ShieldBlock(Ally, Attacker, Damage);
-            }
-
             return Damage;
         }
 
 
-        internal void OfferStrikeBack(PlayerCharacter Defender, PlayerCharacter Attacker, int DieFace)
+        /// <summary>
+        /// The defender's chance to reroll a roll made against them, or null when none of their reactions applies. It comes back completed when nobody has to choose.
+        /// </summary>
+        public DefensiveRollChoice AskDefensiveRoll(PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind, StrikeDegree Degree, int Natural, bool UsesFortune)
         {
-            if (InReaction || Defender == null)
+            if (Source == null || Source == Defender || Natural < 1 || Natural > 20)
             {
-                return;
+                return null;
             }
 
-            StrikeRoll Roll = new StrikeRoll();
-            Roll.Trigger = "CriticalFailure";
-            FightRoll.RunTraits(Defender.Combat.Feats, Roll);
-            if (!Roll.StrikeBack || !SpendReaction(Defender, "Strike Back"))
+            BaseAutomaticSkill ReactionSkill = null;
+            foreach (BaseAutomaticSkill ActiveSkill in Defender.GetTraitSkills())
             {
-                return;
+                WriteDefensiveRollContext(Source, Defender, RollKind, Degree, Natural, UsesFortune);
+                if (HasReaction(Defender, ActiveSkill.Description) && ActiveSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.DefensiveRollRequirementName))
+                {
+                    ReactionSkill = ActiveSkill;
+                    break;
+                }
             }
 
-            InReaction = true;
-            Strikes.Make(Defender, Attacker, Defender.Combat.CurrentWeapon(), 12, DieFace, false, "Quick Reversal", false);
-            InReaction = false;
+            if (ReactionSkill == null)
+            {
+                return null;
+            }
+
+            DefensiveRollChoice Choice = new DefensiveRollChoice(ReactionSkill, Source, Defender, RollKind, Degree, Natural, UsesFortune);
+            OverworldEncounter Encounter = Defender.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.Fight == this)
+            {
+                if (Encounter.HasEnded)
+                {
+                    return null;
+                }
+
+                if (Encounter.OfferDefensiveRoll(Choice))
+                {
+                    return Choice;
+                }
+            }
+            CompleteDefensiveRoll(Choice, true);
+            return Choice;
         }
 
-
-        internal void Scuttle(PlayerCharacter Mover)
+        internal void CompleteDefensiveRoll(DefensiveRollChoice Choice, bool UseReaction)
         {
-            if (Mover == null)
+            PlayerCharacter Defender = Choice.Defender;
+            int Natural = Choice.Natural;
+            // The answer can come later: the defender must still have the reaction and be able to use it.
+            if (UseReaction && Defender.GetTraitSkills().Contains(Choice.ReactionSkill))
             {
-                return;
+                WriteDefensiveRollContext(Choice.Source, Defender, Choice.RollKind, Choice.Degree, Natural, Choice.UsesFortune);
+                if (Choice.ReactionSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.DefensiveRollRequirementName) && SpendReaction(Defender, Choice.ReactionName))
+                {
+                    Choice.ReactionSkill.AddSkillEffectsToTarget(LifeSimRequirement.DefensiveRollRequirementName);
+                    Natural = LifeSimCharacterParams.GlobalParams.DefensiveRollContext.SelectedNatural;
+                }
             }
 
-            for (int B = 0; B < Bodies.Count; B++)
+            Choice.Completed = true;
+            Choice.SelectedNatural = Natural;
+        }
+
+        private void WriteDefensiveRollContext(PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind, StrikeDegree Degree, int Natural, bool UsesFortune)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            BattleContext.Self = Defender;
+            BattleContext.Opponent = Source;
+            BattleContext.Roll = null;
+            BattleContext.Fight = this;
+            LifeSimDefensiveRollContext RollContext = LifeSimCharacterParams.GlobalParams.DefensiveRollContext;
+            RollContext.RollKind = RollKind;
+            RollContext.Degree = Degree;
+            RollContext.UsesFortune = UsesFortune;
+            RollContext.SelectedNatural = Natural;
+        }
+
+        /// <summary>
+        /// Plays a sequence of the rules. When it has to wait, the encounter of the participant keeps it and plays the rest later.
+        /// </summary>
+        public void StartSequence(EncounterSequence StartedSequence, PlayerCharacter Participant)
+        {
+            StartedSequence.PlayStages();
+            if (!StartedSequence.IsComplete)
             {
-                PlayerCharacter Ally = Bodies[B];
-                if (Ally == Mover || Ally.CurrentHP <= 0 || Ally.Combat.ReactionLeft <= 0 || !Relations.IsAllied(Ally, Mover))
-                {
-                    continue;
-                }
-
-                if (Vector3.Distance(Ally.Position, Mover.Position) > PracticeMath.ToUnits(5f))
-                {
-                    continue;
-                }
-
-                StrikeRoll Roll = new StrikeRoll();
-                Roll.Trigger = "AllyMoved";
-                Roll.ReactionAvailable = true;
-                FightRoll.RunTraits(Ally.Combat.Feats, Roll);
-                float Feet = Roll.StepFeet;
-                if (Feet <= 0f && FightRoll.Named(Ally, "Goblin Scuttle"))
-                {
-                    Feet = 5f;
-                }
-
-                if (Feet > 0f && SpendReaction(Ally, "Step"))
-                {
-                    Vector3 Stepped = Ally.Position;
-                    Stepped.X += PracticeMath.ToUnits(Feet);
-                    Ally.Position = Stepped;
-                }
+                Participant.Combat.CombatEncounter.AddActiveSequence(StartedSequence);
             }
         }
 
-
-        internal void Note(PlayerCharacter Who, string Trigger)
+        /// <summary>
+        /// Rolls a saving throw against the source and offers the defender its reroll. The save comes back with its result when nobody has to choose: HasResult says so.
+        /// </summary>
+        public DefensiveSave RollDefensiveSave(PlayerCharacter Source, PlayerCharacter Defender, string Save, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus)
         {
-            StrikeRoll Roll = new StrikeRoll();
-            Roll.Trigger = Trigger;
-            FightRoll.RunTraits(Who.Combat.Feats, Roll);
-            if (Roll.NextDamage > 0)
-            {
-                Who.Combat.NextDamage = Roll.NextDamage;
-                Who.Combat.NextDamageGroup = Roll.NextDamageGroup;
-            }
+            SavingThrowResult OriginalResult = Defender.Combat.GetSaveResult(Save, Natural, Bonus, Penalty, DC, EffectStatusBonus);
+            DefensiveRollChoice RerollChoice = AskDefensiveRoll(Source, Defender, DefensiveRollKinds.Save, OriginalResult.Degree, Natural, false);
+            return new DefensiveSave(Defender, Save, Natural, Bonus, Penalty, DC, EffectStatusBonus, OriginalResult, RerollChoice);
         }
 
-
-
-        internal bool SpendReaction(PlayerCharacter Who, string Use)
+        internal bool HasReaction(PlayerCharacter Who, string Use)
         {
-            if (Who == null || Who.CurrentHP <= 0)
+            return Who != null && Who.CurrentHP > 0 && !Who.Combat.LosesReaction()
+                && (Who.Combat.ReactionLeft > 0 || Who.Combat.ExtraReactionLeft > 0 && Who.Combat.ExtraReaction == Use);
+        }
+
+        public bool SpendReaction(PlayerCharacter Who, string Use)
+        {
+            if (Who == null || Who.CurrentHP <= 0 || Who.Combat.LosesReaction())
             {
                 return false;
             }
@@ -774,12 +1311,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Who.Combat.ExtraReactionLeft > 0 && (Who.Combat.ExtraReaction == Use || Who.Combat.ExtraReaction == "Shield Block" && Use == "Shield Block"))
             {
                 Who.Combat.ExtraReactionLeft--;
+                Who.Combat.ClearNextActionEffects();
                 return true;
             }
 
             if (Who.Combat.ReactionLeft > 0)
             {
                 Who.Combat.ReactionLeft--;
+                Who.Combat.ClearNextActionEffects();
                 return true;
             }
 
@@ -787,9 +1326,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        public float GetRangeIncrement(PlayerCharacter Attacker, Weapon Attack)
+        {
+            return PracticeMath.RangeIncrementUnits(Attack.FarRange / PracticeMath.FeetToMeters, Attacker.Combat.FarShot);
+        }
+
+        public bool HasLineOfEffect(PlayerCharacter Source, PlayerCharacter Target)
+        {
+            return !GetRangedCover(Source, Target).Blocked;
+        }
+
+        internal RangedCover GetRangedCover(PlayerCharacter Attacker, PlayerCharacter Target)
+        {
+            if (Attacker.Combat.CombatEncounter != null && Attacker.Combat.CombatEncounter.Fight == this)
+            {
+                return RangedCover.Measure(Attacker, Target);
+            }
+            return new RangedCover();
+        }
+
         internal int ArmorOf(PlayerCharacter Target, int Ignore, int DefenseBonus)
         {
-            int Circumstance = DefenseBonus;
+            return ArmorOfStrike(Target, Ignore, DefenseBonus, false);
+        }
+
+        internal int ArmorOfStrike(PlayerCharacter Target, int Ignore, int DefenseBonus, bool StrikeOpening)
+        {
+            int Circumstance = Math.Max(DefenseBonus, Target.Combat.StanceDefenseArmor);
+            Circumstance = Math.Max(Circumstance, Target.ActiveSpells.GetBonus("Circumstance", "AC"));
+            CombatStance Stance = Target.Combat.GetActiveStance();
+            if (Stance != null)
+            {
+                Circumstance = Math.Max(Circumstance, Stance.CircumstanceArmor);
+            }
             if (Ignore > 0)
             {
                 Circumstance -= Ignore;
@@ -799,75 +1368,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            int Base;
-            if (Target.Combat.PrintedArmor)
-            {
-                Base = Target.Combat.AC;
-            }
-            else
-            {
-                Base = PracticeMath.GearArmorClass(Target.DEX, Target.Combat.DexCap, Target.Combat.ItemArmor, Target.Combat.ArmorProficiency, 0);
-            }
-            if (Target.Combat.Form != null)
-            {
-                Base = Target.Combat.Form.ArmorClass;
-            }
+            int Base = Target.Combat.GetArmorClass();
 
             int Penalty = Target.Combat.CircumstancePenalty("AC");
-            if (Target.Combat.OffGuardMelee && Penalty < 2)
+            if ((Target.Combat.OffGuardMelee || StrikeOpening) && Penalty < 2)
             {
                 Penalty = 2;
             }
 
-            return Base + Circumstance - Penalty - Target.Combat.StatusPenalty("AC");
+            return Base + Circumstance + Target.ActiveSpells.GetBonus("Status", "AC") - Penalty - Target.Combat.StatusPenalty("AC");
         }
 
 
-        internal bool TargetOffGuard(PlayerCharacter Actor, PlayerCharacter Target, bool Ranged)
+        internal bool TargetOffGuard(PlayerCharacter Attacker, PlayerCharacter Target, bool Ranged)
         {
             if (Target.Combat.OffGuard || Target.Combat.Prone || Target.Combat.Grabbed)
             {
                 return true;
             }
 
-            if (Target.Combat.OffGuardMelee && !Ranged && Target.Combat.OffGuardMeleeFrom == Actor)
+            if (Target.Combat.OffGuardMelee && !Ranged && Target.Combat.OffGuardMeleeFrom == Attacker)
             {
                 return true;
             }
 
-            return IsFlanked(Target, Actor);
+            return IsFlanked(Target, Attacker);
         }
 
 
-        public bool IsFlanked(PlayerCharacter Target, PlayerCharacter Actor)
+        public bool IsFlanked(PlayerCharacter Target, PlayerCharacter Attacker)
         {
-            if (Target == null || Actor == null)
+            if (Target == null || Attacker == null)
             {
                 return false;
             }
 
-            Vector3 ToActor = Actor.Position - Target.Position;
-            ToActor.Z = 0f;
-            if (ToActor.LengthSquared() < 0.01f || Vector3.Distance(Actor.Position, Target.Position) > PracticeMath.ToUnits(5f))
+            Vector3 ToAttacker = CombatFrame.PositionSeenBy(Target, Attacker) - Target.Position;
+            ToAttacker.Z = 0f;
+            if (ToAttacker.LengthSquared() < 0.01f || CombatFrame.Distance(Attacker, Target) > PracticeMath.ToUnits(5f))
             {
                 return false;
             }
 
-            ToActor.Normalize();
+            ToAttacker.Normalize();
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Other = Bodies[B];
-                if (Other == Actor || Other.CurrentHP <= 0 || !Relations.IsAllied(Other, Actor))
+                if (Other == Attacker || Other.CurrentHP <= 0 || !Relations.IsAllied(Other, Attacker))
                 {
                     continue;
                 }
 
-                if (Vector3.Distance(Other.Position, Target.Position) > PracticeMath.ToUnits(5f))
+                if (CombatFrame.Distance(Other, Target) > PracticeMath.ToUnits(5f))
                 {
                     continue;
                 }
 
-                Vector3 ToOther = Other.Position - Target.Position;
+                Vector3 ToOther = CombatFrame.PositionSeenBy(Target, Other) - Target.Position;
                 ToOther.Z = 0f;
                 if (ToOther.LengthSquared() < 0.01f)
                 {
@@ -875,7 +1432,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ToOther.Normalize();
-                if (Vector3.Dot(ToActor, ToOther) < -0.5f)
+                if (Vector3.Dot(ToAttacker, ToOther) < -0.5f)
                 {
                     return true;
                 }
@@ -909,24 +1466,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Check = RandomHelper.Next(20) + 1;
             }
 
-            int Damage = 0;
-            for (int P = Who.Combat.Persistent.Count - 1; P >= 0; P--)
-            {
-                DamagePacket Packet = Who.Combat.Persistent[P];
-                int Amount = FightRoll.ApplyResistance(Who, Packet.Type, FightRoll.PacketAmount(Packet, DieFace, false));
-                FightRoll.ApplyHurt(Who, Amount, Packet.Nonlethal);
-                Damage += Amount;
-                if (Check >= 15)
-                {
-                    Who.Combat.Persistent.RemoveAt(P);
-                }
-            }
-
-            if (Who.Combat.Persistent.Count == 0)
-            {
-                Who.Combat.PersistentDamageRemaining = 0;
-            }
-
+            int Damage = FightRoll.TakePersistentDamage(Who, Check, DieFace);
             if (Damage > 0)
             {
                 LastDamage = Damage;
@@ -944,6 +1484,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public PlayerCharacter NearestHostile(PlayerCharacter From)
         {
+            return NearestHostile(From, From.Position);
+        }
+
+        // The living hostile of From nearest to Position, in the frame From stands in.
+        public PlayerCharacter NearestHostile(PlayerCharacter From, Vector3 Position)
+        {
             PlayerCharacter Best = null;
             float Score = float.MaxValue;
             for (int B = 0; B < Bodies.Count; B++)
@@ -954,7 +1500,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                float Distance = Vector3.Distance(From.Position, Body.Position);
+                float Distance = Vector3.Distance(Position, CombatFrame.PositionSeenBy(From, Body));
                 if (Distance < Score)
                 {
                     Score = Distance;

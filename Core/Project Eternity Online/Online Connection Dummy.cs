@@ -11,15 +11,12 @@ namespace ProjectEternity.Core.Online
         public string Name { get; set; }
         public bool IsGameReady { get; set; }
 
-        public List<OnlineScript> ListAsyncOnlineScript { get; set; }
-
         public object ExtraInformation { get; set; }
 
         public RoleManager Roles { get; set; }
 
         public OnlineConnectionDummy()
         {
-            ListAsyncOnlineScript = new List<OnlineScript>();
             Roles = new RoleManager();
         }
 
@@ -31,7 +28,7 @@ namespace ProjectEternity.Core.Online
         {
         }
 
-        public void SendWriteBuffer()
+        public void SendWriteBuffer(OnlineWriter BroadcastWriteBuffer)
         {
         }
 
@@ -39,20 +36,12 @@ namespace ProjectEternity.Core.Online
         {
         }
 
-        IEnumerable<OnlineScript> IOnlineConnection.ReadScripts()
+        public List<OnlineScript> ExecuteReceivedScripts()
         {
             return new List<OnlineScript>();
         }
 
-        public void StartReadingScriptAsync()
-        {
-        }
-
-        private void ReadScriptAsync()
-        {
-        }
-
-        public void StopReadingScriptAsync()
+        public void WaitForReceivedScripts(int MaximumWaitInMilliseconds)
         {
         }
 

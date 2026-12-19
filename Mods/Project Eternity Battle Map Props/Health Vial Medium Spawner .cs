@@ -36,6 +36,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
+        public override void Unload()
+        {
+            Unit3D.Unload();
+        }
+
         public override void DoLoad(BinaryReader BR)
         {
         }

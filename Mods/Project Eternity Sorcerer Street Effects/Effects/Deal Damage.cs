@@ -6,7 +6,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class DealDamageEffect : SorcererStreetCreatureEffect
+    public sealed class DealDamageEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Deal Damage";
 
@@ -39,15 +39,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             if (!int.TryParse(_DamageToDeal, NumberStyles.Integer, CultureInfo.InvariantCulture, out int Damage) || Damage < 0)
             {
                 return false;
             }
 
-            ExpectedCreatureState.HP = Math.Max(0, ExpectedCreatureState.HP - GetSpellDamage(Damage, Params.AISpellPreview.SpellDamageReduction));
+            ExpectedCreatureState.HP = Math.Max(0, ExpectedCreatureState.HP - GetSpellDamage(Damage, Params.AIEffectPreview.SpellDamageReduction));
             return true;
         }
 

@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A creature that regenerates recovers its HP. What its opponent does about it follows, before the other creature regenerates.</summary>
     public sealed class ActionPanelBattleRegenerationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleRegenerationPhase";
@@ -67,7 +66,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // True when the creature recovered its HP. A creature at full HP is still marked as able to regenerate, for what its opponent does about it next.
         public static bool ApplyBattleRegeneration(SorcererStreetBattleContext Battle, BattleCreatureInfo Victim)
         {
             if (!Battle.CanUseEndBattleEffects)
@@ -91,7 +89,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Victim.Regenerated = true;
             VictimCreature.CurrentHP = VictimCreature.MaxHP;
-            Battle.AbilityPlayback.QueueAnimation(new BattleAbilityAnimation(Victim, "Sorcerer Street/Regeneration Ability 3D"));
+            Battle.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(Victim, "Sorcerer Street/Regeneration Ability 3D"));
             return true;
         }
     }

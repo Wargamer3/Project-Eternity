@@ -33,7 +33,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             long EstimatedGoldValue = 0;
             SorcererStreetMap Map = Params.Map;
             foreach (TerrainSorcererStreet ActiveTerritory in Map.ListSummonedCreature)
@@ -50,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 foreach (TerrainSorcererStreet OtherTerritory in Map.ListSummonedCreature)
                 {
                     if (OtherTerritory.TerrainTypeIndex == ActiveTerritory.TerrainTypeIndex && GetOwnerAfterTrade(OtherTerritory, SpellContext).TeamIndex == NewOwner.TeamIndex
-                        && (TerritoryArea == null || TerritoryArea.ListTerrainInArea.Contains(OtherTerritory)))
+                        && TerritoryArea.ListTerrainInArea.Contains(OtherTerritory))
                     {
                         NewChain++;
                     }
@@ -80,7 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard Incoming = SpellContext.SecondaryTerrain.DefendingCreature;
             CreatureCard Outgoing = SpellContext.Terrain.DefendingCreature;
             EstimatedGoldValue += 2L * (Incoming.CurrentHP + Incoming.CurrentST - Outgoing.CurrentHP - Outgoing.CurrentST);
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
             return true;
         }
 
@@ -103,21 +108,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet SpellUserTerritory = TargetSpellContext.Terrain;
             TerrainSorcererStreet OpposingTerritory = TargetSpellContext.SecondaryTerrain;
 
-            TerrainSorcererStreet First = SpellUserTerritory;
-            TerrainSorcererStreet Second = OpposingTerritory;
-            Player FirstOwner = First.PlayerOwner;
-            Player SecondOwner = Second.PlayerOwner;
-            Params.Map.DicTeam[FirstOwner.TeamIndex].DecreaseChainLevels(First.TerrainTypeIndex);
-            Params.Map.DicTeam[SecondOwner.TeamIndex].DecreaseChainLevels(Second.TerrainTypeIndex);
-            FirstOwner.ListSummonedCreature.Remove(First);
-            SecondOwner.ListSummonedCreature.Remove(Second);
-            First.PlayerOwner = SecondOwner;
-            Second.PlayerOwner = FirstOwner;
-            FirstOwner.ListSummonedCreature.Add(Second);
-            SecondOwner.ListSummonedCreature.Add(First);
-            Params.Map.DicTeam[FirstOwner.TeamIndex].IncreaseChainLevels(Second.TerrainTypeIndex);
-            Params.Map.DicTeam[SecondOwner.TeamIndex].IncreaseChainLevels(First.TerrainTypeIndex);
-            Params.Map.UpdateTotalMagic();
+            Player SpellUserTerritoryOwner = SpellUserTerritory.PlayerOwner;
+            TakeTerritoryOwnershipEffect.ChangeTerritoryOwner(Params.Map, SpellUserTerritory, OpposingTerritory.PlayerOwner);
+            TakeTerritoryOwnershipEffect.ChangeTerritoryOwner(Params.Map, OpposingTerritory, SpellUserTerritoryOwner);
             return "Exchange territory owners";
         }
 

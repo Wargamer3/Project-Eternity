@@ -2,7 +2,6 @@
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>How many Normal, Strange and Rare cards a rank receives at the end of a match. Extra cards are never given.</summary>
     public class RankCardQuota
     {
         public byte NormalCount;

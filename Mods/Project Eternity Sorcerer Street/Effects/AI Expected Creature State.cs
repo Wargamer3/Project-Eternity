@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class AIExpectedCreatureState
     {
+        private const long ReturnedCardBaseValue = 25;
+
         public readonly TerrainSorcererStreet Territory;
+        public readonly Player Owner;
+        public readonly CreatureCard Creature;
         public int HP;
         public int MaxHP;
         public int ST;
@@ -15,26 +20,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public string EnchantmentName;
         public long EnchantmentGoldEstimate;
         public long SpellUserGoldEstimate;
+        public int SummonScore;
+        public int TerrainChangeScore;
+        public int ExchangeScore;
+        public int HandKeepScore;
+        public int BonusST;
+        public int BonusHP;
+        public int DefenseAbilityCount;
 
         public bool ReturnsToHand;
-        public CreatureCard Creature => Territory.DefendingCreature;
+        public bool TargetProtection;
 
-        // Start the preview with the defending creature's current HP, maximum HP, and ST, and the territory's current level.
         public AIExpectedCreatureState(TerrainSorcererStreet Territory)
+            : this(Territory, Territory.PlayerOwner, Territory.DefendingCreature)
+        {
+        }
+
+        public AIExpectedCreatureState(TerrainSorcererStreet Territory, Player Owner, CreatureCard Creature)
         {
             this.Territory = Territory;
+            this.Owner = Owner;
+            this.Creature = Creature;
             HP = Creature.CurrentHP;
             MaxHP = Creature.MaxHP;
             ST = Creature.CurrentST;
             LandLevel = Territory.LandLevel;
         }
 
-        // Estimate the gold value of HP and ST changes using the territory's value and nearby invasion threats.
-        // Each enemy player can contribute once for a creature in hand and once for a creature on adjacent land.
         public long EstimateBattleStatChangeInGold(SorcererStreetMap Map, int HPChange, int STChange)
         {
             int EnemiesInReach = 0;
-            Player Owner = Territory.PlayerOwner;
             foreach (Player OpposingPlayer in Map.ListPlayer)
             {
                 if (OpposingPlayer.Inventory == null || OpposingPlayer.TeamIndex == Owner.TeamIndex)
@@ -62,14 +77,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return (HPChange + STChange) * (200 + LandValue) * EnemiesInReach / (100 * (EnemiesInReach + 2));
         }
 
-        // Estimate toll income from enemies within their maximum roll distance.
-        // Count one roll in each enemy's current dice range as a paid landing.
         public long GetTollValue(SorcererStreetMap Map)
         {
             long Toll = 0;
             foreach (Player OpposingPlayer in Map.ListPlayer)
             {
-                if (OpposingPlayer.Inventory == null || OpposingPlayer.TeamIndex == Territory.PlayerOwner.TeamIndex)
+                if (OpposingPlayer.Inventory == null || OpposingPlayer.TeamIndex == Owner.TeamIndex)
                 {
                     continue;
                 }
@@ -83,23 +96,54 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActionPanelRollDicePhase.GetDiceRange(Map, Abilities, out int Minimum, out int Maximum);
                 if (SpellBoardValue.GetDistance(Position, Territory) <= Maximum)
                 {
-                    Toll += ActionPanelPayTollPhase.GetToll(OpposingPlayer, Territory) / Math.Max(1, Maximum - Minimum + 1);
+                    Toll += ActionPanelPayTollPhase.GetToll(OpposingPlayer, Territory, Owner, Creature) / Math.Max(1, Maximum - Minimum + 1);
                 }
             }
 
             return Toll;
         }
 
-        // Record the projected enchantment and its gold estimate for spell scoring.
-        // An empty name and a zero estimate record enchantment removal.
         public void SetEnchantmentGoldEstimate(string EnchantmentName, long EnchantmentGoldEstimate)
         {
             this.EnchantmentName = EnchantmentName;
             this.EnchantmentGoldEstimate = EnchantmentGoldEstimate;
         }
 
-        // Estimate the benefit to the territory owner of replacing the defender.
-        // Compare HP, ST, and land bonus HP, then scale the difference by the territory's value.
+        public long GetCurrentEnchantmentGoldEstimate(SorcererStreetMap Map, SpellActivationContext SpellContext)
+        {
+            Enchant CurrentEnchant = Creature.Enchant;
+            if (CurrentEnchant == null || CurrentEnchant.Skill == null || !Map.SorcererStreetParams.DicEffect.TryGetValue(CurrentEnchant.Skill.Name, out BaseEffect EnchantEffect))
+            {
+                return 0;
+            }
+
+            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
+            AIEffectPreview OuterPreview = Params.AIEffectPreview;
+            AIExpectedCreatureState CurrentCreatureState = new AIExpectedCreatureState(Territory, Owner, Creature);
+            AIEffectPreview EnchantPreview = new AIEffectPreview(SpellContext)
+            {
+                ExpectedCreatureState = CurrentCreatureState,
+                ResourceEstimates = new AISpellResourcesEstimates(Params, SpellContext),
+                SpellDamageReduction = Map.GetGlobalCreatureAbilities().SpellDamageReduction,
+            };
+
+            long EnchantmentGoldEstimate = 0;
+            if (EnchantPreview.PreviewEffects(Params, new List<BaseEffect> { EnchantEffect }))
+            {
+                EnchantmentGoldEstimate = CurrentCreatureState.EnchantmentGoldEstimate + SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, EnchantPreview.ResourceEstimates.EstimatedGoldValue);
+            }
+
+            Params.AIEffectPreview = OuterPreview;
+            return EnchantmentGoldEstimate;
+        }
+
+        public static long GetVacatingValue(TerrainSorcererStreet Territory, CreatureCard ReturnedCreature)
+        {
+            long VacatedLandValue = Math.Max(Territory.BaseValue, Territory.CurrentValue);
+            long ReturnedCardValue = ReturnedCardBaseValue + ReturnedCreature.MagicCost / 2;
+            return Math.Max(0, VacatedLandValue - ReturnedCardValue);
+        }
+
         public static long GetDefenderChangeValue(SorcererStreetMap Map, TerrainSorcererStreet Territory, CreatureCard Replacement)
         {
             CreatureCard Defender = Territory.DefendingCreature;
@@ -110,11 +154,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return (NewLandHP - PreviousLandHP + Replacement.CurrentHP - Defender.CurrentHP + Replacement.CurrentST - Defender.CurrentST) * LandValue / 100;
         }
 
-        // Score the spell's changes from the caster's perspective.
-        // Value defeat and return to hand separately from changes to a creature that stays on the territory.
         public long GetValue(SorcererStreetMap Map, Player SpellUser)
         {
-            bool FriendlyTerritory = SpellUser.TeamIndex == Territory.PlayerOwner.TeamIndex;
+            bool FriendlyTerritory = SpellUser.TeamIndex == Owner.TeamIndex;
             long CreatureHPChangeGoldEstimate = (HP - Convert.ToInt64(Creature.CurrentHP)) * 2;
             if (HP == 0)
             {
@@ -126,9 +168,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (ReturnsToHand)
             {
-                long VacatedLandValue = Math.Max(Territory.BaseValue, Territory.CurrentValue);
-                long ReturnedCardValue = 25 + Creature.MagicCost / 2;
-                long VacatingValue = Math.Max(0, VacatedLandValue - ReturnedCardValue);
+                long VacatingValue = GetVacatingValue(Territory, Creature);
                 if (FriendlyTerritory)
                 {
                     return -VacatingValue;

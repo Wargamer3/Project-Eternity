@@ -33,7 +33,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             int HighestCreatureCost = 0;
             foreach (TerrainSorcererStreet Territory in Params.Map.ListSummonedCreature)
             {
@@ -47,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Saving = Math.Max(Saving, HandCard.MagicCost);
                 }
             }
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Saving));
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, Saving));
             return true;
         }
 

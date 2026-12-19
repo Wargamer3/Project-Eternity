@@ -262,7 +262,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public void OnManualVictory(int EXP, uint Money)
         {
-            string FullMapPath = Owner.GetMapType() + "/" + Owner.BattleMapPath;
             List<LobbyVictoryScreen.PlayerGains> ListGains = new List<LobbyVictoryScreen.PlayerGains>();
             foreach (Player ActivePlayer in Owner.ListLocalPlayer)
             {
@@ -270,9 +269,9 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 NewGains.EXP = EXP;
                 NewGains.Money = Money;
 
-                if (!ActivePlayer.Records.DicCampaignLevelInformation.ContainsKey(FullMapPath))
+                if (!ActivePlayer.Records.DicCampaignLevelInformation.ContainsKey(Owner.BattleMapPath))
                 {
-                    ActivePlayer.Records.DicCampaignLevelInformation.Add(FullMapPath, new CampaignRecord(Owner.BattleMapPath, 0));
+                    ActivePlayer.Records.DicCampaignLevelInformation.Add(Owner.BattleMapPath, new CampaignRecord(Owner.BattleMapPath, 0));
                 }
 
                 ListGains.Add(NewGains);

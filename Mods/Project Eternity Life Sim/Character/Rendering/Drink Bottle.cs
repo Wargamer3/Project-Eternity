@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.IO;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
 using SharpGLTF.Runtime;
@@ -7,6 +9,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class DrinkBottle
     {
+        internal const float MouthpieceHeight = .104f;
+        const string ModelPath = "Content/Life Sim/Characters/Props/Drink Bottle.glb";
+
+        internal static void Draw(GraphicsDevice Device, PlayerCharacter Owner, Matrix View, Matrix Projection, Matrix BodyWorld)
+        {
+            if (!Owner.Inventory.IsCarrying(OrderAleAction.Ale))
+            {
+                return;
+            }
+
+            GltfModel Body = Owner.Animation.BodyModel;
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device, Body.ModelContent);
+            if (!Resources.DicPlacedModel.TryGetValue(ModelPath, out GltfModel Bottle))
+            {
+                if (!File.Exists(ModelPath))
+                {
+                    return;
+                }
+
+                Bottle = new LifeSimModel(Device, Resources.Content, ModelPath, false);
+                Resources.DicPlacedModel.Add(ModelPath, Bottle);
+            }
+
+            Bottle.Light = Body.Light;
+            Bottle.Draw(View, Projection, GetWorld(Body, BodyWorld));
+        }
+
         // Bottle dimensions are metres; the palm landmarks supply the character's scale.
         public static Matrix GetWorld(GltfModel Body, Matrix BodyWorld)
         {

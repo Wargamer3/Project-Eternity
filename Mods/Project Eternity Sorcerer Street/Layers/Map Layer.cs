@@ -322,6 +322,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public void Unload()
+        {
+            foreach (InteractiveProp ActiveProp in ListProp)
+            {
+                ActiveProp.Unload();
+            }
+
+            foreach (SubMapLayer ActiveSubLayer in ListSubLayer)
+            {
+                ActiveSubLayer.Unload();
+            }
+        }
+
         public void Update(GameTime gameTime)
         {
             if (ToggleDelayOn > 0)

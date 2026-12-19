@@ -7,9 +7,99 @@ using ProjectEternity.Core.Units;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum BoxKind { SmallCube, Step, Long, }
+    public enum BoxKind { SmallCube, Step, Long, DoorLeaf, Passable, }
 
-    public enum BuildingKind { Wall, Door, Window, Floor, Stairs, }
+    public enum BuildingKind { Wall, Door, Window, Floor, Stairs, Roof, Railing, Beam, OverheadBeam, FlimsyFloor, FlimsyWall }
+
+    internal readonly struct PieceTriangle
+    {
+        internal readonly Vector3 A;
+        internal readonly Vector3 B;
+        internal readonly Vector3 C;
+
+        internal PieceTriangle(Vector3 A, Vector3 B, Vector3 C)
+        {
+            this.A = A;
+            this.B = B;
+            this.C = C;
+        }
+
+        internal float HeightAt(float X, float Y)
+        {
+            Vector3 AB = B - A;
+            Vector3 AC = C - A;
+            float Area = AB.X * AC.Y - AB.Y * AC.X;
+            if (System.MathF.Abs(Area) < 0.00000001f)
+            {
+                return float.NegativeInfinity;
+            }
+
+            float U = ((X - A.X) * AC.Y - (Y - A.Y) * AC.X) / Area;
+            float V = (AB.X * (Y - A.Y) - AB.Y * (X - A.X)) / Area;
+            if (U < -0.0001f || V < -0.0001f || U + V > 1.0001f)
+            {
+                return float.NegativeInfinity;
+            }
+
+            return A.Z + AB.Z * U + AC.Z * V;
+        }
+
+        internal float HeightWithin(Vector2 Center, Vector2 Side, Vector2 Forward, Vector2 HalfSize, float Sign = 1f)
+        {
+            // The maximum of a triangle clipped to the footprint lies at one of the remaining vertices.
+            System.Span<Vector3> Polygon = stackalloc Vector3[8];
+            System.Span<Vector3> Scratch = stackalloc Vector3[8];
+            Polygon[0] = FootprintPoint(A, Center, Side, Forward);
+            Polygon[1] = FootprintPoint(B, Center, Side, Forward);
+            Polygon[2] = FootprintPoint(C, Center, Side, Forward);
+
+            int Count = ClipFootprint(Polygon, 3, Scratch, Vector2.UnitX, HalfSize.X);
+            Count = ClipFootprint(Scratch, Count, Polygon, -Vector2.UnitX, HalfSize.X);
+            Count = ClipFootprint(Polygon, Count, Scratch, Vector2.UnitY, HalfSize.Y);
+            Count = ClipFootprint(Scratch, Count, Polygon, -Vector2.UnitY, HalfSize.Y);
+
+            float Top = float.NegativeInfinity;
+            for (int V = 0; V < Count; V++)
+            {
+                Top = System.MathF.Max(Top, Sign * Polygon[V].Z);
+            }
+            return Top;
+        }
+
+        static Vector3 FootprintPoint(Vector3 Point, Vector2 Center, Vector2 Side, Vector2 Forward)
+        {
+            Vector2 Offset = new Vector2(Point.X, Point.Y) - Center;
+            return new Vector3(Vector2.Dot(Offset, Side), Vector2.Dot(Offset, Forward), Point.Z);
+        }
+
+        static int ClipFootprint(System.Span<Vector3> Polygon, int Count, System.Span<Vector3> Output, Vector2 Normal, float Limit)
+        {
+            if (Count == 0)
+            {
+                return 0;
+            }
+
+            Vector3 Previous = Polygon[Count - 1];
+            float PreviousDistance = Previous.X * Normal.X + Previous.Y * Normal.Y - Limit;
+            int Kept = 0;
+            for (int V = 0; V < Count; V++)
+            {
+                Vector3 Current = Polygon[V];
+                float Distance = Current.X * Normal.X + Current.Y * Normal.Y - Limit;
+                if ((PreviousDistance <= 0f) != (Distance <= 0f))
+                {
+                    Output[Kept++] = Vector3.Lerp(Previous, Current, PreviousDistance / (PreviousDistance - Distance));
+                }
+                if (Distance <= 0f)
+                {
+                    Output[Kept++] = Current;
+                }
+                Previous = Current;
+                PreviousDistance = Distance;
+            }
+            return Kept;
+        }
+    }
 
     public struct BoxVolume
     {
@@ -19,6 +109,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Length;
         public float Angle;
         public int Floor;
+        // Tilt of the drawn model around the piece's center, for decorative pieces with full rotation. Pitch turns around the
+        // width axis and roll around the length axis. Furniture collision read from the model follows it; the body box, footprint
+        // and placement ignore it.
+        public float Pitch;
+        public float Roll;
+
+        public bool HasTilt()
+        {
+            return Pitch != 0f || Roll != 0f;
+        }
+
+        // The tilt in the piece's local render frame before its heading: Y is up, X runs along the width and Z along the length.
+        public Matrix GetModelTilt()
+        {
+            if (!HasTilt())
+            {
+                return Matrix.Identity;
+            }
+
+            Vector3 Center = new Vector3(0f, Height * 0.5f, 0f);
+            return Matrix.CreateTranslation(-Center) * Matrix.CreateRotationZ(Roll) * Matrix.CreateRotationX(Pitch) * Matrix.CreateTranslation(Center);
+        }
 
         public bool Contains(Vector3 Point)
         {
@@ -84,7 +196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Distance <= Reach;
         }
 
-        static float ReachOn(BoxVolume Box, float AxisX, float AxisY)
+        internal static float ReachOn(BoxVolume Box, float AxisX, float AxisY)
         {
             float C = (float)System.Math.Cos(Box.Angle);
             float S = (float)System.Math.Sin(Box.Angle);
@@ -296,15 +408,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public abstract class PlacedPiece : ILifeInteractable
     {
+        // A tilted collision box is cut into slices once the upright box around it holds this many times its own volume.
+        const float TiltWasteLimit = 1.25f;
+        // The most slices a tilted collision box is cut into along its longest side.
+        const int MostTiltSlices = 3;
+
+        internal System.Guid CatalogMemberId;
         public BoxVolume Body;
         public string Interaction;
         public Vector3 Swatch;
+        // The paint the editor laid over the piece, multiplied with its model or box color. White leaves the piece as authored.
+        public Vector3 Paint;
         public int Price;
         public string Model;
         public float ModelMeters;
         public Vector3 ModelShift;
 
         public Structure Structure { get; internal set; }
+
+        protected PlacedPiece()
+        {
+            Paint = Vector3.One;
+        }
 
         public string InteractionName
         {
@@ -423,6 +548,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        public float Pitch
+        {
+            get
+            {
+                return Body.Pitch;
+            }
+
+            set
+            {
+                if (Body.Pitch != value)
+                {
+                    Body.Pitch = value;
+                    Moved();
+                }
+            }
+        }
+
+        public float Roll
+        {
+            get
+            {
+                return Body.Roll;
+            }
+
+            set
+            {
+                if (Body.Roll != value)
+                {
+                    Body.Roll = value;
+                    Moved();
+                }
+            }
+        }
+
         public int Floor
         {
             get
@@ -457,6 +616,151 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Body;
         }
 
+        protected IEnumerable<BoxVolume> ModelVolumes(Vector3 Scale, BoundingBox[] Parts, float LocalYaw = 0f, float[] ArrayLocalYaw = null, bool Overhead = false)
+        {
+            float C = System.MathF.Cos(Angle);
+            float S = System.MathF.Sin(Angle);
+            for (int P = 0; P < Parts.Length; P++)
+            {
+                BoundingBox ModelPartBounds = Parts[P];
+                float PartYaw = LocalYaw;
+                if (ArrayLocalYaw != null)
+                {
+                    PartYaw += ArrayLocalYaw[P];
+                }
+                float LocalC = System.MathF.Cos(PartYaw);
+                float LocalS = System.MathF.Sin(PartYaw);
+                Vector3 Anchor = (ModelPartBounds.Min + ModelPartBounds.Max) * 0.5f;
+                Vector3 At = new Vector3(Anchor.X * LocalC - Anchor.Z * LocalS, ModelPartBounds.Min.Y, Anchor.X * LocalS + Anchor.Z * LocalC);
+                Vector3 Center = (At + ModelShift) * Scale;
+                Vector3 Size = (ModelPartBounds.Max - ModelPartBounds.Min) * Scale;
+                if (Overhead)
+                {
+                    // The beam's upright Y axis becomes its run. Its top stays at the ceiling.
+                    Center = new Vector3(Center.X, (Height - Size.Z) * 0.5f - Center.Z, Center.Y + (Size.Y - Length) * 0.5f);
+                    Size = new Vector3(Size.X, Size.Z, Size.Y);
+                }
+
+                BoxVolume Solid = new BoxVolume();
+                Solid.Position = Position + new Vector3(Center.X * C - Center.Z * S, Center.X * S + Center.Z * C, Center.Y);
+                Solid.Width = Size.X;
+                Solid.Length = Size.Z;
+                Solid.Height = Size.Y;
+                Solid.Angle = Angle + PartYaw;
+                Solid.Floor = Floor;
+                yield return Solid;
+            }
+        }
+
+        // The model's collision boxes turned with the piece's tilt. Each box becomes the upright box around its tilted corners, so a
+        // piece hung upside down or laid against a wall collides where it is drawn. A long box turned off its axes is first cut into
+        // slices across its longest side, so the upright boxes around the slices keep close to it. A squat box gains nothing from it.
+        protected IEnumerable<BoxVolume> TiltedModelVolumes(Vector3 Scale, BoundingBox[] Parts, float[] ArrayLocalYaw)
+        {
+            Matrix Tilt = Body.GetModelTilt();
+            for (int P = 0; P < Parts.Length; P++)
+            {
+                float PartYaw = 0f;
+                if (ArrayLocalYaw != null)
+                {
+                    PartYaw = ArrayLocalYaw[P];
+                }
+
+                BoundingBox Part = Parts[P];
+                Vector3 PartSize = Part.Max - Part.Min;
+                BoxVolume Whole = GetUprightTiltedBox(Part.Min, Part.Max, PartYaw, Scale, Tilt);
+                float TiltedVolume = PartSize.X * PartSize.Y * PartSize.Z * Scale.X * Scale.Y * Scale.Z;
+                if (Whole.Width * Whole.Length * Whole.Height <= TiltedVolume * TiltWasteLimit)
+                {
+                    yield return Whole;
+                    continue;
+                }
+
+                // As many slices as the longest side holds the next longest, so each slice is about as long as it is wide.
+                float Longest = System.MathF.Max(PartSize.X, System.MathF.Max(PartSize.Y, PartSize.Z));
+                float Shortest = System.MathF.Min(PartSize.X, System.MathF.Min(PartSize.Y, PartSize.Z));
+                float Middle = System.MathF.Max(PartSize.X + PartSize.Y + PartSize.Z - Longest - Shortest, .0001f);
+                int SliceCount = MathHelper.Clamp((int)System.MathF.Round(Longest / Middle), 1, MostTiltSlices);
+                Vector3 SliceStep = Vector3.Zero;
+                if (PartSize.X == Longest)
+                {
+                    SliceStep.X = PartSize.X / SliceCount;
+                }
+                else if (PartSize.Y == Longest)
+                {
+                    SliceStep.Y = PartSize.Y / SliceCount;
+                }
+                else
+                {
+                    SliceStep.Z = PartSize.Z / SliceCount;
+                }
+
+                Vector3 SliceSize = PartSize - SliceStep * (SliceCount - 1);
+                for (int S = 0; S < SliceCount; S++)
+                {
+                    Vector3 SliceMin = Part.Min + SliceStep * S;
+                    yield return GetUprightTiltedBox(SliceMin, SliceMin + SliceSize, PartYaw, Scale, Tilt);
+                }
+            }
+        }
+
+        // The upright box, turned with the piece's heading, around the model box from Min to Max once turned by its yaw and tilted.
+        BoxVolume GetUprightTiltedBox(Vector3 Min, Vector3 Max, float PartYaw, Vector3 Scale, Matrix Tilt)
+        {
+            float LocalC = System.MathF.Cos(PartYaw);
+            float LocalS = System.MathF.Sin(PartYaw);
+            Vector3 Low = new Vector3(float.PositiveInfinity);
+            Vector3 High = new Vector3(float.NegativeInfinity);
+            foreach (Vector3 ModelCorner in new BoundingBox(Min, Max).GetCorners())
+            {
+                Vector3 Turned = new Vector3(ModelCorner.X * LocalC - ModelCorner.Z * LocalS, ModelCorner.Y, ModelCorner.X * LocalS + ModelCorner.Z * LocalC);
+                Vector3 Corner = Vector3.Transform((Turned + ModelShift) * Scale, Tilt);
+                Low = Vector3.Min(Low, Corner);
+                High = Vector3.Max(High, Corner);
+            }
+
+            float C = System.MathF.Cos(Angle);
+            float S = System.MathF.Sin(Angle);
+            Vector3 Center = new Vector3((Low.X + High.X) * .5f, Low.Y, (Low.Z + High.Z) * .5f);
+            BoxVolume Solid = new BoxVolume();
+            Solid.Position = Position + new Vector3(Center.X * C - Center.Z * S, Center.X * S + Center.Z * C, Center.Y);
+            Solid.Width = High.X - Low.X;
+            Solid.Length = High.Z - Low.Z;
+            Solid.Height = High.Y - Low.Y;
+            Solid.Angle = Angle;
+            Solid.Floor = Floor;
+            return Solid;
+        }
+
+        internal void FitModel(string ModelPath, Vector3 Origin, Vector3 Min, Vector3 Max, float Yaw, Vector3 Tint)
+        {
+            const float Meter = PracticeMath.UnitsPerMeter;
+            Vector3 Extent = Max - Min;
+            Vector3 Mid = (Max + Min) * 0.5f;
+            float Cos = System.MathF.Cos(Yaw);
+            float Sin = System.MathF.Sin(Yaw);
+            Position = Meter * new Vector3(Origin.X + Mid.X * Cos - Mid.Z * Sin, Origin.Z + Mid.X * Sin + Mid.Z * Cos, Origin.Y + Min.Y);
+            Width = Extent.X * Meter;
+            Length = Extent.Z * Meter;
+            Height = Extent.Y * Meter;
+            Model = ModelPath;
+            ModelShift = new Vector3(-Mid.X, -Min.Y, -Mid.Z);
+            ModelMeters = Extent.Y;
+            Angle = Yaw;
+            Swatch = Tint;
+        }
+
+        internal virtual void SetTransform(Vector3 NewPosition, float NewAngle)
+        {
+            Position = NewPosition;
+            Angle = NewAngle;
+        }
+
+        // Sends away the people using the piece before its shape changes. Only furniture is used.
+        public virtual void ReleaseUsers()
+        {
+        }
+
         public void Moved()
         {
             if (Structure != null)
@@ -468,12 +772,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class FurnitureItem : PlacedPiece
     {
+        // When a lamp gives light: all day, or only between dusk and dawn.
+        public enum LampSchedules { Always, Night }
+
         internal readonly List<LifeSimStep> Reservations;
         public BoxKind Kind;
         public bool Upright;
         public bool Open;
+        // A locked door leaf stays shut for people: the player's Open choice, NPC passages and entrance walks refuse it. Logic
+        // can still open or close it.
+        public bool Locked;
+        internal System.Guid EntranceId;
+        internal System.Guid PlaytestId;
+        public float DoorSwing = -1f;
+        public float DeskOpening = -1f;
         public bool RoomProp;
         public List<ConvexBrush> Brushes;
+        // The light of a lamp piece. A reach of 0 keeps the reach of the model's light or the default lamp reach.
+        public Vector3 LightColor;
+        public float LightIntensity = 1f;
+        public float LightReach;
+        public LampSchedules LightSchedule;
+        // A looping sound the piece plays around it, or empty. The radius is in world units.
+        public string SoundFile = string.Empty;
+        public float SoundRadius = 8f * PracticeMath.UnitsPerMeter;
+        public float SoundVolume = 1f;
 
         public bool IsRope
         {
@@ -486,8 +809,93 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public FurnitureItem()
         {
             Reservations = new List<LifeSimStep>();
+            LightColor = LampGlow.Color;
         }
 
+        // Whether the piece's light or sound differs from a fresh piece, so the furniture block must store emitters.
+        public bool HasEmitterSettings()
+        {
+            return LightColor != LampGlow.Color || LightIntensity != 1f || LightReach != 0f || LightSchedule != LampSchedules.Always || SoundFile.Length > 0
+                || SoundRadius != 8f * PracticeMath.UnitsPerMeter || SoundVolume != 1f;
+        }
+
+        public bool HasSound()
+        {
+            return SoundFile.Length > 0;
+        }
+
+        // Whether the piece may tilt in pitch and roll: small decorative pieces only. Doors, collision, seats, needs, lights,
+        // hanging chains, recesses, counters and cooking keep a level heading.
+        public bool SupportsFullRotation()
+        {
+            CatalogItem Card = BuildCatalog.Find(Interaction);
+            if (Card == null || Kind == BoxKind.DoorLeaf || Brushes != null || Card.Seat)
+            {
+                return false;
+            }
+
+            if (Card.Comfort != 0 || Card.Food != 0 || Card.Fun != 0 || Card.Hygiene != 0)
+            {
+                return false;
+            }
+
+            if (Card.Hanging != null || !string.IsNullOrEmpty(Card.RecessProp) || Card.CounterSection || Card.CookingStation || Card.HasPointLight)
+            {
+                return false;
+            }
+
+            // Tabletop props such as cups and tankards keep their small upright collision when tilted; nothing walks into them.
+            if (Card.Rule == PlaceRule.Surface)
+            {
+                return true;
+            }
+
+            // Cave pieces lie against rock at any angle; their model collision follows the tilt.
+            if (Card.Page == CatalogPage.Cavern)
+            {
+                return true;
+            }
+
+            return Card.Page == CatalogPage.Decorative && (Card.Rule == PlaceRule.Floor || Card.Rule == PlaceRule.Wall) && !HasModelCollision();
+        }
+
+        public void CopyEmitter(FurnitureItem Source)
+        {
+            LightColor = Source.LightColor;
+            LightIntensity = Source.LightIntensity;
+            LightReach = Source.LightReach;
+            LightSchedule = Source.LightSchedule;
+            SoundFile = Source.SoundFile;
+            SoundRadius = Source.SoundRadius;
+            SoundVolume = Source.SoundVolume;
+        }
+
+
+        internal override void SetTransform(Vector3 NewPosition, float NewAngle)
+        {
+            if (Brushes != null)
+            {
+                Vector3 OldPivot = new Vector3(Position.X, Position.Z, Position.Y);
+                Vector3 NewPivot = new Vector3(NewPosition.X, NewPosition.Z, NewPosition.Y);
+                Matrix Rotation = Matrix.CreateRotationY(Angle - NewAngle);
+                foreach (ConvexBrush Brush in Brushes)
+                {
+                    for (int P = 0; P < Brush.Planes.Count; P++)
+                    {
+                        Vector4 Plane = Brush.Planes[P];
+                        Vector3 Normal = new Vector3(Plane.X, Plane.Y, Plane.Z);
+                        Vector3 Rotated = Vector3.TransformNormal(Normal, Rotation);
+                        Brush.Planes[P] = new Vector4(Rotated, Plane.W - Vector3.Dot(Normal, OldPivot) + Vector3.Dot(Rotated, NewPivot));
+                    }
+                }
+            }
+            base.SetTransform(NewPosition, NewAngle);
+        }
+
+        public override void ReleaseUsers()
+        {
+            FurnitureUse.ReleaseAll(this);
+        }
 
         public override BoxVolume Reach()
         {
@@ -525,12 +933,92 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool BlocksBody()
         {
-            return !IsRope && Body.Width > 0.01f && Body.Length > 0.01f && Body.Height > 2f;
+            float MinimumHeight = 2f;
+            if (string.IsNullOrEmpty(Model) && string.IsNullOrEmpty(Interaction))
+            {
+                MinimumHeight = .01f;
+            }
+            return Kind != BoxKind.Passable && !IsRope && Body.Width > 0.01f && Body.Length > 0.01f && Body.Height > MinimumHeight;
+        }
+
+        BoxVolume CollisionBody()
+        {
+            if (Kind == BoxKind.DoorLeaf)
+            {
+                return BuiltDoor.Solid(this);
+            }
+            return Body;
+        }
+
+        internal bool HasModelCollision()
+        {
+            FurnitureCollider Collider = BuildCatalog.FurnitureCollision(Model);
+            return (Collider != null && Collider.ArrayBounds.Length > 0) || (Open && BuildCatalog.FurnitureOpenCollision(Model) != null);
+        }
+
+        internal IEnumerable<BoxVolume> OpenCollisionVolumes()
+        {
+            BoundingBox[] ArrayBounds = BuildCatalog.FurnitureOpenCollision(Model);
+            if (ArrayBounds == null || ModelMeters <= 0f)
+            {
+                return System.Array.Empty<BoxVolume>();
+            }
+
+            return ModelVolumes(new Vector3(Height / ModelMeters), ArrayBounds);
+        }
+
+        internal IEnumerable<BoxVolume> CollisionVolumes()
+        {
+            FurnitureCollider Collider = BuildCatalog.FurnitureCollision(Model);
+            if (Collider != null && Collider.ArrayBounds.Length > 0 && ModelMeters > 0f && Body.HasTilt())
+            {
+                foreach (BoxVolume Solid in TiltedModelVolumes(new Vector3(Height / ModelMeters), Collider.ArrayBounds, Collider.ArrayYaw))
+                {
+                    yield return Solid;
+                }
+            }
+            else if (Collider != null && Collider.ArrayBounds.Length > 0 && ModelMeters > 0f)
+            {
+                foreach (BoxVolume Solid in ModelVolumes(new Vector3(Height / ModelMeters), Collider.ArrayBounds, 0f, Collider.ArrayYaw))
+                {
+                    yield return Solid;
+                }
+            }
+            else
+            {
+                yield return CollisionBody();
+            }
+            if (Open)
+            {
+                foreach (BoxVolume OpenPart in OpenCollisionVolumes())
+                {
+                    yield return OpenPart;
+                }
+            }
+        }
+
+        internal BoxVolume VisibleBody()
+        {
+            if (Kind == BoxKind.DoorLeaf)
+            {
+                return BuiltDoor.Visible(this);
+            }
+            return Body;
         }
 
         public bool HitsMove(Vector3 From, Vector3 To)
         {
-            return BlocksBody() && Body.Hits(From, To);
+            if (BlocksBody())
+            {
+                foreach (BoxVolume Solid in CollisionVolumes())
+                {
+                    if (Solid.Hits(From, To))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         public bool Contains(Vector3 Point)
@@ -594,7 +1082,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool BlocksBody()
         {
-            return Kind == BuildingKind.Wall && Body.Width > 0.01f && Body.Length > 0.01f && Body.Height > 0.01f;
+            if (Kind == BuildingKind.Wall || Kind == BuildingKind.Beam || Kind == BuildingKind.OverheadBeam)
+            {
+                SurfaceItem Surface = WallCatalog.FittedModel(Model);
+                if (Surface != null && (Surface.Use == SurfaceUse.WallSection || Surface.Use == SurfaceUse.Beam) && Surface.CollisionBounds != null && Surface.CollisionBounds.Length > 0)
+                {
+                    return false;
+                }
+            }
+
+            bool Solid = Kind == BuildingKind.Wall || Kind == BuildingKind.Beam || Kind == BuildingKind.OverheadBeam
+                || (Kind == BuildingKind.Window && WallCatalog.FittedModel(Model) != null);
+            return Solid && Body.Width > 0.01f && Body.Length > 0.01f && Body.Height > 0.01f;
         }
 
         public bool TryHull(out BoxVolume Volume)
@@ -664,14 +1163,209 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Volume.Width > 0.5f && Volume.Height > 2f;
         }
 
+        internal bool HasModelCollision()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            return Surface != null && Surface.CollisionBounds != null && Surface.CollisionBounds.Length > 0;
+        }
+
+        internal bool HasWalkSurface()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            return Surface != null && (Surface.WalkMesh != null || (Surface.WalkSurfaceBounds != null && Surface.WalkSurfaceBounds.Length > 0));
+        }
+
+        internal int WalkTriangleCount()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface == null || Surface.WalkMesh == null)
+            {
+                return 0;
+            }
+
+            return Surface.WalkMesh.Length;
+        }
+
+        internal int SolidTriangleCount()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface == null || Surface.SolidMesh == null)
+            {
+                return 0;
+            }
+
+            return Surface.SolidMesh.Length;
+        }
+
+        internal IEnumerable<PieceTriangle> WalkTriangles()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface == null || Surface.WalkMesh == null)
+            {
+                return System.Array.Empty<PieceTriangle>();
+            }
+
+            return ModelTriangles(Surface, Surface.WalkMesh);
+        }
+
+        internal IEnumerable<PieceTriangle> SolidTriangles()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface == null || Surface.SolidMesh == null)
+            {
+                return System.Array.Empty<PieceTriangle>();
+            }
+
+            return ModelTriangles(Surface, Surface.SolidMesh);
+        }
+
+        IEnumerable<PieceTriangle> ModelTriangles(SurfaceItem Surface, PieceTriangle[] ArrayTriangles)
+        {
+            Vector3 Scale = Surface.ModelScale(Body);
+            Matrix Transform = Matrix.CreateTranslation(ModelShift.X, ModelShift.Z, ModelShift.Y) * Matrix.CreateScale(Scale.X, Scale.Z, Scale.Y)
+                * Matrix.CreateRotationZ(Angle) * Matrix.CreateTranslation(Position);
+            foreach (PieceTriangle Triangle in ArrayTriangles)
+            {
+                yield return new PieceTriangle(Vector3.Transform(Triangle.A, Transform), Vector3.Transform(Triangle.B, Transform), Vector3.Transform(Triangle.C, Transform));
+            }
+        }
+
+        internal float WalkHeightAt(float X, float Y)
+        {
+            if (!FootprintContains(X, Y))
+            {
+                return float.NegativeInfinity;
+            }
+
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface != null && Surface.WalkMesh != null)
+            {
+                float Along;
+                float Across;
+                MapToLocal(X, Y, out Along, out Across);
+                Vector3 Scale = Surface.ModelScale(Body);
+                float XInMesh = Along / Scale.X - ModelShift.X;
+                float YInMesh = Across / Scale.Z - ModelShift.Z;
+                float Height = float.NegativeInfinity;
+                foreach (PieceTriangle Triangle in Surface.WalkMesh)
+                {
+                    Height = System.MathF.Max(Height, Triangle.HeightAt(XInMesh, YInMesh));
+                }
+                return Position.Z + (Height + ModelShift.Y) * Scale.Y;
+            }
+
+            if (!HasWalkSurface())
+            {
+                return Position.Z + Height;
+            }
+
+            float Top = float.NegativeInfinity;
+            foreach (BoxVolume WalkSurface in WalkSurfaces())
+            {
+                if (WalkSurface.FootprintContains(X, Y))
+                {
+                    Top = System.MathF.Max(Top, WalkSurface.Position.Z + WalkSurface.Height);
+                }
+            }
+
+            return Top;
+        }
+
+        internal bool BlocksWithModel()
+        {
+            return Kind != BuildingKind.Stairs && HasModelCollision();
+        }
+
+        internal IEnumerable<BoxVolume> ModelSolids()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface == null || Surface.CollisionBounds == null)
+            {
+                return System.Array.Empty<BoxVolume>();
+            }
+
+            bool Overhead = Kind == BuildingKind.OverheadBeam;
+            return ModelVolumes(Surface.ModelScale(Body, Overhead), Surface.CollisionBounds, Surface.CollisionYaw, Surface.ArrayCollisionYaw, Overhead);
+        }
+
+        internal IEnumerable<BoxVolume> FloorSurfaces()
+        {
+            if (HasWalkSurface())
+            {
+                return WalkSurfaces();
+            }
+
+            if (Kind == BuildingKind.Floor && (string.IsNullOrEmpty(Model) || (Floor > 0 && WallCatalog.FittedModel(Model) != null)))
+            {
+                return new BoxVolume[] { Body };
+            }
+
+            return System.Array.Empty<BoxVolume>();
+        }
+
+        internal IEnumerable<BoxVolume> WalkSurfaces()
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(Model);
+            if (Surface == null || Surface.WalkSurfaceBounds == null)
+            {
+                return System.Array.Empty<BoxVolume>();
+            }
+
+            return ModelVolumes(Surface.ModelScale(Body), Surface.WalkSurfaceBounds);
+        }
+
         public bool HitsMove(Vector3 From, Vector3 To)
         {
-            return BlocksBody() && Body.Hits(From, To);
+            if (SolidTriangleCount() > 0)
+            {
+                Vector3 Travel = To - From;
+                float Distance = Travel.Length();
+                if (Distance > 0f)
+                {
+                    Ray Line = new Ray(From, Travel / Distance);
+                    foreach (PieceTriangle Face in SolidTriangles())
+                    {
+                        if (ChunkSurfaceQuery.HitTriangle(Line, Face.A, Face.B, Face.C, ref Distance, out _))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            if (BlocksBody() && Body.Hits(From, To))
+            {
+                return true;
+            }
+            if (BlocksWithModel())
+            {
+                foreach (BoxVolume Solid in ModelSolids())
+                {
+                    if (Solid.Hits(From, To))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         public float Tread(Vector3 Point)
         {
-            return Body.Tread(Point);
+            if (Kind != BuildingKind.Stairs || !HasModelCollision())
+            {
+                return Body.Tread(Point);
+            }
+
+            float Height = Position.Z;
+            foreach (BoxVolume Solid in ModelSolids())
+            {
+                if (Solid.FootprintContains(Point.X, Point.Y))
+                {
+                    Height = System.Math.Max(Height, Solid.Position.Z + Solid.Height);
+                }
+            }
+            return Height;
         }
     }
 

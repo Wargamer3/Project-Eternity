@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>One animation shown for an attack: which creature's card it plays on, and the death animation that follows it when the creature dies.</summary>
     public sealed class BattleAttackAnimation
     {
         public readonly BattleCreatureInfo TargetCreature;
@@ -21,7 +20,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.DeathAnimationPath = DeathAnimationPath;
         }
 
-        // The animations of the hit, before any damage is taken. Whether the attacked creature dies is known only once the damage is taken.
         public static List<BattleAttackAnimation> GetAttackAnimations(BattleCreatureInfo Attacker, BattleCreatureInfo Defender, SorcererStreetBattleContext Context)
         {
             List<BattleAttackAnimation> ListAttackAnimation = new List<BattleAttackAnimation>();
@@ -35,7 +33,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListAttackAnimation;
         }
 
-        // The animations once the damage is taken: the reflection and the reflected hit, then the attacker's confusion.
         public static List<BattleAttackAnimation> GetDamageAnimations(BattleCreatureInfo Attacker, BattleCreatureInfo Defender, SorcererStreetBattleContext Context)
         {
             List<BattleAttackAnimation> ListDamageAnimation = new List<BattleAttackAnimation>();
@@ -53,7 +50,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListDamageAnimation;
         }
 
-        // The attacked creature defeated by the hit keeps the death animation chosen by the attack.
         public static void MarkDefenderDeath(BattleCreatureInfo Attacker, BattleCreatureInfo Defender, SorcererStreetBattleContext Context)
         {
             if (Defender.FinalHP > 0)

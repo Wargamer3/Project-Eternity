@@ -1,0 +1,29 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{27B66F92-5FA0-443F-9966-8F2686E1753B}</ProjectGuid>
+    <AssemblyName>Project Eternity Scene</AssemblyName>
+    <RootNamespace>ProjectEternity.Core.Scene</RootNamespace>
+    <RuntimeSource>..\..\..\Core\Project Eternity Scene\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Scene Event.cs"><Link>Shared\Scene Event.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic Scene.cs"><Link>Shared\Cinematic Scene.cs</Link></Compile>
+    <ProjectReference Include="..\FMOD\FMOD.UWP.csproj"><Name>FMOD.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Cinematic Audio.cs"><Link>Shared\Cinematic Audio.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic Playback.cs"><Link>Shared\Cinematic Playback.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic Stage.cs"><Link>Shared\Cinematic Stage.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Key Index.cs"><Link>Shared\Scene Key Index.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Lens Track.cs"><Link>Shared\Scene Lens Track.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Rotation Track.cs"><Link>Shared\Scene Rotation Track.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Vector Track.cs"><Link>Shared\Scene Vector Track.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic Stage Model.cs"><Link>Shared\Cinematic Stage Model.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic Scene Cues.cs"><Link>Shared\Cinematic Scene Cues.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

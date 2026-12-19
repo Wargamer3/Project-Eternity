@@ -1,4 +1,4 @@
-﻿namespace ProjectEternity.Editors.CardEditor
+namespace ProjectEternity.Editors.CardEditor
 {
     partial class ItemCardEditor
     {
@@ -35,6 +35,14 @@
             this.label1 = new System.Windows.Forms.Label();
             this.cboCategory = new System.Windows.Forms.ComboBox();
             this.lblCategory = new System.Windows.Forms.Label();
+            this.lblInvaderDeathAnimation = new System.Windows.Forms.Label();
+            this.txtInvaderDeathAnimation = new System.Windows.Forms.TextBox();
+            this.chkInvaderDeathVoiceOnly = new System.Windows.Forms.CheckBox();
+            this.btnSetInvaderDeathAnimation = new System.Windows.Forms.Button();
+            this.lblDefenderDeathAnimation = new System.Windows.Forms.Label();
+            this.txtDefenderDeathAnimation = new System.Windows.Forms.TextBox();
+            this.chkDefenderDeathVoiceOnly = new System.Windows.Forms.CheckBox();
+            this.btnSetDefenderDeathAnimation = new System.Windows.Forms.Button();
             this.txtAttackAnimation = new System.Windows.Forms.TextBox();
             this.lblActivationAnimation = new System.Windows.Forms.Label();
             this.btnSetAttackAnimation = new System.Windows.Forms.Button();
@@ -85,6 +93,14 @@
             this.gbCardInformation.Controls.Add(this.label1);
             this.gbCardInformation.Controls.Add(this.cboCategory);
             this.gbCardInformation.Controls.Add(this.lblCategory);
+            this.gbCardInformation.Controls.Add(this.lblInvaderDeathAnimation);
+            this.gbCardInformation.Controls.Add(this.txtInvaderDeathAnimation);
+            this.gbCardInformation.Controls.Add(this.chkInvaderDeathVoiceOnly);
+            this.gbCardInformation.Controls.Add(this.btnSetInvaderDeathAnimation);
+            this.gbCardInformation.Controls.Add(this.lblDefenderDeathAnimation);
+            this.gbCardInformation.Controls.Add(this.txtDefenderDeathAnimation);
+            this.gbCardInformation.Controls.Add(this.chkDefenderDeathVoiceOnly);
+            this.gbCardInformation.Controls.Add(this.btnSetDefenderDeathAnimation);
             this.gbCardInformation.Controls.Add(this.txtAttackAnimation);
             this.gbCardInformation.Controls.Add(this.lblActivationAnimation);
             this.gbCardInformation.Controls.Add(this.btnSetAttackAnimation);
@@ -99,7 +115,7 @@
             this.gbCardInformation.Controls.Add(this.lblName);
             this.gbCardInformation.Location = new System.Drawing.Point(12, 27);
             this.gbCardInformation.Name = "gbCardInformation";
-            this.gbCardInformation.Size = new System.Drawing.Size(204, 275);
+            this.gbCardInformation.Size = new System.Drawing.Size(204, 356);
             this.gbCardInformation.TabIndex = 28;
             this.gbCardInformation.TabStop = false;
             this.gbCardInformation.Text = "Card Information";
@@ -151,6 +167,60 @@
             // 
             // txtAttackAnimation
             // 
+            this.lblInvaderDeathAnimation.AutoSize = true;
+            this.lblInvaderDeathAnimation.Location = new System.Drawing.Point(6, 266);
+            this.lblInvaderDeathAnimation.Name = "lblInvaderDeathAnimation";
+            this.lblInvaderDeathAnimation.Text = "Invader death animation";
+
+            this.chkInvaderDeathVoiceOnly.AutoSize = true;
+            this.chkInvaderDeathVoiceOnly.Location = new System.Drawing.Point(127, 264);
+            this.chkInvaderDeathVoiceOnly.Name = "chkInvaderDeathVoiceOnly";
+            this.chkInvaderDeathVoiceOnly.TabIndex = 53;
+            this.chkInvaderDeathVoiceOnly.Text = "Voice only";
+            this.chkInvaderDeathVoiceOnly.UseVisualStyleBackColor = true;
+            this.chkInvaderDeathVoiceOnly.CheckedChanged += chkDeathVoiceOnly_CheckedChanged;
+
+            this.txtInvaderDeathAnimation.PlaceholderText = "Default";
+            this.txtInvaderDeathAnimation.Location = new System.Drawing.Point(6, 282);
+            this.txtInvaderDeathAnimation.Name = "txtInvaderDeathAnimation";
+            this.txtInvaderDeathAnimation.Size = new System.Drawing.Size(148, 20);
+            this.txtInvaderDeathAnimation.TabIndex = 49;
+
+            this.btnSetInvaderDeathAnimation.Location = new System.Drawing.Point(160, 281);
+            this.btnSetInvaderDeathAnimation.Name = "btnSetInvaderDeathAnimation";
+            this.btnSetInvaderDeathAnimation.Size = new System.Drawing.Size(38, 23);
+            this.btnSetInvaderDeathAnimation.TabIndex = 50;
+            this.btnSetInvaderDeathAnimation.Text = "Set";
+            this.btnSetInvaderDeathAnimation.UseVisualStyleBackColor = true;
+            this.btnSetInvaderDeathAnimation.Click += btnSetInvaderDeathAnimation_Click;
+
+            this.lblDefenderDeathAnimation.AutoSize = true;
+            this.lblDefenderDeathAnimation.Location = new System.Drawing.Point(6, 307);
+            this.lblDefenderDeathAnimation.Name = "lblDefenderDeathAnimation";
+            this.lblDefenderDeathAnimation.Text = "Defender death animation";
+
+            this.chkDefenderDeathVoiceOnly.AutoSize = true;
+            this.chkDefenderDeathVoiceOnly.Location = new System.Drawing.Point(127, 305);
+            this.chkDefenderDeathVoiceOnly.Name = "chkDefenderDeathVoiceOnly";
+            this.chkDefenderDeathVoiceOnly.TabIndex = 54;
+            this.chkDefenderDeathVoiceOnly.Text = "Voice only";
+            this.chkDefenderDeathVoiceOnly.UseVisualStyleBackColor = true;
+            this.chkDefenderDeathVoiceOnly.CheckedChanged += chkDeathVoiceOnly_CheckedChanged;
+
+            this.txtDefenderDeathAnimation.PlaceholderText = "Default";
+            this.txtDefenderDeathAnimation.Location = new System.Drawing.Point(6, 323);
+            this.txtDefenderDeathAnimation.Name = "txtDefenderDeathAnimation";
+            this.txtDefenderDeathAnimation.Size = new System.Drawing.Size(148, 20);
+            this.txtDefenderDeathAnimation.TabIndex = 51;
+
+            this.btnSetDefenderDeathAnimation.Location = new System.Drawing.Point(160, 322);
+            this.btnSetDefenderDeathAnimation.Name = "btnSetDefenderDeathAnimation";
+            this.btnSetDefenderDeathAnimation.Size = new System.Drawing.Size(38, 23);
+            this.btnSetDefenderDeathAnimation.TabIndex = 52;
+            this.btnSetDefenderDeathAnimation.Text = "Set";
+            this.btnSetDefenderDeathAnimation.UseVisualStyleBackColor = true;
+            this.btnSetDefenderDeathAnimation.Click += btnSetDefenderDeathAnimation_Click;
+
             this.txtAttackAnimation.Location = new System.Drawing.Point(6, 242);
             this.txtAttackAnimation.Name = "txtAttackAnimation";
             this.txtAttackAnimation.Size = new System.Drawing.Size(148, 20);
@@ -350,7 +420,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(434, 314);
+            this.ClientSize = new System.Drawing.Size(434, 395);
             this.Controls.Add(this.gbSpell);
             this.Controls.Add(this.gbDescription);
             this.Controls.Add(this.menuStrip1);
@@ -387,6 +457,14 @@
         private System.Windows.Forms.Label lblPassiveSkill;
         private System.Windows.Forms.TextBox txtSkill;
         private System.Windows.Forms.Button btnSetSkill;
+        private System.Windows.Forms.Label lblInvaderDeathAnimation;
+        private System.Windows.Forms.TextBox txtInvaderDeathAnimation;
+        private System.Windows.Forms.CheckBox chkInvaderDeathVoiceOnly;
+        private System.Windows.Forms.Button btnSetInvaderDeathAnimation;
+        private System.Windows.Forms.Label lblDefenderDeathAnimation;
+        private System.Windows.Forms.TextBox txtDefenderDeathAnimation;
+        private System.Windows.Forms.CheckBox chkDefenderDeathVoiceOnly;
+        private System.Windows.Forms.Button btnSetDefenderDeathAnimation;
         private System.Windows.Forms.TextBox txtAttackAnimation;
         private System.Windows.Forms.Label lblActivationAnimation;
         private System.Windows.Forms.Button btnSetAttackAnimation;

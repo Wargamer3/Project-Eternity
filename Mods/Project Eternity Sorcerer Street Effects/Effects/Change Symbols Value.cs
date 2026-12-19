@@ -1,53 +1,52 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
-using ProjectEternity.Core.Item;
-using static ProjectEternity.Core.Operators;
 using System.Collections.Generic;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
-using System.Globalization;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeSymbolsValueEffect : SorcererStreetEffect
     {
         public enum Targets { Terrain, All, Fire, Water, Earth, Air, Neutral, OpponentElement }
+        public enum AreaSelections { Every, Random }
 
         public static string Name = "Sorcerer Street Change Symbols Value";
+        private const int MinimumSymbolPrice = 10;
+        private const int StrictEffectiveness = 7;
 
         private Targets _Target;
-        private SignOperators _SignOperator;
-        private string _SymbolsValue;
-
+        private AreaSelections _AreaSelection;
+        private int _Percent;
 
         public ChangeSymbolsValueEffect()
             : base(Name, false)
         {
             _Target = Targets.Terrain;
-            _SignOperator = SignOperators.PlusEqual;
-            _SymbolsValue = string.Empty;
+            _AreaSelection = AreaSelections.Every;
         }
 
         public ChangeSymbolsValueEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
             _Target = Targets.Terrain;
-            _SignOperator = SignOperators.PlusEqual;
-            _SymbolsValue = string.Empty;
+            _AreaSelection = AreaSelections.Every;
         }
 
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
-            _SignOperator = (SignOperators)BR.ReadByte();
-            _SymbolsValue = BR.ReadString();
+            _AreaSelection = (AreaSelections)BR.ReadByte();
+            _Percent = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
-            BW.Write((byte)_SignOperator);
-            BW.Write(_SymbolsValue);
+            BW.Write((byte)_AreaSelection);
+            BW.Write(_Percent);
         }
 
         public override bool CanActivate()
@@ -57,17 +56,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
-            long EstimatedGoldValue = 0;
-            if (_Target == Targets.Terrain || _Target == Targets.OpponentElement || !decimal.TryParse(_SymbolsValue, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal Multiplier))
+            if (Params.AIEffectPreview.SpellContext == null)
             {
                 return false;
             }
 
-            SorcererStreetMap Map = Params.Map;
-            ValueModifier PriceChange = new ValueModifier(_SignOperator, Multiplier);
-            ElementalAffinity TargetElement = GetTargetElement();
+            if (_Target == Targets.Terrain || _Target == Targets.OpponentElement)
+            {
+                return false;
+            }
 
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
+            SorcererStreetMap Map = Params.Map;
+            ElementalAffinity TargetElement = GetTargetElement();
+            long EstimatedGoldValue = 0;
             foreach (Area MarketArea in Map.ListArea)
             {
                 SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
@@ -77,8 +79,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         continue;
                     }
+
                     int Price = Market.GetPrice(Element);
-                    int PriceDelta = Math.Max(1, PriceChange.ApplyModifier(Price)) - Price;
+                    int PriceDelta = Math.Max(1, Math.Min(99, Price + Price * _Percent / 100)) - Price;
                     foreach (Player Owner in Map.ListPlayer)
                     {
                         long HoldingValue = Convert.ToInt64(PriceDelta) * Owner.GetOwnedSymbols(MarketArea, Element);
@@ -94,70 +97,125 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+            if (_AreaSelection == AreaSelections.Random && Map.ListArea.Count > 0)
+            {
+                EstimatedGoldValue /= Map.ListArea.Count;
+            }
+
+            if (_Percent < 0 && IsLoweringRejectedAI(Map, SpellContext))
+            {
+                Params.AIEffectPreview.TargetExcludedByAI = true;
+            }
+
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
             return true;
         }
 
+        private bool IsLoweringRejectedAI(SorcererStreetMap Map, SpellActivationContext SpellContext)
+        {
+            int HighestPrice = 0;
+            foreach (Area MarketArea in Map.ListArea)
+            {
+                SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
+                foreach (ElementalAffinity Element in SymbolMarket.Elements)
+                {
+                    HighestPrice = Math.Max(HighestPrice, Market.GetPrice(Element));
+                }
+            }
+
+            if (HighestPrice < MinimumSymbolPrice)
+            {
+                return true;
+            }
+
+            int OwnTeamSymbols = 0;
+            int EnemySymbols = 0;
+            foreach (Player SymbolOwner in Map.ListPlayer)
+            {
+                int SymbolCount = Map.SymbolEconomy.GetHoldingCount(SymbolOwner);
+                if (SymbolOwner.TeamIndex == SpellContext.SpellUser.TeamIndex)
+                {
+                    OwnTeamSymbols += SymbolCount;
+                }
+                else
+                {
+                    EnemySymbols += SymbolCount;
+                }
+            }
+
+            if (OwnTeamSymbols > EnemySymbols)
+            {
+                return true;
+            }
+
+            return OwnTeamSymbols > 0 && Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness >= StrictEffectiveness;
+        }
 
         protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetMap Map = Params.Map;
             Map.UpdateTotalMagic();
+            List<Area> ListArea = new List<Area>();
+            List<ElementalAffinity> ListElement = new List<ElementalAffinity>();
+            if (_AreaSelection == AreaSelections.Random)
+            {
+                ListArea.Add(Map.ListArea[RandomHelper.Next(Map.ListArea.Count)]);
+            }
+            else
+            {
+                ListArea.AddRange(Map.ListArea);
+            }
 
-            decimal SymbolPriceOperand = decimal.Parse(Params.ActiveParser.Evaluate(_SymbolsValue), CultureInfo.InvariantCulture);
-            IEnumerable<Area> ListArea = Map.ListArea;
-            IEnumerable<ElementalAffinity> ListElement = SymbolMarket.Elements;
             if (_Target == Targets.Terrain)
             {
                 TerrainSorcererStreet Terrain = LocalContext.ActiveTerrain;
-                Area Area = Map.GetTerrainArea(Terrain);
-                if (Area == null)
+                ElementalAffinity TerrainElement = Map.SymbolEconomy.GetSymbolElement(Terrain);
+                if (TerrainElement == ElementalAffinity.Neutral)
                 {
                     return null;
                 }
 
-                ElementalAffinity Element = Map.SymbolEconomy.GetSymbolElement(Terrain);
-                if (Element == ElementalAffinity.Neutral)
-                {
-                    return null;
-                }
-
-                ListArea = new[] { Area };
-                ListElement = new[] { Element };
+                ListArea.Clear();
+                ListArea.Add(Map.GetTerrainArea(Terrain));
+                ListElement.Add(TerrainElement);
             }
             else if (_Target == Targets.OpponentElement)
             {
-                HashSet<ElementalAffinity> SetOpponentElement = new HashSet<ElementalAffinity>();
                 CardAbilities OpponentAbilities = LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
                 foreach (ElementalAffinity OpponentElement in OpponentAbilities.ArrayElementAffinity)
                 {
-                    if (SymbolMarket.IsMarketElement(OpponentElement))
+                    if (SymbolMarket.IsMarketElement(OpponentElement) && !ListElement.Contains(OpponentElement))
                     {
-                        SetOpponentElement.Add(OpponentElement);
+                        ListElement.Add(OpponentElement);
                     }
                 }
-                ListElement = SetOpponentElement;
             }
-            else if (_Target != Targets.All)
+            else if (_Target == Targets.All)
             {
-                ElementalAffinity Element = GetTargetElement();
-                if (Element == ElementalAffinity.Neutral)
+                ListElement.AddRange(SymbolMarket.Elements);
+            }
+            else
+            {
+                ElementalAffinity TargetElement = GetTargetElement();
+                if (TargetElement == ElementalAffinity.Neutral)
                 {
                     return null;
                 }
-                ListElement = new[] { Element };
+
+                ListElement.Add(TargetElement);
             }
+
             foreach (Area ActiveArea in ListArea)
             {
                 SymbolMarket Market = Map.SymbolEconomy.GetMarket(ActiveArea);
                 foreach (ElementalAffinity Element in ListElement)
                 {
-                    Market.SetPrice(Element, new ValueModifier(_SignOperator, SymbolPriceOperand).ApplyModifier(Market.GetPrice(Element)));
+                    Market.ChangePrice(Element, _Percent);
                 }
             }
 
             Map.UpdateTotalMagic();
-            return "Change Symbol Prices";
+            return "Symbol prices changed by " + _Percent + "%";
         }
 
         private ElementalAffinity GetTargetElement()
@@ -186,8 +244,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChangeSymbolsValueEffect NewEffect = new ChangeSymbolsValueEffect(Params);
 
             NewEffect._Target = _Target;
-            NewEffect._SignOperator = _SignOperator;
-            NewEffect._SymbolsValue = _SymbolsValue;
+            NewEffect._AreaSelection = _AreaSelection;
+            NewEffect._Percent = _Percent;
 
             return NewEffect;
         }
@@ -197,15 +255,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChangeSymbolsValueEffect NewEffect = (ChangeSymbolsValueEffect)Copy;
 
             _Target = NewEffect._Target;
-            _SignOperator = NewEffect._SignOperator;
-            _SymbolsValue = NewEffect._SymbolsValue;
+            _AreaSelection = NewEffect._AreaSelection;
+            _Percent = NewEffect._Percent;
         }
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("Which symbols change price: the land's area and element, every element, one element, or every element of the battle opponent.")]
+        [DefaultValue(Targets.Terrain)]
         public Targets Target
         {
             get
@@ -218,33 +276,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public SignOperators SignOperator
+        [Category("Effects")]
+        [Description("Every changes the price in all areas. Random changes it in one area picked at random. Ignored when Target is Terrain.")]
+        [DefaultValue(AreaSelections.Every)]
+        public AreaSelections AreaSelection
         {
             get
             {
-                return _SignOperator;
+                return _AreaSelection;
             }
             set
             {
-                _SignOperator = value;
+                _AreaSelection = value;
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public string Value
+        [Category("Effects")]
+        [Description("Percentage added to each price, negative to lower it. Each price changes by price * Percent / 100, rounded toward zero, then stays between 1 and 99.")]
+        [DefaultValue(0)]
+        public int Percent
         {
             get
             {
-                return _SymbolsValue;
+                return _Percent;
             }
             set
             {
-                _SymbolsValue = value;
+                _Percent = value;
             }
         }
 

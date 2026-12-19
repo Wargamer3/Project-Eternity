@@ -34,11 +34,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListSteps;
         }
 
-        internal static bool AppendTravelSteps(PlayerCharacter Character, MapInfo Map, Vector3 Spot, List<AutomatedAction> ListSteps, IList<NavCut> ListCuts = null, PlacedPiece Ignore = null)
+        public static bool AppendTravelSteps(PlayerCharacter Character, MapInfo Map, Vector3 Spot, List<AutomatedAction> ListSteps, IList<NavCut> ListCuts = null, PlacedPiece Ignore = null, bool ReportFailure = true)
         {
             if (Map == null)
             {
-                Character.Logs.AddLog("Could not reach the interaction: its destination chunk is unavailable.");
+                if (ReportFailure)
+                {
+                    Character.Logs.AddLog("Could not reach the interaction: its destination chunk is unavailable.");
+                }
                 return false;
             }
 
@@ -48,12 +51,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            if (Ignore != null && Ignore.Floor > 0 && Home != null && ListCuts == null)
+            {
+                Vector3 FromFloor = ChunkOrigin.Rebase(Character.Position, Home, Map);
+                List<PathSegment> ListRaisedRoute = LocalPathQuery.FindRaisedFloor(Map, FromFloor, Spot, Character.Movement.Body, Ignore);
+                if (ListRaisedRoute.Count > 0)
+                {
+                    ListSteps.Add(new FollowPath(Character, ListRaisedRoute, Map));
+                    return true;
+                }
+                if (Math.Abs(FromFloor.Z - Spot.Z) > NavMeshLimits.AgentMaxClimb && Math.Abs(Home.ChunkX - Map.ChunkX) <= 1 && Math.Abs(Home.ChunkZ - Map.ChunkZ) <= 1)
+                {
+                    List<PathSegment> ListConnected = FindRoute(Map, FromFloor, Spot, Character, null, Ignore);
+                    if (ListConnected.Count > 0)
+                    {
+                        ListSteps.Add(new FollowPath(Character, ListConnected, Map));
+                        return true;
+                    }
+                    return BuiltDoor.AppendPassage(Character, Map, Spot, null, ListSteps);
+                }
+            }
+
             if (Home == null || Home == Map)
             {
                 List<PathSegment> ListHere = FindRoute(Map, Character.Position, Spot, Character, ListCuts, Ignore);
                 if (ListHere.Count == 0)
                 {
-                    Character.Logs.AddLog("Could not reach the interaction: no local route.");
+                    if (Ignore == null && Home == Map && BuiltDoor.AppendPassage(Character, Map, Spot, ListCuts, ListSteps))
+                    {
+                        return true;
+                    }
+                    if (ReportFailure)
+                    {
+                        Character.Logs.AddLog("Could not reach the interaction: no local route.");
+                    }
                     return false;
                 }
 
@@ -64,6 +95,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A gate on the next chunk, or on ground the cursor calls a different map, is still one walk.
             // Border hops aim at the middle of a chunk edge, so a corner crossing runs the long way around.
             if (AppendStraightGroundJourney(Character, Home, Map, Spot, ListSteps, ListCuts, Ignore))
+            {
+                return true;
+            }
+
+            if (Math.Abs(Home.ChunkX - Map.ChunkX) <= 1 && Math.Abs(Home.ChunkZ - Map.ChunkZ) <= 1 && BuiltDoor.AppendPassage(Character, Map, Spot, ListCuts, ListSteps))
             {
                 return true;
             }
@@ -85,7 +121,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return true;
                 }
 
-                Character.Logs.AddLog("Could not reach the interaction: no route between chunks.");
+                if (ReportFailure)
+
+                {
+
+                    Character.Logs.AddLog("Could not reach the interaction: no route between chunks.");
+
+                }
                 return false;
             }
 
@@ -119,7 +161,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<PathSegment> ListToEdge = FindRoute(Leg, From, SelectedTo, Character, null);
                 if (ListToEdge.Count == 0 && !GroundController.IsAtGroundDestination(From, SelectedTo, 0.1f))
                 {
-                    Character.Logs.AddLog("Could not reach the interaction: no route to the chunk border.");
+                    if (ReportFailure)
+                    {
+                        Character.Logs.AddLog("Could not reach the interaction: no route to the chunk border.");
+                    }
                     return false;
                 }
 
@@ -160,7 +205,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     return true;
                 }
-                Character.Logs.AddLog("Could not reach the interaction: no route from the arrival point.");
+                if (ReportFailure)
+                {
+                    Character.Logs.AddLog("Could not reach the interaction: no route from the arrival point.");
+                }
                 return false;
             }
 
@@ -491,7 +539,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new Vector3(X, Y, Border.Z);
         }
 
-        public static List<PathSegment> FindRoute(MapInfo Chunk, Vector3 From, Vector3 To, PlayerCharacter Character, IList<NavCut> ListCuts, PlacedPiece Ignore = null)
+        public static List<PathSegment> FindRoute(MapInfo Chunk, Vector3 From, Vector3 To, PlayerCharacter Character, IList<NavCut> ListCuts, PlacedPiece Ignore = null, FurnitureItem OpeningDoor = null)
         {
             if (Chunk == null)
             {
@@ -526,7 +574,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PathSegment> ListFound;
             if (Ignore != null)
             {
-                ListFound = LocalPathQuery.Find(Chunk, From, To, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, Chunk.LooseFurniture, Chunk.LooseBuildings, Ignore, null, RoadTravel.Preference(Character));
+                ListFound = LocalPathQuery.Find(Chunk, From, To, Character.Movement.Body, RouteStyle.Direct, false, ListCuts, null, Chunk.LooseFurniture, Chunk.LooseBuildings, Ignore, null, RoadTravel.Preference(Character), OpeningDoor);
             }
             else
             {

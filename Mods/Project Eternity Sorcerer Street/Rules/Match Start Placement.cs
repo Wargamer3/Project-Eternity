@@ -4,7 +4,6 @@ using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Puts a player on the board at the start of a match: their team and starting magic, their spawn, and their first four cards.</summary>
     public static class MatchStartPlacement
     {
         private const int StartingHandCount = 4;

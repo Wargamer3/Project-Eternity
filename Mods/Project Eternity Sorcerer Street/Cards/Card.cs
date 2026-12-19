@@ -43,7 +43,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool InvasionProtection;//Target territory cannot be invaded.
 
         public bool HPProtection;//HP & MHP cannot be altered by spells or territory abilities.
-        public bool Recycle;//Return to hand.
         public bool LapRegenerationLimit;//Disable Lap Regeneration
 
         public int TollOverride;
@@ -57,7 +56,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool LandLevelDowngradeLock;//Territory level cannot be lowered.
 
         public ElementalAffinity[] ArrayElementAffinity;
-        // Null disables penetration. An empty array enables it against every element.
         public ElementalAffinity[] ArrayPenetrateAffinity;
 
         public bool AttackDamageDisabled;
@@ -69,9 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public NumberTypes NeutralizeSignOperator;
         public string NeutralizeValue;
 
-        public List<AttackTypes> ListReflectType;
-        public NumberTypes ReflectSignOperator;
-        public string ReflectValue;
+        public List<DamageReflection> ListReflection;
 
         public CardAbilities()
         {
@@ -91,6 +87,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ItemCreature = false;
             Immediate = false;
             ForceStop = false;
+            ForceStopOnce = false;
             Regenerate = false;
 
             ItemProtection = false;
@@ -98,7 +95,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvasionProtection = false;
 
             HPProtection = false;
-            Recycle = false;
             LapRegenerationLimit = false;
 
             TollOverride = -1;
@@ -121,9 +117,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NeutralizeSignOperator = NumberTypes.Absolute;
             NeutralizeValue = string.Empty;
 
-            ListReflectType = new List<AttackTypes>();
-            ReflectSignOperator = NumberTypes.Absolute;
-            ReflectValue = string.Empty;
+            ListReflection = new List<DamageReflection>();
         }
 
         public CardAbilities(CardAbilities Other)
@@ -154,7 +148,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvasionProtection = Other.InvasionProtection;
 
             HPProtection = Other.HPProtection;
-            Recycle = Other.Recycle;
             LapRegenerationLimit = Other.LapRegenerationLimit;
 
             TollOverride = Other.TollOverride;
@@ -186,13 +179,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NeutralizeSignOperator = Other.NeutralizeSignOperator;
             NeutralizeValue = Other.NeutralizeValue;
 
-            ListReflectType = new List<AttackTypes>(Other.ListReflectType.Count);
-            foreach (AttackTypes ActiveType in Other.ListReflectType)
+            ListReflection = new List<DamageReflection>(Other.ListReflection);
+        }
+
+        public void AddReflection(DamageReflection NewReflection)
+        {
+            foreach (DamageReflection ExistingReflection in ListReflection)
             {
-                ListReflectType.Add(ActiveType);
+                if (ExistingReflection.IsSameReflection(NewReflection))
+                {
+                    return;
+                }
             }
-            ReflectSignOperator = Other.ReflectSignOperator;
-            ReflectValue = Other.ReflectValue;
+
+            ListReflection.Add(NewReflection);
         }
     }
 
@@ -273,6 +273,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Card Card;
         public Card CardSkin;
         public byte QuantityOwned;
+        public bool IsNewlyAcquired;
         public int SelectedSkinIndex;//if higher than ListOwnedCardSkin, use ListOwnedCardAlt
         public List<CardSkinInfo> ListOwnedCardSkin;
         public List<CardAltInfo> ListOwnedCardAlt;//Alts have different stats
@@ -290,6 +291,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public CardInfo(BinaryReader BR, Card LoadedCard)
         {
             QuantityOwned = BR.ReadByte();
+            IsNewlyAcquired = BR.ReadBoolean();
 
             byte ListOwnedCardSkinCount = BR.ReadByte();
             ListOwnedCardSkin = new List<CardSkinInfo>(ListOwnedCardSkinCount);
@@ -312,6 +314,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Card = LoadedCard;
+            CardSkin = LoadedCard;
+            SelectedSkinIndex = -1;
         }
 
         public void Save(BinaryWriter BW)
@@ -319,6 +323,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(Card.CardType);
             BW.Write(Card.Path);
             BW.Write(QuantityOwned);
+            BW.Write(IsNewlyAcquired);
 
             BW.Write((byte)ListOwnedCardSkin.Count);
             foreach (CardSkinInfo ActiveSkin in ListOwnedCardSkin)
@@ -386,7 +391,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static readonly Dictionary<string, Dictionary<string, Card>> DicCardsByType = new Dictionary<string, Dictionary<string, Card>>();
 
-        private static readonly Dictionary<string, CreatureCard> DicCreatureByPath = new Dictionary<string, CreatureCard>();
         public Texture2D sprCard;
 
         public readonly string Path;
@@ -401,7 +405,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public CardRarities Rarity;
         public int MagicCost;
 
-        public string Tags;//Used to categorize Characters
+        public string Tags = string.Empty;//Used to categorize Characters
         public TagSystem TeamTags;
         public EffectHolder Effects;
         public string SkillChainName;
@@ -431,6 +435,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void Init()
         {
+            DicCardsByType.Add(CreatureCard.CreatureCardType, new Dictionary<string, Card>());
             DicCardsByType.Add(ItemCard.ItemCardType, new Dictionary<string, Card>());
             DicCardsByType.Add(SpellCard.SpellCardType, new Dictionary<string, Card>());
         }
@@ -451,7 +456,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static Card FromType(string CardType, string Path, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects,
             Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {
-            Card LoadedCard = null;
+            Card CardTemplate = null;
 
             string Category = Path.Split('/')[0];
 
@@ -459,40 +464,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 case "Creature":
                 case "Creature Cards":
-                    CreatureCard CreatureTemplate;
-                    if (!DicCreatureByPath.TryGetValue(Path, out CreatureTemplate))
+                    if (!DicCardsByType[CreatureCard.CreatureCardType].TryGetValue(Path, out CardTemplate))
                     {
-                        CreatureTemplate = new CreatureCard(Path, Content, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
-                        DicCreatureByPath.Add(Path, CreatureTemplate);
+                        CardTemplate = new CreatureCard(Path, null, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+                        DicCardsByType[CreatureCard.CreatureCardType].Add(Path, CardTemplate);
                     }
-                    else if (Content != null)
-                    {
-                        CreatureTemplate.ReloadCardAssets(Content);
-                    }
-                    LoadedCard = CreatureTemplate;
                     break;
 
                 case "Item":
                 case "Item Cards":
-                    if (!DicCardsByType[ItemCard.ItemCardType].TryGetValue(Path, out LoadedCard))
+                    if (!DicCardsByType[ItemCard.ItemCardType].TryGetValue(Path, out CardTemplate))
                     {
-                        LoadedCard = new ItemCard(Path, Content, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
-                        DicCardsByType[ItemCard.ItemCardType].Add(Path, LoadedCard);
+                        CardTemplate = new ItemCard(Path, null, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+                        DicCardsByType[ItemCard.ItemCardType].Add(Path, CardTemplate);
                     }
                     break;
 
                 case "Spell Cards":
                 case SpellCard.SpellCardType:
-                    if (!DicCardsByType[SpellCard.SpellCardType].TryGetValue(Path, out LoadedCard))
+                    if (!DicCardsByType[SpellCard.SpellCardType].TryGetValue(Path, out CardTemplate))
                     {
-                        LoadedCard = new SpellCard(Path, Content, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
-                        DicCardsByType[SpellCard.SpellCardType].Add(Path, LoadedCard);
+                        CardTemplate = new SpellCard(Path, null, DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+                        DicCardsByType[SpellCard.SpellCardType].Add(Path, CardTemplate);
                     }
                     break;
             }
 
-            LoadedCard.Category = Category;
-            return LoadedCard.Copy(DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+            CardTemplate.Category = Category;
+            Card LoadedCard = CardTemplate.Copy(DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
+            if (Content != null)
+            {
+                LoadedCard.LoadCardAssets(Content);
+            }
+
+            return LoadedCard;
         }
 
         public void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
@@ -518,7 +523,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static void InitTextParser(SorcererStreetMap Map, ContentManager Content, CardSymbols Symbols, SpriteFont fntMenuText, Color TextColor)
+        public static void InitTextParser(ContentManager Content, CardSymbols Symbols, SpriteFont fntMenuText, Color TextColor)
         {
             Card.TextParser = new DynamicText();
             Card.TextParser.TextMaxWidthInPixel = Card.BoxWidth - 100;
@@ -527,16 +532,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card.TextParser.ListProcessor.Add(new RegularTextProcessor(Card.TextParser, fntMenuText));
             IconProcessor IconParser = new IconProcessor(Card.TextParser);
             Card.TextParser.ListProcessor.Add(IconParser);
-            Card.TextParser.ListProcessor.Add(new PlayerNameProcessor(Card.TextParser, fntMenuText, Map));
             Card.TextParser.ListProcessor.Add(new DefaultTextProcessor(Card.TextParser, fntMenuText));
             Card.TextParser.SetDefaultProcessor(new DefaultTextProcessor(Card.TextParser, fntMenuText));
             Card.TextParser.Load(Content);
             PreloadIcons(IconParser, Symbols);
         }
 
-        /// <summary>
-        /// Gives a text the icons a card description can show, such as the elements: {{Icon:fire}}.
-        /// </summary>
         public static void PreloadIcons(IconProcessor IconParser, CardSymbols Symbols)
         {
             IconParser.PreloadImage("rarityE", Symbols.sprRarityE);
@@ -591,6 +592,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public abstract Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget);
 
+        public abstract void LoadCardAssets(ContentManager Content);
+
+        public bool HasActivationForRequirement(string RequirementName)
+        {
+            foreach (BaseAutomaticSkill CardSkill in ListActiveSkill)
+            {
+                foreach (BaseSkillActivation CardActivation in CardSkill.CurrentSkillLevel.ListActivation)
+                {
+                    foreach (BaseSkillRequirement ActivationRequirement in CardActivation.ListRequirement)
+                    {
+                        if (ActivationRequirement.SkillRequirementName == RequirementName)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> GetAvailableActivation(string RequirementName)
         {
             Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> DicSkillActivation = new Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>>();
@@ -616,7 +638,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public abstract List<Texture2D> GetIcons(CardSymbols Symbols);
 
-        /// <summary>The category the end of match card reward draws this card from.</summary>
         public abstract BoardCardReward.RewardCategories GetRewardCategory();
 
         public virtual void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)

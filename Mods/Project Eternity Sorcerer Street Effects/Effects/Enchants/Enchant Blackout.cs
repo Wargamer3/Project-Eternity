@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Item;
 
@@ -9,43 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Enchant Blackout";
 
-        private sealed class BlackoutEffect : SorcererStreetEffect
-        {
-            public BlackoutEffect(SorcererStreetBattleParams Params)
-                : base("Sorcerer Street Enchant Blackout", false, Params)
-            {
-            }
-
-            protected override void Load(BinaryReader BR)
-            {
-            }
-
-            protected override void Save(BinaryWriter BW)
-            {
-            }
-
-            public override bool CanActivate()
-            {
-                return true;
-            }
-
-            protected override string DoExecuteSorcererStreetEffect()
-            {
-                Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).TollLimit = true;
-                return "Blackout";
-            }
-
-            protected override BaseEffect DoCopy()
-            {
-                BlackoutEffect NewEffect = new BlackoutEffect(Params);
-
-                return NewEffect;
-            }
-
-            protected override void DoCopyMembers(BaseEffect Copy)
-            {
-            }
-        }
+        private int _Duration = 2;
 
         public EnchantBlackoutEffect()
             : base(Name, false)
@@ -59,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _Duration = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_Duration);
         }
 
         public override bool CanActivate()
@@ -72,18 +39,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
-            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, -2 * SpellBoardValue.GetReceivableToll(Params.Map, SpellContext.Target));
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
+            int Effectiveness = Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness;
+            if (SpellContext.Target.TeamIndex != SpellContext.SpellUser.TeamIndex && SpellContext.Target.GetHandCardCount(CreatureCard.CreatureCardType) <= Effectiveness / 2)
+            {
+                Params.AIEffectPreview.TargetExcludedByAI = true;
+            }
+
+            long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, -_Duration * SpellBoardValue.GetReceivableToll(Params.Map, SpellContext.Target));
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
             return true;
         }
 
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            BlackoutEffect TollLimit = new BlackoutEffect(Params);
+            TollCollectionLimitEffect TollLimit = new TollCollectionLimitEffect(Params);
             TollLimit.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            TollLimit.Lifetime[0].LifetimeTypeValue = 2;
+            TollLimit.Lifetime[0].LifetimeTypeValue = _Duration;
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, TollLimit, IconHolder.Icons.sprPlayerToll);
             return "Blackout";
         }
@@ -91,12 +69,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override BaseEffect DoCopy()
         {
             EnchantBlackoutEffect NewEffect = new EnchantBlackoutEffect(Params);
+            NewEffect._Duration = _Duration;
 
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantBlackoutEffect SourceEffect = (EnchantBlackoutEffect)Copy;
+            _Duration = SourceEffect._Duration;
         }
+
+        #region Properties
+
+        [Category("Enchant")]
+        [Description("Number of turns the target cannot collect tolls.")]
+        [DefaultValue(2)]
+        public int Duration
+        {
+            get
+            {
+                return _Duration;
+            }
+            set
+            {
+                _Duration = value;
+            }
+        }
+
+        #endregion
     }
 }

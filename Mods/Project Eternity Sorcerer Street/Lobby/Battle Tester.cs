@@ -25,14 +25,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvaderCreature, InvaderItem, InvaderEnchant, InvaderPlayerEnchant, InvaderMapCreatures,
         }
 
-        // Where a phase button stops the preparation: right after the named phase has played.
         public enum PreparationStops { TerrainBonuses, DefenderCreatureModifiers, DefenderEnchantModifiers, DefenderItemModifiers, None }
 
         private enum PhasesChoices { Idle, IntroPhase, Preparation, PrepareAttackPhase, AttackAnimation, BattleResults, ResultPhase }
 
 
         private BattleAttackSequence AttackSequence;
-        // The attack being played. Null between two attacks.
         private SimulatedBattleAttack ActiveAttack;
         private SimulatedBattlePreparation Preparation;
         private PreparationStops PreparationStop;
@@ -122,7 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Player ActivePlayer;
         private readonly bool UseGlobalBook;
         private CardBook ActiveBook;
-        private static CardBook AllCardsBook;
+        private CardBook AllCardsBook;
 
         private int CursorIndex;
         private SetupChoices SetupChoice;
@@ -173,7 +171,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.UseGlobalBook = UseGlobalBook;
 
             ActiveBook = ActivePlayer.Inventory.ActiveBook;
-            AllCardsBook = CardBook.LoadGlobalBook();
 
             ListAttackAnimation = new List<SimpleAnimation>();
             DicCreatureCountByElementType = new Dictionary<CreatureCard.ElementalAffinity, byte>();
@@ -346,7 +343,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CounterPhaseButton,
                 ResultPhaseButton,
             };
-            AllCardsBook = CardBook.LoadGlobalBook();
+            if (UseGlobalBook)
+            {
+                AllCardsBook = CardBook.LoadAllCardsBook(Content);
+            }
+
             Card CopyCard = ActiveBook.DicCardsByType[CreatureCard.CreatureCardType].First().Value.Card;
             Context.OpponentCreature.Owner = new Player("Defender Player", "Defender Player", false);
             Context.OpponentCreature.OwnerTeam = new Team(2);
@@ -396,7 +397,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void InitializeRecyclingBook(Player SimulationOwner)
         {
-            // Copy the selected book into private tester state; never change the player's book.
             SimulationOwner.ListCardInDeck.Clear();
             SimulationOwner.ListRemainingCardInDeck.Clear();
             foreach (CardInfo BookCardInfo in ActiveBook.ListCard)
@@ -409,7 +409,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            // The virtual equipped card represents a card already drawn from this private book.
             if (SimulationOwner.ListRemainingCardInDeck.Count > 0)
             {
                 SimulationOwner.ListRemainingCardInDeck.RemoveAt(0);
@@ -466,9 +465,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     if (!Context.SelfCreature.Creature.UseCardAnimation && Context.SelfCreature.Animation.HasEnded)
                     {
-                        BattleCardAnimation UnusedIdleAnimation = new BattleCardAnimation(Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true, true, false, null);
-                        UnusedIdleAnimation.LoadOnBattleCard();
-                        Context.SelfCreature.Animation.Position = new Vector2(1750, 190);
+                        CreatureCardAnimation IdleAnimation = new CreatureCardAnimation(Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true, true, false, null);
+                        IdleAnimation.LoadOnBattleCard();
+                        IdleAnimation.Position = new Vector2(1750, 190);
+                        Context.SelfCreature.Animation = IdleAnimation;
                     }
 
                     break;
@@ -495,9 +495,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Context.ListActivatedEffect.Clear();
                         if (!Context.SelfCreature.Creature.UseCardAnimation)
                         {
-                            BattleCardAnimation UnusedIdleAnimation = new BattleCardAnimation(Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true, true, false, null);
-                            UnusedIdleAnimation.LoadOnBattleCard();
-                            Context.SelfCreature.Animation.Position = new Vector2(1750, 190);
+                            CreatureCardAnimation IdleAnimation = new CreatureCardAnimation(Context.SelfCreature.Creature.IdleAnimationPath, Context.SelfCreature, true, true, false, null);
+                            IdleAnimation.LoadOnBattleCard();
+                            IdleAnimation.Position = new Vector2(1750, 190);
+                            Context.SelfCreature.Animation = IdleAnimation;
                         }
 
                         PhasesChoice = PhasesChoices.PrepareAttackPhase;
@@ -531,7 +532,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
                     }
 
-                    // The last step's animations play before the battle ends.
                     if (!ResultSequence.IsComplete)
                     {
                         ResultSequence.AdvanceBattleSequence();
@@ -646,7 +646,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PhasesChoice = PhasesChoices.BattleResults;
         }
 
-        // Plays the next step of the attack under way, or of the following attack once it is over.
         private void StartNextAttackPhase()
         {
             if (ActiveAttack == null || ActiveAttack.IsComplete)
@@ -732,7 +731,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ShowAttackAnimation(ListAttackAnimation[0]);
         }
 
-        // Once the damage is taken: the reflection and the reflected hit, then the attacker's confusion.
         private void StartDamageAnimation(SimulatedBattleAttack StartedAttack)
         {
             BattleCreatureInfo FirstAttacker = StartedAttack.Attacker;
@@ -756,16 +754,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private BattleCardAnimation LoadAttackAnimation(bool AnimationOnRight, string AnimationPath, BattleCreatureInfo AnimatedCreature)
+        private CreatureCardAnimation LoadAttackAnimation(bool AnimationOnRight, string AnimationPath, BattleCreatureInfo AnimatedCreature)
         {
-            BattleCardAnimation AttackAnimation = new BattleCardAnimation(AnimationPath, AnimatedCreature, AnimationOnRight, false, false, Content);
+            CreatureCardAnimation AttackAnimation = new CreatureCardAnimation(AnimationPath, AnimatedCreature, AnimationOnRight, false, false, Content);
             AttackAnimation.LoadOnBattleCard();
             return AttackAnimation;
         }
 
-        private BattleCardAnimation LoadCardAttackAnimation(bool AnimationOnRight, string AnimationPath, BattleCreatureInfo AnimatedCreature, string DeathAnimationPath)
+        private CreatureCardAnimation LoadCardAttackAnimation(bool AnimationOnRight, string AnimationPath, BattleCreatureInfo AnimatedCreature, string DeathAnimationPath)
         {
-            BattleCardAnimation AttackAnimation = LoadAttackAnimation(AnimationOnRight, AnimationPath, AnimatedCreature);
+            CreatureCardAnimation AttackAnimation = LoadAttackAnimation(AnimationOnRight, AnimationPath, AnimatedCreature);
             if (AnimatedCreature.FinalHP <= 0 && DeathAnimationPath != null)
             {
                 AnimatedCreature.PendingCardDeathAnimationPath = DeathAnimationPath;
@@ -1164,7 +1162,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Phases UI
 
-        private bool UpdateBattleIntro(GameTime Frame)
+        private bool UpdateBattleIntro(GameTime gameTime)
         {
             if (BattleIntroTime >= 8)
             {
@@ -1173,9 +1171,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (BattleIntroTime >= 2 && Context.SelfCreature.Animation != null)
             {
-                Context.SelfCreature.Animation.Update(Frame);
+                Context.SelfCreature.Animation.Update(gameTime);
             }
-            BattleIntroTime += Frame.ElapsedGameTime.TotalSeconds;
+            BattleIntroTime += gameTime.ElapsedGameTime.TotalSeconds;
             return true;
         }
 
@@ -1218,7 +1216,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleIntroTime = 0;
             if (!Context.SelfCreature.Creature.UseCardAnimation)
             {
-                BattleCardAnimation UnusedMoveInAnimation = new BattleCardAnimation(Context.SelfCreature.Creature.MoveInAnimationPath, Context.SelfCreature, true, true, false, null);
+                CreatureCardAnimation UnusedMoveInAnimation = new CreatureCardAnimation(Context.SelfCreature.Creature.MoveInAnimationPath, Context.SelfCreature, true, true, false, null);
                 UnusedMoveInAnimation.LoadOnBattleCard();
                 Context.SelfCreature.Animation.Position = new Vector2(1750, 190);
             }

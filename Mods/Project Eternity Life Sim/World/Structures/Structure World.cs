@@ -91,6 +91,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NextId = 1;
         }
 
+        internal Structure Find(int Id)
+        {
+            DicId.TryGetValue(Id, out Structure House);
+            return House;
+        }
+
         /// <summary>
         /// Rebuilds a saved structure under its saved id.
         /// </summary>
@@ -99,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Restore(Id, Lot, OriginX, OriginY, Buildings, Furniture, true, null, null);
         }
 
-        public Structure RestoreWild(int Id, MapInfo StorageChunk, double OriginX, double OriginY, IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture)
+        public Structure RestoreWild(int Id, MapInfo StorageChunk, double OriginX, double OriginY, IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture, string Name = "")
         {
             if (StorageChunk == null || StorageChunk.MapMapContainer == null)
             {
@@ -118,7 +124,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 throw new InvalidOperationException("Structure " + Id + " is already loaded.");
             }
 
-            return Restore(Id, null, OriginX, OriginY, Buildings, Furniture, false, StorageChunk.ChunkX, StorageChunk.ChunkZ);
+            Structure Restored = Restore(Id, null, OriginX, OriginY, Buildings, Furniture, false, StorageChunk.ChunkX, StorageChunk.ChunkZ);
+            Restored.Name = Name;
+            return Restored;
         }
 
         internal Structure RestoreProxy(int Id, BuildingZone Lot, double OriginX, double OriginY, BoundingBox Bounds)
@@ -319,6 +327,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Owner.Take(Piece);
             Refresh(Owner);
+            WorldStream.QueueWildStructureSave(Owner);
         }
 
         public void Remove(PlacedPiece Piece)
@@ -339,16 +348,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FurnitureUse.ReleaseAll(Furniture);
             }
 
+            WorldStream.QueueWildStructureSave(Owner);
             Owner.Release(Piece);
             if (Owner.Count == 0)
             {
-                Drop(Owner);
-                if (Owner.Lot != null && Owner.Lot.Structure == Owner)
-                {
-                    Owner.Lot.Structure = null;
-                    Owner.Lot.StructureId = 0;
-                }
-
+                RemoveEmptyStructure(Owner);
                 return;
             }
 
@@ -403,6 +407,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Gather(MinX, MinY, MaxX, MaxY, Found);
                 }
             }
+        }
+
+        internal void GatherBuildingView(List<MapInfo> ListTerrain, Vector3 Eye, float Reach, List<Structure> ListVisible, Vector3? EditorFocus = null)
+        {
+            Overlapping(ListTerrain, 0f, ListVisible);
+            if (EditorFocus.HasValue)
+            {
+                Vector3 Focus = EditorFocus.Value;
+                Gather(Focus.X - Reach, Focus.Z - Reach, Focus.X + Reach, Focus.Z + Reach, ListVisible);
+            }
+            // Retain loaded lot exteriors even when their terrain chunk is still streaming.
+            int FirstLot = ListVisible.Count;
+            Gather(Eye.X - Reach, Eye.Z - Reach, Eye.X + Reach, Eye.Z + Reach, ListVisible);
+            int Kept = FirstLot;
+            for (int S = FirstLot; S < ListVisible.Count; S++)
+            {
+                Structure NearbyLot = ListVisible[S];
+                if (NearbyLot.Lot != null && NearbyLot.PiecesLoaded)
+                {
+                    ListVisible[Kept++] = NearbyLot;
+                }
+            }
+            ListVisible.RemoveRange(Kept, ListVisible.Count - Kept);
         }
 
         public void Around(MapInfo Chunk, float Pad, List<Structure> Found)
@@ -514,6 +541,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static void Solids(IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, Vector2 Shift, List<BoxVolume> Into, PlacedPiece Ignore = null)
         {
+            Solids(Furniture, Buildings, Shift, Into, Ignore, null);
+        }
+
+        internal static void Solids(IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, Vector2 Shift, List<BoxVolume> Into, PlacedPiece Ignore, FurnitureItem OmittedObstacle)
+        {
             if (Into == null)
             {
                 return;
@@ -523,9 +555,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (FurnitureItem ActiveFurniture in Furniture)
                 {
-                    if (ActiveFurniture != null && ActiveFurniture != Ignore && ActiveFurniture.BlocksBody())
+                    if (ActiveFurniture != null && ActiveFurniture != Ignore && ActiveFurniture != OmittedObstacle && ActiveFurniture.BlocksBody())
                     {
-                        Into.Add(Moved(ActiveFurniture.Body, Shift));
+                        if (BuiltDoor.SharesOpening(Ignore, ActiveFurniture))
+                        {
+                            Into.Add(Moved(BuiltDoor.Swung(ActiveFurniture, 1f), Shift));
+                            continue;
+                        }
+                        foreach (BoxVolume Solid in ActiveFurniture.CollisionVolumes())
+                        {
+                            Into.Add(Moved(Solid, Shift));
+                        }
                     }
                 }
             }
@@ -546,6 +586,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Into.Add(Moved(ActiveBuilding.Body, Shift));
                 }
+                if (ActiveBuilding.BlocksWithModel())
+                {
+                    foreach (BoxVolume Solid in ActiveBuilding.ModelSolids())
+                    {
+                        Into.Add(Moved(Solid, Shift));
+                    }
+                }
 
                 BoxVolume Hull;
                 if (ActiveBuilding.TryHull(out Hull))
@@ -561,16 +608,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static void SolidsAround(MapInfo Chunk, float Pad, List<BoxVolume> Into, PlacedPiece Ignore = null)
         {
+            SolidsAround(Chunk, Pad, Into, Ignore, null);
+        }
+
+        internal static void SolidsAround(MapInfo Chunk, float Pad, List<BoxVolume> Into, PlacedPiece Ignore, FurnitureItem OmittedObstacle)
+        {
             if (Chunk == null || Into == null)
             {
                 return;
             }
 
-            Solids(Chunk.LooseFurniture, Chunk.LooseBuildings, Vector2.Zero, Into, Ignore);
-            StructureSolidsAround(Chunk, Pad, Into, Ignore);
+            Solids(Chunk.LooseFurniture, Chunk.LooseBuildings, Vector2.Zero, Into, Ignore, OmittedObstacle);
+            StructureSolidsAround(Chunk, Pad, Into, Ignore, OmittedObstacle);
         }
 
         public static void StructureSolidsAround(MapInfo Chunk, float Pad, List<BoxVolume> Into, PlacedPiece Ignore = null)
+        {
+            StructureSolidsAround(Chunk, Pad, Into, Ignore, null);
+        }
+
+        internal static void StructureSolidsAround(MapInfo Chunk, float Pad, List<BoxVolume> Into, PlacedPiece Ignore, FurnitureItem OmittedObstacle)
         {
             if (Chunk == null || Into == null || Chunk.Structures == null)
             {
@@ -581,7 +638,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chunk.Structures.Around(Chunk, Pad, ListActiveNear);
             foreach (Structure ActiveStructure in ListActiveNear)
             {
-                Solids(ActiveStructure.Furniture, ActiveStructure.Buildings, Between(Chunk, ActiveStructure), Into, Ignore);
+                Solids(ActiveStructure.Furniture, ActiveStructure.Buildings, Between(Chunk, ActiveStructure), Into, Ignore, OmittedObstacle);
             }
         }
 
@@ -590,12 +647,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static void SolidsWithin(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY, List<BoxVolume> Into, PlacedPiece Ignore = null)
         {
+            SolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Into, Ignore, null);
+        }
+
+        internal static void SolidsWithin(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY, List<BoxVolume> Into, PlacedPiece Ignore, FurnitureItem OmittedObstacle)
+        {
             if (Chunk == null || Into == null)
             {
                 return;
             }
 
-            Solids(Chunk.LooseFurniture, Chunk.LooseBuildings, Vector2.Zero, Into, Ignore);
+            Solids(Chunk.LooseFurniture, Chunk.LooseBuildings, Vector2.Zero, Into, Ignore, OmittedObstacle);
             if (Chunk.Structures == null)
             {
                 return;
@@ -606,11 +668,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chunk.Structures.Overlapping(MinX + Origin.X, MinY + Origin.Y, MaxX + Origin.X, MaxY + Origin.Y, ListFound);
             foreach (Structure ActiveStructure in ListFound)
             {
-                Solids(ActiveStructure.Furniture, ActiveStructure.Buildings, Between(Chunk, ActiveStructure), Into, Ignore);
+                Solids(ActiveStructure.Furniture, ActiveStructure.Buildings, Between(Chunk, ActiveStructure), Into, Ignore, OmittedObstacle);
             }
         }
 
         public static void StructureSolidsWithin(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY, List<BoxVolume> Into, PlacedPiece Ignore = null)
+        {
+            StructureSolidsWithin(Chunk, MinX, MinY, MaxX, MaxY, Into, Ignore, null);
+        }
+
+        internal static void StructureSolidsWithin(MapInfo Chunk, float MinX, float MinY, float MaxX, float MaxY, List<BoxVolume> Into, PlacedPiece Ignore, FurnitureItem OmittedObstacle)
         {
             if (Chunk == null || Into == null || Chunk.Structures == null)
             {
@@ -622,7 +689,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chunk.Structures.Overlapping(MinX + Origin.X, MinY + Origin.Y, MaxX + Origin.X, MaxY + Origin.Y, ListFound);
             foreach (Structure ActiveStructure in ListFound)
             {
-                Solids(ActiveStructure.Furniture, ActiveStructure.Buildings, Between(Chunk, ActiveStructure), Into, Ignore);
+                Solids(ActiveStructure.Furniture, ActiveStructure.Buildings, Between(Chunk, ActiveStructure), Into, Ignore, OmittedObstacle);
             }
         }
 
@@ -735,6 +802,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void Queue(Structure Stale)
         {
             ListStale.Add(Stale);
+            WorldStream.QueueWildStructureSave(Stale);
         }
 
         public static Vector2 OriginOf(MapInfo Home)
@@ -776,6 +844,77 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Candidate.Stamp = Stamp;
             Found.Add(Candidate);
+        }
+
+        internal void ChangeLot(Structure House, BuildingZone Lot, Point Storage)
+        {
+            if (House.Lot != null)
+            {
+                House.Lot.Structure = null;
+                House.Lot.StructureId = 0;
+            }
+            House.Lot = Lot;
+            if (Lot == null)
+            {
+                House.StorageChunkX = Storage.X;
+                House.StorageChunkZ = Storage.Y;
+                if (Saved.Remove(House.Id))
+                {
+                    Deleted.Add(House.Id);
+                }
+            }
+            else
+            {
+                House.StorageChunkX = null;
+                House.StorageChunkZ = null;
+                Deleted.Remove(House.Id);
+                Lot.Structure = House;
+                Lot.StructureId = House.Id;
+            }
+            House.SavedRevision = -1;
+            WorldStream.QueueChunkSave(WorldStream.ChunkAt(Storage.X, Storage.Y, true));
+        }
+
+        internal void RemoveLotHouse(Structure House)
+        {
+            foreach (FurnitureItem Furnishing in House.Furniture)
+            {
+                FurnitureUse.ReleaseAll(Furnishing);
+            }
+            Drop(House);
+            House.Lot.Structure = null;
+            House.Lot.StructureId = 0;
+        }
+
+        internal void RemoveEmptyStructure(Structure House)
+        {
+            Drop(House);
+            if (House.Lot != null && House.Lot.Structure == House)
+            {
+                House.Lot.Structure = null;
+                House.Lot.StructureId = 0;
+            }
+        }
+
+        internal void ReturnLotHouse(Structure House)
+        {
+            ReturnStructure(House);
+        }
+
+        internal void ReturnStructure(Structure House)
+        {
+            House.Gone = false;
+            House.Slot = ListStructure.Count;
+            if (House.Lot != null)
+            {
+                House.Lot.Structure = House;
+                House.Lot.StructureId = House.Id;
+            }
+            House.SavedRevision = -1;
+            Deleted.Remove(House.Id);
+            DicId.Add(House.Id, House);
+            ListStructure.Add(House);
+            Refresh(House);
         }
 
         void Drop(Structure Gone)

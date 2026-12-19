@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
@@ -68,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            return PracticeMath.VersatileOffer(Owner.Session.Practice.Fighter.Combat.EquippedWeapon());
+            return PracticeMath.VersatileOffer(Owner.Session.Practice.Fighter, Owner.Session.Practice.Fighter.Combat.EquippedWeapon());
         }
 
         void Watch()
@@ -222,7 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             MapInfo Map = Owner.Cursor.CurrentMapInfo;
             Vector3 Spot = Cursor.WalkTarget();
-            if (!PracticeInteraction.QueuePracticeStride(Fight.Fighter, Spot, Map, Fight.Dummy))
+            if (!GiveStrideOrder(Fight.Fighter, Spot, Map, Fight.Dummy))
             {
                 Fight.LastResult = "Can't stride there.";
                 return;
@@ -268,6 +269,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TextHelper.DrawText(g, Line, new Vector2(40, 48), Color.LightGray);
+        }
+
+        // Orders the fighter to walk to the spot when the path fits in one stride.
+        private static bool GiveStrideOrder(PlayerCharacter Fighter, Vector3 Spot, MapInfo Map, FurnitureItem Dummy)
+        {
+            if (Fighter == null || Map == null)
+            {
+                return false;
+            }
+
+            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
+            if (!CharacterJourney.AppendTravelSteps(Fighter, Map, Spot, ListSteps, FurnitureUse.GetFurnitureNavigationCuts(Dummy, Map)))
+            {
+                return false;
+            }
+
+            if (!PracticeMath.StrideFits(PracticeMath.PathLength(ListSteps), PracticeMath.StrideUnits(Fighter)))
+            {
+                return false;
+            }
+
+            Fighter.Orders.GiveOrder("Stride", ListSteps);
+            return true;
         }
     }
 
@@ -437,7 +461,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Who != null)
             {
-                AddToPanelListAndSelect(new ActionPanelViewCharacterLogs(Owner, Who, MapManager, ListActionMenuChoice));
+                AddToPanelListAndSelect(new ActionPanelViewLogs(Owner, MapManager, ListActionMenuChoice, Who, null, null, ActionPanelViewLogs.LogViews.Journal));
             }
 
             RemoveFromPanelList(this);

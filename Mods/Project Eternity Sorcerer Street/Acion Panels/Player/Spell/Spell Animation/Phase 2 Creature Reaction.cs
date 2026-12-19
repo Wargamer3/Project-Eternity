@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Lets the target finish its hit reaction when it outlasts the spell's effect animation.</summary>
     public sealed class ActionPanelSpellHitReactionPhase : ActionPanelSpellAnimation
     {
         public ActionPanelSpellHitReactionPhase(SorcererStreetMap Map, SpellAnimationContent ActiveSpellAnimation)

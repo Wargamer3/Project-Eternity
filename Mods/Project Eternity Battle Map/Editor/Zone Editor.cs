@@ -108,7 +108,9 @@ namespace ProjectEternity.Editors.MapEditor
         {
             if (lsTimePeriod.SelectedIndex >= 0)
             {
-                ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex].WeatherType = (TimePeriod.WeatherTypes)cbWeatherType.SelectedIndex;
+                TimePeriod SelectedPeriod = ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex];
+                SelectedPeriod.SetWeather((TimePeriod.WeatherTypes)cbWeatherType.SelectedIndex, SelectedPeriod.VisibilityType);
+                txtWindSpeed.Value = (decimal)SelectedPeriod.WindSpeed;
             }
         }
 
@@ -124,7 +126,9 @@ namespace ProjectEternity.Editors.MapEditor
         {
             if (lsTimePeriod.SelectedIndex >= 0)
             {
-                ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex].VisibilityType = (TimePeriod.VisibilityTypes)cbVisibilityType.SelectedIndex;
+                TimePeriod SelectedPeriod = ZoneToEdit.ListTimePeriod[lsTimePeriod.SelectedIndex];
+                SelectedPeriod.SetWeather(SelectedPeriod.WeatherType, (TimePeriod.VisibilityTypes)cbVisibilityType.SelectedIndex);
+                txtWindSpeed.Value = (decimal)SelectedPeriod.WindSpeed;
             }
         }
 

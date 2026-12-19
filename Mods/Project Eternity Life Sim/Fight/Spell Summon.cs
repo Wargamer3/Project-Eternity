@@ -1,0 +1,60 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // What a spell summons, gathered from the effects of its Spell Cast moment: a bestiary creature with one of the traits, none of the excluded ones,
+    // of the level or lower. The spell user chooses it among the spell's choices.
+    public sealed class SpellSummon
+    {
+        public bool IsSummoning;
+        public int MaxLevel;
+        public readonly List<string> ListTraitPath;
+        public readonly List<string> ListExcludedTraitPath;
+
+        public SpellSummon()
+        {
+            ListTraitPath = new List<string>();
+            ListExcludedTraitPath = new List<string>();
+        }
+
+        public bool IsRequested()
+        {
+            return IsSummoning;
+        }
+
+        // The creature has one of the traits, none of the excluded ones, and is not above the level.
+        public bool CanSummon(BestiaryEntry Creature)
+        {
+            if (Creature.Level > MaxLevel)
+            {
+                return false;
+            }
+
+            foreach (string ExcludedTraitPath in ListExcludedTraitPath)
+            {
+                if (Creature.GetAbilityPaths().Contains(ExcludedTraitPath))
+                {
+                    return false;
+                }
+            }
+
+            foreach (string TraitPath in ListTraitPath)
+            {
+                if (Creature.GetAbilityPaths().Contains(TraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void Clear()
+        {
+            IsSummoning = false;
+            MaxLevel = 0;
+            ListTraitPath.Clear();
+            ListExcludedTraitPath.Clear();
+        }
+    }
+}

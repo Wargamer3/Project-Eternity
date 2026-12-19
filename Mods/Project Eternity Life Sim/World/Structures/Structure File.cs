@@ -12,12 +12,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class StructureFile
     {
         public const int Format = 3;
+        // The index stores each lot building's name and room roles after its bounds.
+        const int IndexFormat = 5;
 
         /// <summary>
         /// Writes changed lot-owned structures and structures intersecting Touched.
         /// Files of lot structures that no longer exist are deleted.
         /// </summary>
-        public static void Save(WorldSlot Slot, StructureWorld World, MapInfo Touched)
+        public static void Save(WorldSlot Slot, StructureWorld World, MapInfo Touched, bool Snapshot = false)
         {
             Directory.CreateDirectory(Slot.StructureFolder);
             World.Settle();
@@ -58,15 +60,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Write(Slot, ActiveStructure, ListFurniture);
-                ActiveStructure.SavedRevision = ActiveStructure.Revision;
-                World.Saved.Add(ActiveStructure.Id);
+                if (!Snapshot)
+                {
+                    ActiveStructure.SavedRevision = ActiveStructure.Revision;
+                    World.Saved.Add(ActiveStructure.Id);
+                }
             }
 
-            List<int> ListDeleted = new List<int>(World.Deleted);
-            foreach (int ActiveId in ListDeleted)
+            List<int> ListDeletedStructureId = new List<int>(World.Deleted);
+            foreach (int DeletedStructureId in ListDeletedStructureId)
             {
-                File.Delete(Slot.StructurePath(ActiveId));
-                World.Deleted.Remove(ActiveId);
+                File.Delete(Slot.StructurePath(DeletedStructureId));
+                if (!Snapshot)
+                {
+                    World.Deleted.Remove(DeletedStructureId);
+                }
             }
 
             WriteIndex(Slot, World, ListIndexed);
@@ -138,7 +146,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
         
         
-                        World.RestoreProxy(Id, Lot, OriginX, OriginY, new BoundingBox(new Vector3((float)MinX, (float)MinY, 0f), new Vector3((float)MaxX, (float)MaxY, 0f)));
+                        Structure House = World.RestoreProxy(Id, Lot, OriginX, OriginY, new BoundingBox(new Vector3((float)MinX, (float)MinY, 0f), new Vector3((float)MaxX, (float)MaxY, 0f)));
+                        House.Name = BR.ReadString();
+                        ReadRoomRoles(BR, House);
                     }
         
         
@@ -230,6 +240,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        internal static void BeginPieceRead(WorldSlot Slot, Structure Target)
+        {
+            if (Target.PieceRead == null)
+            {
+                string PathName = Slot.StructurePath(Target.Id);
+                Target.PieceRead = System.Threading.Tasks.Task.Run(() => File.ReadAllBytes(PathName));
+            }
+        }
+
         public static void LoadPieces(WorldSlot Slot, StructureWorld World, Structure Target)
         {
             if (Target == null || Target.World != World || Target.PiecesLoaded)
@@ -239,7 +258,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             string PathName = Slot.StructurePath(Target.Id);
-            using (FileStream Stream = new FileStream(PathName, FileMode.Open, FileAccess.Read))
+            Stream PieceSource;
+            if (Target.PieceRead == null)
+            {
+                PieceSource = File.OpenRead(PathName);
+            }
+            else
+            {
+                System.Threading.Tasks.Task<byte[]> PendingRead = Target.PieceRead;
+                Target.PieceRead = null;
+                PieceSource = new MemoryStream(PendingRead.GetAwaiter().GetResult(), false);
+            }
+
+            using (Stream Stream = PieceSource)
             {
                 using (BinaryReader BR = new BinaryReader(Stream))
                 {
@@ -286,25 +317,90 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 using (BinaryWriter BW = new BinaryWriter(Stream))
                 {
-                    WriteHeader(BW, (byte)'S');
-                    BW.Write(Target.Id);
-                    int Selectedvalue;
-
-                    if (Target.Lot == null)
+                    int LotId = -1;
+                    if (Target.Lot != null)
                     {
-                        Selectedvalue = -1;
+                        LotId = Target.Lot.Id;
                     }
-                    else
-                    {
-                        Selectedvalue = Target.Lot.Id;
-                    }
-
-                    BW.Write(Selectedvalue);
-                    BW.Write(Target.OriginX);
-                    BW.Write(Target.OriginY);
-                    ChunkFile.WriteBuildings(BW, Target.Buildings);
-                    ChunkFile.WriteFurniture(BW, Furniture);
+                    WritePieces(BW, Target.Id, LotId, Target.OriginX, Target.OriginY, Target.Buildings, Furniture);
                 }
+            }
+        }
+
+        static void WritePieces(BinaryWriter Writer, int Id, int LotId, double OriginX, double OriginY, IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture)
+        {
+            WriteHeader(Writer, (byte)'S');
+            Writer.Write(Id);
+            Writer.Write(LotId);
+            Writer.Write(OriginX);
+            Writer.Write(OriginY);
+            ChunkFile.WriteBuildings(Writer, Buildings);
+            ChunkFile.WriteFurniture(Writer, Furniture);
+        }
+
+        internal static void WriteGroup(string PathName, BuildResult Group)
+        {
+            using (FileStream Stream = new FileStream(PathName, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                WriteGroup(Stream, Group);
+            }
+        }
+
+        // Writes the group into a stream the caller owns, such as a package entry.
+        internal static void WriteGroup(Stream Output, BuildResult Group)
+        {
+            using (BinaryWriter Writer = new BinaryWriter(Output, System.Text.Encoding.UTF8, true))
+            {
+                WritePieces(Writer, 1, -1, 0d, 0d, Group.AddBuilding, Group.AddFurniture);
+            }
+        }
+
+        internal static BuildResult ReadGroup(string PathName, bool KeepCatalogIds = false)
+        {
+            using (FileStream Stream = File.OpenRead(PathName))
+            {
+                return ReadGroup(Stream, PathName, KeepCatalogIds);
+            }
+        }
+
+        // Reads a group from a seekable stream the caller owns, such as a package entry copied to memory. SourceName names it in errors.
+        internal static BuildResult ReadGroup(Stream Stream, string SourceName, bool KeepCatalogIds)
+        {
+            using (BinaryReader Reader = new BinaryReader(Stream, System.Text.Encoding.UTF8, true))
+            {
+                ReadHeader(Reader, SourceName, (byte)'S');
+                Reader.ReadInt32(); // Source structure and lot IDs do not belong to the placed copy.
+                Reader.ReadInt32();
+                Reader.ReadDouble(); // Saved group coordinates are relative to their placement pivot.
+                Reader.ReadDouble();
+                BuildResult Group = new BuildResult();
+                Group.AddBuilding.AddRange(ChunkFile.ReadBuildings(Reader));
+                Group.AddFurniture.AddRange(ChunkFile.ReadFurniture(Reader));
+                if (Stream.Position != Stream.Length || Group.AddBuilding.Count + Group.AddFurniture.Count == 0)
+                {
+                    return null;
+                }
+                if (!KeepCatalogIds)
+                {
+                    foreach (BuildingItem Building in Group.AddBuilding)
+                    {
+                        Building.CatalogMemberId = Guid.Empty;
+                    }
+                }
+                foreach (FurnitureItem Furnishing in Group.AddFurniture)
+                {
+                    if (!KeepCatalogIds)
+                    {
+                        Furnishing.CatalogMemberId = Guid.Empty;
+                    }
+                    Furnishing.PlaytestId = Guid.Empty;
+                    if (Furnishing.Interaction == "Dungeon Gate")
+                    {
+                        Furnishing.EntranceId = Guid.NewGuid();
+                    }
+                }
+                Group.Valid = true;
+                return Group;
             }
         }
 
@@ -317,19 +413,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WriteHeader(BW, (byte)'I');
                     BW.Write(World.NextId);
                     BW.Write(Indexed.Count);
-                    foreach (Structure ActiveStructure in Indexed)
+                    foreach (Structure IndexedStructure in Indexed)
                     {
-                        BoundingBox Box = ActiveStructure.Bounds;
-                        BW.Write(ActiveStructure.Id);
-                        BW.Write(ActiveStructure.Lot.Id);
-                        BW.Write(ActiveStructure.OriginX);
-                        BW.Write(ActiveStructure.OriginY);
+                        BoundingBox Box = IndexedStructure.Bounds;
+                        BW.Write(IndexedStructure.Id);
+                        BW.Write(IndexedStructure.Lot.Id);
+                        BW.Write(IndexedStructure.OriginX);
+                        BW.Write(IndexedStructure.OriginY);
                         BW.Write((double)Box.Min.X);
                         BW.Write((double)Box.Min.Y);
                         BW.Write((double)Box.Max.X);
                         BW.Write((double)Box.Max.Y);
+                        BW.Write(IndexedStructure.Name);
+                        WriteRoomRoles(BW, IndexedStructure);
                     }
                 }
+            }
+        }
+
+        static void WriteRoomRoles(BinaryWriter BW, Structure House)
+        {
+            BW.Write(House.ListRoomRoles.Count);
+            foreach (RoomRoleMark ActiveMark in House.ListRoomRoles)
+            {
+                BW.Write(ActiveMark.Point.X);
+                BW.Write(ActiveMark.Point.Y);
+                BW.Write(ActiveMark.Point.Z);
+                BW.Write(RoomRoleMark.ListRoleOrder.IndexOf(ActiveMark.Role));
+            }
+        }
+
+        static void ReadRoomRoles(BinaryReader BR, Structure House)
+        {
+            int Count = BR.ReadInt32();
+            House.ListRoomRoles.Clear();
+            for (int M = 0; M < Count; M++)
+            {
+                Vector3 Point = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+                House.ListRoomRoles.Add(new RoomRoleMark(Point, RoomRoleMark.ListRoleOrder[BR.ReadInt32()]));
             }
         }
 
@@ -378,10 +499,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write((byte)'S');
             BW.Write(Kind);
             BW.Write((byte)'1');
-            BW.Write(Format);
+            if (Kind == (byte)'I')
+            {
+                BW.Write(IndexFormat);
+            }
+            else
+            {
+                BW.Write(Format);
+            }
         }
 
-        static int ReadHeader(BinaryReader BR, string PathName, byte Kind)
+        static void ReadHeader(BinaryReader BR, string PathName, byte Kind)
         {
             byte[] ArrayMagic = BR.ReadBytes(4);
             if (ArrayMagic.Length < 4 || ArrayMagic[0] != (byte)'L' || ArrayMagic[1] != (byte)'S' || ArrayMagic[2] != Kind || ArrayMagic[3] != (byte)'1')
@@ -395,12 +523,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Version = BR.ReadInt32();
-            if (Version != Format)
+            int Expected = Format;
+            if (Kind == (byte)'I')
             {
-                throw new InvalidDataException(PathName + " is structure format " + Version + ", this build reads " + Format + ".");
+                Expected = IndexFormat;
             }
-
-            return Version;
+            if (Version != Expected)
+            {
+                throw new InvalidDataException(PathName + " is structure format " + Version + ", this build reads " + Expected + ".");
+            }
         }
     }
 }

@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class TakeSelectedCardEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Take Selected Card";
+        private const int MaximumHeldCardsBase = 3;
+        private const int EffectivenessPerHeldCard = 3;
 
         public TakeSelectedCardEffect()
             : base(Name, false)
@@ -28,10 +30,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
 
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
+            if (SpellContext.Location == SpellActivationContext.CardLocations.Hand && SpellContext.Target != SpellContext.SpellUser && HasEnoughOfStolenTypeAI(SpellContext))
+            {
+                Params.AIEffectPreview.TargetExcludedByAI = true;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
             ResourceEstimates.EstimateTakingSelectedCard(out bool SelectedCardEstimated);
             return SelectedCardEstimated;
+        }
+
+        private bool HasEnoughOfStolenTypeAI(SpellActivationContext SpellContext)
+        {
+            string StolenCardType = SpellContext.SelectedCardType;
+            if (SpellContext.SelectedCard != null)
+            {
+                StolenCardType = SpellContext.SelectedCard.CardType;
+            }
+
+            int MaximumHeldCards = MaximumHeldCardsBase - Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness / EffectivenessPerHeldCard;
+            return SpellContext.SpellUser.GetHandCardCount(StolenCardType) > MaximumHeldCards;
         }
 
         public override bool CanActivate()

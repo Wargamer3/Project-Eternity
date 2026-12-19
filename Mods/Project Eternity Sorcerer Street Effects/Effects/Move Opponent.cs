@@ -8,6 +8,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Move Opponent";
 
+        private SorcererStreetBattleContext.BattleExitDestinations _Destination = SorcererStreetBattleContext.BattleExitDestinations.VacantLand;
+
         private string _LeftAnimation = string.Empty;
         private string _RightAnimation = string.Empty;
 
@@ -23,12 +25,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _Destination = (SorcererStreetBattleContext.BattleExitDestinations)BR.ReadByte();
             _LeftAnimation = BR.ReadString();
             _RightAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write((byte)_Destination);
             BW.Write(_LeftAnimation);
             BW.Write(_RightAnimation);
         }
@@ -46,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             BattleCreatureInfo Opponent = LocalContext.OpponentCreature;
             Opponent.DisplacedFromBattle = true;
-            Opponent.ExitDestination = SorcererStreetBattleContext.BattleExitDestinations.VacantLand;
+            Opponent.ExitDestination = _Destination;
             Opponent.DamageReceived = 0;
             BattleDisplacementAnimationHelper.QueueCreatureDisplacementAnimation(Params.GlobalContext, Opponent, _LeftAnimation, _RightAnimation);
             return "Move opponent out of battle";
@@ -56,6 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MoveOpponentEffect NewEffect = new MoveOpponentEffect(Params);
 
+            NewEffect._Destination = _Destination;
             NewEffect._LeftAnimation = _LeftAnimation;
             NewEffect._RightAnimation = _RightAnimation;
 
@@ -66,11 +71,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MoveOpponentEffect SourceEffect = (MoveOpponentEffect)Copy;
 
+            _Destination = SourceEffect._Destination;
             _LeftAnimation = SourceEffect._LeftAnimation;
             _RightAnimation = SourceEffect._RightAnimation;
         }
 
         #region Properties
+
+        [Category("Effect")]
+        [Description("Where the opponent goes when it leaves the battle: a vacant land, or its owner's hand.")]
+        [DefaultValue(SorcererStreetBattleContext.BattleExitDestinations.VacantLand)]
+        public SorcererStreetBattleContext.BattleExitDestinations Destination
+        {
+            get
+            {
+                return _Destination;
+            }
+            set
+            {
+                _Destination = value;
+            }
+        }
 
         [Category("Animation")]
         [Description("The animation played when the displaced creature is on the left. Leave empty to play none.")]

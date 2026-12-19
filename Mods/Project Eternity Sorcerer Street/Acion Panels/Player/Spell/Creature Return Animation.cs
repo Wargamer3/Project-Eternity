@@ -14,7 +14,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Player Owner;
         private readonly CreatureCard Card;
         private readonly string AnimationPath;
-        private BattleCardAnimation Animation;
+        private readonly SystemMessage ReturnMessage;
+        private CreatureCardAnimation Animation;
         private double MessageSeconds;
 
         public ActionPanelCreatureReturnAnimation(SorcererStreetMap Map, Player Owner, CreatureCard Card, string AnimationPath)
@@ -23,6 +24,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Owner = Owner;
             this.Card = Card;
             this.AnimationPath = AnimationPath;
+            ReturnMessage = new SystemMessage();
+            ReturnMessage.AddLine(Owner.Name + "'s");
+            ReturnMessage.AddLine(Card.Name);
+            ReturnMessage.AddLine("returned to the hand.");
         }
 
         public override void OnSelect()
@@ -33,13 +38,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             BattleCreatureInfo ReturningCreature = new BattleCreatureInfo(Card, Owner, null);
-            BattleCardAnimation LoadedAnimation = new BattleCardAnimation(AnimationPath, ReturningCreature, false, false, true, Map.Content);
-            LoadedAnimation.SetDisplayedItem(Card, null);
+            CreatureCardAnimation LoadedAnimation = new CreatureCardAnimation(AnimationPath, ReturningCreature, false, false, true, Map.Content);
+            LoadedAnimation.SetPresentedCard(Card, null);
             LoadedAnimation.LoadOnBattleCard();
             Animation = LoadedAnimation;
-            // The returning creature has no battle card on screen, so the animation fills the screen.
             Animation.Position = new Vector2(Constants.Width / 2f, Constants.Height / 2f);
-            Animation.Scale = new Vector2(Math.Min(Constants.Width / Convert.ToSingle(Animation.Screen.ScreenWidth), Constants.Height / Convert.ToSingle(Animation.Screen.ScreenHeight)));
+            Animation.Scale = new Vector2(Math.Min(Constants.Width / Convert.ToSingle(Animation.Animation.ScreenWidth), Constants.Height / Convert.ToSingle(Animation.Animation.ScreenHeight)));
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -103,18 +107,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            float Scale = Constants.Height / 720f;
-            Vector2 Center = new Vector2(Constants.Width * 639f / 1280, 549 * Scale);
-            float Line = Map.fntMenuText.LineSpacing;
-            string OwnerText = Owner.Name + "'s";
-            const string ReturnText = "returned to the hand.";
-            float Width = Math.Max(Map.fntMenuText.MeasureString(ReturnText).X, Math.Max(Map.fntMenuText.MeasureString(Card.Name).X, Map.fntMenuText.MeasureString(OwnerText).X)) + 40 * Scale;
-            float Height = Line * 3 + 20 * Scale;
-            MenuHelper.DrawBorderlessBox(g, Center - new Vector2(Width, Height) / 2, (int)Width, (int)Height);
-            Vector2 Position = Center - new Vector2(0, Line * 1.5f);
-            g.DrawStringMiddleAligned(Map.fntMenuText, OwnerText, Position, Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, Card.Name, Position + new Vector2(0, Line), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, ReturnText, Position + new Vector2(0, 2 * Line), Color.White);
+            ReturnMessage.Draw(g, Map.fntMenuText);
         }
 
         public void Dispose()

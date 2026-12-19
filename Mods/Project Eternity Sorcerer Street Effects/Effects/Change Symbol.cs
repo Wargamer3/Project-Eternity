@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Globalization;
 using ProjectEternity.Core;
 using System.ComponentModel;
@@ -11,15 +12,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChangeSymbolsEffect : SorcererStreetEffect
     {
-
         public enum Targets { Self, Opponent }
-
-        public enum SymbolSelections { Terrain, Random, TargetMostNumerous, Neutral, Fire, Water, Earth, Air }
+        public enum SymbolSelections { Terrain, Random, TargetMostNumerous, Neutral, Fire, Water, Earth, Air, Every, RandomHolding }
+        public enum AreaSelections { Terrain, Random }
 
         public static string Name = "Sorcerer Street Change Symbols";
+        private const int SymbolsPerEffectiveness = 10;
 
         private Targets _Target;
         private SymbolSelections _SymbolSelection;
+        private AreaSelections _AreaSelection;
         private SignOperators _SignOperator;
         private NumberTypes _NumberType;
         private string _Value;
@@ -42,6 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             _Target = (Targets)BR.ReadByte();
             _SymbolSelection = (SymbolSelections)BR.ReadByte();
+            _AreaSelection = (AreaSelections)BR.ReadByte();
             _SignOperator = (SignOperators)BR.ReadByte();
             _NumberType = (NumberTypes)BR.ReadByte();
             _Value = BR.ReadString();
@@ -51,6 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             BW.Write((byte)_Target);
             BW.Write((byte)_SymbolSelection);
+            BW.Write((byte)_AreaSelection);
             BW.Write((byte)_SignOperator);
             BW.Write((byte)_NumberType);
             BW.Write(_Value);
@@ -82,10 +86,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Area MarketArea = Map.GetTerrainArea(TargetTerritory);
-            ElementalAffinity Element = ElementalAffinity.Neutral;
+            if (_AreaSelection == AreaSelections.Random)
+            {
+                MarketArea = Map.ListArea[RandomHelper.Next(Map.ListArea.Count)];
+            }
+
+            List<ElementalAffinity> ListElement = new List<ElementalAffinity>();
             if (_SymbolSelection == SymbolSelections.TargetMostNumerous)
             {
                 int LargestHolding = 0;
+                ElementalAffinity LargestElement = ElementalAffinity.Neutral;
                 foreach (Area SymbolArea in Map.ListArea)
                 {
                     foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
@@ -95,44 +105,97 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             LargestHolding = SymbolCount;
                             MarketArea = SymbolArea;
-                            Element = SymbolElement;
+                            LargestElement = SymbolElement;
                         }
                     }
                 }
+
                 if (LargestHolding == 0)
                 {
                     return "No symbols to change";
                 }
+
+                ListElement.Add(LargestElement);
+            }
+            else if (_SymbolSelection == SymbolSelections.RandomHolding)
+            {
+                List<Area> ListHoldingArea = new List<Area>();
+                List<ElementalAffinity> ListHoldingElement = new List<ElementalAffinity>();
+                foreach (Area SymbolArea in Map.ListArea)
+                {
+                    foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
+                    {
+                        if (SymbolOwner.GetOwnedSymbols(SymbolArea, SymbolElement) > 0)
+                        {
+                            ListHoldingArea.Add(SymbolArea);
+                            ListHoldingElement.Add(SymbolElement);
+                        }
+                    }
+                }
+
+                if (ListHoldingArea.Count == 0)
+                {
+                    return null;
+                }
+
+                int HoldingIndex = RandomHelper.Next(ListHoldingArea.Count);
+                MarketArea = ListHoldingArea[HoldingIndex];
+                ListElement.Add(ListHoldingElement[HoldingIndex]);
             }
             else if (_SymbolSelection == SymbolSelections.Terrain)
             {
-                Element = Map.SymbolEconomy.GetSymbolElement(TargetTerritory);
-                if (Element == ElementalAffinity.Neutral)
+                ElementalAffinity TerrainElement = Map.SymbolEconomy.GetSymbolElement(TargetTerritory);
+                if (TerrainElement == ElementalAffinity.Neutral)
                 {
                     return "The battle territory has no elemental symbols";
                 }
+
+                ListElement.Add(TerrainElement);
             }
             else if (_SymbolSelection == SymbolSelections.Random)
             {
-                Element = SymbolMarket.Elements[RandomHelper.Next(SymbolMarket.Elements.Count)];
+                ListElement.Add(SymbolMarket.Elements[RandomHelper.Next(SymbolMarket.Elements.Count)]);
+            }
+            else if (_SymbolSelection == SymbolSelections.Every)
+            {
+                ListElement.AddRange(SymbolMarket.Elements);
             }
             else
             {
-                Element = (ElementalAffinity)((int)_SymbolSelection - (int)SymbolSelections.Neutral);
-            }
-            if (MarketArea == null || !SymbolMarket.IsMarketElement(Element))
-            {
-                return null;
+                ListElement.Add((ElementalAffinity)((int)_SymbolSelection - (int)SymbolSelections.Neutral));
             }
 
+            string Result = null;
+            foreach (ElementalAffinity Element in ListElement)
+            {
+                if (SymbolMarket.IsMarketElement(Element))
+                {
+                    int NewSymbolCount = ChangeHolding(SymbolOwner, MarketArea, Element);
+                    Result = "Own " + NewSymbolCount + " " + Element + " symbols";
+                }
+            }
+
+            Map.UpdateTotalMagic();
+            return Result;
+        }
+
+        private int ChangeHolding(Player SymbolOwner, Area MarketArea, ElementalAffinity Element)
+        {
             int PreviousSymbolCount = SymbolOwner.GetOwnedSymbols(MarketArea, Element);
-            decimal SymbolOperand = decimal.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture);
+            int NewSymbolCount = GetChangedSymbolCount(PreviousSymbolCount, decimal.Parse(Params.ActiveParser.Evaluate(_Value), CultureInfo.InvariantCulture));
+            SymbolOwner.ChangeOwnedSymbols(MarketArea, Element, NewSymbolCount - PreviousSymbolCount);
+            return NewSymbolCount;
+        }
+
+        private int GetChangedSymbolCount(int PreviousSymbolCount, decimal SymbolValue)
+        {
+            decimal SymbolOperand = SymbolValue;
             if (_NumberType != NumberTypes.Absolute)
             {
                 SymbolOperand = SymbolOperand * PreviousSymbolCount / 100m;
             }
 
-            int NewSymbolCount;
+            int NewSymbolCount = PreviousSymbolCount;
             switch (_SignOperator)
             {
                 case SignOperators.Equal:
@@ -158,15 +221,106 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case SignOperators.ModuloEqual:
                     NewSymbolCount = (int)(PreviousSymbolCount % SymbolOperand);
                     break;
-
-                default:
-                    return null;
             }
 
-            SymbolOwner.ChangeOwnedSymbols(MarketArea, Element, Math.Max(0, NewSymbolCount) - PreviousSymbolCount);
-            Map.UpdateTotalMagic();
+            return Math.Clamp(NewSymbolCount, 0, SymbolMarket.MaximumHolding);
+        }
 
-            return "Own " + Math.Max(0, NewSymbolCount) + " " + Element + " symbols";
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext == null || _AreaSelection == AreaSelections.Random || _SymbolSelection == SymbolSelections.Terrain || _SymbolSelection == SymbolSelections.Random
+                || _SymbolSelection == SymbolSelections.RandomHolding || !decimal.TryParse(_Value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal SymbolValue))
+            {
+                return false;
+            }
+
+            SorcererStreetMap Map = Params.Map;
+            SpellActivationContext SpellContext = Preview.SpellContext;
+            Player SymbolOwner = SpellContext.SpellUser;
+            if (_Target == Targets.Opponent)
+            {
+                SymbolOwner = SpellContext.Target;
+            }
+
+            bool IsEnemyOwner = SymbolOwner.TeamIndex != SpellContext.SpellUser.TeamIndex;
+            if (IsEnemyOwner && Map.SymbolEconomy.GetHoldingCount(SymbolOwner) <= Preview.SpellUserPreferences.SpellEffectiveness * SymbolsPerEffectiveness)
+            {
+                Preview.TargetExcludedByAI = true;
+            }
+
+            long GoldChange = 0;
+            if (_SymbolSelection == SymbolSelections.TargetMostNumerous)
+            {
+                int LargestHolding = 0;
+                Area LargestArea = null;
+                ElementalAffinity LargestElement = ElementalAffinity.Neutral;
+                foreach (Area SymbolArea in Map.ListArea)
+                {
+                    foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
+                    {
+                        int SymbolCount = SymbolOwner.GetOwnedSymbols(SymbolArea, SymbolElement);
+                        if (SymbolCount > LargestHolding)
+                        {
+                            LargestHolding = SymbolCount;
+                            LargestArea = SymbolArea;
+                            LargestElement = SymbolElement;
+                        }
+                    }
+                }
+
+                if (LargestArea != null)
+                {
+                    GoldChange = GetHoldingGoldChange(SymbolOwner, LargestArea, LargestElement, SymbolValue);
+                }
+            }
+            else
+            {
+                Area MarketArea = Map.GetTerrainArea(Map.GetTerrain(SymbolOwner.GamePiece.Position));
+                foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
+                {
+                    if (_SymbolSelection == SymbolSelections.Every || IsSelectedElement(SymbolElement))
+                    {
+                        GoldChange += GetHoldingGoldChange(SymbolOwner, MarketArea, SymbolElement, SymbolValue);
+                    }
+                }
+            }
+
+            if (IsEnemyOwner)
+            {
+                GoldChange = -GoldChange;
+            }
+
+            Preview.ResourceEstimates.AddBoardGoldEstimate(GoldChange);
+            return true;
+        }
+
+        private long GetHoldingGoldChange(Player SymbolOwner, Area MarketArea, ElementalAffinity Element, decimal SymbolValue)
+        {
+            int PreviousSymbolCount = SymbolOwner.GetOwnedSymbols(MarketArea, Element);
+            int SymbolCountChange = GetChangedSymbolCount(PreviousSymbolCount, SymbolValue) - PreviousSymbolCount;
+            return Convert.ToInt64(SymbolCountChange) * Params.Map.SymbolEconomy.GetMarket(MarketArea).GetPrice(Element);
+        }
+
+        private bool IsSelectedElement(ElementalAffinity Element)
+        {
+            switch (_SymbolSelection)
+            {
+                case SymbolSelections.Fire:
+                    return Element == ElementalAffinity.Fire;
+
+                case SymbolSelections.Water:
+                    return Element == ElementalAffinity.Water;
+
+                case SymbolSelections.Earth:
+                    return Element == ElementalAffinity.Earth;
+
+                case SymbolSelections.Air:
+                    return Element == ElementalAffinity.Air;
+
+                default:
+                    return false;
+            }
         }
 
         protected override BaseEffect DoCopy()
@@ -175,6 +329,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             NewEffect._Target = _Target;
             NewEffect._SymbolSelection = _SymbolSelection;
+            NewEffect._AreaSelection = _AreaSelection;
             NewEffect._SignOperator = _SignOperator;
             NewEffect._NumberType = _NumberType;
             NewEffect._Value = _Value;
@@ -188,6 +343,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             _Target = NewEffect._Target;
             _SymbolSelection = NewEffect._SymbolSelection;
+            _AreaSelection = NewEffect._AreaSelection;
             _SignOperator = NewEffect._SignOperator;
             _NumberType = NewEffect._NumberType;
             _Value = NewEffect._Value;
@@ -211,7 +367,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Effects")]
-        [Description("The element or rule used to choose which symbols change.")]
+        [Description("The element or rule used to choose which symbols change. Every changes all four elements; Random Holding picks one of the owner's nonempty holdings.")]
         [DefaultValue(SymbolSelections.Terrain)]
         public SymbolSelections SymbolSelection
         {
@@ -222,6 +378,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _SymbolSelection = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("Terrain uses the area of the effect's land, or of the owner's square. Random picks an area at random. Ignored by Target Most Numerous and Random Holding, which choose their own area.")]
+        [DefaultValue(AreaSelections.Terrain)]
+        public AreaSelections AreaSelection
+        {
+            get
+            {
+                return _AreaSelection;
+            }
+            set
+            {
+                _AreaSelection = value;
             }
         }
 

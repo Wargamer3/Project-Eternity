@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework.Content;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -13,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Name;
         public string Description;
         public byte BaseHP;
+        public readonly List<PlayerCharacter.CharacterStats> ListKeyAttribute;
 
         public List<Trait> ListTraits;
         public List<string> ListTraitsRelativePath;
@@ -23,14 +25,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Dictionary<string, ProficiencyLink> DicProficiencyLevelByName;
 
         public List<Unlockable> ListUnlockable;
-        public List<string> ListUnlockableRelativePath;
-
-        public List<StatsToAsign> ListStatBoosts;
 
         public CharacterClass()
         {
             RelativePath = string.Empty;
-            ListStatBoosts = new List<StatsToAsign>();
+            ListKeyAttribute = new List<PlayerCharacter.CharacterStats>();
 
             Name = string.Empty;
             Description = string.Empty;
@@ -45,27 +44,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>(0);
 
             ListUnlockable = new List<Unlockable>(0);
-            ListUnlockableRelativePath = new List<string>(0);
         }
 
         public CharacterClass(string CharacterClassPath, ContentManager Content)
         {
             RelativePath = CharacterClassPath;
-            ListStatBoosts = new List<StatsToAsign>();
 
-            FileStream FS = new FileStream("Content/Life Sim/Classes/" + CharacterClassPath + ".pec", FileMode.Open, FileAccess.Read);
-            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            using BinaryReader BR = new BinaryReader(File.OpenRead(ContentPaths.GetReadPath("Content/Life Sim/Classes/" + CharacterClassPath + ".pec")), Encoding.UTF8);
 
             Name = BR.ReadString();
             Description = BR.ReadString();
             BaseHP = BR.ReadByte();
+            byte KeyAttributeCount = BR.ReadByte();
+            ListKeyAttribute = new List<PlayerCharacter.CharacterStats>(KeyAttributeCount);
+            for (int K = 0; K < KeyAttributeCount; K++)
+            {
+                if (Enum.TryParse(BR.ReadByte().ToString(), out PlayerCharacter.CharacterStats Attribute))
+                {
+                    ListKeyAttribute.Add(Attribute);
+                }
+            }
             
             byte ListTraitsCount = BR.ReadByte();
             ListTraits = new List<Trait>(ListTraitsCount);
             ListTraitsRelativePath = new List<string>(ListTraitsCount);
             for (int T = 0; T < ListTraitsCount; ++T)
             {
-                ListTraitsRelativePath.Add(BR.ReadString());
+                string TraitPath = BR.ReadString();
+                ListTraitsRelativePath.Add(TraitPath);
+                ListTraits.Add(new Trait(TraitPath));
             }
 
             byte ListLanguageCount = BR.ReadByte();
@@ -73,42 +80,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListLanguageRelativePath = new List<string>(ListLanguageCount);
             for (int L = 0; L < ListLanguageCount; ++L)
             {
-                ListLanguageRelativePath.Add(BR.ReadString());
+                string LanguagePath = BR.ReadString();
+                ListLanguageRelativePath.Add(LanguagePath);
+                ListLanguage.Add(new Language(LanguagePath));
             }
 
             byte ProficienciesCount = BR.ReadByte();
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>(ProficienciesCount);
-            for (int L = 0; L < ProficienciesCount; ++L)
+            for (int P = 0; P < ProficienciesCount; P++)
             {
                 ProficiencyLink LoadedProficiencyLink = new ProficiencyLink(BR);
-                DicProficiencyLevelByName.Add(LoadedProficiencyLink.LinkedProficiencyRelativePath, LoadedProficiencyLink);
+                string ProficiencyPath = LoadedProficiencyLink.LinkedProficiencyRelativePath;
+                if (!DicProficiencyLevelByName.TryGetValue(ProficiencyPath, out ProficiencyLink CurrentProficiency) || CurrentProficiency.ProficiencyRank < LoadedProficiencyLink.ProficiencyRank)
+                {
+                    DicProficiencyLevelByName[ProficiencyPath] = LoadedProficiencyLink;
+                }
             }
 
             byte ListUnlockableCount = BR.ReadByte();
             ListUnlockable = new List<Unlockable>(ListUnlockableCount);
-            ListUnlockableRelativePath = new List<string>(ListUnlockableCount);
             for (int U = 0; U < ListUnlockableCount; ++U)
             {
                 ListUnlockable.Add(new Unlockable(BR));
             }
 
-            BR.Close();
-            FS.Close();
         }
 
+        // The unlockables are given by PlayerCharacter.ApplyTraitUnlockables, which reads them again after each level and each granted feat.
         public void Init(LifeSimCharacterParams Params)
         {
-            ListStatBoosts.Clear();
-
             foreach (ProficiencyLink ActiveProficiency in DicProficiencyLevelByName.Values)
             {
                 ActiveProficiency.ComputeStatBonuses(Params.Owner);
-            }
-
-            foreach (Unlockable ActiveUnlockable in ListUnlockable)
-            {
-                ActiveUnlockable.Init(Params, this);
-                ActiveUnlockable.CheckUnlocks();
             }
         }
     }

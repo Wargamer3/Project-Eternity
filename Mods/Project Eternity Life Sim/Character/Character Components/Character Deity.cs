@@ -101,11 +101,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string DivineAttributeRelativePath;
         public CharacterBackground DivineAttribute;
 
-        public string DivineFontRelativePath;
-        public Action DivineFont;
-
-        public string DivineSanctification;
-
         public string DivineSkillRelativePath;
         public CharacterSkill DivineSkill;
 
@@ -120,11 +115,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<CharacterCapability> ListSpell;
         public List<string> ListSpellRelativePath;
 
+        // The rules a devotee gets, such as the sanctification and divine font choices, read with the class unlockables.
+        public List<Unlockable> ListUnlockable;
+
         public DevoteeBenefits()
         {
             DivineAttributeRelativePath = string.Empty;
-            DivineFontRelativePath = string.Empty;
-            DivineSanctification = string.Empty;
             DivineSkillRelativePath = string.Empty;
             FavoriteWeapon = string.Empty;
 
@@ -136,13 +132,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListSpell = new List<CharacterCapability>(0);
             ListSpellRelativePath = new List<string>(0);
+
+            ListUnlockable = new List<Unlockable>(0);
         }
 
         public DevoteeBenefits(BinaryReader BR)
         {
             DivineAttributeRelativePath = BR.ReadString();
-            DivineFontRelativePath = BR.ReadString();
-            DivineSanctification = BR.ReadString();
             DivineSkillRelativePath = BR.ReadString();
             FavoriteWeapon = BR.ReadString();
 
@@ -169,6 +165,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListSpellRelativePath.Add(BR.ReadString());
                 byte LockedLevel = BR.ReadByte();
+            }
+
+            byte ListUnlockableCount = BR.ReadByte();
+            ListUnlockable = new List<Unlockable>(ListUnlockableCount);
+            for (int U = 0; U < ListUnlockableCount; ++U)
+            {
+                ListUnlockable.Add(new Unlockable(BR));
             }
         }
     }

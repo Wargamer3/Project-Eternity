@@ -1,18 +1,37 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class LifeSimModelLighting
     {
         public const string ShaderAsset = "Life Sim/Shaders/LifeSimModel";
+        // The faint light a cave keeps with no lamp, so its shapes do not vanish. Height Triplanar.fx keeps the same for the dug ground.
+        public const float CaveGloom = .04f;
         public static ModelLight World => new ModelLight
         {
+            UseWorldNormals = true,
             Ambient = SkyDraw.SkyAmbient,
             Direction = new Vector4(SkyDraw.KeyDirection, 0),
             Color = SkyDraw.KeyColor,
             FillDirection = SkyDraw.FillDirection,
             FillColor = SkyDraw.FillColor,
         };
+
+        // The light left to a model where the rock over it hides HiddenSky of the sky: the sky's, the fill's and the sun's dim alike.
+        public static ModelLight UnderRock(ModelLight Light, float HiddenSky)
+        {
+            if (HiddenSky <= 0f)
+            {
+                return Light;
+            }
+
+            float Kept = Math.Max(1f - HiddenSky, CaveGloom);
+            Light.Ambient *= Kept;
+            Light.Color *= Kept;
+            Light.FillColor *= Kept;
+            return Light;
+        }
 
         public static ModelLight FbxWorld
         {

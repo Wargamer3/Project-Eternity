@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(Advance), nameof(Deliver))]
     public static class TownLife
     {
         public const float TownReach = TownBook.DefaultRadius;
@@ -36,6 +37,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else
             {
                 Book = TownBook.Load(World.CitiesPath);
+                if (TavernLife.Seed(World, Book, WorldStream.Lots))
+                {
+                    Save();
+                }
             }
         }
 
@@ -282,17 +287,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Capture()
         {
+            if (Slot != null)
+            {
+                Capture(Slot);
+            }
+        }
+
+        internal static void Capture(WorldSlot Destination)
+        {
             if (Book == null)
             {
                 return;
             }
 
-            foreach (PlayerCharacter Who in Bodies.Values)
+            foreach (PlayerCharacter RememberedCharacter in Bodies.Values)
             {
-                Remember(Who);
+                Remember(RememberedCharacter);
             }
 
-            Save();
+            Book.Save(Destination.CitiesPath);
         }
 
         public static bool PlaceSaved(NavMapGameManager Manager, PlayerCharacter Who)
@@ -310,6 +323,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (Bodies.TryGetValue(Person.Id, out PlayerCharacter Current) && Current != Who)
+            {
+                if (!AttachSavedCharacter(Manager, Who))
+                {
+                    return false;
+                }
+            }
             Bodies[Person.Id] = Who;
             Parked.Remove(Person.Id);
             if (Person.Traveling)
@@ -360,6 +380,115 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     FileStanding(Who);
                 }
             }
+        }
+
+        internal static bool AttachSavedCharacter(NavMapGameManager Manager, PlayerCharacter Character)
+        {
+            string Id = Character.TownPersonId;
+            if (Book == null || string.IsNullOrEmpty(Id) || Book.Find(Id) == null)
+            {
+                return true;
+            }
+            if (Bodies.TryGetValue(Id, out PlayerCharacter Resident))
+            {
+                if (Resident.CharacterSaveId != Guid.Empty || !string.IsNullOrEmpty(Resident.PartyId) || Held(Manager, Resident) || Resident.Combat.CombatEncounter != null)
+                {
+                    return false;
+                }
+                MapInfo Map = Resident.SharedMapContex.CurrentMapInfo;
+                if (Map != null)
+                {
+                    Map.Drop(Resident);
+                    if (Map.Physics != null)
+                    {
+                        Map.Physics.Release(Resident);
+                    }
+                }
+            }
+            Parked.Remove(Id);
+            Bodies[Id] = Character;
+            return true;
+        }
+
+        internal static PlayerCharacter BodyForPlacement(NavMapGameManager Manager, TownPerson Resident)
+        {
+            if (Bodies.TryGetValue(Resident.Id, out PlayerCharacter Standing))
+            {
+                return Standing;
+            }
+            return Place(Manager, Resident);
+        }
+
+        internal static bool CanPlace(PlayerCharacter Person)
+        {
+            return Person != null && Person.SharedMapContex.User == null && Person.Combat.CombatEncounter == null && !Person.Life.Away.Busy && !Held(Game, Person);
+        }
+
+        static void EndPlacementOrders(PlayerCharacter Person)
+        {
+            while (Person.Orders.TopObjective() != null)
+            {
+                Person.Orders.PopTopObjective();
+            }
+            if (Person.Movement.Seating.Active)
+            {
+                Person.Movement.Seating.Cancel(Person);
+            }
+            Person.Orders.ReleaseFurnitureReservations();
+        }
+
+        internal static bool PlaceAt(NavMapGameManager Manager, TownPerson Resident, PlayerCharacter Person, Vector3 Point)
+        {
+            int X = Convert.ToInt32(Math.Floor(Point.X / Slot.ChunkSize));
+            int Z = Convert.ToInt32(Math.Floor(Point.Y / Slot.ChunkSize));
+            MapInfo Destination = WorldStream.ChunkAt(X, Z, true);
+            if (Destination == null || Destination.Kind == GroundKind.None)
+            {
+                return false;
+            }
+            Manager.AwakeMap(Destination);
+            EndPlacementOrders(Person);
+            Resident.Template = Person.RelativePath;
+            ReturnPlacement(Destination, Person, Resident, Point);
+            return true;
+        }
+
+        internal static void ReturnPlacement(MapInfo Home, PlayerCharacter Person, TownPerson Resident, Vector3 Point)
+        {
+            Parked.Remove(Resident.Id);
+            Bodies[Resident.Id] = Person;
+            Home.Adopt(Person);
+            Person.Movement.SetPosition(new Vector3(Point.X - OffsetX(Home), Point.Y - OffsetY(Home), Point.Z));
+            Resident.X = Point.X;
+            Resident.Z = Point.Y;
+            Resident.StandingHeight = Point.Z;
+        }
+
+        internal static bool WithdrawPlacement(TownPerson Resident)
+        {
+            PlayerCharacter Person;
+            if (!Bodies.TryGetValue(Resident.Id, out Person) && !Parked.TryGetValue(Resident.Id, out Person))
+            {
+                return false;
+            }
+            if (!CanPlace(Person) || Resident.Traveling || !string.IsNullOrEmpty(Person.PartyId) || Person.CharacterSaveId != Guid.Empty)
+            {
+                return false;
+            }
+            EndPlacementOrders(Person);
+            MapInfo Here = Person.Movement.ResidentChunk;
+            if (Here != null)
+            {
+                Here.Drop(Person);
+            }
+            if (Person.Movement.BodyPhysics != null)
+            {
+                Person.Movement.BodyPhysics.Release(Person);
+            }
+            Parked.Remove(Resident.Id);
+            Bodies.Remove(Resident.Id);
+            Book.People.Remove(Resident);
+            return true;
         }
 
         public static void FileStanding(PlayerCharacter Who)
@@ -548,7 +677,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Who;
             if (!Parked.TryGetValue(Person.Id, out Who))
             {
-                Who = Spellcast.Unlisted(Person.Name);
+                if (!string.IsNullOrEmpty(Person.Template) && File.Exists(Path.Combine("Content", "Life Sim", "Characters", Person.Template + ".pec")))
+                {
+                    Who = new PlayerCharacter(Person.Template, Manager.Content, Manager, Info);
+                }
+                else if (TavernLife.HasTemplate(Person))
+                {
+                    Who = new PlayerCharacter(Person.Name, Manager.Content, Manager, Info);
+                }
+                else
+                {
+                    // The stand-in is prepared for a fight as a monster: the resident takes the side of the residents made from a character instead.
+                    Who = Spellcast.Unlisted(Person.Name);
+                    Who.Combat.Side = SkirmishSide.Hero;
+                    Wear(Who);
+                }
+
                 Who.TownPersonId = Person.Id;
                 if (Who.SharedMapContex != null)
                 {
@@ -556,7 +700,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Who.SharedMapContex.CurrentMapInfo = Info;
                 }
 
-                Wear(Who);
                 float LocalX = Person.X - OffsetX(Info);
                 float LocalY = Person.Z - OffsetY(Info);
                 Vector3 FeetAt = new Vector3(LocalX, LocalY, Feet(Info, Person, LocalX, LocalY));
@@ -569,9 +712,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Who.Movement.SetPosition(FeetAt);
                     Who.AI.AIControlled = true;
                     Who.Movement.Body.CanJump = true;
+                    Who.Movement.Body.CanWallRun = true;
                     Who.AI.SeedBelief();
                     Who.Init();
                     Info.Adopt(Who);
+                }
+                if (Person.SavedInventory != null && Person.SavedInventory.Length > 0)
+                {
+                    using MemoryStream Stream = new MemoryStream(Person.SavedInventory, false);
+                    using BinaryReader Reader = new BinaryReader(Stream);
+                    CharacterSave.ReadInventory(Reader, Who, Manager.Content);
                 }
             }
             else
@@ -606,6 +756,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static float Feet(MapInfo Info, TownPerson Person, float LocalX, float LocalY)
         {
+            if (Person.Template.Length > 0 && !Person.Traveling && float.IsFinite(Person.StandingHeight))
+            {
+                return Person.StandingHeight;
+            }
             if (Info != null && Info.Heights != null)
             {
                 return HeightField.Stand(Info, LocalX, LocalY);
@@ -665,6 +819,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Person.X = X;
                 Person.Z = Z;
+                if (Person.Template.Length > 0)
+                {
+                    Person.StandingHeight = Who.Position.Z;
+                }
+                if (Person.Template.Length > 0 || Person.SavedInventory != null)
+                {
+                    using MemoryStream Stream = new MemoryStream();
+                    using BinaryWriter Writer = new BinaryWriter(Stream);
+                    CharacterSave.WriteInventory(Writer, Who);
+                    Person.SavedInventory = Stream.ToArray();
+                }
             }
         }
 
@@ -773,7 +938,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Glb = Path.Combine("Content", "Life Sim", "Characters", "Models", "Default.glb");
             if (File.Exists(Glb))
             {
-                Who.Animation.WearBody(GameScreen.GraphicsDevice, Glb);
+                Who.Animation.LoadBody(GameScreen.GraphicsDevice, Glb);
             }
         }
     }

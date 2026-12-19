@@ -15,6 +15,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        public EatFromCategoryEffect(LifeSimCharacterParams Params)
+            : base(Name, false, Params)
+        {
+        }
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -40,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override BaseEffect DoCopy()
         {
-            EatFromCategoryEffect NewEffect = new EatFromCategoryEffect();
+            EatFromCategoryEffect NewEffect = new EatFromCategoryEffect(Params);
 
             return NewEffect;
         }

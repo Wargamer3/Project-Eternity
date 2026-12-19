@@ -18,59 +18,216 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public int Revision;
             public GraphicsDevice Device;
             public int ModelRevision;
+            // The ribbon routes the proxy left its dirt road tiles out for.
+            public Vector2[][] Routes;
             public IList<BuildingItem> Buildings;
             public readonly List<string> Awaiting;
             public readonly List<ModelDraw> Models;
             public VertexBuffer Vertices;
             public BoundingBox Bounds;
+            // The opaque surfaces of the models without detail levels, merged into one mesh in the structure's space, with each
+            // vertex's texture as a slice of the towns' texture array.
+            public VertexBuffer MergedVertices;
+            public IndexBuffer MergedIndices;
+            public int MergedTriangles;
+            // The opaque surfaces of the models' detail levels, every level of every group, merged the same way. DetailIndices holds the
+            // level each group shows, one group after another, copied from ArrayDetailIndices when a group changes level.
+            public VertexBuffer DetailVertices;
+            public DynamicIndexBuffer DetailIndices;
+            public int[] ArrayDetailIndices;
+            public int[] ArrayShownIndices;
+            public int DetailTriangles;
+            public readonly List<DetailPiece> ListDetailPieces;
+            // Set once the proxy's models have all loaded, until the merge of its detail surfaces starts.
+            public bool DetailPending;
+            // Set once a newer proxy replaces this one, so a merge that finishes later is dropped.
+            public bool Disposed;
 
             public Proxy()
             {
                 Awaiting = new List<string>();
                 Models = new List<ModelDraw>();
+                ListDetailPieces = new List<DetailPiece>();
             }
 
             public void Dispose()
             {
+                Disposed = true;
                 if (Vertices != null)
                 {
                     Vertices.Dispose();
                 }
+
+                if (MergedVertices != null)
+                {
+                    MergedVertices.Dispose();
+                    MergedIndices.Dispose();
+                }
+
+                if (DetailVertices != null)
+                {
+                    DetailVertices.Dispose();
+                    DetailIndices.Dispose();
+                }
+            }
+        }
+
+        // The opaque surfaces of a proxy's models with detail levels, merged off the render thread for PublishDetailSurface.
+        sealed class DetailSurface
+        {
+            public TownMergedVertex[] ArrayVertices;
+            public int[] ArrayIndices;
+            public readonly List<DetailPiece> ListPieces;
+            // The models whose opaque detail surfaces the merge holds.
+            public readonly List<ModelDraw> ListMergedParts;
+
+            public DetailSurface()
+            {
+                ListPieces = new List<DetailPiece>();
+                ListMergedParts = new List<ModelDraw>();
+            }
+        }
+
+        // One group of detail levels in a proxy's merged detail mesh: where each of its levels' indices lie in ArrayDetailIndices, and
+        // the level the proxy's DetailIndices holds for it.
+        sealed class DetailPiece
+        {
+            public readonly SurfaceGroup Group;
+            // The group's largest side and its centre in the structure's space, which the level shown depends on.
+            public readonly float WorldSize;
+            public readonly Vector3 Center;
+            public readonly int[] ArrayLevelStart;
+            public readonly int[] ArrayLevelCount;
+            // -1 when the group is hidden, -2 before the proxy first shows it.
+            public int ShownLevel;
+
+            public DetailPiece(SurfaceGroup Group, float WorldSize, Vector3 Center)
+            {
+                this.Group = Group;
+                this.WorldSize = WorldSize;
+                this.Center = Center;
+                ArrayLevelStart = new int[Group.ArrayLevels.Length];
+                ArrayLevelCount = new int[Group.ArrayLevels.Length];
+                ShownLevel = -2;
             }
         }
 
         static readonly Dictionary<Structure, Proxy> Cache;
         static readonly HashSet<Structure> Broken;
         static readonly List<Structure> Nearby;
-        static BasicEffect Effect;
+        // The structures Draw drew in the latest frame, for DrawFarDepth.
+        static readonly List<Structure> ListHorizonStructure;
+        // Writes depth without color.
+        static readonly BlendState DepthOnly;
+        static Effect Effect;
+        static Texture2D WhiteTexture;
+        static Dictionary<string, TownTexture> DicTextures;
         static int DiskBuilds;
+        // The merge of one proxy's detail surfaces, which takes a few milliseconds per structure, running off the render thread, and the
+        // proxy it is for.
+        static Task<DetailSurface> DetailJob;
+        static Proxy DetailJobProxy;
+        // The town textures by their slice of the towns' texture array, gathered as each model is published. Slice 0 stays null, for white.
+        static readonly List<TownTexture> ListSliceTexture = new List<TownTexture>();
+        static readonly TownTextureArray AlbedoArray = new TownTextureArray();
         sealed class ModelMesh
         {
             public Vector3[] Points;
             public int[] Indices;
             public VertexBuffer Vertices;
             public BoundingBox Bounds;
+            public VertexPositionColorNormalTexture[] ArraySurface;
+            public IndexBuffer SurfaceIndices;
+            public List<MaterialRange> ListMaterials;
+            public List<SurfaceGroup> ListGroups;
+        }
+        sealed class SurfaceGroup
+        {
+            public readonly GltfAuthoredLod Detail;
+            public readonly Matrix NodePose;
+            public readonly SurfaceLevel[] ArrayLevels;
+
+            public SurfaceGroup(GltfAuthoredLod Detail, Matrix NodePose)
+            {
+                this.Detail = Detail;
+                this.NodePose = NodePose;
+                int Count = 1;
+                if (Detail != null)
+                {
+                    Count = Detail.Nodes.Count;
+                }
+                ArrayLevels = new SurfaceLevel[Count];
+            }
+
+            public SurfaceLevel GetLevel(Matrix World, Matrix View, Matrix Projection)
+            {
+                if (Detail == null)
+                {
+                    return ArrayLevels[0];
+                }
+                int Level = Detail.Level(NodePose * World, View, Projection);
+                if (Level < 0)
+                {
+                    return null;
+                }
+                return ArrayLevels[Level];
+            }
+        }
+        sealed class SurfaceLevel
+        {
+            public int FirstMaterial;
+            public int MaterialCount;
+            public int FirstIndex;
+            public int Triangles;
+        }
+        sealed class MaterialRange
+        {
+            public int Start;
+            public int Count;
+            public TownTexture Texture;
+            public int AlphaCut;
+            public bool Blend;
         }
         sealed class ModelDraw
         {
             public ModelMesh Mesh;
             public Matrix Pose;
+            public BuildingItem Road;
             public Vector3 Tint;
+            // The proxy's merged mesh holds this model's opaque surfaces without detail levels, which its own draws then leave out.
+            public bool Merged;
+            // The proxy's merged detail mesh holds this model's opaque surfaces with detail levels, which its own draws then leave out.
+            public bool DetailMerged;
+            // The groups its own draws go through: those with a surface neither merged mesh holds.
+            public readonly List<SurfaceGroup> ListDrawnGroups;
+
+            public ModelDraw()
+            {
+                ListDrawnGroups = new List<SurfaceGroup>();
+            }
         }
         static readonly Dictionary<string, ModelMesh> Models;
-        static readonly Queue<string> ModelQueue;
+        static readonly Dictionary<string, float> DicModelDistances;
         static readonly HashSet<string> RequestedModels;
         static Task<ModelMesh> ModelJob;
         static string ModelPath;
         static int ModelRevision;
+        // What Draw drew in the latest frame. Only Draw counts: the proxies drawn near the eye are left out.
+        public static readonly TownDrawCounts FarCounts;
+        static bool CountingFar;
 
         static TownMass()
         {
+            FarCounts = new TownDrawCounts();
+            DicTextures = new Dictionary<string, TownTexture>();
             Cache = new Dictionary<Structure, Proxy>();
             Broken = new HashSet<Structure>();
             Nearby = new List<Structure>();
+            ListHorizonStructure = new List<Structure>();
+            DepthOnly = new BlendState();
+            DepthOnly.ColorWriteChannels = ColorWriteChannels.None;
             Models = new Dictionary<string, ModelMesh>(StringComparer.OrdinalIgnoreCase);
-            ModelQueue = new Queue<string>();
+            DicModelDistances = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
             RequestedModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -93,9 +250,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Reset()
         {
-            foreach (Proxy Item in Cache.Values)
+            foreach (Proxy ProxyToDispose in Cache.Values)
             {
-                Item.Dispose();
+                ProxyToDispose.Dispose();
             }
         
             Cache.Clear();
@@ -104,10 +261,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // In-flight imports only return CPU arrays; discarding the task here
             // cannot leave GPU resources attached to the previous world.
             ModelJob = null;
+            DetailJob = null;
+            DetailJobProxy = null;
+            if (Effect != null)
+            {
+                Effect.Dispose();
+                WhiteTexture.Dispose();
+                Effect = null;
+            }
+            DicTextures = new Dictionary<string, TownTexture>();
+            ListSliceTexture.Clear();
+            AlbedoArray.Dispose();
             foreach (ModelMesh Mesh in Models.Values)
             {
                 if (Mesh != null)
                 {
+                    if (Mesh.SurfaceIndices != null)
+                    {
+                        Mesh.SurfaceIndices.Dispose();
+                    }
+                    if (Mesh.ListMaterials != null)
+                    {
+                        foreach (MaterialRange SurfaceMaterial in Mesh.ListMaterials)
+                        {
+                            if (SurfaceMaterial.Texture != null)
+                            {
+                                SurfaceMaterial.Texture.Dispose();
+                            }
+                        }
+                    }
                     VertexBuffer Vertices2 = Mesh.Vertices;
 
                     if (Vertices2 != null)
@@ -118,7 +300,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Models.Clear();
-            ModelQueue.Clear();
+            DicModelDistances.Clear();
             RequestedModels.Clear();
             ModelRevision++;
         }
@@ -136,33 +318,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint)
         {
+            Draw(Device, View, Projection, Origin, FogStart, FogSpan, FogTint, null, null);
+        }
+
+        internal static void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint,
+            HashSet<Structure> Detailed, SceneVisibility Visibility)
+        {
             if (Device == null || WorldStream.Structures == null)
             {
                 return;
             }
         
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
-            foreach (Structure House in WorldStream.Structures.Structures)
+            RenderCostFrame Costs = LifeSimRenderResources.Get(Device).Costs;
+            FarCounts.Clear();
+            ListHorizonStructure.Clear();
+            CountingFar = true;
+            foreach (Structure TownStructure in WorldStream.Structures.Structures)
             {
-                if (!House.Alive || House.Lot == null || !Belongs(House.Lot.Town) || House.PiecesLoaded)
+                if (!TownStructure.Alive || (Visibility != null && !Visibility.ShowsProxy(TownStructure)))
                 {
                     continue;
                 }
         
-                BoundingBox Foot = House.Bounds;
-                BoundingBox Bounds = new BoundingBox(new Vector3(Foot.Min.X + Origin.X, House.Lot.Level - 128f, Foot.Min.Y + Origin.Z), new Vector3(Foot.Max.X + Origin.X, House.Lot.Level + 4000f, Foot.Max.Y + Origin.Z));
+                BoundingBox Foot = TownStructure.Bounds;
+                BoundingBox Bounds = new BoundingBox(new Vector3(Foot.Min.X + Origin.X, Foot.Min.Z - 32f, Foot.Min.Y + Origin.Z), new Vector3(Foot.Max.X + Origin.X, Foot.Max.Z + 32f, Foot.Max.Y + Origin.Z));
                 if (!Sight.Intersects(Bounds))
                 {
                     continue;
                 }
         
-                DrawProxy(Device, House, View, Projection, FogStart, FogSpan, FogTint);
+                if (Detailed != null && Detailed.Contains(TownStructure))
+                {
+                    continue;
+                }
+
+                ListHorizonStructure.Add(TownStructure);
+                Costs.BeginStructureGroup(Device, TownStructure, RenderCostFrame.Categories.Horizon, "Horizon mass");
+                DrawProxy(Device, TownStructure, View, Projection, FogStart, FogSpan, FogTint);
+                Costs.EndGroup(Device, 0, false);
             }
+
+            CountingFar = false;
         }
 
         public static void DrawProxy(GraphicsDevice Device, Structure House, Matrix View, Matrix Projection, float FogStart = -1f, float FogSpan = -1f, Vector3? FogTint = null)
         {
             Proxy Mesh = Get(Device, House);
+            if (Mesh != null && Mesh.Awaiting.Count > 0)
+            {
+                Vector3 Eye = Matrix.Invert(View).Translation;
+                Vector3 Center = ChunkOrigin.Near(House.OriginX, House.OriginY);
+                float Distance = Vector3.DistanceSquared(Eye, Center);
+                foreach (string PendingPath in Mesh.Awaiting)
+                {
+                    if (DicModelDistances.TryGetValue(PendingPath, out float Previous) && Distance < Previous)
+                    {
+                        DicModelDistances[PendingPath] = Distance;
+                    }
+                }
+            }
             if (Mesh == null || (Mesh.Vertices == null && Mesh.Models.Count == 0))
             {
                 return;
@@ -176,135 +391,263 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (Effect == null || Effect.GraphicsDevice != Device)
             {
-                Effect = new BasicEffect(Device)
-                { VertexColorEnabled = true, LightingEnabled = false, FogEnabled = true };
+                if (Effect != null)
+                {
+                    Effect.Dispose();
+                    WhiteTexture.Dispose();
+                }
+                string ShaderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Life Sim", "Shaders", "TownSurface.mgfx");
+                Effect = new Effect(Device, File.ReadAllBytes(ShaderPath));
+                WhiteTexture = new Texture2D(Device, 1, 1);
+                WhiteTexture.SetData(new[] { Color.White });
             }
-        
-            Matrix World = Matrix.CreateTranslation(Shift);
-            Effect.View = View;
-            Effect.Projection = Projection;
+
             if (FogStart < 0f)
             {
-                Effect.FogStart = SkyDraw.FogStart;
+                FogStart = SkyDraw.FogStart;
             }
-            else
-            {
-                Effect.FogStart = FogStart;
-            }
-            float FogEndAdjustment;
-
             if (FogSpan < 0f)
             {
-                FogEndAdjustment = SkyDraw.FogSpan;
+                FogSpan = SkyDraw.FogSpan;
             }
-            else
+            Vector3 FogColor = SkyDraw.FogColor;
+            if (FogTint.HasValue)
             {
-                FogEndAdjustment = FogSpan;
+                FogColor = FogTint.Value;
             }
-
-            Effect.FogEnd = Effect.FogStart + (FogEndAdjustment);
-            if (FogTint != null)
-            {
-                Effect.FogColor = FogTint.Value;
-            }
-            else
-            {
-                Effect.FogColor = SkyDraw.FogColor;
-            }
-            Vector3 Light = Vector3.Clamp(SkyDraw.SkyAmbient + SkyDraw.KeyColor * 0.65f, new Vector3(0.08f), Vector3.One);
+            Effect.Parameters["ViewProjection"].SetValue(View * Projection);
+            Effect.Parameters["Eye"].SetValue(Matrix.Invert(View).Translation);
+            Effect.Parameters["FogRange"].SetValue(new Vector2(FogStart, FogSpan));
+            Effect.Parameters["FogTint"].SetValue(FogColor);
+            Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
+            Effect.Parameters["TowardSun"].SetValue(SkyDraw.KeyDirection);
+            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["TowardFill"].SetValue(SkyDraw.FillDirection);
+            Effect.Parameters["FillColor"].SetValue(SkyDraw.FillColor);
+            LifeSimRenderResources.Get(Device).Shadows.Apply(Effect);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
-            Effect.World = World;
-            Effect.DiffuseColor = Light;
-            DrawBuffer(Device, Effect, Mesh.Vertices);
+            Matrix World = Matrix.CreateTranslation(Shift);
+            if (CountingFar)
+            {
+                FarCounts.Buildings++;
+            }
+
+            if (Mesh.MergedVertices != null)
+            {
+                DrawMergedSurface(Device, Mesh.MergedVertices, Mesh.MergedIndices, Mesh.MergedTriangles, World);
+                CountFullDetail(Mesh.MergedTriangles);
+            }
+
+            PublishDetailSurface();
+            if (Mesh.DetailPending && DetailJob == null)
+            {
+                Mesh.DetailPending = false;
+                DetailJobProxy = Mesh;
+                List<ModelDraw> ListParts = Mesh.Models;
+                DetailJob = Task.Run(() => MergeDetailSurface(ListParts));
+            }
+
+            if (Mesh.DetailVertices != null)
+            {
+                ShowDetailLevels(Mesh, World, View, Projection);
+                if (Mesh.DetailTriangles > 0)
+                {
+                    DrawMergedSurface(Device, Mesh.DetailVertices, Mesh.DetailIndices, Mesh.DetailTriangles, World);
+                    if (CountingFar)
+                    {
+                        FarCounts.Draws++;
+                        FarCounts.Triangles += Mesh.DetailTriangles;
+                    }
+                }
+
+                if (CountingFar)
+                {
+                    foreach (DetailPiece Piece in Mesh.ListDetailPieces)
+                    {
+                        if (Piece.ShownLevel < 0)
+                        {
+                            FarCounts.HiddenSurfaces++;
+                        }
+                    }
+                }
+            }
+
+            Effect.CurrentTechnique = Effect.Techniques["TownSurface"];
+            if (Mesh.Vertices != null)
+            {
+                SetSurfacePose(World);
+                SetSurfaceMaterial(Vector3.One, WhiteTexture, 0);
+                DrawBuffer(Device, Effect, Mesh.Vertices);
+                CountFullDetail(Mesh.Vertices.VertexCount / 3);
+            }
             foreach (ModelDraw Part in Mesh.Models)
             {
-                Effect.World = Part.Pose * World;
-                Effect.DiffuseColor = Light * Part.Tint;
-                DrawBuffer(Device, Effect, Part.Mesh.Vertices);
+                Matrix SurfaceWorld = Part.Pose * World;
+                if (Part.Road != null && CountingFar)
+                {
+                    FarCounts.Roads++;
+                }
+
+                if (Part.Road != null && !RoadTile.GetGroundPose(Part.Road, Shift, null, House, out SurfaceWorld))
+                {
+                    continue;
+                }
+                if (Part.Mesh.ListMaterials != null && Part.ListDrawnGroups.Count == 0)
+                {
+                    continue;
+                }
+                SetSurfacePose(SurfaceWorld);
+                if (Part.Mesh.ListMaterials == null)
+                {
+                    Device.BlendState = BlendState.Opaque;
+                    SetSurfaceMaterial(Part.Tint, WhiteTexture, 0);
+                    DrawBuffer(Device, Effect, Part.Mesh.Vertices);
+                    if (Part.Mesh.Vertices != null)
+                    {
+                        CountFullDetail(Part.Mesh.Vertices.VertexCount / 3);
+                    }
+
+                    continue;
+                }
+                Device.SetVertexBuffer(Part.Mesh.Vertices);
+                Device.Indices = Part.Mesh.SurfaceIndices;
+                foreach (SurfaceGroup Group in Part.ListDrawnGroups)
+                {
+                    SurfaceLevel Level = Group.GetLevel(SurfaceWorld, View, Projection);
+                    if (Level == null)
+                    {
+                        // The merged detail mesh counts the groups it holds.
+                        if (CountingFar && Mesh.DetailVertices == null)
+                        {
+                            FarCounts.HiddenSurfaces++;
+                        }
+
+                        continue;
+                    }
+                    for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+                    {
+                        MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
+                        if (IsMergedPart(Part, Group) && IsMergedMaterial(SurfaceMaterial))
+                        {
+                            continue;
+                        }
+
+                        Texture2D Albedo = WhiteTexture;
+                        if (SurfaceMaterial.Texture != null)
+                        {
+                            Albedo = SurfaceMaterial.Texture.Upload(Device);
+                        }
+                        if (SurfaceMaterial.Blend)
+                        {
+                            Device.BlendState = BlendState.NonPremultiplied;
+                        }
+                        else
+                        {
+                            Device.BlendState = BlendState.Opaque;
+                        }
+                        SetSurfaceMaterial(Vector3.One, Albedo, SurfaceMaterial.AlphaCut);
+                        Effect.CurrentTechnique.Passes[0].Apply();
+                        Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, SurfaceMaterial.Start, SurfaceMaterial.Count);
+                        if (Group.Detail == null)
+                        {
+                            CountFullDetail(SurfaceMaterial.Count);
+                        }
+                        else if (CountingFar)
+                        {
+                            FarCounts.Draws++;
+                            FarCounts.Triangles += SurfaceMaterial.Count;
+                        }
+                    }
+                }
             }
+        }
+
+
+        // Counts a draw of a surface that keeps its full detail at any distance.
+        static void CountFullDetail(int Triangles)
+        {
+            if (!CountingFar)
+            {
+                return;
+            }
+
+            FarCounts.Draws++;
+            FarCounts.Triangles += Triangles;
+            FarCounts.FullDetailDraws++;
+            FarCounts.FullDetailTriangles += Triangles;
+        }
+
+        static void SetSurfacePose(Matrix World)
+        {
+            Effect.Parameters["World"].SetValue(World);
+            Effect.Parameters["NormalTransform"].SetValue(Matrix.Transpose(Matrix.Invert(World)));
+        }
+
+        static void SetSurfaceMaterial(Vector3 Tint, Texture2D Albedo, int AlphaCut)
+        {
+            Effect.Parameters["Tint"].SetValue(Tint);
+            Effect.Parameters["Albedo"].SetValue(Albedo);
+            Effect.Parameters["AlphaCut"].SetValue(AlphaCut / 255f);
         }
 
         public static void DrawReflection(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Eye, float Reach)
         {
             int Count = 0, Triangles = 0;
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
-            foreach (Structure House in Nearby)
+            foreach (Structure NearbyStructure in Nearby)
             {
-                if (!House.Alive || Vector3.DistanceSquared(ChunkOrigin.Near(House.OriginX, House.OriginY), Eye) > Reach * Reach)
+                if (!NearbyStructure.Alive || Vector3.DistanceSquared(ChunkOrigin.Near(NearbyStructure.OriginX, NearbyStructure.OriginY), Eye) > Reach * Reach)
                 {
                     continue;
                 }
         
-                Proxy Mesh = Get(Device, House);
+                Proxy Mesh = Get(Device, NearbyStructure);
                 if (Mesh == null)
                 {
                     continue;
                 }
         
-                Vector3 Shift = ChunkOrigin.Near(House.OriginX, House.OriginY);
+                Vector3 Shift = ChunkOrigin.Near(NearbyStructure.OriginX, NearbyStructure.OriginY);
                 if (!Sight.Intersects(new BoundingBox(Mesh.Bounds.Min + Shift, Mesh.Bounds.Max + Shift)))
                 {
                     continue;
                 }
         
-                VertexBuffer Vertices4 = Mesh.Vertices;
-
-                int? VertexCount4 = null;
-
-                if (Vertices4 != null)
+                int Cost = 0;
+                if (Mesh.Vertices != null)
                 {
-                    VertexCount4 = Vertices4.VertexCount;
+                    Cost = Mesh.Vertices.VertexCount / 3;
                 }
-
-                int? VertexCount5 = VertexCount4;
-
-                int VertexCountOrDefault2;
-
-                if (VertexCount5 != null)
+                foreach (ModelDraw Surface in Mesh.Models)
                 {
-                    VertexCountOrDefault2 = VertexCount5.Value;
-                }
-                else
-                {
-                    VertexCountOrDefault2 = 0;
-                }
-
-                int Cost = (VertexCountOrDefault2) / 3;
-                foreach (ModelDraw Part in Mesh.Models)
-                {
-                    VertexBuffer Vertices3 = Part.Mesh.Vertices;
-
-                    int? VertexCount2 = null;
-
-                    if (Vertices3 != null)
+                    if (Surface.Mesh.ListGroups == null)
                     {
-                        VertexCount2 = Vertices3.VertexCount;
+                        Cost += Surface.Mesh.Indices.Length / 3;
+                        continue;
                     }
-
-                    int? VertexCount3 = VertexCount2;
-
-                    int VertexCountOrDefault;
-
-                    if (VertexCount3 != null)
+                    Matrix SurfaceWorld = Surface.Pose * Matrix.CreateTranslation(Shift);
+                    if (Surface.Road != null && !RoadTile.GetGroundPose(Surface.Road, Shift, null, NearbyStructure, out SurfaceWorld))
                     {
-                        VertexCountOrDefault = VertexCount3.Value;
+                        continue;
                     }
-                    else
+                    foreach (SurfaceGroup Group in Surface.Mesh.ListGroups)
                     {
-                        VertexCountOrDefault = 0;
+                        SurfaceLevel Level = Group.GetLevel(SurfaceWorld, View, Projection);
+                        if (Level != null)
+                        {
+                            Cost += Level.Triangles;
+                        }
                     }
-
-                    Cost += (VertexCountOrDefault) / 3;
                 }
-        
+
                 if (Triangles + Cost > 32768)
                 {
                     continue;
                 }
         
-                DrawProxy(Device, House, View, Projection);
+                DrawProxy(Device, NearbyStructure, View, Projection);
                 Triangles += Cost;
                 if (++Count >= 32)
                 {
@@ -316,38 +659,485 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void DrawDepth(GraphicsDevice Device, Effect Depth, Matrix View, Matrix Projection)
         {
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
-            foreach (Structure House in Nearby)
+            Device.BlendState = BlendState.Opaque;
+            foreach (Structure NearbyStructure in Nearby)
             {
-                if (!House.Alive || !House.PiecesLoaded)
+                if (NearbyStructure.Alive && NearbyStructure.PiecesLoaded)
+                {
+                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight);
+                }
+            }
+        }
+
+        // Puts the structures the horizon drew back in the scene's depth, without color, once the scene has cleared the horizon's depth.
+        // The trees and the rest of the scene then stay behind them, as the horizon's projection cannot share its depth with the scene's.
+        public static void DrawFarDepth(GraphicsDevice Device, Effect Depth, Matrix View, Matrix Projection)
+        {
+            BoundingFrustum Sight = new BoundingFrustum(View * Projection);
+            Device.BlendState = DepthOnly;
+            foreach (Structure HorizonStructure in ListHorizonStructure)
+            {
+                DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight);
+            }
+
+            Device.BlendState = BlendState.Opaque;
+        }
+
+        // Draws a structure's proxy in Depth with the blend state already set.
+        static void DrawProxyDepth(GraphicsDevice Device, Effect Depth, Structure House, Matrix View, Matrix Projection, BoundingFrustum Sight)
+        {
+            Proxy Mesh = Get(Device, House);
+            if (Mesh == null || (Mesh.Vertices == null && Mesh.Models.Count == 0))
+            {
+                return;
+            }
+
+            Vector3 Shift = ChunkOrigin.Near(House.OriginX, House.OriginY);
+            if (!Sight.Intersects(new BoundingBox(Mesh.Bounds.Min + Shift, Mesh.Bounds.Max + Shift)))
+            {
+                return;
+            }
+
+            Depth.CurrentTechnique = Depth.Techniques["Depth"];
+            Matrix World = Matrix.CreateTranslation(Shift);
+            Device.DepthStencilState = DepthStencilState.Default;
+            Device.RasterizerState = RasterizerState.CullNone;
+            Depth.Parameters["WorldViewProj"].SetValue(World * View * Projection);
+            DrawBuffer(Device, Depth, Mesh.Vertices);
+            if (Mesh.MergedVertices != null)
+            {
+                Device.SetVertexBuffer(Mesh.MergedVertices);
+                Device.Indices = Mesh.MergedIndices;
+                foreach (EffectPass DepthPass in Depth.CurrentTechnique.Passes)
+                {
+                    DepthPass.Apply();
+                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Mesh.MergedTriangles);
+                }
+            }
+
+            if (Mesh.DetailVertices != null)
+            {
+                ShowDetailLevels(Mesh, World, View, Projection);
+                if (Mesh.DetailTriangles > 0)
+                {
+                    Device.SetVertexBuffer(Mesh.DetailVertices);
+                    Device.Indices = Mesh.DetailIndices;
+                    foreach (EffectPass DepthPass in Depth.CurrentTechnique.Passes)
+                    {
+                        DepthPass.Apply();
+                        Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Mesh.DetailTriangles);
+                    }
+                }
+            }
+
+            foreach (ModelDraw Part in Mesh.Models)
+            {
+                // A terrain-following road decal contributes no building shadow.
+                if (Part.Road != null)
                 {
                     continue;
                 }
-        
-                Proxy Mesh = Get(Device, House);
-                if (Mesh == null || (Mesh.Vertices == null && Mesh.Models.Count == 0))
+                if (Part.Mesh.SurfaceIndices != null && Part.ListDrawnGroups.Count == 0)
                 {
                     continue;
                 }
-        
-                Vector3 Shift = ChunkOrigin.Near(House.OriginX, House.OriginY);
-                if (!Sight.Intersects(new BoundingBox(Mesh.Bounds.Min + Shift, Mesh.Bounds.Max + Shift)))
+                Matrix SurfaceWorld = Part.Pose * World;
+                Depth.Parameters["WorldViewProj"].SetValue(SurfaceWorld * View * Projection);
+                if (Part.Mesh.SurfaceIndices != null)
                 {
-                    continue;
+                    Device.SetVertexBuffer(Part.Mesh.Vertices);
+                    Device.Indices = Part.Mesh.SurfaceIndices;
+                    foreach (EffectPass DepthPass in Depth.CurrentTechnique.Passes)
+                    {
+                        DepthPass.Apply();
+                        int FirstIndex = 0;
+                        int Triangles = 0;
+                        foreach (SurfaceGroup Group in Part.ListDrawnGroups)
+                        {
+                            SurfaceLevel Level = Group.GetLevel(SurfaceWorld, View, Projection);
+                            if (Level == null || Level.Triangles == 0)
+                            {
+                                continue;
+                            }
+
+                            // A merged mesh drew this group's opaque surfaces, so only its others draw here, one material at a time.
+                            if (IsMergedPart(Part, Group))
+                            {
+                                for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+                                {
+                                    MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
+                                    if (!IsMergedMaterial(SurfaceMaterial))
+                                    {
+                                        Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, SurfaceMaterial.Start, SurfaceMaterial.Count);
+                                    }
+                                }
+
+                                continue;
+                            }
+
+                            if (FirstIndex + Triangles * 3 != Level.FirstIndex)
+                            {
+                                if (Triangles > 0)
+                                {
+                                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, FirstIndex, Triangles);
+                                }
+                                FirstIndex = Level.FirstIndex;
+                                Triangles = 0;
+                            }
+                            Triangles += Level.Triangles;
+                        }
+                        if (Triangles > 0)
+                        {
+                            Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, FirstIndex, Triangles);
+                        }
+                    }
                 }
-        
-                Depth.CurrentTechnique = Depth.Techniques["Depth"];
-                Matrix World = Matrix.CreateTranslation(Shift);
-                Device.BlendState = BlendState.Opaque;
-                Device.DepthStencilState = DepthStencilState.Default;
-                Device.RasterizerState = RasterizerState.CullNone;
-                Depth.Parameters["WorldViewProj"].SetValue(World * View * Projection);
-                DrawBuffer(Device, Depth, Mesh.Vertices);
-                foreach (ModelDraw Part in Mesh.Models)
+                else
                 {
-                    Depth.Parameters["WorldViewProj"].SetValue(Part.Pose * World * View * Projection);
                     DrawBuffer(Device, Depth, Part.Mesh.Vertices);
                 }
             }
+        }
+
+        // A surface the merged mesh can hold: opaque and without an alpha cut, so the merged draw needs no material state.
+        static bool IsMergedMaterial(MaterialRange SurfaceMaterial)
+        {
+            return !SurfaceMaterial.Blend && SurfaceMaterial.AlphaCut == 0;
+        }
+
+        // Keeps in each model's ListDrawnGroups only the groups with a surface the proxy's merged meshes do not hold, so a model the merged
+        // meshes hold whole costs nothing more to draw.
+        static void CollectDrawnGroups(Proxy Made)
+        {
+            foreach (ModelDraw Part in Made.Models)
+            {
+                if (Part.Mesh.ListMaterials == null)
+                {
+                    continue;
+                }
+
+                Part.ListDrawnGroups.Clear();
+                foreach (SurfaceGroup Group in Part.Mesh.ListGroups)
+                {
+                    if (HasUnmergedSurface(Part, Group))
+                    {
+                        Part.ListDrawnGroups.Add(Group);
+                    }
+                }
+            }
+        }
+
+        // Whether a level of the group holds a surface neither merged mesh holds for this model.
+        static bool HasUnmergedSurface(ModelDraw Part, SurfaceGroup Group)
+        {
+            foreach (SurfaceLevel Level in Group.ArrayLevels)
+            {
+                if (Level == null)
+                {
+                    continue;
+                }
+
+                for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+                {
+                    if (!IsMergedPart(Part, Group) || !IsMergedMaterial(Part.Mesh.ListMaterials[M]))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // Whether one of the proxy's merged meshes holds the group's opaque surfaces.
+        static bool IsMergedPart(ModelDraw Part, SurfaceGroup Group)
+        {
+            if (Group.Detail == null)
+            {
+                return Part.Merged;
+            }
+
+            return Part.DetailMerged;
+        }
+
+        // Records the slice of each texture of a published model, so the towns' texture array holds it.
+        static void AddSliceTextures(ModelMesh PublishedMesh)
+        {
+            if (PublishedMesh == null || PublishedMesh.ListMaterials == null)
+            {
+                return;
+            }
+
+            foreach (MaterialRange SurfaceMaterial in PublishedMesh.ListMaterials)
+            {
+                if (SurfaceMaterial.Texture == null)
+                {
+                    continue;
+                }
+
+                while (ListSliceTexture.Count <= SurfaceMaterial.Texture.Slice)
+                {
+                    ListSliceTexture.Add(null);
+                }
+
+                ListSliceTexture[SurfaceMaterial.Texture.Slice] = SurfaceMaterial.Texture;
+            }
+        }
+
+        // Merges the opaque surfaces of the proxy's models without detail levels into one mesh in the structure's space. The roads follow
+        // the ground and the surfaces with detail levels change with distance, so they keep their own draws.
+        static void BuildMergedSurface(GraphicsDevice Device, Proxy Made)
+        {
+            List<TownMergedVertex> ListMergedVertex = new List<TownMergedVertex>();
+            List<int> ListMergedIndex = new List<int>();
+            foreach (ModelDraw Part in Made.Models)
+            {
+                if (Part.Road != null || Part.Mesh.ListMaterials == null)
+                {
+                    continue;
+                }
+
+                Matrix NormalPose = Matrix.Transpose(Matrix.Invert(Part.Pose));
+                // Each source vertex's place in the merged mesh, or -1 before it is added.
+                int[] ArrayMergedIndex = new int[Part.Mesh.ArraySurface.Length];
+                for (int V = 0; V < ArrayMergedIndex.Length; V++)
+                {
+                    ArrayMergedIndex[V] = -1;
+                }
+
+                foreach (SurfaceGroup Group in Part.Mesh.ListGroups)
+                {
+                    SurfaceLevel Level = Group.ArrayLevels[0];
+                    if (Group.Detail != null || Level == null)
+                    {
+                        continue;
+                    }
+
+                    for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+                    {
+                        MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
+                        if (!IsMergedMaterial(SurfaceMaterial))
+                        {
+                            continue;
+                        }
+
+                        Part.Merged = true;
+                        int Slice = 0;
+                        if (SurfaceMaterial.Texture != null)
+                        {
+                            Slice = SurfaceMaterial.Texture.Slice;
+                        }
+
+                        for (int I = SurfaceMaterial.Start; I < SurfaceMaterial.Start + SurfaceMaterial.Count * 3; I++)
+                        {
+                            int SourceIndex = Part.Mesh.Indices[I];
+                            if (ArrayMergedIndex[SourceIndex] < 0)
+                            {
+                                VertexPositionColorNormalTexture Source = Part.Mesh.ArraySurface[SourceIndex];
+                                Vector3 Position = Vector3.Transform(Source.Position, Part.Pose);
+                                Vector3 Normal = Vector3.TransformNormal(Source.Normal, NormalPose);
+                                Vector3 Uvw = new Vector3(Source.TextureCoordinate, Slice);
+                                ArrayMergedIndex[SourceIndex] = ListMergedVertex.Count;
+                                ListMergedVertex.Add(new TownMergedVertex(Position, Source.Color, Normal, Uvw));
+                            }
+
+                            ListMergedIndex.Add(ArrayMergedIndex[SourceIndex]);
+                        }
+                    }
+                }
+            }
+
+            CollectDrawnGroups(Made);
+            if (ListMergedIndex.Count == 0)
+            {
+                return;
+            }
+
+            Made.MergedVertices = new VertexBuffer(Device, TownMergedVertex.Declaration, ListMergedVertex.Count, BufferUsage.WriteOnly);
+            Made.MergedVertices.SetData(ListMergedVertex.ToArray());
+            Made.MergedIndices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ListMergedIndex.Count, BufferUsage.WriteOnly);
+            Made.MergedIndices.SetData(ListMergedIndex.ToArray());
+            Made.MergedTriangles = ListMergedIndex.Count / 3;
+        }
+
+        // Merges every level of the opaque surfaces of a proxy's models with detail levels into one mesh in the structure's space, and
+        // records where each group's levels lie, so DetailIndices can hold the level each group shows. Runs off the render thread: it
+        // only reads the models, which stay as they are once the proxy is built.
+        static DetailSurface MergeDetailSurface(List<ModelDraw> ListParts)
+        {
+            DetailSurface Merged = new DetailSurface();
+            List<TownMergedVertex> ListMergedVertex = new List<TownMergedVertex>();
+            List<int> ListMergedIndex = new List<int>();
+            foreach (ModelDraw Part in ListParts)
+            {
+                if (Part.Road != null || Part.Mesh.ListMaterials == null)
+                {
+                    continue;
+                }
+
+                Matrix NormalPose = Matrix.Transpose(Matrix.Invert(Part.Pose));
+                // Each source vertex's place in the merged mesh, or -1 before it is added.
+                int[] ArrayMergedIndex = new int[Part.Mesh.ArraySurface.Length];
+                for (int V = 0; V < ArrayMergedIndex.Length; V++)
+                {
+                    ArrayMergedIndex[V] = -1;
+                }
+
+                foreach (SurfaceGroup Group in Part.Mesh.ListGroups)
+                {
+                    if (Group.Detail == null)
+                    {
+                        continue;
+                    }
+
+                    Matrix GroupPose = Group.NodePose * Part.Pose;
+                    DetailPiece Piece = new DetailPiece(Group, Group.Detail.GetWorldSize(GroupPose), Group.Detail.GetWorldCenter(GroupPose));
+                    for (int L = 0; L < Group.ArrayLevels.Length; L++)
+                    {
+                        SurfaceLevel Level = Group.ArrayLevels[L];
+                        Piece.ArrayLevelStart[L] = ListMergedIndex.Count;
+                        if (Level == null)
+                        {
+                            continue;
+                        }
+
+                        for (int M = Level.FirstMaterial; M < Level.FirstMaterial + Level.MaterialCount; M++)
+                        {
+                            MaterialRange SurfaceMaterial = Part.Mesh.ListMaterials[M];
+                            if (!IsMergedMaterial(SurfaceMaterial))
+                            {
+                                continue;
+                            }
+
+                            if (!Merged.ListMergedParts.Contains(Part))
+                            {
+                                Merged.ListMergedParts.Add(Part);
+                            }
+
+                            int Slice = 0;
+                            if (SurfaceMaterial.Texture != null)
+                            {
+                                Slice = SurfaceMaterial.Texture.Slice;
+                            }
+
+                            for (int I = SurfaceMaterial.Start; I < SurfaceMaterial.Start + SurfaceMaterial.Count * 3; I++)
+                            {
+                                int SourceIndex = Part.Mesh.Indices[I];
+                                if (ArrayMergedIndex[SourceIndex] < 0)
+                                {
+                                    VertexPositionColorNormalTexture Source = Part.Mesh.ArraySurface[SourceIndex];
+                                    Vector3 Position = Vector3.Transform(Source.Position, Part.Pose);
+                                    Vector3 Normal = Vector3.TransformNormal(Source.Normal, NormalPose);
+                                    Vector3 Uvw = new Vector3(Source.TextureCoordinate, Slice);
+                                    ArrayMergedIndex[SourceIndex] = ListMergedVertex.Count;
+                                    ListMergedVertex.Add(new TownMergedVertex(Position, Source.Color, Normal, Uvw));
+                                }
+
+                                ListMergedIndex.Add(ArrayMergedIndex[SourceIndex]);
+                            }
+                        }
+
+                        Piece.ArrayLevelCount[L] = ListMergedIndex.Count - Piece.ArrayLevelStart[L];
+                    }
+
+                    Merged.ListPieces.Add(Piece);
+                }
+            }
+
+            Merged.ArrayVertices = ListMergedVertex.ToArray();
+            Merged.ArrayIndices = ListMergedIndex.ToArray();
+            return Merged;
+        }
+
+        // Gives a finished merge its buffers in its proxy, unless a newer proxy replaced that one while it ran.
+        static void PublishDetailSurface()
+        {
+            if (DetailJob == null || !DetailJob.IsCompleted)
+            {
+                return;
+            }
+
+            DetailSurface Merged = DetailJob.Result;
+            Proxy Made = DetailJobProxy;
+            DetailJob = null;
+            DetailJobProxy = null;
+            if (Made.Disposed || Merged.ArrayIndices.Length == 0)
+            {
+                return;
+            }
+
+            foreach (ModelDraw MergedPart in Merged.ListMergedParts)
+            {
+                MergedPart.DetailMerged = true;
+            }
+
+            Made.ListDetailPieces.AddRange(Merged.ListPieces);
+            Made.DetailVertices = new VertexBuffer(Made.Device, TownMergedVertex.Declaration, Merged.ArrayVertices.Length, BufferUsage.WriteOnly);
+            Made.DetailVertices.SetData(Merged.ArrayVertices);
+            Made.ArrayDetailIndices = Merged.ArrayIndices;
+            Made.ArrayShownIndices = new int[Merged.ArrayIndices.Length];
+            Made.DetailIndices = new DynamicIndexBuffer(Made.Device, IndexElementSize.ThirtyTwoBits, Merged.ArrayIndices.Length, BufferUsage.WriteOnly);
+            CollectDrawnGroups(Made);
+        }
+
+        // Picks the level each detail group shows at this view, as its own draws would, and copies those levels into DetailIndices when
+        // one has changed. Only the main view picks them once they are set: the reflection and the shadows see the structure from
+        // elsewhere, and picking again for them would copy the levels back and forth every frame.
+        static void ShowDetailLevels(Proxy Mesh, Matrix World, Matrix View, Matrix Projection)
+        {
+            if (!CountingFar && Mesh.ListDetailPieces[0].ShownLevel != -2)
+            {
+                return;
+            }
+
+            bool Changed = false;
+            foreach (DetailPiece Piece in Mesh.ListDetailPieces)
+            {
+                int Level = Piece.Group.Detail.Level(Piece.WorldSize, Piece.Center + World.Translation, View, Projection);
+                if (Level != Piece.ShownLevel)
+                {
+                    Piece.ShownLevel = Level;
+                    Changed = true;
+                }
+            }
+
+            if (!Changed)
+            {
+                return;
+            }
+
+            int Count = 0;
+            foreach (DetailPiece Piece in Mesh.ListDetailPieces)
+            {
+                if (Piece.ShownLevel < 0)
+                {
+                    continue;
+                }
+
+                int LevelCount = Piece.ArrayLevelCount[Piece.ShownLevel];
+                Array.Copy(Mesh.ArrayDetailIndices, Piece.ArrayLevelStart[Piece.ShownLevel], Mesh.ArrayShownIndices, Count, LevelCount);
+                Count += LevelCount;
+            }
+
+            Mesh.DetailTriangles = Count / 3;
+            if (Count > 0)
+            {
+                Mesh.DetailIndices.SetData(Mesh.ArrayShownIndices, 0, Count, SetDataOptions.Discard);
+            }
+        }
+
+        // Draws one of the proxy's merged meshes, placed by World, with every texture read from the towns' texture array.
+        static void DrawMergedSurface(GraphicsDevice Device, VertexBuffer Vertices, IndexBuffer Indices, int Triangles, Matrix World)
+        {
+            Effect.CurrentTechnique = Effect.Techniques["TownMerged"];
+            SetSurfacePose(World);
+            Effect.Parameters["Tint"].SetValue(Vector3.One);
+            Effect.Parameters["AlbedoArray"].SetValue(AlbedoArray.Upload(Device, ListSliceTexture));
+            Device.BlendState = BlendState.Opaque;
+            Device.SetVertexBuffer(Vertices);
+            Device.Indices = Indices;
+            Effect.CurrentTechnique.Passes[0].Apply();
+            Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Triangles);
         }
 
         static void DrawBuffer(GraphicsDevice Device, Effect Shader, VertexBuffer Vertices)
@@ -374,12 +1164,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (Cache.TryGetValue(House, out Proxy Held) && Held.Revision == House.Revision && Held.Device == Device)
             {
-                bool Changed = false;
+                bool Changed = Held.Routes != RoadRibbon.Routes;
                 if (Held.ModelRevision != ModelRevision)
                 {
-                    foreach (string Path in Held.Awaiting)
+                    foreach (string PendingModelPath in Held.Awaiting)
                     {
-                        Changed |= Models.ContainsKey(Path);
+                        Changed |= Models.ContainsKey(PendingModelPath);
                     }
                 }
         
@@ -409,23 +1199,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListBuildings = Held.Buildings;
                 }
         
-                List<VertexPositionColor> ListPoints = new List<VertexPositionColor>();
+                List<VertexPositionColorNormalTexture> ListPoints = new List<VertexPositionColorNormalTexture>();
                 List<string> ListAwaiting = new List<string>();
                 List<ModelDraw> ListDraws = new List<ModelDraw>();
-                foreach (BuildingItem Piece in ListBuildings)
+                foreach (BuildingItem BuildingPiece in ListBuildings)
                 {
-                    if (Piece == null)
+                    if (BuildingPiece == null)
+                    {
+                        continue;
+                    }
+
+                    // The road ribbon already draws the town roads far away, so their dirt tiles would only zigzag over it.
+                    if (RoadTile.IsDirtStrip(BuildingPiece) && RoadRibbon.IsOnRoute(House.Origin + new Vector2(BuildingPiece.Position.X, BuildingPiece.Position.Y)))
                     {
                         continue;
                     }
         
                     Vector3 Tint;
-                    if (Piece.Swatch.LengthSquared() > 0.01f)
+                    if (BuildingPiece.Swatch.LengthSquared() > 0.01f)
                     {
-                        Tint = Piece.Swatch;
+                        Tint = BuildingPiece.Swatch;
                     }
                     else
- if (Piece.Kind == BuildingKind.Floor)
+ if (BuildingPiece.Kind == BuildingKind.Floor)
                         {
                             Tint = new Vector3(0.44f, 0.32f, 0.22f);
                         }
@@ -433,38 +1229,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         {
                             Tint = new Vector3(0.56f, 0.53f, 0.46f);
                         }
-                    if (Model(Device, Piece, Tint, out ModelDraw Draw))
+                    if (Model(Device, BuildingPiece, Tint, out ModelDraw Draw))
                     {
                         ListDraws.Add(Draw);
                     }
                     else
                     {
-                        Box(ListPoints, Piece.Reach(), Tint);
-                        if (!string.IsNullOrEmpty(Piece.Model) && RequestedModels.Contains(Piece.Model) && !Models.ContainsKey(Piece.Model))
+                        if (string.IsNullOrEmpty(BuildingPiece.Model))
                         {
-                            ListAwaiting.Add(Piece.Model);
+                            Box(ListPoints, BuildingPiece.Reach(), Tint);
+                        }
+                        if (!string.IsNullOrEmpty(BuildingPiece.Model) && RequestedModels.Contains(BuildingPiece.Model) && !Models.ContainsKey(BuildingPiece.Model))
+                        {
+                            ListAwaiting.Add(BuildingPiece.Model);
                         }
                     }
                 }
         
                 Proxy Made = new Proxy
-                { Revision = House.Revision, ModelRevision = ModelRevision, Buildings = ListBuildings, Device = Device };
+                { Revision = House.Revision, ModelRevision = ModelRevision, Routes = RoadRibbon.Routes, Buildings = ListBuildings, Device = Device };
                 Made.Awaiting.AddRange(ListAwaiting);
-                Made.Models.AddRange(ListDraws);
                 if (ListPoints.Count > 0 || ListDraws.Count > 0)
                 {
+                    Made.Models.AddRange(ListDraws);
                     Vector3 Min = new Vector3(float.MaxValue), Max = new Vector3(float.MinValue);
-                    foreach (VertexPositionColor Point in ListPoints)
+                    foreach (VertexPositionColorNormalTexture Point in ListPoints)
                     {
                         Min = Vector3.Min(Min, Point.Position);
                         Max = Vector3.Max(Max, Point.Position);
                     }
         
-                    foreach (ModelDraw Draw in ListDraws)
+                    foreach (ModelDraw ModelToDraw in ListDraws)
                     {
-                        foreach (Vector3 Corner in Draw.Mesh.Bounds.GetCorners())
+                        foreach (Vector3 Corner in ModelToDraw.Mesh.Bounds.GetCorners())
                         {
-                            Vector3 Position = Vector3.Transform(Corner, Draw.Pose);
+                            Vector3 Position = Vector3.Transform(Corner, ModelToDraw.Pose);
                             Min = Vector3.Min(Min, Position);
                             Max = Vector3.Max(Max, Position);
                         }
@@ -473,8 +1272,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Made.Bounds = new BoundingBox(Min, Max);
                     if (ListPoints.Count > 0)
                     {
-                        Made.Vertices = new VertexBuffer(Device, VertexPositionColor.VertexDeclaration, ListPoints.Count, BufferUsage.WriteOnly);
+                        Made.Vertices = new VertexBuffer(Device, VertexPositionColorNormalTexture.VertexDeclaration, ListPoints.Count, BufferUsage.WriteOnly);
                         Made.Vertices.SetData(ListPoints.ToArray());
+                    }
+
+                    // Each model published while the town loads rebuilds the proxy, so the merge waits for the last one.
+                    if (ListAwaiting.Count == 0)
+                    {
+                        BuildMergedSurface(Device, Made);
+                        Made.DetailPending = true;
                     }
                 }
         
@@ -501,6 +1307,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ModelJob.IsCompletedSuccessfully)
                 {
                     Models[ModelPath] = ModelJob.Result;
+                    AddSliceTextures(ModelJob.Result);
                 }
                 else
                 {
@@ -512,18 +1319,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ModelRevision++;
             }
         
-            if (ModelJob != null || ModelQueue.Count == 0)
+            if (ModelJob != null || DicModelDistances.Count == 0)
             {
                 return;
             }
         
-            ModelPath = ModelQueue.Dequeue();
+            ModelPath = null;
+            float Nearest = float.MaxValue;
+            foreach (KeyValuePair<string, float> PendingModel in DicModelDistances)
+            {
+                if (ModelPath == null || PendingModel.Value < Nearest)
+                {
+                    Nearest = PendingModel.Value;
+                    ModelPath = PendingModel.Key;
+                }
+            }
+            DicModelDistances.Remove(ModelPath);
             string PathName = ModelPath;
+            Dictionary<string, TownTexture> DicWorldTextures = DicTextures;
             ModelJob = Task.Run(() =>
             {
                 List<Vector3> ListPoints = new List<Vector3>();
                 List<int> ListIndices = new List<int>();
-                FbxModel.ReadStaticTriangles(PathName, ListPoints, ListIndices);
+                if (PathName.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+                {
+                    return ReadGltfMesh(PathName, DicWorldTextures);
+                }
+                else
+                {
+                    FbxModel.ReadStaticTriangles(PathName, ListPoints, ListIndices);
+                }
+                if (ListIndices.Count == 0)
+                {
+                    return null;
+                }
                 Vector3[] ArrayPositions = ListPoints.ToArray();
                 int[] ArrayReduced = MeshSimplification.Simplify(ArrayPositions, ListIndices.ToArray(), 16);
                 return new ModelMesh
@@ -531,19 +1360,220 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             });
         }
 
+        static ModelMesh ReadGltfMesh(string PathName, Dictionary<string, TownTexture> DicWorldTextures)
+        {
+            SharpGLTF.Schema2.ModelRoot Root = SharpGLTF.Schema2.ModelRoot.Load(PathName);
+            List<VertexPositionColorNormalTexture> ListSurface = new List<VertexPositionColorNormalTexture>();
+            List<int> ListIndices = new List<int>();
+            List<MaterialRange> ListMaterials = new List<MaterialRange>();
+            Vector3 Minimum = new Vector3(float.MaxValue);
+            Vector3 Maximum = new Vector3(float.MinValue);
+            Dictionary<int, GltfAuthoredLod> DicDetails = new Dictionary<int, GltfAuthoredLod>();
+            GltfAuthoredLod.Read(PathName, Root, Root.DefaultScene, DicDetails);
+            List<SurfaceGroup> ListGroups = new List<SurfaceGroup>();
+            // The surfaces without detail levels are always drawn whole, so they are gathered here and drawn once per material.
+            List<int> ListFixedIndices = new List<int>();
+            List<MaterialRange> ListFixedMaterials = new List<MaterialRange>();
+            foreach (SharpGLTF.Schema2.Node BaseNode in SharpGLTF.Schema2.Node.Flatten(Root.DefaultScene))
+            {
+                if (BaseNode.Mesh == null)
+                {
+                    continue;
+                }
+                DicDetails.TryGetValue(BaseNode.LogicalIndex, out GltfAuthoredLod Detail);
+                if (Math.Abs(BaseNode.LocalMatrix.GetDeterminant()) < 1e-15f)
+                {
+                    Detail = null;
+                }
+                if (Detail == null)
+                {
+                    AppendGltfNode(BaseNode, BaseNode.WorldMatrix, DicWorldTextures, ListSurface, ListFixedIndices, ListFixedMaterials, true, ref Minimum, ref Maximum);
+                    continue;
+                }
+
+                SurfaceGroup Group = new SurfaceGroup(Detail, BaseNode.WorldMatrix);
+                ListGroups.Add(Group);
+                for (int L = 0; L < Group.ArrayLevels.Length; L++)
+                {
+                    SharpGLTF.Schema2.Node MeshNode = BaseNode;
+                    System.Numerics.Matrix4x4 Transform = BaseNode.WorldMatrix;
+                    if (L > 0)
+                    {
+                        MeshNode = Root.LogicalNodes[Detail.Nodes[L]];
+                        Transform = MeshNode.LocalMatrix;
+                        if (BaseNode.VisualParent != null)
+                        {
+                            Transform *= BaseNode.VisualParent.WorldMatrix;
+                        }
+                    }
+                    SurfaceLevel Level = new SurfaceLevel { FirstIndex = ListIndices.Count, FirstMaterial = ListMaterials.Count };
+                    AppendGltfNode(MeshNode, Transform, DicWorldTextures, ListSurface, ListIndices, ListMaterials, L == 0, ref Minimum, ref Maximum);
+                    Level.MaterialCount = ListMaterials.Count - Level.FirstMaterial;
+                    Level.Triangles = (ListIndices.Count - Level.FirstIndex) / 3;
+                    Group.ArrayLevels[L] = Level;
+                }
+            }
+
+            if (ListFixedMaterials.Count > 0)
+            {
+                SurfaceGroup FixedGroup = new SurfaceGroup(null, Matrix.Identity);
+                FixedGroup.ArrayLevels[0] = AppendMergedMaterials(ListFixedIndices, ListFixedMaterials, ListIndices, ListMaterials);
+                ListGroups.Add(FixedGroup);
+            }
+
+            return new ModelMesh { ArraySurface = ListSurface.ToArray(), Indices = ListIndices.ToArray(), ListMaterials = ListMaterials, ListGroups = ListGroups, Bounds = new BoundingBox(Minimum, Maximum) };
+        }
+
+        // Appends the source ranges to ListIndices with one range per texture and alpha mode, and returns the level that holds them.
+        static SurfaceLevel AppendMergedMaterials(List<int> ListSourceIndices, List<MaterialRange> ListSourceMaterials, List<int> ListIndices, List<MaterialRange> ListMaterials)
+        {
+            SurfaceLevel Level = new SurfaceLevel { FirstIndex = ListIndices.Count, FirstMaterial = ListMaterials.Count };
+            bool[] ArrayAppended = new bool[ListSourceMaterials.Count];
+            for (int M = 0; M < ListSourceMaterials.Count; M++)
+            {
+                if (ArrayAppended[M])
+                {
+                    continue;
+                }
+
+                MaterialRange FirstMaterial = ListSourceMaterials[M];
+                MaterialRange MergedMaterial = new MaterialRange { Start = ListIndices.Count, Texture = FirstMaterial.Texture, AlphaCut = FirstMaterial.AlphaCut, Blend = FirstMaterial.Blend };
+                for (int R = M; R < ListSourceMaterials.Count; R++)
+                {
+                    MaterialRange SourceMaterial = ListSourceMaterials[R];
+                    if (ArrayAppended[R] || SourceMaterial.Texture != FirstMaterial.Texture || SourceMaterial.AlphaCut != FirstMaterial.AlphaCut || SourceMaterial.Blend != FirstMaterial.Blend)
+                    {
+                        continue;
+                    }
+
+                    ListIndices.AddRange(ListSourceIndices.GetRange(SourceMaterial.Start, SourceMaterial.Count * 3));
+                    ArrayAppended[R] = true;
+                }
+
+                MergedMaterial.Count = (ListIndices.Count - MergedMaterial.Start) / 3;
+                ListMaterials.Add(MergedMaterial);
+            }
+
+            Level.MaterialCount = ListMaterials.Count - Level.FirstMaterial;
+            Level.Triangles = (ListIndices.Count - Level.FirstIndex) / 3;
+            return Level;
+        }
+
+        static void AppendGltfNode(SharpGLTF.Schema2.Node MeshNode, System.Numerics.Matrix4x4 Transform, Dictionary<string, TownTexture> DicWorldTextures,
+            List<VertexPositionColorNormalTexture> ListSurface, List<int> ListIndices, List<MaterialRange> ListMaterials, bool IncludeBounds, ref Vector3 Minimum, ref Vector3 Maximum)
+        {
+            bool Invertible = System.Numerics.Matrix4x4.Invert(Transform, out System.Numerics.Matrix4x4 Inverse);
+            System.Numerics.Matrix4x4 NormalTransform = System.Numerics.Matrix4x4.Transpose(Inverse);
+            foreach (SharpGLTF.Schema2.MeshPrimitive Primitive in MeshNode.Mesh.Primitives)
+            {
+                GltfMaterialData Material = new GltfMaterialData(Primitive.Material);
+                MaterialRange Range = new MaterialRange { Start = ListIndices.Count };
+                if (Material.Alpha == SharpGLTF.Schema2.AlphaMode.MASK)
+                {
+                    Range.AlphaCut = Convert.ToInt32(255f * Material.AlphaCutoff);
+                }
+                else if (Material.Alpha == SharpGLTF.Schema2.AlphaMode.BLEND)
+                {
+                    Range.Blend = true;
+                    Range.AlphaCut = 1;
+                }
+                if (Material.Texture != null && Material.Texture.PrimaryImage != null)
+                {
+                    Range.Texture = TownTexture.GetTexture(DicWorldTextures, Material.Texture.PrimaryImage.Content.Content);
+                }
+                GltfMeshData Geometry = new GltfMeshData(Primitive);
+                IList<System.Numerics.Vector2> ListUvs = Geometry.GetTextureCoordinates(Material.TextureCoordinate);
+                VertexPositionColorNormalTexture[] ArrayVertices = new VertexPositionColorNormalTexture[Geometry.Positions.Count];
+                Color BaseColor = new Color(Material.Color.X, Material.Color.Y, Material.Color.Z, Material.Color.W);
+                for (int V = 0; V < ArrayVertices.Length; V++)
+                {
+                    System.Numerics.Vector3 Point = System.Numerics.Vector3.Transform(Geometry.Positions[V], Transform);
+                    Vector3 Position = new Vector3(Point.X, Point.Y, Point.Z);
+                    Vector2 Uv = Vector2.Zero;
+                    if (ListUvs != null)
+                    {
+                        Uv = GltfTextureCoordinates.Transform(new Vector2(ListUvs[V].X, ListUvs[V].Y), Material.UvScale, Material.UvRotation, Material.UvOffset);
+                    }
+                    Vector3 Normal = Vector3.Zero;
+                    if (Invertible && Geometry.Normals != null)
+                    {
+                        System.Numerics.Vector3 Direction = System.Numerics.Vector3.TransformNormal(Geometry.Normals[V], NormalTransform);
+                        Normal = new Vector3(Direction.X, Direction.Y, Direction.Z);
+                    }
+                    Color Tint = BaseColor;
+                    if (Geometry.Colors != null)
+                    {
+                        System.Numerics.Vector4 VertexColor = Geometry.Colors[V];
+                        Tint = new Color(Material.Color.X * VertexColor.X, Material.Color.Y * VertexColor.Y, Material.Color.Z * VertexColor.Z, Material.Color.W * VertexColor.W);
+                    }
+                    ArrayVertices[V] = new VertexPositionColorNormalTexture(Position, Tint, Normal, Uv);
+                    if (IncludeBounds)
+                    {
+                        Minimum = Vector3.Min(Minimum, Position);
+                        Maximum = Vector3.Max(Maximum, Position);
+                    }
+                }
+                int FirstVertex = ListSurface.Count;
+                if (Invertible && Geometry.Normals != null)
+                {
+                    ListSurface.AddRange(ArrayVertices);
+                    foreach (int VertexIndex in Geometry.ListVertexIndex)
+                    {
+                        ListIndices.Add(FirstVertex + VertexIndex);
+                    }
+                }
+                else
+                {
+                    bool Mirrored = Transform.GetDeterminant() < 0f;
+                    for (int T = 0; T < Geometry.ListVertexIndex.Count; T += 3)
+                    {
+                        VertexPositionColorNormalTexture A = ArrayVertices[Geometry.ListVertexIndex[T]];
+                        VertexPositionColorNormalTexture B = ArrayVertices[Geometry.ListVertexIndex[T + 1]];
+                        VertexPositionColorNormalTexture C = ArrayVertices[Geometry.ListVertexIndex[T + 2]];
+                        Vector3 Normal = Vector3.Cross(B.Position - A.Position, C.Position - A.Position);
+                        if (Mirrored)
+                        {
+                            Normal = -Normal;
+                        }
+                        A.Normal = Normal;
+                        B.Normal = Normal;
+                        C.Normal = Normal;
+                        ListIndices.Add(ListSurface.Count);
+                        ListSurface.Add(A);
+                        ListIndices.Add(ListSurface.Count);
+                        ListSurface.Add(B);
+                        ListIndices.Add(ListSurface.Count);
+                        ListSurface.Add(C);
+                    }
+                }
+                Range.Count = (ListIndices.Count - Range.Start) / 3;
+                if (Range.Count > 0)
+                {
+                    ListMaterials.Add(Range);
+                }
+            }
+        }
+
         static bool Model(GraphicsDevice Device, BuildingItem Piece, Vector3 Tint, out ModelDraw Draw)
         {
             Draw = null;
-            if (string.IsNullOrEmpty(Piece.Model) || Piece.ModelMeters <= 0f || !Piece.Model.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(Piece.Model) || Piece.ModelMeters <= 0f)
             {
                 return false;
             }
         
             if (!Models.TryGetValue(Piece.Model, out ModelMesh Mesh))
             {
-                if (RequestedModels.Add(Piece.Model) && File.Exists(Piece.Model))
+                if (RequestedModels.Add(Piece.Model))
                 {
-                    ModelQueue.Enqueue(Piece.Model);
+                    if (File.Exists(Piece.Model))
+                    {
+                        DicModelDistances.Add(Piece.Model, float.MaxValue);
+                    }
+                    else
+                    {
+                        Models[Piece.Model] = null;
+                    }
                 }
         
                 return false;
@@ -589,33 +1619,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Matrix Pose = Matrix.CreateTranslation(Piece.ModelShift) * Matrix.CreateRotationX(-MathHelper.PiOver2) * Matrix.CreateScale(Scale) * Matrix.CreateRotationY(
                 -Box.Angle) * Matrix.CreateTranslation(Box.Position.X, Box.Position.Z, Box.Position.Y);
+            bool Gltf = Piece.Model.EndsWith(".glb", StringComparison.OrdinalIgnoreCase);
+            if (Gltf)
+            {
+                Pose = PlacedBoxDraw.ModelPose(Piece.Model, Piece.ModelMeters, Piece.ModelShift, Box, Vector3.Zero, Piece.Kind == BuildingKind.OverheadBeam);
+                if (Mesh.Vertices == null || Mesh.Vertices.IsDisposed || Mesh.Vertices.GraphicsDevice != Device)
+                {
+                    if (Mesh.Vertices != null)
+                    {
+                        Mesh.Vertices.Dispose();
+                    }
+                    Mesh.Vertices = new VertexBuffer(Device, VertexPositionColorNormalTexture.VertexDeclaration, Mesh.ArraySurface.Length, BufferUsage.WriteOnly);
+                    Mesh.Vertices.SetData(Mesh.ArraySurface);
+                    if (Mesh.SurfaceIndices != null)
+                    {
+                        Mesh.SurfaceIndices.Dispose();
+                    }
+                    Mesh.SurfaceIndices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, Mesh.Indices.Length, BufferUsage.WriteOnly);
+                    Mesh.SurfaceIndices.SetData(Mesh.Indices);
+                }
+                Draw = new ModelDraw { Mesh = Mesh, Pose = Pose, Tint = Tint };
+                Draw.ListDrawnGroups.AddRange(Mesh.ListGroups);
+                if (RoadTile.IsTile(Piece))
+                {
+                    Draw.Road = Piece;
+                    Vector3 Feet = new Vector3(Piece.Position.X, Piece.Position.Z, Piece.Position.Y);
+                    Draw.Pose = RoadTile.Pose(Piece, Feet, 0f, 0f);
+                }
+                return true;
+            }
             if (Mesh.Vertices == null || Mesh.Vertices.IsDisposed || Mesh.Vertices.GraphicsDevice != Device)
             {
                 if (Mesh.Vertices != null)
                 {
                     Mesh.Vertices.Dispose();
                 }
-                VertexPositionColor[] ArrayPoints = new VertexPositionColor[Mesh.Indices.Length];
+                VertexPositionColorNormalTexture[] ArrayPoints = new VertexPositionColorNormalTexture[Mesh.Indices.Length];
                 for (int I = 0; I < Mesh.Indices.Length; I += 3)
                 {
                     Vector3 A = Mesh.Points[Mesh.Indices[I]], B = Mesh.Points[Mesh.Indices[I + 1]], C = Mesh.Points[Mesh.Indices[I + 2]];
                     Vector3 Normal = Vector3.Cross(B - A, C - A);
-                    float Up;
-                    if (Normal.LengthSquared() > 0.000001f)
-                    {
-                        Up = Math.Abs(Vector3.Normalize(Normal).Z);
-                    }
-                    else
-                    {
-                        Up = 0f;
-                    }
-                    Color Shade = new Color(new Vector3(0.55f + 0.45f * Up));
-                    ArrayPoints[I] = new VertexPositionColor(A, Shade);
-                    ArrayPoints[I + 1] = new VertexPositionColor(B, Shade);
-                    ArrayPoints[I + 2] = new VertexPositionColor(C, Shade);
+                    ArrayPoints[I] = new VertexPositionColorNormalTexture(A, Color.White, Normal, Vector2.Zero);
+                    ArrayPoints[I + 1] = new VertexPositionColorNormalTexture(B, Color.White, Normal, Vector2.Zero);
+                    ArrayPoints[I + 2] = new VertexPositionColorNormalTexture(C, Color.White, Normal, Vector2.Zero);
                 }
         
-                Mesh.Vertices = new VertexBuffer(Device, VertexPositionColor.VertexDeclaration, ArrayPoints.Length, BufferUsage.WriteOnly);
+                Mesh.Vertices = new VertexBuffer(Device, VertexPositionColorNormalTexture.VertexDeclaration, ArrayPoints.Length, BufferUsage.WriteOnly);
                 Mesh.Vertices.SetData(ArrayPoints);
             }
         
@@ -624,7 +1673,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        static void Box(List<VertexPositionColor> Points, BoxVolume Box, Vector3 Tint)
+        static void Box(List<VertexPositionColorNormalTexture> Points, BoxVolume Box, Vector3 Tint)
         {
             if (Box.Width <= 0f || Box.Length <= 0f || Box.Height <= 0f)
             {
@@ -641,33 +1690,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 new Vector3(0.5f,0.5f,0.5f), new Vector3(-0.5f,0.5f,0.5f) };
             int[] ArrayFaces =
             { 4,5,6,4,6,7, 0,1,5,0,5,4, 1,2,6,1,6,5, 2,3,7,2,7,6, 3,0,4,3,4,7 };
-            for (int F = 0; F < ArrayFaces.Length; F++)
+            Color SurfaceColor = new Color(Tint);
+            for (int F = 0; F < ArrayFaces.Length; F += 3)
             {
-                float Light;
-                if (F < 6)
-                {
-                    Light = 1f;
-                }
-                else
- if (F < 12)
-                    {
-                        Light = 0.72f;
-                    }
-                    else
- if (F < 18)
-                        {
-                            Light = 0.85f;
-                        }
-                        else
- if (F < 24)
-                            {
-                                Light = 0.65f;
-                            }
-                            else
-                            {
-                                Light = 0.78f;
-                            }
-                Points.Add(new VertexPositionColor(Vector3.Transform(ArrayCorners[ArrayFaces[F]], Pose), new Color(Tint * Light)));
+                Vector3 A = Vector3.Transform(ArrayCorners[ArrayFaces[F]], Pose);
+                Vector3 B = Vector3.Transform(ArrayCorners[ArrayFaces[F + 1]], Pose);
+                Vector3 C = Vector3.Transform(ArrayCorners[ArrayFaces[F + 2]], Pose);
+                Vector3 Outward = Vector3.Cross(C - A, B - A);
+                Points.Add(new VertexPositionColorNormalTexture(A, SurfaceColor, Outward, Vector2.Zero));
+                Points.Add(new VertexPositionColorNormalTexture(B, SurfaceColor, Outward, Vector2.Zero));
+                Points.Add(new VertexPositionColorNormalTexture(C, SurfaceColor, Outward, Vector2.Zero));
             }
         }
     }

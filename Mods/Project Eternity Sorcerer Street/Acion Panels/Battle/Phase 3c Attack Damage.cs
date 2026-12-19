@@ -7,10 +7,8 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The hit itself: its damage is computed and its attack animations play. The attacked creature's abilities before the damage follow, then the damage is taken.</summary>
     public sealed class ActionPanelBattleAttackDamagePhase : ActionPanelBattle
     {
-        // The kinds of attack an ability can neutralize or reflect.
         public enum AttackTypes { NonScrolls, Scrolls, Penetrate, All, Neutral, Fire, Water, Earth, Air }
 
         private const string PanelName = "BattleAttackDamagePhase";
@@ -59,7 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RemoveFromPanelList(this);
             if (HitFollows)
             {
-                AddToPanelListAndSelect(new ActionPanelBattleBeforeDamagePhase(Map, BattleAssets, Attacker, Defender));
+                AddToPanelListAndSelect(new ActionPanelBattleApplyDamagePhase(Map, BattleAssets, Attacker, Defender));
             }
         }
 
@@ -93,7 +91,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PendingAttackAnimations.Dequeue();
         }
 
-        // HitFollows is false when the attack stopped before its hit: a creature was already dead or gone.
         public static void StartHit(BattleCreatureInfo Attacker, BattleCreatureInfo Defender, out bool HitFollows)
         {
             HitFollows = false;
@@ -108,8 +105,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             HitFollows = true;
         }
 
-        // Played once the attacked creature's abilities before the damage were applied: the reflection, the damage both creatures take, then the attacker's confusion.
-        // AbilitiesFollow is false when the attacker's confusion defeated it.
         public static void ApplyHitDamage(BattleCreatureInfo Attacker, BattleCreatureInfo Defender, out bool AbilitiesFollow, out int DamageDealt)
         {
             AbilitiesFollow = true;
@@ -251,7 +246,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Defender.DamageReceivedIgnoreLandBonus = IsScrollAttack || (IsPenetratingAttack && FinalDamage > 0);
         }
 
-        // The reflection of a hit, read once the attacked creature's abilities before the damage were applied. The reflected part is taken from the damage the attacked creature receives.
         public static void ComputeReflectedDamage(BattleCreatureInfo Attacker, BattleCreatureInfo Defender)
         {
             if (Attacker.AttackWasNeutralized)
@@ -259,43 +253,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            int ReflectedDamage = 0;
             int FinalDamage = Defender.DamageReceived;
             CardAbilities AttackerAbilities = Attacker.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
             CardAbilities DefenderAbilities = Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
-            if (!AttackerAbilities.ScrollAttack && Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ReflectValue != null)
+            double ReflectedValue = 0;
+            foreach (DamageReflection ActiveReflection in DefenderAbilities.ListReflection)
             {
-                bool CanReflect = false;
-
-                foreach (AttackTypes ActiveType in Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ListReflectType)
+                if (!ActiveReflection.IncreasesExistingReflection && ActiveReflection.AppliesTo(AttackerAbilities))
                 {
-                    if (ActiveType == AttackTypes.All || (ActiveType == AttackTypes.Air && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Air) >= 0)
-                        || (ActiveType == AttackTypes.Fire && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Fire) >= 0) || (ActiveType == AttackTypes.Earth
-                        && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Earth) >= 0) || (ActiveType == AttackTypes.Water
-                        && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Water) >= 0) || (ActiveType == AttackTypes.Neutral
-                        && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Neutral) >= 0))
-                    {
-                        CanReflect = true;
-                    }
-                    else if (ActiveType == AttackTypes.NonScrolls && !AttackerAbilities.ScrollAttack)
-                    {
-                        CanReflect = true;
-                    }
-                }
-
-                if (CanReflect)
-                {
-                    double Value = double.Parse(DefenderAbilities.ReflectValue, CultureInfo.InvariantCulture);
-                    if (DefenderAbilities.ReflectSignOperator == Core.Operators.NumberTypes.Relative)
-                    {
-                        Value = FinalDamage * Value / 100d;
-                    }
-                    int Reduction = Convert.ToInt32(Math.Truncate(Value));
-                    ReflectedDamage = Math.Max(0, Math.Min(FinalDamage, Reduction));
-                    FinalDamage -= ReflectedDamage;
+                    ReflectedValue = ActiveReflection.GetReflectedDamage(FinalDamage, ReflectedValue);
                 }
             }
 
+            foreach (DamageReflection ActiveReflection in DefenderAbilities.ListReflection)
+            {
+                if (ActiveReflection.IncreasesExistingReflection && ActiveReflection.AppliesTo(AttackerAbilities))
+                {
+                    ReflectedValue = ActiveReflection.GetReflectedDamage(FinalDamage, ReflectedValue);
+                }
+            }
+
+            int ReflectedDamage = Math.Max(0, Math.Min(FinalDamage, Convert.ToInt32(Math.Truncate(ReflectedValue))));
+            FinalDamage -= ReflectedDamage;
             if (ReflectedDamage == 0)
             {
                 return;

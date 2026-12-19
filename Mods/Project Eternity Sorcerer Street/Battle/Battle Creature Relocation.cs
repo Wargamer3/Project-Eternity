@@ -3,7 +3,6 @@ using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Takes the creatures an ability moved out of the battle off their land and puts them where the ability sent them: their owner's hand or a random vacant land.</summary>
     public static class BattleCreatureRelocation
     {
         public static void RelocateDisplacedCreatures(SorcererStreetMap Map)
@@ -14,7 +13,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.UpdateTotalMagic();
         }
 
-        // A full hand destroys the creature instead. The battle tester has no board and calls this itself.
         public static void ReturnDisplacedCreatureToHand(SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature, SorcererStreetBattleParams Params)
         {
             if (DisplacedCreature == null || !DisplacedCreature.DisplacedFromBattle || DisplacedCreature.DisplacementResolved

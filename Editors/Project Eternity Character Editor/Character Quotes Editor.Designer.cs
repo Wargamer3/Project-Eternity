@@ -221,7 +221,6 @@
             this.dgvQuoteSets.Size = new System.Drawing.Size(192, 325);
             this.dgvQuoteSets.TabIndex = 0;
             this.dgvQuoteSets.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvQuoteSets_CellClick);
-            this.dgvQuoteSets.UserAddedRow += new System.Windows.Forms.DataGridViewRowEventHandler(this.dgvQuoteSets_UserAddedRow);
             this.dgvQuoteSets.Click += new System.EventHandler(this.dgvQuoteSets_Click);
             // 
             // clQuoteSetName

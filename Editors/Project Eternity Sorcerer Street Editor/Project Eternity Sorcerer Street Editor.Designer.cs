@@ -35,6 +35,7 @@
             this.lvConsumables = new System.Windows.Forms.ListView();
             this.btnDeleteConsumable = new System.Windows.Forms.Button();
             this.btnAddConsumable = new System.Windows.Forms.Button();
+            this.tsmImportBoard = new System.Windows.Forms.ToolStripMenuItem();
             this.gbConsumableAttributes.SuspendLayout();
             this.gbConsumables.SuspendLayout();
             this.SuspendLayout();
@@ -113,6 +114,14 @@
             this.btnAddConsumable.Text = "Add Consumable";
             this.btnAddConsumable.UseVisualStyleBackColor = true;
             // 
+            // tsmImportBoard
+            // 
+            this.tsmImportBoard.Name = "tsmImportBoard";
+            this.tsmImportBoard.Size = new System.Drawing.Size(95, 20);
+            this.tsmImportBoard.Text = "Import Board";
+            this.tsmImportBoard.Click += new System.EventHandler(this.tsmImportBoard_Click);
+            this.mnuToolBar.Items.Add(this.tsmImportBoard);
+            // 
             // ProjectEternitySorcererStreetEditor
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -135,5 +144,6 @@
         private System.Windows.Forms.ListView lvConsumables;
         private System.Windows.Forms.Button btnDeleteConsumable;
         private System.Windows.Forms.Button btnAddConsumable;
+        private System.Windows.Forms.ToolStripMenuItem tsmImportBoard;
     }
 }

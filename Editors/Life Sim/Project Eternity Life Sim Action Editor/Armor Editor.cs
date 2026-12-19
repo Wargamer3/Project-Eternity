@@ -1,9 +1,7 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
+using System.Windows.Forms;
 using System.Collections.Generic;
-using ProjectEternity.Core.Item;
-using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Editor;
 using ProjectEternity.GameScreens.LifeSimScreen;
 
@@ -18,6 +16,20 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         public ArmorEditor()
         {
             InitializeComponent();
+            cboCategory.Items.Add("Unarmored");
+            cboCategory.Items.Add("Light Armor");
+            cboCategory.Items.Add("Medium Armor");
+            cboCategory.Items.Add("Heavy Armor");
+            cboGroup.Items.Add("");
+            cboGroup.Items.Add("Chain");
+            cboGroup.Items.Add("Cloth");
+            cboGroup.Items.Add("Composite");
+            cboGroup.Items.Add("Leather");
+            cboGroup.Items.Add("Plate");
+            cboGroup.Items.Add("Skeletal");
+            cboGroup.Items.Add("Wood");
+            cboCategory.SelectedIndex = 0;
+            cboGroup.SelectedIndex = 0;
         }
 
         public ArmorEditor(string FilePath, object[] Params)
@@ -26,9 +38,8 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
-                FileStream fs = File.Create(FilePath);
-                fs.Close();
-                SaveItem(FilePath, FilePath);
+                txtName.Text = Path.GetFileNameWithoutExtension(FilePath);
+                SaveItem(FilePath, txtName.Text);
             }
 
             LoadCharacter(this.FilePath);
@@ -48,27 +59,50 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             this.Text = ItemName + " - Armor Editor";
 
+            Armor EditedArmor = new Armor();
+            EditedArmor.Name = txtName.Text;
+            EditedArmor.Description = txtDescription.Text;
+            EditedArmor.Bulk = txtBulk.Text;
+            EditedArmor.ItemBonus = Convert.ToInt32(txtArmorClass.Value);
+            EditedArmor.DexCap = Convert.ToInt32(txtDexCap.Value);
+            EditedArmor.CheckPenalty = Convert.ToInt32(txtCheckPenalty.Value);
+            EditedArmor.SpeedPenaltyFeet = Convert.ToInt32(txtSpeedPenalty.Value);
+            EditedArmor.StrengthRequirement = Convert.ToInt32(txtStrength.Value);
+            EditedArmor.Category = Convert.ToString(cboCategory.SelectedItem);
+            EditedArmor.Group = Convert.ToString(cboGroup.SelectedItem);
+
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
-
-            BW.Write(txtName.Text);
-            BW.Write(txtDescription.Text);
-
-
-            FS.Close();
+            EditedArmor.Write(BW);
             BW.Close();
+            FS.Close();
         }
 
         private void LoadCharacter(string ArmorPath)
         {
-            Name = ArmorPath.Substring(0, ArmorPath.Length - 4).Substring(24);
-
-            Armor LoadedArmor = new Armor(Name, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, ManualSkillTarget.DicDefaultTarget);
+            Name = Path.GetFileNameWithoutExtension(ArmorPath);
+            Armor LoadedArmor = new Armor(File.OpenRead(ArmorPath));
 
             this.Text = LoadedArmor.Name + " - Armor Editor";
 
             txtName.Text = LoadedArmor.Name;
             txtDescription.Text = LoadedArmor.Description;
+            txtBulk.Text = LoadedArmor.Bulk;
+            txtArmorClass.Value = LoadedArmor.ItemBonus;
+            txtDexCap.Value = LoadedArmor.DexCap;
+            txtCheckPenalty.Value = LoadedArmor.CheckPenalty;
+            txtSpeedPenalty.Value = LoadedArmor.SpeedPenaltyFeet;
+            txtStrength.Value = LoadedArmor.StrengthRequirement;
+            if (!cboCategory.Items.Contains(LoadedArmor.Category))
+            {
+                cboCategory.Items.Add(LoadedArmor.Category);
+            }
+            cboCategory.SelectedItem = LoadedArmor.Category;
+            if (!cboGroup.Items.Contains(LoadedArmor.Group))
+            {
+                cboGroup.Items.Add(LoadedArmor.Group);
+            }
+            cboGroup.SelectedItem = LoadedArmor.Group;
 
         }
 
@@ -129,7 +163,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

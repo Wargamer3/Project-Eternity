@@ -6,7 +6,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature is destroyed at Battle End.
-    public sealed class EnchantSenilityEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantSenilityEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Senility";
 
@@ -37,9 +37,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.HP, -ExpectedCreatureState.ST));
             return true;
         }
@@ -52,7 +57,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return "Cannot Add Senility";
             }
 
-            // A newly applied Senility enchant starts taking effect in the next battle.
             SenilityDeathEffect DeathEffect = new SenilityDeathEffect(Params, Params.GlobalContext.BattleNumber, _BattleAnimation);
             Texture2D Icon = IconHolder.Icons.sprCreatureSenility;
             Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), DeathEffect, Icon);
@@ -99,7 +103,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Senility Death";
         private int BattleNumberWhenApplied;
-        // Chosen by the senility enchant that created this effect.
         private string BattleAnimation;
 
         public SenilityDeathEffect()
@@ -147,7 +150,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Defender.BonusHP = 0;
             if (BattleAnimation.Length > 0)
             {
-                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(Defender, BattleAnimation);
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(Defender, BattleAnimation));
             }
 
             Params.RemoveDeadBattleCreaturesFromBoard();

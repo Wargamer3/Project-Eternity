@@ -33,12 +33,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             if (SpellContext.HandSpell == null || SpellContext.HandSpell.DiscardCost != 0)
             {
                 return false;
             }
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
             long BoardGoldValue = SpellInvasion.GetInvasionFromHandValue(Params.Map, SpellContext, ResourceEstimates.SpellCost);
             ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
             return true;

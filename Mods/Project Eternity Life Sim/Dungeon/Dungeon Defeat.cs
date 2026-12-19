@@ -61,9 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.Combat.KnockedOut = false;
                     Character.CurrentHP = 1;
                     Character.Combat.TempHP = 0;
-                    Character.Combat.Persistent.Clear();
-                    Character.Combat.PersistentDamageRemaining = 0d;
-                    Character.SwingRemaining = 0d;
+                    Character.Combat.ClearPersistentDamage();
+                    Character.RealTimeAction.RecoveryRemaining = 0d;
                     Character.Combat.Grabbed = false;
                     Character.Combat.Prone = false;
                     Character.Orders.RecoverFromIncapacitation();

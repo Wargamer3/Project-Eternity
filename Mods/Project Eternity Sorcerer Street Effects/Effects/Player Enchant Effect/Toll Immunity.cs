@@ -31,6 +31,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext == null)
+            {
+                return false;
+            }
+
+            Preview.ExpectedPlayerState.GetAbilitiesForEditing().TollProtection = true;
+            return true;
+        }
+
         protected override string DoExecuteSorcererStreetEffect()
         {
             Params.GlobalPlayerContext.ActivePlayer.GetCurrentAbilities(LocalContext.EffectActivationPhase).TollProtection = true;

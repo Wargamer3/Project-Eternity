@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//User gains (target creature's MHP x5G) magic if target creature is destroyed by a spell or territory ability
-    public sealed class EnchantSoulHuntEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantSoulHuntEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Soul Hunt";
 
@@ -31,10 +31,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Territory.PlayerOwner);
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, ExpectedCreatureState.Owner);
             ExpectedCreatureState.SpellUserGoldEstimate += Math.Min(ExpectedCreatureState.MaxHP * 5L, HighestAffordableEnemySpellValue);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, 0);
             return true;

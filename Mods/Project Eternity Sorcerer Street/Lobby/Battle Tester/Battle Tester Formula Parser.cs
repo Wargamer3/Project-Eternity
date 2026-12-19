@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Evaluates card formulas from the battle context when there is no map, as in the battle tester and a simulated battle.</summary>
     public sealed class BattleTesterFormulaParser : SorcererStreetFormulaParser
     {
         public BattleTesterFormulaParser(SorcererStreetBattleParams Params)

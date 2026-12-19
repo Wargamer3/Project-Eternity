@@ -93,16 +93,8 @@ namespace ProjectEternity.Core
 
     public static class RandomHelper
     {
-        public static Random Random;
-
         [ThreadStatic]
         private static Random ThreadRandom;
-
-        static RandomHelper()
-        {
-            Random = new Random();
-        }
-
 
         public static Random SetThreadRandom(Random TrialRandom)
         {
@@ -113,11 +105,12 @@ namespace ProjectEternity.Core
 
         private static Random GetRandom()
         {
-            if (ThreadRandom != null)
+            if (ThreadRandom == null)
             {
-                return ThreadRandom;
+                ThreadRandom = new Random();
             }
-            return Random;
+
+            return ThreadRandom;
         }
 
         /// <summary>
@@ -364,6 +357,10 @@ namespace ProjectEternity.Core
             }
             return Directory.GetFiles(AssemblyDirectory, "*.dll", SearchOption);
 #else
+            if (!Directory.Exists(FolderPath))
+            {
+                return Array.Empty<string>();
+            }
             return Directory.GetFiles(FolderPath, "*.dll", SearchOption);
 #endif
         }
@@ -463,18 +460,31 @@ namespace ProjectEternity.Core
 #endif
         }
 
-        private static bool TryCreateInstance<T>(Type ActiveType, object[] Args, out T Created)
+        private static bool HasConstructorForArgs(Type ActiveType, object[] Args)
         {
-            try
+            foreach (ConstructorInfo ActiveConstructor in ActiveType.GetConstructors())
             {
-                Created = (T)Activator.CreateInstance(ActiveType, Args);
-                return true;
+                ParameterInfo[] ArrayParameter = ActiveConstructor.GetParameters();
+                bool AcceptsArgs = ArrayParameter.Length == Args.Length;
+                for (int P = 0; P < ArrayParameter.Length && AcceptsArgs; P++)
+                {
+                    if (Args[P] == null)
+                    {
+                        AcceptsArgs = !ArrayParameter[P].ParameterType.IsValueType;
+                    }
+                    else
+                    {
+                        AcceptsArgs = ArrayParameter[P].ParameterType.IsInstanceOfType(Args[P]);
+                    }
+                }
+
+                if (AcceptsArgs)
+                {
+                    return true;
+                }
             }
-            catch (MissingMethodException)
-            {
-                Created = default(T);
-                return false;
-            }
+
+            return false;
         }
 
         public static List<T> GetObjectsFromBaseTypes<T>(Type TypeOfT, Type[] ArrayTypes, params object[] Args)
@@ -504,10 +514,9 @@ namespace ProjectEternity.Core
 
                 if (InstanceIsBaseObject)
                 {
-                    T NewObject;
-                    if (TryCreateInstance(ActiveType, Args, out NewObject))
+                    if (HasConstructorForArgs(ActiveType, Args))
                     {
-                        ListObject.Add(NewObject);
+                        ListObject.Add((T)Activator.CreateInstance(ActiveType, Args));
                     }
                 }
             }
@@ -543,10 +552,9 @@ namespace ProjectEternity.Core
 
                     if (InstanceIsBaseObject)
                     {
-                        T NewObject;
-                        if (TryCreateInstance(ActiveType, Args, out NewObject))
+                        if (HasConstructorForArgs(ActiveType, Args))
                         {
-                            ListObject.Add(NewObject);
+                            ListObject.Add((T)Activator.CreateInstance(ActiveType, Args));
                         }
                     }
                 }
@@ -569,10 +577,9 @@ namespace ProjectEternity.Core
 
                 if (ObjectType == TypeOfT)
                 {
-                    T NewObject;
-                    if (TryCreateInstance(ActiveType, Args, out NewObject))
+                    if (HasConstructorForArgs(ActiveType, Args))
                     {
-                        ListObject.Add(NewObject);
+                        ListObject.Add((T)Activator.CreateInstance(ActiveType, Args));
                     }
                 }
             }

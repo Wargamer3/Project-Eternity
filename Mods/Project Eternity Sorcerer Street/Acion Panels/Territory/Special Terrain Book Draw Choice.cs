@@ -91,11 +91,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
             if (HandChangeAnimation != null)
             {
-                HandChangeAnimationSeconds += GameTime.ElapsedGameTime.TotalSeconds;
+                HandChangeAnimationSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 HandChangeAnimation.AdvanceTo(HandChangeAnimationSeconds);
                 if (HandChangeAnimationSeconds >= HandChangeAnimation.Duration && !HandChangeAnimation.IsOneShotSoundPlaying())
                 {
@@ -190,7 +190,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public override void Draw(CustomSpriteBatch Batch)
+        public override void Draw(CustomSpriteBatch g)
         {
             int Width = Math.Min(Constants.Width - 32, 640);
             int LineHeight = Map.fntMenuText.LineSpacing + 6;
@@ -204,8 +204,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int Height = LineHeight * LineCount;
             Vector2 BoxPosition = new Vector2((Constants.Width - Width) / 2, Constants.Height - Height - 24);
-            MenuHelper.DrawBorderlessBox(Batch, BoxPosition, Width, Height);
-            Batch.DrawStringMiddleAligned(Map.fntMenuText, Heading, new Vector2(Constants.Width / 2, BoxPosition.Y + LineHeight / 2), Color.White);
+            MenuHelper.DrawBorderlessBox(g, BoxPosition, Width, Height);
+            g.DrawStringMiddleAligned(Map.fntMenuText, Heading, new Vector2(Constants.Width / 2, BoxPosition.Y + LineHeight / 2), Color.White);
             if (DrawResultMessage != null)
             {
                 if (RevealedCard != null && RevealedCard.sprCard != null)
@@ -216,12 +216,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Scale = HandChangeAnimation.AnimationOrigin.ScaleFactor;
                     }
 
-                    Card.DrawCardMiniatureCentered(Batch, RevealedCard.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 2f, BoxPosition.Y / 2f, Scale.X, Scale.Y, Scale.X > 0f);
+                    Card.DrawCardMiniatureCentered(g, RevealedCard.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 2f, BoxPosition.Y / 2f, Scale.X, Scale.Y, Scale.X > 0f);
                 }
 
                 if (HandChangeAnimation == null)
                 {
-                    Batch.DrawStringMiddleAligned(Map.fntMenuText, "Continue", new Vector2(Constants.Width / 2, BoxPosition.Y + LineHeight * 2), Color.White);
+                    g.DrawStringMiddleAligned(Map.fntMenuText, "Continue", new Vector2(Constants.Width / 2, BoxPosition.Y + LineHeight * 2), Color.White);
                 }
 
                 return;
@@ -229,18 +229,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             for (int C = 0; C < ListDrawChoice.Count; C++)
             {
-                DrawChoice(Batch, BoxPosition, LineHeight, C, ListDrawChoice[C]);
+                DrawChoice(g, BoxPosition, LineHeight, C, ListDrawChoice[C]);
             }
-            DrawChoice(Batch, BoxPosition, LineHeight, ListDrawChoice.Count, "Leave");
+            DrawChoice(g, BoxPosition, LineHeight, ListDrawChoice.Count, "Leave");
         }
 
-        private void DrawChoice(CustomSpriteBatch Batch, Vector2 BoxPosition, int LineHeight, int ChoiceIndex, string ChoiceLabel)
+        private void DrawChoice(CustomSpriteBatch g, Vector2 BoxPosition, int LineHeight, int ChoiceIndex, string ChoiceLabel)
         {
             if (ChoiceIndex == ActionMenuCursor)
             {
                 ChoiceLabel = "> " + ChoiceLabel;
             }
-            Batch.DrawString(Map.fntMenuText, ChoiceLabel, BoxPosition + new Vector2(16, LineHeight * (ChoiceIndex + 1)), Color.White);
+            g.DrawString(Map.fntMenuText, ChoiceLabel, BoxPosition + new Vector2(16, LineHeight * (ChoiceIndex + 1)), Color.White);
         }
 
         public override void DoRead(ByteReader Reader)

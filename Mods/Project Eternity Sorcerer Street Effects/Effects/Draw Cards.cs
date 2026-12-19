@@ -104,7 +104,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         DisplayedCard = FirstDrawn;
                     }
-                    Params.GlobalContext.AbilityPlayback.QueueSideOrientedAnimation(DrawingCreature, Animation, DisplayedCard);
+                    Params.GlobalContext.AbilityPlayback.QueueAnimation(new SideOrientedAbilityAnimation(DrawingCreature, Animation, DisplayedCard));
                 }
             }
 
@@ -113,7 +113,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
 
             Player TargetPlayer = ResourceEstimates.SpellContext.Target;
             int DrawCount = GetDrawCount(TargetPlayer, ResourceEstimates.TargetHandSize);

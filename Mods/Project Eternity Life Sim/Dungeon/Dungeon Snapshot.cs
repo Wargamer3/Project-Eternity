@@ -9,17 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // preserves authored/generated layouts across future generator changes.
     public static class DungeonSnapshot
     {
-        static int Count(BinaryReader R, int Max)
-        {
-            int N = R.ReadInt32();
-            if (N < 0 || N > Max)
-            {
-                throw new InvalidDataException("Dungeon snapshot count");
-            }
-        
-            return N;
-        }
-        public static byte[] Write(DungeonRun Run)
+        public static byte[] Write(DungeonRun Run, bool IncludeOccupants = true)
         {
             using MemoryStream Stream = new MemoryStream();
             using BinaryWriter W = new BinaryWriter(Stream);
@@ -284,8 +274,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         
-            W.Write(Run.FloorOf.Count);
-            List<string> ListCharacterId = new List<string>(Run.FloorOf.Keys);
+            List<string> ListCharacterId = new List<string>();
+            if (IncludeOccupants)
+            {
+                ListCharacterId.AddRange(Run.FloorOf.Keys);
+            }
+            W.Write(ListCharacterId.Count);
             ListCharacterId.Sort(StringComparer.Ordinal);
             foreach (string Id in ListCharacterId)
             {
@@ -317,26 +311,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Read(byte[] Data, DungeonRun Run)
         {
             using BinaryReader R = new BinaryReader(new MemoryStream(Data, false));
-            if (R.ReadInt32() != 1)
-            {
-                throw new InvalidDataException("Unsupported dungeon snapshot version");
-            }
-        
+            // The snapshot format number Write puts first. There is only one format.
+            R.ReadInt32();
             Run.GenerationVersion = R.ReadInt32();
             Run.Width = R.ReadInt32();
             Run.Height = R.ReadInt32();
             Run.Wing = R.ReadInt32();
-            if (Run.GenerationVersion != 0 && Run.GenerationVersion != DungeonGenerator.Version)
-            {
-                throw new InvalidDataException("Unsupported dungeon generator version");
-            }
         
-            if (Run.Width < 1 || Run.Height < 1 || Run.Width > DungeonGenerator.MaximumSize || Run.Height > DungeonGenerator.MaximumSize)
-            {
-                throw new InvalidDataException("Dungeon dimensions");
-            }
         
-            int Floors = Count(R, 256);
+            int Floors = R.ReadInt32();
             for (int N = 0; N < Floors; N++)
             {
                 DungeonFloor F = new DungeonFloor
@@ -348,13 +331,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 F.DownX = R.ReadInt32();
                 F.DownY = R.ReadInt32();
                 F.EntryLeaves = R.ReadBoolean();
-                int Cells = Count(R, DungeonGenerator.MaximumSize * DungeonGenerator.MaximumSize);
+                int Cells = R.ReadInt32();
                 if (Cells > 0)
                 {
-                    if (F.Width < 1 || F.Height < 1 || F.Width > DungeonGenerator.MaximumSize || F.Height > DungeonGenerator.MaximumSize || Cells != F.Width * F.Height)
-                    {
-                        throw new InvalidDataException("Dungeon cell dimensions");
-                    }
         
                     F.Cells = new DungeonCell[Cells];
                     for (int I = 0; I < Cells; I++)
@@ -369,7 +348,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
         
-                int Rooms = Count(R, 64);
+                int Rooms = R.ReadInt32();
                 for (int I = 0; I < Rooms; I++)
                 {
                     Rectangle B = new Rectangle(R.ReadInt32(), R.ReadInt32(), R.ReadInt32(), R.ReadInt32());
@@ -377,19 +356,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     F.RoomDetails.Add(new DungeonRoom { Bounds = B, Purpose = (DungeonPurpose)R.ReadByte(), Theme = R.ReadInt32(), Elevation = R.ReadInt32() });
                 }
         
-                int Links = Count(R, 256);
+                int Links = R.ReadInt32();
                 for (int I = 0; I < Links; I++)
                 {
                     F.Connections.Add(new DungeonLink { A = R.ReadInt32(), B = R.ReadInt32(), Width = R.ReadInt32(), Shortcut = R.ReadBoolean() });
                 }
         
-                int Objects = Count(R, 128);
+                int Objects = R.ReadInt32();
                 for (int I = 0; I < Objects; I++)
                 {
                     F.Objects.Add(new DungeonObject { X = R.ReadInt32(), Y = R.ReadInt32(), Opened = R.ReadBoolean(), Gold = R.ReadInt32(), Item = R.ReadString(), Amount = R.ReadInt32() });
                 }
         
-                int Spawns = Count(R, 256);
+                int Spawns = R.ReadInt32();
                 for (int I = 0; I < Spawns; I++)
                 {
                     DungeonSpawn S = new DungeonSpawn
@@ -407,15 +386,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     F.Spawns.Add(S);
                 }
         
-                if (F.Index < 0 || F.Index >= Run.FloorCount || Run.Floors.ContainsKey(F.Index))
-                {
-                    throw new InvalidDataException("Dungeon floor index");
-                }
         
                 Run.Floors.Add(F.Index, F);
             }
         
-            int Standing = Count(R, 64);
+            int Standing = R.ReadInt32();
             for (int I = 0; I < Standing; I++)
             {
                 string Id = R.ReadString();
@@ -428,10 +403,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Run.Facing[Id] = R.ReadSingle();
             }
         
-            if (R.BaseStream.Position != R.BaseStream.Length)
-            {
-                throw new InvalidDataException("Trailing dungeon snapshot data");
-            }
         }
     }
 }

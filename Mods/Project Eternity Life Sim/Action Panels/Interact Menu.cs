@@ -9,19 +9,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class ActionPanelInteract : ActionPanelLifeSimPlayer
     {
-        readonly List<InteractTarget> Targets;
+        readonly List<InteractTarget> ListInteractionTarget;
         readonly InteractTarget Single;
 
-        public ActionPanelInteract(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, List<InteractTarget> Targets)
+        public ActionPanelInteract(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, List<InteractTarget> ListInteractionTarget)
             : base("Interact", Owner, MapManager, ListActionMenuChoice, true)
         {
-            if (Targets != null)
+            if (ListInteractionTarget != null)
             {
-                this.Targets = Targets;
+                this.ListInteractionTarget = ListInteractionTarget;
             }
             else
             {
-                this.Targets = new List<InteractTarget>();
+                this.ListInteractionTarget = new List<InteractTarget>();
             }
             Place();
         }
@@ -66,11 +66,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FillActions(Single);
             }
-            else if (Targets != null)
+            else if (ListInteractionTarget != null)
             {
-                for (int T = 0; T < Targets.Count; T++)
+                for (int T = 0; T < ListInteractionTarget.Count; T++)
                 {
-                    AddChoiceToCurrentPanel(new ActionPanelInteractTarget(Owner, MapManager, ListActionMenuChoice, Targets[T]));
+                    AddChoiceToCurrentPanel(new ActionPanelInteractTarget(Owner, MapManager, ListActionMenuChoice, ListInteractionTarget[T]));
                 }
             }
 
@@ -79,15 +79,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void FillActions(InteractTarget Target)
         {
-            if (Target == null || Target.Choices == null)
+            if (Target == null)
             {
                 return;
             }
 
-            for (int C = 0; C < Target.Choices.Count; C++)
+            if (Target.GroundWeapon != null)
             {
-                InteractionChoice Choice = Target.Choices[C];
-                AddChoiceToCurrentPanel(new ActionPanelInteractRun(Owner, MapManager, ListActionMenuChoice, Choice.Label, Choice.Run));
+                AddChoiceToCurrentPanel(new ActionPanelPickUpGroundWeapon(Owner, MapManager, ListActionMenuChoice, Target.PickingCharacter, Target.GroundWeapon));
+            }
+            foreach (CharacterCapability OfferedCapability in Target.ListCapability)
+            {
+                AddChoiceToCurrentPanel(new ActionPanelInteractCapability(Owner, MapManager, ListActionMenuChoice, Target, OfferedCapability));
             }
 
             if (Target.Person != null && (Owner.Session == null || Target.Person != Owner.Session.LifeSelection))
@@ -134,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new ActionPanelInteract(Owner, MapManager, ListActionMenuChoice, Single);
             }
 
-            return new ActionPanelInteract(Owner, MapManager, ListActionMenuChoice, Targets);
+            return new ActionPanelInteract(Owner, MapManager, ListActionMenuChoice, ListInteractionTarget);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -178,6 +181,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override ActionPanel Copy()
         {
             return new ActionPanelInteractTarget(Owner, MapManager, ListActionMenuChoice, Target);
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+        }
+    }
+
+    public sealed class ActionPanelPickUpGroundWeapon : ActionPanelLifeSimPlayer
+    {
+        private readonly PlayerCharacter Character;
+        private readonly DroppedWeapon Drop;
+
+        public ActionPanelPickUpGroundWeapon(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, PlayerCharacter Character, DroppedWeapon Drop)
+            : base("Pick Up Weapon", Owner, MapManager, Panels, true)
+        {
+            this.Character = Character;
+            this.Drop = Drop;
+        }
+
+        public override void OnSelect()
+        {
+            if (LifeOrder.PickUpGroundWeapon(Character, Drop))
+            {
+                Owner.Session.PracticeNote = Character.Name + " picks up " + Drop.Weapon.Name + ".";
+            }
+            else
+            {
+                Owner.Session.PracticeNote = "That weapon is no longer within reach or cannot be carried.";
+            }
+            RemoveAllSubActionPanels();
+        }
+
+        public override void DoUpdate(GameTime gameTime)
+        {
+        }
+
+        protected override void OnCancelPanel()
+        {
+        }
+
+        public override void DoRead(ByteReader BR)
+        {
+        }
+
+        public override void DoWrite(ByteWriter BW)
+        {
+        }
+
+        protected override ActionPanel Copy()
+        {
+            return new ActionPanelPickUpGroundWeapon(Owner, MapManager, ListActionMenuChoice, Character, Drop);
         }
 
         public override void Draw(CustomSpriteBatch g)

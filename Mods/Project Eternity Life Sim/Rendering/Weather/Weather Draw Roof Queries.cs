@@ -1,21 +1,17 @@
 using System;
 using System.Collections.Generic;
-using FMOD;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.LightningSystem;
-using ProjectEternity.GameScreens;
-using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static partial class WeatherDraw
     {
+        // Something over the place above the given floor keeps the rain off it.
         public static bool CeilingAbove(float WorldX, float WorldZ, int Floor)
         {
             float Top;
-            return LowestRoof(WorldX, WorldZ, Floor, out Top);
+            bool RoofBox;
+            return GetCover(WorldX, WorldZ, Floor, false, out Top, out RoofBox);
         }
 
         static bool UnderRoof(float WorldX, float WorldZ)
@@ -23,39 +19,77 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CeilingAbove(WorldX, WorldZ, 0);
         }
 
-        static float RoofHeight(float WorldX, float WorldZ)
+        // Where rain falling on the place stops. The roof map around the eye follows the real roof models and holds everything standing
+        // there. Past it, the pieces' boxes answer, and Splashes is false where the top is a roof's box, which stands above its slopes.
+        static bool GetLanding(float WorldX, float WorldZ, out float Top, out bool Splashes)
         {
-            float Top;
-            if (LowestRoof(WorldX, WorldZ, 0, out Top))
+            if (PrecipitationShelter.GetRoofTop(WorldX, WorldZ, out Top))
             {
-                return Top;
+                Splashes = true;
+                return Top > NoCover;
             }
-            else
-            {
-                return -100000f;
-            }
+
+            bool RoofBox;
+            bool Covered = GetCoverTop(WorldX, WorldZ, out Top, out RoofBox);
+            Splashes = !RoofBox;
+            return Covered;
         }
 
-        static bool RoofBetween(float WorldX, float WorldZ, float High, float Low, out float Top)
+        // The highest surface over the place that stops the rain, from the pieces' collision.
+        static bool GetCoverTop(float WorldX, float WorldZ, out float Top)
         {
-            if (High < Low)
-            {
-                float Swap = High;
-                High = Low;
-                Low = Swap;
-            }
+            bool RoofBox;
+            return GetCover(WorldX, WorldZ, 0, true, out Top, out RoofBox);
+        }
 
-            if (!LowestRoof(WorldX, WorldZ, 0, out Top))
+        // RoofBox tells that the top is the box around a roof model rather than its surface: the physics has no roof slopes, so
+        // the rain stops at the ridge's height all over the roof, and nothing should splash there.
+        static bool GetCoverTop(float WorldX, float WorldZ, out float Top, out bool RoofBox)
+        {
+            return GetCover(WorldX, WorldZ, 0, true, out Top, out RoofBox);
+        }
+
+        // Something covers the place higher than the given height, as a ceiling covers the walls of the room under it, or the place
+        // is dug into the ground with rock over it.
+        static bool CoveredAbove(float WorldX, float WorldZ, float Height)
+        {
+            if (IsUnderBuildingAt(WorldX, WorldZ, Height))
+            {
+                return true;
+            }
+            return RockCover.IsUnderRockAt(WorldX, WorldZ, Height);
+        }
+
+        // A floor or roof piece of a building stands higher than the given height over the place, as the ceiling of a room. Rock over a cave is left out.
+        public static bool IsUnderBuildingAt(float WorldX, float WorldZ, float Height)
+        {
+            float Top;
+            return GetCoverTop(WorldX, WorldZ, out Top) && Top > Height;
+        }
+
+        // A floor or roof surface stands higher than the given height over the place, as a ceiling over the room under it.
+        public static bool IsCoveredAbove(float WorldX, float WorldZ, float Height)
+        {
+            return CoveredAbove(WorldX, WorldZ, Height);
+        }
+
+        // The pieces the light baker counts as cover: floors, roofs and flimsy floors above the given floor.
+        static bool IsCover(BuildingItem Piece, int Floor)
+        {
+            if (Piece == null || Piece.Floor <= Floor)
             {
                 return false;
             }
 
-            return Top <= High + 0.4f && Top >= Low - 0.4f;
+            return Piece.Kind == BuildingKind.Floor || Piece.Kind == BuildingKind.Roof || Piece.Kind == BuildingKind.FlimsyFloor;
         }
 
-        static bool LowestRoof(float WorldX, float WorldZ, int Floor, out float Top)
+        // Looks through the loose pieces and every structure over the place, owned by a lot or wild. With Surface, Top is the
+        // highest surface of the cover there. Without it, the first cover found answers.
+        static bool GetCover(float WorldX, float WorldZ, int Floor, bool Surface, out float Top, out bool RoofBox)
         {
-            Top = 0f;
+            Top = NoCover;
+            RoofBox = false;
             bool Hit = false;
             IList<MapInfo> ListMaps = ChunkCross.Maps;
             if (ListMaps == null)
@@ -63,56 +97,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            for (int M = 0; M < ListMaps.Count; M++)
+            foreach (MapInfo Chunk in ListMaps)
             {
-                MapInfo Chunk = ListMaps[M];
                 if (Chunk == null || Chunk.MapMapContainer == null)
-                {
-                    continue;
-                }
-
-                float SpanX = Chunk.MapMapContainer.SpanX;
-                float SpanY = Chunk.MapMapContainer.SpanY;
-                if (SpanX <= 0f || SpanY <= 0f)
                 {
                     continue;
                 }
 
                 float LocalX = WorldX - Chunk.MapMapContainer.OffsetX;
                 float LocalY = WorldZ - Chunk.MapMapContainer.OffsetY;
-                if (LocalX < 0f || LocalY < 0f || LocalX >= SpanX || LocalY >= SpanY)
+                if (LocalX < 0f || LocalY < 0f || LocalX >= Chunk.MapMapContainer.SpanX || LocalY >= Chunk.MapMapContainer.SpanY)
                 {
                     continue;
                 }
 
-                MapInfo.PieceSelection Selection = Chunk.SelectPieces(new Vector3(LocalX, LocalY, 0f));
-                for (int B = 0; B < Selection.Buildings.Count; B++)
+                ListCoverGroups.Clear();
+                StructureWorld.Near(Chunk, LocalX, LocalY, LocalX, LocalY, ListCoverStructures, ListCoverGroups);
+                foreach (PieceGroup ActiveGroup in ListCoverGroups)
                 {
-                    BuildingItem Box = Selection.Buildings[B];
-                    if (Box == null || Box.Kind != BuildingKind.Floor || Box.Floor <= Floor || !Box.FootprintContains(Selection.Point.X, Selection.Point.Y))
+                    float PieceX = LocalX - ActiveGroup.Shift.X;
+                    float PieceY = LocalY - ActiveGroup.Shift.Y;
+                    foreach (BuildingItem CoverPiece in ActiveGroup.Buildings)
                     {
-                        continue;
-                    }
+                        if (!IsCover(CoverPiece, Floor) || !CoverPiece.FootprintContains(PieceX, PieceY))
+                        {
+                            continue;
+                        }
 
-                    float Thick;
-                    if (Box.Height > 0.5f)
-                    {
-                        Thick = Box.Height;
-                    }
-                    else
-                    {
-                        Thick = 4f;
-                    }
-                    if (Thick > 8f)
-                    {
-                        Thick = 8f;
-                    }
+                        if (!Surface)
+                        {
+                            return true;
+                        }
 
-                    float Slab = Box.Position.Z + Thick;
-                    if (!Hit || Slab < Top)
-                    {
-                        Top = Slab;
-                        Hit = true;
+                        float PieceTop;
+                        if (GetPieceTop(CoverPiece, PieceX, PieceY, out PieceTop) && PieceTop > Top)
+                        {
+                            Top = PieceTop;
+                            RoofBox = CoverPiece.Kind == BuildingKind.Roof;
+                            Hit = true;
+                        }
                     }
                 }
             }
@@ -120,5 +143,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Hit;
         }
 
+        // Where a ray straight down through the place, in the piece's structure frame, first meets the piece.
+        static bool GetPieceTop(BuildingItem Piece, float PieceX, float PieceY, out float Top)
+        {
+            float Start = Piece.Position.Z + Math.Max(Piece.Height, 8f) + 64f;
+            float Best = Start - Piece.Position.Z + 64f;
+            Top = NoCover;
+            if (!ChunkSolidQuery.GetBuildingHit(Piece, new Ray(new Vector3(PieceX, Start, PieceY), Vector3.Down), ref Best))
+            {
+                return false;
+            }
+
+            Top = Start - Best;
+            return true;
+        }
     }
 }

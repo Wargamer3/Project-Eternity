@@ -4,7 +4,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class DungeonOrders
     {
-        public static bool Enter(HouseholdState Home, PlaySession Session, PlayerCharacter Who, MapInfo Area)
+        public static bool Enter(HouseholdState Home, PlaySession Session, PlayerCharacter Who, MapInfo Area, FurnitureItem Stair = null)
         {
             if (Home == null || Session == null || Who == null)
             {
@@ -37,7 +37,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            DungeonRun Run = Home.Run();
+            DungeonRun Run;
+            if (Stair != null)
+            {
+                Run = Home.Entrances.Open(Stair, Home, Area);
+            }
+            else
+            {
+                Run = Home.Run();
+            }
             if (Run.Floors.Count == 0)
             {
                 Run.Wing = Biomes.Wing(Area, Home);
@@ -50,6 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            Session.EnteredDungeon = Run;
             Who.PartyId = Id;
             Session.PartyId = Id;
             Session.LifeSelection = Who;
@@ -68,7 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            DungeonRun Run = Manager.Home.Run();
+            DungeonRun Run = Manager.Home.RunFor(Session);
             int FloorIndex;
             if (!Run.FloorOf.TryGetValue(Session.PartyId, out FloorIndex))
             {
@@ -95,19 +104,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DungeonObject Chest = Floor.Objects.Find(O => O.X == X && O.Y == Y);
             if (Chest != null)
             {
-                PlayerCharacter Actor;
+                PlayerCharacter SelectedCharacter;
 
                 PartyMember SelectedPartyMember = Run.Party.Find(Session.PartyId);
 
                 if (SelectedPartyMember != null)
                 {
-                    Actor = SelectedPartyMember.Body;
+                    SelectedCharacter = SelectedPartyMember.Body;
                 }
                 else
                 {
-                    Actor = null;
+                    SelectedCharacter = null;
                 }
-                if ((Actor == null || Actor.DungeonMind == null) || Actor.Combat.Incapacitated)
+                if ((SelectedCharacter == null || SelectedCharacter.DungeonMind == null) || SelectedCharacter.Combat.Incapacitated)
                 {
                     return;
                 }
@@ -127,8 +136,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                     Vector3 At = new Vector3((Near.X + 0.5f) * DungeonView.Cell, (Near.Y + 0.5f) * DungeonView.Cell, Near.Height * DungeonView.Rise);
                     At.Z = DungeonRun.GroundAt(Floor, At.X, At.Y);
-                    float Distance = Vector3.DistanceSquared(At, Actor.Position);
-                    if (Distance < Best && Floor.Reaches((int)(Actor.Position.X / DungeonView.Cell), (int)(Actor.Position.Y / DungeonView.Cell), Near.X, Near.Y))
+                    float Distance = Vector3.DistanceSquared(At, SelectedCharacter.Position);
+                    if (Distance < Best && Floor.Reaches((int)(SelectedCharacter.Position.X / DungeonView.Cell), (int)(SelectedCharacter.Position.Y / DungeonView.Cell), Near.X, Near.Y))
                     {
                         Best = Distance;
                         Goal = At;
@@ -137,7 +146,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 if (Goal.HasValue)
                 {
-                    Actor.Orders.GiveOrder("Open chest", new System.Collections.Generic.List<AutomatedAction> { new DungeonChestStep(Actor, Goal.Value, Chest, Session, Manager.Home, Floor.Index) });
+                    SelectedCharacter.Orders.GiveOrder("Open chest", new System.Collections.Generic.List<AutomatedAction> { new DungeonChestStep(SelectedCharacter, Goal.Value, Chest, Session, Manager.Home, Floor.Index) });
                 }
                 else
                 {
@@ -256,7 +265,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            DungeonRun Run = Manager.Home.Run();
+            DungeonRun Run = Manager.Home.RunFor(Session);
             if ((DX != 0f || DY != 0f || Jump) && Who != null)
             {
                 AIObjective CurrentObjective = Who.Orders.TopObjective();
@@ -416,20 +425,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Kind3 == DungeonPersonKind.Explorer && Spawn.Body != null)
             {
-                PlayerCharacter Actor;
+                PlayerCharacter SelectedCharacter;
                 PartyMember SelectedPartyMember4 = Run.Party.Find(Session.PartyId);
                 if (SelectedPartyMember4 != null)
                 {
-                    Actor = SelectedPartyMember4.Body;
+                    SelectedCharacter = SelectedPartyMember4.Body;
                 }
                 else
                 {
-                    Actor = null;
+                    SelectedCharacter = null;
                 }
             
-                if (Actor != null)
+                if (SelectedCharacter != null)
                 {
-                    Social.Talk(Actor.RelationshipWith(Spawn.Body), 15f);
+                    Social.Talk(SelectedCharacter.RelationshipWith(Spawn.Body), 15f);
                     Session.PracticeNote = "";
                     return;
                 }
@@ -452,7 +461,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override bool Update(GameTime Time)
             {
                 DungeonCharacterMind Mind = Owner.DungeonMind;
-                if (Mind == null || Mind.Floor.Index != Level)
+                if (Mind == null || Mind.Floor.Index != Level || !Mind.Floor.Objects.Contains(Chest))
                 {
                     return false;
                 }
@@ -484,18 +493,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             readonly Vector3 Goal;
             readonly PlaySession StairSession;
+            readonly DungeonFloor OrderedFloor;
 
             public DungeonWalkStep(PlayerCharacter Owner, Vector3 Goal, PlaySession StairSession)
                 : base("Dungeon Move", Owner, 0d)
             {
                 this.Goal = Goal;
                 this.StairSession = StairSession;
+                if (Owner.DungeonMind != null)
+                {
+                    OrderedFloor = Owner.DungeonMind.Floor;
+                }
             }
 
             public override bool Update(GameTime Time)
             {
                 DungeonCharacterMind Mind = Owner.DungeonMind;
-                if (Mind == null)
+                if (Mind == null || Mind.Floor != OrderedFloor)
                 {
                     return false;
                 }
@@ -534,7 +548,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Session.Funds = Funds;
                 Biomes.AfterBuy(Session.Home, Zone);
-                WorldStream.SaveLots(WorldStream.Lots);
+                WorldStream.QueueLotsSave(WorldStream.Lots);
             }
 
             return Bought;

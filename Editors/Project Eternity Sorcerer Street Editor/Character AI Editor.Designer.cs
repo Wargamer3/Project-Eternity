@@ -1149,11 +1149,11 @@
             // 
             this.lblSpellCardsImportance.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.lblSpellCardsImportance.AutoSize = true;
-            this.lblSpellCardsImportance.Location = new System.Drawing.Point(241, 60);
+            this.lblSpellCardsImportance.Location = new System.Drawing.Point(242, 60);
             this.lblSpellCardsImportance.Name = "lblSpellCardsImportance";
-            this.lblSpellCardsImportance.Size = new System.Drawing.Size(154, 13);
+            this.lblSpellCardsImportance.Size = new System.Drawing.Size(153, 13);
             this.lblSpellCardsImportance.TabIndex = 57;
-            this.lblSpellCardsImportance.Text = "Concerned about spell damage";
+            this.lblSpellCardsImportance.Text = "The importance of spell cards";
             // 
             // lblTerritory2
             // 
@@ -1292,11 +1292,11 @@
             // 
             this.lblItemCardsImportance.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.lblItemCardsImportance.AutoSize = true;
-            this.lblItemCardsImportance.Location = new System.Drawing.Point(216, 34);
+            this.lblItemCardsImportance.Location = new System.Drawing.Point(247, 34);
             this.lblItemCardsImportance.Name = "lblItemCardsImportance";
-            this.lblItemCardsImportance.Size = new System.Drawing.Size(179, 13);
+            this.lblItemCardsImportance.Size = new System.Drawing.Size(148, 13);
             this.lblItemCardsImportance.TabIndex = 48;
-            this.lblItemCardsImportance.Text = "Concerned about spell effectiveness";
+            this.lblItemCardsImportance.Text = "The importance of item cards";
             // 
             // txtCreatureCardsImportance
             // 
@@ -1324,11 +1324,11 @@
             // 
             this.lblCreatureCardsImportance.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.lblCreatureCardsImportance.AutoSize = true;
-            this.lblCreatureCardsImportance.Location = new System.Drawing.Point(227, 8);
+            this.lblCreatureCardsImportance.Location = new System.Drawing.Point(225, 8);
             this.lblCreatureCardsImportance.Name = "lblCreatureCardsImportance";
-            this.lblCreatureCardsImportance.Size = new System.Drawing.Size(168, 13);
+            this.lblCreatureCardsImportance.Size = new System.Drawing.Size(170, 13);
             this.lblCreatureCardsImportance.TabIndex = 46;
-            this.lblCreatureCardsImportance.Text = "Concerned about remaining magic";
+            this.lblCreatureCardsImportance.Text = "The importance of creature cards";
             // 
             // statusStrip1
             // 

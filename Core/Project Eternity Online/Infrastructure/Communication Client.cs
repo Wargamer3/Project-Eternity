@@ -2,7 +2,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Collections.Generic;
 
 namespace ProjectEternity.Core.Online
@@ -41,10 +40,11 @@ namespace ProjectEternity.Core.Online
 
             if (Host != null)
             {
-                Task.Run(() =>
-                {
-                    UpdateLoop();
-                });
+                //Background thread: closing the game does not wait for it, and an exception stops the game visibly.
+                Thread UpdateThread = new Thread(UpdateLoop);
+                UpdateThread.IsBackground = true;
+                UpdateThread.Name = "Communication client update";
+                UpdateThread.Start();
             }
         }
 
@@ -90,6 +90,8 @@ namespace ProjectEternity.Core.Online
         {
             while (!CancelToken.IsCancellationRequested)
             {
+                //Sleeps until the host sends something. Cross server groups are checked on each wake-up, so the wait stays short.
+                Host.WaitForReceivedScripts(50);
                 Update();
             }
 
@@ -99,10 +101,7 @@ namespace ProjectEternity.Core.Online
 
         public void Update()
         {
-            foreach (OnlineScript ActiveScript in Host.ReadScripts())
-            {
-                ActiveScript.Execute(Host);
-            }
+            Host.ExecuteReceivedScripts();
 
             foreach (CommunicationClient ActiveGroup in DicCrossServerCommunicationByGroupID.Values)
             {

@@ -72,6 +72,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class TraversalCapabilities
     {
+        // Set only on a detached route preview while testing one obstruction.
+        internal FurnitureItem OmittedObstacle;
         public bool CanWalk;
         public bool CanRun;
         public bool CanCrouch;
@@ -97,6 +99,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CanSlide = true;
             CanLeapOver = true;
             CanLedgeClimb = true;
+            CanLadder = true;
+        }
+
+        internal TraversalCapabilities Copy()
+        {
+            TraversalCapabilities Copy = (TraversalCapabilities)MemberwiseClone();
+            Copy.OmittedObstacle = null;
+            return Copy;
         }
 
         public bool Allows(Traversal Kind)

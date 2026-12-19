@@ -42,6 +42,11 @@ seconds(Switch) or transition smoothly from one color to the next(Pulse).*/
             RenderTarget = new RenderTarget2D(graphicsDevice, baseSize, baseSize);
         }
 
+        public void Unload()
+        {
+            RenderTarget.Dispose();
+        }
+
         public Vector2 ToRelativePosition(Vector2 worldPosition)
         {
             return worldPosition - new Vector2(Position.X - Size, Position.Y - Size) * 0.5f;

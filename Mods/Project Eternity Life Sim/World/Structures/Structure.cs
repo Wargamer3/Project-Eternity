@@ -12,16 +12,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly int Id;
         public readonly StructureWorld World;
-        public readonly BuildingZone Lot;
+        public BuildingZone Lot { get; internal set; }
         public readonly double OriginX;
         public readonly double OriginY;
         // Wild structure storage partition only; lot structures are saved separately.
-        public readonly int? StorageChunkX;
-        public readonly int? StorageChunkZ;
+        public int? StorageChunkX { get; internal set; }
+        public int? StorageChunkZ { get; internal set; }
         public readonly List<FurnitureItem> Furniture;
         internal readonly List<LifeSimStep> PrivateFurnitureUsers;
         public readonly List<BuildingItem> Buildings;
+        // What its rooms are for, set in the editor's interior check. Saved with lot buildings only.
+        public readonly List<RoomRoleMark> ListRoomRoles;
 
+        internal System.Threading.Tasks.Task<byte[]> PieceRead;
         internal BoundingBox Box;
         internal bool Dirty;
         internal bool Gone;
@@ -32,10 +35,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal int CellMinY;
         internal int CellMaxX;
         internal int CellMaxY;
+        internal int EditorViewCount;
         internal int SavedRevision = -1;
         public bool PiecesLoaded { get; internal set; } = true;
 
         public int Revision { get; internal set; }
+        public string Name { get; internal set; } = string.Empty;
+
+        public string DisplayName
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(Name))
+                {
+                    return Name;
+                }
+                if (Lot != null && !string.IsNullOrWhiteSpace(Lot.Name))
+                {
+                    return Lot.Name;
+                }
+                return "Building " + Id;
+            }
+        }
 
         public int Count
         {
@@ -78,6 +99,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Furniture = new List<FurnitureItem>();
             PrivateFurnitureUsers = new List<LifeSimStep>();
             Buildings = new List<BuildingItem>();
+            ListRoomRoles = new List<RoomRoleMark>();
             this.World = World;
             this.Id = Id;
             this.Lot = Lot;

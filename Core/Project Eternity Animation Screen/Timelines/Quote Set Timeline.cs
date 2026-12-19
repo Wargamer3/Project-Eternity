@@ -124,9 +124,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
         {
             Quote ActiveQuoteSetFrame = ((QuoteSetKeyFrame)DicAnimationKeyFrame[KeyFrame]).QuoteSet;
-            ActiveAnimation.ActiveCharacterName = ActiveQuoteSetFrame.ActiveCharacterName;
-            ActiveAnimation.ActiveQuoteSet = ActiveQuoteSetFrame.ActiveText;
-            ActiveAnimation.ActiveCharacterSprite = ActiveQuoteSetFrame.ActiveCharacterSprite;
+            ActiveAnimation.ShowQuote(ActiveQuoteSetFrame);
         }
 
         protected override AnimationObjectKeyFrame CreateFirstKeyFrame()

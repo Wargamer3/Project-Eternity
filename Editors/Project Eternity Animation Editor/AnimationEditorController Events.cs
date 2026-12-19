@@ -20,20 +20,12 @@ namespace ProjectEternity.Editors.AnimationEditor
         public void ProjectEternityAnimationEditor_Resize(object sender, EventArgs e)
         {
             if (Owner.ActiveAnimation == null)
+            {
                 return;
+            }
 
             Owner.AnimationViewer.UpdateOffset(Owner.AnimationViewer.Width, Owner.AnimationViewer.Height);
             Owner.panTimelineViewer.panTimelineViewer_Resize(sender, e);
-        }
-
-        public void cbShowBorderBoxes_CheckedChanged(object sender, EventArgs e)
-        {
-            Owner.AnimationViewer.ShowBorderBoxes = Owner.cbShowBorderBoxes.Checked;
-        }
-
-        public void cbShowNextPositions_CheckedChanged(object sender, EventArgs e)
-        {
-            Owner.AnimationViewer.ShowNextPositions = Owner.cbShowNextPositions.Checked;
         }
 
         #region Animation Viewer

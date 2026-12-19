@@ -5,6 +5,7 @@ using System.Drawing.Design;
 #endif
 using System.Collections.Generic;
 using FMOD;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.AnimationScreen
 {
@@ -121,9 +122,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             #endregion
         }
 
+        // Each sound file decoded once; every cue plays its own channel of it.
+        private readonly Dictionary<string, FMODSound> DicLoadedSoundByPath;
+
         public SFXTimeline()
             : base("SFX", "SFX Timeline")
         {
+            DicLoadedSoundByPath = new Dictionary<string, FMODSound>();
         }
 
         public SFXTimeline(BinaryReader BR)
@@ -154,18 +159,68 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         public override void SpawnItem(AnimationClass ActiveAnimation, AnimationClass.AnimationLayer ActiveLayer, int KeyFrame)
         {
-            SFX ActiveSetSFX = ((SFXKeyFrame)DicAnimationKeyFrame[KeyFrame]).SFX;
-            if (string.IsNullOrEmpty(ActiveSetSFX.SFXPath))
+            SFXKeyFrame Cue = new SFXKeyFrame(DicAnimationKeyFrame[KeyFrame]);
+            SFX ActiveSetSFX = Cue.SFX;
+            if (!ActiveAnimation.PlaySounds || GameScreen.FMODSystem == null || !SoundSystem.AudioFound || string.IsNullOrEmpty(ActiveSetSFX.SFXPath))
             {
                 return;
             }
 
-
-            ActiveSetSFX.SFXSound = new FMODSound(GameScreen.FMODSystem, "Content/SFX/" + ActiveSetSFX.SFXPath);
+            FMODSound LoadedSound = GetLoadedSound(ActiveSetSFX.SFXPath);
+            if (LoadedSound == null)
+            {
+                return;
+            }
+            ActiveSetSFX.SFXSound = new FMODSound(LoadedSound);
             ActiveSetSFX.SFXSound.SetLoop(ActiveSetSFX.Loop);
             ActiveSetSFX.SFXSound.Play(ActiveSetSFX.Volume);
             ActiveSetSFX.DeathFrame = KeyFrame + ActiveSetSFX.Length;
             ActiveAnimation.ListActiveSFX.Add(ActiveSetSFX);
+        }
+
+        public override void LoadResources(Microsoft.Xna.Framework.Graphics.GraphicsDevice Graphics)
+        {
+            if (GameScreen.FMODSystem == null || !SoundSystem.AudioFound)
+            {
+                return;
+            }
+
+            foreach (AnimationObjectKeyFrame SourceKeyFrame in DicAnimationKeyFrame.Values)
+            {
+                SFXKeyFrame Cue = new SFXKeyFrame(SourceKeyFrame);
+                if (!string.IsNullOrEmpty(Cue.SFX.SFXPath))
+                {
+                    GetLoadedSound(Cue.SFX.SFXPath);
+                }
+            }
+        }
+
+        public override void ReleaseResources()
+        {
+            foreach (FMODSound LoadedSound in DicLoadedSoundByPath.Values)
+            {
+                SoundSystem.ReleaseSound(LoadedSound);
+            }
+
+            DicLoadedSoundByPath.Clear();
+        }
+
+        // The sound decoded from the file under Content/SFX, or null when the file is missing.
+        private FMODSound GetLoadedSound(string SFXPath)
+        {
+            if (DicLoadedSoundByPath.TryGetValue(SFXPath, out FMODSound LoadedSound))
+            {
+                return LoadedSound;
+            }
+
+            string SoundPath = ContentPaths.GetReadPath("Content/SFX/" + SFXPath);
+            if (File.Exists(SoundPath))
+            {
+                LoadedSound = new FMODSound(GameScreen.FMODSystem, SoundPath);
+            }
+
+            DicLoadedSoundByPath.Add(SFXPath, LoadedSound);
+            return LoadedSound;
         }
 
         protected override AnimationObjectKeyFrame CreateFirstKeyFrame()

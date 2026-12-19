@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Waits for the spell's sounds to end, then lets the turn go on.</summary>
     public sealed class ActionPanelSpellAnimationEndPhase : ActionPanelSpellAnimation
     {
         public ActionPanelSpellAnimationEndPhase(SorcererStreetMap Map, SpellAnimationContent ActiveSpellAnimation)

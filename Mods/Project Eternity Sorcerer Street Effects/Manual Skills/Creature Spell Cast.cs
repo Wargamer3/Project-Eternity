@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell cast on one territory and applies its effects on that territory and its creature.</summary>
     public sealed class CreatureSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;
@@ -16,7 +15,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Spell = Spell;
         }
 
-        // The target type already decided which territories can be picked. This checks what can still change before paying.
         protected override bool CanApplySpell()
         {
             return MapSpellCast.AllowsTerrainSpell(Spell, TargetSpellContext.Terrain, TargetSpellContext.SpellType, true) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)

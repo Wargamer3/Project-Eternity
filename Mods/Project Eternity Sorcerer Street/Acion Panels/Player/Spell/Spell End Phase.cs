@@ -5,7 +5,6 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Shows the effect choices the spell left one at a time, then lets the turn go on with the panels the effects kept for after the spell.</summary>
     public sealed class ActionPanelSpellEndPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "Spell End";
@@ -55,8 +54,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActionPanel Root = Map.ListActionMenuChoice.GetMainPanel();
             FollowUp.SpellEnded = true;
+            bool ActivePlayerArrives = Map.HasPendingArrival;
 
-            if (FollowUp.SpellUserNeedsLanding)
+            if (ActivePlayerArrives)
             {
                 Map.ListActionMenuChoice.Set(new ActionPanel[0]);
             }
@@ -68,12 +68,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Source.EndTurnAction(Map);
 
+            if (ActivePlayerArrives)
+            {
+                Map.ListActionMenuChoice.Add(ActionPanelSpellLanding.CreateArrival(Map));
+            }
+
             foreach (ActionPanel PanelAfterSpell in FollowUp.ListPanelAfterSpell)
             {
                 Map.ListActionMenuChoice.Add(PanelAfterSpell);
             }
 
             AddHandLimitDiscards();
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelLandChainUpdate(Map));
 
             for (int R = FollowUp.ListReturnAnimation.Count - 1; R >= 0; R--)
             {

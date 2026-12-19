@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -29,12 +30,78 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class FootPlant
     {
         const float PlantFraction = 0.22f;
+        // The steepest flight the feet still walk as stairs, in rise per run. The tavern's ship stairs rise 1.39 on average, and two samples
+        // on steps can read a whole tread more than the average.
+        const float SteepestStairGrade = 2f;
+        // The lowest riser read as a step, in units, about 9 cm. Footprints in sand (0.4) or snow (up to 2) and uneven ground stay a walk.
+        const float LowestStairRiser = 3f;
 
         static readonly ConditionalWeakTable<ArmatureInstance, RigSoles> Measured;
 
         static FootPlant()
         {
             Measured = new ConditionalWeakTable<ArmatureInstance, RigSoles>();
+        }
+
+        internal static Matrix4x4 BlendPose(Matrix4x4 Start, Matrix4x4 End, float Weight)
+        {
+            Vector3 StartScale;
+            Vector3 EndScale;
+            Vector3 StartPosition;
+            Vector3 EndPosition;
+            Quaternion StartRotation;
+            Quaternion EndRotation;
+            if (!Matrix4x4.Decompose(Start, out StartScale, out StartRotation, out StartPosition) ||
+                !Matrix4x4.Decompose(End, out EndScale, out EndRotation, out EndPosition))
+            {
+                return End;
+            }
+
+            return Matrix4x4.CreateScale(Vector3.Lerp(StartScale, EndScale, Weight)) * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(StartRotation, EndRotation,
+                Weight)) * Matrix4x4.CreateTranslation(Vector3.Lerp(StartPosition, EndPosition, Weight));
+        }
+
+        internal static void PlaceLimb(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, int Upper, int Lower, int End, Vector3 Target,
+            Quaternion EndRotation, Vector3 BendDirection)
+        {
+            if (Upper < 0 || Lower < 0 || End < 0)
+            {
+                return;
+            }
+
+            Matrix4x4 Hip = ListNodes[Upper].ModelMatrix;
+            Matrix4x4 Knee = ListNodes[Lower].ModelMatrix;
+            Matrix4x4 Foot = ListNodes[End].ModelMatrix;
+            if (!Matrix4x4.Decompose(Hip, out Vector3 HipScale, out Quaternion HipRotation, out _) ||
+                !Matrix4x4.Decompose(Knee, out Vector3 KneeScale, out Quaternion KneeRotation, out _) ||
+                !Matrix4x4.Decompose(Foot, out Vector3 FootScale, out _, out _))
+            {
+                return;
+            }
+
+            Vector3 NewKnee;
+            Vector3 NewFoot;
+            Vector3 GuideKnee = Knee.Translation;
+            Vector3 GuideFoot = Foot.Translation;
+            if (BendDirection.LengthSquared() > .000001f)
+            {
+                GuideKnee = Hip.Translation + Vector3.Normalize(BendDirection) * Vector3.Distance(Hip.Translation, Knee.Translation);
+                GuideFoot = GuideKnee + Foot.Translation - Knee.Translation;
+            }
+            if (!FootPlant.Solve(Hip.Translation, GuideKnee, GuideFoot, Target, out NewKnee, out NewFoot))
+            {
+                return;
+            }
+            Quaternion UpperSwing = FootPlant.FromTo(Knee.Translation - Hip.Translation, NewKnee - Hip.Translation);
+            Quaternion LowerSwing = FootPlant.FromTo(Foot.Translation - Knee.Translation, NewFoot - NewKnee);
+            SetBonePose(ListNodes[Upper], HipScale, Quaternion.Normalize(UpperSwing * HipRotation), Hip.Translation);
+            SetBonePose(ListNodes[Lower], KneeScale, Quaternion.Normalize(LowerSwing * KneeRotation), NewKnee);
+            SetBonePose(ListNodes[End], FootScale, EndRotation, NewFoot);
+            bool[] ArrayPosed = new bool[ListNodes.Count];
+            ArrayPosed[Upper] = true;
+            ArrayPosed[Lower] = true;
+            ArrayPosed[End] = true;
+            FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
         }
 
 
@@ -45,7 +112,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Apply(PlayerCharacter Who, Xna.Vector3 ChunkShift, GroundSample Sample)
         {
-            if (Who == null || Who.Animation.BodyModel == null || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.Sneak.Active || Who.Movement.Swimming.Active
+            if (Who == null || Who.Animation.BodyModel == null || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem
+                || Who.Movement.Sneak.Active || Who.Movement.Swimming.Active
                 || Who.Movement.Swimming.Blend > .05f || Who.Movement.CurrentPose == Pose.MidAir || Who.Movement.CurrentPose == Pose.Climb || Who.Movement.CurrentPose == Pose.Sit || (Who.Movement.OnBike && !Who.Movement.DungeonPose))
             {
                 return;
@@ -67,15 +135,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
-            Leg Left;
-            Leg Right;
-            if (!FindLeg(ListNodes, "Left", out Left) || !FindLeg(ListNodes, "Right", out Right))
-            {
-                return;
-            }
-        
-        
-            RigSoles Rig = SolesOf(Who, Armature, ListNodes, Left, Right);
+            RigSoles Rig = SolesOf(Who, Armature);
+            Leg Left = Rig.LeftLeg;
+            Leg Right = Rig.RightLeg;
             if (!Rig.Ready)
             {
                 return;
@@ -137,8 +199,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rig.BodyShift = Vector3.Zero;
             }
         
-            PrepareFootTerrain(Who, ListNodes, Left, Rig.Left, Rig.LeftTerrain, World, Shift, Ground, Length, .5f);
-            PrepareFootTerrain(Who, ListNodes, Right, Rig.Right, Rig.RightTerrain, World, Shift, Ground, Length, 0f);
+            PrepareFootTerrain(Who, ListNodes, Left, Rig.Left, Rig.LeftTerrain, World, Shift, Ground, Length, "Left", .5f);
+            PrepareFootTerrain(Who, ListNodes, Right, Rig.Right, Rig.RightTerrain, World, Shift, Ground, Length, "Right", 0f);
             // Ground-contact grace can retain a standing pose briefly after leaving a ledge.
             // A surface beyond either leg's reach must not pull the pelvis down before the falling pose takes over.
             float HighestSupport = MathF.Max(Rig.LeftTerrain.Contact.Height, Rig.RightTerrain.Contact.Height) + Shift.Y;
@@ -205,7 +267,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LimitSwingHeight(ListNodes, Right, Rig.Right, Rig.RightTerrain, World, Rig.PelvisOffset, Length, Who.Movement.Locomotion.SprintBlend, Shift.Y);
             }
         
-            int Hips = Find(ListNodes, "Hips");
+            int Hips = Rig.Hips;
             Matrix4x4 Pelvis = ListNodes[Hips].ModelMatrix;
             Vector3 HipPosition = Pelvis.Translation;
             Vector3 Travel = new Vector3(Who.Movement.Locomotion.GroundTravel.X, 0f, Who.Movement.Locomotion.GroundTravel.Y);
@@ -217,7 +279,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Pelvis.Translation = HipPosition + Vector3.TransformNormal(Vector3.UnitY * Rig.PelvisOffset + Rig.BodyShift, Inverse);
-            Armature.SetModelMatrix(ListNodes[Hips].Name, Pelvis);
+            ListNodes[Hips].ModelMatrix = Pelvis;
             bool[] ArrayPosed = new bool[ListNodes.Count];
             ArrayPosed[Hips] = true;
             SettleChildren(Armature, ListNodes, ArrayPosed);
@@ -238,10 +300,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 GroundContact Behind = FootGround(Who, Ground, Position.X - Shift.X - Travel.X * Look, Position.Z - Shift.Z - Travel.Z * Look);
                 float Rise = Ahead.Height - Behind.Height;
                 float SurfaceSlope = MathF.Abs(Ahead.SlopeX) + MathF.Abs(Ahead.SlopeY) + MathF.Abs(Behind.SlopeX) + MathF.Abs(Behind.SlopeY);
-                if (MathF.Abs(Rise) > .5f && MathF.Abs(Rise) < Length && SurfaceSlope < .08f)
+                if (MathF.Abs(Rise) > .5f && MathF.Abs(Rise) < Look * 2f * SteepestStairGrade && SurfaceSlope < .08f)
                 {
-                    GoalBlend = Who.Movement.Locomotion.MovingBlend;
-                    Grade = Math.Clamp(Rise / (Look * 2f), -.65f, .65f);
+                    // A gentle slope rises too, so only ground with step edges is a stair flight.
+                    float TreadRun = MeasureTreadRun(Who, Ground, Position.X - Shift.X - Travel.X * Look, Position.Z - Shift.Z - Travel.Z * Look, Travel, Look * 2f);
+                    if (TreadRun > 0f)
+                    {
+                        GoalBlend = Who.Movement.Locomotion.MovingBlend;
+                        Grade = Math.Clamp(Rise / (Look * 2f), -.65f, .65f);
+                        Who.Movement.Locomotion.StairTreadRun = TreadRun;
+                    }
                 }
             }
             float Response = 1f - MathF.Exp(-Seconds * 10f);
@@ -269,6 +337,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Rig.BodyShift += (ShiftGoal - Rig.BodyShift) * Response;
             PrepareStairFoot(Who, Rig.LeftTerrain, Rig.StairBlend, Rig.StairGrade, Length);
             PrepareStairFoot(Who, Rig.RightTerrain, Rig.StairBlend, Rig.StairGrade, Length);
+        }
+
+        // The run of one tread along Travel, from the step edges met over Span from the start point, or 0 when there are fewer than two edges.
+        static float MeasureTreadRun(PlayerCharacter Who, GroundSample Ground, float StartX, float StartY, Vector3 Travel, float Span)
+        {
+            const int Samples = 32;
+            float SampleStep = Span / Samples;
+            float PreviousHeight = FootGround(Who, Ground, StartX, StartY).Height;
+            float FirstEdge = 0f;
+            float LastEdge = 0f;
+            int EdgeCount = 0;
+            for (int S = 1; S <= Samples; S++)
+            {
+                float Along = S * SampleStep;
+                float Height = FootGround(Who, Ground, StartX + Travel.X * Along, StartY + Travel.Z * Along).Height;
+                if (MathF.Abs(Height - PreviousHeight) >= LowestStairRiser)
+                {
+                    if (EdgeCount == 0)
+                    {
+                        FirstEdge = Along;
+                    }
+
+                    LastEdge = Along;
+                    EdgeCount++;
+                }
+
+                PreviousHeight = Height;
+            }
+
+            if (EdgeCount < 2)
+            {
+                return 0f;
+            }
+
+            float TreadRun = (LastEdge - FirstEdge) / (EdgeCount - 1);
+            // Edges a sample apart are a slope read in steps, not treads.
+            if (TreadRun < SampleStep * 2f)
+            {
+                return 0f;
+            }
+
+            return TreadRun;
         }
 
         static float SupportLoad(float Phase, float Stance)
@@ -324,7 +434,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         static void PrepareFootTerrain(PlayerCharacter Who, IReadOnlyList<NodeInstance> ListNodes, Leg Chain, SoleAxis Sole, TerrainFoot Foot, Matrix4x4 World, Xna.Vector3 Shift, GroundSample Ground,
-            float Length, float PhaseOffset)
+            float Length, string Side, float PhaseOffset)
         {
             Matrix4x4 Pose = ListNodes[Chain.Foot].ModelMatrix;
             Vector3 Scale;
@@ -360,7 +470,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Xna.Vector3 Travel = Who.Movement.Locomotion.GroundTravel;
                 float Distance = Travel.Length();
                 float Ahead = Floor;
-                if (Distance > .0001f)
+                bool AimsAtTread = false;
+                Vector3 Landing;
+                // Climbing stairs, the swing aims for the tread the foot will touch down on instead of the ground a fixed distance ahead of the ankle.
+                // Stepping down keeps the nearer ground, so the toe clears the edge of the tread it leaves.
+                if (Who.Movement.Locomotion.GetStairLanding(Side, out Landing))
+                {
+                    float LandingHeight = FootGround(Who, Ground, Landing.X, Landing.Z).Height + Shift.Y;
+                    if (LandingHeight > Foot.LiftFloor)
+                    {
+                        Ahead = LandingHeight;
+                        AimsAtTread = true;
+                    }
+                }
+
+                if (!AimsAtTread && Distance > .0001f)
                 {
                     Travel /= Distance;
                     float Look = MathF.Min(Length * .65f, Who.Movement.Locomotion.Speed * .20f);
@@ -368,7 +492,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 Foot.Rising = MathF.Abs(Ahead - Floor) > .3f;
                 Foot.LandingFloor += (Ahead - Foot.LandingFloor) * (1f - MathF.Exp(-Who.Movement.Locomotion.GroundingSeconds * 18f));
-                float FloorPath = Foot.LiftFloor + (Foot.LandingFloor - Foot.LiftFloor) * SeatMotion.Smooth(Swing);
+                float Rise = SeatMotion.Smooth(Swing);
+                // Climbing stairs, the foot rises to its tread in the first half of the swing, so it passes over the nosings between instead of
+                // being lifted onto each one as it crosses it.
+                if (Foot.LandingFloor > Foot.LiftFloor)
+                {
+                    Rise += (SeatMotion.Smooth(Swing * 2f) - Rise) * Who.Movement.Locomotion.StairBlend;
+                }
+
+                float FloorPath = Foot.LiftFloor + (Foot.LandingFloor - Foot.LiftFloor) * Rise;
                 Foot.SupportHeight = MathF.Max(Floor, FloorPath);
                 float Arch = MathF.Sin(Swing * MathF.PI);
                 float Clearance = MathF.Max(AnimatedLift, Arch * Length * .16f);
@@ -381,12 +513,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
+                if (Foot.Swinging)
+                {
+                    StartFootfallBurst(Who, new Xna.Vector3(Ankle.X, Floor, Ankle.Z));
+                }
+
                 Foot.Swinging = false;
                 if (Who.Movement.Locomotion.Settling || Who.Movement.Turning.Active || Who.Movement.Turning.TurnBlend > .001f)
                 {
                     Foot.Height += AnimatedLift;
                     Foot.Weight = PlantWeight(AnimatedLift, 0f, Length * PlantFraction);
                 }
+            }
+        }
+
+        // A foot set down in the sea throws spray; a sprinting foot on dry outdoor ground kicks up dust. Landing is where the foot touches, in scene space.
+        static void StartFootfallBurst(PlayerCharacter Who, Xna.Vector3 Landing)
+        {
+            if (Who.Movement.DungeonPose)
+            {
+                return;
+            }
+
+            Xna.Vector3 WorldLanding = WorldAnchor.Absolute(Landing);
+            if (WorldLanding.Y < Ocean.Level)
+            {
+                WorldBursts.Add(WorldBursts.WaterSplash, new Xna.Vector3(WorldLanding.X, Ocean.Level, WorldLanding.Z));
+            }
+            else if (Who.Movement.Locomotion.SprintBlend > .5f)
+            {
+                WorldBursts.Add(WorldBursts.FootstepDust, WorldLanding);
             }
         }
 
@@ -750,15 +906,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             if (Drop)
             {
-                Write(Armature, Nodes[Chain.Thigh].Name, ThighScale, Quaternion.Normalize(ThighSwing * ThighRotation), Hip);
-                Write(Armature, Nodes[Chain.Knee].Name, ShinScale, Quaternion.Normalize(ShinSwing * ShinRotation), NewKnee);
+                SetBonePose(Nodes[Chain.Thigh], ThighScale, Quaternion.Normalize(ThighSwing * ThighRotation), Hip);
+                SetBonePose(Nodes[Chain.Knee], ShinScale, Quaternion.Normalize(ShinSwing * ShinRotation), NewKnee);
                 Posed[Chain.Thigh] = true;
                 Posed[Chain.Knee] = true;
             }
         
         
-            Write(Armature, Nodes[Chain.Foot].Name, FootScale, Quaternion.Normalize(Align * PosedFoot), NewAnkle);
+            SetBonePose(Nodes[Chain.Foot], FootScale, Quaternion.Normalize(Align * PosedFoot), NewAnkle);
             Posed[Chain.Foot] = true;
+        }
+
+        static void SetBonePose(NodeInstance Bone, Vector3 Scale, Quaternion Rotation, Vector3 Position)
+        {
+            if (!string.IsNullOrEmpty(Bone.Name))
+            {
+                Bone.ModelMatrix = Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
+            }
         }
 
         internal static void Write(ArmatureInstance Armature, string Name, Vector3 Scale, Quaternion Rotation, Vector3 Position)
@@ -774,26 +938,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static void SettleChildren(ArmatureInstance Armature, IReadOnlyList<NodeInstance> Nodes, bool[] Posed)
         {
-            int[] ArrayParentOf = new int[Nodes.Count];
-            Dictionary<NodeInstance, int> DicIndexOf = new Dictionary<NodeInstance, int>(Nodes.Count);
-            for (int N = 0; N < Nodes.Count; N++)
-            {
-                DicIndexOf[Nodes[N]] = N;
-                ArrayParentOf[N] = -1;
-            }
-        
-        
-            for (int N = 0; N < Nodes.Count; N++)
-            {
-                NodeInstance Parent = Nodes[N].VisualParent;
-                int ParentIndex;
-                if (Parent != null && DicIndexOf.TryGetValue(Parent, out ParentIndex))
-                {
-                    ArrayParentOf[N] = ParentIndex;
-                }
-            }
-        
-        
+            int[] ArrayParentOf = GetRig(Armature).ArrayParentOf;
             for (int N = 0; N < Nodes.Count; N++)
             {
                 int Parent = ArrayParentOf[N];
@@ -806,7 +951,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 string Name = Nodes[N].Name;
                 if (!string.IsNullOrEmpty(Name))
                 {
-                    Armature.SetLocalMatrix(Name, Nodes[N].LocalMatrix);
+                    // Reapply the local pose to invalidate the cached model matrix after its parent moved.
+                    NodeInstance Child = Nodes[N];
+                    Child.LocalMatrix = Child.LocalMatrix;
                 }
         
         
@@ -834,23 +981,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Armature = Who.Animation.BodyModel.Armature;
             }
-            IReadOnlyList<NodeInstance> ListNodes;
             if (Armature == null)
-            {
-                ListNodes = null;
-            }
-            else
-            {
-                ListNodes = Armature.LogicalNodes;
-            }
-            Leg Left = default;
-            Leg Right = default;
-            if (ListNodes == null || !FindLeg(ListNodes, "Left", out Left) || !FindLeg(ListNodes, "Right", out Right))
             {
                 return Count;
             }
 
-            RigSoles Rig = SolesOf(Who, Armature, ListNodes, Left, Right);
+            IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
+            RigSoles Rig = SolesOf(Who, Armature);
+            Leg Left = Rig.LeftLeg;
+            Leg Right = Rig.RightLeg;
             if (!Rig.Ready)
             {
                 return Count;
@@ -899,12 +1038,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        static RigSoles SolesOf(PlayerCharacter Who, ArmatureInstance Armature, IReadOnlyList<NodeInstance> Nodes, Leg Left, Leg Right)
+        static RigSoles GetRig(ArmatureInstance Armature)
         {
-            RigSoles Have;
-            if (Measured.TryGetValue(Armature, out Have))
+            return Measured.GetValue(Armature, Skeleton => new RigSoles(Skeleton.LogicalNodes));
+        }
+
+        // Each foot as the remote trace shows it, then how far the pelvis was lowered to reach the ground. Heights are in units.
+        public static string GetFeetTraceText(PlayerCharacter Who)
+        {
+            if (Who.Animation.BodyModel == null || Who.Animation.BodyModel.Armature == null)
             {
-                return Have;
+                return "no body";
+            }
+
+            RigSoles Rig;
+            if (!Measured.TryGetValue(Who.Animation.BodyModel.Armature, out Rig) || !Rig.Ready)
+            {
+                return "no rig";
+            }
+
+            return "L " + GetFootTraceText(Rig.LeftTerrain) + "  R " + GetFootTraceText(Rig.RightTerrain) + "  pelvis " + Rig.PelvisOffset.ToString("0.0");
+        }
+
+        // Swinging or planted with its phase, plant weight, the ground under the ankle, the sole target above that ground, and the animated ankle above the target.
+        // A foot the terrain does not hold this frame reads free and keeps the clip's pose.
+        static string GetFootTraceText(TerrainFoot Foot)
+        {
+            if (!Foot.Enabled)
+            {
+                return "free";
+            }
+
+            string Step;
+            if (Foot.Swinging)
+            {
+                Step = "swing " + Foot.SwingPhase.ToString("0.00");
+            }
+            else
+            {
+                Step = "plant";
+            }
+
+            return Step + " phase " + Foot.Phase.ToString("0.00") + " weight " + Foot.Weight.ToString("0.00") + " ground " + Foot.Contact.Height.ToString("0.0")
+                + " target +" + (Foot.Height - Foot.SupportHeight).ToString("0.0") + " ankle " + (Foot.AnkleWorld.Y - Foot.Height).ToString("0.0");
+        }
+
+        static RigSoles SolesOf(PlayerCharacter Who, ArmatureInstance Armature)
+        {
+            RigSoles Rig = GetRig(Armature);
+            if (Rig.MeasuredSoles || !Rig.HasLegs)
+            {
+                return Rig;
             }
 
             int Track = -1;
@@ -923,26 +1107,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Time = (float)Who.Animation.BodyModel.AnimationSeconds;
-            RigSoles Made = new RigSoles();
+            IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
             Armature.SetPoseTransforms();
             try
             {
                 SoleAxis LeftSole = new SoleAxis();
                 SoleAxis RightSole = new SoleAxis();
-                Made.Ready = ReadSole(Nodes[Left.Foot].ModelMatrix, out LeftSole) && ReadSole(Nodes[Right.Foot].ModelMatrix, out RightSole);
-                Made.Left = LeftSole;
-                Made.Right = RightSole;
+                Rig.Ready = ReadSole(ListNodes[Rig.LeftLeg.Foot].ModelMatrix, out LeftSole) && ReadSole(ListNodes[Rig.RightLeg.Foot].ModelMatrix, out RightSole);
+                Rig.Left = LeftSole;
+                Rig.Right = RightSole;
             }
             finally
             {
                 if (Track >= 0)
                 {
-                    Armature.SetAnimationFrame(Track, Time, false);
+                    Armature.SampleMotionFrame(Track, Time, false);
                 }
             }
 
-            Measured.Add(Armature, Made);
-            return Made;
+            Rig.MeasuredSoles = true;
+            return Rig;
         }
 
         // Bind pose stands on Y = 0. The foot bone's local axis that points at the ground is the sole, and its height is the clearance.
@@ -984,10 +1168,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static int Find(IReadOnlyList<NodeInstance> Nodes, string Bone)
         {
+            string Suffix = ":" + Bone;
             for (int N = 0; N < Nodes.Count; N++)
             {
                 string Name = Nodes[N].Name;
-                if (Name == Bone || (Name != null && Name.EndsWith(":" + Bone, StringComparison.Ordinal)))
+                if (Name == Bone || (Name != null && Name.EndsWith(Suffix, StringComparison.Ordinal)))
                 {
                     return N;
                 }
@@ -1066,6 +1251,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         sealed class RigSoles
         {
+            public readonly Leg LeftLeg;
+            public readonly Leg RightLeg;
+            public readonly bool HasLegs;
+            public readonly int Hips;
+            public readonly int[] ArrayParentOf;
+            public bool MeasuredSoles;
             public SoleAxis Left;
             public SoleAxis Right;
             public bool Ready;
@@ -1080,8 +1271,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float StairGrade;
             public Vector3 BodyShift;
 
-            public RigSoles()
+            public RigSoles(IReadOnlyList<NodeInstance> ListNodes)
             {
+                HasLegs = FindLeg(ListNodes, "Left", out LeftLeg) && FindLeg(ListNodes, "Right", out RightLeg);
+                Hips = Find(ListNodes, "Hips");
+                ArrayParentOf = new int[ListNodes.Count];
+                Dictionary<NodeInstance, int> DicNodeIndex = new Dictionary<NodeInstance, int>(ListNodes.Count);
+                for (int N = 0; N < ListNodes.Count; N++)
+                {
+                    DicNodeIndex.Add(ListNodes[N], N);
+                }
+
+                for (int N = 0; N < ListNodes.Count; N++)
+                {
+                    NodeInstance Parent = ListNodes[N].VisualParent;
+                    if (Parent == null || !DicNodeIndex.TryGetValue(Parent, out ArrayParentOf[N]))
+                    {
+                        ArrayParentOf[N] = -1;
+                    }
+                }
+
                 LeftTerrain = new TerrainFoot();
                 RightTerrain = new TerrainFoot();
             }

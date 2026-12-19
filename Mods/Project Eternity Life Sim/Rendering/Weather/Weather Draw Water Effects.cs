@@ -248,30 +248,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Quad(Vertices, A, B, C, D, new Vector2(U, V), new Vector2(U + Scale, V), new Vector2(U + Scale, V + Scale), new Vector2(U, V + Scale), Color);
         }
 
-        static void Horizontal(List<VertexPositionColor> Vertices, float X, float Z, float Height, float Half, Color Color)
-        {
-            Vector3 A = new Vector3(X - Half, Height, Z - Half);
-            Vector3 B = new Vector3(X + Half, Height, Z - Half);
-            Vector3 C = new Vector3(X + Half, Height, Z + Half);
-            Vector3 D = new Vector3(X - Half, Height, Z + Half);
-            Vertices.Add(new VertexPositionColor(A, Color));
-            Vertices.Add(new VertexPositionColor(B, Color));
-            Vertices.Add(new VertexPositionColor(C, Color));
-            Vertices.Add(new VertexPositionColor(A, Color));
-            Vertices.Add(new VertexPositionColor(C, Color));
-            Vertices.Add(new VertexPositionColor(D, Color));
-        }
-
-        static void Quad(List<VertexPositionColor> Vertices, Vector3 A, Vector3 B, Vector3 C, Vector3 D, Color Color)
-        {
-            Vertices.Add(new VertexPositionColor(A, Color));
-            Vertices.Add(new VertexPositionColor(B, Color));
-            Vertices.Add(new VertexPositionColor(C, Color));
-            Vertices.Add(new VertexPositionColor(A, Color));
-            Vertices.Add(new VertexPositionColor(C, Color));
-            Vertices.Add(new VertexPositionColor(D, Color));
-        }
-
         static void Quad(List<VertexPositionColorTexture> Vertices, Vector3 A, Vector3 B, Vector3 C, Vector3 D, Vector2 UA, Vector2 UB, Vector2 UC, Vector2 UD, Color Color)
         {
             Vertices.Add(new VertexPositionColorTexture(A, Color, UA));

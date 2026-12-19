@@ -7,7 +7,7 @@ using static ProjectEternity.Core.Operators;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ChangeStatsEffect : SorcererStreetCreatureEffect
+    public sealed class ChangeStatsEffect : SorcererStreetEffect
     {
         public enum Targets { Self, Opponent }
 
@@ -16,6 +16,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public enum Stats { FinalST, BaseST, FinalHP, BaseHP, MaxHP, MaxHPWithoutHealing }
 
         public static string Name = "Sorcerer Street Change Stats";
+        private const int MediumEffectiveness = 4;
+        private const int HighEffectiveness = 7;
+        private const int LowMinimumHeal = 10;
+        private const int MediumMinimumHeal = 20;
+        private const int HighMinimumHeal = 30;
 
         private Targets _Target;
         private Stats _Stat;
@@ -62,9 +67,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             int StatChangeOperand = GetSpellStatChangeOperand(ExpectedCreatureState.MaxHP, out bool UseStatChangeOperand);
             if (!UseStatChangeOperand)
             {
@@ -78,7 +88,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return true;
 
                 case Stats.BaseHP:
+                    int PreviousHP = ExpectedCreatureState.HP;
                     ExpectedCreatureState.HP = Math.Clamp(ApplyOperator(ExpectedCreatureState.HP, StatChangeOperand), 0, ExpectedCreatureState.MaxHP);
+                    if (ExpectedCreatureState.HP > PreviousHP && Params.AIEffectPreview.SpellContext != null
+                        && ExpectedCreatureState.MaxHP - PreviousHP < GetMinimumHealAI(Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness))
+                    {
+                        Params.AIEffectPreview.TargetExcludedByAI = true;
+                    }
+
+                    return true;
+
+                case Stats.FinalST:
+                    ExpectedCreatureState.BonusST = ApplyOperator(ExpectedCreatureState.BonusST, StatChangeOperand);
+                    return true;
+
+                case Stats.FinalHP:
+                    ExpectedCreatureState.BonusHP = ApplyOperator(ExpectedCreatureState.BonusHP, StatChangeOperand);
                     return true;
 
                 case Stats.MaxHP:
@@ -95,6 +120,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 default:
                     return false;
             }
+        }
+
+        private static int GetMinimumHealAI(int SpellEffectiveness)
+        {
+            if (SpellEffectiveness < MediumEffectiveness)
+            {
+                return LowMinimumHeal;
+            }
+
+            if (SpellEffectiveness < HighEffectiveness)
+            {
+                return MediumMinimumHeal;
+            }
+
+            return HighMinimumHeal;
         }
 
         private int GetSpellStatChangeOperand(int MaxHP, out bool UseReturnedResult)

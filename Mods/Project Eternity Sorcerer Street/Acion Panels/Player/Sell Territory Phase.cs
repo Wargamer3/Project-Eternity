@@ -5,7 +5,6 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Picks a territory to give up during a magic deficiency, then goes back to the deficiency menu once one is given up.</summary>
     public class ActionPanelSellTerritory : ActionPanelViewMap
     {
         private const string PanelName = "SellTerritory";
@@ -13,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private TerrainSorcererStreet AIPick;
-        private TerrainSorcererStreet TerritoryToGiveUp;//Territory shown in the confirmation, null while none is.
+        private TerrainSorcererStreet TerritoryToGiveUp;
         private double AITimer;
 
         public ActionPanelSellTerritory(SorcererStreetMap Map)

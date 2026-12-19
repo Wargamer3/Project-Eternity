@@ -39,10 +39,13 @@ namespace ProjectEternity.Core.Online
 
             Owner.DicLocalRoom.Add(CreatedRoom.RoomID, CreatedGroup);
             Owner.DicAllRoom.Add(CreatedRoom.RoomID, CreatedRoom);
-            Owner.ListPlayerToRemove.Add(Sender);
+            lock (Owner.ListPlayerToRemove)
+            {
+                Owner.ListPlayerToRemove.Add(Sender);
+            }
 
-            Owner.SharedWriteBuffer.ClearWriteBuffer();
-            Owner.SharedWriteBuffer.WriteScript(new RoomListScriptServer(Owner, new List<IRoomInformations>() { CreatedRoom }));
+            OnlineWriter RoomListWriteBuffer = new OnlineWriter();
+            RoomListWriteBuffer.WriteScript(new RoomListScriptServer(Owner, new List<IRoomInformations>() { CreatedRoom }));
 
             foreach (IOnlineConnection ActivePlayer in Owner.ListPlayer)
             {
@@ -51,7 +54,7 @@ namespace ProjectEternity.Core.Online
                     continue;
                 }
 
-                ActivePlayer.SendWriteBuffer();
+                ActivePlayer.SendWriteBuffer(RoomListWriteBuffer);
             }
 
             Sender.Send(new SendRoomIDScriptServer(CreatedRoom.RoomID));

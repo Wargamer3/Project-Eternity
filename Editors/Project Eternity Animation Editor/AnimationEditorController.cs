@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -39,11 +39,11 @@ namespace ProjectEternity.Editors.AnimationEditor
         private MouseEventArgs MouseEventOriginal = new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0);
         private MouseEventArgs MouseEventOld = new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0);
 
-        private int AnimationLayersDragDropInsertIndex;
-        private int AnimationLayersDragDropSelectedItemIndex;
+        private int AnimationLayersDragDropInsertIndex = -1;
+        private int AnimationLayersDragDropSelectedItemIndex = -1;
         private int AnimationLayersDragDropSelectedItemIndent;//Used only to know where the Group arrow is located.
         private int AnimationLayersVisibleItemCount;
-        private int AnimationLayerItemHeight;
+        private const int AnimationLayerItemHeight = 21;
         private Image imgEyeOpen;
         private Image imgEyeClosed;
         private Image imgUnlocked;
@@ -51,7 +51,7 @@ namespace ProjectEternity.Editors.AnimationEditor
 
         #endregion
 
-        public ProjectEternityAnimationEditor Owner;
+        public readonly ProjectEternityAnimationEditor Owner;
 
         public AnimationEditorController(ProjectEternityAnimationEditor Owner)
         {
@@ -60,40 +60,6 @@ namespace ProjectEternity.Editors.AnimationEditor
 
         public void Init()
         {
-            #region Owner.cbShowBorderBoxes
-
-            //Init the ShowGrid button (as it can't be done with the tool box)
-            Owner.AnimationViewer.ShowBorderBoxes = true;
-            Owner.cbShowBorderBoxes = new CheckBox();
-            Owner.cbShowBorderBoxes.Text = "Show border boxes";
-            //Link a CheckedChanged event to a method.
-            Owner.cbShowBorderBoxes.CheckedChanged += new EventHandler(cbShowBorderBoxes_CheckedChanged);
-            Owner.cbShowBorderBoxes.Checked = true;
-            //Make it 10 pixel after the last mnuToolBar item.
-            Owner.cbShowBorderBoxes.Padding = new Padding(10, 0, 0, 0);
-            Owner.mnuToolBar.Items.Add(new ToolStripControlHost(Owner.cbShowBorderBoxes));
-
-            #endregion
-
-            #region Owner.cbShowNextPositions
-
-            //Init the ShowGrid button (as it can't be done with the tool box)
-            Owner.AnimationViewer.ShowNextPositions = true;
-            Owner.cbShowNextPositions = new CheckBox();
-            Owner.cbShowNextPositions.Text = "Show Next Positions";
-            Owner.cbShowNextPositions.AutoSize = false;
-            //Link a CheckedChanged event to a method.
-            Owner.cbShowNextPositions.CheckedChanged += new EventHandler(cbShowNextPositions_CheckedChanged);
-            Owner.cbShowNextPositions.Checked = true;
-            //Make it 10 pixel after the last mnuToolBar item.
-            Owner.cbShowNextPositions.Padding = new Padding(10, 0, 0, 0);
-            ToolStripControlHost s = new ToolStripControlHost(Owner.cbShowNextPositions);
-            s.AutoSize = false;
-            s.Width = 150;
-            Owner.mnuToolBar.Items.Add(s);
-
-            #endregion
-
             if (GameScreens.GameScreen.FMODSystem == null)
             {
                 try
@@ -104,10 +70,6 @@ namespace ProjectEternity.Editors.AnimationEditor
                 {
                 }
             }
-
-            AnimationLayersDragDropInsertIndex = -1;
-            AnimationLayersDragDropSelectedItemIndex = -1;
-            AnimationLayerItemHeight = 21;
 
             imgEyeOpen = Bitmap.FromFile("Content/Editors/Eye Open.png");
             imgEyeClosed = Bitmap.FromFile("Content/Editors/Eye Closed.png");
@@ -142,7 +104,9 @@ namespace ProjectEternity.Editors.AnimationEditor
                 Owner.panTimelineViewer.OnKeyFrameChange(CurrentKeyFrame);
 
                 if (Owner.AnimationViewer.ListOldAnimation.Count <= 1)
+                {
                     Owner.tsmUndo.Enabled = false;
+                }
             }
         }
 
@@ -150,7 +114,9 @@ namespace ProjectEternity.Editors.AnimationEditor
         {
             Owner.AnimationViewer.SaveCurrentAnimation();
             if (Owner.AnimationViewer.ListOldAnimation.Count > 1)
+            {
                 Owner.tsmUndo.Enabled = true;
+            }
         }
 
         #region Animation Layers

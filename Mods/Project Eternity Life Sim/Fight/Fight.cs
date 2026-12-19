@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -41,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static CombatTaste TasteOf(PlayerCharacter Character)
         {
-            if (Character == null)
+            if (Character == null || Character.Combat.Tactics.Posture == CombatTactics.Postures.Charge)
             {
                 return CombatTaste.Close;
             }
@@ -57,6 +58,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CombatTaste.Close;
         }
 
+        // The point at the distance from the target, on the side of the mover or as close to it as no other creature's space covers and the target sees, so no wall
+        // stands between them. When every such point around the target is taken, as in a narrow street, the mover takes the next ring out, behind the others.
+        // The point is in the frame of the mover's chunk.
+        public static Vector3 FreePoint(PlayerCharacter Self, PlayerCharacter Target, float Distance)
+        {
+            Vector3 TargetPosition = CombatFrame.PositionSeenBy(Self, Target);
+            Vector3 Ideal = Point(Self, TargetPosition, Distance);
+            OverworldEncounter Encounter = Self.Combat.CombatEncounter;
+            if (Encounter == null || !Encounter.IsInOtherSpace(Self, Ideal))
+            {
+                return Ideal;
+            }
+
+            float RingStep = 2f * Self.CreatureSize.GetSpaceRadiusUnits();
+            for (int R = 0; R < 3; R++)
+            {
+                Vector3 Offset = Point(Self, TargetPosition, Distance + R * RingStep) - TargetPosition;
+                // Turns 30 degrees at a time to each side, up to the far side of the target.
+                for (int T = 0; T <= 6; T++)
+                {
+                    for (int S = -1; S <= 1; S += 2)
+                    {
+                        float Angle = MathHelper.ToRadians(30f * T * S);
+                        float Cosine = (float)Math.Cos(Angle);
+                        float Sine = (float)Math.Sin(Angle);
+                        Vector3 TurnedPoint = TargetPosition + new Vector3(Offset.X * Cosine - Offset.Y * Sine, Offset.X * Sine + Offset.Y * Cosine, 0f);
+                        if (!Encounter.IsInOtherSpace(Self, TurnedPoint) && RangedCover.HasClearSight(Target, CombatFrame.PointForCreature(Target, TurnedPoint, CombatFrame.FrameOf(Self))))
+                        {
+                            return TurnedPoint;
+                        }
+                    }
+                }
+            }
+
+            return Ideal;
+        }
+
         public static Vector3 Point(PlayerCharacter Self, Vector3 Target, float Distance)
         {
             Vector3 Offset = Self.Position - Target;
@@ -70,18 +108,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Target + Offset * Distance;
         }
 
-        public static Vector3 Choose(PlayerCharacter Self, Vector3 TargetPosition)
+        public static Vector3 Choose(PlayerCharacter Self, PlayerCharacter Target)
         {
-            float Near;
-            float Far;
-            WeaponBand(Self, out Near, out Far);
+            WeaponBand(Self, out float Near, out float Far);
+            return Choose(Self, Target, Near, Far);
+        }
+
+        // Near and Far are weapon ranges in meters. The stand keeps a navigation agent radius inside the range, since a walk ends within a unit of its goal,
+        // and never comes closer than adjacent to the target: no creature ends a move in another's space. In an encounter it takes the first spot around the target
+        // that no other creature's space covers, from the side of the mover.
+        public static Vector3 Choose(PlayerCharacter Self, PlayerCharacter Target, float Near, float Far)
+        {
+            Vector3 TargetPosition = CombatFrame.PositionSeenBy(Self, Target);
             CombatTaste Taste = TasteOf(Self);
-            float Distance = Personality.FightDistance(Taste, Near, Far);
-            Vector3 Ideal = Point(Self, TargetPosition, Distance);
+            float Distance = Personality.FightDistance(Taste, Near, Far) * PracticeMath.UnitsPerMeter - NavMeshLimits.AgentRadius;
+            Distance = Math.Max(Distance, OverworldEncounter.GetAdjacentDistanceUnits(Self, Target));
+            Vector3 Ideal = FreePoint(Self, Target, Distance);
             if (Taste == CombatTaste.Hide)
             {
                 Vector3 Cover;
-                if (TryTag(Self, "Cover", TargetPosition, Far, out Cover))
+                if (TryTag(Self, "Cover", TargetPosition, Far * PracticeMath.UnitsPerMeter, out Cover))
                 {
                     return Cover;
                 }
@@ -109,173 +155,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             bool Found = false;
             float Best = float.MaxValue;
-            foreach (BelievedObject Object in Self.AI.Belief.ListObject)
+            foreach (BelievedObject KnownObject in Self.AI.Belief.ListObject)
             {
-                if (Object.Tag != Tag)
+                if (KnownObject.Tag != Tag)
                 {
                     continue;
                 }
 
-                if (Vector3.Distance(Object.LocalPosition, Target) > Limit)
+                if (Vector3.Distance(KnownObject.LocalPosition, Target) > Limit)
                 {
                     continue;
                 }
 
-                float Distance = Vector3.Distance(Object.LocalPosition, Self.Position);
+                float Distance = Vector3.Distance(KnownObject.LocalPosition, Self.Position);
                 if (Distance < Best)
                 {
                     Best = Distance;
-                    Point = Object.LocalPosition;
+                    Point = KnownObject.LocalPosition;
                     Found = true;
                 }
             }
 
             return Found;
-        }
-    }
-
-    public class FightBehavior : LifeSimBehavior
-    {
-        public PlayerCharacter Target;
-        public float ThreatRadius = 48f;
-
-        public FightBehavior()
-            : base("Fight", "Fight")
-        {
-        }
-
-        public override AIBehavior Copy()
-        {
-            FightBehavior Clone = new FightBehavior();
-            CopyTo(Clone);
-            Clone.Target = Target;
-            Clone.ThreatRadius = ThreatRadius;
-            return Clone;
-        }
-
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            return true;
-        }
-
-        public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
-        {
-            if (!Engaged())
-            {
-                return new List<AutomatedAction>();
-            }
-
-            Vector3 Stand = FightStand.Choose(Params.Owner, Target.Position);
-            List<AutomatedAction> ListSteps = LifePlan.GoTo(Params.Owner, Params.CurrentMapInfo, Stand);
-            ListSteps.Add(new StrikeStep(Params.Owner, Target));
-            return StanceSequence.Splice(Params.Owner.Movement.CurrentPose, ListSteps);
-        }
-
-        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
-        {
-            PlayerCharacter SelectedCharacter;
-
-            if (Params == null)
-            {
-                SelectedCharacter = null;
-            }
-            else
-            {
-                SelectedCharacter = Params.Owner;
-            }
-
-            if (FightStand.TasteOf(SelectedCharacter) == CombatTaste.Snipe)
-            {
-                Precision = 1;
-            }
-            else
-            {
-                Precision = 0;
-            }
-            if (Engaged())
-            {
-                EligibilityWeight = 1;
-            }
-            else
-            {
-                EligibilityWeight = 0;
-            }
-            if (Engaged())
-            {
-                Urgency = CharacterAI.ShortTermUrgencyMargin;
-            }
-            else
-            {
-                Urgency = 0;
-            }
-        }
-
-        public override bool Tracks(out Vector3 Point)
-        {
-            Point = Vector3.Zero;
-            if (!Engaged())
-            {
-                return false;
-            }
-
-            Point = FightStand.Choose(Params.Owner, Target.Position);
-            return true;
-        }
-
-        bool Engaged()
-        {
-            if (Params == null || Params.Owner == null || Target == null)
-            {
-                return false;
-            }
-
-            return Vector3.Distance(Params.Owner.Position, Target.Position) <= ThreatRadius;
-        }
-    }
-
-    public class StrikeStep : LifeSimStep
-    {
-        public Pose PoseAtHit;
-        private readonly PlayerCharacter Target;
-        private bool Struck;
-
-        public StrikeStep(PlayerCharacter Owner, PlayerCharacter Target)
-            : base("Strike", Owner, 0.3)
-        {
-            this.Target = Target;
-        }
-
-        public override void OnStarted()
-        {
-            PoseAtHit = Owner.Movement.CurrentPose;
-            Struck = false;
-        }
-
-        public override bool Update(GameTime gameTime)
-        {
-            if (!Struck)
-            {
-                PoseAtHit = Owner.Movement.CurrentPose;
-                Struck = true;
-            }
-
-            return base.Update(gameTime);
-        }
-
-        protected override void OnFinished()
-        {
-            if (Target == null || Owner == null)
-            {
-                return;
-            }
-
-            string Result;
-            LifeSimCombatOperations.TryBeginRealTimeStrike(Owner, Target, 0.3, out Result);
-        }
-
-        protected override AutomatedAction Copy()
-        {
-            return new StrikeStep(Owner, Target);
         }
     }
 

@@ -178,6 +178,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         {
             SoundSystem.ReleaseSound(sndButtonOver);
             SoundSystem.ReleaseSound(sndButtonClick);
+            CubeBackground.Unload();
 
             foreach (GameScreen ActiveScreen in ArraySubScreen)
             {

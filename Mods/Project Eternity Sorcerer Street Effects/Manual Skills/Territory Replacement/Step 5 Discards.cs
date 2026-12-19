@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the cards discarded to pay for a replacement spell. The replacement creature is not offered.</summary>
     public sealed class ActionPanelTerritoryReplacementDiscards : ActionPanelSpellDiscards
     {
         private readonly SorcererStreetTerritoryReplacementTarget ReplacementTarget;

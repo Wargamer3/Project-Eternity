@@ -85,7 +85,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            // Startup pads the player list with empty slots created by Player(null, Params).
             if (SpellOwner.Inventory == null)
             {
                 return;

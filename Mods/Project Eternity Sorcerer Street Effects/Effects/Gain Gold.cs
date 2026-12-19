@@ -88,7 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (BattleAnimation.Length > 0 && LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(TargetCreature, BattleAnimation);
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(TargetCreature, BattleAnimation));
             }
             if (GoldChange < 0)
             {
@@ -99,7 +99,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            AISpellResourcesEstimates ResourceEstimates = Params.AISpellPreview.ResourceEstimates;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
 
             if (_Value.Contains("random.", StringComparison.OrdinalIgnoreCase))
             {
@@ -121,7 +126,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int GetGoldChange(FormulaParser Parser, int CurrentGold)
         {
             int GoldChange = decimal.ToInt32(decimal.Truncate(decimal.Parse(Parser.Evaluate(_Value), CultureInfo.InvariantCulture)));
-            if (_Target == Targets.SelectedPlayer && GoldChange < 0)
+            if (GoldChange < 0)
             {
                 GoldChange = Math.Max(-Math.Max(0, CurrentGold), GoldChange);
             }

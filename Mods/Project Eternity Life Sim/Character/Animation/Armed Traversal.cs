@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -50,14 +51,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        // Starts reading the stow and draw clips of the held weapon in the background.
+        internal void PrepareClips(PlayerCharacter Owner)
+        {
+            Weapon Equipped = Owner.Combat.CurrentWeapon();
+            if (!IsStowable(Equipped))
+            {
+                return;
+            }
+
+            string Prefix = GetClipPrefix(Equipped, Owner.Combat.CarriedShieldVisual());
+            Owner.Animation.BodyModel.PrepareAnimation(Prefix + "Traversal Stow");
+            Owner.Animation.BodyModel.PrepareAnimation(Prefix + "Traversal Draw");
+        }
+
+        // A one- or two-handed melee weapon shown in the right hand, which the body stows to climb and draws again after.
+        static bool IsStowable(Weapon Equipped)
+        {
+            if (Equipped == null || Equipped.Visual == null || Equipped.WeaponType != Weapon.WeaponTypes.Melee || string.IsNullOrWhiteSpace(Equipped.Visual.ModelPath))
+            {
+                return false;
+            }
+
+            if (Equipped.HandType != Weapon.HandTypes.OneHand && Equipped.HandType != Weapon.HandTypes.TwoHands)
+            {
+                return false;
+            }
+
+            return Equipped.Visual.BoneName == "RightHand" || Equipped.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal);
+        }
+
+        static string GetClipPrefix(Weapon Equipped, WeaponVisual Shield)
+        {
+            if (Shield != null)
+            {
+                return "Shield ";
+            }
+
+            if (Equipped.HandType == Weapon.HandTypes.TwoHands)
+            {
+                return "Two Handed ";
+            }
+
+            return "One Handed ";
+        }
+
         public void Begin(PlayerCharacter Owner)
         {
             Reset();
             ParkourMotion Motion = Owner.Movement.Parkour;
             Weapon Equipped = Owner.Combat.CurrentWeapon();
-            if (Motion.AnimationName == "Low Vault" || Owner.Animation.BodyModel == null || Equipped == null || Equipped.Visual == null || Equipped.WeaponType != Weapon.WeaponTypes.Melee
-                || string.IsNullOrWhiteSpace(Equipped.Visual.ModelPath) || (Equipped.HandType != Weapon.HandTypes.OneHand && Equipped.HandType != Weapon.HandTypes.TwoHands)
-                || (Equipped.Visual.BoneName != "RightHand" && !Equipped.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal)))
+            if (Motion.AnimationName == "Low Vault" || Owner.Animation.BodyModel == null || !IsStowable(Equipped))
             {
                 return;
             }
@@ -66,17 +110,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MainVisual = Equipped.Visual;
             Shield = Owner.Combat.CarriedShieldVisual();
             Body = Owner.Animation.BodyModel;
-            string Prefix = "One Handed ";
-            if (Equipped.HandType == Weapon.HandTypes.TwoHands)
-            {
-                Prefix = "Two Handed ";
-            }
-        
-            if (Shield != null)
-            {
-                Prefix = "Shield ";
-            }
-        
+            string Prefix = GetClipPrefix(Equipped, Shield);
             List<string> ListNames = new List<string>(Body.AnimationNames);
             StowTrack = ListNames.IndexOf(Prefix + "Traversal Stow");
             DrawTrack = ListNames.IndexOf(Prefix + "Traversal Draw");
@@ -105,11 +139,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             SavePose();
-            Body.Armature.SetAnimationFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Body, "Idle")), 0f, false);
+            Body.Armature.SampleMotionFrame(ListNames.IndexOf(CharacterAnimation.FindClip(Body, "Idle")), 0f, false);
             ListReadyBody.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance ReadyPoseNode in ListNodes)
             {
-                ListReadyBody.Add(Node.LocalMatrix);
+                ListReadyBody.Add(ReadyPoseNode.LocalMatrix);
             }
         
             RestorePose();
@@ -117,6 +151,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Motion.Kind == Traversal.LedgeClimb)
             {
                 PrepareSeconds = .75f;
+            }
+            if (Motion.WallCatch)
+            {
+                PrepareSeconds = .12f;
             }
         
             Phase = TraversalEquipmentPhases.Stowing;
@@ -166,9 +204,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             ListEntry.Clear();
-            foreach (NodeInstance Node in Body.Armature.LogicalNodes)
+            foreach (NodeInstance EntryPoseNode in Body.Armature.LogicalNodes)
             {
-                ListEntry.Add(Node.LocalMatrix);
+                ListEntry.Add(EntryPoseNode.LocalMatrix);
             }
         
             Progress = 1f - Progress;
@@ -231,7 +269,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void PosePreparationBody(PlayerCharacter Owner)
         {
-            if (!Preparing)
+            if (!Preparing || Owner.Movement.Parkour.WallCatch)
             {
                 return;
             }
@@ -342,14 +380,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            if (Owner.Combat.Incapacitated || Owner.Animation.BodyModel != Body || Owner.Combat.CurrentWeapon() != HeldWeapon || HeldWeapon.Visual != MainVisual || Owner.Combat.CarriedShieldVisual() != Shield)
+            if (Owner.Combat.Incapacitated || Owner.Animation.BodyModel != Body || Owner.Combat.CurrentWeapon() != HeldWeapon || HeldWeapon.Visual != MainVisual
+                || Owner.Combat.CarriedShieldVisual() != Shield)
             {
                 Reset();
                 return;
             }
         
-            if (Phase == TraversalEquipmentPhases.Drawing && (!JumpMotion.UsesGroundBody(Owner) || (Owner.DungeonMind != null && (Owner.DungeonMind.StrikeAnimationPlaying
-                || Owner.DungeonMind.SpellAnimationPlaying))))
+            if (Phase == TraversalEquipmentPhases.Drawing && (!JumpMotion.UsesGroundBody(Owner) || Owner.RealTimeAction.StrikeAnimationPlaying))
             {
                 Reset();
             }
@@ -378,9 +416,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void SavePose()
         {
             ListBase.Clear();
-            foreach (NodeInstance Node in Body.Armature.LogicalNodes)
+            foreach (NodeInstance BasePoseNode in Body.Armature.LogicalNodes)
             {
-                ListBase.Add(Node.LocalMatrix);
+                ListBase.Add(BasePoseNode.LocalMatrix);
             }
         }
 
@@ -395,7 +433,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void SampleArms(int Track, float Seconds)
         {
-            Body.Armature.SetAnimationFrame(Track, Seconds, false);
+            Body.Armature.SampleMotionFrame(Track, Seconds, false);
             IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
             for (int N = 0; N < ListNodes.Count; N++)
             {

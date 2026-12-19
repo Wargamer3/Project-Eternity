@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Abilities that protect a creature before the battle starts. The invader's play first, then the defender's, then the creatures enter the battle.</summary>
     public sealed class ActionPanelBattleProtectionPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleProtectionPhase";

@@ -21,6 +21,14 @@ namespace ProjectEternity.Core.Graphics.Importing
                 return;
             }
 
+            List<string> ListStoredClip = new List<string>();
+            List<string> ListClip = new List<string>();
+            foreach (Animation StoredClip in Root.LogicalAnimations)
+            {
+                ListStoredClip.Add(StoredClip.Name);
+                ListClip.Add(StoredClip.Name);
+            }
+
             int Done = 0;
             foreach (string FilePath in Files)
             {
@@ -42,13 +50,14 @@ namespace ProjectEternity.Core.Graphics.Importing
                 }
 
                 string Name = Path.GetFileNameWithoutExtension(FilePath);
-                if (string.IsNullOrWhiteSpace(Name) || Covers(Root, Name))
+                if (string.IsNullOrWhiteSpace(Name) || IsCovered(ListStoredClip, ListClip, Name))
                 {
                     continue;
                 }
 
                 FbxModel.EnsureNative();
                 Import(Root, FilePath, Name);
+                ListClip.Add(Name);
             }
         }
 
@@ -168,7 +177,7 @@ namespace ProjectEternity.Core.Graphics.Importing
             }
         }
 
-        static bool HasHips(ModelRoot Root)
+        internal static bool HasHips(ModelRoot Root)
         {
             foreach (Node Node in Root.LogicalNodes)
             {
@@ -181,11 +190,21 @@ namespace ProjectEternity.Core.Graphics.Importing
             return false;
         }
 
-        static bool Covers(ModelRoot Root, string ClipName)
+        // A clip the model stores covers the same motion loosely, so a stored idle keeps a supplied "Idle" out.
+        // Supplied clips only keep out a clip of the same name, so a supplied "Crouch Idle 01" sorted first does not hide the plain "Idle".
+        internal static bool IsCovered(List<string> ListStoredClip, List<string> ListClip, string ClipName)
         {
-            foreach (Animation Clip in Root.LogicalAnimations)
+            foreach (string StoredClip in ListStoredClip)
             {
-                if (SameMotion(ClipName, Clip.Name))
+                if (SameMotion(ClipName, StoredClip))
+                {
+                    return true;
+                }
+            }
+
+            foreach (string ActiveClip in ListClip)
+            {
+                if (string.Equals(ClipName, ActiveClip, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
@@ -194,7 +213,7 @@ namespace ProjectEternity.Core.Graphics.Importing
             return false;
         }
 
-        static bool SameMotion(string Wanted, string Name)
+        internal static bool SameMotion(string Wanted, string Name)
         {
             if (string.IsNullOrEmpty(Wanted) || string.IsNullOrEmpty(Name))
             {

@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             LocalContext.OpponentCreature.Item = null;
-            BattleItemAnimationHelper.QueueItemAnimation(Params.GlobalContext, _BattleAnimation, OpponentItem, LocalContext.OpponentCreature, null);
+            Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(LocalContext.OpponentCreature, _BattleAnimation, OpponentItem));
 
             return "Destroys opponent's item.";
         }

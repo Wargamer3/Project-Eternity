@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A territory ability a creature casts on itself.</summary>
     public sealed class SorcererStreetSelfCreatureTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street Self Creature";
@@ -32,7 +31,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GetTargetTerritories(Spell, Params.GlobalSpellContext).Count > 0;
         }
 
-        // The creature casts on itself: there is nothing to pick, only to confirm.
         public override void ActivateSkillFromMenu(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
@@ -42,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (TerrainSorcererStreet TargetTerritory in GetTargetTerritories(Spell, SpellContext))
             {
@@ -53,7 +51,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every territory the spell can be cast on.
         public List<TerrainSorcererStreet> GetTargetTerritories(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
@@ -77,6 +77,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public float Zoom;
         public Microsoft.Xna.Framework.Matrix MouseTransformationMatrix;
 
+        private AnimationOrbitPreview OrbitPreview;
+        private bool OrbitPreviewEnabled;
+        private Point OrbitDragPosition;
+
         private MouseEventArgs MouseEventOriginal;
         private MouseEventArgs MouseEventOld;
 
@@ -147,17 +151,27 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ShowBorderBoxes = true;
             ListOldAnimation = new List<AnimationClassEditor>();
 
-            // Hook the idle event to constantly redraw our animation.
-            Application.Idle += delegate
-            {
-                Invalidate();
-            };
+            Application.Idle += DrawVisibleAnimation;
+            Disposed += StopRedrawingAnimation;
 
             Microsoft.Xna.Framework.Input.Mouse.WindowHandle = this.Handle;
 
             content = new Microsoft.Xna.Framework.Content.ContentManager(Services, "Content");
 
             g = new CustomSpriteBatch(new SpriteBatch(GraphicsDevice));
+        }
+
+        private void DrawVisibleAnimation(object sender, EventArgs e)
+        {
+            if (Visible)
+            {
+                Invalidate();
+            }
+        }
+
+        private void StopRedrawingAnimation(object sender, EventArgs e)
+        {
+            Application.Idle -= DrawVisibleAnimation;
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -251,11 +265,34 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         #region Events
 
+        public void SetOrbitPreview(bool Enabled)
+        {
+            if (Enabled && OrbitPreview == null)
+            {
+                OrbitPreview = new AnimationOrbitPreview(GraphicsDevice);
+            }
+
+            OrbitPreviewEnabled = Enabled;
+            Capture = false;
+            Invalidate();
+        }
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
 
             Focus();
+
+            if (OrbitPreviewEnabled)
+            {
+                if (e.Button == MouseButtons.Left)
+                {
+                    OrbitDragPosition = e.Location;
+                    Capture = true;
+                }
+
+                return;
+            }
 
             if (Control.ModifierKeys == Keys.Alt)
             {
@@ -406,6 +443,18 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (OrbitPreviewEnabled)
+            {
+                if (Capture && e.Button == MouseButtons.Left)
+                {
+                    OrbitPreview.Rotate(e.X - OrbitDragPosition.X, e.Y - OrbitDragPosition.Y);
+                    OrbitDragPosition = e.Location;
+                    Invalidate();
+                }
+
+                return;
+            }
+
             if (ActiveLayer.IsLocked)
             {
                 return;
@@ -659,6 +708,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            if (OrbitPreviewEnabled)
+            {
+                Capture = false;
+                return;
+            }
 
             SelectionChoice = SelectionChoices.None;
 
@@ -701,6 +755,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
+            if (OrbitPreviewEnabled)
+            {
+                OrbitPreview.ChangeZoom(e.Delta);
+                Invalidate();
+                return;
+            }
+
             if (Control.ModifierKeys == Keys.Control)
             {
                 UpdateZoom(e.Delta / 1200f);
@@ -731,6 +792,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (OrbitPreviewEnabled)
+            {
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
+
             Point Movement = Point.Empty;
 
             switch (keyData)
@@ -1184,6 +1250,19 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         /// </summary>
         protected override void Draw()
         {
+            if (OrbitPreviewEnabled)
+            {
+                SetRenderTargetToControl();
+                int Frame = ActiveKeyFrame;
+                if (IsPlaying)
+                {
+                    Frame--;
+                }
+
+                OrbitPreview.Draw(GraphicsDevice, ActiveAnimation, Frame);
+                return;
+            }
+
             // Clear to the default control background color.
             Microsoft.Xna.Framework.Color backColor = new Microsoft.Xna.Framework.Color(BackColor.R, BackColor.G, BackColor.B);
 
@@ -1332,7 +1411,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                     {
                         ActiveAnimation.ListAnimationLayer[L].renderTarget.Dispose();
                     }
-                    ActiveAnimation.ListAnimationLayer[L].renderTarget = new RenderTarget2D(g.GraphicsDevice, g.GraphicsDevice.PresentationParameters.BackBufferWidth, g.GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+                    ActiveAnimation.ListAnimationLayer[L].renderTarget = new RenderTarget2D(g.GraphicsDevice, g.GraphicsDevice.PresentationParameters.BackBufferWidth,
+                        g.GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
                 }
 
                 GraphicsDevice.SetRenderTarget(ActiveAnimation.ListAnimationLayer[L].renderTarget);

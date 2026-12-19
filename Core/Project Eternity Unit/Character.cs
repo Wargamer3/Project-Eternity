@@ -6,6 +6,7 @@ using FMOD;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Units;
+using ProjectEternity.GameScreens.AnimationScreen;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Content;
 
@@ -19,15 +20,46 @@ namespace ProjectEternity.Core.Characters
 
         public class QuoteSet
         {
-            public List<string> ListQuote;
-            public List<string> ListQuoteVersus;
-            public string PortraitPath;
+            public readonly List<CharacterQuote> ListQuote;
+            public readonly List<CharacterQuote> ListQuoteVersus;
 
             public QuoteSet()
             {
-                ListQuote = new List<string>();
-                ListQuoteVersus = new List<string>();
-                PortraitPath = "";
+                ListQuote = new List<CharacterQuote>();
+                ListQuoteVersus = new List<CharacterQuote>();
+            }
+
+            public QuoteSet(BinaryReader BR)
+            {
+                ListQuote = ReadQuotes(BR);
+                ListQuoteVersus = ReadQuotes(BR);
+            }
+
+            private static List<CharacterQuote> ReadQuotes(BinaryReader BR)
+            {
+                int QuoteCount = BR.ReadInt32();
+                List<CharacterQuote> ListQuote = new List<CharacterQuote>(QuoteCount);
+                for (int Q = 0; Q < QuoteCount; Q++)
+                {
+                    ListQuote.Add(new CharacterQuote(BR));
+                }
+
+                return ListQuote;
+            }
+
+            public void Write(BinaryWriter BW)
+            {
+                BW.Write(ListQuote.Count);
+                foreach (CharacterQuote SavedQuote in ListQuote)
+                {
+                    SavedQuote.Write(BW);
+                }
+
+                BW.Write(ListQuoteVersus.Count);
+                foreach (CharacterQuote SavedQuote in ListQuoteVersus)
+                {
+                    SavedQuote.Write(BW);
+                }
             }
         }
 
@@ -497,56 +529,17 @@ namespace ProjectEternity.Core.Characters
             }
 
 
-            //Base quotes
-            for (int I = 0; I < 6; I++)
+            for (int Q = 0; Q < ArrayBaseQuoteSet.Length; Q++)
             {
-                ArrayBaseQuoteSet[I] = new QuoteSet();
-
-                int ListQuoteCount = BR.ReadInt32();
-                for (int Q = 0; Q < ListQuoteCount; Q++)
-                {
-                    ArrayBaseQuoteSet[I].ListQuote.Add(BR.ReadString());
-                }
-
-
-                //Versus quotes.
-                int ListQuoteVersusCount = BR.ReadInt32();
-                for (int Q = 0; Q < ListQuoteVersusCount; Q++)
-                {
-                    ArrayBaseQuoteSet[I].ListQuoteVersus.Add(BR.ReadString());
-                }
-
-
-                ArrayBaseQuoteSet[I].PortraitPath = BR.ReadString();
+                ArrayBaseQuoteSet[Q] = new QuoteSet(BR);
             }
 
-
-            int DicAttackQuoteSetCount = BR.ReadInt32();
-            for (int I = 0; I < DicAttackQuoteSetCount; I++)
+            int AttackQuoteSetCount = BR.ReadInt32();
+            for (int Q = 0; Q < AttackQuoteSetCount; Q++)
             {
-                QuoteSet NewQuoteSet = new QuoteSet();
-
-                string QuoteSetName = BR.ReadString();
-
-                int ListQuoteCount = BR.ReadInt32();
-                for (int Q = 0; Q < ListQuoteCount; Q++)
-                {
-                    NewQuoteSet.ListQuote.Add(BR.ReadString());
-                }
-
-
-                int ListQuoteVersusCount = BR.ReadInt32();
-                for (int Q = 0; Q < ListQuoteVersusCount; Q++)
-                {
-                    NewQuoteSet.ListQuoteVersus.Add(BR.ReadString());
-                }
-
-
-                NewQuoteSet.PortraitPath = BR.ReadString();
-
-                DicAttackQuoteSet.Add(QuoteSetName, NewQuoteSet);
+                string AttackQuoteSetName = BR.ReadString();
+                DicAttackQuoteSet.Add(AttackQuoteSetName, new QuoteSet(BR));
             }
-
 
             FS.Close();
             BR.Close();

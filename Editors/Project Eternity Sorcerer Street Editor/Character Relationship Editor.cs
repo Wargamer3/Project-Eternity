@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Windows.Forms;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -23,7 +22,9 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
         {
             InitializeComponent();
             AllowEvents = false;
-            cboRequirementType.Items.AddRange(BaseSkillRequirement.DicDefaultRequirement.Values.OrderBy(x => x.SkillRequirementName).ToArray());
+            List<BaseSkillRequirement> ListRequirement = new List<BaseSkillRequirement>(BaseSkillRequirement.DicDefaultRequirement.Values);
+            ListRequirement.Sort((First, Second) => string.Compare(First.SkillRequirementName, Second.SkillRequirementName, StringComparison.CurrentCulture));
+            cboRequirementType.Items.AddRange(ListRequirement.ToArray());
 
             ListRelationshipSkill = new List<BaseAutomaticSkill>();
             ListRelationshipSkillOriginal = new List<BaseAutomaticSkill>();

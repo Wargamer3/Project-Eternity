@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
             if (!SpellUser.IsPlayerControlled)
             {
@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PreferredChoice = ChoiceCount - 1;
                 }
 
-                AITimer += GameTime.ElapsedGameTime.TotalSeconds;
+                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer < 0.5)
                 {
                     return;

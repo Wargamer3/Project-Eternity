@@ -20,6 +20,8 @@ namespace ProjectEternity.Core.Graphics
         private readonly EffectParameter WorldInverseTransposeParameter;
         private readonly EffectParameter EyePositionParameter;
         private readonly EffectParameter BonesParameter;
+        private bool HasSingleBone;
+        private Matrix LastSingleBone;
         private readonly EffectParameter UvOffsetParameter;
         private readonly EffectParameter LightingModeParameter;
         private readonly EffectParameter AlphaTestParameter;
@@ -36,6 +38,9 @@ namespace ProjectEternity.Core.Graphics
         private readonly EffectParameter DiffuseColorParameter;
         private readonly EffectParameter MaterialAlphaCutoffParameter;
         private readonly EffectParameter MaterialAlphaModeParameter;
+        private readonly EffectParameter DiffuseTextureParameter;
+        private readonly EffectParameter EmissiveMapParameter;
+        private readonly EffectParameter MaterialEmissiveParameter;
 
         internal Effect MaterialEffect { get { return Compiled; } }
 
@@ -70,10 +75,13 @@ namespace ProjectEternity.Core.Graphics
                 ModelLightColorParameter = Parameter("ModelLightColor");
                 ModelFillDirectionParameter = Parameter("ModelFillDirection");
                 ModelFillColorParameter = Parameter("ModelFillColor");
+                DiffuseTextureParameter = Parameter("DiffuseTexture");
+                EmissiveMapParameter = Optional("EmissiveMap");
+                MaterialEmissiveParameter = Optional("MaterialEmissive");
                 UvOffsetParameter.SetValue(Vector2.Zero);
                 SetModelLight(ModelLight.Unlit);
                 DiffuseColorParameter.SetValue(new Vector4(Diffuse, Alpha));
-                Parameter("DiffuseTexture").SetValue(Texture);
+                DiffuseTextureParameter.SetValue(Texture);
             }
             catch
             {
@@ -109,7 +117,21 @@ namespace ProjectEternity.Core.Graphics
             {
                 EyePositionParameter.SetValue(Matrix.Invert(ViewMatrix).Translation);
             }
-            BonesParameter.SetValue(BoneMatrices);
+            // Rigid draws share one bone. Marking that parameter dirty repacks the entire shader palette.
+            if (BoneMatrices.Length == 1)
+            {
+                if (!HasSingleBone || LastSingleBone != BoneMatrices[0])
+                {
+                    LastSingleBone = BoneMatrices[0];
+                    BonesParameter.SetValue(BoneMatrices);
+                }
+                HasSingleBone = true;
+            }
+            else
+            {
+                HasSingleBone = false;
+                BonesParameter.SetValue(BoneMatrices);
+            }
             UvOffsetParameter.SetValue(Vector2.Zero);
         }
 
@@ -122,10 +144,15 @@ namespace ProjectEternity.Core.Graphics
 
         public void SetModelLight(ModelLight Light)
         {
+            SetModelLight(Light, 0f, 0f);
+        }
+
+        public void SetModelLight(ModelLight Light, float AlphaTest, float SelfIllumination)
+        {
             LightingModeParameter.SetValue(2f);
-            AlphaTestParameter.SetValue(0f);
+            AlphaTestParameter.SetValue(AlphaTest);
             TwoSidedLightParameter.SetValue(0f);
-            SelfIlluminationParameter.SetValue(0f);
+            SelfIlluminationParameter.SetValue(SelfIllumination);
             ModelAmbientParameter.SetValue(Light.Ambient + Light.Emissive);
             ModelLightDirectionParameter.SetValue(new Vector3(Light.Direction.X, Light.Direction.Y, Light.Direction.Z));
             ModelLightColorParameter.SetValue(Light.Color);
@@ -159,6 +186,28 @@ namespace ProjectEternity.Core.Graphics
         public void SetUvOffset(Vector2 Offset)
         {
             UvOffsetParameter.SetValue(Offset);
+        }
+
+        public void SetDiffuseTexture(Texture2D Texture)
+        {
+            DiffuseTextureParameter.SetValue(Texture);
+        }
+
+        // Only some shaders, such as Life Sim's, light a material's emission.
+        public bool HasEmission()
+        {
+            return EmissiveMapParameter != null && MaterialEmissiveParameter != null;
+        }
+
+        public void SetEmission(Texture2D Map, Vector3 Radiance)
+        {
+            if (!HasEmission())
+            {
+                return;
+            }
+
+            EmissiveMapParameter.SetValue(Map);
+            MaterialEmissiveParameter.SetValue(Radiance);
         }
 
         public void Dispose()

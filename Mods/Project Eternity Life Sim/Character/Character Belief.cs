@@ -125,6 +125,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         }
+
+        public void SetFurniture(MapInfo Chunk, FurnitureItem Furniture, Vector3 LocalPosition, Vector3 ApproachPosition)
+        {
+            Tag = Furniture.Interaction;
+            this.Furniture = Furniture;
+            this.Chunk = Chunk;
+            this.LocalPosition = LocalPosition;
+            this.ApproachPosition = ApproachPosition;
+            Width = Furniture.Width;
+            Length = Furniture.Length;
+            Angle = Furniture.Angle;
+            Floor = Furniture.Floor;
+            Kind = WorldMarkerKind.Object;
+            if (Furniture.Open)
+            {
+                State = PassageState.Open;
+            }
+            else
+            {
+                State = PassageState.Closed;
+            }
+        }
     }
 
     public static class LifeKnowledge
@@ -178,7 +200,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static void ShareMovedFurniture(PlayerCharacter Actor, MapInfo OldChunk, Vector3 OldLocalPosition, MapInfo NewChunk, FurnitureItem Furniture, PlaySession Session)
+        public static void ShareMovedFurniture(PlayerCharacter FurnitureMover, MapInfo OldChunk, Vector3 OldLocalPosition, MapInfo NewChunk, FurnitureItem Furniture, PlaySession Session)
         {
             if (OldChunk == null || NewChunk == null || Furniture == null)
             {
@@ -208,10 +230,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 NewRecipients = ZoneRecipients(NewZone, NewChunk, Session);
             }
 
-            if (Actor != null)
+            if (FurnitureMover != null)
             {
-                OldRecipients.Add(Actor);
-                NewRecipients.Add(Actor);
+                OldRecipients.Add(FurnitureMover);
+                NewRecipients.Add(FurnitureMover);
             }
 
             foreach (PlayerCharacter ActiveRecipient in OldRecipients)
@@ -231,7 +253,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static void ShareRemovedFurniture(BuildingZone Zone, MapInfo Chunk, FurnitureItem Furniture, Vector3 LocalPosition, PlaySession Session, PlayerCharacter Actor = null)
+        public static void ShareRemovedFurniture(BuildingZone Zone, MapInfo Chunk, FurnitureItem Furniture, Vector3 LocalPosition, PlaySession Session, PlayerCharacter FurnitureRemover = null)
         {
             if (Chunk == null || Furniture == null)
             {
@@ -247,9 +269,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Recipients = ZoneRecipients(Zone, Chunk, Session);
             }
-            if (Actor != null)
+            if (FurnitureRemover != null)
             {
-                Recipients.Add(Actor);
+                Recipients.Add(FurnitureRemover);
             }
 
             foreach (PlayerCharacter ActiveRecipient in Recipients)
@@ -306,7 +328,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Recipients;
         }
 
-        public static void ShareFurnitureState(PlayerCharacter Actor, MapInfo Chunk, FurnitureItem Furniture)
+        public static void ShareFurnitureState(PlayerCharacter FurnitureUser, MapInfo Chunk, FurnitureItem Furniture)
         {
             if (Chunk == null || Furniture == null)
             {
@@ -317,9 +339,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BuildingZone Zone = BuildingZones.At(Chunk, LocalPosition.X, LocalPosition.Y);
             Vector3 ApproachPosition = ChunkOrigin.PieceToChunk(Chunk, Furniture, Furniture.Beside());
             HashSet<PlayerCharacter> Recipients = new HashSet<PlayerCharacter>();
-            if (Actor != null)
+            if (FurnitureUser != null)
             {
-                Recipients.Add(Actor);
+                Recipients.Add(FurnitureUser);
             }
 
             if (Zone != null && Zone.Footprints.Count > 0)
@@ -352,7 +374,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (ActiveRecipient == Actor)
+                if (ActiveRecipient == FurnitureUser)
                 {
                     ActiveRecipient.AI.Belief.LearnFurniture(Chunk, Furniture, LocalPosition, ApproachPosition);
                 }
@@ -395,17 +417,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new Vector3((float)(Furniture.Structure.OriginX + Position.X - Chunk.MapMapContainer.OffsetX), (float)(Furniture.Structure.OriginY + Position.Y - Chunk.MapMapContainer.OffsetY), Position.Z);
         }
 
-        public static bool TakeKnownFood(PlayerCharacter Actor, BelievedObject Source)
+        public static bool TakeKnownFood(PlayerCharacter FoodCollector, BelievedObject Source)
         {
-            if (Actor == null || Source == null || Source.Chunk == null || string.IsNullOrEmpty(Source.Tag))
+            if (FoodCollector == null || Source == null || Source.Chunk == null || string.IsNullOrEmpty(Source.Tag))
             {
                 return false;
             }
 
-            if (Actor.SharedMapContex == null || Actor.SharedMapContex.CurrentMapInfo != Source.Chunk || Vector3.DistanceSquared(Actor.Position,
+            if (FoodCollector.SharedMapContex == null || FoodCollector.SharedMapContex.CurrentMapInfo != Source.Chunk || Vector3.DistanceSquared(FoodCollector.Position,
                 Source.LocalPosition) > LifeOrder.Reach * LifeOrder.Reach)
             {
-                Actor.Logs.AddLog("Could not take " + Source.Name + ": the remembered food is out of reach.");
+                FoodCollector.Logs.AddLog("Could not take " + Source.Name + ": the remembered food is out of reach.");
                 return false;
             }
 
@@ -421,11 +443,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (SourceMarker == null)
             {
-                if (Actor.AI.Belief != null)
+                if (FoodCollector.AI.Belief != null)
                 {
-                    Actor.AI.Belief.ForgetObject(Source.Chunk, Source.Name, Source.LocalPosition);
+                    FoodCollector.AI.Belief.ForgetObject(Source.Chunk, Source.Name, Source.LocalPosition);
                 }
-                Actor.Logs.AddLog("Could not take " + Source.Name + ": the remembered food is no longer there.");
+                FoodCollector.Logs.AddLog("Could not take " + Source.Name + ": the remembered food is no longer there.");
                 return false;
             }
 
@@ -442,9 +464,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveCharacter.AI.Belief.ForgetObject(Source.Chunk, Source.Name, Source.LocalPosition);
             }
 
-            if (Actor.AI.Belief != null)
+            if (FoodCollector.AI.Belief != null)
             {
-                Actor.AI.Belief.ForgetObject(Source.Chunk, Source.Name, Source.LocalPosition);
+                FoodCollector.AI.Belief.ForgetObject(Source.Chunk, Source.Name, Source.LocalPosition);
             }
             return true;
         }
@@ -484,6 +506,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    [FirstUpdateMethods(nameof(Perceive), nameof(PerceiveFurniture), nameof(LearnVisibleFurniture))]
     public class CharacterBelief
     {
         public List<MapInfo> ListKnownArea;
@@ -564,21 +587,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public ChunkHop OpenLink(MapInfo From, MapInfo To)
         {
-            foreach (ChunkHop Link in ListLink)
+            foreach (ChunkHop OpenLink in ListLink)
             {
-                if (!Link.IsOpen)
+                if (!OpenLink.IsOpen)
                 {
                     continue;
                 }
 
-                if (Link.FromChunk == From && Link.ToChunk == To)
+                if (OpenLink.FromChunk == From && OpenLink.ToChunk == To)
                 {
-                    return Link;
+                    return OpenLink;
                 }
 
-                if (Link.FromChunk == To && Link.ToChunk == From)
+                if (OpenLink.FromChunk == To && OpenLink.ToChunk == From)
                 {
-                    return Link.Reversed();
+                    return OpenLink.Reversed();
                 }
             }
 
@@ -589,10 +612,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ChunkHop Best = null;
             float BestCost = float.MaxValue;
-            foreach (ChunkHop Stored in ListLink)
+            foreach (ChunkHop StoredLink in ListLink)
             {
-                bool Forward = Stored.FromChunk == From && Stored.ToChunk == To;
-                bool Backward = Stored.FromChunk == To && Stored.ToChunk == From;
+                bool Forward = StoredLink.FromChunk == From && StoredLink.ToChunk == To;
+                bool Backward = StoredLink.FromChunk == To && StoredLink.ToChunk == From;
                 if (!Forward && !Backward)
                 {
                     continue;
@@ -601,11 +624,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ChunkHop Link;
                 if (Forward)
                 {
-                    Link = Stored;
+                    Link = StoredLink;
                 }
                 else
                 {
-                    Link = Stored.Reversed();
+                    Link = StoredLink.Reversed();
                 }
                 if (Rejected(Link))
                 {
@@ -633,24 +656,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         bool Rejected(ChunkHop Link)
         {
-            foreach (BelievedObject Object in ListObject)
+            foreach (BelievedObject OpeningBelief in ListObject)
             {
-                if (Object.Hop == null || !Object.Hop.Joins(Link.FromChunk, Link.ToChunk))
+                if (OpeningBelief.Hop == null || !OpeningBelief.Hop.Joins(Link.FromChunk, Link.ToChunk))
                 {
                     continue;
                 }
 
-                if (Object.Kind != WorldMarkerKind.Door && Object.Kind != WorldMarkerKind.Window)
+                if (OpeningBelief.Kind != WorldMarkerKind.Door && OpeningBelief.Kind != WorldMarkerKind.Window)
                 {
                     continue;
                 }
 
-                if (Object.Hop.IsPortal != Link.IsPortal)
+                if (OpeningBelief.Hop.IsPortal != Link.IsPortal)
                 {
                     continue;
                 }
 
-                return Object.State == PassageState.Locked || !Link.IsOpen;
+                return OpeningBelief.State == PassageState.Locked || !Link.IsOpen;
             }
 
             return !Link.IsOpen;
@@ -683,11 +706,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public BelievedObject FindObject(string Name)
         {
-            foreach (BelievedObject Object in ListObject)
+            foreach (BelievedObject KnownObject in ListObject)
             {
-                if (Object.Name == Name)
+                if (KnownObject.Name == Name)
                 {
-                    return Object;
+                    return KnownObject;
                 }
             }
 
@@ -702,11 +725,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ByName;
             }
 
-            foreach (BelievedObject Object in ListObject)
+            foreach (BelievedObject KnownObject in ListObject)
             {
-                if (Object.Tag == Name)
+                if (KnownObject.Tag == Name)
                 {
-                    return Object;
+                    return KnownObject;
                 }
             }
 
@@ -741,24 +764,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Known.Name = Name;
-            Known.Tag = Furniture.Interaction;
-            Known.Furniture = Furniture;
-            Known.Chunk = Chunk;
-            Known.LocalPosition = LocalPosition;
-            Known.ApproachPosition = ApproachPosition;
-            Known.Width = Furniture.Width;
-            Known.Length = Furniture.Length;
-            Known.Angle = Furniture.Angle;
-            Known.Floor = Furniture.Floor;
-            Known.Kind = WorldMarkerKind.Object;
-            if (Furniture.Open)
-            {
-                Known.State = PassageState.Open;
-            }
-            else
-            {
-                Known.State = PassageState.Closed;
-            }
+            Known.SetFurniture(Chunk, Furniture, LocalPosition, ApproachPosition);
         }
 
         public void UpdateFurnitureState(MapInfo Chunk, FurnitureItem Furniture, Vector3 LocalPosition)
@@ -833,9 +839,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            foreach (BelievedObject Object in ListObject)
+            foreach (BelievedObject KnownObject in ListObject)
             {
-                if (Object.Name == Category || Object.Tag == Category)
+                if (KnownObject.Name == Category || KnownObject.Tag == Category)
                 {
                     return true;
                 }
@@ -853,16 +859,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             LearnArea(Chunk);
             PerceiveFurniture(Chunk, ViewerPosition, Radius);
+            // A chunk border does not hide anyone: the viewer sees the people of the chunks its sight reaches, each where it stands in the viewer's frame.
             ListVisibleCharacter.Clear();
-            foreach (PlayerCharacter ActiveCharacter in Chunk.People)
+            foreach (MapInfo NearChunk in ChunkCross.ChunksNear(Chunk, ViewerPosition, Radius))
             {
-                if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0 || ActiveCharacter.DungeonMind != null
-                    || Vector3.Distance(ViewerPosition, ActiveCharacter.Position) > Radius)
+                if (NearChunk.People == null)
                 {
                     continue;
                 }
 
-                ListVisibleCharacter.Add(ActiveCharacter);
+                foreach (PlayerCharacter ActiveCharacter in NearChunk.People)
+                {
+                    if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0 || ActiveCharacter.DungeonMind != null
+                        || Vector3.Distance(ViewerPosition, ChunkOrigin.Rebase(ActiveCharacter.Position, NearChunk, Chunk)) > Radius)
+                    {
+                        continue;
+                    }
+
+                    ListVisibleCharacter.Add(ActiveCharacter);
+                }
             }
 
             foreach (ChunkHop Link in Chunk.ListLink)

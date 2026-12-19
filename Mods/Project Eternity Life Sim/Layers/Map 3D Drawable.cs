@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private List<DrawableTile> ListIgnoredTerrain;
 
         private Dictionary<Vector4, List<Tile3D>> DicDrawablePointPerColor;
-        private List<Tile3D> ListDrawableArrowPerColor;
+        private List<Tile3D> ListPathArrow;
         private Dictionary<string, Vector3> DicDamageNumberByPosition;
 
         public Map3DDrawable(LifeSimMap Map, LayerHolderLifeSim LayerManager, GraphicsDevice g)
@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DicDrawablePointPerColor = new Dictionary<Vector4, List<Tile3D>>();
-            ListDrawableArrowPerColor = new List<Tile3D>();
+            ListPathArrow = new List<Tile3D>();
             DicDamageNumberByPosition = new Dictionary<string, Vector3>();
 
             if (Map.IsEditor)
@@ -289,7 +289,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RefreshCursor();
 
             DicDrawablePointPerColor.Clear();
-            ListDrawableArrowPerColor.Clear();
+            ListPathArrow.Clear();
             DicDamageNumberByPosition.Clear();
             if (Map.IsEditor)
             {
@@ -299,6 +299,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Shift = ChunkOrigin.Near(Map.Chunk);
             foreach (PlayerCharacter ActiveCharacter in Map.ListCharacter)
             {
+                if (!ActiveCharacter.Movement.DungeonPose)
+                {
+                    ActiveCharacter.Animation.PlayClipForBodyState(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                }
+
                 if (ActiveCharacter.Animation.BodyModel != null && !ActiveCharacter.Movement.DungeonPose)
                 {
                     if (ActiveCharacter.Animation.BodySprings != null)
@@ -308,8 +313,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     ActiveCharacter.Animation.BodyModel.Update(gameTime);
+                    if (ActiveCharacter.Animation.CombatMotionPlaying || ActiveCharacter.Animation.Downed)
+                    {
+                        continue;
+                    }
+
                     ActiveCharacter.Animation.PoseParkourAnimation();
-                    if (ActiveCharacter.Movement.Parkour != null && ActiveCharacter.Movement.Parkour.IsActive && !ActiveCharacter.Movement.TraversalEquipment.Preparing && ActiveCharacter.Movement.Parkour.Kind == Traversal.LedgeClimb)
+                    if (ActiveCharacter.Movement.Parkour != null && ActiveCharacter.Movement.Parkour.IsActive && !ActiveCharacter.Movement.TraversalEquipment.Preparing
+                        && ActiveCharacter.Movement.Parkour.Kind == Traversal.LedgeClimb)
                     {
                         ParkourLedgeFeet.Apply(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     }
@@ -380,9 +391,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (KeyValuePair<int, Dictionary<int, Tile3DHolder>> Layer in DicTile3DByLayerByTileset)
+            foreach (KeyValuePair<int, Dictionary<int, Tile3DHolder>> LayerTilesets in DicTile3DByLayerByTileset)
             {
-                Tint(Layer.Value, Boost);
+                Tint(LayerTilesets.Value, Boost);
             }
         }
 
@@ -393,11 +404,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            foreach (KeyValuePair<int, Tile3DHolder> Tile in Tiles)
+            foreach (KeyValuePair<int, Tile3DHolder> TilesetEntry in Tiles)
             {
-                if (Tile.Value != null)
+                if (TilesetEntry.Value != null)
                 {
-                    Tint(Tile.Value.Effect3D, Boost);
+                    Tint(TilesetEntry.Value.Effect3D, Boost);
                 }
             }
         }

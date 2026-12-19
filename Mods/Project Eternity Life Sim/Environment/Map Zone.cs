@@ -19,9 +19,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             this.Map = Map;
 
-            UpdateOverlayTypeOfSky();
-            UpdateOverlayWeater();
-            UpdateOverlayVisibility();
+            if (Map != null)
+            {
+                UpdateOverlayTypeOfSky();
+                UpdateOverlayWeater();
+                UpdateOverlayVisibility();
+            }
         }
 
         public MapZoneLifeSim(MapZoneLifeSim Copy)
@@ -29,9 +32,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Map = Copy.Map;
 
-            UpdateOverlayTypeOfSky();
-            UpdateOverlayWeater();
-            UpdateOverlayVisibility();
+            if (Map != null)
+            {
+                UpdateOverlayTypeOfSky();
+                UpdateOverlayWeater();
+                UpdateOverlayVisibility();
+            }
         }
 
         public override void OnNewPlayerPhase()

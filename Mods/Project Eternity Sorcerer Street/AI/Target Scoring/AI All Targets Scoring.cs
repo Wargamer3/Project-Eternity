@@ -1,6 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell is cast on every target at once: it is worth their total.</summary>
     public sealed class AIAllTargetsScoring : AISpellTargetScoring
     {
         private decimal TotalTargetGoldValue;

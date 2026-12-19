@@ -47,9 +47,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Save(BinaryWriter BW)
         {
             BW.Write(ListTerrainType.Count);
-            foreach (LifeSimTerrainType ActiveMoveType in ListTerrainType)
+            foreach (LifeSimTerrainType TerrainTypeToSave in ListTerrainType)
             {
-                ActiveMoveType.Save(BW);
+                TerrainTypeToSave.Save(BW);
             }
         }
 

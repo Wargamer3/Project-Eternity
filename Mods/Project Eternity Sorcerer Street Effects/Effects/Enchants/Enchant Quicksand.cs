@@ -5,9 +5,10 @@ using ProjectEternity.Core.Effects;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Forces any Player that steps onto target territory to stop. Effect ends when triggered or after 2 rounds.
-    public sealed class EnchantQuicksandEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantQuicksandEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Quicksand";
+        private const int OwnLandsOnlyEffectiveness = 7;
 
         public EnchantQuicksandEffect()
             : base(Name, false)
@@ -32,16 +33,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext != null)
+            {
+                int Effectiveness = Preview.SpellUserPreferences.SpellEffectiveness;
+                if (ExpectedCreatureState.LandLevel <= Effectiveness / 2 || (Effectiveness >= OwnLandsOnlyEffectiveness && ExpectedCreatureState.Owner != Preview.SpellContext.SpellUser))
+                {
+                    Preview.TargetExcludedByAI = true;
+                }
+            }
+
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.GetTollValue(Params.Map) * 2);
             return true;
         }
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            ForceStopOnceEffect Stop = new ForceStopOnceEffect(Params);
+            ForceStopEffect Stop = new ForceStopEffect(Params);
+            Stop.EndsWhenTriggered = true;
 
             Stop.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             Stop.Lifetime[0].LifetimeTypeValue = 2;

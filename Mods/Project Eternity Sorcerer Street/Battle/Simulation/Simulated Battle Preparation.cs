@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Plays the preparation steps where there are no panels: the battle tester and the AI's battle forecast. The steps are listed in the order the battle panels open each other, and each step runs the rule of its panel.</summary>
     public sealed class SimulatedBattlePreparation
     {
         public enum PreparationSteps
@@ -19,7 +18,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly int LandBonusStepIndex;
         private int NextStepIndex;
 
-        // The step whose abilities are playing or have just finished. Read them only once HasStartedStep is true.
         public bool HasStartedStep;
         public PreparationSteps StartedStep;
         public bool StartedStepIsInvaderTurn;

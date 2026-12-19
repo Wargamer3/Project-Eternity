@@ -132,9 +132,9 @@ namespace ProjectEternity.GameScreens.ConquestMapScreen
                 }
                 else
                 {
-                    float RandLateral = (float)RandomHelper.Random.NextDouble() * AttackUsed.PERAttributes.MaxLateralSpread;
-                    float RandForward = (float)RandomHelper.Random.NextDouble() * AttackUsed.PERAttributes.MaxForwardSpread;
-                    float RandUpward = (float)RandomHelper.Random.NextDouble() * AttackUsed.PERAttributes.MaxUpwardSpread;
+                    float RandLateral = (float)RandomHelper.NextDouble() * AttackUsed.PERAttributes.MaxLateralSpread;
+                    float RandForward = (float)RandomHelper.NextDouble() * AttackUsed.PERAttributes.MaxForwardSpread;
+                    float RandUpward = (float)RandomHelper.NextDouble() * AttackUsed.PERAttributes.MaxUpwardSpread;
 
                     AttackForwardVector.Normalize();
                     Vector3 AttackLateralVector = new Vector3(AttackForwardVector.Y, -AttackForwardVector.X, AttackForwardVector.Z);

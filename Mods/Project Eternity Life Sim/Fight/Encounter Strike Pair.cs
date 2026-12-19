@@ -1,0 +1,238 @@
+using ProjectEternity.Core.Item;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// Two Strikes made as one action, each at its own contact. Whoever times the contacts, the animation of the pair or EncounterStrikePairContacts, starts a contact
+    /// then plays the stages until that contact is played. A first hit waits for the second Strike when both are made against the same target: two hits combine their damage.
+    /// </summary>
+    public sealed class EncounterStrikePair : EncounterSequence
+    {
+        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplySecondStrike, AfterSecondContact }
+
+        private readonly Skirmish Fight;
+        private readonly PlayerCharacter Attacker;
+        private readonly PlayerCharacter FirstTarget;
+        private readonly PlayerCharacter SecondTarget;
+        private readonly Weapon Attack;
+        private readonly string Activity;
+        private readonly string StrikePairPath;
+        private readonly int FirstNatural;
+        private readonly int SecondNatural;
+        private readonly int FirstDieFace;
+        private readonly int SecondDieFace;
+        private readonly bool FirstLethal;
+        private readonly bool SecondLethal;
+        private readonly StrikeAugmentation FirstAugmentation;
+        private readonly StrikeAugmentation SecondAugmentation;
+        private readonly SpellResistanceBypass ResistanceBypass;
+        private Stages Stage;
+        private StrikeContext FirstStrike;
+        private StrikeContext SecondStrike;
+        private EncounterStrikeRolls FirstStrikeRolls;
+        private EncounterStrikeRolls SecondStrikeRolls;
+        private EncounterStrikeDamage FirstStrikeDamage;
+        private EncounterStrikeDamage SecondStrikeDamage;
+        // The first hit whose damage waits for the second Strike.
+        private StrikeContext PendingFirstHit;
+        private int FirstDamage;
+        private int SecondDamage;
+
+        // Set once the first contact is played. IsComplete says the same for the second contact.
+        public bool FirstContactPlayed;
+        public bool FirstHit;
+        public bool SecondHit;
+
+        public EncounterStrikePair(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget, Weapon Attack,
+            int FirstNatural, int SecondNatural, int FirstDieFace, int SecondDieFace, string Activity, bool FirstLethal, bool SecondLethal,
+            StrikeAugmentation FirstAugmentation, StrikeAugmentation SecondAugmentation, string StrikePairPath, SpellResistanceBypass ResistanceBypass)
+        {
+            this.Fight = Fight;
+            this.Attacker = Attacker;
+            this.FirstTarget = FirstTarget;
+            this.SecondTarget = SecondTarget;
+            this.Attack = Attack;
+            this.FirstNatural = FirstNatural;
+            this.SecondNatural = SecondNatural;
+            this.FirstDieFace = FirstDieFace;
+            this.SecondDieFace = SecondDieFace;
+            this.FirstLethal = FirstLethal;
+            this.SecondLethal = SecondLethal;
+            this.FirstAugmentation = FirstAugmentation;
+            this.SecondAugmentation = SecondAugmentation;
+            this.ResistanceBypass = ResistanceBypass;
+            this.Activity = Activity;
+            this.StrikePairPath = StrikePairPath;
+            Stage = Stages.BeforeFirstContact;
+        }
+
+        public void StartFirstContact()
+        {
+            FirstStrike = Fight.Strikes.PreparePairedStrike(Attacker, FirstTarget, Attack, FirstNatural, FirstDieFace, Activity, FirstLethal, FirstAugmentation, ResistanceBypass);
+            if (FirstStrike == null)
+            {
+                EndFirstContact();
+                return;
+            }
+
+            FirstStrikeRolls = new EncounterStrikeRolls(Fight, FirstStrike);
+            Stage = Stages.RollFirstStrike;
+            PlayStages();
+        }
+
+        public void StartSecondContact()
+        {
+            SecondStrike = Fight.Strikes.PreparePairedStrike(Attacker, SecondTarget, Attack, SecondNatural, SecondDieFace, Activity, SecondLethal, SecondAugmentation, ResistanceBypass);
+            if (SecondStrike == null)
+            {
+                ApplyPendingFirstHit();
+                EndSecondContact();
+                return;
+            }
+
+            SecondStrikeRolls = new EncounterStrikeRolls(Fight, SecondStrike);
+            Stage = Stages.RollSecondStrike;
+            PlayStages();
+        }
+
+        public override void PlayStages()
+        {
+            if (Stage == Stages.RollFirstStrike)
+            {
+                FirstStrikeRolls.PlayStages();
+                if (!FirstStrikeRolls.IsComplete)
+                {
+                    return;
+                }
+
+                KeepFirstStrike();
+            }
+
+            if (Stage == Stages.ApplyFirstStrike)
+            {
+                FirstStrikeDamage.PlayStages();
+                if (!FirstStrikeDamage.IsComplete)
+                {
+                    return;
+                }
+
+                FirstDamage = FirstStrikeDamage.DamageDealt;
+                EndFirstContact();
+            }
+
+            if (Stage == Stages.RollSecondStrike)
+            {
+                SecondStrikeRolls.PlayStages();
+                if (!SecondStrikeRolls.IsComplete)
+                {
+                    return;
+                }
+
+                ApplyStrikesAfterSecondRoll();
+            }
+
+            if (Stage == Stages.ApplySecondStrike)
+            {
+                SecondStrikeDamage.PlayStages();
+                if (!SecondStrikeDamage.IsComplete)
+                {
+                    return;
+                }
+
+                SecondDamage = SecondStrikeDamage.DamageDealt;
+                EndSecondContact();
+            }
+        }
+
+        /// <summary>Applies a first hit that was still waiting for the second Strike, when the pair ends before its second contact.</summary>
+        public void EndBeforeSecondContact()
+        {
+            if (PendingFirstHit != null)
+            {
+                Fight.LastDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit);
+                PendingFirstHit = null;
+            }
+        }
+
+        private void KeepFirstStrike()
+        {
+            if (FirstStrikeRolls.FlatCheckFailed)
+            {
+                EndFirstContact();
+                return;
+            }
+
+            FirstHit = FirstStrike.Roll.Hit;
+            if (FirstHit && FirstTarget == SecondTarget)
+            {
+                Strike.AdvanceStrike(FirstStrike);
+                PendingFirstHit = FirstStrike;
+                EndFirstContact();
+            }
+            else
+            {
+                FirstStrikeDamage = new EncounterStrikeDamage(Fight, FirstStrike);
+                Stage = Stages.ApplyFirstStrike;
+            }
+        }
+
+        private void EndFirstContact()
+        {
+            FirstContactPlayed = true;
+            Stage = Stages.BeforeSecondContact;
+        }
+
+        private void ApplyStrikesAfterSecondRoll()
+        {
+            if (SecondStrikeRolls.FlatCheckFailed)
+            {
+                ApplyPendingFirstHit();
+                EndSecondContact();
+                return;
+            }
+
+            SecondHit = SecondStrike.Roll.Hit;
+            if (PendingFirstHit != null && SecondHit)
+            {
+                Fight.Strikes.ApplyPairedHits(PendingFirstHit, SecondStrike, out FirstDamage, out SecondDamage);
+                PendingFirstHit = null;
+                EndSecondContact();
+            }
+            else
+            {
+                ApplyPendingFirstHit();
+                SecondStrikeDamage = new EncounterStrikeDamage(Fight, SecondStrike);
+                Stage = Stages.ApplySecondStrike;
+            }
+        }
+
+        private void ApplyPendingFirstHit()
+        {
+            if (PendingFirstHit != null)
+            {
+                FirstDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit);
+                PendingFirstHit = null;
+            }
+        }
+
+        private void EndSecondContact()
+        {
+            Fight.LastDamage = FirstDamage + SecondDamage;
+            int HitDamage = 0;
+            if (FirstHit)
+            {
+                HitDamage += FirstDamage;
+            }
+
+            if (SecondHit)
+            {
+                HitDamage += SecondDamage;
+            }
+
+            Fight.ActivateStrikePairSkills(Attacker, FirstTarget, SecondTarget, HitDamage, StrikePairPath);
+
+            Stage = Stages.AfterSecondContact;
+            IsComplete = true;
+        }
+    }
+}

@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class CharacterAIProfile
     {
-        public const string ConfigurationFormat = "LifeSimAIProfileV6";
+        public const string ConfigurationFormat = "LifeSimAIProfileV7";
 
         public string Name;
         public string Description;
@@ -133,9 +133,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             HashSet<string> UniquePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string ActivePath in ListBehaviorSetPaths)
+            foreach (string BehaviorSetPath in ListBehaviorSetPaths)
             {
-                if (string.IsNullOrWhiteSpace(ActivePath) || !UniquePaths.Add(ActivePath))
+                if (string.IsNullOrWhiteSpace(BehaviorSetPath) || !UniquePaths.Add(BehaviorSetPath))
                 {
                     throw new ArgumentException("AI profiles cannot contain empty or duplicate behavior-set paths.", nameof(BehaviorSetPaths));
                 }
@@ -196,7 +196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class CharacterBehaviorSet
     {
-        public const string ConfigurationFormat = "LifeSimBehaviorSetV1";
+        public const string ConfigurationFormat = "LifeSimBehaviorSetV2";
 
         public string Name;
         public string Description;
@@ -342,12 +342,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string BehaviorName;
         private int _ActionCost;
         private int _Urgency;
-        private int _TimeRequired;
         private int _WeightAdjustment;
         private int _Precision;
 
         [Browsable(false)]
         public int EligibilityWeight { get; set; }
+
+        // How far past its threshold the need this behavior answers is. The precondition sets it; the selection adds it to the weight and to the urgency.
+        [Browsable(false)]
+        public int NeedSeverity { get; set; }
+
+        // Set by the precondition when the behavior answers a vital need that passed its threshold: personality weights cannot take away the last such option.
+        [Browsable(false)]
+        public bool AnswersCriticalNeed { get; set; }
 
         [Browsable(false)]
         public string BehaviorLogicPath { get; set; }
@@ -364,7 +371,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Clone.ActionCost = ActionCost;
             Clone.Urgency = Urgency;
-            Clone.TimeRequired = TimeRequired;
             Clone.EligibilityWeight = EligibilityWeight;
             Clone.WeightAdjustment = WeightAdjustment;
             Clone.Precision = Precision;
@@ -376,7 +382,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ValidateConfiguration();
             BW.Write(ActionCost);
             BW.Write(Urgency);
-            BW.Write(TimeRequired);
             BW.Write(EligibilityWeight);
             BW.Write(WeightAdjustment);
             BW.Write(Precision);
@@ -400,7 +405,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ActionCost = BR.ReadInt32();
             Urgency = BR.ReadInt32();
-            TimeRequired = BR.ReadInt32();
             EligibilityWeight = BR.ReadInt32();
             WeightAdjustment = BR.ReadInt32();
             Precision = BR.ReadInt32();
@@ -410,22 +414,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void ValidateConfiguration()
         {
-            if (ActionCost < 0 || TimeRequired < 0 || Precision < 0)
+            if (ActionCost < 0 || Precision < 0)
             {
-                throw new InvalidDataException("Behavior " + BehaviorName + " must have non-negative action cost, duration, and precision.");
+                throw new InvalidDataException("Behavior " + BehaviorName + " must have non-negative action cost and precision.");
             }
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="Map"></param>
-        /// <returns>Has Ended</returns>
-        public abstract bool Execute(GameTime gameTime, NavMapGameManager Map);
-
-        public AIBehavior ForceEnd()
-        {
-            return null;
         }
 
         /// <summary>
@@ -511,21 +503,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Urgency = value;
-            }
-        }
-
-        [Category("Behavior"),
-        Description("Estimated duration used by real-time behavior budgeting.")]
-        public int TimeRequired
-        {
-            get
-            {
-                return _TimeRequired;
-            }
-        
-            set
-            {
-                _TimeRequired = value;
             }
         }
 

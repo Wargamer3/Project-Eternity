@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         #region Ressources
 
+        private SpriteFont fntMenuText;
         private SpriteFont fntMenuTextBigger;
         private SpriteFont fntArial26;
         private SpriteFont fntOxanimumBoldTitle;
@@ -26,11 +27,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly CardBook PlayerGlobalBook;
         private CardInfo ActiveCard;
         private CardInfo GlobalBookActiveCard;
-        private AnimatedModelTransparent Map3DModel;
         private SorcererStreetUnit PreviewCreaturePiece;
 
-        byte OriginalCardQuantityOwned;
-        int OriginalTotalCardQuantityOwned;
+        private byte OriginalCardQuantityInBook;
 
         public EditBookCardScreen(Player ActivePlayer, CardBook ActiveBook, CardInfo ActiveCard)
         {
@@ -44,6 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
             fntMenuTextBigger = Content.Load<SpriteFont>("Fonts/Arial18");
             fntArial26 = Content.Load<SpriteFont>("Fonts/Arial26");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
@@ -53,13 +53,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         }
 
+        public override void Unload()
+        {
+            ReleasePreviewCreature();
+        }
+
         private void InitCard(CardInfo ActiveCard)
         {
             this.ActiveCard = ActiveCard;
             GlobalBookActiveCard = PlayerGlobalBook.DicCardsByType[ActiveCard.Card.CardType][ActiveCard.Card.Path];
-            OriginalCardQuantityOwned = ActiveCard.QuantityOwned;
-            OriginalTotalCardQuantityOwned = ActiveBook.TotalCards;
+            OriginalCardQuantityInBook = ActiveCard.QuantityOwned;
 
+            ReleasePreviewCreature();
             if (ActiveCard.Card is CreatureCard)
             {
                 ShowCreature((CreatureCard)ActiveCard.Card);
@@ -68,11 +73,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowCreature(CreatureCard Card)
         {
-            PreviewCreaturePiece = Card.GamePiece;
-            Map3DModel = null;
-            if (Card.GamePiece.Unit3DModel != null)
+            PreviewCreaturePiece = new SorcererStreetUnit();
+            PreviewCreaturePiece.SetCreatureBoardModel(SorcererStreetGltf.LoadBoardModel(Content, Card.GamePiece.GltfPath));
+        }
+
+        private void ReleasePreviewCreature()
+        {
+            if (PreviewCreaturePiece != null)
             {
-                Map3DModel = new AnimatedModelTransparent(Card.GamePiece.Unit3DModel);
+                PreviewCreaturePiece.UnitGltfModel.Dispose();
+                PreviewCreaturePiece = null;
             }
         }
 
@@ -84,48 +94,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 PreviewCreaturePiece.BoardAnimation.Update(gameTime);
             }
 
-            if (InputHelper.InputLeftPressed() && ActiveCard.QuantityOwned  < GlobalBookActiveCard.QuantityOwned)
+            if (InputHelper.InputUpPressed() && ActiveCard.QuantityOwned < GlobalBookActiveCard.QuantityOwned)
             {
-                ++ActiveCard.QuantityOwned;
-                ++ActiveBook.TotalCards;
+                ActiveBook.SetCardQuantity(ActiveCard, Convert.ToByte(ActiveCard.QuantityOwned + 1));
             }
-            else if (InputHelper.InputRightHold() && ActiveCard.QuantityOwned - 1 > 0)
+            else if (InputHelper.InputDownPressed() && ActiveCard.QuantityOwned > 0)
             {
-                --ActiveCard.QuantityOwned;
-                --ActiveBook.TotalCards;
+                ActiveBook.SetCardQuantity(ActiveCard, Convert.ToByte(ActiveCard.QuantityOwned - 1));
             }
             else if (InputHelper.InputConfirmPressed())
             {
+                RemoveEmptyCard();
                 RemoveScreen(this);
             }
             else if (InputHelper.InputCancelPressed())
             {
-                ActiveCard.QuantityOwned = OriginalCardQuantityOwned;
-                ActiveBook.TotalCards = OriginalTotalCardQuantityOwned;
-
+                ActiveBook.SetCardQuantity(ActiveCard, OriginalCardQuantityInBook);
+                RemoveEmptyCard();
                 RemoveScreen(this);
             }
             else if (InputHelper.InputCommand1Pressed())
             {
-                int CardIndex = ActiveBook.ListCard.IndexOf(ActiveCard) - 1;
-
-                if (CardIndex < 0)
-                {
-                    CardIndex = ActiveBook.ListCard.Count - 1;
-                }
-
-                InitCard(ActiveBook.ListCard[CardIndex]);
+                ShowNeighbourCard(-1);
             }
             else if (InputHelper.InputCommand2Pressed())
             {
-                int CardIndex = ActiveBook.ListCard.IndexOf(ActiveCard) + 1;
-
-                if (CardIndex >= ActiveBook.ListCard.Count)
-                {
-                    CardIndex = 0;
-                }
-
-                InitCard(ActiveBook.ListCard[CardIndex]);
+                ShowNeighbourCard(1);
             }
 #if !WINDOWS_UAP
             else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.E))
@@ -171,6 +165,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private void RemoveEmptyCard()
+        {
+            if (ActiveCard.QuantityOwned == 0)
+            {
+                ActiveBook.RemoveCard(ActiveCard);
+            }
+        }
+
+        private void ShowNeighbourCard(int IndexOffset)
+        {
+            int CardIndex = ActiveBook.ListCard.IndexOf(ActiveCard);
+            if (ActiveCard.QuantityOwned == 0)
+            {
+                ActiveBook.RemoveCard(ActiveCard);
+                if (IndexOffset > 0)
+                {
+                    --CardIndex;
+                }
+            }
+
+            if (ActiveBook.ListCard.Count == 0)
+            {
+                RemoveScreen(this);
+                return;
+            }
+
+            CardIndex = (CardIndex + IndexOffset + ActiveBook.ListCard.Count) % ActiveBook.ListCard.Count;
+            InitCard(ActiveBook.ListCard[CardIndex]);
+        }
+
         public override void BeginDraw(CustomSpriteBatch g)
         {
             SorcererStreetInventoryScreen.CubeBackground.BeginDraw(g);
@@ -189,19 +213,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2(DrawX, DrawY), ColorText);
 
             g.Draw(ActiveCard.CardSkin.sprCard, new Vector2(Constants.Width / 4, Constants.Height / 2), null, Color.White, 0f, new Vector2(ActiveCard.CardSkin.sprCard.Width / 2, ActiveCard.CardSkin.sprCard.Height / 2), 0.8f, SpriteEffects.None, 0f);
-            g.DrawStringCentered(fntArial26, "x" + ActiveCard.QuantityOwned, new Vector2(Constants.Width / 2, (int)(1800 * Ratio)), ColorText);
+            g.DrawStringCentered(fntOxanimumRegular, "Insert how many cards?", new Vector2(Constants.Width / 2, (int)(1660 * Ratio)), ColorText);
+            g.DrawStringCentered(fntArial26, ActiveCard.QuantityOwned + " card(s)", new Vector2(Constants.Width / 2, (int)(1760 * Ratio)), ColorText);
             ActiveCard.CardSkin.DrawCardInfo(g, Symbols, fntMenuTextBigger, ActivePlayer, 0, (int)(300 * Ratio));
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);
+            g.DrawStringCentered(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession", new Vector2(Constants.Width / 2, (int)(1860 * Ratio)), ColorText);
 #if WINDOWS_UAP
-            g.DrawString(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession" + " [Arrows] Adjust Card Count" + " [Q] Toggle Info" + " [A-D] Change Skin" + " [X] Confirm Card Count" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
+            string AdjustHint = "Up/Down Adjust Card Count";
 #else
-            g.DrawString(fntOxanimumRegular, GlobalBookActiveCard.QuantityOwned + " card(s) in possession" + " [Arrows] Adjust Card Count" + " [Q] Toggle Info" + " [A-D] Change Skin" + " [E] Edit Skins" + " [X] Confirm Card Count" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
+            string AdjustHint = "Up/Down Adjust Card Count   [A-D] Change Skin   [E] Edit Skins";
 #endif
+            g.DrawString(fntOxanimumRegular, AdjustHint, new Vector2(DrawX, DrawY), ColorText);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Confirm Card Count", "Return", ColorText);
 
             DrawX = Constants.Width / 2;
-            DrawY = (int)(1708 * Ratio);
+            DrawY = (int)(1560 * Ratio);
 
             if (ActiveCard.SelectedSkinIndex < 0)
             {
@@ -219,7 +247,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 45)) * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
             float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 600, -700);
-            // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
             if (GraphicsDevice.UseHalfPixelOffset)
             {
                 Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
@@ -233,10 +260,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
                 PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
-            }
-            else if (Map3DModel != null)
-            {
-                Map3DModel.Draw3D(GraphicsDevice, Matrix.Identity, Projection, World);
             }
         }
     }

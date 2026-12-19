@@ -35,9 +35,12 @@
             this.lblDescription = new System.Windows.Forms.Label();
             this.lblName = new System.Windows.Forms.Label();
             this.txtName = new System.Windows.Forms.TextBox();
+            this.lblCategory = new System.Windows.Forms.Label();
+            this.cboCategory = new System.Windows.Forms.ComboBox();
             this.lblBaseValue = new System.Windows.Forms.Label();
             this.txtBaseValue = new System.Windows.Forms.NumericUpDown();
             this.gbBonusStats = new System.Windows.Forms.GroupBox();
+            this.ckKeyAttribute = new System.Windows.Forms.CheckBox();
             this.ckCHA = new System.Windows.Forms.CheckBox();
             this.ckWIS = new System.Windows.Forms.CheckBox();
             this.ckINT = new System.Windows.Forms.CheckBox();
@@ -102,6 +105,8 @@
             this.gbItemInformation.Controls.Add(this.lblDescription);
             this.gbItemInformation.Controls.Add(this.lblName);
             this.gbItemInformation.Controls.Add(this.txtName);
+            this.gbItemInformation.Controls.Add(this.lblCategory);
+            this.gbItemInformation.Controls.Add(this.cboCategory);
             this.gbItemInformation.Location = new System.Drawing.Point(12, 27);
             this.gbItemInformation.Name = "gbItemInformation";
             this.gbItemInformation.Size = new System.Drawing.Size(395, 145);
@@ -142,6 +147,23 @@
             this.txtName.Size = new System.Drawing.Size(193, 20);
             this.txtName.TabIndex = 22;
             // 
+            // lblCategory
+            // 
+            this.lblCategory.AutoSize = true;
+            this.lblCategory.Location = new System.Drawing.Point(249, 22);
+            this.lblCategory.Name = "lblCategory";
+            this.lblCategory.Size = new System.Drawing.Size(52, 13);
+            this.lblCategory.TabIndex = 74;
+            this.lblCategory.Text = "Category:";
+            // 
+            // cboCategory
+            // 
+            this.cboCategory.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboCategory.Location = new System.Drawing.Point(305, 19);
+            this.cboCategory.Name = "cboCategory";
+            this.cboCategory.Size = new System.Drawing.Size(84, 21);
+            this.cboCategory.TabIndex = 75;
+            // 
             // lblBaseValue
             // 
             this.lblBaseValue.AutoSize = true;
@@ -160,6 +182,7 @@
             // 
             // gbBonusStats
             // 
+            this.gbBonusStats.Controls.Add(this.ckKeyAttribute);
             this.gbBonusStats.Controls.Add(this.ckCHA);
             this.gbBonusStats.Controls.Add(this.ckWIS);
             this.gbBonusStats.Controls.Add(this.ckINT);
@@ -173,6 +196,17 @@
             this.gbBonusStats.TabStop = false;
             this.gbBonusStats.Text = "Bonus Stats";
             // 
+            // ckKeyAttribute
+            //
+            this.ckKeyAttribute.AutoSize = true;
+            this.ckKeyAttribute.Location = new System.Drawing.Point(6, 93);
+            this.ckKeyAttribute.Name = "ckKeyAttribute";
+            this.ckKeyAttribute.Size = new System.Drawing.Size(112, 17);
+            this.ckKeyAttribute.TabIndex = 80;
+            this.ckKeyAttribute.Text = "Class key attribute";
+            this.ckKeyAttribute.UseVisualStyleBackColor = true;
+            this.ckKeyAttribute.CheckedChanged += new System.EventHandler(this.ckKeyAttribute_CheckedChanged);
+            //
             // ckCHA
             // 
             this.ckCHA.AutoSize = true;
@@ -503,9 +537,12 @@
         private System.Windows.Forms.GroupBox gbItemInformation;
         private System.Windows.Forms.Label lblName;
         private System.Windows.Forms.TextBox txtName;
+        private System.Windows.Forms.Label lblCategory;
+        private System.Windows.Forms.ComboBox cboCategory;
         private System.Windows.Forms.TextBox txtDescription;
         private System.Windows.Forms.Label lblDescription;
         private System.Windows.Forms.GroupBox gbBonusStats;
+        private System.Windows.Forms.CheckBox ckKeyAttribute;
         private System.Windows.Forms.CheckBox ckDEX;
         private System.Windows.Forms.CheckBox ckSTR;
         private System.Windows.Forms.CheckBox ckCHA;

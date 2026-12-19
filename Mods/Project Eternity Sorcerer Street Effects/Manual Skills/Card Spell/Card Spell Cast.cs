@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell cast on a player's cards and applies its effects on that player.</summary>
     public sealed class CardSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;
@@ -27,7 +26,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // A card-type choice becomes a specific card now that the spell is cast.
             if (TargetSpellContext.SelectedCardType != null)
             {
                 TargetSpellContext = new SpellActivationContext(TargetSpellContext);

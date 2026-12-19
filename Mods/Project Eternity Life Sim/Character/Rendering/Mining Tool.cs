@@ -53,11 +53,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static NodeInstance GetPickaxe(GltfModel Rock)
         {
-            foreach (NodeInstance Node in Rock.Armature.LogicalNodes)
+            foreach (NodeInstance RockNode in Rock.Armature.LogicalNodes)
             {
-                if (Node.Name == "Pickaxe")
+                if (RockNode.Name == "Pickaxe")
                 {
-                    return Node;
+                    return RockNode;
                 }
             }
             return null;

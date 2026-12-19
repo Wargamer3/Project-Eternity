@@ -5,8 +5,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on a player through one of that player's creatures: the spell user picks the player, then one of that player's territories, and the
-    /// spell's effects are applied on the player.</summary>
     public sealed class SorcererStreetPlayerCreatureTarget : ManualSkillActivationSorcererStreet
     {
         public enum PlayerTargets { Self, Any, Enemy }
@@ -81,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (Player TargetPlayer in GetTargetPlayers(Spell, SpellContext))
             {
@@ -98,7 +96,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every player who has a territory the spell can be cast on.
         public List<Player> GetTargetPlayers(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<Player> ListTargetPlayer = new List<Player>();
@@ -113,7 +110,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetPlayer;
         }
 
-        // Every territory of TargetPlayer the spell can be cast on.
         public List<TerrainSorcererStreet> GetTargetTerritories(ManualSkill Spell, SpellActivationContext SpellContext, Player TargetPlayer)
         {
             List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
@@ -131,7 +127,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetTerritory;
         }
 
-        // Whether the spell can be cast on the player and the territory TargetSpellContext aims at.
         public bool CanCastOnTerritory(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -153,7 +148,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // A creature on the board can protect every player from single flash spells. A spell that removes enchantments gets through.
             if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
             {
                 return false;
@@ -167,7 +161,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, true) && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 
-        // The player confirmed the territory: the discards are chosen first when the spell costs any.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;

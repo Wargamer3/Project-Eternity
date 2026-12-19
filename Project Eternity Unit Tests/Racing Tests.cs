@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -60,6 +61,96 @@ namespace ProjectEternity.UnitTests.Racing
                 new Vector3(0.0f, 0.0f, 1.0f),
                 new Vector3(0.0f, 1.0f, 0.0f),
             });
+        }
+
+        /// <summary>
+        /// A craft keeps one style part per category, and draws its style parts and its wings from its vehicle's part folder.
+        /// </summary>
+        [TestMethod]
+        public void RacingCraftKeepsItsPartsThroughSave()
+        {
+            RacingVehicle Vehicle = new RacingVehicle();
+            Vehicle.Model.PartFolder = "Racing/Ships/A Type";
+            Vehicle.ListStylePart.Add(new ShipStylePart("Phoenix Class", "Body/A_body"));
+            Vehicle.ListStylePart.Add(new ShipStylePart("PHX-FR0", "Front/A_front_04"));
+            Vehicle.ListStylePart.Add(new ShipStylePart("PHX-FR1", "Front/A_front_06"));
+            Vehicle.ListWing[0].ModelPart = "Wings/A_wings_12";
+
+            RacingCraft Craft = new RacingCraft("A Type", Vehicle);
+            Assert.AreEqual(2, Craft.ListStylePartName.Count);
+            Assert.AreEqual("PHX-FR0", Craft.GetStylePartName(Vehicle, "Front"));
+            Craft.SetStylePart(Vehicle, Vehicle.GetStylePart("PHX-FR1"));
+            Assert.AreEqual(2, Craft.ListStylePartName.Count);
+
+            string CraftFilePath = Path.Combine(Path.GetTempPath(), "Racing Craft Test.perc");
+            Craft.SaveFile(CraftFilePath);
+            RacingCraft LoadedCraft = new RacingCraft(CraftFilePath);
+            File.Delete(CraftFilePath);
+
+            Assert.AreEqual("A Type", LoadedCraft.VehiclePath);
+            Assert.AreEqual("PHX-FR1", LoadedCraft.GetStylePartName(Vehicle, "Front"));
+            Assert.AreEqual(Vehicle.ListEngine[0].Name, LoadedCraft.EngineName);
+            List<string> ListModelPart = LoadedCraft.GetListModelPart(Vehicle);
+            CollectionAssert.AreEqual(new string[] { "Body/A_body", "Front/A_front_06", "Wings/A_wings_12" }, ListModelPart);
+        }
+
+        /// <summary>
+        /// The deployed crafts and vehicles read in the current format. Each craft picks parts its vehicle offers, and every offered part's model exists.
+        /// </summary>
+        [TestMethod]
+        public void DeployedCraftsUseShipPartsThatExist()
+        {
+            string Root = AppDomain.CurrentDomain.BaseDirectory;
+            while (!File.Exists(Path.Combine(Root, "Directory.Build.props")))
+            {
+                Root = Directory.GetParent(Root).FullName;
+            }
+
+            string PreviousDirectory = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = Path.Combine(Root, "Project Eternity", "Project Eternity", "bin", "Debug");
+            try
+            {
+                string[] ArrayVehicleFile = Directory.GetFiles(Path.GetFullPath(RacingVehicle.VehiclesFolder), "*" + RacingVehicle.VehicleExtension);
+                Assert.AreEqual(5, ArrayVehicleFile.Length);
+                foreach (string VehicleFile in ArrayVehicleFile)
+                {
+                    RacingVehicle LoadedVehicle = new RacingVehicle(Path.GetFileNameWithoutExtension(VehicleFile));
+                    foreach (ShipStylePart OfferedStylePart in LoadedVehicle.ListStylePart)
+                    {
+                        Assert.IsTrue(File.Exists(ShipModelParts.GetPartFilePath(LoadedVehicle.Model.PartFolder, OfferedStylePart.ModelPart)), VehicleFile + " " + OfferedStylePart.ModelPart);
+                    }
+
+                    foreach (WingPerformance OfferedWing in LoadedVehicle.ListWing)
+                    {
+                        if (OfferedWing.ModelPart.Length > 0)
+                        {
+                            Assert.IsTrue(File.Exists(ShipModelParts.GetPartFilePath(LoadedVehicle.Model.PartFolder, OfferedWing.ModelPart)), VehicleFile + " " + OfferedWing.ModelPart);
+                        }
+                    }
+                }
+
+                string[] ArrayCraftFile = Directory.GetFiles(Path.GetFullPath(RacingCraft.ContentCraftsFolder), "*" + RacingCraft.CraftExtension, SearchOption.AllDirectories);
+                Assert.AreEqual(14, ArrayCraftFile.Length);
+                foreach (string CraftFile in ArrayCraftFile)
+                {
+                    RacingCraft LoadedCraft = new RacingCraft(CraftFile);
+                    RacingVehicle CraftVehicle = new RacingVehicle(LoadedCraft.VehiclePath);
+                    Assert.IsNotNull(CraftVehicle.GetWing(LoadedCraft.WingName), CraftFile);
+                    Assert.IsNotNull(CraftVehicle.GetEngine(LoadedCraft.EngineName), CraftFile);
+                    Assert.IsNotNull(CraftVehicle.GetHull(LoadedCraft.HullName), CraftFile);
+                    Assert.IsNotNull(CraftVehicle.GetBrake(LoadedCraft.BrakeName), CraftFile);
+
+                    List<string> ListModelPart = LoadedCraft.GetListModelPart(CraftVehicle);
+                    if (LoadedCraft.VehiclePath != "Vampire")
+                    {
+                        Assert.AreEqual(7, ListModelPart.Count, CraftFile);
+                    }
+                }
+            }
+            finally
+            {
+                Environment.CurrentDirectory = PreviousDirectory;
+            }
         }
 
         [TestMethod]
@@ -213,6 +304,129 @@ namespace ProjectEternity.UnitTests.Racing
             Assert.AreEqual(SpeedStraight.Length(), (HorizontalSpeed45Angle + new Vector3(0, 55, 0)).Length(), 0.0001);
             //No speed since perpendicular.
             Assert.AreEqual(0, HorizontalSpeedPerpendicular.Length(), 0.0001);
+        }
+
+        [TestMethod]
+        public void TestShipOrientationRoundTrip()
+        {
+            ShipWorld World = new ShipWorld();
+            try
+            {
+                Vehicule Ship = Vehicule3D.GetUnitTestVehicule(new Vector3(0f, 3f, 0f));
+                Ship.Direction = new Vector3(1.2f, 0.25f, -0.4f);
+                World.Add(Ship);
+                World.Step(1f / 60f);
+
+                Assert.AreEqual(1.2f, Ship.Direction.X, 0.02f);
+                Assert.AreEqual(0.25f, Ship.Direction.Y, 0.02f);
+                Assert.AreEqual(-0.4f, Ship.Direction.Z, 0.02f);
+            }
+            finally
+            {
+                World.Dispose();
+            }
+        }
+
+        [TestMethod]
+        public void TestShipHoversAboveTheTrack()
+        {
+            ShipWorld World = new ShipWorld();
+            try
+            {
+                World.AddStaticBox(new Vector3(0f, -1f, 0f), Vector3.Zero, new Vector3(80f, 2f, 80f));
+                Vehicule Ship = Vehicule3D.GetUnitTestVehicule(new Vector3(0f, 3f, 0f));
+                World.Add(Ship);
+                for (int Frame = 0; Frame < 180; Frame++)
+                {
+                    World.Drive(Ship, 1f / 60f);
+                    World.Step(1f / 60f);
+                }
+
+                Assert.IsTrue(Ship.Position.Y > 0.9f && Ship.Position.Y < 1.8f, "height " + Ship.Position.Y);
+                Assert.IsTrue(Math.Abs(Ship.Speed.Y) < 2f, "vertical speed " + Ship.Speed.Y);
+            }
+            finally
+            {
+                World.Dispose();
+            }
+        }
+
+        [TestMethod]
+        public void TestShipThrottleMovesForward()
+        {
+            ShipWorld World = new ShipWorld();
+            try
+            {
+                World.AddStaticBox(new Vector3(0f, -1f, 0f), Vector3.Zero, new Vector3(200f, 2f, 200f));
+                Vehicule Ship = Vehicule3D.GetUnitTestVehicule(new Vector3(0f, 3f, 0f));
+                World.Add(Ship);
+                for (int Frame = 0; Frame < 90; Frame++)
+                {
+                    World.Drive(Ship, 1f / 60f);
+                    World.Step(1f / 60f);
+                }
+
+                for (int Frame = 0; Frame < 60; Frame++)
+                {
+                    Ship.Throttle = 1f;
+                    World.Drive(Ship, 1f / 60f);
+                    World.Step(1f / 60f);
+                }
+
+                Assert.IsTrue(Ship.Speed.Z < -40f, "forward speed " + Ship.Speed.Z);
+                Assert.IsTrue(Math.Abs(Ship.Speed.X) < 15f, "side speed " + Ship.Speed.X);
+                Assert.IsTrue(Ship.Position.Y > 0.5f, "height " + Ship.Position.Y);
+            }
+            finally
+            {
+                World.Dispose();
+            }
+        }
+
+        [TestMethod]
+        public void TestShipSteerYawsAtTheCommandedRate()
+        {
+            ShipWorld World = new ShipWorld();
+            try
+            {
+                Vehicule Ship = Vehicule3D.GetUnitTestVehicule(new Vector3(0f, 3f, 0f));
+                World.Add(Ship);
+                for (int Frame = 0; Frame < 60; Frame++)
+                {
+                    Ship.Steer = 1f;
+                    World.Drive(Ship, 1f / 60f);
+                    World.Step(1f / 60f);
+                }
+
+                float Expected = Ship.RotationMaxSpeedPerSecond;
+                Assert.AreEqual(Expected, Math.Abs(Ship.Direction.X), 0.15f);
+                Assert.IsTrue(Math.Abs(Ship.Direction.Y) < 0.15f, "pitch " + Ship.Direction.Y);
+            }
+            finally
+            {
+                World.Dispose();
+            }
+        }
+
+        [TestMethod]
+        public void TestShipGripPullsVelocityTowardTheNose()
+        {
+            ShipWorld World = new ShipWorld();
+            try
+            {
+                Vehicule Ship = Vehicule3D.GetUnitTestVehicule(Vector3.Zero);
+                World.Add(Ship);
+                World.SetLinearVelocity(Ship, new Vector3(10f, 0f, 0f));
+                World.Drive(Ship, 1f / 60f);
+                World.Step(1f / 60f);
+
+                Assert.IsTrue(Ship.Speed.X < 9.6f && Ship.Speed.X > 8f, "side speed " + Ship.Speed.X);
+                Assert.IsTrue(Ship.Speed.Z < 0f, "nose speed " + Ship.Speed.Z);
+            }
+            finally
+            {
+                World.Dispose();
+            }
         }
 
         [TestMethod]

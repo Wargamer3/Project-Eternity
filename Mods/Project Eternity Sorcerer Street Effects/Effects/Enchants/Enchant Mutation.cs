@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//MHP+20 to target creature (up to a maximum of 100). / Adds Poison.
-    public sealed class EnchantMutationEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantMutationEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Mutation";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             ExpectedCreatureState.MaxHP = Math.Min(100, ExpectedCreatureState.MaxHP + 20);
             ExpectedCreatureState.HP = Math.Min(ExpectedCreatureState.MaxHP, ExpectedCreatureState.HP + 20);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.MaxHP * 3 / 10, 0));

@@ -35,7 +35,10 @@ namespace ProjectEternity.GameScreens.TripleThunderServer
 
             if (Owner.ListOnlinePlayer.Count == 0)
             {
-                OnlineServer.ListLocalRoomToRemove.Add(Owner.RoomID);
+                lock (OnlineServer.ListLocalRoomToRemove)
+                {
+                    OnlineServer.ListLocalRoomToRemove.Add(Owner.RoomID);
+                }
             }
 
             //Send created Player to all Players.

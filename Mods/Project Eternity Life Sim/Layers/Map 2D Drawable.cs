@@ -301,9 +301,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void DrawDamageNumbers(CustomSpriteBatch g)
         {
-            foreach (KeyValuePair<string, Vector3> ActiveAttack in DicDamageNumberByPosition)
+            foreach (KeyValuePair<string, Vector3> DamageNumber in DicDamageNumberByPosition)
             {
-                g.DrawString(Map.fntNonDemoDamage, ActiveAttack.Key, new Vector2(ActiveAttack.Value.X, ActiveAttack.Value.Y), Color.White);
+                g.DrawString(Map.fntNonDemoDamage, DamageNumber.Key, new Vector2(DamageNumber.Value.X, DamageNumber.Value.Y), Color.White);
             }
         }
 

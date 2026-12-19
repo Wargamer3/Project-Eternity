@@ -98,7 +98,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Cue;
         }
 
-        /// <summary>The models drawn on every square of this terrain type, as paths inside the Content folder.</summary>
         public List<string> GetTileModelPaths(string TerrainType)
         {
             List<string> ListTileModelPath;

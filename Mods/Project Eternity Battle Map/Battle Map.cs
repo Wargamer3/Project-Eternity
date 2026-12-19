@@ -13,6 +13,7 @@ using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Scripts;
 using ProjectEternity.Core.Vehicle;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.GameScreens.AnimationScreen;
 using ProjectEternity.GameScreens.BattleMapScreen.Online;
@@ -170,6 +171,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public List<Color> ListMultiplayerColor;
         public List<BattleMap> ListSubMap;
         public List<BattleMapPlatform> ListPlatform;
+        public List<BattleMapRotatingModel> ListRotatingModel;
         public List<Vehicle> ListVehicle;
         protected Matrix _World;
         public Matrix World => _World;
@@ -280,6 +282,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DicInteractiveProp = new Dictionary<string, InteractiveProp>();
             ListSubMap = new List<BattleMap>();
             ListPlatform = new List<BattleMapPlatform>();
+            ListRotatingModel = new List<BattleMapRotatingModel>();
             ListVehicle = new List<Vehicle>();
             ListMultiplayerColor = new List<Color>();
 
@@ -785,6 +788,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 DicInteractiveProp.Add(ActiveProp.PropName, ActiveProp);
             }
         }
+
+        public override void Unload()
+        {
+            MapRenderTarget.Dispose();
+
+            foreach (InteractiveProp PresetProp in DicInteractiveProp.Values)
+            {
+                PresetProp.Unload();
+            }
+        }
         
         public static void LoadMapTypes()
         {
@@ -857,6 +870,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             RequireDrawFocus = false;
         }
 
+        public virtual SceneLighting GetModelLighting()
+        {
+            return SceneLighting.Unlit;
+        }
+
         public void InitOnlineServer(GameServer OnlineServer, BattleMapClientGroup GameGroup)
         {
             this.OnlineServer = OnlineServer;
@@ -916,7 +934,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return WorldPosition.X < MapSize.X * TileSize.X && WorldPosition.X >= 0 && WorldPosition.Y >= 0 && WorldPosition.Y < MapSize.Y * TileSize.Y;
         }
 
-        public Vector3 ConvertToGridPosition(Vector3 WorldPosition)
+        public virtual Vector3 ConvertToGridPosition(Vector3 WorldPosition)
         {
             return new Vector3((float)Math.Floor(WorldPosition.X / TileSize.X), (float)Math.Floor(WorldPosition.Y / TileSize.Y), (float)Math.Floor(WorldPosition.Z / LayerHeight));
         }

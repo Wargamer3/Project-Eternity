@@ -17,9 +17,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
         public static bool Fits(DungeonFloor Floor, float X, float Y)
         {
-            foreach (DungeonObject Item in Floor.Objects)
+            foreach (DungeonObject BlockingObject in Floor.Objects)
             {
-                float DX = X - (Item.X + 0.5f) * DungeonView.Cell, DY = Y - (Item.Y + 0.5f) * DungeonView.Cell;
+                float DX = X - (BlockingObject.X + 0.5f) * DungeonView.Cell, DY = Y - (BlockingObject.Y + 0.5f) * DungeonView.Cell;
                 float Reach = Radius + PhysicsManager.CharacterRadius;
                 if (DX * DX + DY * DY < Reach * Reach)
                 {
@@ -33,9 +33,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool Traversable(DungeonFloor Floor)
         {
             HashSet<int> Blocked = new HashSet<int>();
-            foreach (DungeonObject Item in Floor.Objects)
+            foreach (DungeonObject FloorObject in Floor.Objects)
             {
-                Blocked.Add(Item.Y * Floor.Width + Item.X);
+                Blocked.Add(FloorObject.Y * Floor.Width + FloorObject.X);
             }
         
             int Start = Floor.EntryY * Floor.Width + Floor.EntryX;
@@ -102,21 +102,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Z = DungeonRun.GroundAt(Floor, X, Y);
             }
-            foreach (DungeonObject Item in Floor.Objects)
+            foreach (DungeonObject FloorObject in Floor.Objects)
             {
-                if (Target != null && !object.ReferenceEquals(Target, Item))
+                if (Target != null && !object.ReferenceEquals(Target, FloorObject))
                 {
                     continue;
                 }
         
-                Vector3 At = new Vector3((Item.X + 0.5f) * DungeonView.Cell, (Item.Y + 0.5f) * DungeonView.Cell, Floor.At(Item.X, Item.Y).Height * DungeonView.Rise);
+                Vector3 At = new Vector3((FloorObject.X + 0.5f) * DungeonView.Cell, (FloorObject.Y + 0.5f) * DungeonView.Cell, Floor.At(FloorObject.X, FloorObject.Y).Height * DungeonView.Rise);
                 float Distance = Vector2.DistanceSquared(new Vector2(X, Y), new Vector2(At.X, At.Y));
                 if (Distance >= Best || Math.Abs(Z - At.Z) > DungeonView.Rise * 0.75f || !DungeonCharacterMind.HasLineOfSight(Floor, new Vector3(X, Y, Z), At))
                 {
                     continue;
                 }
         
-                Closest = Item;
+                Closest = FloorObject;
                 Best = Distance;
             }
         

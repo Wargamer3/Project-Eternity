@@ -3,7 +3,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Met when the creature neutralized damage from the attack its opponent just made.</summary>
     public sealed class SorcererStreetDamageNeutralizedRequirement : SorcererStreetRequirement
     {
         public const string RequirementName = "Sorcerer Street Damage Neutralized";

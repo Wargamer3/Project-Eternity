@@ -40,7 +40,13 @@
             this.txt3DModel = new System.Windows.Forms.TextBox();
             this.gbTags = new System.Windows.Forms.GroupBox();
             this.txtTags = new System.Windows.Forms.TextBox();
+            this.lblBoardScale = new System.Windows.Forms.Label();
+            this.txtBoardScale = new System.Windows.Forms.NumericUpDown();
+            this.lblPortraitAnimation = new System.Windows.Forms.Label();
+            this.txtPortraitAnimation = new System.Windows.Forms.TextBox();
+            this.btnChangePortraitAnimation = new System.Windows.Forms.Button();
             this.gbSprites.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtBoardScale)).BeginInit();
             this.gbTags.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -78,6 +84,11 @@
             // 
             this.gbSprites.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
+            this.gbSprites.Controls.Add(this.lblPortraitAnimation);
+            this.gbSprites.Controls.Add(this.txtPortraitAnimation);
+            this.gbSprites.Controls.Add(this.btnChangePortraitAnimation);
+            this.gbSprites.Controls.Add(this.lblBoardScale);
+            this.gbSprites.Controls.Add(this.txtBoardScale);
             this.gbSprites.Controls.Add(this.lblUnitSprite);
             this.gbSprites.Controls.Add(this.btnChangeUnitSprite);
             this.gbSprites.Controls.Add(this.txtShopSprite);
@@ -89,7 +100,7 @@
             this.gbSprites.Controls.Add(this.txtMapSprite);
             this.gbSprites.Location = new System.Drawing.Point(12, 12);
             this.gbSprites.Name = "gbSprites";
-            this.gbSprites.Size = new System.Drawing.Size(385, 137);
+            this.gbSprites.Size = new System.Drawing.Size(385, 210);
             this.gbSprites.TabIndex = 3;
             this.gbSprites.TabStop = false;
             this.gbSprites.Text = "Sprites";
@@ -154,12 +165,62 @@
             this.txt3DModel.Size = new System.Drawing.Size(239, 20);
             this.txt3DModel.TabIndex = 6;
             // 
+            // lblBoardScale
+            // 
+            this.lblBoardScale.AutoSize = true;
+            this.lblBoardScale.Location = new System.Drawing.Point(6, 141);
+            this.lblBoardScale.Name = "lblBoardScale";
+            this.lblBoardScale.Size = new System.Drawing.Size(65, 13);
+            this.lblBoardScale.TabIndex = 12;
+            this.lblBoardScale.Text = "Board Scale";
+            // 
+            // txtBoardScale
+            // 
+            this.txtBoardScale.DecimalPlaces = 2;
+            this.txtBoardScale.Increment = new decimal(new int[] { 1, 0, 0, 131072 });
+            this.txtBoardScale.Location = new System.Drawing.Point(77, 139);
+            this.txtBoardScale.Maximum = new decimal(new int[] { 10, 0, 0, 0 });
+            this.txtBoardScale.Name = "txtBoardScale";
+            this.txtBoardScale.Size = new System.Drawing.Size(80, 20);
+            this.txtBoardScale.TabIndex = 13;
+            this.txtBoardScale.Value = new decimal(new int[] { 8, 0, 0, 65536 });
+            // 
+            // lblPortraitAnimation
+            // 
+            this.lblPortraitAnimation.AutoSize = true;
+            this.lblPortraitAnimation.Location = new System.Drawing.Point(6, 165);
+            this.lblPortraitAnimation.Name = "lblPortraitAnimation";
+            this.lblPortraitAnimation.Size = new System.Drawing.Size(89, 13);
+            this.lblPortraitAnimation.TabIndex = 14;
+            this.lblPortraitAnimation.Text = "Dialogue Portrait";
+            // 
+            // txtPortraitAnimation
+            // 
+            this.txtPortraitAnimation.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPortraitAnimation.Location = new System.Drawing.Point(6, 181);
+            this.txtPortraitAnimation.Name = "txtPortraitAnimation";
+            this.txtPortraitAnimation.ReadOnly = true;
+            this.txtPortraitAnimation.Size = new System.Drawing.Size(239, 20);
+            this.txtPortraitAnimation.TabIndex = 15;
+            // 
+            // btnChangePortraitAnimation
+            // 
+            this.btnChangePortraitAnimation.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnChangePortraitAnimation.Location = new System.Drawing.Point(251, 179);
+            this.btnChangePortraitAnimation.Name = "btnChangePortraitAnimation";
+            this.btnChangePortraitAnimation.Size = new System.Drawing.Size(128, 23);
+            this.btnChangePortraitAnimation.TabIndex = 16;
+            this.btnChangePortraitAnimation.Text = "Change Portrait";
+            this.btnChangePortraitAnimation.UseVisualStyleBackColor = true;
+            this.btnChangePortraitAnimation.Click += new System.EventHandler(this.btnChangePortraitAnimation_Click);
+            // 
             // gbTags
             // 
             this.gbTags.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
             this.gbTags.Controls.Add(this.txtTags);
-            this.gbTags.Location = new System.Drawing.Point(12, 155);
+            this.gbTags.Location = new System.Drawing.Point(12, 228);
             this.gbTags.Name = "gbTags";
             this.gbTags.Size = new System.Drawing.Size(385, 109);
             this.gbTags.TabIndex = 5;
@@ -179,13 +240,14 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(406, 276);
+            this.ClientSize = new System.Drawing.Size(406, 349);
             this.Controls.Add(this.gbTags);
             this.Controls.Add(this.gbSprites);
             this.Name = "DetailsEditor";
             this.Text = "Details";
             this.gbSprites.ResumeLayout(false);
             this.gbSprites.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtBoardScale)).EndInit();
             this.gbTags.ResumeLayout(false);
             this.gbTags.PerformLayout();
             this.ResumeLayout(false);
@@ -205,5 +267,10 @@
         private System.Windows.Forms.Label lblUnitSprite;
         private System.Windows.Forms.Button btnChangeUnitSprite;
         public System.Windows.Forms.TextBox txtShopSprite;
+        private System.Windows.Forms.Label lblBoardScale;
+        public System.Windows.Forms.NumericUpDown txtBoardScale;
+        private System.Windows.Forms.Label lblPortraitAnimation;
+        public System.Windows.Forms.TextBox txtPortraitAnimation;
+        private System.Windows.Forms.Button btnChangePortraitAnimation;
     }
 }

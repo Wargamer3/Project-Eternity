@@ -1,16 +1,43 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.Collidables;
 using BepuPhysics.CollisionDetection;
 using BepuPhysics.Constraints;
+using BepuPhysics.Trees;
 using BepuUtilities;
 using BepuUtilities.Memory;
 using Physics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    internal struct TraversalSurfaceHit : IRayHitHandler
+    {
+        public CollidableReference Collider;
+        public bool Hit;
+        public float Distance;
+        public Vector3 Normal;
+
+        public bool AllowTest(CollidableReference Collidable)
+        {
+            return Collidable.Equals(Collider);
+        }
+
+        public bool AllowTest(CollidableReference Collidable, int ChildIndex)
+        {
+            return true;
+        }
+
+        public void OnRayHit(in RayData Ray, ref float MaximumT, float T, in Vector3 HitNormal, CollidableReference Collidable, int ChildIndex)
+        {
+            Hit = true;
+            Distance = T;
+            Normal = HitNormal;
+            MaximumT = T;
+        }
+    }
+
     /// <summary>
     /// Bepu 2 world for characters and placed solids. Map triangles are the floor.
     /// </summary>
@@ -18,17 +45,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const float TimeStep = 1f / 60f;
 
-        internal const float CharacterRadius = 8f;
-        internal const float CharacterLength = 40f;
+        internal const int ForestCellSize = 256;
+        readonly Dictionary<MapInfo, HashSet<Microsoft.Xna.Framework.Point>> DicForestCells;
+
+        public const float CharacterRadius = 8f;
+        internal const float CharacterLength = 1.70f * PracticeMath.UnitsPerMeter;
         private const float CharacterMass = 20f;
         internal const float CharacterMargin = 1f;
         private const float CharacterCenter = CharacterLength * 0.5f;
-        private const float CharacterStepHeight = 10f;
+        internal const float CharacterStepHeight = 10f;
+        private static readonly Vector3[] ArrayWallDirection;
 
         private BufferPool Pool;
         private Simulation PhysicSimulation;
         private CharacterControllers Characters;
-        private readonly Dictionary<PlayerCharacter, BodyHandle> CharacterBodies;
+        private readonly Dictionary<PlayerCharacter, BodyHandle> DicBodyByCharacter;
         private readonly Dictionary<PlayerCharacter, Vector2> Commanded;
         private readonly HashSet<PlayerCharacter> Steered;
         private StaticHandle[] MapMeshHandles;
@@ -38,10 +69,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int SolidStamp;
         private bool IsActive;
         private bool IsDisposed;
-        private readonly Dictionary<MapInfo, List<StaticHandle>> ChunkMeshes;
-        private readonly Dictionary<MapInfo, List<StaticHandle>> ChunkSolids;
+        private readonly Dictionary<MapInfo, List<StaticHandle>> DicTerrainMeshHandleByChunk;
+        private readonly Dictionary<MapInfo, List<StaticHandle>> DicScatteredSolidHandleByChunk;
+        private readonly Dictionary<TreeTrunkCollider, TrunkHull> DicTrunkHulls;
         private readonly Dictionary<MapInfo, int> ChunkSolidStamp;
-        private readonly Dictionary<Structure, List<StaticHandle>> StructureSolids;
+        private readonly Dictionary<Structure, List<StaticHandle>> DicSolidHandleByStructure;
         private readonly Dictionary<Structure, int> StructureSolidStamp;
         private readonly Dictionary<MapInfo, SimOrigin.Frame> ChunkFrames;
         private readonly Dictionary<Structure, SimOrigin.Frame> StructureFrames;
@@ -53,15 +85,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<Structure> ListFarStructure;
         private readonly HashSet<Structure> NearStructure;
 
+        static PhysicsManager()
+        {
+            const float Diagonal = .70710678f;
+            ArrayWallDirection = new Vector3[]
+            {
+                Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ,
+                new Vector3(Diagonal, 0f, Diagonal), new Vector3(Diagonal, 0f, -Diagonal),
+                new Vector3(-Diagonal, 0f, Diagonal), new Vector3(-Diagonal, 0f, -Diagonal),
+            };
+        }
+
         public PhysicsManager()
         {
-            CharacterBodies = new Dictionary<PlayerCharacter, BodyHandle>();
+            DicForestCells = new Dictionary<MapInfo, HashSet<Microsoft.Xna.Framework.Point>>();
+            DicBodyByCharacter = new Dictionary<PlayerCharacter, BodyHandle>();
             Commanded = new Dictionary<PlayerCharacter, Vector2>();
             Steered = new HashSet<PlayerCharacter>();
-            ChunkMeshes = new Dictionary<MapInfo, List<StaticHandle>>();
-            ChunkSolids = new Dictionary<MapInfo, List<StaticHandle>>();
+            DicTerrainMeshHandleByChunk = new Dictionary<MapInfo, List<StaticHandle>>();
+            DicScatteredSolidHandleByChunk = new Dictionary<MapInfo, List<StaticHandle>>();
+            DicTrunkHulls = new Dictionary<TreeTrunkCollider, TrunkHull>();
             ChunkSolidStamp = new Dictionary<MapInfo, int>();
-            StructureSolids = new Dictionary<Structure, List<StaticHandle>>();
+            DicSolidHandleByStructure = new Dictionary<Structure, List<StaticHandle>>();
             StructureSolidStamp = new Dictionary<Structure, int>();
             ChunkFrames = new Dictionary<MapInfo, SimOrigin.Frame>();
             StructureFrames = new Dictionary<Structure, SimOrigin.Frame>();
@@ -87,24 +132,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 throw new ObjectDisposedException(nameof(PhysicsManager));
             }
 
-            foreach (PlayerCharacter Who in CharacterBodies.Keys)
+            foreach (PlayerCharacter CharacterToReset in DicBodyByCharacter.Keys)
             {
-                Who.Movement.WallBrace.Reset();
-                if (Who.Movement.Parkour != null)
+                CharacterToReset.Movement.WallRun.Reset();
+                CharacterToReset.Movement.WallBrace.Reset();
+                if (CharacterToReset.Movement.Parkour != null)
                 {
-                    Who.Movement.Parkour.Cancel("Physics world reset");
-                    Who.Movement.Parkour.Driving = false;
+                    CharacterToReset.Movement.Parkour.Cancel("Physics world reset");
+                    CharacterToReset.Movement.Parkour.Driving = false;
                 }
-                Who.Movement.BodyPhysics = null;
+                CharacterToReset.Movement.BodyPhysics = null;
             }
 
-            CharacterBodies.Clear();
+            DicBodyByCharacter.Clear();
             Commanded.Clear();
             Steered.Clear();
-            ChunkMeshes.Clear();
-            ChunkSolids.Clear();
+            DicTerrainMeshHandleByChunk.Clear();
+            DicScatteredSolidHandleByChunk.Clear();
+            DicForestCells.Clear();
             ChunkSolidStamp.Clear();
-            StructureSolids.Clear();
+            DicSolidHandleByStructure.Clear();
             StructureSolidStamp.Clear();
             ChunkFrames.Clear();
             StructureFrames.Clear();
@@ -116,6 +163,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SolidStamp = 0;
             if (IsActive)
             {
+                foreach (TrunkHull CachedHull in DicTrunkHulls.Values)
+                {
+                    CachedHull.Shape.Dispose(Pool);
+                }
+                DicTrunkHulls.Clear();
                 PhysicSimulation.Dispose();
                 Pool.Clear();
                 PhysicSimulation = null;
@@ -153,25 +205,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HashSet<int> Scattered = new HashSet<int>();
             HashSet<int> Built = new HashSet<int>();
             HashSet<int> Old = new HashSet<int>();
-            foreach (List<StaticHandle> ListActiveHandles in ChunkMeshes.Values)
+            foreach (List<StaticHandle> ListTerrainMeshHandle in DicTerrainMeshHandleByChunk.Values)
             {
-                foreach (StaticHandle ActiveHandle in ListActiveHandles)
+                foreach (StaticHandle ActiveHandle in ListTerrainMeshHandle)
                 {
                     Terrain.Add(ActiveHandle.Value);
                 }
             }
 
-            foreach (List<StaticHandle> ListScatteredHandles in ChunkSolids.Values)
+            foreach (List<StaticHandle> ListScatteredSolidHandle in DicScatteredSolidHandleByChunk.Values)
             {
-                foreach (StaticHandle ActiveHandle in ListScatteredHandles)
+                foreach (StaticHandle ActiveHandle in ListScatteredSolidHandle)
                 {
                     Scattered.Add(ActiveHandle.Value);
                 }
             }
 
-            foreach (List<StaticHandle> ListStructureHandles in StructureSolids.Values)
+            foreach (List<StaticHandle> ListStructureSolidHandle in DicSolidHandleByStructure.Values)
             {
-                foreach (StaticHandle ActiveHandle in ListStructureHandles)
+                foreach (StaticHandle ActiveHandle in ListStructureSolidHandle)
                 {
                     Built.Add(ActiveHandle.Value);
                 }
@@ -230,7 +282,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Into.Add(Outline);
             }
 
-            foreach (BodyHandle ActiveBody in CharacterBodies.Values)
+            foreach (BodyHandle ActiveBody in DicBodyByCharacter.Values)
             {
                 RigidPose Pose = PhysicSimulation.Bodies[ActiveBody].Pose;
                 ColliderOutline Outline = new ColliderOutline();
@@ -320,13 +372,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void ClearChunkMeshes(MapInfo Chunk)
         {
-            if (Chunk == null || !ChunkMeshes.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
+            if (Chunk == null || !DicTerrainMeshHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
             {
                 return;
             }
 
             RemoveHandles(ListHandles);
-            ChunkMeshes.Remove(Chunk);
+            DicTerrainMeshHandleByChunk.Remove(Chunk);
             ForgetChunk(Chunk);
         }
 
@@ -365,10 +417,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Mesh Shape = new Mesh(Triangles, new Vector3(1f, 1f, 1f), Pool);
             StaticHandle Handle = PhysicSimulation.Statics.Add(new StaticDescription(new Vector3(0f, 0f, 0f), PhysicSimulation.Shapes.Add(Shape)));
-            if (!ChunkMeshes.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
+            if (!DicTerrainMeshHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
             {
                 ListHandles = new List<StaticHandle>();
-                ChunkMeshes.Add(Chunk, ListHandles);
+                DicTerrainMeshHandleByChunk.Add(Chunk, ListHandles);
             }
 
             ListHandles.Add(Handle);
@@ -377,7 +429,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HoldsChunk(MapInfo Chunk)
         {
-            return Chunk != null && ChunkMeshes.ContainsKey(Chunk);
+            return Chunk != null && DicTerrainMeshHandleByChunk.ContainsKey(Chunk);
         }
 
         public void DetachChunk(MapInfo Chunk)
@@ -388,12 +440,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool Drives(PlayerCharacter Who)
         {
-            return Who != null && CharacterBodies.ContainsKey(Who);
+            return Who != null && DicBodyByCharacter.ContainsKey(Who);
         }
 
         public void Adopt(PlayerCharacter Who)
         {
-            if (Who == null || CharacterBodies.ContainsKey(Who))
+            if (Who == null || DicBodyByCharacter.ContainsKey(Who))
             {
                 return;
             }
@@ -408,10 +460,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Start();
             }
 
+            BodyHandle Handle = AddCharacterBody(ToPhysics(Who));
+            DicBodyByCharacter.Add(Who, Handle);
+            Who.Movement.BodyPhysics = this;
+            NoteBody(Who);
+        }
+
+        private BodyHandle AddCharacterBody(Vector3 Center)
+        {
             Cylinder Shape = new Cylinder(CharacterRadius, CharacterLength);
             TypedIndex ShapeIndex = PhysicSimulation.Shapes.Add(Shape);
             BodyHandle Handle = PhysicSimulation.Bodies.Add(BodyDescription.CreateDynamic(
-                ToPhysics(Who),
+                Center,
                 new BodyInertia { InverseMass = 1f / CharacterMass },
                 new CollidableDescription(ShapeIndex, CharacterMargin, float.MaxValue, ContinuousDetection.Passive),
                 -1f));
@@ -426,14 +486,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.MinimumSupportContinuationDepth = -CharacterMargin;
             Character.MaximumStepHeight = CharacterStepHeight;
             Character.FootOffset = CharacterCenter;
-            CharacterBodies.Add(Who, Handle);
-            Who.Movement.BodyPhysics = this;
-            NoteBody(Who);
+            return Handle;
+        }
+
+        internal static void WarmTerrainContacts()
+        {
+            // Bepu specializes contact generation and solving on first use. Cross a terrain seam
+            // during loading so a character first straddling two triangles does not compile them in play.
+            using (PhysicsManager Preview = new PhysicsManager())
+            {
+                Microsoft.Xna.Framework.Vector3[] ArrayCorners =
+                {
+                    new Microsoft.Xna.Framework.Vector3(-64f, 0f, -64f),
+                    new Microsoft.Xna.Framework.Vector3(64f, 4f, -64f),
+                    new Microsoft.Xna.Framework.Vector3(64f, 0f, 64f),
+                    new Microsoft.Xna.Framework.Vector3(-64f, 6f, 64f)
+                };
+                Preview.AddMapMesh(ArrayCorners, new int[] { 0, 1, 2, 0, 2, 3 });
+                BodyHandle Walker = Preview.AddCharacterBody(new Vector3(-16f, CharacterCenter + 6f, 0f));
+                // Exercise the first downward cylinder sweep onto a terrain mesh while the world loads.
+                ref CharacterController WalkingCharacter = ref Preview.Characters.GetCharacterByBodyHandle(Walker);
+                WalkingCharacter.TargetVelocity = Vector2.UnitY;
+                WalkingCharacter.WasSupported = true;
+                Preview.Characters.UpdateSteps();
+                WalkingCharacter.TargetVelocity = Vector2.Zero;
+                // A planted foot across the crease and a grazing foot at the outer edge produce different contact counts.
+                Preview.CrossTerrainSeam(Walker, 16, 1, CharacterCenter);
+                Preview.CrossTerrainSeam(Walker, 80, 2, CharacterCenter + 2f);
+                // A populated static tree also exercises Bepu's broad-phase partitioning.
+                TypedIndex BoxShape = Preview.PhysicSimulation.Shapes.Add(new Box(1f, 1f, 1f));
+                for (int Z = 0; Z < 8; Z++)
+                {
+                    for (int X = 0; X < 8; X++)
+                    {
+                        Vector3 Center = new Vector3(128f + X * 8f, 0f, Z * 8f);
+                        Preview.PhysicSimulation.Statics.Add(new StaticDescription(Center, BoxShape));
+                    }
+                }
+                // The first step onto a bridge also uses a box-cylinder contact and a box sweep.
+                TypedIndex DeckShape = Preview.PhysicSimulation.Shapes.Add(new Box(32f, 2f, 32f));
+                Preview.PhysicSimulation.Statics.Add(new StaticDescription(new Vector3(320f, 0f, 0f), DeckShape));
+                // Foot planting sweeps a sphere against both the ground mesh and the deck box.
+                Preview.ProbeFootSupport(Walker, new Vector3(0f, 12f, 0f));
+                Preview.ProbeFootSupport(Walker, new Vector3(320f, 12f, 0f));
+                BodyReference WalkerBody = Preview.PhysicSimulation.Bodies[Walker];
+                WalkerBody.Awake = true;
+                WalkerBody.Pose.Position = new Vector3(320f, CharacterCenter + 0.9f, 0f);
+                WalkerBody.Velocity.Linear = Vector3.Zero;
+                WalkingCharacter.TargetVelocity = Vector2.UnitY;
+                WalkingCharacter.WasSupported = true;
+                Preview.Characters.UpdateSteps();
+                // Warm the movement and step dispatch on this disposable world.
+                Preview.Update();
+            }
+        }
+
+        private void CrossTerrainSeam(BodyHandle Walker, int Extent, int Spacing, float CenterHeight)
+        {
+            BodyReference Body = PhysicSimulation.Bodies[Walker];
+            for (int X = -Extent; X <= Extent; X += Spacing)
+            {
+                Body.Pose.Position = new Vector3(X, CenterHeight, 0f);
+                Body.Velocity.Linear = Vector3.Zero;
+                PhysicSimulation.Timestep(TimeStep);
+            }
         }
 
         public void Release(PlayerCharacter Who)
         {
-            if (Who == null || !IsActive || !CharacterBodies.TryGetValue(Who, out BodyHandle Handle))
+            if (Who == null || !IsActive || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
             {
                 return;
             }
@@ -443,11 +564,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who.Movement.Parkour.Cancel("Character released");
                 EndParkour(Who, Handle);
             }
-            CharacterBodies.Remove(Who);
+            DicBodyByCharacter.Remove(Who);
             BodyFrames.Remove(Who);
             Commanded.Remove(Who);
             Steered.Remove(Who);
             Who.Movement.BodyPhysics = null;
+            Who.Movement.WallRun.Reset();
             TypedIndex Shape = PhysicSimulation.Bodies[Handle].Collidable.Shape;
             PhysicSimulation.Shapes.Remove(Shape);
             PhysicSimulation.Bodies.Remove(Handle);
@@ -460,7 +582,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            if (!IsActive || !CharacterBodies.TryGetValue(Who, out BodyHandle Handle))
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
             {
                 return;
             }
@@ -489,7 +611,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public float HorizontalSpeed(PlayerCharacter Who)
         {
-            if (!IsActive || Who == null || !CharacterBodies.TryGetValue(Who, out BodyHandle Handle))
+            if (!IsActive || Who == null || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
             {
                 return 0f;
             }
@@ -500,12 +622,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool Jump(PlayerCharacter Who)
         {
-            if (Who.Movement.Swimming.Active || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.OnBike || Who.Combat.Incapacitated || (Who.Movement.Parkour != null
+            if (Who.Movement.Jumping.Airborne && IsActive && DicBodyByCharacter.TryGetValue(Who, out BodyHandle AirHandle))
+            {
+                BodyReference Runner = PhysicSimulation.Bodies[AirHandle];
+                if (Who.Movement.WallRun.Advance(Who, this, null, Runner.Velocity.Linear, Vector3.Zero, true, true, 0f, out Vector3 Push))
+                {
+                    Runner.Velocity.Linear = Push;
+                    PhysicSimulation.Awakener.AwakenBody(AirHandle);
+                    return true;
+                }
+
+                if (Who.Movement.Jumping.AirJumpsUsed >= Who.Movement.AirJumps)
+                {
+                    return false;
+                }
+
+                Who.Movement.Jumping.BeginAirJump();
+                Runner.Velocity.Linear = new Vector3(Runner.Velocity.Linear.X, CharacterMotion.JumpVelocity, Runner.Velocity.Linear.Z);
+                PhysicSimulation.Awakener.AwakenBody(AirHandle);
+                return true;
+            }
+            if (Who.Movement.Swimming.Active || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.OnBike
+                || Who.Combat.Incapacitated || (Who.Movement.Parkour != null
                 && Who.Movement.Parkour.IsActive) || (Who.Movement.CurrentPose != Pose.Stand && Who.Movement.CurrentPose != Pose.Crouch))
             {
                 return false;
             }
-            if (!IsActive || !CharacterBodies.TryGetValue(Who, out BodyHandle Handle))
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
             {
                 return false;
             }
@@ -522,26 +665,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // Throws the body up at the speed, in units per second, keeping its run. The controller is told the body jumps,
+        // so its support lets go instead of holding it to the ground; the throw does not count as one of its jumps.
+        public bool Launch(PlayerCharacter Who, float UpwardSpeed)
+        {
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
+            {
+                return false;
+            }
+
+            ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Handle);
+            BodyReference Body = PhysicSimulation.Bodies[Handle];
+            Body.Velocity.Linear = new Vector3(Body.Velocity.Linear.X, UpwardSpeed, Body.Velocity.Linear.Z);
+            Character.TryJump = true;
+            PhysicSimulation.Awakener.AwakenBody(Handle);
+            return true;
+        }
+
         internal Vector3 GetParkourFeet(PlayerCharacter Who)
         {
-            return PhysicSimulation.Bodies[CharacterBodies[Who]].Pose.Position - Vector3.UnitY * CharacterCenter;
+            return PhysicSimulation.Bodies[DicBodyByCharacter[Who]].Pose.Position - Vector3.UnitY * CharacterCenter;
+        }
+
+        internal bool HasGroundSupport(PlayerCharacter Who)
+        {
+            if (Characters.GetCharacterByBodyHandle(DicBodyByCharacter[Who]).Supported)
+            {
+                return true;
+            }
+
+            return GetFootGround(Who, Who.Position.X, Who.Position.Y, out GroundContact Contact) && Math.Abs(Contact.Height - Who.Position.Z) <= 2f;
         }
 
         internal bool GetFootGround(PlayerCharacter Who, float MapX, float MapY, out GroundContact Contact)
         {
             Contact = new GroundContact(Who.Position.Z, 0f, 0f);
             BodyHandle Handle;
-            if (!IsActive || !CharacterBodies.TryGetValue(Who, out Handle))
+            if (!IsActive || !DicBodyByCharacter.TryGetValue(Who, out Handle))
             {
                 return false;
             }
         
             Vector3 Feet = GetParkourFeet(Who);
             Vector3 Start = Feet + new Vector3(MapX - Who.Position.X, 12f, MapY - Who.Position.Y);
-            ParkourHit Hit = new ParkourHit();
-            Hit.Self = Handle;
-            Hit.StaticOnly = true;
-            PhysicSimulation.Sweep(new Sphere(.01f), new RigidPose(Start), new BodyVelocity(-Vector3.UnitY * 28f), 1f, Pool, ref Hit);
+            ParkourHit Hit = ProbeFootSupport(Handle, Start);
             if (!Hit.Hit || Hit.Overlap || Hit.Normal.Y < .6f)
             {
                 return false;
@@ -550,6 +717,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Height = Who.Position.Z + 12f - Hit.Fraction * 28f - .01f / Hit.Normal.Y;
             Contact = new GroundContact(Height, -Hit.Normal.X / Hit.Normal.Y, -Hit.Normal.Z / Hit.Normal.Y);
             return true;
+        }
+
+        private ParkourHit ProbeFootSupport(BodyHandle Handle, Vector3 Start)
+        {
+            ParkourHit Hit = new ParkourHit();
+            Hit.Self = Handle;
+            Hit.StaticOnly = true;
+            PhysicSimulation.Sweep(new Sphere(.01f), new RigidPose(Start), new BodyVelocity(-Vector3.UnitY * 28f), 1f, Pool, ref Hit);
+            return Hit;
         }
 
         internal Vector3 GetParkourSupportOffset(PlayerCharacter Who)
@@ -567,24 +743,239 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Who.Movement.Parkour.Landing - GetParkourFeet(Who);
         }
 
-        internal ParkourHit ProbeParkour(PlayerCharacter Who, Vector3 From, Vector3 Displacement)
+        internal ParkourHit ProbeParkour(PlayerCharacter Who, Vector3 From, Vector3 Displacement, bool WallsOnly = false)
         {
             ParkourHit Hit = new ParkourHit();
-            Hit.Self = CharacterBodies[Who];
+            Hit.Self = DicBodyByCharacter[Who];
             Hit.StaticOnly = true;
-            PhysicSimulation.Sweep(new Sphere(1f), new RigidPose(From), new BodyVelocity(Displacement), 1f, Pool, ref Hit);
+            Hit.WallsOnly = WallsOnly;
+            float Radius = 1f;
+            if (WallsOnly)
+            {
+                Radius = .01f;
+            }
+            PhysicSimulation.Sweep(new Sphere(Radius), new RigidPose(From), new BodyVelocity(Displacement), 1f, Pool, ref Hit);
             return Hit;
         }
 
-        internal ParkourHit SweepParkour(PlayerCharacter Who, Vector3 Feet, Vector3 Displacement)
+        internal float GetWallAdjacentDescent(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To, float Reach)
+        {
+            Vector3 Feet = GetParkourFeet(Character);
+            Vector3 Start = Feet + JumpOffset(Character.Position, From);
+            Vector3 End = Feet + JumpOffset(Character.Position, To);
+            int Samples = Math.Max(1, Convert.ToInt32(MathF.Ceiling(Vector3.Distance(Start, End) / PracticeMath.ToUnits(.25f))));
+            int AdjacentSamples = 0;
+            for (int S = 0; S < Samples; S++)
+            {
+                Vector3 Point = Vector3.Lerp(Start, End, (S + .5f) / Samples);
+                foreach (Vector3 WallDirection in ArrayWallDirection)
+                {
+                    if (ProbeParkour(Character, Point, WallDirection * Reach, true).Hit)
+                    {
+                        AdjacentSamples++;
+                        break;
+                    }
+                }
+            }
+            return (From.Z - To.Z) * AdjacentSamples / Samples;
+        }
+
+        internal ParkourHit SweepParkour(PlayerCharacter Who, Vector3 Feet, Vector3 Displacement, PlayerCharacter PassThrough = null)
         {
             ParkourHit Hit = new ParkourHit();
-            Hit.Self = CharacterBodies[Who];
+            Hit.Self = DicBodyByCharacter[Who];
+            if (PassThrough != null && DicBodyByCharacter.TryGetValue(PassThrough, out BodyHandle PassThroughBody))
+            {
+                Hit.AllowsPassThrough = true;
+                Hit.PassThrough = PassThroughBody;
+            }
             // A small inset avoids treating resting contact as an initial overlap.
             // The live, full-sized cylinder still participates in the physics step.
             Cylinder Shape = new Cylinder(CharacterRadius - 0.1f, CharacterLength - 0.2f);
             PhysicSimulation.Sweep(Shape, new RigidPose(Feet + Vector3.UnitY * CharacterCenter), new BodyVelocity(Displacement), 1f, Pool, ref Hit);
             return Hit;
+        }
+
+        internal bool GetJumpGround(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 Point, out Microsoft.Xna.Framework.Vector3 Ground)
+        {
+            Ground = Point;
+            Vector3 Offset = JumpOffset(Who.Position, Point);
+            ParkourHit Hit = new ParkourHit();
+            Hit.Self = DicBodyByCharacter[Who];
+            Hit.StaticOnly = true;
+            Vector3 Start = GetParkourFeet(Who) + Offset + Vector3.UnitY * 3f;
+            PhysicSimulation.Sweep(new Sphere(.01f), new RigidPose(Start), new BodyVelocity(-Vector3.UnitY * 6f), 1f, Pool, ref Hit);
+            if (!Hit.Hit || Hit.Overlap || Hit.Normal.Y < .6f)
+            {
+                return false;
+            }
+            Ground.Z += 3f - Hit.Fraction * 6f - .01f / Hit.Normal.Y;
+            return true;
+        }
+
+        internal bool HasTraversalWall(PlayerCharacter Character, Microsoft.Xna.Framework.Vector3 Position, Microsoft.Xna.Framework.Vector3 Normal)
+        {
+            Vector3 Feet = GetParkourFeet(Character) + JumpOffset(Character.Position, Position);
+            Vector3 Inward = new Vector3(-Normal.X, 0f, -Normal.Y);
+            ParkourHit Wall = ProbeParkour(Character, Feet + Vector3.UnitY * .1f, Inward * (CharacterRadius + CharacterMargin + 3f), true);
+            if (Wall.Hit && Vector3.Dot(Wall.Normal, -Inward) > .94f)
+            {
+                return true;
+            }
+            return Character.Combat.TemporaryStrideSupport && TraversalSurfaces.HasTemporaryWall(Character.SharedMapContex.CurrentMapInfo, Position, -Normal,
+                CharacterRadius + CharacterMargin + 3f);
+        }
+
+        internal bool IsTraversalStepClear(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To, PlayerCharacter PassThrough = null)
+        {
+            ParkourHit Hit = GetTraversalHit(Who, From, To, PassThrough);
+            return !Hit.Hit || Hit.Fraction >= .999f;
+        }
+
+        public bool GetTraversalPointThroughSolids(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 To, float ThicknessFeet, float Fraction,
+            out Microsoft.Xna.Framework.Vector3 Point)
+        {
+            Point = Who.Position;
+            Vector3 Displacement = JumpOffset(Who.Position, To);
+            float Distance = Displacement.Length();
+            if (Distance < .01f)
+            {
+                return true;
+            }
+
+            float MaximumThickness = PracticeMath.ToUnits(ThicknessFeet);
+            Vector3 Direction = Displacement / Distance;
+            Vector3 Center = GetParkourFeet(Who) + Vector3.UnitY * CharacterCenter;
+            Cylinder Shape = new Cylinder(CharacterRadius - .1f, CharacterLength - .2f);
+            List<CollidableReference> ListCheckedCollider = new List<CollidableReference>();
+            while (true)
+            {
+                ParkourHit Entrance = new ParkourHit { Self = DicBodyByCharacter[Who], ListIgnoredCollider = ListCheckedCollider };
+                PhysicSimulation.Sweep(Shape, new RigidPose(Center), new BodyVelocity(Displacement), 1f, Pool, ref Entrance);
+                if (!Entrance.Hit || Entrance.Fraction >= .9999f)
+                {
+                    Point = Microsoft.Xna.Framework.Vector3.Lerp(Who.Position, To, Fraction);
+                    return true;
+                }
+
+                CollidableReference Collider = Entrance.Collider;
+                if (Entrance.Overlap || Collider.Mobility != CollidableMobility.Static || IsTerrainHandle(Collider.StaticHandle))
+                {
+                    return false;
+                }
+
+                ParkourHit Exit = new ParkourHit { Self = Entrance.Self, LimitsCollider = true, RequiredCollider = Collider };
+                PhysicSimulation.Sweep(Shape, new RigidPose(Center + Displacement), new BodyVelocity(-Displacement), 1f, Pool, ref Exit);
+                if (!Exit.Hit || Exit.Overlap || Exit.Fraction * Distance < .05f)
+                {
+                    return false;
+                }
+                float Thickness = GetTraversalThickness(Collider, Center, Displacement, Direction, Distance);
+                if (Thickness <= 0f)
+                {
+                    Vector3 ContactOffset = Entrance.Contact - Center;
+                    ContactOffset -= Direction * Vector3.Dot(ContactOffset, Direction);
+                    Thickness = GetTraversalThickness(Collider, Center + ContactOffset, Displacement, Direction, Distance);
+                }
+                if (Thickness <= 0f || Thickness > MaximumThickness + .01f)
+                {
+                    return false;
+                }
+
+                float ExitFraction = 1f - Exit.Fraction;
+                if (Fraction >= Entrance.Fraction && Fraction <= ExitFraction + .05f / Distance)
+                {
+                    // Land beyond the swept collider even when the current movement step ends inside it.
+                    Fraction = Math.Min(1f, ExitFraction + .05f / Distance);
+                }
+                ListCheckedCollider.Add(Collider);
+            }
+        }
+
+        private float GetTraversalThickness(CollidableReference Collider, Vector3 Center, Vector3 Displacement, Vector3 Direction, float Distance)
+        {
+            TraversalSurfaceHit Front = new TraversalSurfaceHit { Collider = Collider };
+            PhysicSimulation.RayCast(Center, Direction, Distance, ref Front);
+            TraversalSurfaceHit Back = new TraversalSurfaceHit { Collider = Collider };
+            PhysicSimulation.RayCast(Center + Displacement, -Direction, Distance, ref Back);
+            if (!Front.Hit || !Back.Hit)
+            {
+                return 0f;
+            }
+
+            float Thickness = Distance - Front.Distance - Back.Distance;
+            if (Vector3.Dot(Front.Normal, Back.Normal) < -.995f)
+            {
+                Thickness *= MathF.Abs(Vector3.Dot(Front.Normal, Direction));
+            }
+            return Thickness;
+        }
+
+        private bool IsTerrainHandle(StaticHandle Handle)
+        {
+            for (int M = 0; M < MapMeshCount; M++)
+            {
+                if (MapMeshHandles[M].Equals(Handle))
+                {
+                    return true;
+                }
+            }
+            foreach (List<StaticHandle> ListTerrain in DicTerrainMeshHandleByChunk.Values)
+            {
+                if (ListTerrain.Contains(Handle))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal ParkourHit GetTraversalHit(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To, PlayerCharacter PassThrough = null)
+        {
+            Vector3 Displacement = JumpOffset(From, To);
+            if (Displacement.LengthSquared() < 0.0001f)
+            {
+                return new ParkourHit();
+            }
+            return SweepParkour(Who, GetParkourFeet(Who) + JumpOffset(Who.Position, From), Displacement, PassThrough);
+        }
+
+        internal PlayerCharacter GetCollidingCharacter(CollidableReference Collider)
+        {
+            if (Collider.Mobility == CollidableMobility.Static)
+            {
+                return null;
+            }
+            foreach (KeyValuePair<PlayerCharacter, BodyHandle> BodyEntry in DicBodyByCharacter)
+            {
+                if (BodyEntry.Value.Equals(Collider.BodyHandle))
+                {
+                    return BodyEntry.Key;
+                }
+            }
+            return null;
+        }
+
+        internal void MoveTraversalBody(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 Position)
+        {
+            BodyHandle Handle = DicBodyByCharacter[Who];
+            Who.Position = Position;
+            Who.WorldMatrix = Who.RotationMatrix * Microsoft.Xna.Framework.Matrix.CreateTranslation(Position);
+            BodyReference Body = PhysicSimulation.Bodies[Handle];
+            Body.Pose.Position = ToPhysics(Who);
+            PhysicSimulation.Bodies.UpdateBounds(Handle);
+            Body.Velocity.Linear = Vector3.Zero;
+            if (Who.Movement.CurrentPose == Pose.Climb)
+            {
+                // The ladder controller supplies the vertical motion.
+                Body.Velocity.Linear.Y = CharacterMotion.Gravity * TimeStep;
+            }
+            PhysicSimulation.Awakener.AwakenBody(Handle);
+        }
+
+        private static Vector3 JumpOffset(Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To)
+        {
+            return new Vector3(To.X - From.X, To.Z - From.Z, To.Y - From.Y);
         }
 
         public bool TryParkour(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 MapDirection)
@@ -622,8 +1013,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         ParkourMotion DetectParkour(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 MapDirection)
         {
             BodyHandle Handle;
-            if (!IsActive || Who == null || Who.Movement.Body == null || Who.Movement.OnBike || Who.Movement.DungeonPose || Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.WasInWater
-                || !CharacterBodies.TryGetValue(Who, out Handle) || Who.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Drawing || (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive))
+            if (!IsActive || Who == null || Who.Movement.Body == null || Who.Movement.OnBike || Who.Movement.DungeonPose || Who.Movement.Seating.Active || Who.Movement.BedRest.Active
+                || Who.Movement.Pickup.Active || Who.Movement.HandingItem || Who.Movement.WasInWater
+                || !DicBodyByCharacter.TryGetValue(Who, out Handle) || Who.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Drawing || (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive))
             {
                 return null;
             }
@@ -642,7 +1034,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void BeginParkour(PlayerCharacter Who, ParkourMotion Motion)
         {
-            BodyHandle Handle = CharacterBodies[Who];
+            BodyHandle Handle = DicBodyByCharacter[Who];
             ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Handle);
             Motion.HorizontalForce = Character.MaximumHorizontalForce;
             Motion.VerticalForce = Character.MaximumVerticalForce;
@@ -661,15 +1053,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who.Movement.CurrentPose = Pose.MidAir;
             }
-            Who.Animation.PlayMotion(Motion.AnimationName, false);
+            Who.Animation.BeginParkourAnimation(Motion);
             PhysicSimulation.Awakener.AwakenBody(Handle);
         }
 
         void UpdateParkour()
         {
-            foreach (KeyValuePair<PlayerCharacter, BodyHandle> Pair in CharacterBodies)
+            foreach (KeyValuePair<PlayerCharacter, BodyHandle> CharacterBodyEntry in DicBodyByCharacter)
             {
-                ParkourMotion Motion = Pair.Key.Movement.Parkour;
+                ParkourMotion Motion = CharacterBodyEntry.Key.Movement.Parkour;
                 if (Motion == null || !Motion.Driving)
                 {
                     continue;
@@ -677,16 +1069,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 Velocity = Vector3.Zero;
                 if (Motion.IsActive)
                 {
-                    Velocity = Motion.Tick(this, Pair.Key, TimeStep);
+                    Velocity = Motion.Tick(this, CharacterBodyEntry.Key, TimeStep);
                 }
                 if (!Motion.IsActive)
                 {
-                    EndParkour(Pair.Key, Pair.Value);
+                    EndParkour(CharacterBodyEntry.Key, CharacterBodyEntry.Value);
                     continue;
                 }
-                BodyReference Body = PhysicSimulation.Bodies[Pair.Value];
+                BodyReference Body = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                 Body.Velocity.Linear = Velocity + Vector3.UnitY * (CharacterMotion.Gravity * TimeStep);
-                PhysicSimulation.Awakener.AwakenBody(Pair.Value);
+                PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
             }
         }
 
@@ -709,17 +1101,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Motion.Phase == ParkourPhase.Complete)
             {
                 Who.Movement.CurrentPose = Pose.Stand;
-                Who.Animation.PlayMotion("Idle", true);
-            }
-            else
-            {
-                Who.Animation.PlayMotion("Idle", true);
             }
         }
 
         public void Teleport(PlayerCharacter Who)
         {
-            if (!IsActive || Who == null || !CharacterBodies.TryGetValue(Who, out BodyHandle Handle))
+            if (!IsActive || Who == null || !DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
             {
                 return;
             }
@@ -731,7 +1118,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             BodyReference Body = PhysicSimulation.Bodies[Handle];
             Who.Movement.Jumping.Reset();
+            Who.Movement.Dash.Reset();
+            Who.Movement.Flight.Reset();
             Who.Movement.WallBrace.Reset();
+            Who.Movement.WallRun.Reset();
             Body.Pose.Position = ToPhysics(Who);
             Body.Velocity.Linear = Vector3.Zero;
             PhysicSimulation.Awakener.AwakenBody(Handle);
@@ -746,10 +1136,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             SolidStamp = Stamp;
-            ReplaceSolids(Blocking(Furniture, Buildings));
+            ReplaceSolids(Blocking(Furniture, Buildings), Buildings);
         }
 
         public void SyncChunkSolids(MapInfo Chunk)
+        {
+            SyncChunkSolids(Chunk, null);
+        }
+
+        internal void SyncChunkSolids(MapInfo Chunk, HashSet<Microsoft.Xna.Framework.Point> SetCells)
         {
             if (Chunk == null)
             {
@@ -759,11 +1154,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Stamp = Fingerprint(Chunk.LooseFurniture, Chunk.LooseBuildings);
             if (Chunk.Scatter != null)
             {
+                Stamp = Stamp * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Chunk.Scatter);
                 Stamp = Stamp * 31 + Chunk.Scatter.Count;
-                Stamp = Stamp * 31 + PictureOptions.Trees;
             }
 
-            if (ChunkSolidStamp.TryGetValue(Chunk, out int Known) && Known == Stamp)
+            bool Scoped = DicForestCells.TryGetValue(Chunk, out HashSet<Microsoft.Xna.Framework.Point> SetPrevious);
+            bool SameArea = SetCells == null && !Scoped || Scoped && SetCells != null && SetPrevious.SetEquals(SetCells);
+            if (SameArea && ChunkSolidStamp.TryGetValue(Chunk, out int Known) && Known == Stamp)
             {
                 return;
             }
@@ -772,10 +1169,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ChunkSolidStamp[Chunk] = Stamp;
             List<BoxVolume> ListSolids = new List<BoxVolume>();
             StructureWorld.Solids(Chunk.LooseFurniture, Chunk.LooseBuildings, Microsoft.Xna.Framework.Vector2.Zero, ListSolids);
+            AddWalkSurfaces(Chunk.LooseBuildings, ListSolids);
 
-            ForestScatter.Collect(Chunk, ListSolids);
-            ChunkSolids[Chunk] = AddSolids(ListSolids, SimOrigin.Shift(Chunk));
+            List<TreeTrunk> ListTrunks = new List<TreeTrunk>();
+            if (SetCells == null)
+            {
+                ForestScatter.Collect(Chunk, ListSolids, ListTrunks);
+            }
+            else
+            {
+                DicForestCells[Chunk] = new HashSet<Microsoft.Xna.Framework.Point>(SetCells);
+                ChunkSolidQuery.CollectNearby(Chunk, SetCells, ListSolids, ListTrunks);
+            }
+            Microsoft.Xna.Framework.Vector3 Shift = SimOrigin.Shift(Chunk);
+            List<StaticHandle> ListHandles = AddSolids(ListSolids, Shift);
+            AddPieceMeshes(Chunk.LooseBuildings, Shift, ListHandles);
+            foreach (TreeTrunk Trunk in ListTrunks)
+            {
+                if (!DicTrunkHulls.TryGetValue(Trunk.Collider, out TrunkHull SourceHull))
+                {
+                    SourceHull = new TrunkHull(Trunk, Pool);
+                    DicTrunkHulls.Add(Trunk.Collider, SourceHull);
+                }
+                float Scale = Trunk.Scale / SourceHull.Scale;
+                Matrix3x3.CreateScale(new Vector3(Scale), out Matrix3x3 Transform);
+                // Each static owns its buffers so a streamed chunk can release them independently.
+                ConvexHullHelper.CreateTransformedCopy(SourceHull.Shape, Transform, Pool, out ConvexHull Hull);
+                Microsoft.Xna.Framework.Vector3 Origin = Trunk.Position + Shift;
+                Vector3 Location = new Vector3(Origin.X, Origin.Y, Origin.Z) + SourceHull.Center * Scale;
+                StaticHandle Handle = PhysicSimulation.Statics.Add(new StaticDescription(Location, PhysicSimulation.Shapes.Add(Hull)));
+                ListHandles.Add(Handle);
+            }
+            DicScatteredSolidHandleByChunk[Chunk] = ListHandles;
             NoteChunk(Chunk);
+        }
+
+        private sealed class TrunkHull
+        {
+            public readonly ConvexHull Shape;
+            public readonly Vector3 Center;
+            public readonly float Scale;
+
+            public TrunkHull(TreeTrunk Trunk, BufferPool Pool)
+            {
+                Scale = Trunk.Scale;
+                Vector3[] ArrayPoints = new Vector3[Trunk.Collider.ArrayVertices.Length];
+                for (int P = 0; P < ArrayPoints.Length; P++)
+                {
+                    Microsoft.Xna.Framework.Vector3 Point = Trunk.Collider.ArrayVertices[P] * Scale;
+                    ArrayPoints[P] = new Vector3(Point.X, Point.Y, Point.Z);
+                }
+                Shape = new ConvexHull(ArrayPoints, Pool, out Center);
+            }
         }
 
         /// <summary>
@@ -798,7 +1243,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListFarStructure.Clear();
-            foreach (Structure ActiveStructure in StructureSolids.Keys)
+            foreach (Structure ActiveStructure in DicSolidHandleByStructure.Keys)
             {
                 if (!NearStructure.Contains(ActiveStructure))
                 {
@@ -814,7 +1259,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool HoldsStructure(Structure Owner)
         {
-            return Owner != null && StructureSolids.ContainsKey(Owner);
+            return Owner != null && DicSolidHandleByStructure.ContainsKey(Owner);
         }
 
         void SyncStructure(Structure Owner)
@@ -829,16 +1274,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StructureSolidStamp[Owner] = Stamp;
             List<BoxVolume> ListSolids = new List<BoxVolume>();
             StructureWorld.Solids(Owner.Furniture, Owner.Buildings, Microsoft.Xna.Framework.Vector2.Zero, ListSolids);
-            StructureSolids[Owner] = AddSolids(ListSolids, SimOrigin.Shift(Owner.OriginX, Owner.OriginY));
+            AddWalkSurfaces(Owner.Buildings, ListSolids);
+            Microsoft.Xna.Framework.Vector3 Shift = SimOrigin.Shift(Owner.OriginX, Owner.OriginY);
+            List<StaticHandle> ListHandles = AddSolids(ListSolids, Shift);
+            AddPieceMeshes(Owner.Buildings, Shift, ListHandles);
+            DicSolidHandleByStructure[Owner] = ListHandles;
             NoteStructure(Owner);
         }
 
         void ClearStructureSolids(Structure Owner)
         {
-            if (StructureSolids.TryGetValue(Owner, out List<StaticHandle> ListHandles))
+            if (DicSolidHandleByStructure.TryGetValue(Owner, out List<StaticHandle> ListHandles))
             {
                 RemoveHandles(ListHandles);
-                StructureSolids.Remove(Owner);
+                DicSolidHandleByStructure.Remove(Owner);
             }
 
             StructureSolidStamp.Remove(Owner);
@@ -870,16 +1319,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListHandles;
         }
 
+        void AddPieceMeshes(IList<BuildingItem> Buildings, Microsoft.Xna.Framework.Vector3 Shift, List<StaticHandle> ListHandles)
+        {
+            if (Buildings == null)
+            {
+                return;
+            }
+
+            foreach (BuildingItem Piece in Buildings)
+            {
+                if (Piece == null)
+                {
+                    continue;
+                }
+
+                int WalkCount = Piece.WalkTriangleCount();
+                if (WalkCount > 0 && Piece.Kind == BuildingKind.Floor)
+                {
+                    ListHandles.Add(AddPieceMesh(Piece.WalkTriangles(), WalkCount, Shift));
+                }
+
+                int SolidCount = Piece.SolidTriangleCount();
+                if (SolidCount > 0)
+                {
+                    ListHandles.Add(AddPieceMesh(Piece.SolidTriangles(), SolidCount, Shift));
+                }
+            }
+        }
+
+        StaticHandle AddPieceMesh(IEnumerable<PieceTriangle> Faces, int Count, Microsoft.Xna.Framework.Vector3 Shift)
+        {
+            Pool.Take(Count * 2, out Buffer<Triangle> Triangles);
+            int T = 0;
+            foreach (PieceTriangle Face in Faces)
+            {
+                Vector3 A = new Vector3(Face.A.X + Shift.X, Face.A.Z + Shift.Y, Face.A.Y + Shift.Z);
+                Vector3 B = new Vector3(Face.B.X + Shift.X, Face.B.Z + Shift.Y, Face.B.Y + Shift.Z);
+                Vector3 C = new Vector3(Face.C.X + Shift.X, Face.C.Z + Shift.Y, Face.C.Y + Shift.Z);
+                Triangles[T++] = new Triangle(A, B, C);
+                Triangles[T++] = new Triangle(A, C, B);
+            }
+
+            Mesh Shape = new Mesh(Triangles, Vector3.One, Pool);
+            return PhysicSimulation.Statics.Add(new StaticDescription(Vector3.Zero, PhysicSimulation.Shapes.Add(Shape)));
+        }
+
         void ClearChunkSolids(MapInfo Chunk)
         {
-            if (Chunk == null || !ChunkSolids.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
+            if (Chunk == null || !DicScatteredSolidHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListHandles))
             {
                 ChunkSolidStamp.Remove(Chunk);
                 return;
             }
 
             RemoveHandles(ListHandles);
-            ChunkSolids.Remove(Chunk);
+            DicForestCells.Remove(Chunk);
+            DicScatteredSolidHandleByChunk.Remove(Chunk);
             ChunkSolidStamp.Remove(Chunk);
             ForgetChunk(Chunk);
         }
@@ -908,12 +1403,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RebaseChunks.Clear();
-            foreach (MapInfo Chunk in ChunkMeshes.Keys)
+            foreach (MapInfo Chunk in DicTerrainMeshHandleByChunk.Keys)
             {
                 RebaseChunks.Add(Chunk);
             }
 
-            foreach (MapInfo Chunk in ChunkSolids.Keys)
+            foreach (MapInfo Chunk in DicScatteredSolidHandleByChunk.Keys)
             {
                 if (!RebaseChunks.Contains(Chunk))
                 {
@@ -928,12 +1423,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ChunkFrames.TryGetValue(Chunk, out SimOrigin.Frame Prev) && !Prev.Same(Next))
                 {
                     Microsoft.Xna.Framework.Vector3 Step = SimOrigin.Move(Prev, Next);
-                    if (ChunkMeshes.TryGetValue(Chunk, out List<StaticHandle> ListMeshes))
+                    if (DicTerrainMeshHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListMeshes))
                     {
                         Slide(ListMeshes, Step);
                     }
 
-                    if (ChunkSolids.TryGetValue(Chunk, out List<StaticHandle> ListSolids))
+                    if (DicScatteredSolidHandleByChunk.TryGetValue(Chunk, out List<StaticHandle> ListSolids))
                     {
                         Slide(ListSolids, Step);
                     }
@@ -943,7 +1438,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RebaseStructures.Clear();
-            foreach (Structure Owner in StructureSolids.Keys)
+            foreach (Structure Owner in DicSolidHandleByStructure.Keys)
             {
                 RebaseStructures.Add(Owner);
             }
@@ -952,7 +1447,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Structure Owner = RebaseStructures[R];
                 SimOrigin.Frame Next = SimOrigin.Of(Owner.OriginX, Owner.OriginY);
-                if (StructureFrames.TryGetValue(Owner, out SimOrigin.Frame Prev) && !Prev.Same(Next) && StructureSolids.TryGetValue(Owner, out List<StaticHandle> ListHandles))
+                if (StructureFrames.TryGetValue(Owner, out SimOrigin.Frame Prev) && !Prev.Same(Next) && DicSolidHandleByStructure.TryGetValue(Owner, out List<StaticHandle> ListHandles))
                 {
                     Slide(ListHandles, SimOrigin.Move(Prev, Next));
                 }
@@ -961,9 +1456,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             RebasePeople.Clear();
-            foreach (PlayerCharacter Who in CharacterBodies.Keys)
+            foreach (PlayerCharacter CharacterToRebase in DicBodyByCharacter.Keys)
             {
-                RebasePeople.Add(Who);
+                RebasePeople.Add(CharacterToRebase);
             }
 
             for (int R = 0; R < RebasePeople.Count; R++)
@@ -979,7 +1474,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Map = Who.SharedMapContex.CurrentMapInfo;
                 }
                 SimOrigin.Frame Next = SimOrigin.Of(Map);
-                if (Who != null && BodyFrames.TryGetValue(Who, out SimOrigin.Frame Prev) && !Prev.Same(Next) && CharacterBodies.TryGetValue(Who, out BodyHandle Handle))
+                if (Who != null && BodyFrames.TryGetValue(Who, out SimOrigin.Frame Prev) && !Prev.Same(Next) && DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
                 {
                     Slide(Handle, SimOrigin.Move(Prev, Next));
                     if (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive)
@@ -1008,7 +1503,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void ForgetChunk(MapInfo Chunk)
         {
-            if (Chunk == null || ChunkMeshes.ContainsKey(Chunk) || ChunkSolids.ContainsKey(Chunk))
+            if (Chunk == null || DicTerrainMeshHandleByChunk.ContainsKey(Chunk) || DicScatteredSolidHandleByChunk.ContainsKey(Chunk))
             {
                 return;
             }
@@ -1102,7 +1597,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     FurnitureItem Box = Furniture[F];
                     if (Box != null && Box.BlocksBody())
                     {
-                        ListSolids.Add(Box.Body);
+                        ListSolids.AddRange(Box.CollisionVolumes());
                     }
                 }
             }
@@ -1112,64 +1607,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int B = 0; B < Buildings.Count; B++)
                 {
                     BuildingItem Box = Buildings[B];
-                    if (Box != null && Box.BlocksBody())
+                    if (Box == null)
+                    {
+                        continue;
+                    }
+                    if (Box.BlocksBody())
                     {
                         ListSolids.Add(Box.Body);
+                    }
+                    if (Box.BlocksWithModel())
+                    {
+                        ListSolids.AddRange(Box.ModelSolids());
                     }
                 }
             }
 
+            AddWalkSurfaces(Buildings, ListSolids);
             return ListSolids;
         }
 
-        private void ReplaceSolids(IList<BoxVolume> Solids)
+        static void AddWalkSurfaces(IList<BuildingItem> Buildings, List<BoxVolume> Solids)
         {
-            if (!IsActive)
-            {
-                Start();
-            }
-
-            ClearSolids();
-            if (Solids == null)
+            if (Buildings == null)
             {
                 return;
             }
 
-            for (int S = 0; S < Solids.Count; S++)
+            foreach (BuildingItem Building in Buildings)
             {
-                BoxVolume Placed = Solids[S];
-                if (Placed.Width <= 0.01f || Placed.Height <= 0.01f || Placed.Length <= 0.01f)
+                if (Building == null)
                 {
                     continue;
                 }
 
-                Box Shape = new Box(Placed.Width, Placed.Height, Placed.Length);
-                Vector3 Center = new Vector3(Placed.Position.X, Placed.Position.Z + Placed.Height * 0.5f, Placed.Position.Y);
-                Quaternion Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Placed.Angle);
-                StaticHandle Handle = PhysicSimulation.Statics.Add(new StaticDescription(new RigidPose(Center, Rotation), PhysicSimulation.Shapes.Add(Shape)));
-                if (SolidHandles == null || SolidCount == SolidHandles.Length)
+                if (Building.Kind == BuildingKind.Stairs)
                 {
-                    int NewLength;
-                    if (SolidHandles == null)
-                    {
-                        NewLength = 8;
-                    }
-                    else
-                    {
-                        NewLength = SolidHandles.Length * 2;
-                    }
-                    StaticHandle[] ArrayGrown = new StaticHandle[NewLength];
-                    if (SolidHandles != null)
-                    {
-                        Array.Copy(SolidHandles, ArrayGrown, SolidCount);
-                    }
-
-                    SolidHandles = ArrayGrown;
+                    Solids.AddRange(Building.ModelSolids());
                 }
-
-                SolidHandles[SolidCount] = Handle;
-                SolidCount++;
+                else
+                {
+                    Solids.AddRange(Building.FloorSurfaces());
+                }
             }
+        }
+
+        private void ReplaceSolids(List<BoxVolume> Solids, IList<BuildingItem> Buildings)
+        {
+            ClearSolids();
+            List<StaticHandle> ListHandles = AddSolids(Solids, Microsoft.Xna.Framework.Vector3.Zero);
+            AddPieceMeshes(Buildings, Microsoft.Xna.Framework.Vector3.Zero, ListHandles);
+            SolidHandles = ListHandles.ToArray();
+            SolidCount = SolidHandles.Length;
         }
 
         private void ClearSolids()
@@ -1192,8 +1680,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void Drive()
         {
-            Microsoft.Xna.Framework.Vector2 Gust = Climate.Now.Wind;
-            bool Windy = Gust.LengthSquared() >= 0.04f;
+            Microsoft.Xna.Framework.Vector2 Gust = WindPush.GetSlideVelocity(Climate.Now.Wind);
+            bool Windy = Gust != Microsoft.Xna.Framework.Vector2.Zero;
             Vector2 Wind;
             if (Windy)
             {
@@ -1203,25 +1691,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Wind = Vector2.Zero;
             }
-            foreach (KeyValuePair<PlayerCharacter, BodyHandle> Pair in CharacterBodies)
+            foreach (KeyValuePair<PlayerCharacter, BodyHandle> CharacterBodyEntry in DicBodyByCharacter)
             {
-                PlayerCharacter Who = Pair.Key;
+                PlayerCharacter Who = CharacterBodyEntry.Key;
                 if (Who == null)
                 {
                     continue;
                 }
                 if (Who.Movement.Parkour != null && Who.Movement.Parkour.IsActive)
                 {
+                    Who.Movement.WallRun.Reset();
                     Who.Movement.WallBrace.Reset();
-                    Characters.GetCharacterByBodyHandle(Pair.Value).TargetVelocity = Vector2.Zero;
+                    Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value).TargetVelocity = Vector2.Zero;
                     continue;
                 }
 
                 if (Who.Movement.Seating.Active || Who.Movement.BedRest.Active || Who.Movement.Pickup.Active || Who.Movement.HandingItem)
                 {
+                    Who.Movement.WallRun.Reset();
                     Who.Movement.WallBrace.Reset();
-                    Characters.GetCharacterByBodyHandle(Pair.Value).TargetVelocity = Vector2.Zero;
-                    BodyReference SeatedBody = PhysicSimulation.Bodies[Pair.Value];
+                    Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value).TargetVelocity = Vector2.Zero;
+                    BodyReference SeatedBody = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                     SeatedBody.Velocity.Linear = new Vector3(0f, SeatedBody.Velocity.Linear.Y, 0f);
                     continue;
                 }
@@ -1233,10 +1723,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 Who.Movement.Locomotion.DesiredSpeed = Base.Length();
 
+                if (Who.Movement.Dash.Active)
+                {
+                    Who.Movement.WallRun.Reset();
+                    ref CharacterController Dasher = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
+                    BodyReference DashBody = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
+                    Microsoft.Xna.Framework.Vector2 DashDirection = Who.Movement.Dash.Direction;
+                    Dasher.ViewDirection = new Vector3(DashDirection.X, 0f, DashDirection.Y);
+                    Dasher.TargetVelocity = new Vector2(0f, Who.Movement.Dash.UnitsPerSecond);
+                    DashBody.Velocity.Linear = new Vector3(DashDirection.X, 0f, DashDirection.Y) * Who.Movement.Dash.UnitsPerSecond;
+                    Who.Movement.Dash.Advance(TimeStep);
+                    PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
+                    continue;
+                }
+
+                if (Who.Movement.Flight.Active)
+                {
+                    Who.Movement.WallRun.Reset();
+                    ref CharacterController Flyer = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
+                    BodyReference FlightBody = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
+                    Vector3 Forward = Flyer.ViewDirection;
+                    Vector3 Right = new Vector3(Forward.Z, 0f, -Forward.X);
+                    Vector3 Desired = Right * Base.X + Forward * Base.Y;
+                    FlightBody.Velocity.Linear = new Vector3(Desired.X, Who.Movement.Flight.GetVerticalSpeed(), Desired.Z);
+                    Flyer.TargetVelocity = Base;
+                    Who.Movement.Flight.Advance(TimeStep);
+                    PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
+                    continue;
+                }
+
                 if (Who.Movement.Swimming.Active)
                 {
-                    ref CharacterController Swimmer = ref Characters.GetCharacterByBodyHandle(Pair.Value);
-                    BodyReference SwimBody = PhysicSimulation.Bodies[Pair.Value];
+                    Who.Movement.WallRun.Reset();
+                    ref CharacterController Swimmer = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
+                    BodyReference SwimBody = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                     float SpeedLimit = Who.Movement.BaseMoveSpeed * .65f * Who.Movement.SwimPace;
                     Vector3 Forward = Swimmer.ViewDirection;
                     Forward.Y = 0f;
@@ -1260,7 +1780,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Velocity.Y += CharacterMotion.Gravity * TimeStep;
                     SwimBody.Velocity.Linear = Velocity;
                     Swimmer.TargetVelocity = Vector2.Zero;
-                    PhysicSimulation.Awakener.AwakenBody(Pair.Value);
+                    PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
                     continue;
                 }
 
@@ -1270,17 +1790,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 if (Who.Movement.Jumping.AdvanceLaunch(TimeStep))
                 {
-                    ref CharacterController Jumper = ref Characters.GetCharacterByBodyHandle(Pair.Value);
+                    ref CharacterController Jumper = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
                     if (Jumper.Supported)
                     {
                         Jumper.TryJump = true;
-                        PhysicSimulation.Awakener.AwakenBody(Pair.Value);
+                        PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
                     }
                 }
-                ref CharacterController AirCharacter = ref Characters.GetCharacterByBodyHandle(Pair.Value);
+                ref CharacterController AirCharacter = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
                 if (!AirCharacter.Supported && JumpMotion.UsesGroundBody(Who))
                 {
-                    BodyReference AirBody = PhysicSimulation.Bodies[Pair.Value];
+                    BodyReference AirBody = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                     Vector3 Forward = AirCharacter.ViewDirection;
                     Vector3 Right = new Vector3(Forward.Z, 0f, -Forward.X);
                     Vector3 Desired = Right * Base.X + Forward * Base.Y;
@@ -1288,16 +1808,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Microsoft.Xna.Framework.Vector2 AirVelocity = CharacterMotion.GetAirVelocity(new Microsoft.Xna.Framework.Vector2(Velocity.X, Velocity.Z), new Microsoft.Xna.Framework.Vector2(Desired.X, Desired.Z), Who.Movement.BaseMoveSpeed, TimeStep);
                     AirBody.Velocity.Linear = new Vector3(AirVelocity.X, Velocity.Y, AirVelocity.Y);
                 }
-                BodyReference MovingBody = PhysicSimulation.Bodies[Pair.Value];
+                BodyReference MovingBody = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                 Vector3 BraceForward = AirCharacter.ViewDirection;
                 Vector3 BraceRight = new Vector3(BraceForward.Z, 0f, -BraceForward.X);
+                Vector3 Wish = BraceRight * Base.X + BraceForward * Base.Y;
+                if (Who.Movement.WallRun.Advance(Who, this, null, MovingBody.Velocity.Linear, Wish, !AirCharacter.Supported, false, TimeStep, out Vector3 WallVelocity))
+                {
+                    MovingBody.Velocity.Linear = WallVelocity;
+                    AirCharacter.TargetVelocity = Vector2.Zero;
+                    Who.Movement.WallBrace.Reset();
+                    if (Who.Movement.WallRun.ReachingForLedge && Who.Movement.Body.CanLedgeClimb && Who.Movement.TraversalEquipment.Phase == TraversalEquipmentPhases.Idle)
+                    {
+                        ParkourMotion Catch = ParkourMotion.Detect(this, Who, -Who.Movement.WallRun.Normal, true);
+                        if (Catch != null)
+                        {
+                            Who.Movement.WallRun.Reset();
+                            Who.Movement.Jumping.Reset();
+                            BeginParkour(Who, Catch);
+                        }
+                    }
+                    continue;
+                }
                 Who.Movement.WallBrace.ObservePhysics(this, Who, MovingBody.Velocity.Linear, BraceRight * Base.X + BraceForward * Base.Y, AirCharacter.Supported, TimeStep);
                 Base *= Who.Movement.WallBrace.MovementScale;
                 Who.Movement.Locomotion.DesiredSpeed = Base.Length();
                 Vector2 Nudge = Vector2.Zero;
                 if (Windy && !Climate.Roof(Who))
                 {
-                    ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Pair.Value);
+                    ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
                     Vector3 Forward = Character.ViewDirection;
                     Forward.Y = 0f;
                     if (Forward.LengthSquared() < 1e-4f)
@@ -1312,12 +1850,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Vector3 Right = new Vector3(Forward.Z, 0f, -Forward.X);
                     float Along = Wind.X * Forward.X + Wind.Y * Forward.Z;
                     float Across = Wind.X * Right.X + Wind.Y * Right.Z;
-                    Nudge = new Vector2(Across, Along) * 0.12f;
+                    Nudge = new Vector2(Across, Along);
                     Character.TargetVelocity = Base + Nudge;
                 }
                 else
                 {
-                    ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(Pair.Value);
+                    ref CharacterController Character = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
                     Character.TargetVelocity = Base;
                 }
             }
@@ -1327,10 +1865,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void CarryCharacters()
         {
-            foreach (KeyValuePair<PlayerCharacter, BodyHandle> Pair in CharacterBodies)
+            foreach (KeyValuePair<PlayerCharacter, BodyHandle> CharacterBodyEntry in DicBodyByCharacter)
             {
-                PlayerCharacter Who = Pair.Key;
+                PlayerCharacter Who = CharacterBodyEntry.Key;
                 if (Who == null)
+                {
+                    continue;
+                }
+                if (Who.Combat.CombatEncounter != null && (Who.Combat.CombatEncounter.IsSurfaceStriding(Who) || OverworldEncounter.IsHoldingFlight(Who)))
                 {
                     continue;
                 }
@@ -1341,7 +1883,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
         
-                BodyReference Body = PhysicSimulation.Bodies[Pair.Value];
+                BodyReference Body = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                 Vector3 Center = Body.Pose.Position;
                 float WorldX;
                 float WorldZ;
@@ -1385,6 +1927,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Moved = Ocean.Drift(Feet, Shift, Map.Heights, TimeStep);
                     OceanWater = true;
                 }
+                if (Moved.InWater && Who.Combat.CombatEncounter != null)
+                {
+                    // In a fight, only actions move a combatant: the water still floats it, but its current does not carry it away.
+                    Moved.Position.X = Feet.X;
+                    Moved.Position.Y = Feet.Y;
+                }
         
                 if (Moved.InWater && !OceanWater)
                 {
@@ -1406,7 +1954,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 if (Who.Movement.WasInWater && !Moved.InWater)
                 {
-                    Moved.Position.Z = Math.Max(Moved.Position.Z, HeightField.Feet(Map, Moved.Position.X, Moved.Position.Y));
+                    if (Map.Heights != null && Map.Heights.SampleGround(Moved.Position.X, Moved.Position.Y, Height + HeightField.StandClearance, out float Bank, out _, out _))
+                    {
+                        Moved.Position.Z = Math.Max(Moved.Position.Z, Bank);
+                    }
                 }
         
         
@@ -1467,20 +2018,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Body.Velocity.Linear = new Vector3(Body.Velocity.Linear.X, 0f, Body.Velocity.Linear.Z);
                 }
         
-                PhysicSimulation.Awakener.AwakenBody(Pair.Value);
+                PhysicSimulation.Awakener.AwakenBody(CharacterBodyEntry.Value);
             }
         }
 
         void ReadCharacters()
         {
-            foreach (KeyValuePair<PlayerCharacter, BodyHandle> Pair in CharacterBodies)
+            foreach (KeyValuePair<PlayerCharacter, BodyHandle> CharacterBodyEntry in DicBodyByCharacter)
             {
+                OverworldEncounter Encounter = CharacterBodyEntry.Key.Combat.CombatEncounter;
+                bool SurfaceStriding = false;
+                bool Flying = false;
+                bool MovingAsPair = false;
+                if (Encounter != null)
+                {
+                    MovingAsPair = Encounter.HoldPairedMovementForPhysics(CharacterBodyEntry.Key, this);
+                    if (!MovingAsPair)
+                    {
+                        Encounter.HoldAirEndpointForPhysics(CharacterBodyEntry.Key, this);
+                        SurfaceStriding = Encounter.HoldSurfaceStrideForPhysics(CharacterBodyEntry.Key, this);
+                        Flying = Encounter.HoldFlightForPhysics(CharacterBodyEntry.Key, this);
+                    }
+                }
                 bool TerrainSupport = false;
-                BodyReference Body = PhysicSimulation.Bodies[Pair.Value];
+                BodyReference Body = PhysicSimulation.Bodies[CharacterBodyEntry.Value];
                 Vector3 Center = Body.Pose.Position;
                 float WorldX;
                 float WorldY;
-                WorldOf(Pair.Key, Center, out WorldX, out WorldY);
+                WorldOf(CharacterBodyEntry.Key, Center, out WorldX, out WorldY);
                 float Height = Center.Y - CharacterCenter;
                 MapInfo Under = ChunkCross.At(WorldX, WorldY);
                 if (Under != null && !Under.ViewReady)
@@ -1489,12 +2054,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WorldStream.OpenView(Under);
                 }
 
-                if (Under != null && Under.Heights != null && Under.MapMapContainer != null)
+                if (!MovingAsPair && !Flying && !SurfaceStriding && Under != null && Under.Heights != null && Under.MapMapContainer != null)
                 {
                     float LocalX = WorldX - Under.MapMapContainer.OffsetX;
                     float LocalY = WorldY - Under.MapMapContainer.OffsetY;
-                    float Ground = HeightField.Feet(Under, LocalX, LocalY);
-                    if (Height < Ground - 1f && !WaterPlace.Over(Under, LocalX, LocalY))
+                    bool HasGround = Under.Heights.SampleGround(LocalX, LocalY, Height + HeightField.StandClearance, out float Ground, out _, out _);
+                    if (HasGround && Height < Ground - 1f && !WaterPlace.Over(Under, LocalX, LocalY, Ground))
                     {
                         TerrainSupport = true;
                         float HeightAdjustment;
@@ -1519,17 +2084,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
                     }
                 }
-                if (Pair.Key.SharedMapContex == null)
+                if (CharacterBodyEntry.Key.SharedMapContex == null)
                 {
-                    Pair.Key.Position = new Microsoft.Xna.Framework.Vector3(WorldX, WorldY, Height);
+                    CharacterBodyEntry.Key.Position = new Microsoft.Xna.Framework.Vector3(WorldX, WorldY, Height);
                 }
                 else
                 {
-                    ChunkCross.Settle(Pair.Key, WorldX, WorldY, Height);
+                    ChunkCross.Settle(CharacterBodyEntry.Key, WorldX, WorldY, Height);
                 }
-                ref CharacterController ContactCharacter = ref Characters.GetCharacterByBodyHandle(Pair.Value);
-                Pair.Key.Movement.Jumping.Observe(Pair.Key, ContactCharacter.Supported || TerrainSupport, Body.Velocity.Linear.Y, TimeStep);
+                ref CharacterController ContactCharacter = ref Characters.GetCharacterByBodyHandle(CharacterBodyEntry.Value);
+                if (!MovingAsPair)
+                {
+                    CharacterBodyEntry.Key.Movement.Jumping.Observe(CharacterBodyEntry.Key, ContactCharacter.Supported || TerrainSupport || SurfaceStriding, Body.Velocity.Linear.Y, TimeStep);
+                }
+                if (CharacterBodyEntry.Key.Combat.CombatEncounter != null)
+                {
+                    if (!Flying)
+                    {
+                        ObserveCombatLanding(CharacterBodyEntry.Key, ContactCharacter.Supported || TerrainSupport);
+                    }
+                    CharacterBodyEntry.Key.Combat.GetActiveStance();
+                }
             }
+        }
+
+        private static void ObserveCombatLanding(PlayerCharacter Character, bool Supported)
+        {
+            float Height = Character.Position.Z;
+            if (Character.Movement.CurrentPose == Pose.Climb || (Character.Movement.Parkour != null && Character.Movement.Parkour.IsActive))
+            {
+                Character.Combat.Fall.Reset(Character, Height);
+                return;
+            }
+
+            float WaterDepth = 0f;
+            MapInfo Area = Character.SharedMapContex.CurrentMapInfo;
+            if (Area != null && Area.Water.Count > 0)
+            {
+                WaterSample Water = WaterPlace.Sample(Area.Water, Character.Position, CharacterLength, Area.Heights);
+                if (Water.Hit && Height <= Water.Surface)
+                {
+                    Supported = true;
+                    Height = Water.Surface;
+                    WaterDepth = Math.Max(0f, Water.Surface - Water.Bed);
+                }
+            }
+            Character.Combat.Fall.Observe(Character, Height, Supported, WaterDepth);
         }
 
         static bool Wading(MapInfo Map, float LocalX, float LocalY, float Ground)
@@ -1544,7 +2144,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WaterVolume Volume = Map.Water[W];
                 float Surface;
                 Microsoft.Xna.Framework.Vector2 Flow;
-                if (Volume != null && Volume.Footprint(LocalX, LocalY, out Surface, out Flow) && Surface > Ground - 0.5f)
+                if (Volume != null && Volume.Footprint(LocalX, LocalY, out Surface, out Flow) && Surface > Ground - 0.5f && !WaterVolume.UnderBed(Map.Heights, LocalX, LocalY, Surface, Ground))
                 {
                     return true;
                 }
@@ -1636,7 +2236,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Hash = StampVolume(Hash, Box.Body);
+                foreach (BoxVolume Solid in Box.CollisionVolumes())
+                {
+                    Hash = StampVolume(Hash, Solid);
+                }
                 Hash = Hash * 31 + (int)Box.Kind;
             }
 
@@ -1661,6 +2264,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Hash = StampVolume(Hash, Box.Body);
                 Hash = Hash * 31 + (int)Box.Kind;
+                if (Box.Model != null)
+                {
+                    Hash = Hash * 31 + Box.Model.GetHashCode(StringComparison.OrdinalIgnoreCase);
+                    Hash = Hash * 31 + Box.ModelShift.GetHashCode();
+                }
             }
 
             return Hash;

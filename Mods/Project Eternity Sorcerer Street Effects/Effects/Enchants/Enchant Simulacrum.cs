@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//Target creature neutralizes all non-scroll attack damage in battle. User loses (amount of neutralized damage x3G) magic.
-    public sealed class EnchantSimulacrumEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantSimulacrumEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Simulacrum";
 
@@ -31,9 +31,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             long Protection = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, ExpectedCreatureState.HP, 0);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, Protection - ExpectedCreatureState.HP * 3L / 2);
             return true;

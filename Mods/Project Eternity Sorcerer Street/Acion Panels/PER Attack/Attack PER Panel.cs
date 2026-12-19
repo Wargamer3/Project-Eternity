@@ -119,9 +119,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else
                 {
-                    float RandLateral = (float)RandomHelper.Random.NextDouble() * PERAttributes.MaxLateralSpread;
-                    float RandForward = (float)RandomHelper.Random.NextDouble() * PERAttributes.MaxForwardSpread;
-                    float RandUpward = (float)RandomHelper.Random.NextDouble() * PERAttributes.MaxUpwardSpread;
+                    float RandLateral = (float)RandomHelper.NextDouble() * PERAttributes.MaxLateralSpread;
+                    float RandForward = (float)RandomHelper.NextDouble() * PERAttributes.MaxForwardSpread;
+                    float RandUpward = (float)RandomHelper.NextDouble() * PERAttributes.MaxUpwardSpread;
 
                     AttackForwardVector.Normalize();
                     Vector3 AttackLateralVector = new Vector3(AttackForwardVector.Y, -AttackForwardVector.X, AttackForwardVector.Z);

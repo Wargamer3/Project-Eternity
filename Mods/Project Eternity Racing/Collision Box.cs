@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private void Init(GraphicsDevice g, Matrix Projection)
         {
-            ObjectEffect.AmbientLightColor = new Vector3(0.2f, 0.5f, 0.2f);
+            ObjectEffect.AmbientLightColor = LinearColor.FromDisplay(new Vector3(0.2f, 0.5f, 0.2f));
             ObjectEffect.DirectionalLight0.Enabled = true;
             ObjectEffect.DirectionalLight0.DiffuseColor = Vector3.One;
             ObjectEffect.DirectionalLight0.Direction = Vector3.Normalize(Vector3.One);

@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Transformations caused by the creature's item. The creature's combination with its item follows.</summary>
     public sealed class ActionPanelBattleItemTransformationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleItemTransformationPhase";

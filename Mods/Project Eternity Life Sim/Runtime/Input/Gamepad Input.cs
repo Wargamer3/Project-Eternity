@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         const float Dead = 0.5f;
 
-        readonly ControllerHelper Pad;
+        internal readonly ControllerHelper Pad;
         bool WasLeft;
         bool WasRight;
         bool WasUp;
@@ -31,6 +31,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Pad != null && Pad.IsButtonPressed(Buttons.RightTrigger);
         }
 
+        public bool PausePressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.Y);
+        }
+
+        public bool AttackPressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.LeftShoulder);
+        }
+
+        public bool JumpHeld()
+        {
+            return Pad != null && Pad.IsButtonDown(Buttons.A);
+        }
+
+        // The first arena ability on B, the second on the right stick.
+        public bool AbilityPressed(int Slot)
+        {
+            if (Slot == 0)
+            {
+                return Pad != null && Pad.IsButtonPressed(Buttons.B);
+            }
+
+            return Pad != null && Pad.IsButtonPressed(Buttons.RightStick);
+        }
+
+        public bool NextDeployablePressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.DPadUp);
+        }
+
+        public bool DeployPressed()
+        {
+            return Pad != null && Pad.IsButtonPressed(Buttons.LeftStick);
+        }
+
         public bool JumpPressed()
         {
             return Pad != null && Pad.IsButtonPressed(Buttons.A);
@@ -41,9 +77,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Pad != null && Pad.IsButtonPressed(Buttons.Start);
         }
 
-        public bool SpellPressed()
+        public bool SheetPressed()
         {
-            return Pad != null && Pad.IsButtonPressed(Buttons.Y);
+            return Pad != null && Pad.IsButtonPressed(Buttons.RightShoulder);
         }
 
         public void Remember()

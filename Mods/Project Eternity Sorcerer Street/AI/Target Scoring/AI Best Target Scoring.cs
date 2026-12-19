@@ -1,6 +1,5 @@
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell is cast on one target the AI chooses: it is worth its best target.</summary>
     public sealed class AIBestTargetScoring : AISpellTargetScoring
     {
         private decimal BestTargetGoldValue;

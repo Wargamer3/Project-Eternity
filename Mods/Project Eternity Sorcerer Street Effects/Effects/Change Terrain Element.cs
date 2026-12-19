@@ -1,68 +1,155 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+using System.Collections.Generic;
 using ProjectEternity.Core.Item;
-using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ChangeTerrainElementEffect : SorcererStreetCreatureEffect
+    public sealed class ChangeTerrainElementEffect : SorcererStreetEffect
     {
+        public enum TerrainChoices { Fixed, OwnerMostNumerous }
+
         public static string Name = "Sorcerer Street Change Terrain Element";
 
-        private static readonly string[] ArrayTerrainElement = new string[]
-        {
-            TerrainSorcererStreet.NeutralElement, TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement,
-            TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement
-        };
-
-        private ElementalAffinity _Element;
+        private TerrainChoices _TerrainChoice;
+        private string _TerrainType;
 
         public ChangeTerrainElementEffect()
             : base(Name, false)
         {
-            _Element = ElementalAffinity.Neutral;
+            _TerrainChoice = TerrainChoices.Fixed;
+            _TerrainType = TerrainSorcererStreet.NeutralElement;
         }
 
         public ChangeTerrainElementEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
-            _Element = ElementalAffinity.Neutral;
+            _TerrainChoice = TerrainChoices.Fixed;
+            _TerrainType = TerrainSorcererStreet.NeutralElement;
+        }
+
+        public static List<string> GetMostNumerousTerrainTypes(SorcererStreetMap Map, TerrainSorcererStreet TargetTerritory)
+        {
+            string[] ArrayEligibleTerrainType =
+            {
+                TerrainSorcererStreet.EarthElement,
+                TerrainSorcererStreet.WaterElement,
+                TerrainSorcererStreet.FireElement,
+                TerrainSorcererStreet.AirElement,
+                TerrainSorcererStreet.NeutralElement,
+                TerrainSorcererStreet.MultiElement
+            };
+
+            List<string> ListMostNumerousTerrainType = new List<string>();
+            if (TargetTerritory == null || TargetTerritory.PlayerOwner == null)
+            {
+                return ListMostNumerousTerrainType;
+            }
+
+            int[] ArrayOwnedTerrainCount = new int[ArrayEligibleTerrainType.Length];
+            int HighestOwnedTerrainCount = 0;
+            foreach (TerrainSorcererStreet OwnedTerritory in TargetTerritory.PlayerOwner.ListSummonedCreature)
+            {
+                int TerrainTypeIndex = Array.IndexOf(ArrayEligibleTerrainType, Map.TerrainHolder.ListTerrainType[OwnedTerritory.TerrainTypeIndex]);
+                if (TerrainTypeIndex >= 0)
+                {
+                    ArrayOwnedTerrainCount[TerrainTypeIndex]++;
+                    HighestOwnedTerrainCount = Math.Max(HighestOwnedTerrainCount, ArrayOwnedTerrainCount[TerrainTypeIndex]);
+                }
+            }
+
+            if (HighestOwnedTerrainCount == 0)
+            {
+                return ListMostNumerousTerrainType;
+            }
+
+            for (int T = 0; T < ArrayEligibleTerrainType.Length; T++)
+            {
+                if (ArrayOwnedTerrainCount[T] == HighestOwnedTerrainCount)
+                {
+                    ListMostNumerousTerrainType.Add(ArrayEligibleTerrainType[T]);
+                }
+            }
+
+            return ListMostNumerousTerrainType;
         }
 
         protected override void Load(BinaryReader BR)
         {
-            _Element = (ElementalAffinity)BR.ReadByte();
+            _TerrainChoice = (TerrainChoices)BR.ReadByte();
+            _TerrainType = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            BW.Write((byte)_Element);
+            BW.Write((byte)_TerrainChoice);
+            BW.Write(_TerrainType);
         }
 
         public override bool CanActivate()
         {
+            if (_TerrainChoice == TerrainChoices.OwnerMostNumerous)
+            {
+                return GetMostNumerousTerrainTypes(Params.Map, Params.GlobalSpellContext.Terrain).Count > 0;
+            }
+
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override void MakeChoiceBeforeSpellAnimation()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            ExpectedCreatureState.LandElement = ArrayTerrainElement[Convert.ToInt32(_Element)];
+            if (_TerrainChoice == TerrainChoices.OwnerMostNumerous)
+            {
+                SpellActivationContext SpellContext = Params.GlobalSpellContext;
+                List<string> ListTerrainType = GetMostNumerousTerrainTypes(Params.Map, SpellContext.Terrain);
+                SpellContext.TerrainType = ListTerrainType[ProjectEternity.Core.RandomHelper.Next(ListTerrainType.Count)];
+            }
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            if (_TerrainChoice == TerrainChoices.OwnerMostNumerous)
+            {
+                ExpectedCreatureState.ListPossibleLandElement = GetMostNumerousTerrainTypes(Params.Map, ExpectedCreatureState.Territory);
+            }
+            else
+            {
+                ExpectedCreatureState.LandElement = _TerrainType;
+            }
+
             return true;
         }
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            ActionPanelTerrainChange.ChangeTerrainElement(Params.Map, LocalContext.ActiveTerrain, ArrayTerrainElement[Convert.ToInt32(_Element)]);
-            return "Terrain element changed to " + Element;
+            TerrainSorcererStreet TargetTerritory = LocalContext.ActiveTerrain;
+            string NewTerrainType = _TerrainType;
+            if (_TerrainChoice == TerrainChoices.OwnerMostNumerous)
+            {
+                NewTerrainType = LocalContext.SpellContext.TerrainType;
+                if (!GetMostNumerousTerrainTypes(Params.Map, TargetTerritory).Contains(NewTerrainType))
+                {
+                    return null;
+                }
+            }
+
+            ActionPanelTerrainChange.ChangeTerrainElement(Params.Map, TargetTerritory, NewTerrainType);
+            return "Terrain element changed to " + NewTerrainType;
         }
 
         protected override BaseEffect DoCopy()
         {
             ChangeTerrainElementEffect NewEffect = new ChangeTerrainElementEffect(Params);
 
-            NewEffect._Element = _Element;
+            NewEffect._TerrainChoice = _TerrainChoice;
+            NewEffect._TerrainType = _TerrainType;
 
             return NewEffect;
         }
@@ -71,23 +158,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ChangeTerrainElementEffect NewEffect = (ChangeTerrainElementEffect)Copy;
 
-            _Element = NewEffect._Element;
+            _TerrainChoice = NewEffect._TerrainChoice;
+            _TerrainType = NewEffect._TerrainType;
         }
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
-        public ElementalAffinity Element
+        [Category("Effects")]
+        [Description("Fixed gives the land the Terrain Type below. Owner Most Numerous gives it the land type the owner holds most, chosen at random on a tie.")]
+        [DefaultValue(TerrainChoices.Fixed)]
+        public TerrainChoices TerrainChoice
         {
             get
             {
-                return _Element;
+                return _TerrainChoice;
             }
             set
             {
-                _Element = value;
+                _TerrainChoice = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("The terrain type given to the land when Terrain Choice is Fixed: Neutral, Fire, Water, Earth, Air or Multi-Element.")]
+        [DefaultValue(TerrainSorcererStreet.NeutralElement)]
+        public string TerrainType
+        {
+            get
+            {
+                return _TerrainType;
+            }
+            set
+            {
+                _TerrainType = value;
             }
         }
 

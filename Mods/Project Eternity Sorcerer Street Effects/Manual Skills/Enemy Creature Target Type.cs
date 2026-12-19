@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on a creature of another player.</summary>
     public sealed class SorcererStreetEnemyCreatureTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street Enemy Creature";
@@ -50,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (TerrainSorcererStreet TargetTerritory in GetTargetTerritories(Spell, SpellContext))
             {
@@ -61,7 +60,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every territory the spell can be cast on.
         public List<TerrainSorcererStreet> GetTargetTerritories(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
@@ -80,7 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetMap Map = Params.Map;
             TerrainSorcererStreet TargetTerritory = TargetSpellContext.Terrain;
-            if (TargetTerritory.PlayerOwner == null || TargetTerritory.PlayerOwner == TargetSpellContext.SpellUser)
+            if (TargetTerritory.PlayerOwner == null || TargetTerritory.PlayerOwner.TeamIndex == TargetSpellContext.SpellUser.TeamIndex)
             {
                 return false;
             }

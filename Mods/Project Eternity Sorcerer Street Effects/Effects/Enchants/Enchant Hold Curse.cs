@@ -34,7 +34,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             int EnchantedCreatures = 0;
 
             foreach (TerrainSorcererStreet ActiveTerritory in SpellContext.Target.ListSummonedCreature)
@@ -47,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             long HighestAffordableEnemySpellValue = SpellBoardValue.GetHighestAffordableEnemySpellCardValue(Params.Map, SpellContext.Target);
             long BoardGoldValue = SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, HighestAffordableEnemySpellValue * EnchantedCreatures);
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(BoardGoldValue);
 
             return true;
         }

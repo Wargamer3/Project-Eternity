@@ -23,6 +23,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void UpdateChunkStreaming(IList<PlayerCharacter> Characters)
         {
+            UpdateChunkStreaming(Characters, 1f / 60f);
+        }
+
+        void UpdateChunkStreaming(IList<PlayerCharacter> Characters, float Seconds)
+        {
             List<PlayerCharacter> ListAnchors = new List<PlayerCharacter>();
             if (Characters != null)
             {
@@ -37,15 +42,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<MapInfo> ListCameras = new List<MapInfo>();
-            foreach (PlayerOverseer Player in ListLocalPlayer)
+            foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
             {
-                if (Player.Cursor != null && Player.Cursor.CurrentMapInfo != null)
+                if (LocalPlayer.Cursor != null && LocalPlayer.Cursor.CurrentMapInfo != null)
                 {
-                    ListCameras.Add(Player.Cursor.CurrentMapInfo);
+                    ListCameras.Add(LocalPlayer.Cursor.CurrentMapInfo);
                 }
             }
 
             HashSet<MapInfo> Keep = ChunkStreaming.Needed(ListCameras, ListAnchors, MaximumMapLoadDistance);
+            ListEyeVelocity.Clear();
+            DicCurrentEye.Clear();
             List<Vector3> ListEyes = new List<Vector3>();
             for (int A = 0; A < ListAnchors.Count; A++)
             {
@@ -56,26 +63,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Vector3 Shift = ChunkOrigin.Shift(Who.SharedMapContex.CurrentMapInfo);
-                ListEyes.Add(new Vector3(Who.Position.X + Shift.X, Who.Position.Z, Who.Position.Y + Shift.Z));
+                TrackEye(Who, new Vector3(Who.Position.X + Shift.X, Who.Position.Z, Who.Position.Y + Shift.Z), Seconds, ListEyes);
             }
 
-            foreach (PlayerOverseer Player in ListLocalPlayer)
+            foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
             {
-                WorldCursor Cursor = Player.Cursor;
+                WorldCursor Cursor = LocalPlayer.Cursor;
                 if (Cursor == null || Cursor.CurrentMapInfo == null)
                 {
                     continue;
                 }
 
-                ListEyes.Add(Cursor.WorldPosition);
+                TrackEye(Cursor, Cursor.WorldPosition, Seconds, ListEyes);
             }
 
             if (ListEyes.Count == 0 && RootMapContainer != null && RootMapContainer.MapMapContainer != null)
             {
-                ListEyes.Add(new Vector3(RootMapContainer.MapMapContainer.OffsetX + 32f, 8f, RootMapContainer.MapMapContainer.OffsetY + 32f));
+                TrackEye(RootMapContainer, ChunkOrigin.Shift(RootMapContainer) + new Vector3(32f, 8f, 32f), Seconds, ListEyes);
             }
 
-            WorldStream.Gather(this, Keep, ListEyes);
+            Dictionary<object, Vector3> DicOld = DicPreviousEye;
+            DicPreviousEye = DicCurrentEye;
+            DicCurrentEye = DicOld;
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Streaming);
+            WorldStream.Gather(Physics, Keep, ListEyes, ListEyeVelocity);
             WorldStream.StreamStructures(ListEyes);
             for (int A = 0; A < ListAnchors.Count; A++)
             {
@@ -89,9 +100,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ChunkStreaming.KeepAround(Keep, AllChunks, Who.Position.X + Shift.X, Who.Position.Y + Shift.Z, DrawChunkRadius * PictureOptions.Reach, FarChunk);
             }
 
-            foreach (PlayerOverseer Player in ListLocalPlayer)
+            foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
             {
-                WorldCursor Cursor = Player.Cursor;
+                WorldCursor Cursor = LocalPlayer.Cursor;
                 if (Cursor == null || Cursor.CurrentMapInfo == null)
                 {
                     continue;
@@ -109,13 +120,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            foreach (MapInfo Map in Keep)
+            foreach (MapInfo RetainedChunk in Keep)
             {
-                AwakeMap(Map);
+                AwakeMap(RetainedChunk);
             }
 
             RefreshSimulation(ListEyes);
+            SetCollisionCells.Clear();
+            foreach (Vector3 ViewingPosition in ListEyes)
+            {
+                AddCollisionCell(ViewingPosition.X, ViewingPosition.Z);
+            }
+            foreach (MapInfo SimulatedChunk in SimChunks)
+            {
+                Vector3 Origin = ChunkOrigin.Shift(SimulatedChunk);
+                foreach (PlayerCharacter MovingCharacter in SimulatedChunk.People)
+                {
+                    AddCollisionCell(Origin.X + MovingCharacter.Position.X, Origin.Z + MovingCharacter.Position.Y);
+                }
+            }
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.ChunkUnload);
             WorldStream.ForgetOutside(ListEyes, Keep, ListIdleMap, Physics, RootMapContainer, FarChunk);
+            LifeSimPassTimings.EndUpdatePass();
+            LifeSimPassTimings.EndUpdatePass();
+        }
+
+        void TrackEye(object Observer, Vector3 Position, float Seconds, List<Vector3> ListEyes)
+        {
+            ListEyes.Add(Position);
+            Vector3 Velocity = Vector3.Zero;
+            if (Seconds > 0f && DicPreviousEye.TryGetValue(Observer, out Vector3 Previous))
+            {
+                Velocity = (Position - Previous) / Seconds;
+                Velocity.Y = 0f;
+            }
+            DicCurrentEye[Observer] = Position;
+            ListEyeVelocity.Add(Velocity);
+        }
+
+        void AddCollisionCell(float X, float Z)
+        {
+            SetCollisionCells.Add(new Point(Convert.ToInt32(Math.Floor(X / PhysicsManager.ForestCellSize)), Convert.ToInt32(Math.Floor(Z / PhysicsManager.ForestCellSize))));
         }
 
         public void AwakeMap(MapInfo MapToWake)
@@ -134,13 +179,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EnsureLoaded(MapToWake);
             if (ListUpdatedMap.Contains(MapToWake))
             {
+                LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
                 TownLife.Wake(this, MapToWake);
+                LifeSimPassTimings.EndUpdatePass();
                 return;
             }
 
             ListIdleMap.Remove(MapToWake);
             ListUpdatedMap.Add(MapToWake);
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
             TownLife.Wake(this, MapToWake);
+            LifeSimPassTimings.EndUpdatePass();
         }
 
         public void SleepMap(MapInfo MapToSleep)
@@ -150,7 +199,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.TownLife);
             TownLife.Stow(this, MapToSleep);
+            LifeSimPassTimings.EndUpdatePass();
+            if (WorldStream.Slot != null)
+            {
+                WorldStream.Slot.Logic.ForgetChunk(MapToSleep);
+            }
             ListUpdatedMap.Remove(MapToSleep);
             if (!ListIdleMap.Contains(MapToSleep))
             {
@@ -167,25 +222,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.ChunkView);
             WorldStream.OpenView(Map);
+            LifeSimPassTimings.EndUpdatePass();
         }
 
         public void ReloadWorld()
         {
+            ReloadWorld(WorldSlot.ReadFolder(WorldStream.Slot.Folder));
+        }
+
+        internal void ReloadWorld(WorldSlot Destination)
+        {
             TownLife.Capture();
             List<PlayerCharacter> ListPeople = new List<PlayerCharacter>();
-            foreach (MapInfo Active in ListUpdatedMap)
+            foreach (MapInfo UpdatedChunk in ListUpdatedMap)
             {
-                if (Active.People == null)
+                if (UpdatedChunk.People == null)
                 {
                     continue;
                 }
 
-                for (int P = 0; P < Active.People.Count; P++)
+                for (int P = 0; P < UpdatedChunk.People.Count; P++)
                 {
-                    if (Active.People[P] != null && !ListPeople.Contains(Active.People[P]))
+                    if (UpdatedChunk.People[P] != null && !ListPeople.Contains(UpdatedChunk.People[P]))
                     {
-                        ListPeople.Add(Active.People[P]);
+                        ListPeople.Add(UpdatedChunk.People[P]);
                     }
                 }
             }
@@ -194,7 +256,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListUpdatedMap.Clear();
             ListIdleMap.Clear();
-            WorldStream.Start(this);
+            WorldStream.Start(this, Destination);
+            AutosaveElapsedTicks = 0;
+            ManualSaveRequested = false;
             LifeSimMap Root = RootMapContainer.MapMapContainer.ActiveMap as LifeSimMap;
             if (Root != null && WorldStream.Slot != null)
             {
@@ -243,9 +307,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            foreach (PlayerOverseer Player in ListLocalPlayer)
+            foreach (PlayerOverseer LocalPlayer in ListLocalPlayer)
             {
-                WorldCursor Cursor = Player.Cursor;
+                WorldCursor Cursor = LocalPlayer.Cursor;
                 if (Cursor == null)
                 {
                     continue;
@@ -255,6 +319,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AwakeMap(RootMapContainer);
+            WarmStartingForest();
         }
 
         public void UnloadMap(MapInfo MapToUnload)
@@ -278,7 +343,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (!Physics.HoldsChunk(Info))
                     {
+                        LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.ChunkPhysics);
                         EnsureChunkPhysics(Info);
+                        LifeSimPassTimings.EndUpdatePass();
                     }
                 }
                 else

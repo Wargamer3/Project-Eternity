@@ -118,7 +118,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelViewMap(Map);
+            return new ActionPanelPlayerSpellConfirm(Map, SpellContext, EnchantToAdd, SpellTarget, ActivePlayerIndex);
         }
 
         public override void Draw(CustomSpriteBatch g)

@@ -1,5 +1,5 @@
 ﻿using System.IO;
-using System;
+using System.ComponentModel;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -7,22 +7,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public const string UnlockableTypeName = "Character Capability";
 
-        public string ActionPath;
+        private string _ActionPath = "";
 
         public UnlcokableAction()
             : base(UnlockableTypeName)
         {
-            ActionPath = string.Empty;
         }
 
         public override void Unlock()
         {
-            throw new NotImplementedException();
+            Params.Owner.GrantCapability(_ActionPath);
         }
 
         public override void DoWrite(BinaryWriter BW)
         {
-            throw new NotImplementedException();
+            BW.Write(_ActionPath);
         }
 
         public override UnlcokableItemType Copy()
@@ -32,7 +31,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override UnlcokableItemType LoadCopy(BinaryReader BR)
         {
-            throw new NotImplementedException();
+            return new UnlcokableAction { _ActionPath = BR.ReadString() };
         }
+
+        #region Properties
+
+        [Category("Capability")]
+        [Description("Path relative to Life Sim/Capabilities, without the file extension.")]
+        [DefaultValue("")]
+        public string ActionPath
+        {
+            get
+            {
+                return _ActionPath;
+            }
+
+            set
+            {
+                _ActionPath = value;
+            }
+        }
+
+        #endregion
     }
 }

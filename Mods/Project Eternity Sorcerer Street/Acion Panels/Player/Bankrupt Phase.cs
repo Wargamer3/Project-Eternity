@@ -9,12 +9,6 @@ using static ProjectEternity.Core.Units.UnitMapComponent;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// The player taking the turn has negative magic and nothing left to give up.
-    /// When the panel opens, it runs the map's Player Exhausted event, which can show a dialogue over it.
-    /// Its update then warps the player back to the castle, removes the curse and abilities,
-    /// sets the magic to one and a half times the bonus of the lap in progress, replacing the negative amount, and ends the turn.
-    /// </summary>
     public class ActionPanelBankruptPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "BankruptPhase";
@@ -55,7 +49,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.UpdateMapEvent(SorcererStreetMap.EventTypePlayerExhausted, 0);
         }
 
-        // Starts once the panels opened by the Player Exhausted event have closed.
         private void StartCastleReturn()
         {
             CastleReturnStarted = true;
@@ -71,7 +64,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.GamePiece.SetPosition(CastlePosition);
         }
 
-        // Runs once the player stands on the castle, after the warp when it plays: the player starts over with the exhaustion bonus.
         private void RestartAtCastle()
         {
             ActivePlayer.Enchant = null;

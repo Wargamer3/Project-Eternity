@@ -13,8 +13,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public MapZone Zone;
     }
 
+    // Crossfades each weather zone from the period it showed to the one it shows now. The world's global zone and the authored
+    // weather zones fade for at least WeatherBlendSeconds, so the global override and the forecast no longer snap.
+    [FirstUpdateMethods(nameof(Advance))]
     public static class SkyFade
     {
+        public const float WeatherBlendSeconds = 20f;
+
         class Slot
         {
             public bool Seen;
@@ -22,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public TimePeriod Shown;
             public TimePeriod Dying;
             public float Left;
+            public float Length;
         }
 
         static readonly Dictionary<MapZone, Slot> Slots;
@@ -56,7 +62,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EnvironmentManager Root = RootClock(World);
             if (Root != null && Root.GlobalZone != null)
             {
-                AdvanceZone(Root.GlobalZone, Forecast.Pick(Root.GlobalZone.ListTimePeriod, World.Clock.Hour, World.Clock.Day), Step);
+                TimePeriod GlobalNow = Forecast.PickFor(World.Clock, Root.GlobalZone);
+                if (World.Clock.Weather != null && World.Clock.Weather.Override != null)
+                {
+                    GlobalNow = World.Clock.Weather.Override;
+                }
+                AdvanceZone(Root.GlobalZone, GlobalNow, Step, WeatherBlendSeconds);
+            }
+            if (World.Clock.Weather != null)
+            {
+                foreach (MapZone AuthoredZone in World.Clock.Weather.ListZones)
+                {
+                    AdvanceZone(AuthoredZone, Forecast.PickFor(World.Clock, AuthoredZone), Step, WeatherBlendSeconds);
+                }
             }
 
             IList<MapInfo> ListMaps = World.UpdatedMaps;
@@ -90,12 +108,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    AdvanceZone(Zone, Forecast.Pick(Zone.ListTimePeriod, World.Clock.Hour, World.Clock.Day), Step);
+                    AdvanceZone(Zone, Forecast.PickFor(World.Clock, Zone), Step, 0f);
                 }
             }
         }
 
-        public static void AdvanceZone(MapZone Zone, TimePeriod Now, float Seconds)
+        // A change of period fades over the dying period's crossfade length, or over MinimumSeconds when that is longer.
+        public static void AdvanceZone(MapZone Zone, TimePeriod Now, float Seconds, float MinimumSeconds)
         {
             if (Zone == null)
             {
@@ -127,8 +146,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    Slot.Left = Slot.Shown.CrossfadeLength;
+                    Slot.Left = Math.Max(Slot.Shown.CrossfadeLength, MinimumSeconds);
                 }
+                Slot.Length = Slot.Left;
                 Slot.Signature = Signature;
                 if (Slot.Left <= 0f)
                 {
@@ -154,13 +174,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dying = null;
             Strength = 0f;
             Slot Slot;
-            if (Zone == null || !Slots.TryGetValue(Zone, out Slot) || Slot.Dying == null || Slot.Left <= 0f || Slot.Dying.CrossfadeLength <= 0f)
+            if (Zone == null || !Slots.TryGetValue(Zone, out Slot) || Slot.Dying == null || Slot.Left <= 0f || Slot.Length <= 0f)
             {
                 return;
             }
 
             Dying = Slot.Dying;
-            Strength = Slot.Left / Slot.Dying.CrossfadeLength;
+            Strength = Slot.Left / Slot.Length;
             if (Strength > 1f)
             {
                 Strength = 1f;
@@ -204,13 +224,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return -1;
             }
 
-            return ((int)Period.WeatherType << 8) | (int)Period.VisibilityType;
+            // A period starting at another hour fades in even with the same weather; editing a period's values shows at once.
+            return ((int)(Period.TimeStart * 4d) << 16) | ((int)Period.WeatherType << 8) | (int)Period.VisibilityType;
         }
     }
 
     public static class Forecast
     {
-        static TimePeriod Held;
 
         public static TimePeriod Pick(IList<TimePeriod> Periods, double Hour, int Day)
         {
@@ -306,14 +326,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static Outlook Look(WorldClock Clock, MapInfo Root, float WorldX, float WorldY)
         {
             Outlook Result = new Outlook();
-            if (Held != null)
-            {
-                Result.Period = Held;
-                return Result;
-            }
-
             if (Clock == null)
             {
+                return Result;
+            }
+            if (Clock.PlaytestWeather != null)
+            {
+                Result.Period = Clock.PlaytestWeather;
                 return Result;
             }
 
@@ -326,6 +345,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Local = Smallest(ZonesOf(Chunk), WorldX - Chunk.MapMapContainer.OffsetX, WorldY - Chunk.MapMapContainer.OffsetY, SpanX, SpanY);
             }
 
+            if (Clock.Weather != null)
+            {
+                MapZone Authored = Smallest(Clock.Weather.ListZones, WorldX, WorldY, 0f, 0f);
+                if (Authored != null && (Local == null || AreaOf(Authored.Shape, 0f, 0f) <= AreaOf(Local.Shape, Chunk.MapMapContainer.SpanX, Chunk.MapMapContainer.SpanY)))
+                {
+                    Local = Authored;
+                }
+                if (Local == null && Clock.Weather.Override != null)
+                {
+                    Result.Zone = GlobalZone(Root);
+                    Result.Period = Clock.Weather.Override;
+                    SkyFade.Read(Result.Zone, out Result.Dying, out Result.Strength);
+                    return Result;
+                }
+            }
             if (Local != null)
             {
                 Result.Zone = Local;
@@ -334,56 +368,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Result.Zone = GlobalZone(Root);
             }
+            Result.Period = PickFor(Clock, Result.Zone);
+            SkyFade.Read(Result.Zone, out Result.Dying, out Result.Strength);
+            return Result;
+        }
+
+        // The period a zone shows at the clock's hour. A zone without periods, or no zone, follows the world forecast.
+        public static TimePeriod PickFor(WorldClock Clock, MapZone Zone)
+        {
             IList<TimePeriod> ListPeriods;
-            if (Result.Zone == null)
+            if (Zone == null)
             {
                 ListPeriods = null;
             }
             else
             {
-                ListPeriods = Result.Zone.ListTimePeriod;
+                ListPeriods = Zone.ListTimePeriod;
             }
-            Result.Period = Pick(ListPeriods, Clock.Hour, Clock.Day);
-            SkyFade.Read(Result.Zone, out Result.Dying, out Result.Strength);
-            return Result;
+            if ((ListPeriods == null || ListPeriods.Count == 0) && Clock.Weather != null)
+            {
+                ListPeriods = Clock.Weather.ListForecast;
+            }
+            return Pick(ListPeriods, Clock.Hour, Clock.Day);
         }
 
         public static void SetGlobal(NavMapGameManager World, TimePeriod.WeatherTypes Weather, TimePeriod.VisibilityTypes Visibility)
         {
-            Held = new TimePeriod("Weather");
-            Held.WeatherType = Weather;
-            Held.VisibilityType = Visibility;
-            if (World == null || World.RootMapContainer == null || World.RootMapContainer.MapMapContainer == null)
+            if (World == null || World.Clock == null)
             {
                 return;
             }
-
-            LifeSimMap Root = World.RootMapContainer.MapMapContainer.ActiveMap as LifeSimMap;
-            if (Root == null || Root.MapEnvironment == null || Root.MapEnvironment.GlobalZone == null)
+            if (World.Clock.Weather == null)
             {
-                return;
+                World.Clock.Weather = new WorldWeather();
             }
-
-            MapZone Zone = Root.MapEnvironment.GlobalZone;
-            if (Zone.ListTimePeriod == null)
-            {
-                Zone.ListTimePeriod = new List<TimePeriod>();
-            }
-
-            if (Zone.ListTimePeriod.Count == 0)
-            {
-                Zone.ListTimePeriod.Add(new TimePeriod("Weather"));
-            }
-
-            TimePeriod Period = Pick(Zone.ListTimePeriod, World.Clock.Hour, World.Clock.Day);
-            if (Period == null)
-            {
-                Period = new TimePeriod("Weather");
-                Zone.ListTimePeriod.Add(Period);
-            }
-
-            Period.WeatherType = Weather;
-            Period.VisibilityType = Visibility;
+            TimePeriod Period = new TimePeriod("Weather");
+            Period.SetWeather(Weather, Visibility);
+            World.Clock.Weather.Override = Period;
         }
 
         public static int Influence(TimePeriod Period)
@@ -441,17 +462,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Period.WeatherType == TimePeriod.WeatherTypes.SmallRain || Period.WeatherType == TimePeriod.WeatherTypes.HeavyRain || Period.WeatherType == TimePeriod.WeatherTypes.Thunderstorm;
-        }
-
-        public static bool Foggy(TimePeriod Period, bool Sheltered)
-        {
-            if (Sheltered || Period == null)
-            {
-                return false;
-            }
-
-            return Period.VisibilityType == TimePeriod.VisibilityTypes.FogOfWar;
+            return Period.Rain > 0f;
         }
 
         public static bool Cloudy(TimePeriod Period)
@@ -462,11 +473,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Period.WeatherType == TimePeriod.WeatherTypes.SomeClouds || Period.WeatherType == TimePeriod.WeatherTypes.Cloudy || Period.WeatherType == TimePeriod.WeatherTypes.Thunderstorm;
-        }
-
-        public static bool Storm(TimePeriod Period)
-        {
-            return Period != null && Period.WeatherType == TimePeriod.WeatherTypes.Thunderstorm;
         }
 
         static int FromWeather(TimePeriod.WeatherTypes Weather)

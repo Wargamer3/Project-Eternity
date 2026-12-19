@@ -27,14 +27,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<Unlockable> ListUnlockable;
         public List<string> ListUnlockableRelativePath;
 
-        public List<StatsToAsign> ListStatBoosts;
-        public Dictionary<string, ProficiencyLink> DicProficiencyLevelByName;
-
         public CharacterAncestry()
         {
             RelativePath = string.Empty;
-            ListStatBoosts = new List<StatsToAsign>();
-            DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
 
             Name = string.Empty;
             Description = string.Empty;
@@ -55,8 +50,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterAncestry(string AncestryPath, ContentManager Content)
         {
             RelativePath = AncestryPath;
-            ListStatBoosts = new List<StatsToAsign>();
-            DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
 
             FileStream FS = new FileStream("Content/Life Sim/Ancestries/" + AncestryPath + ".pea", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
@@ -72,7 +65,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTraitsRelativePath = new List<string>(ListTraitsCount);
             for (int T = 0; T < ListTraitsCount; ++T)
             {
-                ListTraitsRelativePath.Add(BR.ReadString());
+                string TraitPath = BR.ReadString();
+                ListTraitsRelativePath.Add(TraitPath);
+                ListTraits.Add(new Trait(TraitPath));
             }
 
             byte ListLanguageCount = BR.ReadByte();
@@ -93,23 +88,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BR.Close();
             FS.Close();
-        }
-
-        public void Init(LifeSimCharacterParams Params)
-        {
-            ListStatBoosts.Clear();
-            DicProficiencyLevelByName.Clear();
-
-            foreach (Unlockable ActiveUnlockable in ListUnlockable)
-            {
-                ActiveUnlockable.Init(Params, this);
-                ActiveUnlockable.CheckUnlocks();
-            }
-
-            foreach (ProficiencyLink ActiveProficiency in DicProficiencyLevelByName.Values)
-            {
-                ActiveProficiency.ComputeStatBonuses(Params.Owner);
-            }
         }
     }
 }

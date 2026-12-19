@@ -5,7 +5,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on every creature of one area the spell user picks.</summary>
     public sealed class SorcererStreetAllCreaturesAreaTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street All Creatures Area";
@@ -52,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (KeyValuePair<Area, List<TerrainSorcererStreet>> AffectedArea in GetAffectedTerritoriesByArea(Spell, SpellContext))
             {
@@ -68,7 +67,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // For each area the spell can be cast on, the territories whose creature it affects. An area chosen earlier leaves only itself.
         public Dictionary<Area, List<TerrainSorcererStreet>> GetAffectedTerritoriesByArea(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             Dictionary<Area, List<TerrainSorcererStreet>> DicAffectedTerritoryByArea = new Dictionary<Area, List<TerrainSorcererStreet>>();

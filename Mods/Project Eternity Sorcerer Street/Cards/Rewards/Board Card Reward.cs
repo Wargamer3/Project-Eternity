@@ -3,10 +3,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// The cards a board gives at the end of a match.
-    /// Each card is drawn from a category picked with the weights, out of 100. Each rank receives a number of Normal, Strange and Rare cards.
-    /// </summary>
     public class BoardCardReward
     {
         public enum RewardCategories
@@ -25,16 +21,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MultiFlash,
             SingleEnchant,
             MultiEnchant,
-            //Cards that no category draws. They can still be given as a card the player doesn't own.
             None
         }
 
         public const int TotalWeight = 100;
 
         public Dictionary<RewardCategories, byte> DicWeightByCategory;
-        public List<RankCardQuota> ListRankQuota;//The quota of a rank is at the rank minus one.
+        public List<RankCardQuota> ListRankQuota;
 
-        /// <summary>The weights and quotas of the multiplayer boards.</summary>
         public BoardCardReward()
         {
             DicWeightByCategory = new Dictionary<RewardCategories, byte>();

@@ -19,11 +19,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class CharacterCombat
     {
         private readonly PlayerCharacter Character;
+        private readonly Dictionary<string, Dictionary<StrikeDegree, SavingThrowResult>> DicSaveOutcomeChange;
+        private readonly Dictionary<string, int> DicSaveStatusBonus;
 
         public SkirmishSide Side;
         public string CombatFactionId = "";
         public bool PrintedArmor = true;
+        // The bestiary entry the character was loaded from, or null for a built character. Its printed numbers replace the
+        // ones derived from gear, proficiencies and ability scores.
+        public BestiaryEntry Creature;
         public int SpeedFeet = 25;
+        public int StatusSpeedBonusFeet { get; internal set; }
         public int Perception;
         public int Fortitude;
         public int Reflex;
@@ -31,13 +37,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Athletics;
         public int Initiative;
         public int ActionsLeft = 3;
+        private readonly HashSet<string> SetQuickenedCapabilityPath;
+        private bool QuickenedStride;
+        internal bool QuickenedActionLeft { get; private set; }
+        internal bool ChoosingQuickenedActionLoss { get; private set; }
+        internal int EncounterActionsLeft
+        {
+            get
+            {
+                return ActionsLeft + Convert.ToInt32(QuickenedActionLeft);
+            }
+        }
+        private SpellResistanceBypass PendingSpellResistanceBypass;
+        private readonly List<string> ListDiscountedCapabilityTraitPath;
+        private int CapabilityActionDiscount;
         public int ReactionLeft = 1;
         public int ExtraReactionLeft;
         public string ExtraReaction = "";
         public bool FlourishUsed;
+        public bool UseCriticalSpecialization = true;
+        public bool UseStrikeFortune = true;
+        public int FirstStrikeFortuneFloor;
         public int StrikesThisTurn;
         public bool Attacked;
         public int CircumstanceArmor;
+        public int MovementReactionArmor;
         public int ItemArmor;
         public int DexCap = -1;
         public int ArmorProficiency;
@@ -49,56 +73,135 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ShieldBonus = 2;
         public int ShieldHardness;
         public int BlockHardness;
+        public int Hardness { get; internal set; }
         public bool ResistanceSet;
         public int Images;
         public int TempHP;
+        internal bool TemporaryHitPointsExpireAtTurnStart { get; private set; }
         public bool SeesConcealed;
-        public bool HealHalved;
+        // The vision its traits and feats give the character, set again each time its passive bonuses are refreshed.
+        public CreatureVision.Visions Vision;
         public bool Loaded = true;
         public int ReachBonusFeet;
-        public bool Swapped;
+        public int LeapHorizontalBonusFeet;
+        public int LeapVerticalBonusFeet;
+        public int JumpDistanceBonusFeet;
+        public int FallWallAdjacencyFeet;
+        public bool TemporaryStrideSupport;
+        public bool InitiativeStanceChoice;
+        public bool StartTurnStanceChoice;
+        public int AthleticsManeuverSizeLimit = 1;
+        public Weapon UnarmedAttack;
+        private readonly HashSet<string> SetRoundUse;
+        private int RoundOfUse;
+        public int ActivityAttackCount = -1;
+        public int ManeuverAttackCount
+        {
+            get
+            {
+                if (ActivityAttackCount >= 0)
+                {
+                    return ActivityAttackCount;
+                }
+                return StrikesThisTurn;
+            }
+        }
         public Weapon Weapon;
         public Weapon OtherWeapon;
+        private readonly Dictionary<Weapon, int> DicWeaponGripPenalty;
         public bool HasShield;
         public WeaponVisual ShieldVisual;
-        public int CastingAbility;
-        public int SpellProficiency;
+        private readonly Dictionary<string, SpellcastingSource> DicSpellcastingSourceByName;
+        // The source the character casts its slot spells and cantrips from, such as Sorcerer Spellcasting. Empty when the character has none.
+        public string SlotSpellcastingSourceName;
+        // The spell slots each source gives every day, such as the four 5th-rank slots of a 10th-level sorcerer or the slots of a divine font.
+        // A requirement reads the counts of the last complete pass over the unlockables while the next pass reads them again.
+        private readonly List<SpellSlotPool> ListSpellSlotPool;
+        private readonly List<SpellSlotPool> ListReadSpellSlotPool;
+        // The spells each named list holds, such as the curriculum of an arcane school or the heal spell of a healing font.
+        private readonly Dictionary<string, List<string>> DicSpellPathsBySpellListName;
+        // The slots any spell can use that are left today, by rank.
         public int[] Slots;
-        public List<SpellCard> CombatSpellLoadout;
+        // The slots left today that only the spells of a list can use, by rank.
+        public readonly Dictionary<string, int[]> DicReservedSlotsBySpellListName;
         public CharacterCombatLoadout StartingCombatLoadout;
-        internal bool StartingCombatLoadoutApplied;
-        public PlayerCharacter Prey;
-        public int NextDamage;
-        public string NextDamageGroup = "";
-        public List<Trait> Feats;
+        // A character read from its file starts with its loadout and its daily preparations. A saved character keeps the state it was saved with.
+        internal bool StartingStateApplied;
+        public List<Trait> ListCombatTrait;
         public List<DamagePacket> Persistent;
         public List<DamagePacket> BreakPackets;
-        public PlayerCharacter Companion;
         public PlayerCharacter Owner;
-        public int CompanionRank;
         public bool SkipTurn;
         public string CreatureTrait = "";
-        public FormCard Form;
         public int HandsFree = 2;
         public bool FarShot;
         public int SpeedPenaltyFeet;
         public int LeapFeet;
         public int DyingValue;
         public int Wounded;
-        public int Doomed;
+        // The maximum Hit Points the character's draining conditions take away, as ConditionRules counts them.
+        public int DrainedHitPoints;
         public bool Dead;
         public double DyingRecoveryRemaining;
         public double PersistentDamageRemaining;
         public bool KnockedOut;
         public bool HiddenFromBattle;
         public Armor WornArmor;
+        public Shield HeldShield;
         public bool IsInCombat;
         public bool InPractice;
         public int AC;
         public int DC;
         public string DCType;
 
+        private CombatStance ActiveStance;
+        // Bonuses of the active stance. The trait effects of a stance set them while the character is in it.
+        // Read them through their getters, which first end a stance the character can no longer maintain.
+        public StepAllowance StanceStepAllowance;
+        public int StanceFeintBonus;
+        public int StanceRangedArmor;
+        public int StanceGrappleBonus;
+        public int StanceEscapeDifficultyBonus;
+        public int StanceItemArmor;
+        public int StanceForcedMovementDefenseBonus;
+        public int StanceSpeedPenaltyFeet;
+        public JumpModifiers StanceJumpModifiers;
+        public int StanceIgnoredTerrainFeet;
+        private readonly List<StrikeOpening> ListStrikeOpening;
+        public int StanceResistance;
+        public int StanceResistanceFloor;
+        public int StanceDefenseArmor;
+        private string ActiveStancePath;
+        private readonly List<ActiveStanceEffect> ListStanceEffect;
+        private readonly Dictionary<string, int> DicRaisedDexterityCapByStancePath;
+        private readonly Dictionary<string, int> DicArmorDexterityCapByStancePath;
+        private readonly Dictionary<string, CombatStance> DicKnownStanceByCapabilityPath;
+        private readonly List<WeaponTraining> ListWeaponTraining;
+        private readonly List<string> ListMeleeStrikeSubstitutionTraitPath;
+        private readonly Dictionary<string, int> DicCooldownEndTurn;
+        private readonly Dictionary<string, double> DicImmunityEndHour;
+        // The temporary immunities that last some rounds of the encounter, by the turn of the character they end at.
+        private readonly Dictionary<string, int> DicImmunityEndTurn;
+        private readonly Dictionary<string, double> DicTimedCooldownEndHour;
+        private int CooldownTurn;
+        private readonly List<GrappleHold> ListGrappleHold;
+        public int GrantedStrideFeet { get; internal set; }
+        private readonly HashSet<Weapon> MissedStrikeWeapons;
+        private readonly Dictionary<Weapon, WeaponStrikeHistory> DicStrikesByWeapon;
+        internal bool EnteredStanceThisTurn;
+        internal bool EnteredStanceAtInitiative;
+
         public OverworldEncounter CombatEncounter { get; internal set; }
+        internal readonly CombatFall Fall;
+        internal EncounterFlight Flight;
+        private readonly List<EncounterFlight> ListOtherFlight;
+        public bool TookMoveAction;
+        internal bool StartingMoveAction;
+        public readonly FocusPool Focus;
+        // The slots of a prepared caster and the spell prepared in each.
+        public readonly PreparedSpells PreparedSlots;
+        public readonly InnateSpellUses InnateUses;
+        public readonly CombatTactics Tactics;
 
         public bool OffGuard
         {
@@ -159,16 +262,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        public bool Immobilized
+        {
+            get
+            {
+                return Grabbed || HasFlag("Immobilized");
+            }
+        }
+
         public bool Grabbed
         {
             get
             {
-                return HasFlag("Grabbed");
+                return HasFlag("Grabbed") || HasGrappleHold(false);
             }
 
             set
             {
                 SetFlag("Grabbed", value);
+                if (!value)
+                {
+                    ListGrappleHold.Clear();
+                }
             }
         }
 
@@ -306,25 +421,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal bool Incapacitated => Dead || KnockedOut || Dying || Character.MaxHP > 0 && Character.CurrentHP <= 0;
+        public bool Incapacitated => Dead || KnockedOut || Dying || Character.MaxHP > 0 && Character.CurrentHP <= 0;
 
         public List<Weapon> ListWeapon { get; internal set; }
 
         internal CharacterCombat(PlayerCharacter Character)
         {
+            SetQuickenedCapabilityPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Focus = new FocusPool();
+            PreparedSlots = new PreparedSpells(Character);
+            InnateUses = new InnateSpellUses();
+            Tactics = new CombatTactics();
+            Fall = new CombatFall();
+            DicRaisedDexterityCapByStancePath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            DicArmorDexterityCapByStancePath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            DicKnownStanceByCapabilityPath = new Dictionary<string, CombatStance>(StringComparer.OrdinalIgnoreCase);
+            ListWeaponTraining = new List<WeaponTraining>();
+            ListMeleeStrikeSubstitutionTraitPath = new List<string>();
+            ListDiscountedCapabilityTraitPath = new List<string>();
+            DicCooldownEndTurn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            DicImmunityEndHour = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            DicImmunityEndTurn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            DicTimedCooldownEndHour = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            ListGrappleHold = new List<GrappleHold>();
+            ListStanceEffect = new List<ActiveStanceEffect>();
+            SetRoundUse = new HashSet<string>(StringComparer.Ordinal);
+            MissedStrikeWeapons = new HashSet<Weapon>();
+            ListStrikeOpening = new List<StrikeOpening>();
+            DicWeaponGripPenalty = new Dictionary<Weapon, int>();
+            DicStrikesByWeapon = new Dictionary<Weapon, WeaponStrikeHistory>();
             this.Character = Character;
+            DicSaveOutcomeChange = new Dictionary<string, Dictionary<StrikeDegree, SavingThrowResult>>(StringComparer.OrdinalIgnoreCase);
+            DicSaveStatusBonus = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            ListOtherFlight = new List<EncounterFlight>();
             Conditions = new List<ActiveCondition>();
             Defenses = new List<TypedDefense>();
+            DicSpellcastingSourceByName = new Dictionary<string, SpellcastingSource>(StringComparer.OrdinalIgnoreCase);
+            SlotSpellcastingSourceName = "";
+            ListSpellSlotPool = new List<SpellSlotPool>();
+            ListReadSpellSlotPool = new List<SpellSlotPool>();
+            DicSpellPathsBySpellListName = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             Slots = new int[11];
-            CombatSpellLoadout = new List<SpellCard>();
-            Feats = new List<Trait>();
+            DicReservedSlotsBySpellListName = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
+            ListCombatTrait = new List<Trait>();
             Persistent = new List<DamagePacket>();
             BreakPackets = new List<DamagePacket>();
         }
 
         public void Equip(Weapon Weapon)
         {
+            if (!Character.Inventory.CanEquipWeapon(Weapon))
+            {
+                Character.Logs.AddLog("Cannot equip " + Weapon.Name + ": maximum Bulk exceeded.");
+                return;
+            }
+
+            if (this.Weapon != Weapon)
+            {
+                ClearWeaponGripPenalty(this.Weapon);
+            }
+            ClearWeaponGripPenalty(OtherWeapon);
             Character.Combat.Weapon = Weapon;
+            GetActiveStance();
             OtherWeapon = null;
             if (ListWeapon == null)
             {
@@ -336,10 +494,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListWeapon.Add(Weapon);
             }
+            Character.Animation.PrepareWeaponClips();
         }
 
         public void Hold(Weapon Weapon)
         {
+            if (!Character.Inventory.CanCarryAdditionalWeapon(Weapon))
+            {
+                Character.Logs.AddLog("Cannot carry " + Weapon.Name + ": maximum Bulk exceeded.");
+                return;
+            }
+
             if (ListWeapon == null)
             {
                 ListWeapon = new List<Weapon>();
@@ -357,6 +522,1140 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     OtherWeapon = Weapon;
                 }
             }
+            Character.Animation.PrepareWeaponClips();
+        }
+
+        // Puts a carried weapon in the main hand and first in the carried list. The weapon it replaces goes to the other hand when the new one
+        // came from there.
+        public void HoldAsPrimary(Weapon CarriedWeapon)
+        {
+            ClearWeaponGripPenalty(Weapon);
+            ClearWeaponGripPenalty(OtherWeapon);
+            if (OtherWeapon == CarriedWeapon)
+            {
+                OtherWeapon = Weapon;
+            }
+            Weapon = CarriedWeapon;
+            Loaded = false;
+            ListWeapon.Remove(CarriedWeapon);
+            ListWeapon.Insert(0, CarriedWeapon);
+            GetActiveStance();
+            Character.Animation.PrepareWeaponClips();
+        }
+
+        // Takes a carried weapon away. The other hand's weapon moves to the main hand when the main one goes.
+        public void DiscardWeapon(Weapon CarriedWeapon)
+        {
+            ClearWeaponGripPenalty(CarriedWeapon);
+            ListWeapon.Remove(CarriedWeapon);
+            if (Weapon == CarriedWeapon)
+            {
+                Weapon = OtherWeapon;
+                OtherWeapon = null;
+                Loaded = false;
+            }
+            else if (OtherWeapon == CarriedWeapon)
+            {
+                OtherWeapon = null;
+            }
+            GetActiveStance();
+            Character.Animation.PrepareWeaponClips();
+        }
+
+        public bool IsHoldingWeapon(Weapon HeldWeapon)
+        {
+            return HeldWeapon != null && HeldWeapon.WeaponCategory != Weapon.WeaponCategories.Unarmed && (HeldWeapon == Weapon || HeldWeapon == OtherWeapon);
+        }
+
+        public int GetFreeHandCount()
+        {
+            if ((IsHoldingWeapon(Weapon) && Weapon.HandType == Weapon.HandTypes.TwoHands)
+                || (IsHoldingWeapon(OtherWeapon) && OtherWeapon.HandType == Weapon.HandTypes.TwoHands))
+            {
+                return 0;
+            }
+
+            int FreeHands = 2;
+            if (IsHoldingWeapon(Weapon))
+            {
+                FreeHands--;
+            }
+            if (OtherWeapon != Weapon && IsHoldingWeapon(OtherWeapon))
+            {
+                FreeHands--;
+            }
+            if (HeldShield != null)
+            {
+                FreeHands--;
+            }
+            return Math.Max(0, FreeHands);
+        }
+
+        public int GetWeaponGripPenalty(Weapon HeldWeapon)
+        {
+            if (IsHoldingWeapon(HeldWeapon) && DicWeaponGripPenalty.TryGetValue(HeldWeapon, out int Penalty))
+            {
+                return Penalty;
+            }
+            return 0;
+        }
+
+        public void RaiseWeaponGripPenalty(Weapon HeldWeapon, int Penalty)
+        {
+            if (IsHoldingWeapon(HeldWeapon) && Penalty > GetWeaponGripPenalty(HeldWeapon))
+            {
+                DicWeaponGripPenalty[HeldWeapon] = Penalty;
+            }
+        }
+
+        public void ClearWeaponGripPenalty(Weapon HeldWeapon)
+        {
+            if (HeldWeapon != null)
+            {
+                DicWeaponGripPenalty.Remove(HeldWeapon);
+            }
+        }
+
+        internal void RemoveHeldWeapon(Weapon HeldWeapon)
+        {
+            ClearWeaponGripPenalty(HeldWeapon);
+            if (ListWeapon != null)
+            {
+                ListWeapon.Remove(HeldWeapon);
+            }
+            if (HeldWeapon == Weapon)
+            {
+                Weapon = OtherWeapon;
+                Loaded = false;
+            }
+            OtherWeapon = null;
+            GetActiveStance();
+        }
+
+        internal void ReleaseThrownWeapon(Weapon ThrownWeapon)
+        {
+            ClearWeaponGripPenalty(ThrownWeapon);
+            if (ListWeapon == null)
+            {
+                ListWeapon = new List<Weapon>();
+            }
+            if (!ListWeapon.Contains(ThrownWeapon))
+            {
+                ListWeapon.Add(ThrownWeapon);
+            }
+            if (Weapon == ThrownWeapon)
+            {
+                Weapon = OtherWeapon;
+                OtherWeapon = null;
+                Loaded = false;
+            }
+            else
+            {
+                OtherWeapon = null;
+            }
+        }
+
+        internal bool CatchThrownWeapon(Weapon ThrownWeapon)
+        {
+            int RequiredHands = 1;
+            if (ThrownWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                RequiredHands = 2;
+            }
+            if (GetFreeHandCount() < RequiredHands || Character.CurrentHP <= 0)
+            {
+                return false;
+            }
+
+            if (Weapon == null || Weapon.WeaponCategory == Weapon.WeaponCategories.Unarmed)
+            {
+                Weapon = ThrownWeapon;
+            }
+            else
+            {
+                OtherWeapon = ThrownWeapon;
+            }
+            return true;
+        }
+
+        internal void PickUpHeldWeapon(Weapon PickedUpWeapon)
+        {
+            if (Weapon != null && Weapon.WeaponCategory == Weapon.WeaponCategories.Unarmed)
+            {
+                Weapon = OtherWeapon;
+                OtherWeapon = null;
+            }
+            if (OtherWeapon != null && OtherWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed)
+            {
+                OtherWeapon = null;
+            }
+            Hold(PickedUpWeapon);
+            GetActiveStance();
+        }
+
+        public bool EquipArmor(Armor Armor)
+        {
+            if (!Character.Inventory.CanEquipArmor(Armor))
+            {
+                return false;
+            }
+
+            WornArmor = Armor;
+            GetActiveStance();
+            Character.RefreshPassiveBonuses();
+            WriteCombatScores();
+            return true;
+        }
+
+        public CombatStance GetActiveStance()
+        {
+            if (ActiveStance != null && (Character.CurrentHP <= 0 || KnockedOut || !ActiveStance.CanMaintain(Character)))
+            {
+                EndStance();
+            }
+            return ActiveStance;
+        }
+
+        /// <summary>
+        /// The passive bonuses are applied again so the trait effects of the stance set its bonuses.
+        /// </summary>
+        internal void EnterStance(CombatStance Stance, string StancePath)
+        {
+            StanceResistanceFloor = 0;
+            ActiveStance = Stance;
+            ActiveStancePath = StancePath;
+            EnteredStanceThisTurn = true;
+            RemoveFinishedStanceEffects();
+            Character.RefreshPassiveBonuses();
+        }
+
+        internal void EndStance()
+        {
+            StanceResistanceFloor = 0;
+            ActiveStance = null;
+            ActiveStancePath = null;
+            ClearStanceBonuses();
+            ClearStanceEffects();
+        }
+
+        /// <summary>
+        /// Removes the bonuses the trait effects of a stance set while the character is in it.
+        /// </summary>
+        internal void ClearStanceBonuses()
+        {
+            StanceStepAllowance = default;
+            StanceFeintBonus = 0;
+            StanceRangedArmor = 0;
+            StanceResistance = 0;
+            StanceGrappleBonus = 0;
+            StanceEscapeDifficultyBonus = 0;
+            StanceItemArmor = 0;
+            StanceForcedMovementDefenseBonus = 0;
+            StanceSpeedPenaltyFeet = 0;
+            StanceJumpModifiers = default;
+            StanceIgnoredTerrainFeet = 0;
+            DicArmorDexterityCapByStancePath.Clear();
+        }
+
+        public void AddStanceEffect(ActiveStanceEffect Effect)
+        {
+            if (IsInStance(Effect.StancePath))
+            {
+                ListStanceEffect.Add(Effect);
+            }
+            else
+            {
+                Effect.End();
+            }
+        }
+
+        internal void StartTurnStanceEffects(PlayerCharacter Combatant)
+        {
+            if (ListStanceEffect.Count == 0 || GetActiveStance() == null)
+            {
+                return;
+            }
+            foreach (ActiveStanceEffect ActiveEffect in ListStanceEffect)
+            {
+                ActiveEffect.OnTurnStart(Combatant);
+            }
+        }
+
+        internal void EndTurnStanceEffects(PlayerCharacter Combatant)
+        {
+            if (ListStanceEffect.Count == 0 || GetActiveStance() == null)
+            {
+                return;
+            }
+            foreach (ActiveStanceEffect ActiveEffect in ListStanceEffect)
+            {
+                ActiveEffect.OnTurnEnd(Combatant);
+            }
+            RemoveFinishedStanceEffects();
+        }
+
+        internal void ApplyStanceHitDamage(PlayerCharacter Target, StrikeRoll Roll)
+        {
+            if (ListStanceEffect.Count == 0 || GetActiveStance() == null)
+            {
+                return;
+            }
+            foreach (ActiveStanceEffect ActiveEffect in ListStanceEffect)
+            {
+                ActiveEffect.AlterHitDamage(Target, Roll);
+            }
+        }
+
+        internal void ClearStanceEffects()
+        {
+            for (int E = ListStanceEffect.Count - 1; E >= 0; E--)
+            {
+                ActiveStanceEffect ActiveEffect = ListStanceEffect[E];
+                ListStanceEffect.RemoveAt(E);
+                ActiveEffect.End();
+            }
+        }
+
+        private void RemoveFinishedStanceEffects()
+        {
+            for (int E = ListStanceEffect.Count - 1; E >= 0; E--)
+            {
+                ActiveStanceEffect ActiveEffect = ListStanceEffect[E];
+                if (ActiveEffect.IsFinished || !IncludesStancePath(ActiveStance, ActiveEffect.StancePath))
+                {
+                    ListStanceEffect.RemoveAt(E);
+                    ActiveEffect.End();
+                }
+            }
+        }
+
+        public int GetStanceGrappleBonus()
+        {
+            GetActiveStance();
+            return StanceGrappleBonus;
+        }
+
+        public int GetStanceEscapeDifficultyBonus()
+        {
+            GetActiveStance();
+            return StanceEscapeDifficultyBonus;
+        }
+
+        public ActiveCondition GetEscapableCondition()
+        {
+            foreach (ActiveCondition Condition in Conditions)
+            {
+                if (Condition.EscapeDifficulty > 0)
+                {
+                    return Condition;
+                }
+            }
+            return null;
+        }
+
+        internal int GetStanceRangedArmor()
+        {
+            GetActiveStance();
+            return StanceRangedArmor;
+        }
+
+        /// <summary>
+        /// Resistance to all damage of the active stance. The floor an ability sets raises that resistance; it gives none to a stance without one.
+        /// </summary>
+        public int GetStanceResistance()
+        {
+            GetActiveStance();
+            if (StanceResistance <= 0)
+            {
+                return 0;
+            }
+
+            return Math.Max(StanceResistance, StanceResistanceFloor);
+        }
+
+        // True when the character can contest the move of an opponent now.
+        public bool CanContestMovement()
+        {
+            return !PreventsActions() && !WaitsForActionRecovery();
+        }
+
+        public JumpModifiers GetJumpModifiers()
+        {
+            GetActiveStance();
+            return StanceJumpModifiers;
+        }
+
+        public bool IsInStance(string StancePath)
+        {
+            if (string.IsNullOrEmpty(StancePath))
+            {
+                return false;
+            }
+            return IncludesStancePath(GetActiveStance(), StancePath);
+        }
+
+        private bool IncludesStancePath(CombatStance Stance, string StancePath)
+        {
+            return Stance != null && (string.Equals(ActiveStancePath, StancePath, StringComparison.OrdinalIgnoreCase) || GetStanceComponent(Stance, StancePath) != null);
+        }
+
+        public Weapon GetStanceStrikeWeapon(string StancePath)
+        {
+            CombatStance Stance = GetActiveStance();
+            if (Stance == null)
+            {
+                return null;
+            }
+            if (string.Equals(ActiveStancePath, StancePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return Stance.GetStrikeWeapon(Character);
+            }
+            CombatStance Component = GetStanceComponent(Stance, StancePath);
+            if (Component != null)
+            {
+                return Component.GetStrikeWeapon(Character);
+            }
+            return null;
+        }
+
+        private CombatStance GetStanceComponent(CombatStance Stance, string StancePath)
+        {
+            if (Stance.ListComponent != null)
+            {
+                foreach (CharacterCapability Component in Stance.ListComponent)
+                {
+                    if (string.Equals(Component.RelativePath, StancePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return GetKnownStance(Component);
+                    }
+                }
+            }
+            return null;
+        }
+
+        public void ClearKnownStances()
+        {
+            DicKnownStanceByCapabilityPath.Clear();
+        }
+
+        /// <summary>
+        /// Records the stance a capability of the character lets it enter. A stance effect calls it when the character receives the capability.
+        /// </summary>
+        public void AddKnownStance(CharacterCapability StanceCapability, CombatStance Stance)
+        {
+            if (!DicKnownStanceByCapabilityPath.ContainsKey(StanceCapability.RelativePath))
+            {
+                DicKnownStanceByCapabilityPath.Add(StanceCapability.RelativePath, Stance);
+            }
+        }
+
+        /// <summary>
+        /// The stance the capability lets the character enter, or null when the capability is not a stance the character knows.
+        /// </summary>
+        public CombatStance GetKnownStance(CharacterCapability StanceCapability)
+        {
+            DicKnownStanceByCapabilityPath.TryGetValue(StanceCapability.RelativePath, out CombatStance KnownStance);
+
+            return KnownStance;
+        }
+
+        public IEnumerable<Weapon> GetStanceWeapons()
+        {
+            CombatStance Stance = GetActiveStance();
+            if (Stance == null)
+            {
+                yield break;
+            }
+            Weapon MainWeapon = Stance.GetStrikeWeapon(Character);
+            if (MainWeapon != null)
+            {
+                yield return MainWeapon;
+            }
+            if (Stance.ListComponent != null && !Stance.RestrictsStrikes)
+            {
+                foreach (CharacterCapability Component in Stance.ListComponent)
+                {
+                    Weapon ComponentWeapon = GetKnownStance(Component).GetStrikeWeapon(Character);
+                    if (ComponentWeapon != null && ComponentWeapon != MainWeapon)
+                    {
+                        yield return ComponentWeapon;
+                    }
+                }
+            }
+        }
+
+        public void RaiseStanceDexterityCap(string StancePath, int Cap)
+        {
+            if (!DicRaisedDexterityCapByStancePath.TryGetValue(StancePath, out int CurrentCap) || Cap > CurrentCap)
+            {
+                DicRaisedDexterityCapByStancePath[StancePath] = Cap;
+            }
+        }
+
+        internal void ClearStanceDexterityCaps()
+        {
+            DicRaisedDexterityCapByStancePath.Clear();
+        }
+
+        public void PrepareSpellResistanceBypass(SpellResistanceBypass Bypass)
+        {
+            PendingSpellResistanceBypass = Bypass;
+        }
+
+        /// <summary>
+        /// The next capability that has every listed trait and costs two actions or more costs fewer actions.
+        /// </summary>
+        public void PrepareCapabilityActionDiscount(List<string> ListCapabilityTraitPath, int Discount)
+        {
+            ListDiscountedCapabilityTraitPath.Clear();
+            ListDiscountedCapabilityTraitPath.AddRange(ListCapabilityTraitPath);
+            CapabilityActionDiscount = Discount;
+        }
+
+        /// <summary>
+        /// The actions the capability costs the character now, with the prepared discount when the capability has every discounted trait.
+        /// </summary>
+        public int GetDiscountedActionCost(CharacterCapability Capability)
+        {
+            if (Capability.ActionCost <= 1 || CapabilityActionDiscount <= 0)
+            {
+                return Capability.ActionCost;
+            }
+
+            foreach (string DiscountedTraitPath in ListDiscountedCapabilityTraitPath)
+            {
+                if (!Capability.HasTraitAsset(DiscountedTraitPath))
+                {
+                    return Capability.ActionCost;
+                }
+            }
+
+            return Math.Max(1, Capability.ActionCost - CapabilityActionDiscount);
+        }
+
+        internal void ClearNextActionEffects()
+        {
+            PendingSpellResistanceBypass = null;
+            ListDiscountedCapabilityTraitPath.Clear();
+            CapabilityActionDiscount = 0;
+        }
+
+        public void SpendEncounterActions(int Cost)
+        {
+            ActionsLeft -= Cost;
+            ClearNextActionEffects();
+        }
+
+        // A combatant starts its turn with 3 actions, and a minion is given 2 when its master commands it. Quickened, from an ability or a condition, adds one.
+        internal void StartEncounterActions(int BaseActions, bool PlayerChoosesActionLoss)
+        {
+            bool HasQuickenedAction = QuickenedStride || SetQuickenedCapabilityPath.Count > 0 || ConditionRules.HasQuickenedCondition(Character);
+            int AvailableActions = BaseActions + Convert.ToInt32(HasQuickenedAction);
+            int LostActions = ConsumeActionLoss(AvailableActions);
+            QuickenedActionLeft = HasQuickenedAction && LostActions == 0;
+            ChoosingQuickenedActionLoss = PlayerChoosesActionLoss && HasQuickenedAction && LostActions > 0 && LostActions < AvailableActions;
+            ActionsLeft = AvailableActions - LostActions - Convert.ToInt32(QuickenedActionLeft);
+            if (PreventsActions())
+            {
+                ActionsLeft = 0;
+                QuickenedActionLeft = false;
+                ChoosingQuickenedActionLoss = false;
+            }
+        }
+
+        internal void ChooseActionToKeep(bool KeepQuickened)
+        {
+            if (KeepQuickened)
+            {
+                ActionsLeft--;
+                QuickenedActionLeft = true;
+            }
+            ChoosingQuickenedActionLoss = false;
+        }
+
+        public void GrantQuickenedActions(bool AllowsStride, IReadOnlyList<string> ListCapabilityPath)
+        {
+            QuickenedStride |= AllowsStride;
+            foreach (string CapabilityPath in ListCapabilityPath)
+            {
+                SetQuickenedCapabilityPath.Add(CapabilityPath);
+            }
+        }
+
+        internal void ClearQuickenedActions()
+        {
+            QuickenedStride = false;
+            SetQuickenedCapabilityPath.Clear();
+        }
+
+        internal bool CanSpendQuickenedStride(int Cost)
+        {
+            return Cost > 0 && QuickenedActionLeft && (QuickenedStride || ConditionRules.AllowsQuickenedAction(Character, "Stride"));
+        }
+
+        public bool CanSpendQuickenedCapability(CharacterCapability Capability)
+        {
+            return Capability.ActionCost > 0 && QuickenedActionLeft
+                && (SetQuickenedCapabilityPath.Contains(Capability.RelativePath) || ConditionRules.AllowsQuickenedAction(Character, Capability.RelativePath));
+        }
+
+        public bool CanSpendQuickenedStrike()
+        {
+            return QuickenedActionLeft && ConditionRules.AllowsQuickenedAction(Character, "Strike");
+        }
+
+        // True when the character has an action a Strike can use: one of its actions, or the extra action of a quickened condition that allows Strikes.
+        public bool HasStrikeAction()
+        {
+            return ActionsLeft > 0 || CanSpendQuickenedStrike();
+        }
+
+        internal void SpendEncounterActions(int Cost, bool UsesQuickenedAction)
+        {
+            if (UsesQuickenedAction)
+            {
+                QuickenedActionLeft = false;
+                Cost--;
+            }
+            SpendEncounterActions(Cost);
+        }
+
+        public SpellResistanceBypass SpendSpellActions(int Cost, IReadOnlyList<string> ListSpellTraitPath, bool HasDuration)
+        {
+            SpellResistanceBypass Bypass = PendingSpellResistanceBypass;
+            SpendEncounterActions(Cost);
+            if (!HasDuration && Bypass != null && Bypass.AppliesToSpell(ListSpellTraitPath))
+            {
+                return Bypass;
+            }
+            return null;
+        }
+
+        public bool HasTemporaryImmunity(string Key)
+        {
+            if (DicImmunityEndTurn.TryGetValue(Key, out int EndTurn) && CooldownTurn < EndTurn)
+            {
+                return true;
+            }
+
+            if (!DicImmunityEndHour.TryGetValue(Key, out double EndHour))
+            {
+                return false;
+            }
+            if (Character.SimHour < EndHour)
+            {
+                return true;
+            }
+            DicImmunityEndHour.Remove(Key);
+            return false;
+        }
+
+        public void SetTemporaryImmunity(string Key, double Hours)
+        {
+            DicImmunityEndHour[Key] = Character.SimHour + Hours;
+        }
+
+        // The immunities and cooldowns that last hours of the world, saved with the character as the hour they end. Those already over are left out.
+        internal void WriteWorldTimers(BinaryWriter BW)
+        {
+            WriteEndHours(BW, DicImmunityEndHour);
+            WriteEndHours(BW, DicTimedCooldownEndHour);
+        }
+
+        internal void ReadWorldTimers(BinaryReader BR)
+        {
+            ReadEndHours(BR, DicImmunityEndHour);
+            ReadEndHours(BR, DicTimedCooldownEndHour);
+        }
+
+        private void WriteEndHours(BinaryWriter BW, Dictionary<string, double> DicEndHourByKey)
+        {
+            List<string> ListRunningKey = new List<string>();
+            foreach (KeyValuePair<string, double> TimerEntry in DicEndHourByKey)
+            {
+                if (Character.SimHour < TimerEntry.Value)
+                {
+                    ListRunningKey.Add(TimerEntry.Key);
+                }
+            }
+
+            BW.Write(ListRunningKey.Count);
+            foreach (string RunningKey in ListRunningKey)
+            {
+                BW.Write(RunningKey);
+                BW.Write(DicEndHourByKey[RunningKey]);
+            }
+        }
+
+        private static void ReadEndHours(BinaryReader BR, Dictionary<string, double> DicEndHourByKey)
+        {
+            DicEndHourByKey.Clear();
+            int TimerCount = BR.ReadInt32();
+            for (int T = 0; T < TimerCount; T++)
+            {
+                string TimerKey = BR.ReadString();
+                DicEndHourByKey[TimerKey] = BR.ReadDouble();
+            }
+        }
+
+        // A temporary immunity that lasts some rounds of the encounter, counted on the character's turns. It ends with the encounter.
+        public void StartEncounterImmunity(string Key, int Rounds)
+        {
+            DicImmunityEndTurn[Key] = CooldownTurn + Rounds;
+        }
+
+        public bool HasAbilityCooldown(string Key)
+        {
+            if (DicCooldownEndTurn.TryGetValue(Key, out int EndTurn))
+            {
+                return CooldownTurn < EndTurn;
+            }
+            return DicTimedCooldownEndHour.TryGetValue(Key, out double EndHour) && Character.SimHour < EndHour;
+        }
+
+        public void StartAbilityCooldown(string Key, int Rounds, double Hours)
+        {
+            StartEncounterCooldown(Key, Rounds);
+            DicTimedCooldownEndHour[Key] = Character.SimHour + Hours;
+        }
+
+        public bool HasEncounterCooldown(string Key)
+        {
+            return DicCooldownEndTurn.TryGetValue(Key, out int EndTurn) && CooldownTurn < EndTurn;
+        }
+
+        public void StartEncounterCooldown(string Key, int Rounds)
+        {
+            DicCooldownEndTurn[Key] = CooldownTurn + Rounds;
+        }
+
+        internal void AdvanceEncounterCooldowns()
+        {
+            CooldownTurn++;
+        }
+
+        internal void ClearEncounterCooldowns()
+        {
+            DicCooldownEndTurn.Clear();
+            DicImmunityEndTurn.Clear();
+            CooldownTurn = 0;
+            SetRoundUse.Clear();
+        }
+
+        public bool HasSpentOncePerRound(string Source, int Round)
+        {
+            return RoundOfUse == Round && SetRoundUse.Contains(Source);
+        }
+
+        public bool SpendOncePerRound(string Source, int Round)
+        {
+            if (RoundOfUse != Round)
+            {
+                SetRoundUse.Clear();
+                RoundOfUse = Round;
+            }
+            return SetRoundUse.Add(Source);
+        }
+
+        // Temporary Hit Points don't add up: the creature keeps the most it is given.
+        internal void GainTemporaryHitPoints(int Amount, bool ExpiresAtTurnStart)
+        {
+            if (Amount > TempHP)
+            {
+                SetTemporaryHitPoints(Amount, ExpiresAtTurnStart);
+            }
+        }
+
+        internal void SetTemporaryHitPoints(int Amount, bool ExpiresAtTurnStart)
+        {
+            TempHP = Amount;
+            TemporaryHitPointsExpireAtTurnStart = ExpiresAtTurnStart;
+        }
+
+        internal void ExpireTemporaryHitPoints()
+        {
+            if (TemporaryHitPointsExpireAtTurnStart)
+            {
+                SetTemporaryHitPoints(0, false);
+            }
+        }
+
+        public StepAllowance GetStanceStepAllowance()
+        {
+            GetActiveStance();
+            return StanceStepAllowance;
+        }
+
+        public int GetStanceFeintBonus()
+        {
+            GetActiveStance();
+            return StanceFeintBonus;
+        }
+
+        public void GrantStrikeOpening(PlayerCharacter Attacker, PlayerCharacter TurnOwner, int RemainingEnds, bool SingleUse, Weapon RequiredWeapon)
+        {
+            for (int O = ListStrikeOpening.Count - 1; O >= 0; O--)
+            {
+                StrikeOpening Opening = ListStrikeOpening[O];
+                if (Opening.Attacker == Attacker && Opening.TurnOwner == TurnOwner && Opening.RequiredWeapon == RequiredWeapon && Opening.SingleUse == SingleUse)
+                {
+                    ListStrikeOpening.RemoveAt(O);
+                }
+            }
+            ListStrikeOpening.Add(new StrikeOpening(Attacker, TurnOwner, RemainingEnds, SingleUse, RequiredWeapon));
+        }
+
+        internal bool UseStrikeOpening(PlayerCharacter Attacker, Weapon Attack)
+        {
+            bool Found = false;
+            for (int O = ListStrikeOpening.Count - 1; O >= 0; O--)
+            {
+                StrikeOpening Opening = ListStrikeOpening[O];
+                if (Opening.Attacker == Attacker && (Opening.RequiredWeapon == null || Opening.RequiredWeapon == Attack))
+                {
+                    Found = true;
+                    if (Opening.SingleUse)
+                    {
+                        ListStrikeOpening.RemoveAt(O);
+                    }
+                }
+            }
+            return Found;
+        }
+
+        internal void TickStrikeOpenings(PlayerCharacter TurnOwner)
+        {
+            for (int O = ListStrikeOpening.Count - 1; O >= 0; O--)
+            {
+                StrikeOpening Opening = ListStrikeOpening[O];
+                if (Opening.TurnOwner == TurnOwner && --Opening.RemainingEnds <= 0)
+                {
+                    ListStrikeOpening.RemoveAt(O);
+                }
+            }
+        }
+
+        internal void ClearStrikeOpenings()
+        {
+            ListStrikeOpening.Clear();
+        }
+
+        private sealed class StrikeOpening
+        {
+            public readonly PlayerCharacter Attacker;
+            public readonly PlayerCharacter TurnOwner;
+            public readonly bool SingleUse;
+            public readonly Weapon RequiredWeapon;
+            public int RemainingEnds;
+
+            public StrikeOpening(PlayerCharacter Attacker, PlayerCharacter TurnOwner, int RemainingEnds, bool SingleUse, Weapon RequiredWeapon)
+            {
+                this.Attacker = Attacker;
+                this.TurnOwner = TurnOwner;
+                this.RemainingEnds = RemainingEnds;
+                this.SingleUse = SingleUse;
+                this.RequiredWeapon = RequiredWeapon;
+            }
+        }
+
+        internal int GetIgnoredStrideTerrainFeet()
+        {
+            GetActiveStance();
+            return StanceIgnoredTerrainFeet;
+        }
+
+        internal void ClearWeaponStrikeHistory()
+        {
+            MissedStrikeWeapons.Clear();
+            DicStrikesByWeapon.Clear();
+        }
+
+        internal void RecordWeaponStrike(Weapon Attack, PlayerCharacter Target, StrikeRoll Roll)
+        {
+            if (!DicStrikesByWeapon.TryGetValue(Attack, out WeaponStrikeHistory History))
+            {
+                History = new WeaponStrikeHistory(Target);
+                DicStrikesByWeapon.Add(Attack, History);
+            }
+
+            History.AttackedMultipleTargets |= History.FirstTarget != Target;
+            Roll.AttackedAnotherTargetWithThisWeapon = History.AttackedMultipleTargets;
+            Roll.StrikesWithThisWeapon = History.StrikeCount;
+            History.StrikeCount++;
+        }
+
+        private sealed class WeaponStrikeHistory
+        {
+            internal readonly PlayerCharacter FirstTarget;
+            internal bool AttackedMultipleTargets;
+            internal int StrikeCount;
+
+            internal WeaponStrikeHistory(PlayerCharacter FirstTarget)
+            {
+                this.FirstTarget = FirstTarget;
+            }
+        }
+
+        internal bool UseStrikeMiss(Weapon Attack)
+        {
+            return MissedStrikeWeapons.Remove(Attack);
+        }
+
+        internal void RecordStrikeMiss(Weapon Attack)
+        {
+            MissedStrikeWeapons.Add(Attack);
+        }
+
+        public bool AllowsStrike(Weapon Attack)
+        {
+            if (IsRestrained())
+            {
+                return false;
+            }
+
+            // In a polymorph form, the creature Strikes only with the form's attacks: a form without any, such as a tree, makes none.
+            if (Character.BattleForm.HasForm() && !Character.BattleForm.IsFormWeapon(Attack))
+            {
+                return false;
+            }
+            CombatStance Stance = GetActiveStance();
+            if (Stance == null || !Stance.RestrictsStrikes)
+            {
+                return true;
+            }
+            Weapon AllowedAttack = Stance.GetStrikeWeapon(Character);
+            return AllowedAttack == Attack || (Stance.ListComponent != null && Attack != null && AllowedAttack != null && !string.IsNullOrEmpty(Attack.RelativePath)
+                && string.Equals(Attack.RelativePath, AllowedAttack.RelativePath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public bool IsRestrained()
+        {
+            return HasGrappleHold(true) || HasFlag("Restrained");
+        }
+
+        private bool HasGrappleHold(bool RequireRestraint)
+        {
+            foreach (GrappleHold ActiveHold in ListGrappleHold)
+            {
+                if ((!RequireRestraint || ActiveHold.Restrained) && ActiveHold.Holds(Character))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public bool IsHeldBy(PlayerCharacter Grappler)
+        {
+            return IsHeldBy(Grappler, false);
+        }
+
+        public bool IsHeldByHand(PlayerCharacter Grappler)
+        {
+            return IsHeldBy(Grappler, true);
+        }
+
+        private bool IsHeldBy(PlayerCharacter Grappler, bool RequireHand)
+        {
+            foreach (GrappleHold ActiveHold in ListGrappleHold)
+            {
+                if (ActiveHold.Grappler == Grappler && (!RequireHand || ActiveHold.UsesHand) && ActiveHold.Holds(Character))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void HoldWithGrapple(PlayerCharacter Grappler, bool Restrained, float Reach, bool UsesHand)
+        {
+            ReleaseGrapple(Grappler);
+            ListGrappleHold.Add(new GrappleHold(Grappler, Restrained, Reach, UsesHand));
+        }
+
+        public void ReleaseGrapple(PlayerCharacter Grappler)
+        {
+            for (int H = ListGrappleHold.Count - 1; H >= 0; H--)
+            {
+                if (ListGrappleHold[H].Grappler == Grappler)
+                {
+                    ListGrappleHold.RemoveAt(H);
+                }
+            }
+        }
+
+        internal void MoveGrappleAnchor(PlayerCharacter Grappler, Vector3 PreviousPosition)
+        {
+            foreach (GrappleHold ActiveHold in ListGrappleHold)
+            {
+                if (ActiveHold.Grappler == Grappler)
+                {
+                    ActiveHold.MoveAnchor(PreviousPosition);
+                }
+            }
+        }
+
+        internal void TickGrappleHolds(PlayerCharacter EndingTurn)
+        {
+            for (int H = ListGrappleHold.Count - 1; H >= 0; H--)
+            {
+                GrappleHold ActiveHold = ListGrappleHold[H];
+                if (ActiveHold.Grappler == EndingTurn)
+                {
+                    ActiveHold.TurnEndsLeft--;
+                }
+                if (!ActiveHold.Holds(Character))
+                {
+                    ListGrappleHold.RemoveAt(H);
+                }
+            }
+        }
+
+        internal void ClearGrappleHolds()
+        {
+            ListGrappleHold.Clear();
+            GrantedStrideFeet = 0;
+        }
+
+        public void GrantStride(int Feet)
+        {
+            GrantedStrideFeet = Math.Max(GrantedStrideFeet, Feet);
+        }
+
+        private sealed class GrappleHold
+        {
+            public readonly PlayerCharacter Grappler;
+            public readonly bool Restrained;
+            public readonly bool UsesHand;
+            private readonly float ReachSquared;
+            // Where the grappler stood as it grabbed, in the frame of the chunk it stood in. The hold ends once it moves away from there.
+            private Vector3 GrapplerPosition;
+            private MapInfo GrapplerFrame;
+            public int TurnEndsLeft = 2;
+
+            public GrappleHold(PlayerCharacter Grappler, bool Restrained, float Reach, bool UsesHand)
+            {
+                this.Grappler = Grappler;
+                this.Restrained = Restrained;
+                this.UsesHand = UsesHand;
+                ReachSquared = Reach * Reach;
+                GrapplerPosition = Grappler.Position;
+                GrapplerFrame = CombatFrame.FrameOf(Grappler);
+            }
+
+            public bool Holds(PlayerCharacter Target)
+            {
+                return TurnEndsLeft > 0 && !Grappler.Combat.Incapacitated && Target.CurrentHP > 0 && !Grappler.Combat.PreventsActions()
+                    && Vector3.DistanceSquared(CombatFrame.PointForCreature(Grappler, GrapplerPosition, GrapplerFrame), Grappler.Position) <= 1f
+                    && Vector3.DistanceSquared(Grappler.Position, CombatFrame.PositionSeenBy(Grappler, Target)) <= ReachSquared;
+            }
+
+            // The grappler moved from the position, in the frame of its chunk, carrying its hold: the hold anchors where it stands now.
+            public void MoveAnchor(Vector3 PreviousPosition)
+            {
+                if (Vector3.DistanceSquared(CombatFrame.PointForCreature(Grappler, GrapplerPosition, GrapplerFrame), PreviousPosition) <= 1f)
+                {
+                    GrapplerPosition = Grappler.Position;
+                    GrapplerFrame = CombatFrame.FrameOf(Grappler);
+                }
+            }
+        }
+
+        public void RaiseHardness(int Hardness)
+        {
+            this.Hardness = Math.Max(this.Hardness, Hardness);
+        }
+
+        public void RaiseStatusSpeedBonus(int BonusFeet)
+        {
+            StatusSpeedBonusFeet = Math.Max(StatusSpeedBonusFeet, BonusFeet);
+        }
+
+        public int GetSpeedFeet()
+        {
+            int BaseSpeed = SpeedFeet;
+            if (Character.BattleForm.HasForm())
+            {
+                BaseSpeed = Character.BattleForm.GetLandSpeedFeet();
+            }
+            return Math.Max(0, BaseSpeed + Character.ActiveSpells.GetStatusSpeedBonusFeet() - GetStanceSpeedPenaltyFeet());
+        }
+
+        internal int GetStanceSpeedPenaltyFeet()
+        {
+            GetActiveStance();
+            return StanceSpeedPenaltyFeet;
+        }
+
+        public int GetForcedMovementDefenseDC(int BaseDC, int CircumstanceBonus = 0)
+        {
+            GetActiveStance();
+            return BaseDC + Math.Max(CircumstanceBonus, StanceForcedMovementDefenseBonus);
+        }
+
+        public int GetArmorClass()
+        {
+            if (Character.BattleForm.SetsArmorClass())
+            {
+                return Character.BattleForm.GetArmorClass();
+            }
+
+            GetActiveStance();
+            int MaximumDexterity = DexCap;
+            foreach (KeyValuePair<string, int> CappedStance in DicArmorDexterityCapByStancePath)
+            {
+                int StanceCap = CappedStance.Value;
+                if (DicRaisedDexterityCapByStancePath.TryGetValue(CappedStance.Key, out int RaisedCap))
+                {
+                    StanceCap = Math.Max(StanceCap, RaisedCap);
+                }
+                if (MaximumDexterity < 0 || StanceCap < MaximumDexterity)
+                {
+                    MaximumDexterity = StanceCap;
+                }
+            }
+            int ArmorWithStance = PracticeMath.GearArmorClass(Character.DEX, MaximumDexterity, ItemArmor + StanceItemArmor, ArmorProficiency, 0);
+            if (PrintedArmor)
+            {
+                return AC + ArmorWithStance - PracticeMath.GearArmorClass(Character.DEX, DexCap, ItemArmor, ArmorProficiency, 0);
+            }
+            return ArmorWithStance;
+        }
+
+        /// <summary>
+        /// Caps the Dexterity modifier added to Armor Class while the character is in the stance. A cap raised for that stance still applies.
+        /// </summary>
+        public void CapStanceArmorDexterity(string StancePath, int Cap)
+        {
+            if (!DicArmorDexterityCapByStancePath.TryGetValue(StancePath, out int CurrentCap) || Cap < CurrentCap)
+            {
+                DicArmorDexterityCapByStancePath[StancePath] = Cap;
+            }
+        }
+
+        public bool EquipShield(Shield Shield)
+        {
+            if (!Character.Inventory.CanEquipShield(Shield))
+            {
+                return false;
+            }
+
+            HeldShield = Shield;
+            HasShield = Shield != null;
+            RaisedShield = false;
+            BlockHardness = 0;
+            if (Shield != null)
+            {
+                ShieldBonus = Shield.RaisedBonus;
+                ShieldHardness = Shield.Hardness;
+            }
+            else
+            {
+                ShieldBonus = 0;
+                ShieldHardness = 0;
+            }
+            WriteCombatScores();
+            return true;
         }
 
         public Weapon EquippedWeapon()
@@ -386,8 +1685,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ShieldVisual == null)
             {
-                string GripPath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", "Heater Shield.grip.json");
-                ShieldVisual = WeaponVisual.FromJson(File.ReadAllText(GripPath));
+                string WeaponModelPath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", "Heater Shield.glb");
+                ShieldVisual = WeaponVisual.LoadModelGrip(WeaponModelPath);
             }
 
             if (string.IsNullOrWhiteSpace(ShieldVisual.ModelPath))
@@ -398,11 +1697,71 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ShieldVisual;
         }
 
+        public Weapon GetEquippedMeleeStrikeSubstitution()
+        {
+            CombatStance Stance = GetActiveStance();
+            Weapon Equipped = CurrentWeapon();
+            if ((Stance != null && Stance.RestrictsStrikes) || Equipped == null || Equipped.WeaponType != Weapon.WeaponTypes.Melee
+                || Equipped.WeaponCategory == Weapon.WeaponCategories.Unarmed)
+            {
+                return null;
+            }
+
+            foreach (string SubstitutionTraitPath in ListMeleeStrikeSubstitutionTraitPath)
+            {
+                if (Equipped.HasTraitAsset(SubstitutionTraitPath))
+                {
+                    return Equipped;
+                }
+            }
+            return null;
+        }
+
+        public void ClearMeleeStrikeSubstitutions()
+        {
+            ListMeleeStrikeSubstitutionTraitPath.Clear();
+        }
+
+        /// <summary>
+        /// Lets melee weapons with the trait stand in for the unarmed attack an ability asks for.
+        /// </summary>
+        public void AllowMeleeStrikeSubstitution(string WeaponTraitPath)
+        {
+            ListMeleeStrikeSubstitutionTraitPath.Add(WeaponTraitPath);
+        }
+
+        public void ClearWeaponTrainings()
+        {
+            ListWeaponTraining.Clear();
+        }
+
+        public void AddWeaponTraining(WeaponTraining ReceivedTraining)
+        {
+            ListWeaponTraining.Add(ReceivedTraining);
+        }
+
+        /// <summary>
+        /// The highest rank the weapon trainings of the character give with the weapon, or None when no training applies to it.
+        /// </summary>
+        public Proficiency.ProficiencyRanks GetWeaponTrainingRank(Weapon TrainedWeapon)
+        {
+            Proficiency.ProficiencyRanks HighestRank = Proficiency.ProficiencyRanks.None;
+            foreach (WeaponTraining ActiveTraining in ListWeaponTraining)
+            {
+                if (ActiveTraining.Rank > HighestRank && ActiveTraining.AppliesTo(TrainedWeapon))
+                {
+                    HighestRank = ActiveTraining.Rank;
+                }
+            }
+
+            return HighestRank;
+        }
+
         public Weapon CurrentWeapon()
         {
-            if (Form != null && Form.Strike != null)
+            if (Character.BattleForm.HasForm() && Character.BattleForm.GetWeapons().Count > 0)
             {
-                return Form.Strike;
+                return Character.BattleForm.GetWeapons()[0];
             }
 
             return Weapon;
@@ -410,6 +1769,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void WriteCombatScores()
         {
+            if (Creature != null)
+            {
+                AC = Creature.ArmorClass;
+                SpeedFeet = Creature.SpeedFeet;
+                Perception = Creature.Perception;
+                Fortitude = Creature.Fortitude;
+                Reflex = Creature.Reflex;
+                Will = Creature.Will;
+                Athletics = Creature.Athletics;
+                return;
+            }
             if (!PrintedArmor || AC <= 0)
             {
                 if (WornArmor != null)
@@ -436,11 +1806,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpeedFeet = Character.Ancestry.Speed;
             }
+            SpeedFeet -= GetGearSpeedPenaltyFeet();
             Perception = Score("Perception", Character.WIS);
             Fortitude = Score("Fortitude", Character.CON);
             Reflex = Score("Reflex", Character.DEX);
             Will = Score("Will", Character.WIS);
             Athletics = Score("Athletics", Character.STR);
+            Character.MasterStatistics.WriteCombatScores();
         }
 
         public PlayerCharacter PrepareForFight()
@@ -452,54 +1824,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Side = SkirmishSide.Monster;
             PrintedArmor = false;
-            Dictionary<string, ProficiencyLink> DicSelectedSource;
-
-            if (Character.Ancestry == null)
+            if (Character.Class != null)
             {
-                DicSelectedSource = null;
-            }
-            else
-            {
-                DicSelectedSource = Character.Ancestry.DicProficiencyLevelByName;
+                Character.MergeProficiencies(Character.Class.DicProficiencyLevelByName);
             }
 
-            TakeProficiencies(DicSelectedSource);
-            Dictionary<string, ProficiencyLink> DicSelectedSource2;
-
-            if (Character.Background == null)
-            {
-                DicSelectedSource2 = null;
-            }
-            else
-            {
-                DicSelectedSource2 = Character.Background.DicProficiencyLevelByName;
-            }
-
-            TakeProficiencies(DicSelectedSource2);
-            Dictionary<string, ProficiencyLink> DicSelectedSource3;
-
-            if (Character.Class == null)
-            {
-                DicSelectedSource3 = null;
-            }
-            else
-            {
-                DicSelectedSource3 = Character.Class.DicProficiencyLevelByName;
-            }
-
-            TakeProficiencies(DicSelectedSource3);
-            Dictionary<string, ProficiencyLink> DicSelectedSource4;
-
-            if (Character.Heritage == null)
-            {
-                DicSelectedSource4 = null;
-            }
-            else
-            {
-                DicSelectedSource4 = Character.Heritage.DicProficiencyLevelByName;
-            }
-
-            TakeProficiencies(DicSelectedSource4);
+            Character.ApplyTraitUnlockables();
             int AncestryHP;
             if (Character.Ancestry == null)
             {
@@ -522,7 +1852,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.CurrentHP = Character.MaxHP;
             DyingValue = 0;
             Wounded = 0;
-            Doomed = 0;
             Dead = false;
             DyingRecoveryRemaining = 0;
             PersistentDamageRemaining = 0;
@@ -535,6 +1864,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpeedFeet = Character.Ancestry.Speed;
             }
+            SpeedFeet -= GetGearSpeedPenaltyFeet();
             if (WornArmor != null)
             {
                 ItemArmor = WornArmor.ItemBonus;
@@ -612,6 +1942,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            Character.RefreshPassiveBonuses();
+
             if (ListWeapon != null)
             {
                 for (int W = 0; W < ListWeapon.Count; W++)
@@ -636,27 +1968,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Character;
         }
 
-        private void TakeProficiencies(Dictionary<string, ProficiencyLink> DicSourceProficiency)
-        {
-            if (DicSourceProficiency == null)
-            {
-                return;
-            }
-
-            if (Character.DicProficiencyLevelByName == null)
-            {
-                Character.DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
-            }
-
-            foreach (KeyValuePair<string, ProficiencyLink> SourceProficiency in DicSourceProficiency)
-            {
-                if (!Character.DicProficiencyLevelByName.ContainsKey(SourceProficiency.Key))
-                {
-                    Character.DicProficiencyLevelByName.Add(SourceProficiency.Key, SourceProficiency.Value);
-                }
-            }
-        }
-
         private void TakeTraits(List<Trait> ListSourceTrait)
         {
             if (ListSourceTrait == null)
@@ -672,7 +1983,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                bool Empty = SourceTrait.ListEffect == null || SourceTrait.ListEffect.Count == 0;
+                bool Empty = SourceTrait.ListUnlockable.Count == 0 && SourceTrait.ListActiveSkill.Count == 0;
                 if (Empty && string.IsNullOrEmpty(CreatureTrait))
                 {
                     CreatureTrait = SourceTrait.Name;
@@ -681,9 +1992,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (!Empty)
                 {
-                    Feats.Add(SourceTrait);
+                    ListCombatTrait.Add(SourceTrait);
                 }
             }
+        }
+
+        // The Speed the worn armor and the held shield take away, in feet.
+        private int GetGearSpeedPenaltyFeet()
+        {
+            int PenaltyFeet = 0;
+            if (WornArmor != null)
+            {
+                PenaltyFeet += WornArmor.GetSpeedPenaltyFeet(Character.STR);
+            }
+            if (HeldShield != null)
+            {
+                PenaltyFeet += HeldShield.SpeedPenaltyFeet;
+            }
+
+            return PenaltyFeet;
         }
 
         private int Training(string Name)
@@ -711,6 +2038,287 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Level + PracticeMath.RankBonus(Link.ProficiencyRank);
         }
 
+        public void ClearSpellcastingSources()
+        {
+            DicSpellcastingSourceByName.Clear();
+            SlotSpellcastingSourceName = "";
+        }
+
+        // The class and its subclass are read before feats, so their source keeps the slot spells; a feat's source casts them only for a character without one.
+        public void SetSpellcastingSource(string SourceName, SpellcastingSource Source, bool CastsSlotSpells)
+        {
+            DicSpellcastingSourceByName[SourceName] = Source;
+            if (CastsSlotSpells && SlotSpellcastingSourceName.Length == 0)
+            {
+                SlotSpellcastingSourceName = SourceName;
+            }
+        }
+
+        public void ClearSpellSlots()
+        {
+            ListSpellSlotPool.Clear();
+            ListReadSpellSlotPool.Clear();
+            DicSpellPathsBySpellListName.Clear();
+        }
+
+        // The pool the pass being read fills for a source and a spell list, created on first use.
+        private SpellSlotPool GetReadSpellSlotPool(string SourceName, string SpellListName)
+        {
+            foreach (SpellSlotPool ReadPool in ListReadSpellSlotPool)
+            {
+                if (string.Equals(ReadPool.SourceName, SourceName, StringComparison.OrdinalIgnoreCase) && string.Equals(ReadPool.SpellListName, SpellListName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ReadPool;
+                }
+            }
+
+            SpellSlotPool NewPool = new SpellSlotPool(SourceName, SpellListName, Slots.Length);
+            ListReadSpellSlotPool.Add(NewPool);
+            return NewPool;
+        }
+
+        // Slots of a rank for a source. An empty list name lets any spell use them.
+        public void AddSpellSlots(string SourceName, string SpellListName, int Rank, int Count)
+        {
+            GetReadSpellSlotPool(SourceName, SpellListName).ArrayCountByRank[Rank] += Count;
+        }
+
+        // Slots at the highest rank the source's slots for any spell reach, such as the heal spells of a healing font.
+        public void AddHighestRankSpellSlots(string SourceName, string SpellListName, int Count)
+        {
+            GetReadSpellSlotPool(SourceName, SpellListName).HighestRankCount += Count;
+        }
+
+        public void AddSpellToSpellList(string SpellListName, string SpellPath)
+        {
+            if (!DicSpellPathsBySpellListName.TryGetValue(SpellListName, out List<string> ListSpellPath))
+            {
+                ListSpellPath = new List<string>();
+                DicSpellPathsBySpellListName.Add(SpellListName, ListSpellPath);
+            }
+
+            if (!ListSpellPath.Contains(SpellPath))
+            {
+                ListSpellPath.Add(SpellPath);
+            }
+        }
+
+        public bool IsInSpellList(string SpellListName, string SpellPath)
+        {
+            return DicSpellPathsBySpellListName.TryGetValue(SpellListName, out List<string> ListSpellPath) && ListSpellPath.Contains(SpellPath);
+        }
+
+        // Whether the pass that just ended read other slot counts than the previous one.
+        public bool HasSpellSlotChanges()
+        {
+            if (ListReadSpellSlotPool.Count != ListSpellSlotPool.Count)
+            {
+                return true;
+            }
+
+            foreach (SpellSlotPool ReadPool in ListReadSpellSlotPool)
+            {
+                SpellSlotPool PreviousPool = GetSpellSlotPool(ReadPool.SourceName, ReadPool.SpellListName);
+                if (PreviousPool == null || !PreviousPool.HasSameSlots(ReadPool))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The counts read in the pass that just ended become the ones the character has, and the next pass reads them again from nothing.
+        public void CompleteSpellSlotPass()
+        {
+            ListSpellSlotPool.Clear();
+            ListSpellSlotPool.AddRange(ListReadSpellSlotPool);
+            ListReadSpellSlotPool.Clear();
+        }
+
+        // The pool of the last complete pass for a source and a spell list, or null when the character has none.
+        private SpellSlotPool GetSpellSlotPool(string SourceName, string SpellListName)
+        {
+            foreach (SpellSlotPool OwnedPool in ListSpellSlotPool)
+            {
+                if (string.Equals(OwnedPool.SourceName, SourceName, StringComparison.OrdinalIgnoreCase) && string.Equals(OwnedPool.SpellListName, SpellListName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return OwnedPool;
+                }
+            }
+
+            return null;
+        }
+
+        // True when the source has spell slots, such as the spellcasting of a class or of an archetype, unlike innate or focus spells.
+        public bool HasSpellSlots(string SourceName)
+        {
+            foreach (SpellSlotPool OwnedPool in ListSpellSlotPool)
+            {
+                if (string.Equals(OwnedPool.SourceName, SourceName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasDailySpellSlots()
+        {
+            for (int R = 1; R < Slots.Length; ++R)
+            {
+                if (GetDailySpellSlots(R) > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Whether one of the character's sources casts spells of the tradition, such as Divine.
+        public bool HasSpellcastingTradition(string Tradition)
+        {
+            foreach (SpellcastingSource OwnedSource in DicSpellcastingSourceByName.Values)
+            {
+                if (string.Equals(OwnedSource.Tradition, Tradition, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasSpellcastingSources()
+        {
+            return DicSpellcastingSourceByName.Count > 0;
+        }
+
+        public List<string> GetSpellcastingSourceNames()
+        {
+            return new List<string>(DicSpellcastingSourceByName.Keys);
+        }
+
+        public int GetHighestSpellcastingAttributeModifier()
+        {
+            int HighestModifier = int.MinValue;
+            foreach (SpellcastingSource OwnedSource in DicSpellcastingSourceByName.Values)
+            {
+                HighestModifier = Math.Max(HighestModifier, Character.GetAttributeModifier(OwnedSource.Attribute));
+            }
+
+            return HighestModifier;
+        }
+
+        // The slots of a rank any spell can use that the character has every day. Only the source it casts its slot spells from counts.
+        public int GetDailySpellSlots(int Rank)
+        {
+            SpellSlotPool AnySpellPool = GetSpellSlotPool(SlotSpellcastingSourceName, "");
+            if (AnySpellPool == null)
+            {
+                return 0;
+            }
+
+            return AnySpellPool.ArrayCountByRank[Rank];
+        }
+
+        // The highest rank of the slots any spell can use, or 0 when the character has none.
+        public int GetHighestDailySpellSlotRank()
+        {
+            for (int R = Slots.Length - 1; R > 0; R--)
+            {
+                if (GetDailySpellSlots(R) > 0)
+                {
+                    return R;
+                }
+            }
+
+            return 0;
+        }
+
+        // The slots of a rank that only the spells of a list can use, every day.
+        public int GetDailyReservedSpellSlots(string SpellListName, int Rank)
+        {
+            SpellSlotPool ReservedPool = GetSpellSlotPool(SlotSpellcastingSourceName, SpellListName);
+            if (ReservedPool == null)
+            {
+                return 0;
+            }
+
+            int SlotCount = ReservedPool.ArrayCountByRank[Rank];
+            if (Rank > 0 && Rank == GetHighestDailySpellSlotRank())
+            {
+                SlotCount += ReservedPool.HighestRankCount;
+            }
+
+            return SlotCount;
+        }
+
+        // Daily preparations: every slot the character has each day is available again, a prepared caster prepares a spell in each, innate spells can be cast again,
+        // and so can the carried items with daily uses, such as wands. The character prepares a staff.
+        public void PrepareSpellSlots()
+        {
+            for (int R = 0; R < Slots.Length; ++R)
+            {
+                Slots[R] = GetDailySpellSlots(R);
+            }
+
+            DicReservedSlotsBySpellListName.Clear();
+            foreach (SpellSlotPool OwnedPool in ListSpellSlotPool)
+            {
+                if (OwnedPool.SpellListName.Length == 0 || !string.Equals(OwnedPool.SourceName, SlotSpellcastingSourceName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                int[] ArrayReservedSlot = new int[Slots.Length];
+                for (int R = 0; R < Slots.Length; ++R)
+                {
+                    ArrayReservedSlot[R] = GetDailyReservedSpellSlots(OwnedPool.SpellListName, R);
+                }
+
+                DicReservedSlotsBySpellListName.Add(OwnedPool.SpellListName, ArrayReservedSlot);
+            }
+
+            InnateUses.Refresh();
+            Character.Inventory.RefreshDailyUses();
+            bool PreparedSpellsChanged = PreparedSlots.Prepare();
+            Character.Inventory.PrepareStaff(PreparedSlots.SpendSlotForStaff());
+            if (PreparedSpellsChanged)
+            {
+                Character.UpdateStats();
+            }
+        }
+
+        public bool HasSpellcastingSource(string SourceName)
+        {
+            return DicSpellcastingSourceByName.ContainsKey(SourceName);
+        }
+
+        public SpellcastingSource GetSpellcastingSource(string SourceName)
+        {
+            return DicSpellcastingSourceByName[SourceName];
+        }
+
+        public bool HasSlotSpellcastingSource()
+        {
+            return SlotSpellcastingSourceName.Length > 0;
+        }
+
+        // The bonus to spell attack rolls of a source: its attribute plus the character's Spell Attack proficiency.
+        public int SpellAttackModifier(string SourceName)
+        {
+            return Score("Spell Attack", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
+        }
+
+        // The DC of the spells of a source: 10 plus its attribute plus the character's Spell DC proficiency.
+        public int SpellDifficultyClass(string SourceName)
+        {
+            return 10 + Score("Spell DC", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
+        }
+
         private int Score(string Name, int Ability)
         {
             if (Character.DicProficiencyLevelByName == null)
@@ -732,20 +2340,137 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Ability + Character.Level + PracticeMath.RankBonus(Link.ProficiencyRank);
         }
 
-        public ActiveCondition FindCondition(string Name)
+        internal void ClearSaveOutcomeChanges()
         {
-            for (int C = 0; C < Conditions.Count; C++)
+            DicSaveOutcomeChange.Clear();
+        }
+
+        internal bool HasStrikeFortune()
+        {
+            return FirstStrikeFortuneFloor > 0;
+        }
+
+        internal int ApplyStrikeFortune(int Natural, bool FirstStrikeOfTurn)
+        {
+            if (!UseStrikeFortune || !FirstStrikeOfTurn || Natural >= 20)
             {
-                if (Conditions[C].Name == Name)
-                {
-                    return Conditions[C];
-                }
+                return Natural;
             }
 
-            return null;
+            return Math.Max(Natural, FirstStrikeFortuneFloor);
+        }
+
+        internal void ClearSaveStatusBonuses()
+        {
+            DicSaveStatusBonus.Clear();
+        }
+
+        public void RaiseSaveStatusBonus(string SavingThrow, int Bonus)
+        {
+            DicSaveStatusBonus.TryGetValue(SavingThrow, out int CurrentBonus);
+            DicSaveStatusBonus[SavingThrow] = Math.Max(CurrentBonus, Bonus);
+        }
+
+        internal void CopySaveModifiers(CharacterCombat SourceCombat)
+        {
+            foreach (KeyValuePair<string, int> SourceBonus in SourceCombat.DicSaveStatusBonus)
+            {
+                DicSaveStatusBonus.Add(SourceBonus.Key, SourceBonus.Value);
+            }
+            foreach (KeyValuePair<string, Dictionary<StrikeDegree, SavingThrowResult>> ActiveSave in SourceCombat.DicSaveOutcomeChange)
+            {
+                DicSaveOutcomeChange.Add(ActiveSave.Key, new Dictionary<StrikeDegree, SavingThrowResult>(ActiveSave.Value));
+            }
+        }
+
+        public void SetSaveOutcome(string SavingThrow, StrikeDegree OriginalDegree, StrikeDegree NewDegree, int DamageDivisor)
+        {
+            if (!DicSaveOutcomeChange.TryGetValue(SavingThrow, out Dictionary<StrikeDegree, SavingThrowResult> DicChange))
+            {
+                DicChange = new Dictionary<StrikeDegree, SavingThrowResult>();
+                DicSaveOutcomeChange.Add(SavingThrow, DicChange);
+            }
+            DicChange[OriginalDegree] = new SavingThrowResult(NewDegree, DamageDivisor);
+        }
+
+        public StrikeDegree GetSaveDegree(string SavingThrow, int Natural, int Bonus, int Penalty, int DC)
+        {
+            return GetSaveResult(SavingThrow, Natural, Bonus, Penalty, DC).Degree;
+        }
+
+        // The creature's modifier to the save, less the worst of its status penalties to it and the status penalty of the effect it saves against, and less its
+        // circumstance penalties to it. GetSaveResult adds the bonuses its spells give.
+        public int GetSaveModifier(string Save, int EffectStatusPenalty)
+        {
+            int Modifier = Fortitude;
+            if (Save == "Reflex")
+            {
+                Modifier = Reflex;
+            }
+            else if (Save == "Will")
+            {
+                Modifier = Will;
+            }
+
+            int SaveStatusPenalty = Math.Max(StatusPenalty(Save), StatusPenalty("Save"));
+            int SaveCircumstancePenalty = Math.Max(CircumstancePenalty(Save), CircumstancePenalty("Save"));
+            return Modifier - Math.Max(SaveStatusPenalty, EffectStatusPenalty) - SaveCircumstancePenalty;
+        }
+
+        public SavingThrowResult GetSaveResult(string SavingThrow, int Natural, int Bonus, int Penalty, int DC)
+        {
+            return GetSaveResult(SavingThrow, Natural, Bonus, Penalty, DC, 0);
+        }
+
+        internal SavingThrowResult GetSaveResult(string SavingThrow, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus)
+        {
+            DicSaveStatusBonus.TryGetValue(SavingThrow, out int StatusBonus);
+            StatusBonus = Math.Max(StatusBonus, Character.ActiveSpells.GetBonus("Status", SavingThrow));
+            StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus + Math.Max(StatusBonus, EffectStatusBonus) + Character.ActiveSpells.GetBonus("Circumstance", SavingThrow), Penalty, DC);
+            if (DicSaveOutcomeChange.TryGetValue(SavingThrow, out Dictionary<StrikeDegree, SavingThrowResult> DicChange)
+                && DicChange.TryGetValue(Degree, out SavingThrowResult ChangedOutcome))
+            {
+                return ChangedOutcome;
+            }
+            return new SavingThrowResult(Degree, 1);
+        }
+
+        public ActiveCondition FindCondition(string Name)
+        {
+            return FindCondition(Name, true);
+        }
+
+        private ActiveCondition FindCondition(string Name, bool IncludePersistent, bool IncludeIndependent = true)
+        {
+            ActiveCondition Strongest = null;
+            foreach (ActiveCondition Condition in Conditions)
+            {
+                if (Condition.Name == Name && (IncludePersistent || Condition.PersistentDamage == null) && (IncludeIndependent || !Condition.Independent)
+                    && (Strongest == null || Condition.Value > Strongest.Value))
+                {
+                    Strongest = Condition;
+                }
+            }
+            return Strongest;
         }
 
         public void TakeCondition(RollCondition Incoming, PlayerCharacter Source)
+        {
+            TakeCondition(Incoming, Source, null);
+        }
+
+        public ActiveCondition AddIndependentCondition(RollCondition Incoming, PlayerCharacter Source)
+        {
+            BattleCondition.Ensure(Incoming);
+            ActiveCondition Condition = ActiveCondition.From(Incoming, Source);
+            Condition.Independent = true;
+            Condition.Source = Source;
+            Conditions.Add(Condition);
+            RaiseSpeed(Condition.Speed);
+            return Condition;
+        }
+
+        internal void TakeCondition(RollCondition Incoming, PlayerCharacter Source, DamagePacket PersistentDamage)
         {
             if (Incoming == null)
             {
@@ -759,10 +2484,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            ActiveCondition Have = FindCondition(Incoming.Name);
+            ActiveCondition Have = null;
+            foreach (ActiveCondition ExistingCondition in Conditions)
+            {
+                if (ExistingCondition.Independent || ExistingCondition.Name != Incoming.Name || ExistingCondition.PersistentDamage != PersistentDamage)
+                {
+                    continue;
+                }
+
+                if (BattleCondition.IsTimedBySource(Incoming.Clock))
+                {
+                    if (ExistingCondition.Clock == Incoming.Clock && ExistingCondition.Source == Source)
+                    {
+                        Have = ExistingCondition;
+                        break;
+                    }
+                }
+                else if (!BattleCondition.IsTimedBySource(ExistingCondition.Clock))
+                {
+                    Have = ExistingCondition;
+                    break;
+                }
+            }
             if (Have == null)
             {
-                Conditions.Add(ActiveCondition.From(Incoming, Source));
+                Have = ActiveCondition.From(Incoming, Source);
+                Have.PersistentDamage = PersistentDamage;
+                Conditions.Add(Have);
             }
             else
             {
@@ -778,40 +2526,96 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 int Kept = Have.Value;
                 int KeptFloor = Have.Floor;
+                int KeptRounds = Math.Max(Have.Rounds, Incoming.Rounds);
                 Have.Copy(Incoming, Source);
                 Have.Value = Kept;
                 Have.Floor = KeptFloor;
+                if (Incoming.Clock == "ActionRecovery")
+                {
+                    Have.Actions = Kept;
+                }
+                if (BattleCondition.IsTimedBySource(Incoming.Clock))
+                {
+                    Have.Rounds = KeptRounds;
+                }
             }
 
-            ActiveCondition Stored = FindCondition(Incoming.Name);
-            if (Stored != null)
+            RaiseSpeed(Have.Speed);
+            ConditionRules.RefreshDrainedHitPoints(Character);
+        }
+
+        internal void RemovePersistentDamageAt(int Index)
+        {
+            DamagePacket Packet = Persistent[Index];
+            Persistent.RemoveAt(Index);
+            bool SpeedChanged = false;
+            for (int C = Conditions.Count - 1; C >= 0; C--)
             {
-                RaiseSpeed(Stored.Speed);
+                ActiveCondition Condition = Conditions[C];
+                if (Condition.PersistentDamage == Packet)
+                {
+                    SpeedChanged |= Condition.Speed > 0;
+                    Conditions.RemoveAt(C);
+                }
             }
+            if (SpeedChanged)
+            {
+                RefreshSpeed();
+            }
+        }
+
+        internal void ClearPersistentDamage()
+        {
+            for (int P = Persistent.Count - 1; P >= 0; P--)
+            {
+                RemovePersistentDamageAt(P);
+            }
+            PersistentDamageRemaining = 0d;
         }
 
         public int StatusPenalty(string Roll)
         {
-            int Worst = 0;
+            int Worst = Character.ActiveSpells.GetPenalty("Status", Roll);
+            if ((Roll == "AC" || Roll == "Reflex" || Roll == "DEX") && Character.Inventory.IsEncumbered() && Worst < 1)
+            {
+                Worst = 1;
+            }
             for (int C = 0; C < Conditions.Count; C++)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (BattleCondition.Listed(Condition.Status, Roll) && Condition.Value > Worst)
+                if (BattleCondition.Listed(Condition.Status, Roll) && Condition.GetStatusPenalty() > Worst && !Condition.PenaltiesAgainstSourceOnly && Condition.StatusPenaltyTraitPaths.Length == 0)
                 {
-                    Worst = Condition.Value;
+                    Worst = Condition.GetStatusPenalty();
                 }
             }
 
             return Worst;
         }
 
+        public int GetAcrobaticsModifier()
+        {
+            int OwnModifier = Score("Acrobatics", Character.DEX) + Character.GetProficiencyItemBonus("Acrobatics");
+            return Character.BattleForm.GetSkillModifier("Acrobatics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Acrobatics")
+                - Math.Max(StatusPenalty("Acrobatics"), StatusPenalty("DEX"));
+        }
+
+        public int GetAthleticsModifier()
+        {
+            int OwnModifier = Athletics + Character.GetProficiencyItemBonus("Athletics");
+            return Character.BattleForm.GetSkillModifier("Athletics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Athletics") - StatusPenalty("STR");
+        }
+
         public int CircumstancePenalty(string Roll)
         {
-            int Worst = 0;
+            int Worst = Character.ActiveSpells.GetPenalty("Circumstance", Roll);
+            if (Roll == "AC" && HasGrappleHold(false))
+            {
+                Worst = 2;
+            }
             for (int C = 0; C < Conditions.Count; C++)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (!BattleCondition.Listed(Condition.Circumstance, Roll))
+                if (!BattleCondition.Listed(Condition.Circumstance, Roll) || Condition.PenaltiesAgainstSourceOnly)
                 {
                     continue;
                 }
@@ -834,29 +2638,64 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Worst;
         }
 
-        public int ActionLoss()
+        internal int ConsumeActionLoss(int AvailableActions)
         {
-            int Total = 0;
-            for (int C = 0; C < Conditions.Count; C++)
+            Dictionary<string, int> DicActionLoss = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (ActiveCondition ExistingCondition in Conditions)
             {
-                Total += Conditions[C].Actions;
+                if (ExistingCondition.Clock != "ActionRecovery" && ExistingCondition.Actions > 0
+                    && (!DicActionLoss.TryGetValue(ExistingCondition.Name, out int Loss) || Loss < ExistingCondition.Actions))
+                {
+                    DicActionLoss[ExistingCondition.Name] = ExistingCondition.Actions;
+                }
             }
 
-            if (Total > 3)
+            int Total = 0;
+            for (int C = Conditions.Count - 1; C >= 0; C--)
             {
-                return 3;
+                ActiveCondition Condition = Conditions[C];
+                if (Condition.Clock != "ActionRecovery")
+                {
+                    continue;
+                }
+
+                int Lost = Math.Min(AvailableActions - Total, Condition.Actions);
+                Total += Lost;
+                Condition.Actions -= Lost;
+                Condition.Value -= Lost;
+                if (DicActionLoss.TryGetValue(Condition.ActionLossOverlap, out int OtherLoss))
+                {
+                    DicActionLoss[Condition.ActionLossOverlap] = Math.Max(0, OtherLoss - Lost);
+                }
+                if (Condition.Actions == 0)
+                {
+                    Conditions.RemoveAt(C);
+                }
             }
-            else
+            foreach (int Loss in DicActionLoss.Values)
             {
-                return Total;
+                Total += Loss;
             }
+            return Math.Min(AvailableActions, Total);
+        }
+
+        internal bool WaitsForActionRecovery()
+        {
+            foreach (ActiveCondition Condition in Conditions)
+            {
+                if (Condition.Clock == "ActionRecovery" && Condition.Actions > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool LosesReaction()
         {
             for (int C = 0; C < Conditions.Count; C++)
             {
-                if (Conditions[C].LosesReaction && Conditions[C].Value > 0)
+                if ((Conditions[C].LosesReaction || Conditions[C].PreventsActions) && Conditions[C].Value > 0)
                 {
                     return true;
                 }
@@ -865,29 +2704,207 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        public int FlatCheckDC()
+        internal bool PreventsActions()
         {
-            return HighestCheck(false);
+            foreach (ActiveCondition Condition in Conditions)
+            {
+                if (Condition.PreventsActions && Condition.Value > 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal void EndConditionsOnDamage(bool AllowsFlatCheck)
+        {
+            bool SpeedChanged = false;
+            for (int C = Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition Condition = Conditions[C];
+                // A condition such as confused ends on a flat check each time the character takes damage.
+                bool EndsByFlatCheck = AllowsFlatCheck && Condition.Asset != null && Condition.Asset.DamageFlatCheck > 0 && RandomHelper.Next(20) + 1 >= Condition.Asset.DamageFlatCheck;
+                if (Condition.EndsOnDamage || EndsByFlatCheck)
+                {
+                    SpeedChanged |= Condition.Speed > 0;
+                    Conditions.RemoveAt(C);
+                }
+            }
+            if (SpeedChanged)
+            {
+                RefreshSpeed();
+            }
+        }
+
+        // The flat check DC its conditions give to target the character, such as concealed. EncounterSight adds its invisibility and the light where it stands.
+        public int GetConditionFlatCheckDC(bool IgnoreConcealment)
+        {
+            return HighestCheck(false, IgnoreConcealment);
+        }
+
+        public void AddFlight(EncounterFlight AddedFlight)
+        {
+            for (int F = ListOtherFlight.Count - 1; F >= 0; F--)
+            {
+                if (ListOtherFlight[F].FlightSpell.CastSpell.RelativePath == AddedFlight.FlightSpell.CastSpell.RelativePath)
+                {
+                    ListOtherFlight.RemoveAt(F);
+                }
+            }
+            if (Flight != null && Flight.FlightSpell.CastSpell.RelativePath != AddedFlight.FlightSpell.CastSpell.RelativePath)
+            {
+                if (Flight.Rule.PassableThicknessFeet > AddedFlight.Rule.PassableThicknessFeet)
+                {
+                    ListOtherFlight.Add(AddedFlight);
+                    return;
+                }
+                ListOtherFlight.Add(Flight);
+            }
+            bool Held = Flight != null && Flight.Holding;
+            Flight = AddedFlight;
+            if (Held)
+            {
+                Flight.SetPosition(Character, false);
+            }
+        }
+
+        internal void AdvanceFlights()
+        {
+            for (int F = ListOtherFlight.Count - 1; F >= 0; F--)
+            {
+                if (!ListOtherFlight[F].IsActive())
+                {
+                    ListOtherFlight.RemoveAt(F);
+                }
+            }
+            if (Flight == null || Flight.IsActive())
+            {
+                return;
+            }
+            if (ListOtherFlight.Count == 0)
+            {
+                EndFlights();
+                return;
+            }
+            bool Held = Flight.Holding;
+            int LastFlight = ListOtherFlight.Count - 1;
+            Flight = ListOtherFlight[LastFlight];
+            ListOtherFlight.RemoveAt(LastFlight);
+            if (Held)
+            {
+                Flight.SetPosition(Character, false);
+            }
+        }
+
+        // The spells of the flights ended: the creature falls from where it flies, or floats down with a flight that lands gently.
+        internal void EndFlights()
+        {
+            if (Flight != null)
+            {
+                Flight.EndWithSpell(Character);
+                Flight = null;
+            }
+            ListOtherFlight.Clear();
+        }
+
+        internal int GetFlightLandSpeed(int SpeedFeet)
+        {
+            int EffectiveSpeed = SpeedFeet;
+            if (Flight != null)
+            {
+                EffectiveSpeed = Flight.Rule.GetLandSpeedFeet(SpeedFeet);
+            }
+            foreach (EncounterFlight OtherFlight in ListOtherFlight)
+            {
+                EffectiveSpeed = Math.Min(EffectiveSpeed, OtherFlight.Rule.GetLandSpeedFeet(SpeedFeet));
+            }
+            return EffectiveSpeed;
+        }
+
+        internal int GetSpellVisibilityCheck(bool IgnoreConcealment)
+        {
+            if (CombatEncounter == null)
+            {
+                return 0;
+            }
+            bool Moving = StartingMoveAction || CombatEncounter.IsMoving(Character);
+            bool MovedThisTurn = CombatEncounter.Fight.Acting == Character && TookMoveAction;
+            bool InBrightLight = EncounterLight.GetLightLevel(CombatEncounter.Fight, Character) == EncounterLight.LightLevels.Bright;
+            return Character.ActiveSpells.GetVisibilityCheck(Moving, MovedThisTurn, IgnoreConcealment, InBrightLight);
+        }
+
+        /// <summary>
+        /// The highest spell rank from MinimumRank that still has a slot the spell can use, or 0 when every such slot from that rank is spent.
+        /// </summary>
+        public int GetHighestSpellSlotRank(string SpellPath, int MinimumRank)
+        {
+            for (int R = Slots.Length - 1; R >= MinimumRank && R > 0; R--)
+            {
+                if (HasSpellSlot(SpellPath, R))
+                {
+                    return R;
+                }
+            }
+
+            return 0;
+        }
+
+        // True when a slot of the rank that the spell can use is left today.
+        public bool HasSpellSlot(string SpellPath, int SpellRank)
+        {
+            return Slots[SpellRank] > 0 || GetReservedSpellSlotListName(SpellPath, SpellRank).Length > 0;
+        }
+
+        // The list of a reserved slot left at the rank that the spell can use, or an empty name when there is none.
+        private string GetReservedSpellSlotListName(string SpellPath, int SpellRank)
+        {
+            foreach (KeyValuePair<string, int[]> ReservedSlots in DicReservedSlotsBySpellListName)
+            {
+                if (ReservedSlots.Value[SpellRank] > 0 && IsInSpellList(ReservedSlots.Key, SpellPath))
+                {
+                    return ReservedSlots.Key;
+                }
+            }
+
+            return "";
+        }
+
+        // A slot only the spell's lists can use is spent before one any spell can use.
+        public void SpendSpellSlot(string SpellPath, int SpellRank)
+        {
+            string ReservedSpellListName = GetReservedSpellSlotListName(SpellPath, SpellRank);
+            if (ReservedSpellListName.Length > 0)
+            {
+                --DicReservedSlotsBySpellListName[ReservedSpellListName][SpellRank];
+            }
+            else
+            {
+                --Slots[SpellRank];
+            }
         }
 
         public int CastCheckDC()
         {
-            return HighestCheck(true);
+            return HighestCheck(true, false);
         }
 
-        int HighestCheck(bool Cast)
+        int HighestCheck(bool Cast, bool IgnoreConcealment)
         {
             int Highest = 0;
-            for (int C = 0; C < Conditions.Count; C++)
+            foreach (ActiveCondition Condition in Conditions)
             {
                 int Amount;
                 if (Cast)
                 {
-                    Amount = Conditions[C].CastCheck;
+                    Amount = Condition.CastCheck;
                 }
                 else
                 {
-                    Amount = Conditions[C].FlatCheck;
+                    if (IgnoreConcealment && (Condition.Name == "Concealed" || BattleCondition.Listed(Condition.Flag, "Concealed")))
+                    {
+                        continue;
+                    }
+                    Amount = Condition.FlatCheck;
                 }
                 if (Amount > Highest)
                 {
@@ -901,27 +2918,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Resistance(string Type)
         {
             TypedDefense Found = FindDefense(Type);
-            if (Found == null)
+            int Amount = 0;
+            if (Found != null)
             {
-                return 0;
+                Amount = Found.Resistance;
             }
-            else
-            {
-                return Found.Resistance;
-            }
+            return Math.Max(Amount, Character.ActiveSpells.GetResistance(Type));
         }
 
         public int Weakness(string Type)
         {
             TypedDefense Found = FindDefense(Type);
-            if (Found == null)
+            int Amount = 0;
+            if (Found != null)
             {
-                return 0;
+                Amount = Found.Weakness;
             }
-            else
-            {
-                return Found.Weakness;
-            }
+
+            return Math.Max(Amount, ConditionRules.GetWeakness(Character, Type));
         }
 
         public bool IsImmune(string Type)
@@ -969,6 +2983,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition Condition = Conditions[C];
+                if (!BattleCondition.TicksAtTurnEnd(Condition.Clock))
+                {
+                    continue;
+                }
                 if (Condition.Rounds > 0)
                 {
                     Condition.Rounds--;
@@ -990,9 +3008,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int Next = Condition.Value - 1;
-                if (Next < Condition.Floor)
+                int Floor = ConditionRules.GetFloor(Character, Condition);
+                if (Next < Floor)
                 {
-                    Next = Condition.Floor;
+                    Next = Floor;
                 }
 
                 if (Condition.Speed > 0)
@@ -1041,6 +3060,59 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        internal void TickSourceConditions(PlayerCharacter Source, string Clock)
+        {
+            bool SpeedChanged = false;
+            for (int C = Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition Condition = Conditions[C];
+                if (Condition.Clock == Clock && Condition.Source == Source && Condition.Rounds > 0)
+                {
+                    Condition.Rounds--;
+                    if (Condition.Rounds == 0)
+                    {
+                        SpeedChanged |= Condition.Speed > 0;
+                        Conditions.RemoveAt(C);
+                    }
+                }
+            }
+
+            if (SpeedChanged)
+            {
+                RefreshSpeed();
+            }
+        }
+
+        // Once the fight is over, a condition timed by the turns of a combatant counts the rounds left at the start of the bearer's own turns, which the world's rounds
+        // go on with outside an encounter, as a spell's "for 1 minute".
+        internal void CountTimedSourceConditionsOnOwnTurns(List<PlayerCharacter> ListSource)
+        {
+            bool SpeedChanged = false;
+            for (int C = Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition Condition = Conditions[C];
+                if (!BattleCondition.IsTimedBySource(Condition.Clock) || !ListSource.Contains(Condition.Source))
+                {
+                    continue;
+                }
+
+                if (Condition.Rounds <= 0)
+                {
+                    SpeedChanged |= Condition.Speed > 0;
+                    Conditions.RemoveAt(C);
+                    continue;
+                }
+
+                Condition.Clock = "Start";
+                Condition.Source = null;
+            }
+
+            if (SpeedChanged)
+            {
+                RefreshSpeed();
+            }
+        }
+
         int ConditionValue(string Name)
         {
             ActiveCondition Found = FindCondition(Name);
@@ -1069,7 +3141,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void SetConditionValue(string Name, int Value)
         {
-            ActiveCondition Have = FindCondition(Name);
+            ActiveCondition Have = FindCondition(Name, false, false);
             if (Value <= 0 && (Have == null || Have.Floor <= 0))
             {
                 RemoveCondition(Name);
@@ -1098,7 +3170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void SetConditionFloor(string Name, int Floor)
         {
-            ActiveCondition Have = FindCondition(Name);
+            ActiveCondition Have = FindCondition(Name, false, false);
             if (Have == null)
             {
                 RollCondition Made = new RollCondition();
@@ -1113,10 +3185,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Have.Floor = Floor;
         }
 
-        bool HasFlag(string Name)
+        public bool HasFlag(string Name)
         {
-            ActiveCondition Found = FindCondition(Name);
-            return Found != null && Found.Flag == Name;
+            foreach (ActiveCondition Condition in Conditions)
+            {
+                if (BattleCondition.Listed(Condition.Flag, Name))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         void SetFlag(string Name, bool On)
@@ -1127,7 +3205,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (HasFlag(Name))
+            ActiveCondition Found = FindCondition(Name, false);
+            if (Found != null && BattleCondition.Listed(Found.Flag, Name))
             {
                 return;
             }
@@ -1138,12 +3217,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Conditions.Add(ActiveCondition.From(Made, null));
         }
 
+        public void EndCondition(ActiveCondition Condition)
+        {
+            if (Conditions.Remove(Condition) && Condition.Speed > 0)
+            {
+                RefreshSpeed();
+            }
+        }
+
         void RemoveCondition(string Name)
         {
             bool SpeedChanged = false;
             for (int C = Conditions.Count - 1; C >= 0; C--)
             {
-                if (Conditions[C].Name == Name)
+                if (Conditions[C].Name == Name && Conditions[C].PersistentDamage == null)
                 {
                     if (Conditions[C].Speed > 0)
                     {
@@ -1168,7 +3255,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void RefreshSpeed()
+        public void RefreshSpeed()
         {
             int Worst = 0;
             for (int C = 0; C < Conditions.Count; C++)
@@ -1186,7 +3273,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int D = 0; D < Defenses.Count; D++)
             {
-                if (Defenses[D].Type == Type)
+                if (string.Equals(Defenses[D].Type, Type, StringComparison.OrdinalIgnoreCase))
                 {
                     return Defenses[D];
                 }
@@ -1214,46 +3301,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Defenses.Add(Found);
             return Found;
-        }
-
-        public void SetCompanionRank(int Rank)
-        {
-            CompanionRank = Rank;
-            if (Rank >= 1)
-            {
-                ItemArmor += 2;
-                Character.MaxHP += 16;
-                Character.CurrentHP += 16;
-                if (PrintedArmor)
-                {
-                    AC += 2;
-                }
-
-                Character.STR += 5;
-            }
-
-            if (Rank >= 2)
-            {
-                ItemArmor += 3;
-                Character.MaxHP += 24;
-                Character.CurrentHP += 24;
-                if (PrintedArmor)
-                {
-                    AC += 3;
-                }
-
-                Character.STR += 3;
-
-                if (Weapon != null)
-                {
-                    Weapon.Damage = "2d8";
-                }
-            }
-
-            if (!PrintedArmor)
-            {
-                AC = PracticeMath.GearArmorClass(Character.DEX, DexCap, ItemArmor, ArmorProficiency, 0);
-            }
         }
 
         public int GetInitiative(string ProficiencyType)

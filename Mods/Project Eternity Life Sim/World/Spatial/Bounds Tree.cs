@@ -125,6 +125,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Nodes > 0;
         }
 
+        // Retain whole intersecting leaves so a collider crossing the edge is always included.
+        internal void CollectOverlapping(BoundingBox Area, System.Collections.Generic.HashSet<int> SetItems)
+        {
+            if (Nodes > 0)
+            {
+                CollectNode(0, Area, SetItems);
+            }
+        }
+
+        void CollectNode(int Node, BoundingBox Area, System.Collections.Generic.HashSet<int> SetItems)
+        {
+            if (!Area.Intersects(NodeBounds[Node]))
+            {
+                return;
+            }
+            if (NodeCount[Node] == 0)
+            {
+                CollectNode(NodeStart[Node], Area, SetItems);
+                CollectNode(NodeStart[Node] + 1, Area, SetItems);
+                return;
+            }
+            for (int O = NodeStart[Node]; O < NodeStart[Node] + NodeCount[Node]; O++)
+            {
+                SetItems.Add(Order[O]);
+            }
+        }
+
         // Visits every item whose bounds the ray enters no farther than Best; visitors shrink Best as they hit.
         public void Raycast<T>(Ray Ray, ref float Best, ref T Visitor) where T : struct, IBoundsRayVisitor
         {

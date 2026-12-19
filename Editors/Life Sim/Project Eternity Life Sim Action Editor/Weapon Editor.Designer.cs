@@ -30,6 +30,7 @@
         {
             this.menuStrip1 = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmModel = new System.Windows.Forms.ToolStripMenuItem();
             this.gbItemInformation = new System.Windows.Forms.GroupBox();
             this.numericUpDown9 = new System.Windows.Forms.NumericUpDown();
             this.label3 = new System.Windows.Forms.Label();
@@ -103,7 +104,8 @@
             // menuStrip1
             //
             this.menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.tsmSave});
+            this.tsmSave,
+            this.tsmModel});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
             this.menuStrip1.Size = new System.Drawing.Size(954, 24);
@@ -116,6 +118,13 @@
             this.tsmSave.Size = new System.Drawing.Size(43, 20);
             this.tsmSave.Text = "Save";
             this.tsmSave.Click += new System.EventHandler(this.tsmSave_Click);
+            //
+            // tsmModel
+            //
+            this.tsmModel.Name = "tsmModel";
+            this.tsmModel.Size = new System.Drawing.Size(53, 20);
+            this.tsmModel.Text = "Model";
+            this.tsmModel.Click += new System.EventHandler(this.EditVisual);
             //
             // gbItemInformation
             //
@@ -229,7 +238,10 @@
             this.cbCategory.FormattingEnabled = true;
             this.cbCategory.Items.AddRange(new object[] {
             "Martial",
-            "Ammunition"});
+            "Ammunition",
+            "Simple",
+            "Advanced",
+            "Unarmed"});
             this.cbCategory.Location = new System.Drawing.Point(64, 74);
             this.cbCategory.Name = "cbCategory";
             this.cbCategory.Size = new System.Drawing.Size(103, 21);
@@ -250,7 +262,22 @@
             this.cbGroup.FormattingEnabled = true;
             this.cbGroup.Items.AddRange(new object[] {
             "Sword",
-            "Firearm"});
+            "Firearm",
+            "Brawling",
+            "Bow",
+            "Club",
+            "Axe",
+            "Bomb",
+            "Crossbow",
+            "Dart",
+            "Flail",
+            "Hammer",
+            "Knife",
+            "Pick",
+            "Polearm",
+            "Shield",
+            "Sling",
+            "Spear"});
             this.cbGroup.Location = new System.Drawing.Point(268, 74);
             this.cbGroup.Name = "cbGroup";
             this.cbGroup.Size = new System.Drawing.Size(121, 21);
@@ -723,6 +750,7 @@
         #endregion
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
+        private System.Windows.Forms.ToolStripMenuItem tsmModel;
         private System.Windows.Forms.GroupBox gbItemInformation;
         private System.Windows.Forms.Label lblName;
         private System.Windows.Forms.TextBox txtName;

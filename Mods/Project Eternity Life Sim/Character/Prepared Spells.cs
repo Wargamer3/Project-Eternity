@@ -1,0 +1,377 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The slots a prepared caster fills during its daily preparations, from the slots its source of slot spells gives every day.
+    // A slot spell or a cantrip of a prepared source is cast only from a slot it is prepared in, at the rank of that slot.
+    public sealed class PreparedSpells
+    {
+        private readonly PlayerCharacter Character;
+        private readonly List<PreparedSpellSlot> ListSlot;
+        // The prepared spells, loaded for this character: the spells of the catalog are shared by every character.
+        private readonly Dictionary<string, Spell> DicPreparedSpellByPath;
+        // The rank of the slot the daily preparations put into the prepared staff for as many more charges. 0 for none.
+        public int StaffChargeRank;
+
+        public PreparedSpells(PlayerCharacter Character)
+        {
+            this.Character = Character;
+            ListSlot = new List<PreparedSpellSlot>();
+            DicPreparedSpellByPath = new Dictionary<string, Spell>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // True when the source the character casts its slot spells from prepares them in its slots.
+        public bool PreparesSlotSpells()
+        {
+            CharacterCombat Combat = Character.Combat;
+            return Combat.HasSlotSpellcastingSource() && Combat.HasSpellcastingSource(Combat.SlotSpellcastingSourceName)
+                && Combat.GetSpellcastingSource(Combat.SlotSpellcastingSourceName).Preparation != SpellcastingSource.Preparations.Spontaneous;
+        }
+
+        // Daily preparations: the slots follow the slots the character has every day. Each slot keeps the plan of the slot of the same rank and list it replaces,
+        // a slot without a plan gets one chosen for it, and every slot prepares its plan and is available again.
+        // Returns true when the prepared spells changed, so the character reads again what they give, such as their capabilities.
+        public bool Prepare()
+        {
+            List<string> ListPreviousPath = GetPreparedSpellPaths();
+            List<PreparedSpellSlot> ListPreviousSlot = new List<PreparedSpellSlot>(ListSlot);
+            ListSlot.Clear();
+            if (PreparesSlotSpells())
+            {
+                CharacterCombat Combat = Character.Combat;
+                for (int R = 0; R < Combat.Slots.Length; R++)
+                {
+                    AddSlots(R, string.Empty, Combat.GetDailySpellSlots(R), ListPreviousSlot);
+                    foreach (string SpellListName in Combat.DicReservedSlotsBySpellListName.Keys)
+                    {
+                        AddSlots(R, SpellListName, Combat.GetDailyReservedSpellSlots(SpellListName, R), ListPreviousSlot);
+                    }
+                }
+            }
+
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (!IsPreparable(ActiveSlot, ActiveSlot.PlannedSpellPath))
+                {
+                    ActiveSlot.PlannedSpellPath = ChooseSpellAI(ActiveSlot);
+                }
+
+                ActiveSlot.SpellPath = ActiveSlot.PlannedSpellPath;
+                ActiveSlot.IsSpent = false;
+            }
+
+            List<string> ListPreparedPath = GetPreparedSpellPaths();
+            if (ListPreparedPath.Count != ListPreviousPath.Count)
+            {
+                return true;
+            }
+
+            foreach (string PreparedPath in ListPreparedPath)
+            {
+                if (!ListPreviousPath.Contains(PreparedPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void AddSlots(int Rank, string SpellListName, int Count, List<PreparedSpellSlot> ListPreviousSlot)
+        {
+            for (int S = 0; S < Count; S++)
+            {
+                string PlannedSpellPath = string.Empty;
+                foreach (PreparedSpellSlot PreviousSlot in ListPreviousSlot)
+                {
+                    if (PreviousSlot.Rank == Rank && PreviousSlot.SpellListName == SpellListName)
+                    {
+                        PlannedSpellPath = PreviousSlot.PlannedSpellPath;
+                        ListPreviousSlot.Remove(PreviousSlot);
+                        break;
+                    }
+                }
+
+                ListSlot.Add(new PreparedSpellSlot(Rank, SpellListName, PlannedSpellPath));
+            }
+        }
+
+        // The spells the slot can hold: those of its list for a slot kept for a list, otherwise the spells of the tradition of the source or the spells the character knows
+        // from it, of the rank of the slot or lower. A cantrip slot holds cantrips. A source that prepares the spells it knows, such as a spellbook, also needs to know
+        // the spells of a list, such as the curriculum spells of a wizard's school.
+        public List<Spell> GetPreparableSpells(PreparedSpellSlot ActiveSlot)
+        {
+            CharacterCombat Combat = Character.Combat;
+            SpellcastingSource SlotSource = Combat.GetSpellcastingSource(Combat.SlotSpellcastingSourceName);
+            List<Spell> ListPreparableSpell = new List<Spell>();
+            foreach (Spell CatalogSpell in LifeSimCharacterParams.ListSpell)
+            {
+                if (!FitsSlotRank(CatalogSpell, ActiveSlot.Rank))
+                {
+                    continue;
+                }
+
+                if (ActiveSlot.SpellListName.Length > 0)
+                {
+                    if (Combat.IsInSpellList(ActiveSlot.SpellListName, CatalogSpell.RelativePath)
+                        && (SlotSource.Preparation != SpellcastingSource.Preparations.FromKnownSpells || IsKnownFromSlotSource(CatalogSpell.RelativePath)))
+                    {
+                        ListPreparableSpell.Add(CatalogSpell);
+                    }
+                }
+                else if (IsKnownFromSlotSource(CatalogSpell.RelativePath))
+                {
+                    ListPreparableSpell.Add(CatalogSpell);
+                }
+                else if (SlotSource.Preparation == SpellcastingSource.Preparations.FromTraditionList && CatalogSpell.IsInTradition(SlotSource.Tradition) && !HasExcludedTrait(CatalogSpell, SlotSource))
+                {
+                    ListPreparableSpell.Add(CatalogSpell);
+                }
+            }
+
+            return ListPreparableSpell;
+        }
+
+        private static bool FitsSlotRank(Spell CatalogSpell, int SlotRank)
+        {
+            if (SlotRank == 0)
+            {
+                return CatalogSpell.SpellType == Spell.SpellTypes.Cantrip;
+            }
+
+            return CatalogSpell.SpellType == Spell.SpellTypes.Spell && CatalogSpell.Rank <= SlotRank;
+        }
+
+        private bool IsKnownFromSlotSource(string SpellPath)
+        {
+            foreach (KnownSpell OwnedSpell in Character.Spells.GetSpells())
+            {
+                if (string.Equals(OwnedSpell.LearnedSpell.RelativePath, SpellPath, StringComparison.OrdinalIgnoreCase)
+                    && (OwnedSpell.SourceName.Length == 0 || string.Equals(OwnedSpell.SourceName, Character.Combat.SlotSpellcastingSourceName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasExcludedTrait(Spell CatalogSpell, SpellcastingSource SlotSource)
+        {
+            foreach (string ExcludedTraitPath in SlotSource.ListExcludedTraitPath)
+            {
+                if (CatalogSpell.HasTrait(ExcludedTraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsPreparable(PreparedSpellSlot ActiveSlot, string SpellPath)
+        {
+            if (SpellPath.Length == 0)
+            {
+                return false;
+            }
+
+            foreach (Spell PreparableSpell in GetPreparableSpells(ActiveSlot))
+            {
+                if (string.Equals(PreparableSpell.RelativePath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The spell prepared in a slot nobody chose for: a spell whose skills do something before one that has none, a spell no other slot holds,
+        // the highest rank, then the name. Empty when the slot can hold nothing.
+        private string ChooseSpellAI(PreparedSpellSlot ActiveSlot)
+        {
+            Spell ChosenSpell = null;
+            int ChosenScore = int.MinValue;
+            foreach (Spell PreparableSpell in GetPreparableSpells(ActiveSlot))
+            {
+                int Score = PreparableSpell.Rank;
+                if (PreparableSpell.ListActiveSkill.Count > 0)
+                {
+                    Score += 100;
+                }
+
+                if (!IsPlanned(PreparableSpell.RelativePath))
+                {
+                    Score += 20;
+                }
+
+                if (Score > ChosenScore || (Score == ChosenScore && string.CompareOrdinal(PreparableSpell.Name, ChosenSpell.Name) < 0))
+                {
+                    ChosenSpell = PreparableSpell;
+                    ChosenScore = Score;
+                }
+            }
+
+            if (ChosenSpell == null)
+            {
+                return string.Empty;
+            }
+
+            return ChosenSpell.RelativePath;
+        }
+
+        private bool IsPlanned(string SpellPath)
+        {
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (string.Equals(ActiveSlot.PlannedSpellPath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The highest rank of a slot left today where the spell is prepared, or 0 when none is.
+        public int GetHighestPreparedRank(string SpellPath)
+        {
+            int HighestRank = 0;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.Rank > HighestRank && !ActiveSlot.IsSpent && string.Equals(ActiveSlot.SpellPath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    HighestRank = ActiveSlot.Rank;
+                }
+            }
+
+            return HighestRank;
+        }
+
+        public bool HasPreparedCantrip(string SpellPath)
+        {
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.Rank == 0 && string.Equals(ActiveSlot.SpellPath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Spends a slot of the rank where the spell is prepared. A slot kept for a list is spent before one any spell can use.
+        public void Spend(string SpellPath, int Rank)
+        {
+            PreparedSpellSlot SpentSlot = null;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.Rank == Rank && !ActiveSlot.IsSpent && string.Equals(ActiveSlot.SpellPath, SpellPath, StringComparison.OrdinalIgnoreCase)
+                    && (SpentSlot == null || ActiveSlot.SpellListName.Length > 0))
+                {
+                    SpentSlot = ActiveSlot;
+                }
+            }
+
+            SpentSlot.IsSpent = true;
+        }
+
+        // A prepared caster can spend one of the slots it just prepared, of the rank it chose, to add as many charges to the staff it prepares.
+        // Returns the charges added, 0 when it chose none or has no such slot.
+        public int SpendSlotForStaff()
+        {
+            if (StaffChargeRank == 0)
+            {
+                return 0;
+            }
+
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.Rank == StaffChargeRank && !ActiveSlot.IsSpent)
+                {
+                    ActiveSlot.IsSpent = true;
+                    return StaffChargeRank;
+                }
+            }
+
+            return 0;
+        }
+
+        // The spell the next daily preparations prepare in the slot.
+        public void PlanSpell(PreparedSpellSlot ActiveSlot, string SpellPath)
+        {
+            ActiveSlot.PlannedSpellPath = SpellPath;
+        }
+
+        public List<PreparedSpellSlot> GetSlots()
+        {
+            return new List<PreparedSpellSlot>(ListSlot);
+        }
+
+        private List<string> GetPreparedSpellPaths()
+        {
+            List<string> ListPreparedPath = new List<string>();
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.SpellPath.Length > 0 && !ListPreparedPath.Contains(ActiveSlot.SpellPath))
+                {
+                    ListPreparedPath.Add(ActiveSlot.SpellPath);
+                }
+            }
+
+            return ListPreparedPath;
+        }
+
+        // The spells prepared today, each once, so the character gets what they give, such as their capabilities.
+        public List<Spell> GetPreparedSpells()
+        {
+            List<Spell> ListPreparedSpell = new List<Spell>();
+            foreach (string PreparedPath in GetPreparedSpellPaths())
+            {
+                Spell PreparedSpell;
+                if (!DicPreparedSpellByPath.TryGetValue(PreparedPath, out PreparedSpell))
+                {
+                    PreparedSpell = new Spell(PreparedPath);
+                    DicPreparedSpellByPath.Add(PreparedPath, PreparedSpell);
+                }
+
+                ListPreparedSpell.Add(PreparedSpell);
+            }
+
+            return ListPreparedSpell;
+        }
+
+        public void Write(BinaryWriter BW)
+        {
+            BW.Write(StaffChargeRank);
+            BW.Write(ListSlot.Count);
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                BW.Write(ActiveSlot.Rank);
+                BW.Write(ActiveSlot.SpellListName);
+                BW.Write(ActiveSlot.SpellPath);
+                BW.Write(ActiveSlot.PlannedSpellPath);
+                BW.Write(ActiveSlot.IsSpent);
+            }
+        }
+
+        public void Read(BinaryReader BR)
+        {
+            StaffChargeRank = BR.ReadInt32();
+            ListSlot.Clear();
+            int SlotCount = BR.ReadInt32();
+            for (int S = 0; S < SlotCount; S++)
+            {
+                PreparedSpellSlot LoadedSlot = new PreparedSpellSlot(BR.ReadInt32(), BR.ReadString(), string.Empty);
+                LoadedSlot.SpellPath = BR.ReadString();
+                LoadedSlot.PlannedSpellPath = BR.ReadString();
+                LoadedSlot.IsSpent = BR.ReadBoolean();
+                ListSlot.Add(LoadedSlot);
+            }
+        }
+    }
+}

@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Discard choice opened by a spell confirmation panel. Once the last discard is chosen, that confirmation casts its spell.</summary>
     public sealed class ActionPanelSpellConfirmationDiscards : ActionPanelSpellDiscards
     {
         private readonly ActionPanelSpellConfirmation Confirmation;

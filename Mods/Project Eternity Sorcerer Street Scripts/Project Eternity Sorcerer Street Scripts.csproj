@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
     <ProjectReference Include="..\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
     <ProjectReference Include="..\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
@@ -28,6 +29,7 @@
   <ItemGroup>
     <Compile Include="DeckSelector.cs" />
     <Compile Include="Cutscene Scripts\Play Cinematic.cs" />
+    <Compile Include="Map Conditions\Campaign Progression.cs" />
     <Compile Include="Map Triggers\Add Player.cs" />
     <Compile Include="Map Triggers\Map Dialogue Page.cs" />
     <Compile Include="Map Triggers\Show Dialogue.cs" />

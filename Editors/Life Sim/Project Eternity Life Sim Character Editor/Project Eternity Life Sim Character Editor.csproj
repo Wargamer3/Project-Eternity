@@ -33,11 +33,15 @@
     <Compile Include="Batch Quote Form.Designer.cs" DependentUpon="Batch Quote Form.cs" />
     <Compile Include="Character Editor.cs" />
     <Compile Include="Character Editor.Designer.cs" DependentUpon="Character Editor.cs" />
+    <Compile Include="Level Up Choices Editor.cs" SubType="Form" />
+    <Compile Include="Level Up Choices Editor.Designer.cs" DependentUpon="Level Up Choices Editor.cs" />
     <Compile Include="Character Details Editor.cs" />
     <Compile Include="Character Details Editor.Designer.cs" DependentUpon="Character Details Editor.cs" />
-    <Compile Include="Combat Relations Editor.cs" />
-    <Compile Include="Combat Spell Loadout Editor.cs" />
-    <Compile Include="Starting Combat Loadout Editor.cs" />
+    <Compile Include="Bestiary Editor.cs" SubType="Form" />
+    <Compile Include="Combat Relations Editor.cs" SubType="Form" />
+    <Compile Include="Combat Relations Editor.Designer.cs" DependentUpon="Combat Relations Editor.cs" />
+    <Compile Include="Starting Combat Loadout Editor.cs" SubType="Form" />
+    <Compile Include="Starting Combat Loadout Editor.Designer.cs" DependentUpon="Starting Combat Loadout Editor.cs" />
     <Compile Include="Character Quotes Editor.cs" />
     <Compile Include="Character Quotes Editor.Designer.cs" DependentUpon="Character Quotes Editor.cs" />
     <Compile Include="Character Relationship Editor.cs" />

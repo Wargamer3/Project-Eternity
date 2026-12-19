@@ -1,0 +1,6 @@
+Official FMOD C# bindings, unmodified.
+https://github.com/fmod/fmod-for-unity/tree/5097b9ee7cacb944205914362becaff4d00869a5
+FMOD Engine 2.03.15
+Native libraries required: FMOD Engine 2.03.15 fmod.dll, Windows x64 in "Windows x64" and UWP x64 in "UWP x64".
+UWP x64 library imported from the installed FMOD Engine UWP SDK api/core/lib/x64/fmod.dll. SHA256: A2C02ED5DD4219AA1F22BCB6C251CF6045C17BA440D18D5265400FE2BDA3CC00
+Windows x64 library imported from the installed FMOD Engine Windows SDK api/core/lib/x64/fmod.dll. SHA256: F58048FB39BD10B68E3701A553D632BDFC8BE3C644E636E715BCA8E7049A6797

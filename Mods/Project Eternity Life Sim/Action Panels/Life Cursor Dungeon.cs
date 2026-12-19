@@ -15,12 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void DungeonMove(GameTime gameTime)
         {
-            if (OpenDungeonSpells())
-            {
-                return;
-            }
-
-            DungeonRun Run = MapManager.Home.Run();
+            DungeonRun Run = MapManager.Home.RunFor(Owner.Session);
             int FloorIndex;
             if (!Run.FloorOf.TryGetValue(Owner.Session.PartyId, out FloorIndex))
             {
@@ -129,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool PickDungeonPointer(Ray Ray, float Distance, out ChunkSurfaceHit Hit)
         {
             Hit = new ChunkSurfaceHit();
-            DungeonRun Run = MapManager.Home.Run();
+            DungeonRun Run = MapManager.Home.RunFor(Owner.Session);
             if (!Run.FloorOf.TryGetValue(Owner.Session.PartyId, out int Floor))
             {
                 return false;
@@ -179,11 +174,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapManager.Home.Party.InviteHome(SelectedId, Who.Name);
-        }
-
-        void EnterDungeon()
-        {
-            DungeonOrders.Enter(MapManager.Home, Owner.Session, Owner.Session.LifeSelection, CurrentInfo());
         }
 
     }

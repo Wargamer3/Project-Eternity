@@ -75,20 +75,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool Allows(DungeonCell Cell)
         {
-            if (Cell == null || Cell.Role == DungeonRole.Empty)
+            if (Cell == null)
             {
-                string Selectedvalue;
+                return true;
+            }
 
-                if (Cell == null)
-                {
-                    Selectedvalue = "";
-                }
-                else
-                {
-                    Selectedvalue = Cell.Model;
-                }
-
-                return string.IsNullOrEmpty(Selectedvalue);
+            if (Cell.Role == DungeonRole.Empty)
+            {
+                return string.IsNullOrEmpty(Cell.Model);
             }
         
         
@@ -185,6 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class DungeonFloor
     {
+        internal Guid EntranceId;
         public int Index;
         public int Width;
         public int Height;
@@ -206,6 +201,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<DungeonObject> Objects;
         public readonly List<Rectangle> Rooms;
         public readonly List<DungeonSpawn> Spawns;
+        // Candle light for the finished layout, baked on the GPU the first time the floor is shown. It is rebuilt from the cells, so it is not saved.
+        public DungeonLightBake LightBake;
 
         public DungeonFloor()
         {
@@ -225,6 +222,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Cells[Y * Width + X];
+        }
+
+        public bool IsSolid(int X, int Y)
+        {
+            DungeonCell Cell = At(X, Y);
+            return Cell == null || !Cell.Walkable();
+        }
+
+        // Picks the decoration of a cell. Drawing and baking read the same value, so the candles they place agree.
+        public int VisualHash(int X, int Y)
+        {
+            unchecked
+            {
+                int N = X * 374761393 + Y * 668265263 + Index * 1442695041 + VisualSeed;
+                N = (N ^ (N >> 13)) * 1274126177;
+                return N & int.MaxValue;
+            }
         }
 
         public bool Reaches(int X0, int Y0, int X1, int Y1)

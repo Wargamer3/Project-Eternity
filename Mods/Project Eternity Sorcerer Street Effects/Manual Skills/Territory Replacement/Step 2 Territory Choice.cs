@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the territory whose creature is replaced. The choice of the replacement creature comes next.</summary>
     public sealed class ActionPanelTerritoryReplacementTerritoryChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetTerritoryReplacementTarget ReplacementTarget;
@@ -22,7 +21,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListTargetTerritory = ListTargetTerritory;
         }
 
-        // The AI goes to the territory its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

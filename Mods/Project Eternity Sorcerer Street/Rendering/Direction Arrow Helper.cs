@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.GameScreens.BattleMapScreen;
@@ -8,15 +7,10 @@ using static ProjectEternity.Core.Units.UnitMapComponent;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The direction choice: a chevron lies flat on each land
-    /// the player can walk to and bobs along its direction. The selected one bobs 5 units over 20 frames, the others 1 unit over 40 frames.
-    /// The panel asks for the arrows on every update, so they disappear with it.</summary>
     public sealed class DirectionArrowHelper
     {
         private const string ArrowFolder = "Sorcerer Street/Direction Arrows";
-        // The arrow quad is one tile wide and drawn at 0.3 of its size.
         private const float ArrowScale = 0.3f;
-        // Bob amplitudes in tiles: 1 and 5 units on tiles 39.37 units wide.
         private const float IdleAmplitude = 0.0254f;
         private const double IdlePeriod = 40d / 60d;
         private const float SelectedAmplitude = 0.127f;
@@ -39,7 +33,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SelectedDirection = DirectionNone;
         }
 
-        /// <summary>Called on every update of the direction choice. Selecting another direction restarts the bob.</summary>
         public void ShowArrows(Dictionary<float, TerrainSorcererStreet> DicTerritoryByDirection, float ChosenDirection)
         {
             DicArrowTerritoryByDirection = DicTerritoryByDirection;
@@ -60,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ElapsedSeconds = 0;
         }
 
-        public void Update(GameTime Time)
+        public void Update(GameTime gameTime)
         {
             if (!IsRequested)
             {
@@ -69,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             IsRequested = false;
-            ElapsedSeconds += Time.ElapsedGameTime.TotalSeconds;
+            ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
         }
 
         public void Draw(GraphicsDevice Device, BasicEffect PolygonEffect)
@@ -81,10 +74,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (sprNorthSouthArrow == null)
             {
-                sprNorthSouthArrow = LoadArrow(Device, "North South");
-                sprEastWestArrow = LoadArrow(Device, "East West");
-                // A tile-sized quad centered on the origin, built once the map knows its tile size. The top of the texture faces lower map Y,
-                // so the chevron's tip points down the map.
+                sprNorthSouthArrow = Map.Content.Load<Texture2D>(ArrowFolder + "/North South");
+                sprEastWestArrow = Map.Content.Load<Texture2D>(ArrowFolder + "/East West");
                 ArrowQuad = Terrain3D.CreateTile3D(0, new Vector3(-Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0),
                     new Vector3(-Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), Map.TileSize, Point.Zero, Map.TileSize.X, Map.TileSize.Y, 0);
             }
@@ -105,7 +96,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else if (ActiveArrow.Key == DirectionRight)
                 {
-                    // East and west arrows use the other image, turned over (roll 180).
                     PolygonEffect.Texture = sprEastWestArrow;
                     Orientation = Matrix.CreateScale(-1, 1, 1) * Matrix.CreateRotationY(MathHelper.PiOver2);
                     Forward = new Vector2(1, 0);
@@ -135,7 +125,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PolygonEffect.World = PreviousWorld;
         }
 
-        /// <summary>The offset rises to its amplitude over a quarter period, comes back, goes as far the other way and returns.</summary>
         private float GetBob(float Amplitude, double Period)
         {
             double Progress = (ElapsedSeconds % Period) / Period;
@@ -150,25 +139,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return Convert.ToSingle(Amplitude * (Progress * 4 - 4));
-        }
-
-        private Texture2D LoadArrow(GraphicsDevice Device, string Name)
-        {
-            Texture2D Arrow;
-            using (FileStream Stream = File.OpenRead(ProjectEternity.Core.ContentPaths.GetReadPath(Path.Combine(Map.Content.RootDirectory, ArrowFolder, Name + ".png"))))
-            {
-                Arrow = Texture2D.FromStream(Device, Stream);
-            }
-
-            Color[] ArrayPixel = new Color[Arrow.Width * Arrow.Height];
-            Arrow.GetData(ArrayPixel);
-            for (int P = 0; P < ArrayPixel.Length; P++)
-            {
-                ArrayPixel[P] = Color.FromNonPremultiplied(ArrayPixel[P].ToVector4());
-            }
-
-            Arrow.SetData(ArrayPixel);
-            return Arrow;
         }
     }
 }

@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Graphics.Importing;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -6,8 +7,12 @@ using Xna = Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(Advance))]
     public sealed class PickupMotion
     {
+        internal const string TablePickupClip = "Table Pickup";
+        internal const string GroundPickupClip = "Ground Pickup";
+        internal const string TablePutDownClip = "Table Put Down";
         public const float GraspPhase = .52f;
         public const float StowPhase = .90f;
         public const float ReleasePhase = .52f;
@@ -75,9 +80,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Item.Z - Owner.Position.Z > 2f)
             {
-                return "Table Pickup";
+                return TablePickupClip;
             }
-            return "Ground Pickup";
+            return GroundPickupClip;
         }
 
         public bool Owns(AutomatedAction Step)
@@ -92,7 +97,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void BeginPlacement(PlayerCharacter Owner, PutItemAction Step, Xna.Vector3 Item)
         {
-            Start(Owner, Step, Item, "Table Put Down");
+            Start(Owner, Step, Item, TablePutDownClip);
             Placing = true;
         }
 
@@ -114,7 +119,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Track = new List<string>(Owner.Animation.BodyModel.AnimationNames).IndexOf(Clip);
             Duration = Convert.ToSingle(Owner.Animation.BodyModel.AnimationDuration(Clip));
             Owner.Movement.MovementSpeed = Xna.Vector3.Zero;
-            Owner.Animation.PlayMotion("Idle", true);
         }
 
         public void Grasp()
@@ -179,7 +183,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void Finish(PlayerCharacter Owner)
         {
             Active = false;
-            Owner.Animation.PlayMotion("Idle", true);
         }
 
         static Vector3 Palm(IReadOnlyList<NodeInstance> ListNodes)
@@ -216,7 +219,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Prepare(Owner, Armature, ListNodes, World);
             }
-            Armature.SetAnimationFrame(Track, Progress * Duration, false);
+            Armature.SampleMotionFrame(Track, Progress * Duration, false);
             int Hips = SeatMotion.Find(ListNodes, "Hips");
             Vector3 AnimatedHip = ListNodes[Hips].ModelMatrix.Translation;
             float Blend = SeatMotion.Smooth(Progress / .12f) * (1f - SeatMotion.Smooth((Progress - .90f) / .10f));
@@ -257,9 +260,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListStanding.Clear();
             ListFeet.Clear();
             ListFootRotations.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance StandingPoseNode in ListNodes)
             {
-                ListStanding.Add(Node.LocalMatrix);
+                ListStanding.Add(StandingPoseNode.LocalMatrix);
             }
             StandingHip = Vector3.Transform(ListNodes[SeatMotion.Find(ListNodes, "Hips")].ModelMatrix.Translation, World);
             foreach (string Side in new List<string> { "Left", "Right" })
@@ -272,9 +275,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Matrix4x4.Decompose(Foot, out Scale, out Rotation, out Position);
                 ListFootRotations.Add(Rotation);
             }
-            Armature.SetAnimationFrame(Track, 0f, false);
+            Armature.SampleMotionFrame(Track, 0f, false);
             ClipHip = ListNodes[SeatMotion.Find(ListNodes, "Hips")].ModelMatrix.Translation;
-            Armature.SetAnimationFrame(Track, Duration * .5f, false);
+            Armature.SampleMotionFrame(Track, Duration * .5f, false);
             Vector3 ExpectedPalm = StandingHip + Vector3.TransformNormal(Palm(ListNodes) - ClipHip, World);
             float AdjustmentWeight = .5f;
             float AdjustmentLimit = 1.5f;

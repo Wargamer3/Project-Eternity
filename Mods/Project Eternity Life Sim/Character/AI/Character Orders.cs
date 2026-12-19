@@ -16,6 +16,7 @@ using ProjectEternity.Core;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
 
+    [FirstUpdateMethods(nameof(WatchCommittedPlan), nameof(UpdateOrders))]
     public sealed class CharacterOrders
     {
         private readonly PlayerCharacter Character;
@@ -26,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly List<PieceGroup> ListNearPieces;
         double FurnitureRetry;
         bool WaitingForFurniture;
-        internal bool FurnitureUnavailable;
+        public bool FurnitureUnavailable;
         public List<AutomatedAction> ListCurrentAIObjectiveStep;
         public List<AIObjective> ListAIObjective;
         public bool PassageAttemptFailed;
@@ -86,31 +87,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Character.AI.AIControlled && ListAIObjective.Count == 0)
             {
                 Character.AISelection.PickIdleAIGoal(gameTime);
-            }
-
-            Top = TopObjective();
-            if (!Character.Movement.DungeonPose && (Top == null || !CharacterMovement.HasMovementStep(Top.ListRemainingStep)))
-            {
-                string Clip = "Idle";
-                if (Top != null && Top.ListRemainingStep.Count > 0)
-                {
-                    string Held = Top.ListRemainingStep[0].RestingClip();
-                    if (Held != null)
-                    {
-                        Clip = Held;
-                    }
-                }
-
-                if (Clip == "Idle" && (Character.Movement.OnBike || Character.Movement.CurrentPose == Pose.Sit))
-                {
-                    Clip = "Sitting Idle";
-                }
-
-                Character.Animation.PlayClip(Clip);
-                if (Character.Animation.BodyModel != null)
-                {
-                    Character.Animation.BodyModel.IsLooping = true;
-                }
             }
         }
 
@@ -210,7 +186,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Character.AI.AIControlled)
             {
                 EnforceLeash();
-                DropUnaffordableObjective();
                 Character.AI.UrgencyCooldown -= gameTime.ElapsedGameTime.TotalSeconds;
                 if (Character.AI.UrgencyCooldown <= 0d)
                 {
@@ -274,6 +249,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             bool Hurried = Path.Segments[Path.Segments.Count - 1].Kind == Traversal.Run;
             FollowPath Next = Character.Navigation.PlanPath(Here, Goal, Hurried);
+            Next.Pace = Path.Pace;
             LastObstacleStamp = Stamp;
             if (Next.Segments.Count == 0 || RouteHitsSolid(Next, ListNearPieces))
             {
@@ -315,6 +291,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     float DX = ListLine[L].X - Character.Position.X;
                     float DY = ListLine[L].Y - Character.Position.Y;
                     float Dist = DX * DX + DY * DY;
+                    if (Path.Segments[StartSegment].Kind == Traversal.Ladder)
+                    {
+                        // The entry and crest can share the same horizontal coordinates.
+                        float DZ = ListLine[L].Z - Character.Position.Z;
+                        Dist += DZ * DZ;
+                    }
                     if (Dist < Nearest)
                     {
                         Nearest = Dist;
@@ -359,7 +341,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (PieceGroup ActiveGroup in Groups)
             {
-                if (PieceHits(ActiveGroup, From + ActiveGroup.Shift, To + ActiveGroup.Shift))
+                if (PieceHits(ActiveGroup, From - ActiveGroup.Shift, To - ActiveGroup.Shift))
                 {
                     return true;
                 }
@@ -410,10 +392,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             continue;
                         }
 
-                        Hash = Hash * 31 + ActiveFurniture.Position.GetHashCode();
-                        Hash = Hash * 31 + ActiveFurniture.Width.GetHashCode();
-                        Hash = Hash * 31 + ActiveFurniture.Length.GetHashCode();
-                        Hash = Hash * 31 + ActiveFurniture.Angle.GetHashCode();
+                        foreach (BoxVolume Solid in ActiveFurniture.CollisionVolumes())
+                        {
+                            Hash = Hash * 31 + Solid.Position.GetHashCode();
+                            Hash = Hash * 31 + Solid.Width.GetHashCode();
+                            Hash = Hash * 31 + Solid.Length.GetHashCode();
+                            Hash = Hash * 31 + Solid.Angle.GetHashCode();
+                        }
                     }
                 }
 
@@ -421,15 +406,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     foreach (BuildingItem ActiveBuilding in ActiveGroup.Buildings)
                     {
-                        if (ActiveBuilding == null || !ActiveBuilding.BlocksBody())
+                        if (ActiveBuilding == null)
                         {
                             continue;
                         }
 
-                        Hash = Hash * 31 + ActiveBuilding.Position.GetHashCode();
-                        Hash = Hash * 31 + ActiveBuilding.Width.GetHashCode();
-                        Hash = Hash * 31 + ActiveBuilding.Length.GetHashCode();
-                        Hash = Hash * 31 + ActiveBuilding.Angle.GetHashCode();
+                        if (ActiveBuilding.BlocksWithModel())
+                        {
+                            foreach (BoxVolume Solid in ActiveBuilding.ModelSolids())
+                            {
+                                Hash = Hash * 31 + Solid.Position.GetHashCode();
+                                Hash = Hash * 31 + Solid.Width.GetHashCode();
+                                Hash = Hash * 31 + Solid.Length.GetHashCode();
+                                Hash = Hash * 31 + Solid.Height.GetHashCode();
+                                Hash = Hash * 31 + Solid.Angle.GetHashCode();
+                            }
+                        }
+                        else if (ActiveBuilding.BlocksBody())
+                        {
+                            Hash = Hash * 31 + ActiveBuilding.Position.GetHashCode();
+                            Hash = Hash * 31 + ActiveBuilding.Width.GetHashCode();
+                            Hash = Hash * 31 + ActiveBuilding.Length.GetHashCode();
+                            Hash = Hash * 31 + ActiveBuilding.Angle.GetHashCode();
+                        }
                     }
                 }
             }
@@ -537,25 +536,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void DropUnaffordableObjective()
-        {
-            if (!Character.AI.HasAffordableWindow || Character.AISelection.WaivesRealTimeBudget() || ListAIObjective.Count == 0)
-            {
-                return;
-            }
-
-            AIObjective Top = ListAIObjective[ListAIObjective.Count - 1];
-            if (Top.IsStandingOrder || Top.ChosenBehavior == null)
-            {
-                return;
-            }
-
-            if (Character.AI.EstimateDuration(Top.ChosenBehavior) > Character.AI.AffordableSeconds)
-            {
-                PopTopObjective();
-            }
-        }
-
         internal void RemoveDungeonObjective(AIObjective Objective)
         {
             foreach (AutomatedAction ActiveStep in Objective.ListRemainingStep)
@@ -616,6 +596,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void EndCombatObjective(AIObjective Objective)
         {
             Character.Combat.CombatEncounter = null;
+            Character.Combat.Fall.Reset(Character, Character.Position.Z);
             Character.AI.TurnBased = false;
             int Index = ListAIObjective.IndexOf(Objective);
             if (Index >= 0)
@@ -880,6 +861,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool Hurried = Path.Segments.Count > 0 && Path.Segments[Path.Segments.Count - 1].Kind == Traversal.Run;
                 Path.OnCancel();
                 FollowPath Next = Character.Navigation.PlanPath(Here, Goal, Hurried);
+                Next.Pace = Path.Pace;
                 if (Next.Segments.Count == 0)
                 {
                     RefillSteps(Objective);
@@ -919,6 +901,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void EnterIncapacitated()
         {
+            Character.Combat.EndStance();
             AIObjective Top = TopObjective();
             if (Character.Movement.CurrentPose == Pose.Incapacitated && Top != null && Top.GoalName == "Incapacitated")
             {
@@ -966,9 +949,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void RefreshCombatFlag()
         {
             Character.Combat.IsInCombat = Character.Combat.InPractice || Character.Combat.CombatEncounter != null;
-            foreach (AIObjective Level in ListAIObjective)
+            foreach (AIObjective ActiveObjective in ListAIObjective)
             {
-                if (Level.IsFight)
+                if (ActiveObjective.IsFight)
                 {
                     Character.Combat.IsInCombat = true;
                     return;

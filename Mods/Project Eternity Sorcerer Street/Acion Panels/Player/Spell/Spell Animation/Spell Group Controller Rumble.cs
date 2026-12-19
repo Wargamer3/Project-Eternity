@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The rumble of the controllers of the players a group spell hits.</summary>
     public sealed class SpellGroupControllerRumble
     {
         private readonly List<int> ListRumbleController;

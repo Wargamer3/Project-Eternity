@@ -20,6 +20,7 @@ namespace ProjectEternity.GUI
         private string OldItemName;
         private GUIGraphicDevice RootGraphicDevice;
         private string PathSeprator = "/";
+        private string StartFilePath = "";
 
         public GUI(bool LoadContent = true)
         {
@@ -363,6 +364,55 @@ namespace ProjectEternity.GUI
                 }
                 ListEditor[Info.ArrayLogicPath[R]].Add(new ItemContainer(Info.ItemContainer));
             }
+        }
+
+        /// <summary>
+        /// Opens a file in the editor that lists it, once the window is shown.
+        /// </summary>
+        public void OpenFileWhenShown(string FilePath)
+        {
+            StartFilePath = FilePath;
+            Shown += OpenStartFile;
+        }
+
+        private void OpenStartFile(object sender, EventArgs e)
+        {
+            Shown -= OpenStartFile;
+            string GUIFilePath = Path.GetRelativePath(Environment.CurrentDirectory, Path.GetFullPath(StartFilePath)).Replace('\\', '/');
+            TreeNode ItemNode = GetItemNodeForFile(tvItems.Nodes, GUIFilePath);
+            if (ItemNode == null)
+            {
+                MessageBox.Show("No editor lists " + GUIFilePath + ".");
+                return;
+            }
+
+            tvItems.SelectedNode = ItemNode;
+            tsmEdit_Click(this, EventArgs.Empty);
+        }
+
+        private TreeNode GetItemNodeForFile(TreeNodeCollection SearchedNodes, string GUIFilePath)
+        {
+            for (int N = 0; N < SearchedNodes.Count; N++)
+            {
+                TreeNode SearchedNode = SearchedNodes[N];
+                if (SearchedNode.Nodes.Count > 0)
+                {
+                    TreeNode ChildItemNode = GetItemNodeForFile(SearchedNode.Nodes, GUIFilePath);
+                    if (ChildItemNode != null)
+                    {
+                        return ChildItemNode;
+                    }
+                }
+                else if (SearchedNode.Tag == null && SearchedNode.Parent != null && SearchedNode.Parent.Tag != null)
+                {
+                    if (string.Equals(GetFilePathForItemNode(SearchedNode), GUIFilePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return SearchedNode;
+                    }
+                }
+            }
+
+            return null;
         }
 
         public void AddStandaloneEditor(EditorInfo Info)

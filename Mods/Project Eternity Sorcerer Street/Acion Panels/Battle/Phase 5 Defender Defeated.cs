@@ -12,8 +12,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private const string PanelName = "BattleDefenderDefeated";
         public const string RequirementName = "Sorcerer Street Battle Defender Defeated";
-        private Player ActivePlayer;
-        private double AITimer;
 
         public ActionPanelBattleDefenderDefeatedPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -23,7 +21,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             Map.GlobalSorcererStreetBattleContext.SetCreatures(Map.GlobalSorcererStreetBattleContext.InvaderCreature, Map.GlobalSorcererStreetBattleContext.DefenderCreature);
             bool IsBoardInvasion = Map.ActiveSpellInvasion == null;
             ReplaceDeadCreature(Map);
@@ -81,24 +78,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ActivePlayer.IsPlayerControlled)
-            {
-                AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-                if (AITimer >= 1)
-                {
-                    RemoveFromPanelList(this);
-                    AddToPanelListAndSelect(new ActionPanelLandChainUpdate(Map));
-                }
-
-                return;
-            }
-
-            if (InputHelper.InputConfirmPressed())
-            {
-                SorcererStreetAudio.PlayMenuConfirm(Map);
-                RemoveFromPanelList(this);
-                AddToPanelListAndSelect(new ActionPanelLandChainUpdate(Map));
-            }
+            RemoveFromPanelList(this);
+            Map.FinishBattleTurn();
         }
 
         protected override void OnCancelPanel()
@@ -123,9 +104,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            int Y = Constants.Height - Constants.Height / 4;
-            MenuHelper.DrawBox(g, new Vector2(Constants.Width / 4, Y), Constants.Width / 2, Constants.Height / 6);
-        //defender achieved chain level
         }
     }
 }

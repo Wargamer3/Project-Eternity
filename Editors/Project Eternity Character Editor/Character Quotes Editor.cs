@@ -1,45 +1,39 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows.Forms;
 using ProjectEternity.Core.Editor;
 using ProjectEternity.Core.Characters;
+using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.Editors.CharacterEditor
 {
     public partial class CharacterQuotesEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Pilot, Portrait };
-
-        private ItemSelectionChoices ItemSelectionChoice;
+        public readonly List<Character.QuoteSet> ListBaseQuoteSet;
+        public readonly Dictionary<DataGridViewRow, Character.QuoteSet> DicAttackQuoteSetByRow;
+        private readonly QuoteMediaEditor QuoteMedia;
+        private CharacterQuote EditedQuote;
 
         public CharacterQuotesEditor()
         {
+            ListBaseQuoteSet = new List<Character.QuoteSet>();
+            DicAttackQuoteSetByRow = new Dictionary<DataGridViewRow, Character.QuoteSet>();
+            QuoteMedia = new QuoteMediaEditor();
             InitializeComponent();
 
-            ListViewItem NewItem;
-            NewItem = new ListViewItem("Battle Start");
-            NewItem.Tag = new Character.QuoteSet();
-            lvBaseQuotes.Items.Add(NewItem);
+            AddQuoteCategory("Battle Start");
+            AddQuoteCategory("Dodge");
+            AddQuoteCategory("Damaged");
+            AddQuoteCategory("Destroyed");
+            AddQuoteCategory("Support Attack");
+            AddQuoteCategory("Support Defend");
 
-            NewItem = new ListViewItem("Dodge");
-            NewItem.Tag = new Character.QuoteSet();
-            lvBaseQuotes.Items.Add(NewItem);
-
-            NewItem = new ListViewItem("Damaged");
-            NewItem.Tag = new Character.QuoteSet();
-            lvBaseQuotes.Items.Add(NewItem);
-
-            NewItem = new ListViewItem("Destroyed");
-            NewItem.Tag = new Character.QuoteSet();
-            lvBaseQuotes.Items.Add(NewItem);
-
-            NewItem = new ListViewItem("Support Attack");
-            NewItem.Tag = new Character.QuoteSet();
-            lvBaseQuotes.Items.Add(NewItem);
-
-            NewItem = new ListViewItem("Support Defend");
-            NewItem.Tag = new Character.QuoteSet();
-            lvBaseQuotes.Items.Add(NewItem);
+            QuoteMedia.Location = new System.Drawing.Point(6, groupBox3.ClientSize.Height);
+            QuoteMedia.Width = groupBox3.ClientSize.Width - 12;
+            groupBox3.Controls.Add(QuoteMedia);
+            groupBox3.Height += 90;
+            ClientSize = new System.Drawing.Size(ClientSize.Width, ClientSize.Height + 90);
         }
 
         public override EditorInfo[] LoadEditors()
@@ -47,74 +41,120 @@ namespace ProjectEternity.Editors.CharacterEditor
             return null;
         }
 
+        private void AddQuoteCategory(string CategoryName)
+        {
+            lvBaseQuotes.Items.Add(new ListViewItem(CategoryName));
+            ListBaseQuoteSet.Add(new Character.QuoteSet());
+        }
+
+        public Character.QuoteSet GetAttackQuotes(DataGridViewRow AttackRow)
+        {
+            if (!DicAttackQuoteSetByRow.TryGetValue(AttackRow, out Character.QuoteSet AttackQuotes))
+            {
+                AttackQuotes = new Character.QuoteSet();
+                DicAttackQuoteSetByRow.Add(AttackRow, AttackQuotes);
+            }
+
+            return AttackQuotes;
+        }
+
+        private List<CharacterQuote> GetSelectedQuotes()
+        {
+            Character.QuoteSet SelectedQuoteSet;
+            if (lvBaseQuotes.SelectedIndices.Count == 1)
+            {
+                SelectedQuoteSet = ListBaseQuoteSet[lvBaseQuotes.SelectedIndices[0]];
+            }
+            else if (dgvQuoteSets.CurrentRow != null && !dgvQuoteSets.CurrentRow.IsNewRow)
+            {
+                SelectedQuoteSet = GetAttackQuotes(dgvQuoteSets.CurrentRow);
+            }
+            else
+            {
+                return null;
+            }
+
+            if (lsVersusQuotes.SelectedIndex >= 1)
+            {
+                return SelectedQuoteSet.ListQuoteVersus;
+            }
+
+            return SelectedQuoteSet.ListQuote;
+        }
+
+        private void UpdateQuotes()
+        {
+            lstQuotes.Items.Clear();
+            ShowSelectedQuote();
+            List<CharacterQuote> ListSelectedQuote = GetSelectedQuotes();
+            if (ListSelectedQuote != null)
+            {
+                foreach (CharacterQuote ListedQuote in ListSelectedQuote)
+                {
+                    lstQuotes.Items.Add(ListedQuote.Text);
+                }
+            }
+        }
+
+        private void ShowSelectedQuote()
+        {
+            EditedQuote = null;
+            if (lstQuotes.SelectedIndex < 0)
+            {
+                txtQuoteEditor.Clear();
+                txtPortraitPath.Clear();
+                txtQuoteEditor.Enabled = false;
+                QuoteMedia.SetQuote(null);
+                return;
+            }
+
+            CharacterQuote SelectedQuote = GetSelectedQuotes()[lstQuotes.SelectedIndex];
+            txtQuoteEditor.Text = SelectedQuote.Text;
+            txtQuoteEditor.Enabled = true;
+            txtPortraitPath.Text = SelectedQuote.PortraitPath;
+            QuoteMedia.SetQuote(SelectedQuote);
+            EditedQuote = SelectedQuote;
+        }
+
         private void lvBaseQuotes_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (lvBaseQuotes.SelectedIndices.Count == 1)
             {
-                lstQuotes.Items.Clear();
                 dgvQuoteSets.CurrentCell = null;
-
-                txtQuoteEditor.Text = "";
-                txtQuoteEditor.Enabled = false;
-
-                List<string> Items;
-
-                if (lsVersusQuotes.SelectedIndex >= 1)//Base + Versus quotes.
-                    Items = ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuoteVersus;
-                else//Base quotes.
-                    Items = ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuote;
-
-                for (int I = 0; I < Items.Count; I++)
-                {
-                    lstQuotes.Items.Add(Items[I]);
-                }
             }
-        }
 
-        #region Versus Quotes
+            UpdateQuotes();
+        }
 
         private void lsVersusQuotes_SelectedIndexChanged(object sender, EventArgs e)
         {
-            lstQuotes.Items.Clear();
-
-            txtQuoteEditor.Text = "";
-            txtQuoteEditor.Enabled = false;
-
-            //Pilot selected.
-            if (lsVersusQuotes.SelectedIndex >= 1)
-            {
-                List<string> Items;
-
-                if (lvBaseQuotes.SelectedIndices.Count == 1)//Base + Versus quotes.
-                    Items = ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuoteVersus;
-                else//Attack + Versus quotes.
-                    Items = ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuoteVersus;
-
-                for (int I = 0; I < Items.Count; I++)
-                {
-                    lstQuotes.Items.Add(Items[I]);
-                }
-            }
-            else//No pilot selected.
-            {
-                List<string> Items;
-
-                if (lvBaseQuotes.SelectedIndices.Count == 1)//Base + Versus quotes.
-                    Items = ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuote;
-                else//Attack + Versus quotes.
-                    Items = ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuote;
-
-                for (int I = 0; I < Items.Count; I++)
-                {
-                    lstQuotes.Items.Add(Items[I]);
-                }
-            }
+            UpdateQuotes();
         }
 
         private void btnAddVersusQuote_Click(object sender, EventArgs e)
         {
-            ItemSelectionChoice = ItemSelectionChoices.Pilot;
-            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathCharacters));
+            List<string> ListSelectedPilot = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathCharacters);
+            if (ListSelectedPilot != null)
+            {
+                foreach (string SelectedPilotPath in ListSelectedPilot)
+                {
+                    if (string.IsNullOrEmpty(SelectedPilotPath))
+                    {
+                        continue;
+                    }
+
+                    string PilotPath = Path.GetRelativePath("Content/Deathmatch/Characters", SelectedPilotPath).Replace('\\', '/');
+                    string PilotName = PilotPath.Substring(0, PilotPath.Length - Path.GetExtension(PilotPath).Length);
+                    if (lsVersusQuotes.Items.Contains(PilotName))
+                    {
+                        MessageBox.Show("This pilot is already listed.\r\n" + PilotName);
+                    }
+                    else
+                    {
+                        lsVersusQuotes.Items.Add(PilotName);
+                    }
+                }
+            }
         }
 
         private void btnDeleteVersusQuote_Click(object sender, EventArgs e)
@@ -125,47 +165,20 @@ namespace ProjectEternity.Editors.CharacterEditor
             }
         }
 
-        #endregion
-
-        #region Quote interaction
-
         private void lstQuotes_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (lstQuotes.SelectedIndex >= 0)
-            {
-                txtQuoteEditor.Enabled = true;
-                txtQuoteEditor.Text = (string)lstQuotes.SelectedItem;
-
-                if (lvBaseQuotes.SelectedIndices.Count == 1)
-                {
-                    txtPortraitPath.Text = ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).PortraitPath;
-                }
-                else if (dgvQuoteSets.CurrentRow != null && dgvQuoteSets.CurrentRow.Tag != null)
-                {
-                    txtPortraitPath.Text = ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).PortraitPath;
-                }
-            }
+            ShowSelectedQuote();
         }
 
         private void btnAddQuote_Click(object sender, EventArgs e)
         {
-            if (lvBaseQuotes.SelectedIndices.Count == 1)
+            List<CharacterQuote> ListSelectedQuote = GetSelectedQuotes();
+            if (ListSelectedQuote != null)
             {
-                lstQuotes.Items.Add("New Quote");
-
-                if (lsVersusQuotes.SelectedIndex >= 1)//Base + Versus quotes.
-                    ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuoteVersus.Add("New Quote");
-                else//Base quotes.
-                    ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuote.Add("New Quote");
-            }
-            else if (dgvQuoteSets.CurrentRow != null && dgvQuoteSets.CurrentRow.Tag != null)
-            {
-                lstQuotes.Items.Add("New Quote");
-
-                if (lsVersusQuotes.SelectedIndex >= 1)//Attack + Versus quotes.
-                    ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuoteVersus.Add("New Quote");
-                else//Attack quotes.
-                    ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuote.Add("New Quote");
+                CharacterQuote NewQuote = new CharacterQuote("New Quote");
+                ListSelectedQuote.Add(NewQuote);
+                lstQuotes.Items.Add(NewQuote.Text);
+                lstQuotes.SelectedIndex = lstQuotes.Items.Count - 1;
             }
         }
 
@@ -173,136 +186,47 @@ namespace ProjectEternity.Editors.CharacterEditor
         {
             if (lstQuotes.SelectedIndex >= 0)
             {
-                if (lvBaseQuotes.SelectedIndices.Count == 1)
-                {
-                    if (lsVersusQuotes.SelectedIndex >= 1)//Base + Versus quotes.
-                        ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuoteVersus.RemoveAt(lstQuotes.SelectedIndex);
-                    else//Base quotes.
-                        ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuote.RemoveAt(lstQuotes.SelectedIndex);
-                }
-                else if (dgvQuoteSets.CurrentRow != null && dgvQuoteSets.CurrentRow.Tag != null)
-                {
-                    if (lsVersusQuotes.SelectedIndex >= 1)//Attack + Versus quotes.
-                        ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuoteVersus.RemoveAt(dgvQuoteSets.CurrentRow.Index);
-                    else//Attack quotes.
-                        ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuote.RemoveAt(dgvQuoteSets.CurrentRow.Index);
-                }
-
-                lstQuotes.Items.RemoveAt(lstQuotes.SelectedIndex);
+                int QuoteIndex = lstQuotes.SelectedIndex;
+                GetSelectedQuotes().RemoveAt(QuoteIndex);
+                lstQuotes.Items.RemoveAt(QuoteIndex);
+                ShowSelectedQuote();
             }
         }
 
         private void txtQuoteEditor_TextChanged(object sender, EventArgs e)
         {
-            if (lstQuotes.SelectedIndex >= 0)
+            if (EditedQuote != null)
             {
-                lstQuotes.Items[lstQuotes.SelectedIndex] = txtQuoteEditor.Text;
-                if (lvBaseQuotes.SelectedIndices.Count == 1)
-                {
-                    if (lsVersusQuotes.SelectedIndex >= 1)//Base + Versus quotes.
-                        ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuoteVersus[lstQuotes.SelectedIndex] = txtQuoteEditor.Text;
-                    else//Base quotes.
-                        ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).ListQuote[lstQuotes.SelectedIndex] = txtQuoteEditor.Text;
-                }
-                else if (dgvQuoteSets.CurrentRow != null && dgvQuoteSets.CurrentRow.Tag != null)
-                {
-                    if (lsVersusQuotes.SelectedIndex >= 1)//Attack + Versus quotes.
-                        ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuoteVersus[lstQuotes.SelectedIndex] = txtQuoteEditor.Text;
-                    else//Attack quotes.
-                        ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuote[lstQuotes.SelectedIndex] = txtQuoteEditor.Text;
-                }
+                EditedQuote.Text = txtQuoteEditor.Text;
+                lstQuotes.Items[lstQuotes.SelectedIndex] = EditedQuote.Text;
             }
         }
-
-        #endregion
 
         private void btnSelectPortrait_Click(object sender, EventArgs e)
         {
-            if (lstQuotes.SelectedIndex >= 0)
+            if (EditedQuote != null)
             {
-                ItemSelectionChoice = ItemSelectionChoices.Portrait;
-                ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathVisualNovelCharacters));
-            }
-        }
-
-        protected void ListMenuItemsSelected(List<string> Items)
-        {
-            if (Items == null)
-                return;
-
-            string Name;
-            for (int I = 0; I < Items.Count; I++)
-            {
-                switch (ItemSelectionChoice)
+                List<string> ListSelectedPortrait = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathVisualNovelPortraits, "Select a portrait", false);
+                if (ListSelectedPortrait != null && ListSelectedPortrait.Count > 0)
                 {
-                    case ItemSelectionChoices.Pilot:
-                        Name = Items[I].Substring(0, Items[0].Length - 4).Substring(Items[0].LastIndexOf("Characters") + 11);
-                        if (Name != null)
-                        {
-                            if (lsVersusQuotes.Items.Contains(Name))
-                            {
-                                MessageBox.Show("This pilot is already listed.\r\n" + Name);
-                                return;
-                            }
-
-                            lsVersusQuotes.Items.Add(Name);
-                        }
-                        break;
-
-                    case ItemSelectionChoices.Portrait:
-                        Name = Items[I].Substring(0, Items[0].Length - 4).Substring(8);
-                        if (lvBaseQuotes.SelectedIndices.Count == 1)
-                        {
-                            if (lsVersusQuotes.SelectedIndex >= 1)//Base + Versus quotes.
-                                ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).PortraitPath = Name;
-                            else//Base quotes.
-                                ((Character.QuoteSet)lvBaseQuotes.SelectedItems[0].Tag).PortraitPath = Name;
-                        }
-                        else if (dgvQuoteSets.CurrentRow != null && dgvQuoteSets.CurrentRow.Tag != null)
-                        {
-                            if (lsVersusQuotes.SelectedIndex >= 1)//Attack + Versus quotes.
-                                ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).PortraitPath = Name;
-                            else//Attack quotes.
-                                ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).PortraitPath = Name;
-                        }
-                        txtPortraitPath.Text = Name;
-                        break;
+                    string PortraitPath = Path.GetRelativePath("Content", ListSelectedPortrait[0]).Replace('\\', '/');
+                    EditedQuote.PortraitPath = PortraitPath.Substring(0, PortraitPath.Length - Path.GetExtension(PortraitPath).Length);
+                    txtPortraitPath.Text = EditedQuote.PortraitPath;
                 }
             }
-        }
-
-        private void dgvQuoteSets_UserAddedRow(object sender, DataGridViewRowEventArgs e)
-        {
-            dgvQuoteSets.CurrentRow.Tag = new Character.QuoteSet();
         }
 
         private void dgvQuoteSets_Click(object sender, EventArgs e)
         {
             if (lvBaseQuotes.SelectedItems.Count == 1)
+            {
                 lvBaseQuotes.SelectedItems[0].Selected = false;
+            }
         }
 
         private void dgvQuoteSets_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (dgvQuoteSets.CurrentRow.IsNewRow)
-                return;
-
-            lstQuotes.Items.Clear();
-
-            txtQuoteEditor.Text = "";
-            txtQuoteEditor.Enabled = false;
-
-            List<string> Items;
-
-            if (lsVersusQuotes.SelectedIndex >= 1)//Attack + Versus quotes.
-                Items = ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuoteVersus;
-            else//Attack quotes.
-                Items = ((Character.QuoteSet)dgvQuoteSets.CurrentRow.Tag).ListQuote;
-
-            for (int I = 0; I < Items.Count; I++)
-            {
-                lstQuotes.Items.Add(Items[I]);
-            }
+            UpdateQuotes();
         }
     }
 }

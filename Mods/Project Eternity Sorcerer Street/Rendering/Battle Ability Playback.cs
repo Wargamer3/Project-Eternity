@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
+using ProjectEternity.Core.Graphics;
 using FMOD;
-using ProjectEternity.GameScreens.AnimationScreen;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
-using Microsoft.Xna.Framework.Graphics;
-using ProjectEternity.Core;
-using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -17,18 +14,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly BattleDrawMessage DrawMessage;
         private readonly Queue<BattleAbilityAnimation> PendingAbilityAnimations;
         private readonly List<FMODSound> ListCompletingAbilitySound;
-        private BattleCardAnimation AbilityAnimation;
+        private CreatureCardAnimation PlayingAnimation;
         private FMODSound FinalDeathSound;
 
-        public BattleCreatureInfo AnimationCreature
+        public BattleCreatureInfo PlayingAnimationCreature
         {
             get
             {
-                if (AbilityAnimation == null)
+                if (PlayingAnimation == null)
                 {
                     return null;
                 }
-                return AbilityAnimation.Screen.AnimatedCreature;
+                return PlayingAnimation.Animation.AnimatedCreature;
             }
         }
 
@@ -47,28 +44,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PendingAbilityAnimations.Enqueue(Animation);
         }
 
-        public void QueueBattleAnimation(BattleCreatureInfo AnimatedCreature, string AnimationPath, Card DisplayedCard = null, BattleCreatureInfo Recipient = null)
+        public bool IsOnRight(BattleCreatureInfo Creature)
         {
-            QueueBattleAnimation(AnimatedCreature, AnimationPath, DisplayedCard, Recipient, -1);
+            return Creature == Battle.DefenderCreature;
         }
 
-        public void QueueBattleAnimation(BattleCreatureInfo AnimatedCreature, string AnimationPath, Card DisplayedCard, BattleCreatureInfo Recipient, int CardArtworkChangeFrame)
+        public BattleCreatureInfo GetOpponent(BattleCreatureInfo Creature)
         {
-            QueueAnimation(new BattleAbilityAnimation(AnimatedCreature, AnimationPath, DisplayedCard, Recipient, false, CardArtworkChangeFrame));
+            if (IsOnRight(Creature))
+            {
+                return Battle.InvaderCreature;
+            }
+
+            return Battle.DefenderCreature;
         }
 
-        // Queues an animation file that was already chosen for the animated creature's side, so playback never mirrors it.
-        public void QueueSideOrientedAnimation(BattleCreatureInfo AnimatedCreature, string AnimationPath, Card DisplayedCard)
+        public void ShowMessage(BattleCreatureInfo MessageCreature, string Message)
         {
-            QueueAnimation(new BattleAbilityAnimation(AnimatedCreature, AnimationPath, DisplayedCard, null, false, -1, true));
+            DrawMessage.Show(Message, IsOnRight(MessageCreature));
         }
 
-        public void QueueBattleMessage(BattleCreatureInfo MessageCreature, string Message)
+        public void PlayCardAnimation(CreatureCardAnimation CardAnimation)
         {
-            QueueAnimation(new BattleAbilityAnimation(Message, MessageCreature));
+            CardAnimation.LoadOnBattleCard();
+            PlayingAnimation = CardAnimation;
         }
 
-        // Removes the queued animations that have not started and returns them in their order.
+        public void KeepSoundPlaying(FMODSound Sound)
+        {
+            ListCompletingAbilitySound.Add(Sound);
+        }
+
+        public void WaitForDeathSound(FMODSound DeathSound)
+        {
+            FinalDeathSound = DeathSound;
+        }
+
         public List<BattleAbilityAnimation> TakeQueuedAnimations()
         {
             List<BattleAbilityAnimation> ListQueuedAnimation = new List<BattleAbilityAnimation>(PendingAbilityAnimations);
@@ -79,10 +90,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void ClearAnimations()
         {
             DrawMessage.Dispose();
-            if (AbilityAnimation != null)
+            if (PlayingAnimation != null)
             {
-                AbilityAnimation.ActiveAnimation.Unload();
-                AbilityAnimation = null;
+                PlayingAnimation.ActiveAnimation.Unload();
+                PlayingAnimation = null;
             }
             PendingAbilityAnimations.Clear();
             if (FinalDeathSound != null)
@@ -112,49 +123,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void BeginDrawAnimation(CustomSpriteBatch Graphics)
+        public void BeginDrawAnimation(CustomSpriteBatch g)
         {
-            if (AbilityAnimation != null)
+            if (PlayingAnimation != null)
             {
-                AbilityAnimation.BeginDraw(Graphics);
+                PlayingAnimation.BeginDraw(g);
             }
         }
 
-        public void DrawAnimation(CustomSpriteBatch Graphics)
+        public void DrawAnimation(CustomSpriteBatch g)
         {
-            if (AbilityAnimation != null)
+            if (PlayingAnimation != null)
             {
-                AbilityAnimation.Draw(Graphics);
+                PlayingAnimation.Draw(g);
             }
         }
 
-        // Plays the queued animations one at a time. Returns true while one is playing or was just started.
-        public bool UpdateQueuedAnimation(GameTime Frame, ContentManager Content)
+        public bool UpdateQueuedAnimation(GameTime gameTime, ContentManager Content)
         {
-            // Without content, as on the server, nothing is drawn: the queued animations are dropped.
             if (Content == null)
             {
                 ClearAnimations();
                 return false;
             }
 
-            if (AbilityAnimation != null)
+            if (PlayingAnimation != null)
             {
-                AbilityAnimation.Update(Frame);
-                foreach (string ReachedEvent in AbilityAnimation.Screen.ListReachedEvent)
+                PlayingAnimation.Update(gameTime);
+                if (PlayingAnimation.HasEnded)
                 {
-                    if (ReachedEvent == AnimationScreen.CardDrawnEvent)
-                    {
-                        DrawMessage.Show(AbilityAnimation.Screen.AnimatedCreature == Battle.DefenderCreature);
-                    }
-                }
-
-                AbilityAnimation.Screen.ListReachedEvent.Clear();
-                if (AbilityAnimation.HasEnded)
-                {
-                    ListCompletingAbilitySound.AddRange(AbilityAnimation.Screen.DetachFullLengthSounds());
-                    AbilityAnimation.ActiveAnimation.Unload();
-                    AbilityAnimation = null;
+                    ListCompletingAbilitySound.AddRange(PlayingAnimation.Animation.DetachFullLengthSounds());
+                    PlayingAnimation.ActiveAnimation.Unload();
+                    PlayingAnimation = null;
                 }
                 return true;
             }
@@ -175,63 +175,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            BattleAbilityAnimation Pending = PendingAbilityAnimations.Peek();
-            if (Pending.CardDeath && Pending.AttackAnimationPath == BattleCardDeathAnimation.VoiceOnlyAnimationPath)
-            {
-                Pending.Creature.HideBattleCard = true;
-                FinalDeathSound = PlayDeathSound(Pending.Creature.Creature);
-                PendingAbilityAnimations.Dequeue();
-                return true;
-            }
-
-            bool OnRight = Pending.Creature == Battle.DefenderCreature;
-            if (Pending.Message != null)
-            {
-                DrawMessage.Show(Pending.Message, OnRight);
-                PendingAbilityAnimations.Dequeue();
-                return true;
-            }
-
-            BattleCardAnimation LoadedAbilityAnimation = new BattleCardAnimation(Pending.AttackAnimationPath, Pending.Creature, OnRight, false, Pending.OrientedForSide, Content);
-            LoadedAbilityAnimation.SetDisplayedItem(Pending.DisplayedCard, Pending.Recipient);
-            LoadedAbilityAnimation.LoadOnBattleCard();
-            AbilityAnimation = LoadedAbilityAnimation;
-            PendingAbilityAnimations.Dequeue();
-
-            AbilityAnimation.Screen.SetCardArtworkChangeFrame(Pending.CardArtworkChangeFrame);
-            if (Pending.CardDeath)
-            {
-                Pending.Creature.HideBattleCard = true;
-                FMODSound DeathSound = PlayDeathSound(Pending.Creature.Creature);
-                if (DeathSound != null)
-                {
-                    ListCompletingAbilitySound.Add(DeathSound);
-                }
-            }
-            else if (Pending.DisplacementMessage != null && Pending.Creature.DisplacedFromBattle)
-            {
-                DrawMessage.Show(Pending.DisplacementMessage, OnRight);
-            }
+            BattleAbilityAnimation NextAnimation = PendingAbilityAnimations.Dequeue();
+            NextAnimation.Start(this, Content);
             return true;
-        }
-
-        private static FMODSound PlayDeathSound(CreatureCard DefeatedCreature)
-        {
-            if (GameScreen.FMODSystem == null)
-            {
-                return null;
-            }
-
-            string DeathSoundPath = DefeatedCreature.GetDeathSoundPath();
-            if (DeathSoundPath == null)
-            {
-                return null;
-            }
-
-            FMODSound DeathSound = new FMODSound(GameScreen.FMODSystem, DeathSoundPath);
-            DeathSound.SetLoop(false);
-            DeathSound.Play();
-            return DeathSound;
         }
     }
 }

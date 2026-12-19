@@ -175,10 +175,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BuildingZone Zone = new BuildingZone();
             Zone.OriginX = Rectangles[0].Center.X;
             Zone.OriginY = Rectangles[0].Center.Y;
-            foreach (LotRect ActiveRectangle in Rectangles)
+            foreach (LotRect DraftRectangle in Rectangles)
             {
-                Vector2 Center = new Vector2((float)(ActiveRectangle.Center.X - Zone.OriginX), (float)(ActiveRectangle.Center.Y - Zone.OriginY));
-                Zone.Rects.Add(new LotRect(Center, ActiveRectangle.Half, ActiveRectangle.Angle));
+                Vector2 Center = new Vector2((float)(DraftRectangle.Center.X - Zone.OriginX), (float)(DraftRectangle.Center.Y - Zone.OriginY));
+                Zone.Rects.Add(new LotRect(Center, DraftRectangle.Half, DraftRectangle.Angle));
             }
 
             Zone.Name = Typed;

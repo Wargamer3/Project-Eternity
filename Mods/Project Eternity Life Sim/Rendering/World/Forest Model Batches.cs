@@ -69,9 +69,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Count = DicCountByModel[Model];
                 if (Count > 0)
                 {
+                    RenderCostFrame Costs = LifeSimRenderResources.Get(Model.GraphicsDevice).Costs;
+                    if (Costs.Enabled)
+                    {
+                        BeginCostGroup(Costs, Model, Count, Translucent);
+                    }
                     Model.DrawMany(View, Projection, DicWorldByModel[Model], Count, Translucent);
+                    Costs.EndGroup(Model.GraphicsDevice, Count, false);
                 }
             }
+        }
+
+        // Starts the model's render cost group, named after its file and placed at the middle of its instances.
+        void BeginCostGroup(RenderCostFrame Costs, LifeSimForestModel Model, int Count, bool Translucent)
+        {
+            Matrix[] ArrayWorlds = DicWorldByModel[Model];
+            Vector3 Sum = Vector3.Zero;
+            for (int W = 0; W < Count; W++)
+            {
+                Sum += ArrayWorlds[W].Translation;
+            }
+
+            string Label = Model.FileName;
+            if (Translucent)
+            {
+                Label += " leaves";
+            }
+            Costs.BeginGroup(Model.GraphicsDevice, Label, RenderCostFrame.Categories.Trees, "Model batch", null, RenderCostFrame.GetWorldPoint(Sum / Count));
         }
 
         public void DrawDepth(Effect Depth, Matrix View, Matrix Projection, bool Leaves)

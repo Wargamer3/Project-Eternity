@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly bool Deleting;
 
         bool Grid = true;
+        bool OverheadBeam;
         int Floor;
         float? PickedHeight;
         bool HasAnchor;
@@ -108,7 +109,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Wheel = MouseHelper.InputMouseWheelValue();
-            bool CanAdjustPieceWithWheel = !Deleting && (!Grabbing || Held != null) && !WallPlan.Handles(Item);
+            bool CanAdjustPieceWithWheel = !Deleting && (!Grabbing || Held != null) && (!WallPlan.Handles(Item) || WallPlan.Rotates(Item));
 
             if (CanAdjustPieceWithWheel)
             {
@@ -140,7 +141,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AngleAdjustment = 1f;
                 }
             
-                Angle = MathHelper.WrapAngle(Angle + (AngleAdjustment) * MathHelper.PiOver4);
+                Angle = MathHelper.WrapAngle(Angle + AngleAdjustment * WallPlan.RotationStep(Item, Grid));
+            }
+
+            if (WallPlan.CanPlaceOverhead(Item) && Owner.KeyPressed(Keys.T))
+            {
+                OverheadBeam = !OverheadBeam;
             }
 
             if (Owner.KeyPressed(Keys.G))
@@ -283,6 +289,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Ghost = new BuildResult();
                 Ghost.BuildingGhost = Target;
                 Ghost.Valid = false;
+                FurnitureItem Note = NoticeboardNotes.At(ListFurniture, Point, Floor);
+                if (Note != null)
+                {
+                    Ghost.BuildingGhost = null;
+                    Ghost.FurnitureGhost = Note;
+                    Ghost.Reason = "Enter deletes it";
+                    return;
+                }
                 if (Target == null)
                 {
                     Ghost.Reason = "Aim at a wall or floor";
@@ -303,6 +317,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Under == null)
                 {
                     Ghost.Reason = "Aim at furniture";
+                }
+                else if (NoticeboardNotes.Attached(Under, ListFurniture) != null)
+                {
+                    Ghost.Valid = false;
+                    Ghost.Reason = "Move the pinned notes first";
+                }
+                else if (HangingChains.UnsupportedAfterRemoving(Under, ListFurniture) != null)
+                {
+                    Ghost.Valid = false;
+                    Ghost.Reason = "Move the hanging pieces below it first";
                 }
                 else
                 {
@@ -326,7 +350,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                string Reason = BuildPlan.Refuse(Held, ListFurniture, ListBuildings);
+                string Reason = BuildPlan.Refuse(Held, ListFurniture, ListBuildings, Point, Tile, Selection);
+                BuildPlan.AlignGroundDressing(Held, Selection);
                 Ghost.Valid = Reason == null;
                 Ghost.Reason = Reason;
                 return;
@@ -334,11 +359,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (WallPlan.Handles(Item))
             {
-                Ghost = WallPlan.Preview(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListBuildings, ListFurniture);
+                Ghost = WallPlan.Preview(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListBuildings, ListFurniture, Angle, OverheadBeam);
             }
             else
             {
-                Ghost = BuildPlan.Preview(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListFurniture, ListBuildings, Angle);
+                Ghost = BuildPlan.Preview(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListFurniture, ListBuildings, Angle, Selection);
+                BuildPlan.AlignGroundDressing(Ghost.FurnitureGhost, Selection);
             }
             BuildResult OutsidePlacement = BuildResult.Outside(Selection, Point);
             if (OutsidePlacement != null && Ghost != null)
@@ -352,6 +378,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Ghost.Valid = false;
                 Ghost.Reason = "Not enough money";
             }
+        }
+
+        protected override bool PickPointerTarget(Ray Ray, float Distance, int? ConstructionFloor, bool Solids, out ChunkSurfaceHit Hit)
+        {
+            string Name = Item;
+            if (Held != null)
+            {
+                Name = Held.Interaction;
+            }
+            CatalogItem Card = BuildCatalog.Find(Name);
+            bool NoticePlacement = !Deleting && Card != null && Card.Rule == PlaceRule.Noticeboard;
+            if (Held == null && (Grabbing || Deleting) && MapCursor.TryPick(MapManager.UpdatedMaps, Ray, Distance, ConstructionFloor, true, true, out Hit)
+                && Hit.Furniture != null && Hit.Furniture.Interaction == NoticeboardNotes.BoardName)
+            {
+                return true;
+            }
+
+            bool SurfacePlacement = NoticePlacement || (!Deleting && Card != null && Card.Rule == PlaceRule.Surface);
+            return MapCursor.TryPick(MapManager.UpdatedMaps, Ray, Distance, ConstructionFloor, Solids || NoticePlacement, SurfacePlacement, out Hit);
         }
 
         void Place(Vector3 Ground, float Tile)
@@ -395,6 +440,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Deleting)
             {
+                FurnitureItem Note = NoticeboardNotes.At(ListFurniture, Point, Floor);
+                if (Note != null)
+                {
+                    BoxPlace.Drop(Here, Note);
+                    return;
+                }
                 BuildingItem Target = WallPlan.Under(ListBuildings, Point, Floor);
                 if (Target != null)
                 {
@@ -407,6 +458,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Grabbing && Held == null)
             {
                 Held = BuildPlan.FurnitureAt(ListFurniture, Point, Floor);
+                if (Held != null && (HangingChains.UnsupportedAfterRemoving(Held, ListFurniture) != null || NoticeboardNotes.Attached(Held, ListFurniture) != null))
+                {
+                    Held = null;
+                    return;
+                }
                 if (Held != null)
                 {
                     HeldChunk = Here;
@@ -434,18 +490,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Ghost != null && Ghost.Valid)
                 {
                     BoxPlace.Keep(Selection, Held);
-                    PlayerCharacter SelectedActor;
+                    PlayerCharacter SelectedCharacter;
 
                     if (Owner.Session == null)
                     {
-                        SelectedActor = null;
+                        SelectedCharacter = null;
                     }
                     else
                     {
-                        SelectedActor = Owner.Session.Controlled;
+                        SelectedCharacter = Owner.Session.Controlled;
                     }
 
-                    LifeKnowledge.ShareMovedFurniture(SelectedActor, HeldChunk, HeldHome, Selection.Chunk, Held, Owner.Session);
+                    LifeKnowledge.ShareMovedFurniture(SelectedCharacter, HeldChunk, HeldHome, Selection.Chunk, Held, Owner.Session);
                     Held = null;
                 }
 
@@ -476,11 +532,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BuildResult Result;
             if (WallPlan.Handles(Item))
             {
-                Result = WallPlan.Commit(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListBuildings, ListFurniture);
+                Result = WallPlan.Commit(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListBuildings, ListFurniture, Angle, OverheadBeam);
             }
             else
             {
-                Result = BuildPlan.Commit(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListFurniture, ListBuildings, Angle);
+                Result = BuildPlan.Commit(Item, Point, AnchorHere(Selection), HasAnchor, Floor, Grid, Tile, ListFurniture, ListBuildings, Angle, Selection);
             }
             if (!Result.Valid)
             {
@@ -778,7 +834,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Hint = "Arrows / mouse hover aim    G grid    Q/E floor    Enter place    Cancel back";
                     }
-            bool CanRotatePiece = !Deleting && (!Grabbing || Held != null) && !WallPlan.Handles(Item);
+            bool CanRotatePiece = !Deleting && (!Grabbing || Held != null) && (!WallPlan.Handles(Item) || WallPlan.Rotates(Item));
 
             if (CanRotatePiece)
             {
@@ -801,6 +857,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (CanRotatePiece)
             {
                 Hint += "    Wheel / R rotate";
+            }
+            if (WallPlan.CanPlaceOverhead(Item))
+            {
+                Hint += "    T upright / overhead";
             }
             bool OutsideZone = Ghost != null && !Ghost.Valid && Ghost.Reason == "This spot is outside a building zone.";
             if (!OutsideZone && Ghost != null && !string.IsNullOrEmpty(Ghost.Reason) && !Ghost.Valid)

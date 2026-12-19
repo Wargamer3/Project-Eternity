@@ -94,5 +94,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 g.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, VerticesCount, 0, PrimitivesCount);
             }
         }
+
+        public void Unload()
+        {
+            Effect3D.Dispose();
+            VertexBuffer.Dispose();
+            IndexBuffer.Dispose();
+        }
     }
 }

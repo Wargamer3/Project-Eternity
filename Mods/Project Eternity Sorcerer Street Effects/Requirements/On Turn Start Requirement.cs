@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetOnTurnStartRequirement(SorcererStreetBattleParams Params)
-            : base("Sorcerer Street On Turn Start", Params)
+            : base(ActionPanelPlayerDefault.TurnStartRequirementName, Params)
         {
         }
 

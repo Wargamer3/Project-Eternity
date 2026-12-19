@@ -10,13 +10,19 @@ namespace ProjectEternity.GUI
         /// The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main()
+        static void Main(string[] ArrayArgs)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             AppDomain.CurrentDomain.UnhandledException +=
                 new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);
-            Application.Run(new GUI());
+            GUI MainWindow = new GUI();
+            if (ArrayArgs.Length > 0)
+            {
+                MainWindow.OpenFileWhenShown(ArrayArgs[0]);
+            }
+
+            Application.Run(MainWindow);
         }
 
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)

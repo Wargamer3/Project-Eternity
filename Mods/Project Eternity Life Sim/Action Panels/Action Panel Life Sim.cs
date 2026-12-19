@@ -32,34 +32,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             UpdateFinalMenuPosition();
         }
 
-        protected bool OpenDungeonSpells()
-        {
-            if ((Owner.Session == null || Owner.Session.InDungeon != true) || !Owner.SpellPressed())
-            {
-                return false;
-            }
-
-            PlayerCharacter Character;
-
-            PartyMember SelectedPartyMember = MapManager.Home.Run().Party.Find(Owner.Session.PartyId);
-
-            if (SelectedPartyMember != null)
-            {
-                Character = SelectedPartyMember.Body;
-            }
-            else
-            {
-                Character = null;
-            }
-            if ((Character != null && Character.DungeonMind != null))
-            {
-                AddToPanelListAndSelect(new ActionPanelDungeonSpells(Owner, MapManager, ListActionMenuChoice, Character.DungeonMind));
-            }
-
-            Owner.EndKeys();
-            return true;
-        }
-
         protected void ClearPointerAim()
         {
             PointerMiss = false;

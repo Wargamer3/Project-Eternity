@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -12,6 +13,7 @@ namespace ProjectEternity.Core.Item
 
         public readonly FontsHolder Fonts;
         public readonly Dictionary<Vector2, string> DicTextByPosition;
+        private readonly Dictionary<Vector2, List<float>> DicCharacterOffsetByPosition;
 
         public new RegularText Parent;
         public float Offset = 0;
@@ -23,12 +25,14 @@ namespace ProjectEternity.Core.Item
             : base(Owner, OriginalText, "Text:")
         {
             DicTextByPosition = new Dictionary<Vector2, string>();
+            DicCharacterOffsetByPosition = new Dictionary<Vector2, List<float>>();
         }
 
         public RegularText(DynamicText Owner, string OriginalText, string Prefix)
             : base(Owner, OriginalText, Prefix)
         {
             DicTextByPosition = new Dictionary<Vector2, string>();
+            DicCharacterOffsetByPosition = new Dictionary<Vector2, List<float>>();
         }
 
         public RegularText(DynamicText Owner, FontsHolder Fonts, string OriginalText, string Prefix)
@@ -36,6 +40,7 @@ namespace ProjectEternity.Core.Item
         {
             this.Fonts = Fonts;
             DicTextByPosition = new Dictionary<Vector2, string>();
+            DicCharacterOffsetByPosition = new Dictionary<Vector2, List<float>>();
         }
 
         public override void SetParent(DynamicTextPart Parent)
@@ -158,6 +163,8 @@ namespace ProjectEternity.Core.Item
                 }
             }
 
+            StoreCharacterOffsets();
+
             Vector2 SubEndPosition = new Vector2(ActivePosition.X + TextWidth, ActivePosition.Y);
             foreach (DynamicTextPart ActiveSubSection in ListSubTextSection)
             {
@@ -191,12 +198,32 @@ namespace ProjectEternity.Core.Item
         {
         }
 
+        private void StoreCharacterOffsets()
+        {
+            DicCharacterOffsetByPosition.Clear();
+            if (!Rainbow && !Wave)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<Vector2, string> ActiveLine in DicTextByPosition)
+            {
+                List<float> ListCharacterOffset = new List<float>(ActiveLine.Value.Length);
+                for (int C = 0; C < ActiveLine.Value.Length; ++C)
+                {
+                    ListCharacterOffset.Add(fntTextFont.MeasureString(ActiveLine.Value.Substring(0, C)).X);
+                }
+
+                DicCharacterOffsetByPosition.Add(ActiveLine.Key, ListCharacterOffset);
+            }
+        }
+
         private void ReadTags()
         {
             IsAColumn = false;
             if (DicSubTag.ContainsKey("MaxWidth"))
             {
-                MaxWidth = float.Parse(DicSubTag["MaxWidth"]);
+                MaxWidth = float.Parse(DicSubTag["MaxWidth"], CultureInfo.InvariantCulture);
                 IsAColumn = true;
             }
             else if (Parent != null)
@@ -210,7 +237,7 @@ namespace ProjectEternity.Core.Item
 
             if (DicSubTag.ContainsKey("Offset"))
             {
-                Offset = float.Parse(DicSubTag["Offset"]);
+                Offset = float.Parse(DicSubTag["Offset"], CultureInfo.InvariantCulture);
                 IsAColumn = true;
             }
             else if (Parent != null)
@@ -441,6 +468,7 @@ namespace ProjectEternity.Core.Item
             {
                 foreach (KeyValuePair<Vector2, string> ActiveLine in DicTextByPosition)
                 {
+                    List<float> ListCharacterOffset = DicCharacterOffsetByPosition[ActiveLine.Key];
                     for (int V = 0; V < ActiveLine.Value.Length; ++V)
                     {
                         string ActiveChar = ActiveLine.Value.Substring(V, 1);
@@ -458,7 +486,7 @@ namespace ProjectEternity.Core.Item
                             YOffset = (float)Math.Sin(DynamicText.CurrentDrawnCharacterIndex + (DynamicText.AnimationProgression / 10f)) * 10;
                         }
 
-                        g.DrawString(fntTextFont, ActiveChar, ActiveLine.Key + Offset + new Vector2(fntTextFont.MeasureString(ActiveLine.Value.Substring(0, V)).X, YOffset), CurrentColor);
+                        g.DrawString(fntTextFont, ActiveChar, ActiveLine.Key + Offset + new Vector2(ListCharacterOffset[V], YOffset), CurrentColor);
 
                         ++DynamicText.CurrentDrawnCharacterIndex;
                     }

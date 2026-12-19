@@ -43,6 +43,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public static Color BackgroundColor = Color.FromNonPremultiplied(65, 70, 65, 255);
 
         public GameOptionsScreen(RoomInformations Room, GamePreparationScreen Owner)
+            : base(ContentFallback)
         {
             this.Room = Room;
             this.Owner = Owner;
@@ -71,6 +72,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             for (int T = 0; T < ArrayOptionTab.Length; ++T)
             {
+                ArrayOptionTab[T].Content = Content;
                 ArrayOptionTab[T].Load();
             }
 
@@ -117,6 +119,18 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 GametypeButton, SelectMapButton, GameRulesButton, MutatorsButton, BotsConfigButton,
                 CloseButton,
             };
+        }
+
+        public override void Unload()
+        {
+            SoundSystem.ReleaseSound(sndButtonOver);
+            SoundSystem.ReleaseSound(sndButtonClick);
+            CubeBackground.Unload();
+
+            foreach (GameScreen OptionTab in ArrayOptionTab)
+            {
+                OptionTab.Unload();
+            }
         }
 
         protected virtual GameScreen GetGametypeScreen()

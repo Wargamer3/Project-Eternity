@@ -46,12 +46,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static int LandSpeedFeet(PlayerCharacter Who)
         {
-            if (Who == null || Who.Ancestry == null || Who.Ancestry.Speed == 0)
+            if (Who == null)
             {
                 return 25;
             }
 
-            return Who.Ancestry.Speed;
+            int Speed = 25;
+            if (Who.BattleForm.HasForm())
+            {
+                Speed = Who.BattleForm.GetLandSpeedFeet();
+            }
+            else if (Who.Ancestry != null && Who.Ancestry.Speed > 0)
+            {
+                Speed = Who.Ancestry.Speed;
+            }
+            int EffectiveSpeed = System.Math.Max(0, Speed + Who.ActiveSpells.GetStatusSpeedBonusFeet() - Who.Combat.SpeedPenaltyFeet - Who.Combat.GetStanceSpeedPenaltyFeet());
+            EffectiveSpeed = Who.Inventory.AdjustSpeedForEncumbrance(EffectiveSpeed);
+            return Who.Combat.GetFlightLandSpeed(EffectiveSpeed);
         }
 
         public static float StrideMeters(PlayerCharacter Who)
@@ -117,12 +128,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static int AttackBonus(PlayerCharacter Who, Weapon Weapon, int Ability)
         {
+            if (Weapon != null && Weapon.HasPrintedAttackBonus)
+            {
+                return Weapon.PrintedAttackBonus;
+            }
             if (Who == null)
             {
                 return Ability;
             }
 
-            Proficiency.ProficiencyRanks Rank = BestRank(Who, Weapon);
+            Proficiency.ProficiencyRanks Rank = GetWeaponProficiencyRank(Who, Weapon);
             if (Rank == Proficiency.ProficiencyRanks.None)
             {
                 return Ability;
@@ -418,7 +433,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Roll.AttackAbility = Dexterity;
             }
-            if (Melee)
+            // Printed bestiary damage already holds the ability.
+            if (Melee && (Weapon == null || !Weapon.HasPrintedAttackBonus))
             {
                 Roll.DamageAbility = Strength;
             }
@@ -447,6 +463,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void AlterAttack(StrikeRoll Roll)
         {
             EachEffect(Roll, true);
+            if (Roll != null)
+            {
+                if (Roll.Who != null)
+                {
+                    FightRoll.RunTraits(Roll.Who.Class.ListTraits, Roll);
+                }
+                Roll.ApplyLethalCircumstancePenalty();
+            }
         }
 
         public static void AlterDamage(StrikeRoll Roll)
@@ -461,20 +485,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            int Total = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage;
+            int Total = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus;
+            List<int> ListFace = new List<int>();
             for (int I = 0; I < Roll.DiceCount; I++)
             {
-                Total += FaceOf(Roll.DiceFaces, I, Rolls);
+                ListFace.Add(FaceOf(Roll.DiceFaces, I, Rolls));
+                Total += ListFace[I];
+            }
+            Roll.ListDamageDetail.Add("  Weapon: " + Roll.DiceCount + "d" + Roll.DiceFaces + " " + FightRoll.FormatFaces(ListFace) + " + " + Roll.FlatBonus + " flat + " + Roll.DamageAbility + " ability + "
+                + Roll.ExtraDamage + " extra + " + Roll.WeaponSpecializationDamage + " specialization + " + Roll.CircumstanceDamageBonus + " circumstance");
+
+            if (Roll.PrecisionDiceCount > 0)
+            {
+                ListFace.Clear();
+                for (int P = 0; P < Roll.PrecisionDiceCount; P++)
+                {
+                    ListFace.Add(FaceOf(Roll.PrecisionFaces, P, null));
+                    Total += ListFace[P];
+                }
+                Roll.ListDamageDetail.Add("  Precision: " + Roll.PrecisionDiceCount + "d" + Roll.PrecisionFaces + " " + FightRoll.FormatFaces(ListFace));
             }
 
             if (Roll.Critical)
             {
                 Total *= 2;
+                Roll.ListDamageDetail.Add("  Critical: doubled = " + Total);
             }
 
-            for (int I = 0; I < Roll.ExtraDiceCount; I++)
+            if (Roll.ExtraDiceCount > 0)
             {
-                Total += FaceOf(Roll.ExtraFaces, I, ExtraRolls);
+                ListFace.Clear();
+                for (int I = 0; I < Roll.ExtraDiceCount; I++)
+                {
+                    ListFace.Add(FaceOf(Roll.ExtraFaces, I, ExtraRolls));
+                    Total += ListFace[I];
+                }
+                Roll.ListDamageDetail.Add("  Extra: " + Roll.ExtraDiceCount + "d" + Roll.ExtraFaces + " " + FightRoll.FormatFaces(ListFace));
+            }
+            if (Roll.Critical && Roll.AdditionalCriticalDieFaces > 0)
+            {
+                int CriticalFace = FaceOf(Roll.AdditionalCriticalDieFaces, Roll.ExtraDiceCount, ExtraRolls);
+                Total += CriticalFace;
+                Roll.ListDamageDetail.Add("  Critical die: 1d" + Roll.AdditionalCriticalDieFaces + " [" + CriticalFace + "]");
             }
 
             if (Total < 0)
@@ -659,7 +711,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "failure";
         }
 
-        public static string VersatileOffer(Weapon Weapon)
+        public static string VersatileOffer(PlayerCharacter Fighter, Weapon Weapon)
         {
             if (Weapon == null)
             {
@@ -667,7 +719,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Weapon.EnsureTraits();
-            StrikeRoll Roll = Prepare(null, Weapon, 0, 0, false, 0f);
+            StrikeRoll Roll = Prepare(Fighter, Weapon, 0, 0, false, 0f);
             AlterAttack(Roll);
             return Roll.VersatileType;
         }
@@ -679,31 +731,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            for (int T = 0; T < Roll.Weapon.ListTraits.Count; T++)
+            if (Attack)
             {
-                Trait Trait = Roll.Weapon.ListTraits[T];
-                if (Trait == null || Trait.ListEffect == null)
-                {
-                    continue;
-                }
-
-                for (int E = 0; E < Trait.ListEffect.Count; E++)
-                {
-                    TraitEffect Effect = Trait.ListEffect[E];
-                    if (Effect == null)
-                    {
-                        continue;
-                    }
-
-                    if (Attack)
-                    {
-                        Effect.AlterAttack(Roll);
-                    }
-                    else
-                    {
-                        Effect.AlterDamage(Roll);
-                    }
-                }
+                FightRoll.RunTraits(Roll.Weapon.ListTraits, Roll);
+            }
+            else
+            {
+                FightRoll.RunDamage(Roll.Weapon.ListTraits, Roll);
             }
         }
 
@@ -738,7 +772,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Face;
         }
 
-        static StrikeDegree Improve(StrikeDegree Degree)
+        public static StrikeDegree Improve(StrikeDegree Degree)
         {
             if (Degree == StrikeDegree.CriticalSuccess)
             {
@@ -748,7 +782,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (StrikeDegree)((int)Degree + 1);
         }
 
-        static StrikeDegree Worsen(StrikeDegree Degree)
+        public static StrikeDegree Worsen(StrikeDegree Degree)
         {
             if (Degree == StrikeDegree.CriticalFailure)
             {
@@ -758,7 +792,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (StrikeDegree)((int)Degree - 1);
         }
 
-        static Proficiency.ProficiencyRanks BestRank(PlayerCharacter Who, Weapon Weapon)
+        public static Proficiency.ProficiencyRanks GetWeaponProficiencyRank(PlayerCharacter Who, Weapon Weapon)
         {
             Proficiency.ProficiencyRanks Best = Proficiency.ProficiencyRanks.None;
             if (Who == null || Who.DicProficiencyLevelByName == null || Weapon == null)
@@ -766,30 +800,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Best;
             }
 
-            foreach (KeyValuePair<string, ProficiencyLink> Pair in Who.DicProficiencyLevelByName)
+            foreach (KeyValuePair<string, ProficiencyLink> WeaponProficiencyEntry in Who.DicProficiencyLevelByName)
             {
-                if (!Matches(Pair.Key, Pair.Value, Weapon))
+                if (!AppliesToWeapon(WeaponProficiencyEntry.Key, WeaponProficiencyEntry.Value, Weapon))
                 {
                     continue;
                 }
 
-                if (Pair.Value != null && Pair.Value.ProficiencyRank > Best)
+                if (WeaponProficiencyEntry.Value != null && WeaponProficiencyEntry.Value.ProficiencyRank > Best)
                 {
-                    Best = Pair.Value.ProficiencyRank;
+                    Best = WeaponProficiencyEntry.Value.ProficiencyRank;
                 }
+            }
+
+            Proficiency.ProficiencyRanks TrainingRank = Who.Combat.GetWeaponTrainingRank(Weapon);
+            if (TrainingRank > Best)
+            {
+                Best = TrainingRank;
             }
 
             return Best;
         }
 
-        static bool Matches(string Path, ProficiencyLink Link, Weapon Weapon)
+        static bool AppliesToWeapon(string Path, ProficiencyLink Link, Weapon Weapon)
         {
             string Group = Weapon.WeaponGroup.ToString();
             if (!string.IsNullOrEmpty(Weapon.GroupName))
             {
                 Group = Weapon.GroupName;
             }
-            if (NamesMatch(Path, Weapon.Name) || NamesMatch(Path, Group))
+            string Category = Weapon.WeaponCategory.ToString();
+            // A proficiency such as Martial Firearm covers the weapons of one category within one group.
+            string CategoryGroup = Category + " " + Group;
+            if (NamesMatch(Path, Weapon.Name) || NamesMatch(Path, Group) || NamesMatch(Path, Category) || NamesMatch(Path, CategoryGroup))
             {
                 return true;
             }
@@ -799,7 +842,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return NamesMatch(Link.LinkedProficiency.Name, Weapon.Name) || NamesMatch(Link.LinkedProficiency.Name, Group);
+            string ProficiencyName = Link.LinkedProficiency.Name;
+            return NamesMatch(ProficiencyName, Weapon.Name) || NamesMatch(ProficiencyName, Group) || NamesMatch(ProficiencyName, Category) || NamesMatch(ProficiencyName, CategoryGroup);
         }
 
         static bool NamesMatch(string Have, string Want)

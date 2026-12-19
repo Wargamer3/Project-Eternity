@@ -127,6 +127,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CubeBackground.Load(Content);
         }
 
+        public override void Unload()
+        {
+            SoundSystem.ReleaseSound(sndButtonOver);
+            SoundSystem.ReleaseSound(sndButtonClick);
+            CubeBackground.Unload();
+        }
+
         public override void Update(GameTime gameTime)
         {
             foreach (IUIElement ActiveButton in ArrayUIElement)
@@ -153,13 +160,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-#if !WINDOWS_UAP
-            if (PreviewCharacter.Character.FbxModel != null)
-            {
-                PreviewCharacter.Character.FbxModel.Update(gameTime);
-            }
-            else
-#endif
             if (PreviewCharacter.Character.GLTFModel != null)
             {
                 PreviewCharacter.Character.GLTFModel.PlayAnimation(0);
@@ -506,7 +506,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 300, -300);
-            // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
             if (g.GraphicsDevice.UseHalfPixelOffset)
             {
                 Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
@@ -515,24 +514,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-#if !WINDOWS_UAP
-            if (CharacterToDraw.Character.FbxModel != null)
-            {
-                g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
-                g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
-                g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                // This FBX is already portrait-sized and Y-up. Scale(-1) turns it upright and reverses winding so CullCounterClockwise keeps the outside.
-                Matrix ModelView = Matrix.CreateRotationZ(MathHelper.ToRadians(0)) * Matrix.CreateRotationY(MathHelper.ToRadians(0)) * Matrix.CreateScale(-1f) * Matrix.CreateTranslation(1500, 750, 0);
-                CharacterToDraw.Character.FbxModel.Draw(ModelView, Projection, Matrix.Identity);
-            }
-            else
-#endif
             if (CharacterToDraw.Character.GLTFModel != null)
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
                 g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
                 g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                // The shared projection keeps the old models. Its near plane is positive Z, which put this face behind the robe.
                 Matrix ModelProjection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, -300, 300);
                 if (g.GraphicsDevice.UseHalfPixelOffset)
                 {
@@ -541,15 +527,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 Matrix ModelView = Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(8.5f) * Matrix.CreateTranslation(1500,
                     750, 0);
-                // Preserve the old renderer's Z reflection and the winding expected by the local renderer.
                 SorcererStreetGltf.Draw(CharacterToDraw.Character.GLTFModel, ModelView, ModelProjection, Matrix.CreateScale(1f, 1f, -1f));
-            }
-            else if (CharacterToDraw.Character.Unit3DModel != null)
-            {
-                g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
-                g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
-                g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                CharacterToDraw.Character.Unit3DModel.Draw3D(g.GraphicsDevice, Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(2.5f) * Matrix.CreateTranslation(1500, 750, 0), Projection, Matrix.Identity);
             }
             else if (CharacterToDraw.Character.SpriteMap != null)
             {

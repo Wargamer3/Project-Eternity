@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool Solid;
         public readonly FurnitureItem Furniture;
         public readonly BuildingItem Building;
+        internal readonly int? ScatterIndex;
         public Vector3 LocalPosition => WorldPosition - ChunkOrigin.Shift(Chunk);
 
         public ChunkSurfaceHit(MapInfo Chunk, Vector3 WorldPosition, Vector3 Normal, float Distance)
@@ -23,12 +24,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Normal = Normal;
             this.Distance = Distance;
             Solid = false;
+            ScatterIndex = null;
             Furniture = null;
             Building = null;
         }
 
         public ChunkSurfaceHit(MapInfo Chunk, Vector3 WorldPosition, Vector3 Normal, float Distance, FurnitureItem Furniture, BuildingItem Building)
+            : this(Chunk, WorldPosition, Normal, Distance, Furniture, Building, null)
         {
+        }
+
+        internal ChunkSurfaceHit(MapInfo Chunk, Vector3 WorldPosition, Vector3 Normal, float Distance, FurnitureItem Furniture, BuildingItem Building, int? ScatterIndex)
+        {
+            this.ScatterIndex = ScatterIndex;
             this.Chunk = Chunk;
             this.WorldPosition = WorldPosition;
             this.Normal = Normal;
@@ -139,7 +147,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Ray;
         }
 
-        static void TestMesh(MapInfo Chunk, Ray Local, Vector3[] Vertices, int[] Indices, ref float Best, ref bool Found, ref ChunkSurfaceHit Hit)
+        internal static void TestMesh(MapInfo Chunk, Ray Local, Vector3[] Vertices, int[] Indices, ref float Best, ref bool Found, ref ChunkSurfaceHit Hit)
         {
             if (Vertices.Length == 0 || Indices.Length < 3)
             {
@@ -330,13 +338,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void TestRayTriangle(MapInfo Chunk, Ray Local, Vector3 A, Vector3 B, Vector3 C, ref float Best, ref bool Found, ref ChunkSurfaceHit Hit)
         {
+            if (HitTriangle(Local, A, B, C, ref Best, out Vector3 Normal))
+            {
+                Found = true;
+                Hit = new ChunkSurfaceHit(Chunk, Local.Position + Local.Direction * Best + ChunkOrigin.Shift(Chunk), Normal, Best);
+            }
+        }
+
+        internal static bool HitTriangle(Ray Local, Vector3 A, Vector3 B, Vector3 C, ref float Best, out Vector3 Normal)
+        {
+            Normal = Vector3.Zero;
             Vector3 AB = B - A;
             Vector3 AC = C - A;
             Vector3 P = Vector3.Cross(Local.Direction, AC);
             float Determinant = Vector3.Dot(AB, P);
             if (Math.Abs(Determinant) < 0.000001f)
             {
-                return;
+                return false;
             }
 
             Vector3 T = Local.Position - A;
@@ -345,24 +363,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float V = Vector3.Dot(Local.Direction, Q) / Determinant;
             if (U < -0.00001f || V < -0.00001f || U + V > 1.00001f)
             {
-                return;
+                return false;
             }
 
             float Distance = Vector3.Dot(AC, Q) / Determinant;
             if (Distance < 0f || Distance > Best)
             {
-                return;
+                return false;
             }
 
-            Vector3 Normal = Vector3.Normalize(Vector3.Cross(AB, AC));
+            Normal = Vector3.Normalize(Vector3.Cross(AB, AC));
             if (Vector3.Dot(Normal, Local.Direction) > 0f)
             {
                 Normal = -Normal;
             }
 
-            Found = true;
             Best = Distance;
-            Hit = new ChunkSurfaceHit(Chunk, Local.Position + Local.Direction * Distance + ChunkOrigin.Shift(Chunk), Normal, Distance);
+            return true;
         }
 
         // Geometry only: a hit is neither proof of traversability nor character knowledge.

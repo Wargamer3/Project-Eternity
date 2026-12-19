@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.GameScreens.LifeSimScreen</RootNamespace>
+    <AssemblyName>Project Eternity Life Sim Scripts</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Scripts\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Cutscene\Project Eternity Cutscene.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
+    <ProjectReference Include="..\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
+    <ProjectReference Include="..\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Cutscene Scripts\Say.cs" />
+    <Compile Include="Cutscene Scripts\World Cutscene Script Holder.cs" />
+    <Compile Include="Map Conditions\Gate.cs" />
+    <Compile Include="Map Conditions\Hour Between.cs" />
+    <Compile Include="Map Conditions\Who Entered.cs" />
+    <Compile Include="Map Triggers\Counter.cs" />
+    <Compile Include="Map Triggers\Lock Door.cs" />
+    <Compile Include="Map Triggers\Play Cutscene.cs" />
+    <Compile Include="Map Triggers\Say.cs" />
+    <Compile Include="Map Triggers\Send Person.cs" />
+    <Compile Include="Map Triggers\Set Door.cs" />
+    <Compile Include="Map Triggers\Set Variable.cs" />
+    <Compile Include="Map Triggers\Set Weather.cs" />
+    <Compile Include="Map Triggers\Show Message.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

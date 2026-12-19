@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Abilities that play when the attacks are over, for the creature that attacked first and then for the other. The first result abilities follow.</summary>
     public sealed class ActionPanelBattleEndPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleEndPhase";

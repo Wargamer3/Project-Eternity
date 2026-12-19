@@ -50,6 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Spawned.Movement.SetPosition(SpawnPosition);
                 Spawned.AI.AIControlled = true;
                 Spawned.Movement.Body.CanJump = true;
+                Spawned.Movement.Body.CanWallRun = true;
                 Spawned.AI.SeedBelief();
                 Spawned.Init();
                 Here.Adopt(Spawned);

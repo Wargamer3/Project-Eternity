@@ -6,84 +6,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class DungeonCombat
     {
-        public const double SpellSecondsPerAction = 0.5d;
-        public const double SpellRecoverySeconds = 0.35d;
-
-        public static bool BeginStrike(PlayerCharacter Actor, PlayerCharacter Target, double Seconds)
+        public static bool BeginStrike(PlayerCharacter Attacker, PlayerCharacter Target, double Seconds)
         {
-            if ((Actor != null && Actor.DungeonMind != null))
+            if ((Attacker != null && Attacker.DungeonMind != null))
             {
-                return Actor.DungeonMind.BeginStrike(Target, Seconds);
+                return Attacker.DungeonMind.BeginStrike(Target, Seconds);
             }
 
             string Result;
-            return LifeSimCombatOperations.TryBeginRealTimeStrike(Actor, Target, Seconds, out Result);
-        }
-
-        public static bool BeginSpell(PlayerCharacter Caster, PlayerCharacter Target, SpellCard Card)
-        {
-            if ((Caster == null || Caster.DungeonMind == null))
-            {
-                if (Caster != null)
-                {
-                    Caster.Logs.AddLog("Cannot cast a dungeon spell without an attached dungeon mind.");
-                }
-                return false;
-            }
-
-            return Caster.DungeonMind.BeginSpell(Target, Card);
-        }
-
-        public static void Tick(PlayerCharacter Who, double Seconds)
-        {
-            if (Who == null || Seconds <= 0)
-            {
-                return;
-            }
-
-            if (!Who.Combat.Dead && Who.Combat.Persistent.Count > 0)
-            {
-                if (Who.Combat.PersistentDamageRemaining <= 0)
-                {
-                    Who.Combat.PersistentDamageRemaining = 6;
-                }
-
-                Who.Combat.PersistentDamageRemaining -= Seconds;
-                while (Who.Combat.PersistentDamageRemaining <= 0 && Who.Combat.Persistent.Count > 0 && !Who.Combat.Dead)
-                {
-                    Skirmish Field = new Skirmish();
-                    Field.Add(Who);
-                    Field.TickPersistent(Who, 0, 0);
-                    if (Who.Combat.Persistent.Count > 0)
-                    {
-                        Who.Combat.PersistentDamageRemaining += 6;
-                    }
-                }
-            }
-
-            if (Who.CurrentHP <= 0 && !Who.Combat.Dead && Who.Combat.DyingValue > 0)
-            {
-                if (Who.Combat.DyingRecoveryRemaining <= 0)
-                {
-                    Who.Combat.DyingRecoveryRemaining = 6;
-                }
-
-                Who.Combat.DyingRecoveryRemaining -= Seconds;
-                while (Who.Combat.DyingRecoveryRemaining <= 0 && Who.Combat.DyingValue > 0 && !Who.Combat.Dead)
-                {
-                    FightRoll.ResolveRecoveryCheck(Who, RandomHelper.Next(20) + 1);
-                    if (Who.Combat.DyingValue > 0 && !Who.Combat.Dead)
-                    {
-                        Who.Combat.DyingRecoveryRemaining += 6;
-                    }
-                }
-            }
-
-            Who.SwingRemaining -= Seconds;
-            if (Who.SwingRemaining < 0)
-            {
-                Who.SwingRemaining = 0;
-            }
+            return LifeSimCombatOperations.TryBeginRealTimeStrike(Attacker, Target, Seconds, out Result);
         }
     }
 

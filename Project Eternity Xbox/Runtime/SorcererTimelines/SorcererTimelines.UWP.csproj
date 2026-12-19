@@ -1,0 +1,27 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{6447EDDA-E43A-41B3-91CE-2615651033FF}</ProjectGuid>
+    <AssemblyName>Project Eternity Sorcerer Street Timelines</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.SorcererStreetScreen</RootNamespace>
+    <RuntimeSource>..\..\..\Mods\Project Eternity Sorcerer Street Timelines\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Primitives" Version="4.3.0" />
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Scene\Scene.UWP.csproj"><Name>Scene.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\CoreTimelines\CoreTimelines.UWP.csproj"><Name>CoreTimelines.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BattleMap\BattleMap.UWP.csproj"><Name>BattleMap.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\SorcererStreet\SorcererStreet.UWP.csproj"><Name>SorcererStreet.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Scene Timeline.cs"><Link>Shared\Scene Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Battle Message Timeline.cs"><Link>Shared\Battle Message Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Card Timeline.cs"><Link>Shared\Card Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Dialog Box Timeline.cs"><Link>Shared\Dialog Box Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Card Key Frame.cs"><Link>Shared\Card Key Frame.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

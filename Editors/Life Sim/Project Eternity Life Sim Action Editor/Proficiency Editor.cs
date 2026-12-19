@@ -16,6 +16,13 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         public ProficiencyEditor()
         {
             InitializeComponent();
+
+            foreach (string CategoryName in Enum.GetNames(typeof(Proficiency.ProficiencyCategories)))
+            {
+                cboCategory.Items.Add(CategoryName);
+            }
+
+            cboCategory.SelectedIndex = 0;
         }
 
         public ProficiencyEditor(string FilePath, object[] Params)
@@ -30,6 +37,17 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
 
             LoadProficiency(this.FilePath);
+        }
+
+        private void ckKeyAttribute_CheckedChanged(object Sender, EventArgs Args)
+        {
+            bool UsesFixedAttributes = !ckKeyAttribute.Checked;
+            ckSTR.Enabled = UsesFixedAttributes;
+            ckDEX.Enabled = UsesFixedAttributes;
+            ckCON.Enabled = UsesFixedAttributes;
+            ckINT.Enabled = UsesFixedAttributes;
+            ckWIS.Enabled = UsesFixedAttributes;
+            ckCHA.Enabled = UsesFixedAttributes;
         }
 
         public override EditorInfo[] LoadEditors()
@@ -82,10 +100,18 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 ListStatModifier.Add(PlayerCharacter.CharacterStats.CHA);
             }
 
-            BW.Write((byte)ListStatModifier.Count);
-            foreach (PlayerCharacter.CharacterStats ActiveStat in ListStatModifier)
+            if (ckKeyAttribute.Checked)
             {
-                BW.Write((byte)ActiveStat);
+                BW.Write(Convert.ToByte(1));
+                BW.Write(Proficiency.KeyAttributeStatSource);
+            }
+            else
+            {
+                BW.Write(Convert.ToByte(ListStatModifier.Count));
+                foreach (PlayerCharacter.CharacterStats ActiveStat in ListStatModifier)
+                {
+                    BW.Write(Convert.ToByte(ActiveStat));
+                }
             }
 
             BW.Write((byte)lsBaseActions.Items.Count);//Normal
@@ -114,6 +140,8 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 BW.Write(ActiveActionPath);
             }
 
+            BW.Write((byte)cboCategory.SelectedIndex);
+
             FS.Close();
             BW.Close();
         }
@@ -130,6 +158,8 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtDescription.Text = LoadedProficiency.Description;
             txtBaseValue.Value = LoadedProficiency.BaseValue;
             txtDiceValue.Text = LoadedProficiency.DiceText;
+            ckKeyAttribute.Checked = LoadedProficiency.UsesKeyAttribute;
+            cboCategory.SelectedIndex = (int)LoadedProficiency.Category;
 
             foreach (PlayerCharacter.CharacterStats ActiveStat in LoadedProficiency.ListStatModifier)
             {
@@ -274,7 +304,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

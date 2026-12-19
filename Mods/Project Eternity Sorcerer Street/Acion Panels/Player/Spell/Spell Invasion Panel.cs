@@ -7,7 +7,6 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The panel that starts that invasion and hands off to the battle.</summary>
     public sealed class ActionPanelSpellInvasion : ActionPanelSorcererStreet
     {
         private readonly SpellInvasion Invasion;

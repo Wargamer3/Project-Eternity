@@ -17,27 +17,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Segment = Segment;
             Kind = Segment.Kind;
             Owner.Movement.CurrentPose = Segment.RequiredPose;
-            Owner.Animation.PlayClip(ClipName(Kind));
-            if (Owner.Animation.BodyModel != null)
-            {
-                Owner.Animation.BodyModel.IsLooping = true;
-            }
         }
 
         public abstract bool Tick(double DeltaTime);
 
         public static string ClipName(Traversal Kind)
         {
-            if (Kind == Traversal.Walk)
-            {
-                return "Walking";
-            }
-
-            if (Kind == Traversal.Run)
-            {
-                return "Running";
-            }
-
+            // A ground segment shows the pace the body reaches, so only climbs hold a clip of their own.
             if (Kind == Traversal.Ladder)
             {
                 return "Climbing Ladder";
@@ -48,7 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "Climbing A Rope";
             }
 
-            return Kind.ToString();
+            return null;
         }
     }
 
@@ -162,22 +148,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float MovementMultiplier = Owner.Movement.GroundMovementMultiplier;
             if (FlatDistance > 0.001f)
             {
-                Vector3 Before = Owner.Position;
                 Owner.Movement.Move(Vector3.Normalize(Flat), Strength * FlatShare, DeltaTime, null, FlatDistance);
-                Vector3 Moved = Owner.Position - Before;
-                Moved.Z = 0f;
-                if (Moved.LengthSquared() > 0.0001f)
-                {
-                    Owner.Animation.PlayClip(ClipName(Kind));
-                }
-                else
-                {
-                    Owner.Animation.PlayClip("Idle");
-                }
-            }
-            else
-            {
-                Owner.Animation.PlayClip("Idle");
             }
 
             float Rise;
@@ -222,12 +193,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // Allow one rasterized height cell plus the physical support contact margin.
                 if (Owner.Movement.BodyPhysics != null && Owner.Movement.BodyPhysics.Drives(Owner))
                 {
-                    if (!IsAtGroundDestination(Owner.Position, Segment.Polyline[Waypoint], Reach))
+                    // A physics-driven walker can step onto a low solid between navigation waypoints.
+                    // Require the expected height again at the destination before starting an interaction.
+                    if (Waypoint < Segment.Polyline.Count - 1)
+                    {
+                        if (Flat > Reach || Math.Abs(Offset.Z) > PhysicsManager.CharacterStepHeight)
+                        {
+                            return;
+                        }
+                    }
+                    else if (!IsAtGroundDestination(Owner.Position, Segment.Polyline[Waypoint], Reach))
                     {
                         return;
                     }
                 }
-                else if (Flat > Reach || Math.Abs(Offset.Z) > Reach)
+                else if (Flat > Reach || (Math.Abs(Offset.Z) > Reach
+                    && (Waypoint == Segment.Polyline.Count - 1 || !Owner.Movement.ReachedStairWaypoint(Segment.Polyline[Waypoint]))))
                 {
                     return;
                 }
@@ -426,11 +407,82 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class LadderController : LinkController
+    public class LadderController : TraversalController
     {
+        const float ClimbSpeed = 12f;
+        int Waypoint;
+
         public LadderController(PlayerCharacter Owner, PathSegment Segment)
-            : base(Owner, Segment, 12f, 0f)
+            : base(Owner, Segment)
         {
+            if (Segment.Polyline.Count >= 2)
+            {
+                Vector3 Lower = Segment.Polyline[0];
+                Vector3 Upper = Segment.Polyline[Segment.Polyline.Count - 1];
+                Owner.Animation.LadderDescending = Lower.Z > Upper.Z;
+                if (Owner.Animation.LadderDescending)
+                {
+                    Vector3 Start = Lower;
+                    Lower = Upper;
+                    Upper = Start;
+                }
+                Vector3 Along = Upper - Lower;
+                if (Along.X * Along.X + Along.Y * Along.Y > .01f)
+                {
+                    Owner.RotationMatrix = Matrix.CreateRotationY(MathF.Atan2(Along.X, Along.Y));
+                }
+            }
+        }
+
+        public override bool Tick(double DeltaTime)
+        {
+            float Remaining = ClimbSpeed * Convert.ToSingle(DeltaTime);
+            while (Waypoint < Segment.Polyline.Count && Remaining > 0f)
+            {
+                Vector3 Target = Segment.Polyline[Waypoint];
+                Vector3 From = Owner.Position;
+                Vector3 Offset = Target - From;
+                float Distance = Offset.Length();
+                float Step = Math.Min(Remaining, Distance);
+                Vector3 Next = Target;
+                if (Distance > Step)
+                {
+                    Next = From + Offset * (Step / Distance);
+                }
+
+                PhysicsManager Physics = Owner.Movement.BodyPhysics;
+                if (Physics != null && Physics.Drives(Owner))
+                {
+                    if (!Physics.IsTraversalStepClear(Owner, From, Next))
+                    {
+                        Failed = true;
+                        break;
+                    }
+                    Physics.MoveTraversalBody(Owner, Next);
+                }
+                else
+                {
+                    Owner.Movement.StepBody(Next - From);
+                    if (Vector3.DistanceSquared(Owner.Position, Next) > .01f)
+                    {
+                        Failed = true;
+                        break;
+                    }
+                }
+
+                if (Distance <= Step)
+                {
+                    Waypoint++;
+                }
+                Remaining -= Step;
+            }
+
+            if (Failed || Waypoint >= Segment.Polyline.Count)
+            {
+                Owner.Movement.CurrentPose = Pose.Stand;
+                return true;
+            }
+            return false;
         }
     }
 

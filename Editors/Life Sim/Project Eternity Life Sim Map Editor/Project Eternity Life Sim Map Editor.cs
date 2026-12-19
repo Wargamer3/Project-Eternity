@@ -165,11 +165,11 @@ namespace ProjectEternity.Editors.LifeSimMapEditor
 
                     ++RealIndex;
 
-                    for (int L2 = 0; L2 < ActiveMap.LayerManager.ListLayer[L].ListSubLayer.Count; ++L2)
+                    for (int S = 0; S < ActiveMap.LayerManager.ListLayer[L].ListSubLayer.Count; ++S)
                     {
                         if (LayerIndex == RealIndex)
                         {
-                            return ActiveMap.LayerManager.ListLayer[L].ListSubLayer[L2];
+                            return ActiveMap.LayerManager.ListLayer[L].ListSubLayer[S];
                         }
 
                         ++RealIndex;

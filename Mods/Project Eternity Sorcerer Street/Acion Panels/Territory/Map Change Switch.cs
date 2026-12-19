@@ -6,18 +6,12 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// Turns the parts of the board that the map scripts ask for when a player reaches a Map Change Switch.
-    /// The triggers linked to the Map Change Switch event fill the map's rotations, then the panel plays the original sequence:
-    /// the camera moves onto the turning platform, a short wait, the turn, another wait, and the camera comes back.
-    /// </summary>
     public class ActionPanelMapChangeSwitch : ActionPanelSorcererStreet
     {
         private enum Steps { Arrival, CameraFocus, WaitBeforeRotation, Rotation, WaitAfterRotation, CameraReturn }
 
         private const string PanelName = "MapChangeSwitch";
 
-        //Durations of the original, which counts 60 frames per second.
         private const float CameraFocusSeconds = 10 / 60f;
         private const float WaitSeconds = 10 / 60f;
         private const float RotationSeconds = 60 / 60f;
@@ -103,7 +97,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>Runs the map scripts of the switch once the player stands on it. Without a rotation to play, the move goes on.</summary>
         private void StartRotations()
         {
             Map.ListPlatformRotation.Clear();
@@ -126,7 +119,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             StartStep(Steps.CameraFocus);
         }
 
-        /// <summary>The narrator announces the new route while each turning platform plays its own sound, as the original does when the turn starts.</summary>
         private void PlayRotationSounds()
         {
             SorcererStreetAudio.PlayRouteChanged(Map);
@@ -140,7 +132,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>The map keeps only the turns in progress, so the players on a platform face their travel direction again once it stops.</summary>
         private void EndRotations()
         {
             Map.ListPlatformRotation.Clear();
@@ -171,7 +162,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MathHelper.Clamp(StepSeconds / StepDuration, 0, 1);
         }
 
-        /// <summary>A player who stops on the switch gets the territory commands, as on the other special squares.</summary>
         private void FinishSwitch()
         {
             RemoveFromPanelList(this);

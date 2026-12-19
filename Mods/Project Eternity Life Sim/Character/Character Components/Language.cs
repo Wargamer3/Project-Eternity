@@ -21,15 +21,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public Language(string FilePath)
+            : this()
         {
-            FileStream FS = new FileStream("Content/Life Sim/Languages/" + FilePath + ".pel", FileMode.Open, FileAccess.Read);
-            BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
+            using BinaryReader BR = new BinaryReader(File.OpenRead("Content/Life Sim/Languages/" + FilePath + ".pel"), Encoding.UTF8);
 
             Name = BR.ReadString();
             Description = BR.ReadString();
 
-            BR.Close();
-            FS.Close();
         }
     }
 }

@@ -180,6 +180,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            // A creature that treats no one as its ally, such as a confused one, is hostile to every other creature it acts against.
+            if (ConditionRules.HasNoAllies(First))
+            {
+                return true;
+            }
+
             CharacterRelationship FirstRelationship;
             if (First.DicRelationshipByCharacter.TryGetValue(Second, out FirstRelationship) && FirstRelationship.Status == RelationshipStatus.Hated)
             {
@@ -197,7 +203,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsAllied(PlayerCharacter First, PlayerCharacter Second)
         {
-            if (First == null || Second == null || First == Second || First.CurrentHP <= 0 || Second.CurrentHP <= 0)
+            if (First == null || Second == null || First == Second || First.CurrentHP <= 0 || Second.CurrentHP <= 0 || ConditionRules.HasNoAllies(First))
             {
                 return false;
             }
@@ -253,6 +259,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static string FactionOf(PlayerCharacter Character)
         {
+            // A minion, such as an animal companion, belongs to its master's side.
+            if (Character.Combat.Owner != null)
+            {
+                return FactionOf(Character.Combat.Owner);
+            }
+
             if (string.IsNullOrWhiteSpace(Character.Combat.CombatFactionId))
             {
                 return Character.Combat.Side.ToString();

@@ -42,6 +42,9 @@ namespace ProjectEternity.GameScreens
         /// </summary>
         public bool RequireDrawFocus = false;
 
+        // Set after presenting the loading screen, before the update that blocks.
+        public bool NextUpdateLoadsContent;
+
         /// <summary>
         /// Instanciate a new GameScreen object.
         /// </summary>
@@ -57,6 +60,15 @@ namespace ProjectEternity.GameScreens
             {
                 Content = ContentFallback;
             }
+        }
+
+        /// <summary>
+        /// Instanciate a GameScreen that loads into the given ContentManager instead of its own.
+        /// The game never unloads its own ContentManager, so a screen built on it keeps its assets for the whole session.
+        /// </summary>
+        protected GameScreen(ContentManager Content)
+        {
+            this.Content = Content;
         }
 
         public void PushScreen(GameScreen Screen)

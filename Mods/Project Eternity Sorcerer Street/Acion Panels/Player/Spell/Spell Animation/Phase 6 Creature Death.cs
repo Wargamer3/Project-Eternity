@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Shrinks a creature the spell left without HP, then removes it from the board.</summary>
     public sealed class ActionPanelSpellCreatureDeathPhase : ActionPanelSpellAnimation
     {
         private const double ShrinkTime = 30d / 60d;

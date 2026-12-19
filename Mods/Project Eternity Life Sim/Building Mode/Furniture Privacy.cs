@@ -47,9 +47,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector2 Origin = StructureWorld.OriginOf(Chunk);
             List<Structure> ListNearby = new List<Structure>();
             Chunk.Structures.Overlapping(Origin.X + Point.X, Origin.Y + Point.Y, Origin.X + Point.X, Origin.Y + Point.Y, ListNearby);
-            foreach (Structure ActiveStructure in ListNearby)
+            foreach (Structure NearbyStructure in ListNearby)
             {
-                Found = BlockingUse(Who, Chunk, Point, ActiveStructure.PrivateFurnitureUsers);
+                Found = BlockingUse(Who, Chunk, Point, NearbyStructure.PrivateFurnitureUsers);
                 if (Found != null)
                 {
                     return Found;
@@ -239,12 +239,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnStarted()
         {
-            Owner.Animation.PlayClip("Refuse");
-            if (Owner.Animation.BodyModel != null && Owner.Animation.BodyModel.ActiveAnimationName == "Refuse")
-            {
-                Owner.Animation.BodyModel.IsLooping = false;
-                Owner.Animation.BodyModel.SetAnimationSeconds(0d);
-            }
+            Owner.Animation.BeginGesture("Refuse");
         }
 
         protected override void OnFinished()
@@ -260,11 +255,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void FinishRefusalAnimation()
         {
-            if (Owner.Animation.BodyModel != null && Owner.Animation.BodyModel.ActiveAnimationName == "Refuse")
-            {
-                Owner.Animation.BodyModel.IsLooping = true;
-                Owner.Animation.PlayClip("Idle");
-            }
+            Owner.Animation.EndGesture("Refuse");
         }
 
         protected override AutomatedAction Copy()

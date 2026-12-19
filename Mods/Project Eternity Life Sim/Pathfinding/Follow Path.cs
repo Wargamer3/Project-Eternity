@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
@@ -11,6 +12,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SegmentIndex;
         public TraversalController Active;
         public MapInfo Frame;
+        public const float KeepOwnPace = 0f;
+        // Above zero, the owner moves at this pace while it follows the path and gets its own pace back afterwards.
+        public float Pace;
+        float PaceBeforePath;
+        bool PaceApplied;
         WideTrail Trail;
         public bool Failed { get; private set; }
 
@@ -122,9 +128,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Failed = false;
             Active = null;
             KeepFrame();
+            if (Pace > KeepOwnPace && !PaceApplied)
+            {
+                PaceBeforePath = Owner.Movement.MovePace;
+                Owner.Movement.MovePace = Pace;
+                PaceApplied = true;
+            }
+
             if (Segments.Count > 0)
             {
                 BeginSegment();
+            }
+        }
+
+        void GiveOwnPaceBack()
+        {
+            if (PaceApplied)
+            {
+                Owner.Movement.MovePace = PaceBeforePath;
+                PaceApplied = false;
             }
         }
 
@@ -132,6 +154,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Segments.Count == 0 || SegmentIndex >= Segments.Count)
             {
+                GiveOwnPaceBack();
                 return false;
             }
 
@@ -161,11 +184,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (SegmentIndex >= Segments.Count)
             {
                 Active = null;
-                if (Owner != null)
-                {
-                    Owner.Animation.PlayClip("Idle");
-                }
-
+                GiveOwnPaceBack();
                 return false;
             }
 
@@ -179,8 +198,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Owner.Movement.Parkour.Cancel("Path cancelled");
             }
+            if (Active != null && Active.Kind == Traversal.Ladder)
+            {
+                Owner.Movement.CurrentPose = Pose.Stand;
+            }
             Active = null;
-            Owner.Animation.PlayClip("Idle");
+            GiveOwnPaceBack();
         }
 
         public override void DoRead(ByteReader BR)
@@ -193,7 +216,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            return new FollowPath(Owner, Segments, Frame);
+            FollowPath Clone = new FollowPath(Owner, Segments, Frame);
+            Clone.Pace = Pace;
+            return Clone;
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -202,6 +227,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DrawIcon(CustomSpriteBatch g, Vector2 Position)
         {
+        }
+
+        // The ladder and rope clips of the climbs on the path.
+        internal override void PrepareClips()
+        {
+            foreach (PathSegment PlannedSegment in Segments)
+            {
+                if (PlannedSegment != null)
+                {
+                    Owner.Animation.BodyModel.PrepareAnimation(TraversalController.ClipName(PlannedSegment.Kind));
+                }
+            }
+        }
+
+        internal override string HeldClip()
+        {
+            if (Active == null)
+            {
+                return null;
+            }
+
+            return TraversalController.ClipName(Active.Kind);
+        }
+
+        internal override void WriteInspection(StringBuilder Report)
+        {
+            Report.AppendLine("    Path: segment " + SegmentIndex + " of " + Segments.Count + ", failed " + Failed);
+            for (int S = 0; S < Segments.Count; S++)
+            {
+                PathSegment Segment = Segments[S];
+                StringBuilder PointLine = new StringBuilder();
+                foreach (Vector3 PathPoint in Segment.Polyline)
+                {
+                    PointLine.Append(" (" + RemoteControlServer.FormatVector(PathPoint) + ")");
+                }
+
+                Report.AppendLine("    " + S + " " + Segment.Kind + ", coarse " + Segment.Coarse + ":" + PointLine);
+            }
         }
 
         bool RollWindow()
@@ -231,6 +294,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GroundGait.Apply(ListNext, Pace == Traversal.Run, Owner.Movement.Body);
             Segments = ListNext;
             SegmentIndex = 0;
+            // The next stretch of the trail is planned now: read its climbs ahead too.
+            if (Owner.Animation.BodyModel != null)
+            {
+                PrepareClips();
+            }
             Trail = null;
             for (int S = 0; S < Segments.Count; S++)
             {

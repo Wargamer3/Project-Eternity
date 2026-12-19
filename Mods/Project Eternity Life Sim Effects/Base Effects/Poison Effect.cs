@@ -15,6 +15,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        public PoisonEffect(LifeSimCharacterParams Params)
+            : base(Name, false, Params)
+        {
+        }
+
         protected override void Load(BinaryReader BR)
         {
         }
@@ -41,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override BaseEffect DoCopy()
         {
-            PoisonEffect NewEffect = new PoisonEffect();
+            PoisonEffect NewEffect = new PoisonEffect(Params);
 
             return NewEffect;
         }

@@ -40,7 +40,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 EnsureCamera();
             }
-            bool Fighting = Owner.Session != null && Owner.Session.Practice != null;
+            // The fight panels write their own lines where the Life hints go.
+            bool Fighting = Owner.Session != null && (Owner.Session.Practice != null || Owner.Session.Fighting);
             bool InDungeon = (Owner.Session != null && Owner.Session.InDungeon == true);
             if (Active && !HasWorld && !InDungeon)
             {
@@ -98,15 +99,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who = "Nobody";
             }
-            if (Owner.Session != null && Owner.Session.InDungeon && MapManager.Home != null && MapManager.Home.Dungeon != null)
+            if (Owner.Session != null && Owner.Session.InDungeon && MapManager.Home != null)
             {
                 int Depth = 0;
-                MapManager.Home.Dungeon.FloorOf.TryGetValue(Owner.Session.PartyId, out Depth);
+                MapManager.Home.RunFor(Owner.Session).FloorOf.TryGetValue(Owner.Session.PartyId, out Depth);
                 TextHelper.DrawText(g, "Player " + Owner.SeatIndex + "   " + Who + "   Dungeon " + (Depth + 1), new Vector2(40, 20), Color.White);
-                TextHelper.DrawText(g, "C / pad Y spells    F attacks    X / Enter / click / pad A orders target    V view", new Vector2(40, 48), Color.LightGray);
+                TextHelper.DrawText(g, "C / pad Y spells    F attacks    X / Enter / click / pad A orders target    V view    L log", new Vector2(40, 48), Color.LightGray);
                 PlayerCharacter Character;
 
-                PartyMember SelectedPartyMember = MapManager.Home.Dungeon.Party.Find(Owner.Session.PartyId);
+                PartyMember SelectedPartyMember = MapManager.Home.RunFor(Owner.Session).Party.Find(Owner.Session.PartyId);
 
                 if (SelectedPartyMember != null)
                 {
@@ -118,34 +119,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 PlayerCharacter Character2 = Character;
 
-                string CastingStatus2 = null;
+                string RecoveryStatus2 = null;
 
                 if (Character2 != null)
                 {
                     DungeonCharacterMind DungeonMind2 = Character2.DungeonMind;
-                    string CastingStatus3 = null;
+                    string RecoveryStatus3 = null;
                     if (DungeonMind2 != null)
                     {
-                        CastingStatus3 = DungeonMind2.CastingStatus;
+                        RecoveryStatus3 = DungeonMind2.RecoveryStatus;
                     }
                 
-                    CastingStatus2 = CastingStatus3;
+                    RecoveryStatus2 = RecoveryStatus3;
                 }
 
-                string CastingStatus4 = CastingStatus2;
+                string RecoveryStatus4 = RecoveryStatus2;
 
-                string CastingStatusOrDefault;
+                string RecoveryStatusOrDefault;
 
-                if (CastingStatus4 != null)
+                if (RecoveryStatus4 != null)
                 {
-                    CastingStatusOrDefault = CastingStatus4;
+                    RecoveryStatusOrDefault = RecoveryStatus4;
                 }
                 else
                 {
-                    CastingStatusOrDefault = "";
+                    RecoveryStatusOrDefault = "";
                 }
 
-                TextHelper.DrawText(g, CastingStatusOrDefault, new Vector2(40, 72), Color.Gold);
+                TextHelper.DrawText(g, RecoveryStatusOrDefault, new Vector2(40, 72), Color.Gold);
                 TextHelper.DrawText(g, DungeonView.HealthText(Character), new Vector2(40, 96), Color.White);
                 TextHelper.DrawText(g, "Arrows / WASD / mouse aim    Right-drag camera    Hold Tab / D-pad Up needs", new Vector2(40, 120), Color.LightGray);
                 TextHelper.DrawText(g, Owner.Session.PracticeNote, new Vector2(40, 144), Color.Gold);
@@ -169,7 +170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             TextHelper.DrawText(g, Hint, new Vector2(40, 48), Color.LightGray);
             TextHelper.DrawText(g, LandLine(), new Vector2(40, 76), Color.Gold);
-            TextHelper.DrawText(g, "Arrows / mouse hover aim    G grid    Q/E floor    V view    B buy land    Hold Tab / D-pad Up needs", new Vector2(40, 100), Color.LightGray);
+            TextHelper.DrawText(g, "Arrows / mouse hover aim    G grid    Q/E floor    V view    L log    B buy land    Hold Tab / D-pad Up needs", new Vector2(40, 100), Color.LightGray);
             DrawOrders(g);
             DrawRequests(g);
         }

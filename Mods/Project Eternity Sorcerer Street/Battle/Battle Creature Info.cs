@@ -5,21 +5,17 @@ using static ProjectEternity.GameScreens.SorcererStreetScreen.SorcererStreetBatt
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>One combatant in a battle: its creature, owner, equipped item, and the HP, damage, and displacement totals accumulated so far.</summary>
     public class BattleCreatureInfo
     {
         public CreatureCard Creature;
         public SimpleAnimation Animation;
-        // Attack or ability animation drawn over the creature's card.
         public SimpleAnimation EffectAnimation;
         public int PlayerIndex;
         public Player Owner;
         public Team OwnerTeam;
         public Card Item;
-        // Set when an ability transformed this creature for the battle only. OriginalCreature is the card it gets back once the battle is over.
         public bool TemporarilyTransformed;
         public CreatureCard OriginalCreature;
-        // Set when the card leaves the battle screen or its death animation starts. Stays set until the next battle.
         public bool HideBattleCard;
         public string PendingCardDeathAnimationPath;
         public bool DisplacedFromBattle;
@@ -28,10 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool PendingReturnToHand;
         public bool Regenerated;
         public bool RegenerationEligible;
-        public bool DefeatReturnAttempted;
         public bool DefeatReturnSucceeded;
-        public bool DefeatTransformResolved;
-        public bool ItemDefeatTransformResolved;
         private List<BaseSkillActivation> ListCompletedBattleResultActivations;
         public bool DamageReceivedIgnoreLandBonus;
         public int DamageReceived;
@@ -103,10 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             OriginalCreature = null;
             Regenerated = false;
             RegenerationEligible = false;
-            DefeatReturnAttempted = false;
             DefeatReturnSucceeded = false;
-            DefeatTransformResolved = false;
-            ItemDefeatTransformResolved = false;
             if (ListCompletedBattleResultActivations != null)
             {
                 ListCompletedBattleResultActivations.Clear();

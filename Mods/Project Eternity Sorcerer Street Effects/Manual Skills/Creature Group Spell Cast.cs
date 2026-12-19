@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell cast on a group of creatures and applies its effects on each of them.</summary>
     public sealed class CreatureGroupSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;
@@ -36,7 +35,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<TerrainSorcererStreet> ListTerritoryToAffect = new List<TerrainSorcererStreet>(ListAffectedTerritory);
             foreach (TerrainSorcererStreet AffectedTerritory in ListTerritoryToAffect)
             {
-                // An earlier creature's effects may have removed this one.
                 if (CanApplyOnTerritory(AffectedTerritory))
                 {
                     SpellActivationContext CreatureSpellContext = new SpellActivationContext(TargetSpellContext, AffectedTerritory);
@@ -46,7 +44,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // The target type already decided which creatures are in the group. This checks what can still change before the effects are applied.
         private bool CanApplyOnTerritory(TerrainSorcererStreet AffectedTerritory)
         {
             if (AffectedTerritory.DefendingCreature == null)

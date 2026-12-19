@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             if (ActiveCard.UnlockConditions.ListUnlockConditions.Count > 0)
                             {
-                                ListPendingUnlocks.Add(new PendingUnlockScreen(UnlockMessage));
+                                ListPendingUnlocks.Add(new PendingUnlockScreen(UnlockMessage, ActiveCard.UnlockScenePath, ConditionsOwner));
                             }
                         }
                     }
@@ -138,7 +138,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PlayerBook = ActiveBookUnlock.Copy();
                 }
 
-                bool IsUnlocked = IsValid(PlayerBook.UnlockConditions, ConditionsOwner);
+                bool IsUnlocked = IsValid(ActiveBookUnlock.UnlockConditions, ConditionsOwner);
                 SorcererStreetPlayerUnlockInventory.BookUnlockContainer Root = ConditionsOwner.UnlockInventory.RootBookContainer;
                 if (IsUnlocked)
                 {
@@ -180,7 +180,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PlayerCard = ActiveCardUnlock.Copy();
                 }
 
-                bool IsUnlocked = IsValid(PlayerCard.UnlockConditions, ConditionsOwner);
+                bool IsUnlocked = IsValid(ActiveCardUnlock.UnlockConditions, ConditionsOwner);
                 SorcererStreetPlayerUnlockInventory.CardUnlockContainer Root = ConditionsOwner.UnlockInventory.RootCardContainer;
                 if (IsUnlocked)
                 {
@@ -222,7 +222,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PlayerCharacter = ActiveCharacterUnlock.Copy();
                 }
 
-                bool IsUnlocked = IsValid(PlayerCharacter.UnlockConditions, ConditionsOwner);
+                bool IsUnlocked = IsValid(ActiveCharacterUnlock.UnlockConditions, ConditionsOwner);
                 SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer Root = ConditionsOwner.UnlockInventory.RootCharacterContainer;
                 if (IsUnlocked)
                 {
@@ -266,6 +266,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         ConditionsOwner.UnlockInventory.ListUnlockedMission.Add(ActiveMissionUnlock);
                     }
 
+                    if (!ConditionsOwner.Inventory.DicOwnedMission.ContainsKey(ActiveMissionUnlock.Path))
+                    {
+                        ConditionsOwner.Inventory.DicOwnedMission.Add(ActiveMissionUnlock.Path, new MissionInfo(ActiveMissionUnlock.Path, ActiveMissionUnlock.UnlockQuantity));
+                    }
+
                     ConditionsOwner.UnlockInventory.ListLockedMission.Remove(ActiveMissionUnlock);
                 }
                 else
@@ -304,6 +309,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             }
 
                             if (!CampaignLevelFound)
+                            {
+                                AllConditionsValid = false;
+                            }
+                            break;
+
+                        case "Card Collection":
+                            if (!CardCollection.HasCompletedCollection(ActiveCondition.Item2, ConditionsOwner))
                             {
                                 AllConditionsValid = false;
                             }

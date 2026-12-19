@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using SharpGLTF.Schema2;
 
 namespace ProjectEternity.Core.Graphics
@@ -7,7 +8,7 @@ namespace ProjectEternity.Core.Graphics
     {
         public readonly int Index = -1;
         public readonly System.Numerics.Vector4 Color = System.Numerics.Vector4.One;
-        public readonly Texture Texture;
+        public readonly SharpGLTF.Schema2.Texture Texture;
         public readonly int TextureCoordinate;
         public readonly Vector2 UvScale = Vector2.One;
         public readonly Vector2 UvOffset;
@@ -15,6 +16,7 @@ namespace ProjectEternity.Core.Graphics
         public readonly AlphaMode Alpha = AlphaMode.OPAQUE;
         public readonly float AlphaCutoff = 0.5f;
         public readonly bool DoubleSided;
+        public readonly bool Unlit;
 
         public GltfMaterialData(Material Material)
         {
@@ -26,6 +28,7 @@ namespace ProjectEternity.Core.Graphics
             Alpha = Material.Alpha;
             AlphaCutoff = Material.AlphaCutoff;
             DoubleSided = Material.DoubleSided;
+            Unlit = Material.Unlit;
             System.Nullable<MaterialChannel> BaseColor = Material.FindChannel("BaseColor");
             if (BaseColor.HasValue)
             {
@@ -44,6 +47,77 @@ namespace ProjectEternity.Core.Graphics
                     }
                 }
             }
+        }
+
+        public SamplerState CreateTextureSampler()
+        {
+            if (Texture == null || Texture.Sampler == null)
+            {
+                return SamplerState.LinearWrap;
+            }
+
+            TextureSampler Sampler = Texture.Sampler;
+            TextureMipMapFilter Minification = Sampler.MinFilter;
+            bool PointMinification = Minification == TextureMipMapFilter.NEAREST || Minification == TextureMipMapFilter.NEAREST_MIPMAP_NEAREST
+                || Minification == TextureMipMapFilter.NEAREST_MIPMAP_LINEAR;
+            bool PointMagnification = Sampler.MagFilter == TextureInterpolationFilter.NEAREST;
+            bool PointMipFilter = Minification == TextureMipMapFilter.NEAREST || Minification == TextureMipMapFilter.LINEAR
+                || Minification == TextureMipMapFilter.NEAREST_MIPMAP_NEAREST || Minification == TextureMipMapFilter.LINEAR_MIPMAP_NEAREST;
+            return new SamplerState
+            {
+                AddressU = GetTextureAddressMode(Sampler.WrapS),
+                AddressV = GetTextureAddressMode(Sampler.WrapT),
+                Filter = GetTextureFilter(PointMinification, PointMagnification, PointMipFilter),
+            };
+        }
+
+        private static TextureAddressMode GetTextureAddressMode(TextureWrapMode WrapMode)
+        {
+            switch (WrapMode)
+            {
+                case TextureWrapMode.CLAMP_TO_EDGE:
+                    return TextureAddressMode.Clamp;
+
+                case TextureWrapMode.MIRRORED_REPEAT:
+                    return TextureAddressMode.Mirror;
+
+                default:
+                    return TextureAddressMode.Wrap;
+            }
+        }
+
+        private static TextureFilter GetTextureFilter(bool PointMinification, bool PointMagnification, bool PointMipFilter)
+        {
+            if (PointMinification)
+            {
+                if (PointMagnification)
+                {
+                    if (PointMipFilter)
+                    {
+                        return TextureFilter.Point;
+                    }
+                    return TextureFilter.PointMipLinear;
+                }
+                if (PointMipFilter)
+                {
+                    return TextureFilter.MinPointMagLinearMipPoint;
+                }
+                return TextureFilter.MinPointMagLinearMipLinear;
+            }
+
+            if (PointMagnification)
+            {
+                if (PointMipFilter)
+                {
+                    return TextureFilter.MinLinearMagPointMipPoint;
+                }
+                return TextureFilter.MinLinearMagPointMipLinear;
+            }
+            if (PointMipFilter)
+            {
+                return TextureFilter.LinearMipPoint;
+            }
+            return TextureFilter.Linear;
         }
     }
 }

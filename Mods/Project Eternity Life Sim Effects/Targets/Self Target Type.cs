@@ -1,14 +1,16 @@
 ﻿using ProjectEternity.Core.Item;
-using ProjectEternity.GameScreens.LifeSimScreen;
 
-namespace ProjectEternity.GameScreens.SorcererStreetScreen
+namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class LifeSimSelfTargetType : LifeSimAutomaticTargetType
     {
-        public static string Name = "Life Sim Self";
-
         public LifeSimSelfTargetType()
-            : base(Name)
+            : this(null)
+        {
+        }
+
+        public LifeSimSelfTargetType(LifeSimCharacterParams Params)
+            : base(SelfTargetName, Params)
         {
         }
 
@@ -26,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override AutomaticSkillTargetType Copy()
         {
-            return new LifeSimSelfTargetType();
+            return new LifeSimSelfTargetType(Params);
         }
     }
 }

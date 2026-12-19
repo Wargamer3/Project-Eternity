@@ -2,7 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell is cast on every creature of one area the AI chooses: it is worth its best area.</summary>
     public sealed class AIBestAreaScoring : AISpellTargetScoring
     {
         private readonly Dictionary<Area, decimal> DicGoldValueByArea;

@@ -74,7 +74,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card EquippedItem = SelfCreature.Item;
             if (ListDestinationCard.Count < Capacity)
             {
-                // Return the card definition, without transient equipped-card modifiers.
                 Card CardToReturn;
                 if (EquippedItem is CreatureCard)
                 {
@@ -93,7 +92,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListDestinationCard.Insert(Position, CardToReturn);
             }
 
-            // A full destination still consumes the equipped item.
             SelfCreature.Item = null;
             string Animation = _RightAnimation;
             if (SelfCreature == Context.InvaderCreature)
@@ -103,7 +101,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Animation.Length > 0)
             {
-                Context.AbilityPlayback.QueueSideOrientedAnimation(SelfCreature, Animation, EquippedItem);
+                Context.AbilityPlayback.QueueAnimation(new SideOrientedAbilityAnimation(SelfCreature, Animation, EquippedItem));
             }
 
             return "Return Equipped Item";

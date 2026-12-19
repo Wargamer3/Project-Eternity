@@ -6,7 +6,7 @@ using System.ComponentModel;
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     // The creature loses 30% of its maximum HP at the end of battle.
-    public sealed class EnchantPoisonEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantPoisonEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Poison";
 
@@ -37,9 +37,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
             long PoisonGoldEstimate = 0;
 
             if (!Params.Map.GetGlobalCreatureAbilities().DisableEndBattleAbilities)
@@ -58,8 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                // Queued so the message shows when the ability's results are presented.
-                Params.GlobalContext.AbilityPlayback.QueueBattleMessage(LocalContext.OpponentCreature, PoisonMessage);
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(LocalContext.OpponentCreature, PoisonMessage));
             }
 
             return PoisonMessage;
@@ -105,7 +109,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Poison Damage";
 
-        // Chosen by the poison enchant that created this effect.
         private string BattleAnimation;
 
         public PoisonDamageEffect()
@@ -156,7 +159,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Creature.CurrentHP = Math.Max(0, Creature.CurrentHP - Damage);
             if (BattleAnimation.Length > 0)
             {
-                Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(Victim, BattleAnimation);
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(Victim, BattleAnimation));
             }
 
             if (Victim.FinalHP <= 0)

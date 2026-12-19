@@ -15,10 +15,9 @@ using System.Windows.Forms;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A card standing in 3D with a front and a back. Each face shows its preview artwork, or one of the battle's own cards while a battle plays it.</summary>
     public class SorcererStreetCardTimeline : VisibleTimeline
     {
-        public enum ArtworkSources { Preview, CreatureCard, PresentedItem }
+        public enum ArtworkSources { Preview, CreatureCard, PresentedCard }
 
         private const string TimelineType = "Sorcerer Street Card";
         private AnimationScreen Owner;
@@ -28,7 +27,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private AlphaTestEffect Material;
         private Texture2D PreviewTexture;
         private Texture2D BackPreviewTexture;
-        // The battle's own cards for this playback, shown in place of the preview artwork. Never saved.
         private Texture2D FrontArtwork;
         private Texture2D BackArtwork;
         private Quaternion Orientation = Quaternion.Identity;
@@ -151,7 +149,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Animation = ActiveAnimation;
             base.SpawnItem(ActiveAnimation, ActiveLayer, KeyFrame);
 
-            // Without an owner the card is open in the editor and keeps its preview artwork.
             if (Owner != null)
             {
                 FrontArtwork = GetBattleCardArtwork(_FrontArtworkSource);
@@ -159,7 +156,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // Null keeps the preview artwork on that face.
         private Texture2D GetBattleCardArtwork(ArtworkSources ArtworkSource)
         {
             switch (ArtworkSource)
@@ -167,10 +163,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case ArtworkSources.CreatureCard:
                     return Owner.AnimatedCreature.Creature.sprCard;
 
-                case ArtworkSources.PresentedItem:
-                    if (Owner.AnimationItem != null)
+                case ArtworkSources.PresentedCard:
+                    if (Owner.PresentedCard != null)
                     {
-                        return Owner.AnimationItem.ItemSprite;
+                        return Owner.PresentedCard.CardSprite;
                     }
 
                     return null;
@@ -199,13 +195,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTrack;
         }
 
-        /// <summary>Asks for the preview artwork and places this new card in the editor. False when the dialog is cancelled or the file is outside Content.</summary>
         private bool PickEditorPreviewArtwork(AnimationClass ActiveAnimation, int KeyFrame, System.Drawing.Point MousePosition)
         {
             string ContentRoot = Path.GetFullPath(ContentPaths.GetReadPath("Content"));
             using OpenFileDialog Picker = new OpenFileDialog();
             Picker.Title = "Select front preview artwork inside Content";
-            Picker.Filter = "PNG textures (*.png)|*.png";
+            Picker.Filter = "Compiled textures (*.xnb)|*.xnb";
             Picker.InitialDirectory = ContentRoot;
             if (Picker.ShowDialog() != DialogResult.OK)
             {
@@ -219,7 +214,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Animation = ActiveAnimation;
-            PreviewTexturePath = TexturePath.Replace('\\', '/');
+            PreviewTexturePath = Path.ChangeExtension(TexturePath, null).Replace('\\', '/');
             Name = Path.GetFileNameWithoutExtension(TexturePath);
             SpawnFrame = KeyFrame;
             DeathFrame = KeyFrame + 60;
@@ -283,11 +278,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Alpha = Convert.ToInt32(Opacity * 255);
         }
 
-        public override void BeginDraw(CustomSpriteBatch Batch)
+        public override void BeginDraw(CustomSpriteBatch g)
         {
         }
 
-        public override void Draw(CustomSpriteBatch Batch, bool IsInEditMode)
+        public override void Draw(CustomSpriteBatch g, bool IsInEditMode)
         {
         }
 
@@ -307,13 +302,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Matrix.CreatePerspectiveFieldOfView(_FieldOfView, Animation.ScreenWidth / Convert.ToSingle(Animation.ScreenHeight), 1, 12000);
         }
 
-        public override void Draw3D(CustomSpriteBatch Batch, bool IsInEditMode, Matrix Transform, Matrix WorldViewProjection)
+        public override void Draw3D(CustomSpriteBatch g, bool IsInEditMode, Matrix Transform, Matrix WorldViewProjection)
         {
             if (SampledFrame < SpawnFrame || SampledFrame >= DeathFrame || Opacity <= 0)
             {
                 return;
             }
-            GraphicsDevice Graphics = Batch.GraphicsDevice;
+            GraphicsDevice Graphics = g.GraphicsDevice;
             Vector2 Center = new Vector2(Animation.ScreenWidth / 2f, Animation.ScreenHeight / 2f);
             Matrix Orthographic = Matrix.CreateOrthographicOffCenter(0, Graphics.Viewport.Width, Graphics.Viewport.Height, 0, -10000, 10000);
             Matrix Canvas = Matrix.CreateScale(Center.X, -Center.Y, 1) * Matrix.CreateTranslation(Center.X, Center.Y, 0) * Transform;
@@ -365,11 +360,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             bool HasSeparateBackPreview = !string.IsNullOrEmpty(_BackPreviewTexturePath) && _BackPreviewTexturePath != _PreviewTexturePath;
             if (PreviewTexture == null && (FrontArtwork == null || (BackArtwork == null && !HasSeparateBackPreview)))
             {
-                PreviewTexture = LoadPreview(Graphics, _PreviewTexturePath);
+                PreviewTexture = Animation.Content.Load<Texture2D>(_PreviewTexturePath);
             }
             if (BackPreviewTexture == null && BackArtwork == null && HasSeparateBackPreview)
             {
-                BackPreviewTexture = LoadPreview(Graphics, _BackPreviewTexturePath);
+                BackPreviewTexture = Animation.Content.Load<Texture2D>(_BackPreviewTexturePath);
             }
 
             Texture2D Front = FrontArtwork;
@@ -422,12 +417,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static Texture2D LoadPreview(GraphicsDevice Graphics, string TexturePath)
-        {
-            using FileStream Image = File.OpenRead(ContentPaths.GetReadPath(Path.Combine("Content", TexturePath)));
-            return Texture2D.FromStream(Graphics, Image, DefaultColorProcessors.PremultiplyAlpha);
-        }
-
         private void DrawFace(GraphicsDevice Graphics, Texture2D Artwork, Matrix World, int FirstCorner, float HorizontalSign)
         {
             Vector2 HalfSize = _Size / 2;
@@ -465,16 +454,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Material.Dispose();
                 Material = null;
             }
-            if (PreviewTexture != null)
-            {
-                PreviewTexture.Dispose();
-                PreviewTexture = null;
-            }
-            if (BackPreviewTexture != null)
-            {
-                BackPreviewTexture.Dispose();
-                BackPreviewTexture = null;
-            }
+            PreviewTexture = null;
+            BackPreviewTexture = null;
         }
 
         public override int Width
@@ -495,7 +476,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
         [Category("Battle Cards")]
-        [Description("What the front face shows during a battle: the preview artwork, the animated creature's card or the item presented by the animation.")]
+        [Description("What the front face shows during a battle: the preview artwork, the animated creature's card or the card presented by the animation.")]
         [DefaultValue(ArtworkSources.Preview)]
         public ArtworkSources FrontArtworkSource
         {
@@ -510,7 +491,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Battle Cards")]
-        [Description("What the back face shows during a battle: the preview artwork, the animated creature's card or the item presented by the animation.")]
+        [Description("What the back face shows during a battle: the preview artwork, the animated creature's card or the card presented by the animation.")]
         [DefaultValue(ArtworkSources.Preview)]
         public ArtworkSources BackArtworkSource
         {
@@ -525,7 +506,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Card")]
-        [Description("PNG artwork under Content shown in the editor and on any face set to Preview.")]
+        [Description("Texture asset under Content, without extension, shown in the editor and on any face set to Preview.")]
         [DefaultValue("")]
         public string PreviewTexturePath
         {
@@ -541,7 +522,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Card")]
-        [Description("Optional PNG for the back. An empty path uses the front preview artwork.")]
+        [Description("Optional texture asset for the back, without extension. An empty path uses the front preview artwork.")]
         [DefaultValue("")]
         public string BackPreviewTexturePath
         {

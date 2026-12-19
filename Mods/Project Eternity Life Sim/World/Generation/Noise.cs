@@ -281,7 +281,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 MapInfo Here = Who.SharedMapContex.CurrentMapInfo;
                 Vector3 Shift = ChunkOrigin.Shift(Here);
-                GroundCover Cover = SurfaceData.At(Who.Position.X + Shift.X, Who.Position.Y + Shift.Z);
+                GroundCover Cover = SurfaceData.At(Who.Position.X + Shift.X, Who.Position.Y + Shift.Z, Who.Position.Z);
                 if (Cover.Hit)
                 {
                     Surface *= Cover.Step;
@@ -332,7 +332,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Sheltered = Motives.Sheltered(Here, Who.Position.X, Who.Position.Y, BuildFloor.Index(Who.Position.Z));
+            Sheltered = Climate.Roof(Who);
             Vector3 Shift = ChunkOrigin.Shift(Here);
             Sky = Forecast.Look(World, Who.Position.X + Shift.X, Who.Position.Y + Shift.Z);
         }

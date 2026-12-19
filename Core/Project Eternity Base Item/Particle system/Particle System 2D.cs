@@ -129,6 +129,7 @@ namespace ProjectEternity.Core.ParticleSystem
         // Count how many times Draw has been called. This is used to know
         // when it is safe to retire old particles back into the free list.
         int drawCounter;
+        private bool DiscardVertexBufferOnUpload;
 
         public EffectParameterCollection parameters;
 
@@ -380,7 +381,14 @@ namespace ProjectEternity.Core.ParticleSystem
             {
                 // If the new particles are all in one consecutive range,
                 // we can upload them all in a single call.
-                vertexBuffer.SetData(firstNewParticle * stride * 4, particles, firstNewParticle * 4, (firstFreeParticle - firstNewParticle) * 4, stride, SetDataOptions.NoOverwrite);
+                SetDataOptions Upload = SetDataOptions.NoOverwrite;
+                if (DiscardVertexBufferOnUpload)
+                {
+                    Upload = SetDataOptions.Discard;
+                }
+
+                vertexBuffer.SetData(firstNewParticle * stride * 4, particles, firstNewParticle * 4, (firstFreeParticle - firstNewParticle) * 4, stride, Upload);
+                DiscardVertexBufferOnUpload = false;
             }
             else
             {
@@ -429,6 +437,13 @@ namespace ProjectEternity.Core.ParticleSystem
             firstFreeParticle = nextFreeParticle;
         }
 
+        public void Dispose()
+        {
+            particleEffect.Dispose();
+            vertexBuffer.Dispose();
+            indexBuffer.Dispose();
+        }
+
         public void ClearParticles()
         {
             firstActiveParticle = 0;
@@ -437,6 +452,7 @@ namespace ProjectEternity.Core.ParticleSystem
             firstRetiredParticle = 0;
             currentTime = 0;
             drawCounter = 0;
+            DiscardVertexBufferOnUpload = true;
         }
     }
 }

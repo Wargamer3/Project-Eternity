@@ -14,6 +14,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static RenderTarget2D Depth;
         static RenderTarget2D Occlusion;
         static RenderTarget2D Soft;
+        // The light shafts, blurred along the lines through the sun.
+        static RenderTarget2D Rays;
+        // The scene's depth at full size, copied for the passes that read what is already drawn, such as the decals.
+        static RenderTarget2D SurfaceDepth;
+        static ComputeShader CopyDepthShader;
+        static ComputeShader CopyDepthSamplesShader;
+        // The depth the horizon drew, copied before the scene clears it, and the projection it was drawn with.
+        static RenderTarget2D SheetDepthCopy;
+        static bool HasSheetDepth;
+        public static Matrix SheetProjection { get; private set; }
+
+        public static Texture2D SheetDepth
+        {
+            get
+            {
+                if (!HasSheetDepth)
+                {
+                    return null;
+                }
+
+                return SheetDepthCopy;
+            }
+        }
         static VertexPositionTexture[] Quad;
         static bool Failed;
         static int SceneSampleRequest = -1;
@@ -36,6 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            HasSheetDepth = false;
             Device.SetRenderTarget(Scene);
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Color(SkyDraw.FogColor), 1f, 0);
         }
@@ -189,11 +213,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DrawQuad(Device);
             }
+
+            Effect.Parameters["ShaftMap"].SetValue(Soft);
+            Effect.CurrentTechnique = Effect.Techniques["ShaftBlur"];
+            Device.SetRenderTarget(Rays);
+            Device.Clear(Color.Black);
+            if (Shaft > 0.001f)
+            {
+                DrawQuad(Device);
+            }
         
         
             Effect.Parameters["SceneMap"].SetValue(Scene);
             Effect.Parameters["AoMap"].SetValue(Occlusion);
-            Effect.Parameters["ShaftMap"].SetValue(Soft);
+            Effect.Parameters["ShaftMap"].SetValue(Rays);
             Effect.Parameters["SunColor"].SetValue(SkyDraw.SunTint);
             Effect.Parameters["Shaft"].SetValue(Shaft);
             Effect.CurrentTechnique = Effect.Techniques["Present"];
@@ -212,6 +245,87 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Pass.Apply();
                 Device.DrawUserPrimitives(PrimitiveType.TriangleStrip, Quad, 0, 2);
+            }
+        }
+
+        // Copies the depth drawn so far into a float texture and returns it, or null outside the scene. The scene target is set
+        // again afterwards; its colour and depth are kept.
+        public static Texture2D CopySurfaceDepth(GraphicsDevice Device)
+        {
+            if (Scene == null || Scene.IsDisposed || Scene.GraphicsDevice != Device)
+            {
+                return null;
+            }
+
+            SurfaceDepth = PrepareDepthCopy(Device, SurfaceDepth);
+            CopyDepth(Device, SurfaceDepth);
+            return SurfaceDepth;
+        }
+
+        // Keeps the depth the horizon drew, before the scene clears it, with the projection it was drawn with.
+        public static void CopySheetDepth(GraphicsDevice Device, Matrix Projection)
+        {
+            if (Scene == null || Scene.IsDisposed || Scene.GraphicsDevice != Device)
+            {
+                return;
+            }
+
+            SheetDepthCopy = PrepareDepthCopy(Device, SheetDepthCopy);
+            CopyDepth(Device, SheetDepthCopy);
+            SheetProjection = Projection;
+            HasSheetDepth = true;
+        }
+
+        static RenderTarget2D PrepareDepthCopy(GraphicsDevice Device, RenderTarget2D Copy)
+        {
+            if (CopyDepthShader == null || CopyDepthShader.GraphicsDevice != Device)
+            {
+                CopyDepthShader = new ComputeShader(Device, ShaderBytes("SceneDepthCopy.cso"));
+                CopyDepthSamplesShader = new ComputeShader(Device, ShaderBytes("SceneDepthCopySamples.cso"));
+            }
+
+            if (Copy != null && !Copy.IsDisposed && Copy.GraphicsDevice == Device && Copy.Width == Scene.Width && Copy.Height == Scene.Height)
+            {
+                return Copy;
+            }
+
+            Dispose(Copy);
+            return RenderTarget2D.CreateUnordered(Device, Scene.Width, Scene.Height, SurfaceFormat.Single);
+        }
+
+        static void CopyDepth(GraphicsDevice Device, RenderTarget2D Copy)
+        {
+            // The depth cannot be read while it is bound for writing.
+            Device.SetRenderTarget(null);
+            if (Scene.MultiSampleCount > 1)
+            {
+                Device.SetComputeShader(CopyDepthSamplesShader);
+                Device.SetComputeDepthTexture(1, Scene);
+            }
+            else
+            {
+                Device.SetComputeShader(CopyDepthShader);
+                Device.SetComputeDepthTexture(0, Scene);
+            }
+
+            Device.SetComputeUnorderedTexture(0, Copy);
+            Device.DispatchCompute((Scene.Width + 7) / 8, (Scene.Height + 7) / 8, 1);
+            Device.UnbindCompute();
+            Device.SetRenderTarget(Scene);
+        }
+
+        static byte[] ShaderBytes(string Name)
+        {
+            using (Stream Source = typeof(SceneShade).Assembly.GetManifestResourceStream(Name))
+            {
+                byte[] ArrayData = new byte[Source.Length];
+                int Read = 0;
+                while (Read < ArrayData.Length)
+                {
+                    Read += Source.Read(ArrayData, Read, ArrayData.Length - Read);
+                }
+
+                return ArrayData;
             }
         }
 
@@ -276,17 +390,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dispose(Depth);
             Dispose(Occlusion);
             Dispose(Soft);
+            Dispose(Rays);
             int HalfW = Math.Max(1, Width / 2);
             int HalfH = Math.Max(1, Height / 2);
             try
             {
-                Scene = new RenderTarget2D(Device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24, Samples, RenderTargetUsage.PreserveContents);
+                Scene = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.Color, DepthFormat.Depth24, Samples, RenderTargetUsage.PreserveContents);
             }
             catch (Exception Ex)
             {
                 Trace.TraceWarning("Life Sim renderer: MSAA scene target creation failed; using a non-MSAA target. " + Ex);
                 PictureOptions.RenderDiagnostic = "MSAA unavailable; using a non-MSAA scene target.";
-                Scene = new RenderTarget2D(Device, Width, Height, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+                Scene = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
             }
         
         
@@ -297,6 +412,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Depth = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Vector4, DepthFormat.Depth24);
             Occlusion = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Color, DepthFormat.None);
             Soft = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Color, DepthFormat.None);
+            Rays = new RenderTarget2D(Device, HalfW, HalfH, false, SurfaceFormat.Color, DepthFormat.None);
         }
 
         static void Dispose(RenderTarget2D Target)

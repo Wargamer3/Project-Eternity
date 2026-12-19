@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Discards the items still held after the card deaths, the invader's first, then shows the result.</summary>
     public sealed class ActionPanelBattleItemDiscardPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleItemDiscardPhase";

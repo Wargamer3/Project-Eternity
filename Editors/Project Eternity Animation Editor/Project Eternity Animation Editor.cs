@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows.Forms;
 using System.Collections.Generic;
@@ -26,24 +26,27 @@ namespace ProjectEternity.Editors.AnimationEditor
             public IntPtr hbmColor;
         }
 
-        public CheckBox cbShowBorderBoxes;
-        public CheckBox cbShowNextPositions;
         public AnimationClassEditor ActiveAnimation;
 
-        private AnimationEditorController Controller;
+        private readonly AnimationEditorController Controller;
         public AnimationProperties PropertiesDialog;
+        public event EventHandler AnimationSaved;
 
         public ProjectEternityAnimationEditor()
+            : this(false)
+        {
+        }
+
+        private ProjectEternityAnimationEditor(bool DockInTab)
         {
             Controller = new AnimationEditorController(this);
             InitializeComponent();
-            Disposed += (Sender, Args) =>
+            if (DockInTab)
             {
-                ActiveAnimation?.Unload();
-                if (AnimationViewer.ListOldAnimation != null)
-                    foreach (var Snapshot in AnimationViewer.ListOldAnimation)
-                        Snapshot.Unload();
-            };
+                TopLevel = false;
+                FormBorderStyle = FormBorderStyle.None;
+                Dock = DockStyle.Fill;
+            }
 
             if (!DesignMode)
             {
@@ -53,7 +56,12 @@ namespace ProjectEternity.Editors.AnimationEditor
         }
 
         public ProjectEternityAnimationEditor(string FilePath, object[] Params)
-            : this()
+            : this(FilePath, Params, false)
+        {
+        }
+
+        public ProjectEternityAnimationEditor(string FilePath, object[] Params, bool DockInTab)
+            : this(DockInTab)
         {
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
@@ -69,8 +77,8 @@ namespace ProjectEternity.Editors.AnimationEditor
 
                 BW.Write(1);//Default animation layer.
                 BW.Write("Default Layer");
-                BW.Write((byte)AnimationClass.AnimationLayer.LayerBlendStates.Add);
-                BW.Write((byte)AnimationClass.AnimationLayer.LayerSamplerStates.LinearClamp);
+                BW.Write(Convert.ToByte(AnimationClass.AnimationLayer.LayerBlendStates.Add));
+                BW.Write(Convert.ToByte(AnimationClass.AnimationLayer.LayerSamplerStates.LinearClamp));
                 BW.Write(0);//Empty Layer Group list.
                 BW.Write(0);//Empty Layer Event list.
                 BW.Write(0);//Empty Layer Children list.
@@ -102,8 +110,8 @@ namespace ProjectEternity.Editors.AnimationEditor
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
             
-            BW.Write((int)PropertiesDialog.txtLoopStart.Value);
-            BW.Write((int)PropertiesDialog.txtLoopEnd.Value);
+            BW.Write(decimal.ToInt32(PropertiesDialog.txtLoopStart.Value));
+            BW.Write(decimal.ToInt32(PropertiesDialog.txtLoopEnd.Value));
 
             BW.Write(PropertiesDialog.ScreenWidth);
             BW.Write(PropertiesDialog.ScreenHeight);
@@ -117,6 +125,10 @@ namespace ProjectEternity.Editors.AnimationEditor
 
             FS.Close();
             BW.Close();
+            if (AnimationSaved != null)
+            {
+                AnimationSaved(this, EventArgs.Empty);
+            }
         }
 
         /// <summary>
@@ -125,18 +137,23 @@ namespace ProjectEternity.Editors.AnimationEditor
         /// <param name="AnimationPath">Path from which to open the Animation.</param>
         private void LoadAnimation(string AnimationPath)
         {
-            string Name = AnimationPath.Substring(0, AnimationPath.Length - 4).Substring(19);
+            string Name = Path.ChangeExtension(Path.GetRelativePath("Content/Animations", AnimationPath), null).Replace('\\', '/');
+            if (Name.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(Name))
+            {
+                Name = Path.GetFileNameWithoutExtension(AnimationPath);
+            }
             this.Text = Name + " - Project Eternity Animation Editor";
 
             AnimationViewer.Preload();
+            AnimationViewer.ShowBorderBoxes = tsmShowBorderBoxes.Checked;
+            AnimationViewer.ShowNextPositions = tsmShowNextPositions.Checked;
 
             ActiveAnimation = new AnimationClassEditor(Name);
-            ActiveAnimation.Content = new ContentManager(AnimationViewer.Services);
-            ActiveAnimation.Content.RootDirectory = "Content";
+            ActiveAnimation.Content = new ContentManager(AnimationViewer.Services, Path.GetFullPath("Content"));
             AnimationViewer.ActiveAnimation = ActiveAnimation;
 
             AnimationViewer.Services.AddService<GraphicsDevice>(AnimationViewer.GraphicsDevice);
-            ActiveAnimation.Load();
+            ActiveAnimation.Load(AnimationPath);
 
             PropertiesDialog.txtScreenWidth.Value = ActiveAnimation.ScreenWidth;
             PropertiesDialog.txtScreenHeight.Value = ActiveAnimation.ScreenHeight;
@@ -163,9 +180,9 @@ namespace ProjectEternity.Editors.AnimationEditor
 
             for (int L = 0; L < AnimationViewer.ActiveAnimation.ListAnimationLayer.BasicLayerCount; L++)
             {
-                foreach (var ActiveTimelineFrame in AnimationViewer.ActiveAnimation.ListAnimationLayer[L].DicTimelineEvent.Values)
+                foreach (List<Timeline> ListFrameTimeline in AnimationViewer.ActiveAnimation.ListAnimationLayer[L].DicTimelineEvent.Values)
                 {
-                    foreach (var ActiveTimeline in ActiveTimelineFrame)
+                    foreach (Timeline ActiveTimeline in ListFrameTimeline)
                     {
                         ActiveTimeline.OnAnimationEditorLoad(ActiveAnimation);
                     }
@@ -183,6 +200,8 @@ namespace ProjectEternity.Editors.AnimationEditor
         public void tsmProperties_Click(object sender, EventArgs e)
         {
             PropertiesDialog.ShowDialog();
+            ActiveAnimation.LoopStart = Convert.ToInt32(PropertiesDialog.txtLoopStart.Value);
+            ActiveAnimation.LoopEnd = Convert.ToInt32(PropertiesDialog.txtLoopEnd.Value);
             if (!string.IsNullOrEmpty(PropertiesDialog.BackgroundPreview))
             {
                 AnimationViewer.LoadBackgroundPreview(PropertiesDialog.BackgroundPreview);
@@ -200,9 +219,20 @@ namespace ProjectEternity.Editors.AnimationEditor
         protected override bool ProcessDialogKey(Keys keyData)
         {
             if ((keyData & Keys.Alt) == Keys.Alt)
+            {
                 return true;
-            else
-                return base.ProcessDialogKey(keyData);
+            }
+
+            return base.ProcessDialogKey(keyData);
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (!Visible && ActiveAnimation != null)
+            {
+                Controller.btnPause_Click(this, e);
+            }
         }
 
         public void ProjectEternityAnimationEditor_Shown(object sender, EventArgs e)
@@ -215,6 +245,40 @@ namespace ProjectEternity.Editors.AnimationEditor
         private void pgAnimationProperties_PropertyValueChanged(object s, PropertyValueChangedEventArgs e)
         {
             Controller.SaveCurrentAnimation();
+            AnimationViewer.Invalidate();
+        }
+
+        private void tsmOrbitPreview_CheckedChanged(object Sender, EventArgs Args)
+        {
+            AnimationViewer.SetOrbitPreview(tsmOrbitPreview.Checked);
+        }
+
+        private void tsmShowBorderBoxes_CheckedChanged(object Sender, EventArgs Args)
+        {
+            AnimationViewer.ShowBorderBoxes = tsmShowBorderBoxes.Checked;
+            AnimationViewer.Invalidate();
+        }
+
+        private void tsmShowNextPositions_CheckedChanged(object Sender, EventArgs Args)
+        {
+            AnimationViewer.ShowNextPositions = tsmShowNextPositions.Checked;
+            AnimationViewer.Invalidate();
+        }
+
+        private void ProjectEternityAnimationEditor_Disposed(object Sender, EventArgs Args)
+        {
+            if (ActiveAnimation != null)
+            {
+                ActiveAnimation.Unload();
+            }
+
+            if (AnimationViewer.ListOldAnimation != null)
+            {
+                foreach (AnimationClassEditor ActiveSnapshot in AnimationViewer.ListOldAnimation)
+                {
+                    ActiveSnapshot.Unload();
+                }
+            }
         }
 
         public void ProjectEternityAnimationEditor_Resize(object sender, EventArgs e)

@@ -5,32 +5,43 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class DestroyCreatureEffect : SorcererStreetCreatureEffect
+    public sealed class DestroyCreatureEffect : SorcererStreetEffect
     {
-        public enum Targets { Self, Opponent, Source }
+        public enum Targets { Self, Opponent, Source, Both }
 
         public static string Name = "Sorcerer Street Destroy Creature";
+        private const int StatsPerEffectiveness = 10;
 
         private Targets _Target;
+        private string _AnimationPath;
+        private string _ItemActivationAnimationPath;
 
         public DestroyCreatureEffect()
             : base(Name, false)
         {
+            _AnimationPath = string.Empty;
+            _ItemActivationAnimationPath = string.Empty;
         }
 
         public DestroyCreatureEffect(SorcererStreetBattleParams Params)
             : base(Name, false, Params)
         {
+            _AnimationPath = string.Empty;
+            _ItemActivationAnimationPath = string.Empty;
         }
 
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
+            _AnimationPath = BR.ReadString();
+            _ItemActivationAnimationPath = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
+            BW.Write(_AnimationPath);
+            BW.Write(_ItemActivationAnimationPath);
         }
 
         public override bool CanActivate()
@@ -38,12 +49,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             if (_Target == Targets.Source)
             {
+                if (Preview.SpellContext == null)
+                {
+                    return false;
+                }
+
+                TerrainSorcererStreet SourceTerritory = Preview.SpellContext.TerritoryAbility.Terrain;
+                Preview.SpellWideEstimates.SetSourceLossGoldEstimate(Math.Max(SourceTerritory.BaseValue, SourceTerritory.CurrentValue));
+                return true;
+            }
+
+            AIExpectedCreatureState ExpectedCreatureState = Preview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
                 return false;
+            }
+
+            if (Preview.SpellContext != null && ExpectedCreatureState.Owner.TeamIndex != Preview.SpellContext.SpellUser.TeamIndex
+                && ExpectedCreatureState.ST + ExpectedCreatureState.MaxHP <= (Preview.SpellUserPreferences.SpellEffectiveness + 1) * StatsPerEffectiveness)
+            {
+                Preview.TargetExcludedByAI = true;
             }
 
             ExpectedCreatureState.HP = 0;
@@ -54,51 +84,70 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (_Target == Targets.Source)
             {
-                SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
-                CreatureCard CastingCreature = TargetSpellContext.CastingCard as CreatureCard;
-                TerrainSorcererStreet CastingTerritory = Params.Map.ListSummonedCreature.Find(Territory => Territory.DefendingCreature == CastingCreature);
-
-                CastingCreature.SacrificeAfterSpell = true;
+                LocalContext.SpellContext.TerritoryAbility.AbilityCreature.SacrificeAfterSpell = true;
                 return "Sacrifice Source Creature";
             }
-            else if (_Target == Targets.Self)
+
+            BattleCreatureInfo SelfCreature = LocalContext.SelfCreature;
+            BattleCreatureInfo Opponent = LocalContext.OpponentCreature;
+            if ((_Target == Targets.Self && SelfCreature.FinalHP <= 0) || (_Target == Targets.Opponent && Opponent.FinalHP <= 0))
             {
-                LocalContext.SelfCreature.Creature.CurrentHP = 0;
-                LocalContext.SelfCreature.BonusHP = 0;
-                LocalContext.SelfCreature.LandHP = 0;
+                return null;
             }
-            else
+
+            BattleCreatureInfo Victim = Opponent;
+            if (_Target == Targets.Self || (_Target == Targets.Both && Opponent.FinalHP <= 0))
             {
-                LocalContext.OpponentCreature.Creature.CurrentHP = 0;
-                LocalContext.OpponentCreature.BonusHP = 0;
-                LocalContext.OpponentCreature.LandHP = 0;
+                Victim = SelfCreature;
+            }
+
+            if (_Target == Targets.Self || _Target == Targets.Both)
+            {
+                SelfCreature.InstantKill();
+            }
+
+            if (_Target == Targets.Opponent || _Target == Targets.Both)
+            {
+                Opponent.InstantKill();
+            }
+
+            SorcererStreetBattleContext Context = Params.GlobalContext;
+            if (Context.ActiveSkillItem != null && _ItemActivationAnimationPath.Length > 0)
+            {
+                Context.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(SelfCreature, _ItemActivationAnimationPath, Context.ActiveSkillItem));
+            }
+
+            if (_AnimationPath.Length > 0)
+            {
+                Context.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(Victim, _AnimationPath));
             }
 
             Params.RemoveDeadBattleCreaturesFromBoard();
-            return "Destroy Creature " + string.Join(",", _Target);
+            return "Destroyed " + _Target;
         }
 
         protected override BaseEffect DoCopy()
         {
             DestroyCreatureEffect NewEffect = new DestroyCreatureEffect(Params);
-
             NewEffect._Target = _Target;
-
+            NewEffect._AnimationPath = _AnimationPath;
+            NewEffect._ItemActivationAnimationPath = _ItemActivationAnimationPath;
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
-            DestroyCreatureEffect CopyRequirement = (DestroyCreatureEffect)Copy;
-
-            _Target = CopyRequirement._Target;
+            DestroyCreatureEffect SourceEffect = (DestroyCreatureEffect)Copy;
+            _Target = SourceEffect._Target;
+            _AnimationPath = SourceEffect._AnimationPath;
+            _ItemActivationAnimationPath = SourceEffect._ItemActivationAnimationPath;
         }
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The creature destroyed: Self, Opponent, both battle creatures, or Source, the creature casting the spell, sacrificed after it.")]
+        [DefaultValue(Targets.Self)]
         public Targets Target
         {
             get
@@ -108,6 +157,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Target = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The animation played on the destroyed creature, or on the user when both die and the opponent was already dead. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string AnimationPath
+        {
+            get
+            {
+                return _AnimationPath;
+            }
+            set
+            {
+                _AnimationPath = value;
+            }
+        }
+
+        [Category("Animation")]
+        [Description("The animation played on the item's holder when an item triggers the destruction. Leave empty to play none.")]
+        [DefaultValue("")]
+        public string ItemActivationAnimationPath
+        {
+            get
+            {
+                return _ItemActivationAnimationPath;
+            }
+            set
+            {
+                _ItemActivationAnimationPath = value;
             }
         }
 

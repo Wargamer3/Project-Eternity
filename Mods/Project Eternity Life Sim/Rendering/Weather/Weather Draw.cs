@@ -10,6 +10,7 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(Simulate), nameof(Pour), nameof(Shed), nameof(WetOutOfRain), nameof(Step), nameof(AgeRings))]
     public static partial class WeatherDraw
     {
         const double StrikeHold = 1.2d;
@@ -22,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public Vector2 Drift;
             public bool Live;
             public bool Drip;
+            // Where a tree crown catches the drop, or ForestScatter.NoCrown when it falls through.
+            public float Caught;
         }
 
         struct Ring
@@ -36,44 +39,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int RingCap = 96;
         const int RunoffCap = 64;
         const float RingLife = 0.9f;
-        const int SheetGrid = 14;
         const float RainMargin = 150f;
+        // The fall speed of the rain drawn past the simulated drops, close to theirs.
+        const float CurtainSpeed = 200f;
+        // The cover height reported where nothing covers the place.
+        public const float NoCover = -100000f;
 
         static readonly List<Drop> Drops;
         static readonly List<Drop> Drips;
         static readonly List<Ring> Rings;
         static readonly List<Drop> Runoff;
-        static int RoofRings;
+        static readonly List<Structure> ListCoverStructures;
+        static readonly List<PieceGroup> ListCoverGroups;
         static readonly PlayerCharacter[] WetPeople;
         static readonly Random Rng;
         static BasicEffect ColorEffect;
         static BasicEffect Textured;
-        static Effect RippleEffect;
-        static Texture2D RippleTexture;
         static Texture2D RainLine;
         static Texture2D Droplets;
-        static RenderTarget2D RippleTarget;
-        const int MaskSize = 128;
-        static Effect StencilEffect;
-        static Texture2D PlaceMask;
-        static Color[] MaskPixels;
-        static BasicEffect MaskEffect;
 
-        struct RainSheet
-        {
-            public Camera3D Camera;
-            public RenderTarget2D Stencil;
-            public VertexPositionTexture[] Ground;
-            public VertexPositionTexture[] Roofs;
-            public bool Ready;
-        }
-
-        static readonly RainSheet[] PaneSheets;
-        static int SheetCount;
         static LightningBolt Bolt;
         static FMODSound[] Thunder;
         static bool AssetsTried;
-        static bool RippleBroken;
         static double RippleTime;
         static double Show;
         static double Wait = StrikeWait;
@@ -101,9 +88,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Drips = new List<Drop>();
             Rings = new List<Ring>();
             Runoff = new List<Drop>();
+            ListCoverStructures = new List<Structure>();
+            ListCoverGroups = new List<PieceGroup>();
             WetPeople = new PlayerCharacter[16];
             Rng = new Random(1);
-            PaneSheets = new RainSheet[4];
         }
 
 
@@ -121,7 +109,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Drips.Clear();
             Rings.Clear();
             Runoff.Clear();
-            RoofRings = 0;
+        }
+
+        static float CameraRain(NavMapGameManager World, Camera3D Camera)
+        {
+            Vector3 At = Camera.LookAtTarget;
+            Vector3 Eye = Camera.CameraPosition3D;
+            return Math.Max(Climate.RainOf(Forecast.Look(World, At.X, At.Z)), Climate.RainOf(Forecast.Look(World, Eye.X, Eye.Z)));
+        }
+
+        static float VisibleRain(NavMapGameManager World, PlayerOverseer Player)
+        {
+            Camera3D Camera = Player.Camera;
+            float Rain = CameraRain(World, Camera);
+            if (World.Clock == null || World.Clock.Weather == null || World.Clock.Weather.ListZones.Count == 0)
+            {
+                return Rain;
+            }
+
+            Vector3 A;
+            Vector3 B;
+            Vector3 C;
+            Vector3 D;
+            ViewGround(Camera, Player.Pane, Camera.CameraPosition3D, Camera.LookAtTarget.Y, out A, out B, out C, out D);
+            Vector3 Low = Vector3.Min(Vector3.Min(A, B), Vector3.Min(C, D));
+            Vector3 High = Vector3.Max(Vector3.Max(A, B), Vector3.Max(C, D));
+            foreach (MapZone Zone in World.Clock.Weather.ListZones)
+            {
+                ZoneShape Shape = Zone.Shape;
+                Vector2 Min = Shape.Position;
+                Vector2 Max = Min + Shape.Size;
+                if (Shape.ZoneShapeType == ZoneShape.ZoneShapeTypes.Oval)
+                {
+                    Min = Shape.Position - new Vector2(Shape.Radius);
+                    Max = Shape.Position + new Vector2(Shape.Radius);
+                }
+                if (Min.X <= High.X && Max.X >= Low.X && Min.Y <= High.Z && Max.Y >= Low.Z)
+                {
+                    Outlook Sky = new Outlook();
+                    Sky.Period = Forecast.Pick(Zone.ListTimePeriod, World.Clock.Hour, World.Clock.Day);
+                    Rain = Math.Max(Rain, Climate.RainOf(Sky));
+                }
+            }
+            return Rain;
         }
 
         public static float RainAt(WorldClock Clock, MapInfo Root, float WorldX, float WorldZ)
@@ -202,13 +232,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool StrikeAllowed(WorldClock Clock, MapInfo Root, float WorldX, float WorldZ)
         {
+            return GetLightningRate(Clock, Root, WorldX, WorldZ) > 0f;
+        }
+
+        // Lightning strikes a minute over a place: its period's, or the fading period's while it still shows. None in the open air.
+        public static float GetLightningRate(WorldClock Clock, MapInfo Root, float WorldX, float WorldZ)
+        {
             if (ShellCover(Clock, Root, WorldX, WorldZ) <= 0f)
             {
-                return false;
+                return 0f;
             }
 
             Outlook Sky = Forecast.Look(Clock, Root, WorldX, WorldZ);
-            return Forecast.Storm(Sky.Period) || (Forecast.Storm(Sky.Dying) && Sky.Strength > 0f);
+            float Rate = 0f;
+            if (Sky.Period != null)
+            {
+                Rate = Sky.Period.LightningRate;
+            }
+
+            if (Sky.Dying != null && Sky.Strength > 0f)
+            {
+                Rate = Math.Max(Rate, Sky.Dying.LightningRate);
+            }
+
+            return Rate;
         }
 
         public static float Brightness(double Visible, double Length)
@@ -236,8 +283,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return 1f + Spike * FlashReach;
         }
 
-        public static void Step(bool Allowed, double Seconds)
+        // Rate is the lightning strikes a minute; none when it is 0.
+        public static void Step(float Rate, double Seconds)
         {
+            bool Allowed = Rate > 0f;
             if (Seconds < 0d)
             {
                 Seconds = 0d;
@@ -277,7 +326,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Show = StrikeHold;
-            Wait = 6d + Rng.NextDouble() * 6d;
+            Wait = 60d / Rate * (0.67d + Rng.NextDouble() * 0.66d);
             FreshBolt = true;
             StrikeBegan = true;
             Bright = Brightness(Show, StrikeHold);
@@ -313,12 +362,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Ensure(World);
-            RoofRings = 0;
-            bool Allowed = false;
+            float Rate = 0f;
             Vector3 Eye = Vector3.Zero;
             Vector3 Look = new Vector3(0f, 0f, 1f);
             bool HaveEye = false;
             float Pace = 0.45f;
+            float Rain = 0f;
             Camera3D ViewCamera = null;
             if (Players != null)
             {
@@ -339,6 +388,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         HaveEye = true;
                     }
 
+                    float LocalRain = VisibleRain(World, Player);
+                    if (LocalRain > Rain)
+                    {
+                        Rain = LocalRain;
+                        Eye = At;
+                        Look = FlatLook(Player.Camera);
+                        ViewCamera = Player.Camera;
+                    }
                     Outlook Sky = Forecast.Look(World, At.X, At.Z);
                     TimePeriod Falling;
                     if (Forecast.Falls(Sky.Period, false))
@@ -349,14 +406,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Falling = Sky.Dying;
                     }
-                    if (Falling != null && Falling.WeatherType != TimePeriod.WeatherTypes.SmallRain)
+                    // Light rain keeps the slow pace; heavier rain quickens toward the downpour's.
+                    if (Falling != null)
                     {
-                        Pace = 1.1f;
+                        Pace = Math.Max(Pace, MathHelper.Lerp(0.45f, 1.1f, MathHelper.Clamp((Falling.Rain - 0.45f) / 0.35f, 0f, 1f)));
                     }
 
-                    if (!Allowed && StrikeAllowed(World.Clock, World.RootMapContainer, At.X, At.Z))
+                    float PlayerRate = GetLightningRate(World.Clock, World.RootMapContainer, At.X, At.Z);
+                    if (PlayerRate > Rate)
                     {
-                        Allowed = true;
+                        Rate = PlayerRate;
                         Eye = At;
                         Look = FlatLook(Player.Camera);
                         ViewCamera = Player.Camera;
@@ -372,7 +431,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ViewBand(ViewCamera, out Near, out Far, out Spread);
                 Vector3 Right = new Vector3(Look.Z, 0f, -Look.X);
                 float StepTime = (float)Seconds;
-                int Cap = WantedDrops();
+                int Cap = WantedDrops(Rain);
                 if (Drops.Count > Cap)
                 {
                     Drops.RemoveRange(Cap, Drops.Count - Cap);
@@ -397,27 +456,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Drop.Position.Y -= Drop.Speed * StepTime;
                     Drop.Position.Z += Drop.Drift.Y * StepTime;
                     float Ground = GroundAt(Drop.Position.X, Drop.Position.Z);
-                    float Roof;
-                    if (!InBand(Eye, Look, Right, Drop.Position, Near, Far, Spread))
+                    float Cover;
+                    bool Splashes;
+                    bool Covered = GetLanding(Drop.Position.X, Drop.Position.Z, out Cover, out Splashes);
+                    if (!InBand(Eye, Look, Right, Drop.Position, Near, Far, Spread) || RainAt(World.Clock, World.RootMapContainer, Drop.Position.X, Drop.Position.Z) <= 0f)
                     {
                         Drop.Live = false;
                     }
-                    else if (RoofBetween(Drop.Position.X, Drop.Position.Z, Before, Drop.Position.Y, out Roof))
+                    else if (Drop.Position.Y < Drop.Caught)
                     {
-                        Splash(Drop.Position.X, Roof, Drop.Position.Z);
                         Drop.Live = false;
                     }
-                    else if (CeilingAbove(Drop.Position.X, Drop.Position.Z, 0) && Drop.Position.Y < RoofHeight(Drop.Position.X, Drop.Position.Z))
+                    else if (Covered && Drop.Position.Y < Cover)
                     {
+                        // A drop that came down through the cover this step lands on it. One that drifted in under it met a wall.
+                        if (Before >= Cover && Splashes)
+                        {
+                            Splash(Drop.Position.X, Cover, Drop.Position.Z);
+                        }
+
                         Drop.Live = false;
                     }
                     else if (Drop.Position.Y < Ground)
                     {
-                        if (!CeilingAbove(Drop.Position.X, Drop.Position.Z, 0))
-                        {
-                            Splash(Drop.Position.X, Ground, Drop.Position.Z);
-                        }
-
+                        Splash(Drop.Position.X, Ground, Drop.Position.Z);
                         Drop.Live = false;
                     }
 
@@ -464,7 +526,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ThunderLeft <= 0d)
                 {
                     ThunderLeft = 0d;
-                    PlayThunder(ThunderGain);
+                    // The roof that muffles the rain at the listener muffles the thunder the same way.
+                    PlayThunder(ThunderGain * World.Ambience.Shelter.GetOpenness());
                 }
             }
 
@@ -481,7 +544,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             RippleTime += Seconds * (RippleTimeAdjustment);
             bool WasQuiet = Show <= 0d;
-            Step(Allowed, Seconds);
+            Step(Rate, Seconds);
             if (WasQuiet && Show > 0d && StrikeBegan)
             {
                 StrikeBegan = false;
@@ -514,11 +577,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     ThunderGain = MathHelper.Clamp(1.2f - Dist / 700f, 0.15f, 1f);
-                    if (Dry(Eye.X, Eye.Z))
-                    {
-                        ThunderGain *= 0.25f;
-                    }
-
                     ThunderLeft = Math.Max(0.08d, Dist / 340d);
                 }
             }

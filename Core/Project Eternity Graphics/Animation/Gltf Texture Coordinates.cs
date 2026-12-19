@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.Core.Graphics
@@ -15,7 +15,7 @@ namespace ProjectEternity.Core.Graphics
             Vector2 Scaled = Uv * Scale;
             float Cos = MathF.Cos(Rotation);
             float Sin = MathF.Sin(Rotation);
-            return new Vector2(Cos * Scaled.X + Sin * Scaled.Y + Offset.X, -Sin * Scaled.X + Cos * Scaled.Y + Offset.Y);
+            return new Vector2(Cos * Scaled.X - Sin * Scaled.Y + Offset.X, Sin * Scaled.X + Cos * Scaled.Y + Offset.Y);
         }
 
         public static double GetLoopTime(double Time, float Duration, out double Loops)

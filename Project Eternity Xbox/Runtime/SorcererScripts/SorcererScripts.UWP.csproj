@@ -8,13 +8,24 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Animation\Animation.UWP.csproj"><Name>Animation.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Cutscene\Cutscene.UWP.csproj"><Name>Cutscene.UWP</Name></ProjectReference>
     <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Scene\Scene.UWP.csproj"><Name>Scene.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
     <ProjectReference Include="..\BattleMap\BattleMap.UWP.csproj"><Name>BattleMap.UWP</Name></ProjectReference>
     <ProjectReference Include="..\SorcererStreet\SorcererStreet.UWP.csproj"><Name>SorcererStreet.UWP</Name></ProjectReference>
-    <Compile Include="$(RuntimeSource)Cutscene Scripts\Script Spawn Player.cs"><Link>Shared\Cutscene Scripts\Script Spawn Player.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cutscene Scripts\Play Cinematic.cs"><Link>Shared\Cutscene Scripts\Play Cinematic.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Campaign Progression.cs"><Link>Shared\Map Conditions\Campaign Progression.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Add Player.cs"><Link>Shared\Map Triggers\Add Player.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Map Dialogue Page.cs"><Link>Shared\Map Triggers\Map Dialogue Page.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Show Dialogue.cs"><Link>Shared\Map Triggers\Show Dialogue.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Play Closing Cinematic.cs"><Link>Shared\Map Triggers\Play Closing Cinematic.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Play Opening Cinematic.cs"><Link>Shared\Map Triggers\Play Opening Cinematic.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Board Rotation Angles.cs"><Link>Shared\Map Triggers\Board Rotation Angles.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Rotate Platform.cs"><Link>Shared\Map Triggers\Rotate Platform.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Triggers\Rotate Model.cs"><Link>Shared\Map Triggers\Rotate Model.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Sorcerer Street Cutscene Scripts Holder.cs"><Link>Shared\Sorcerer Street Cutscene Scripts Holder.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
   </ItemGroup>

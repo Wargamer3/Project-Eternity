@@ -1,27 +1,44 @@
 ﻿using System;
+using System.Windows.Forms;
 using ProjectEternity.Editors.MapEditor;
 using ProjectEternity.GameScreens.SorcererStreetScreen;
+using ProjectEternity.GameScreens.SorcererStreetScreen.Rendering;
 
 namespace ProjectEternity.Editors.SorcererStreetMapEditor
 {
     public partial class SorcererStreetMapStatistics : MapStatistics
     {
+        public BoardLighting Lighting;
+
         public SorcererStreetMapStatistics()
             : base()
         {
             InitializeComponent();
+            Lighting = new BoardLighting();
         }
 
         public SorcererStreetMapStatistics(SorcererStreetMap Map)
             : base(Map)
         {
             InitializeComponent();
+            Lighting = new BoardLighting(Map.Lighting);
             txtMagicAtStart.Value = Map.MagicAtStart;
             txtMagicPerLap.Value = Map.MagicGainPerLap;
             txtMagicPerTower.Value = Map.TowerMagicGain;
             txtMagicGoal.Value = Map.MagicGoal;
             txtLowestDieRoll.Value = Map.LowestDieRoll;
             txtHighestDieRoll.Value = Map.HighestDieRoll;
+        }
+
+        private void btnSetLighting_Click(object sender, EventArgs e)
+        {
+            MapLightingDialog LightingDialog = new MapLightingDialog(Lighting);
+            if (LightingDialog.ShowDialog(this) == DialogResult.OK)
+            {
+                Lighting = LightingDialog.EditedLighting;
+            }
+
+            LightingDialog.Dispose();
         }
     }
 }

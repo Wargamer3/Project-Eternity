@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>What the attacked creature does once the hit has landed. The attacker's bonus follows when the hit dealt damage.</summary>
     public sealed class ActionPanelBattleAfterDefensePhase : ActionPanelBattle
     {
         private const string PanelName = "BattleAfterDefensePhase";

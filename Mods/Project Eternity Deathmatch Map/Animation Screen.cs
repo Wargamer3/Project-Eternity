@@ -79,6 +79,8 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         private Texture2D sprBarExtraLargeHP;
         private Texture2D sprInfinity;
         private bool IsLoaded;
+        private QuotePlayback PlayingQuote;
+        private Dictionary<string, Timeline> DicQuoteTimelineByType;
 
         public AnimationScreen(string AnimationPath, DeathmatchMap Map, Squad AttackingSquad, Squad EnemySquad, Attack ActiveAttack,
             BattleMap.SquadBattleResult BattleResult, AnimationUnitStats UnitStats, AnimationBackground ActiveAnimationBackground, AnimationBackground ActiveAnimationForeground, string ExtraText, bool IsLeftAttacking)
@@ -111,121 +113,54 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             }
         }
 
-        public Tuple<string, string> GetQuote(QuoteTypes QuoteType, Character ActivePilot, Character EnemyPilot, bool UseRandomIndex, ref int QuoteIndex)
+        public CharacterQuote GetQuote(QuoteTypes QuoteType, Character ActivePilot, Character EnemyPilot, bool UseRandomIndex, ref int QuoteIndex)
         {
-            Character.QuoteSet Quote = null;
-            switch (QuoteType)
-            {
-                case QuoteTypes.BattleStart:
-                    Quote = ActivePilot.QuoteSetBattleStart;
-                    break;
-
-                case QuoteTypes.Dodge:
-                    Quote = ActivePilot.QuoteSetDodge;
-                    break;
-
-                case QuoteTypes.Damaged:
-                    Quote = ActivePilot.QuoteSetDamaged;
-                    break;
-
-                case QuoteTypes.Destroyed:
-                    Quote = ActivePilot.QuoteSetDestroyed;
-                    break;
-
-                case QuoteTypes.SupportAttack:
-                    Quote = ActivePilot.QuoteSetSupportAttack;
-                    break;
-
-                case QuoteTypes.SupportDefend:
-                    Quote = ActivePilot.QuoteSetSupportDefend;
-                    break;
-            }
-
-            List<string> ListQuote = null;
-            bool IsVersus = false;
-
+            Character.QuoteSet PilotQuotes = ActivePilot.ArrayBaseQuoteSet[Convert.ToInt32(QuoteType)];
             if (ActivePilot.ListQuoteSetVersusName.Contains(EnemyPilot.Name))
-                IsVersus = true;
-
-            //Versus.
-            if (IsVersus)
             {
-                //Calculate if it should use a base quote or a Versus quote, favorising the versus ones.
-                int RandomQuoteIndex = Random.Next(Quote.ListQuote.Count + (int)(Quote.ListQuoteVersus.Count * 2.5f));
-
-                //Use one of the base quote.
-                if (RandomQuoteIndex < Quote.ListQuote.Count)
+                int VersusWeight = Convert.ToInt32(Math.Floor(PilotQuotes.ListQuoteVersus.Count * 2.5f));
+                int RandomQuoteIndex = Random.Next(PilotQuotes.ListQuote.Count + VersusWeight);
+                if (RandomQuoteIndex >= PilotQuotes.ListQuote.Count && PilotQuotes.ListQuoteVersus.Count > 0)
                 {
-                    //Get a random index if needed.
-                    if (UseRandomIndex)
-                        QuoteIndex = Random.Next(ListQuote.Count);
-                    else if (QuoteIndex >= ListQuote.Count)
-                        return new Tuple<string, string>(Quote.PortraitPath, Quote.ListQuote[0]);
-
-                    return new Tuple<string, string>(Quote.PortraitPath, Quote.ListQuote[QuoteIndex]);
-                }
-                //Use a versus quote.
-                else if (Quote.ListQuoteVersus.Count > 0)
-                {
-                    //Get a random index if needed.
-                    if (UseRandomIndex)
-                        QuoteIndex = Random.Next(Quote.ListQuoteVersus.Count);
-                    else if (QuoteIndex >= Quote.ListQuoteVersus.Count)
-                        return new Tuple<string, string>(Quote.PortraitPath, Quote.ListQuoteVersus[0]);
-
-                    return new Tuple<string, string>(Quote.PortraitPath, Quote.ListQuoteVersus[QuoteIndex]);
+                    return SelectQuote(PilotQuotes.ListQuoteVersus, UseRandomIndex, ref QuoteIndex);
                 }
             }
-            else//Not versus.
-            {
-                if (IsVersus)
-                    ListQuote = Quote.ListQuoteVersus;
-                else
-                    ListQuote = Quote.ListQuote;
 
-                if (ListQuote.Count == 0)
-                    return new Tuple<string, string>("", "");
-
-                //Get a random index if needed.
-                if (UseRandomIndex)
-                    QuoteIndex = Random.Next(ListQuote.Count);
-                else if (QuoteIndex >= ListQuote.Count)
-                    return new Tuple<string, string>(Quote.PortraitPath, Quote.ListQuote[0]);
-
-                return new Tuple<string, string>(Quote.PortraitPath, ListQuote[QuoteIndex]);
-            }
-
-            return new Tuple<string, string>("", "");
+            return SelectQuote(PilotQuotes.ListQuote, UseRandomIndex, ref QuoteIndex);
         }
 
-        public Tuple<string, string> GetAttackQuote(string QuoteSet, Character ActivePilot, Character EnemyPilot, bool UseRandomIndex, ref int QuoteIndex)
+        public CharacterQuote GetAttackQuote(string AttackQuoteSetName, Character ActivePilot, Character EnemyPilot, bool UseRandomIndex, ref int QuoteIndex)
         {
-            Character.QuoteSet Quote = null;
-            if (!ActivePilot.DicAttackQuoteSet.TryGetValue(QuoteSet, out Quote))
-                return new Tuple<string, string>("", "");
-
-            List<string> ListQuote = null;
-            bool IsVersus = false;
+            if (!ActivePilot.DicAttackQuoteSet.TryGetValue(AttackQuoteSetName, out Character.QuoteSet AttackQuotes))
+            {
+                return null;
+            }
 
             if (ActivePilot.ListQuoteSetVersusName.Contains(EnemyPilot.Name))
-                IsVersus = true;
+            {
+                return SelectQuote(AttackQuotes.ListQuoteVersus, UseRandomIndex, ref QuoteIndex);
+            }
 
-            //Versus.
-            if (IsVersus)
-                ListQuote = Quote.ListQuoteVersus;
-            else//Not versus.
-                ListQuote = Quote.ListQuote;
+            return SelectQuote(AttackQuotes.ListQuote, UseRandomIndex, ref QuoteIndex);
+        }
 
-            if (ListQuote.Count == 0)
-                return new Tuple<string, string>("", "");
+        private CharacterQuote SelectQuote(List<CharacterQuote> ListAvailableQuote, bool UseRandomIndex, ref int QuoteIndex)
+        {
+            if (ListAvailableQuote.Count == 0)
+            {
+                return null;
+            }
 
-            //Get a random index if needed.
             if (UseRandomIndex)
-                QuoteIndex = Random.Next(ListQuote.Count);
-            else if (QuoteIndex >= ListQuote.Count)
-                return new Tuple<string, string>(Quote.PortraitPath, Quote.ListQuote[0]);
+            {
+                QuoteIndex = Random.Next(ListAvailableQuote.Count);
+            }
+            else if (QuoteIndex >= ListAvailableQuote.Count)
+            {
+                QuoteIndex = 0;
+            }
 
-            return new Tuple<string, string>(Quote.PortraitPath, ListQuote[QuoteIndex]);
+            return ListAvailableQuote[QuoteIndex];
         }
 
         public override void Load()
@@ -254,114 +189,101 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
                 DicTimeline.Add(Timeline.Key, Timeline.Value);
             }
 
-            DicTimeline.Add("Damage", new DeathmatchDamageTimeline(this, Content));
+            DicTimeline["Damage"] = new DeathmatchDamageTimeline(this, Content);
+            DicQuoteTimelineByType = LoadAllTimelines();
 
             base.Load();
 
             InitRessources();
 
-            Unit ActiveUnit = AttackingSquad.CurrentLeader;
-            Unit EnemyUnit = EnemySquad.CurrentLeader;
-
-            for (int L = ListAnimationLayer.Count - 1; L >= 0; --L)
+            LoadPilotQuotes(AttackingSquad.CurrentLeader.Pilot, EnemySquad.CurrentLeader.Pilot);
+            for (int L = ListAnimationLayer.Count - 1; L >= 0; L--)
             {
                 InitMarkers(ListAnimationLayer[L], AttackingSquad, EnemySquad);
+                ListAnimationLayer[L].renderTarget = new RenderTarget2D(GraphicsDevice, ScreenWidth, ScreenHeight);
+            }
+        }
 
-                #region Quotes
-
-                foreach (QuoteSetTimeline.QuoteSetKeyFrame ActiveKeyFrame in ((QuoteSetTimeline)ListAnimationLayer.EngineLayer.DicTimelineEvent[0][1]).DicAnimationKeyFrame.Values)
+        private void LoadPilotQuotes(Character AttackingPilot, Character DefendingPilot)
+        {
+            foreach (QuoteSetTimeline.QuoteSetKeyFrame ActiveKeyFrame in ((QuoteSetTimeline)ListAnimationLayer.EngineLayer.DicTimelineEvent[0][1]).DicAnimationKeyFrame.Values)
+            {
+                Quote ActiveQuote = ActiveKeyFrame.QuoteSet;
+                ActiveQuote.SelectedQuoteSet = Random.Next(ActiveQuote.ListQuoteSet.Count);
+                QuoteSet ActiveQuoteSet = ActiveQuote.ActiveQuoteSet;
+                Character SpeakingPilot = AttackingPilot;
+                Character OpposingPilot = DefendingPilot;
+                if (ActiveQuote.Target == Quote.Targets.Defender)
                 {
-                    Quote ActiveQuote = ActiveKeyFrame.QuoteSet;
-                    int QuoteSetIndex = 0;
-                    int QuoteSetCount = 0;
-
-                    //Once a Quote is selected, keep it, if random quotes are needed, use multiple QuoteSet.
-                    //If the number of QuoteSet changed, assume the user did something wrong and get a new index.
-                    if (ActiveQuote.ListQuoteSet.Count > 1 && QuoteSetCount != ActiveQuote.ListQuoteSet.Count)
-                    {
-                        QuoteSetCount = ActiveQuote.ListQuoteSet.Count;
-                        QuoteSetIndex = Random.Next(ActiveQuote.ListQuoteSet.Count);
-                        ActiveQuote.SelectedQuoteSet = QuoteSetIndex;
-                    }
-
-                    Quote.Targets ActiveTarget = ActiveQuote.Target;
-                    QuoteSet ActiveQuoteSet = ActiveQuote.ActiveQuoteSet;
-
-                    Character ActivePilot = ActiveUnit.Pilot;
-                    Character EnemyPilot = EnemyUnit.Pilot;
-                    if (ActiveTarget == Quote.Targets.Defender)
-                    {
-                        ActivePilot = EnemyUnit.Pilot;
-                        EnemyPilot = ActiveUnit.Pilot;
-                    }
-
-                    bool UseRandomIndex = !ActiveQuoteSet.QuoteSetUseLast && ActiveQuoteSet.QuoteSetChoice == QuoteSet.QuoteSetChoices.Random;
-                    QuoteSet.QuoteStyles QuoteStyle = ActiveQuoteSet.QuoteStyle;
-                    int QuoteIndex = 0;
-                    if (ActiveQuoteSet.QuoteSetChoice == QuoteSet.QuoteSetChoices.Fixed)
-                        QuoteIndex = ActiveQuoteSet.QuoteSetChoiceValue;
-
-                    Tuple<string, string> ActiveQuoteTuple;
-
-                    switch (QuoteStyle)
-                    {
-                        case QuoteSet.QuoteStyles.Reaction:
-                            QuoteTypes ActiveQuoteType = QuoteTypes.Damaged;
-                            if (BattleResult.ArrayResult[0].AttackMissed)
-                            {
-                                ActiveQuoteType = QuoteTypes.Dodge;
-                            }
-
-                            ActiveQuoteTuple = GetQuote(ActiveQuoteType, ActivePilot, EnemyPilot, UseRandomIndex, ref QuoteIndex);
-                            ActiveQuote.ActiveText = TextHelper.FitToWidth(fntFinlanderFont, ActiveQuoteTuple.Item2, 500);
-                            ActiveQuote.PortraitPath = ActiveQuoteTuple.Item1;
-                            ActiveQuote.ActiveCharacterName = ActivePilot.Name;
-                            break;
-
-                        case QuoteSet.QuoteStyles.QuoteSet:
-                            ActiveQuoteTuple = GetAttackQuote(ActiveQuoteSet.QuoteSetName, ActivePilot, EnemyPilot, UseRandomIndex, ref QuoteIndex);
-                            ActiveQuote.ActiveText = TextHelper.FitToWidth(fntFinlanderFont, ActiveQuoteTuple.Item2, 500);
-                            ActiveQuote.PortraitPath = ActiveQuoteTuple.Item1;
-                            ActiveQuote.ActiveCharacterName = ActivePilot.Name;
-                            break;
-
-                        case QuoteSet.QuoteStyles.Custom:
-                            ActiveQuote.ActiveText = TextHelper.FitToWidth(fntFinlanderFont, ActiveQuoteSet.CustomText, 500);
-                            break;
-
-                        case QuoteSet.QuoteStyles.BattleStart:
-                            ActiveQuoteTuple = GetQuote(QuoteTypes.BattleStart, ActivePilot, EnemyPilot, UseRandomIndex, ref QuoteIndex);
-                            ActiveQuote.ActiveText = TextHelper.FitToWidth(fntFinlanderFont, ActiveQuoteTuple.Item2, 500);
-                            ActiveQuote.PortraitPath = ActiveQuoteTuple.Item1;
-                            ActiveQuote.ActiveCharacterName = ActivePilot.Name;
-                            break;
-                    }
-
-                    if (!string.IsNullOrEmpty(ActiveQuote.PortraitPath))
-                    {
-                        if (ActiveQuote.PortraitPath.StartsWith("Animations"))
-                        {
-                            ActiveQuote.ActiveCharacterSprite = new SimpleAnimation("", ActiveQuote.PortraitPath, new AnimationLooped(ActiveQuote.PortraitPath));
-                            ActiveQuote.ActiveCharacterSprite.ActiveAnimation.Content = Content;
-                            ActiveQuote.ActiveCharacterSprite.ActiveAnimation.Load();
-                        }
-                        else
-                        {
-                            ActiveQuote.ActiveCharacterSprite = new SimpleAnimation("", ActiveQuote.PortraitPath, Content.Load<Texture2D>(ActiveQuote.PortraitPath));
-                        }
-                    }
+                    SpeakingPilot = DefendingPilot;
+                    OpposingPilot = AttackingPilot;
                 }
 
-                #endregion
-                
-                #region Init renderTarget
+                bool UseRandomIndex = !ActiveQuoteSet.QuoteSetUseLast && ActiveQuoteSet.QuoteSetChoice == QuoteSet.QuoteSetChoices.Random;
+                int QuoteIndex = 0;
+                if (ActiveQuoteSet.QuoteSetChoice == QuoteSet.QuoteSetChoices.Fixed)
+                {
+                    QuoteIndex = ActiveQuoteSet.QuoteSetChoiceValue;
+                }
 
-                ListAnimationLayer[L].renderTarget = new RenderTarget2D(
-                    GraphicsDevice,
-                    ScreenWidth,
-                    ScreenHeight);
+                CharacterQuote SelectedQuote = null;
+                switch (ActiveQuoteSet.QuoteStyle)
+                {
+                    case QuoteSet.QuoteStyles.Reaction:
+                        QuoteTypes Reaction = QuoteTypes.Damaged;
+                        if (BattleResult.ArrayResult[0].AttackMissed)
+                        {
+                            Reaction = QuoteTypes.Dodge;
+                        }
 
-                #endregion
+                        SelectedQuote = GetQuote(Reaction, SpeakingPilot, OpposingPilot, UseRandomIndex, ref QuoteIndex);
+                        break;
+
+                    case QuoteSet.QuoteStyles.QuoteSet:
+                        SelectedQuote = GetAttackQuote(ActiveQuoteSet.QuoteSetName, SpeakingPilot, OpposingPilot, UseRandomIndex, ref QuoteIndex);
+                        break;
+
+                    case QuoteSet.QuoteStyles.Custom:
+                        SelectedQuote = new CharacterQuote(ActiveQuoteSet.CustomText);
+                        break;
+
+                    case QuoteSet.QuoteStyles.BattleStart:
+                        SelectedQuote = GetQuote(QuoteTypes.BattleStart, SpeakingPilot, OpposingPilot, UseRandomIndex, ref QuoteIndex);
+                        break;
+                }
+
+                if (SelectedQuote != null)
+                {
+                    ActiveQuote.SelectedCharacterQuote = SelectedQuote;
+                    ActiveQuote.ActiveText = TextHelper.FitToWidth(fntFinlanderFont, SelectedQuote.Text, 500);
+                    if (ActiveQuoteSet.QuoteStyle != QuoteSet.QuoteStyles.Custom)
+                    {
+                        ActiveQuote.ActiveCharacterName = SpeakingPilot.Name;
+                    }
+                }
+            }
+        }
+
+        public override void ShowQuote(Quote ActiveQuote)
+        {
+            base.ShowQuote(ActiveQuote);
+            if (PlayingQuote != null)
+            {
+                PlayingQuote.Unload();
+                PlayingQuote = null;
+            }
+
+            CharacterQuote SelectedQuote = ActiveQuote.SelectedCharacterQuote;
+            if (SelectedQuote != null)
+            {
+                string PortraitPath = SelectedQuote.PortraitPath;
+                if (string.IsNullOrEmpty(PortraitPath))
+                {
+                    PortraitPath = ActiveQuote.PortraitPath;
+                }
+
+                PlayingQuote = new QuotePlayback(Content, PortraitPath, SelectedQuote.AnimationPath, DicQuoteTimelineByType);
+                PlayingQuote.PlayVoice(SelectedQuote.VoicePath);
             }
         }
 
@@ -494,6 +416,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
         public override void Update(GameTime gameTime)
         {
+            if (PlayingQuote != null)
+            {
+                PlayingQuote.Update(gameTime);
+            }
+
             base.Update(gameTime);
 
             if (ActiveKeyFrame >= LoopEnd)
@@ -505,6 +432,17 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             {
                 RemoveScreen(this);
             }
+        }
+
+        public override void Unload()
+        {
+            if (PlayingQuote != null)
+            {
+                PlayingQuote.Unload();
+                PlayingQuote = null;
+            }
+
+            base.Unload();
         }
 
         public void DamageEnemyUnit(int Damage)
@@ -539,11 +477,6 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
             base.BeginDraw(g);
 
             g.End();
-
-            if (ActiveCharacterSprite != null && ActiveCharacterSprite.IsAnimated)
-            {
-                ActiveCharacterSprite.ActiveAnimation.BeginDraw(g);
-            }
 
             for (int L = 0; L < ListAnimationLayer.BasicLayerCount; L++)
             {
@@ -667,27 +600,11 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
 
             DrawBox(g, new Vector2(0, ScreenHeight - VNBoxHeight), ScreenWidth, VNBoxHeight, Color.White);
 
-            if (ActiveCharacterSprite != null)
+            if (PlayingQuote != null)
             {
-                if (ActiveCharacterSprite.IsAnimated)
-                {
-                    for (int L = ActiveCharacterSprite.ActiveAnimation.ListAnimationLayer.Count - 1; L >= 0; --L)
-                    {
-                        int OriginX = (int)ActiveCharacterSprite.ActiveAnimation.AnimationOrigin.Position.X;
-
-                        g.Draw(ActiveCharacterSprite.ActiveAnimation.ListAnimationLayer[L].renderTarget,
-                            new Vector2(0, ScreenHeight - VNBoxHeight), null, Color.White, 0,
-                            new Vector2(OriginX, ActiveCharacterSprite.ActiveAnimation.AnimationOrigin.Position.Y),
-                            new Vector2(1, 1), SpriteEffects.None, 0);
-                    }
-                }
-                else
-                {
-                    g.Draw(ActiveCharacterSprite.StaticSprite,
-                        new Rectangle(20, ScreenHeight - VNBoxHeight + 15, ActiveCharacterSprite.StaticSprite.Width, ActiveCharacterSprite.StaticSprite.Height),
-                        new Rectangle(0, 0, ActiveCharacterSprite.StaticSprite.Width, ActiveCharacterSprite.StaticSprite.Height), Color.White, 0, Vector2.Zero, SpriteEffects.FlipHorizontally, 0);
-                }
+                PlayingQuote.DrawPortrait(g, new Rectangle(20, ScreenHeight - VNBoxHeight + 15, 300, VNBoxHeight - 30), SpriteEffects.FlipHorizontally);
             }
+
             if (ActiveCharacterName != null)
             {
                 g.DrawString(fntFinlanderFont, ActiveCharacterName, new Vector2(105, ScreenHeight - VNBoxHeight + 8), Color.White);

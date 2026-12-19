@@ -37,9 +37,12 @@
             this.tsmDetails = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmQuotes = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmRelationships = new System.Windows.Forms.ToolStripMenuItem();
-            this.tsmCombatSpells = new System.Windows.Forms.ToolStripMenuItem();
             this.progressionToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.inventoryToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmAIProfile = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmSetAIProfile = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmClearAIProfile = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmStartingCombat = new System.Windows.Forms.ToolStripMenuItem();
             this.gbItemInformation = new System.Windows.Forms.GroupBox();
             this.txtDescription = new System.Windows.Forms.TextBox();
             this.lblDescription = new System.Windows.Forms.Label();
@@ -52,12 +55,17 @@
             this.lblPassiveSkill = new System.Windows.Forms.Label();
             this.txtPassiveSkill = new System.Windows.Forms.TextBox();
             this.groupBox1 = new System.Windows.Forms.GroupBox();
+            this.cbKeyAttribute = new System.Windows.Forms.ComboBox();
+            this.lblKeyAttribute = new System.Windows.Forms.Label();
             this.txtDeity = new System.Windows.Forms.TextBox();
             this.btnSetDeity = new System.Windows.Forms.Button();
             this.txtClass = new System.Windows.Forms.TextBox();
             this.btnSetClass = new System.Windows.Forms.Button();
             this.txtBackground = new System.Windows.Forms.TextBox();
             this.btnSetBackground = new System.Windows.Forms.Button();
+            this.txtHeritage = new System.Windows.Forms.TextBox();
+            this.btnSetHeritage = new System.Windows.Forms.Button();
+            this.lblHeritage = new System.Windows.Forms.Label();
             this.txtAncestry = new System.Windows.Forms.TextBox();
             this.btnSetAncestry = new System.Windows.Forms.Button();
             this.cbSex = new System.Windows.Forms.ComboBox();
@@ -73,6 +81,8 @@
             this.btnAddLanguage = new System.Windows.Forms.Button();
             this.lsLanguages = new System.Windows.Forms.ListBox();
             this.gbPreview = new System.Windows.Forms.GroupBox();
+            this.txtClassDC = new System.Windows.Forms.TextBox();
+            this.lblClassDC = new System.Windows.Forms.Label();
             this.lblLevel = new System.Windows.Forms.Label();
             this.txtLevel = new System.Windows.Forms.NumericUpDown();
             this.txtInitiative = new System.Windows.Forms.TextBox();
@@ -117,6 +127,7 @@
             this.txtDeity.SuspendLayout();
             this.txtClass.SuspendLayout();
             this.txtBackground.SuspendLayout();
+            this.txtHeritage.SuspendLayout();
             this.txtAncestry.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtAge)).BeginInit();
             this.gbLanguages.SuspendLayout();
@@ -172,9 +183,10 @@
             this.tsmDetails,
             this.tsmQuotes,
             this.tsmRelationships,
-            this.tsmCombatSpells,
             this.progressionToolStripMenuItem,
-            this.inventoryToolStripMenuItem});
+            this.inventoryToolStripMenuItem,
+            this.tsmAIProfile,
+            this.tsmStartingCombat});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
             this.menuStrip1.Size = new System.Drawing.Size(954, 24);
@@ -209,24 +221,48 @@
             this.tsmRelationships.Text = "Relationships";
             this.tsmRelationships.Click += new System.EventHandler(this.tsmRelationships_Click);
             //
-            // tsmCombatSpells
-            //
-            this.tsmCombatSpells.Name = "tsmCombatSpells";
-            this.tsmCombatSpells.Size = new System.Drawing.Size(110, 20);
-            this.tsmCombatSpells.Text = "Combat Spells";
-            this.tsmCombatSpells.Click += new System.EventHandler(this.tsmCombatSpells_Click);
-            //
             // progressionToolStripMenuItem
             //
             this.progressionToolStripMenuItem.Name = "progressionToolStripMenuItem";
             this.progressionToolStripMenuItem.Size = new System.Drawing.Size(81, 20);
             this.progressionToolStripMenuItem.Text = "Progression";
+            this.progressionToolStripMenuItem.Click += new System.EventHandler(this.progressionToolStripMenuItem_Click);
             //
             // inventoryToolStripMenuItem
             //
             this.inventoryToolStripMenuItem.Name = "inventoryToolStripMenuItem";
             this.inventoryToolStripMenuItem.Size = new System.Drawing.Size(69, 20);
             this.inventoryToolStripMenuItem.Text = "Inventory";
+            //
+            // tsmAIProfile
+            //
+            this.tsmAIProfile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.tsmSetAIProfile,
+            this.tsmClearAIProfile});
+            this.tsmAIProfile.Name = "tsmAIProfile";
+            this.tsmAIProfile.Size = new System.Drawing.Size(100, 20);
+            this.tsmAIProfile.Text = "AI Profile: None";
+            //
+            // tsmSetAIProfile
+            //
+            this.tsmSetAIProfile.Name = "tsmSetAIProfile";
+            this.tsmSetAIProfile.Size = new System.Drawing.Size(180, 22);
+            this.tsmSetAIProfile.Text = "Select AI Profile";
+            this.tsmSetAIProfile.Click += new System.EventHandler(this.tsmSetAIProfile_Click);
+            //
+            // tsmClearAIProfile
+            //
+            this.tsmClearAIProfile.Name = "tsmClearAIProfile";
+            this.tsmClearAIProfile.Size = new System.Drawing.Size(180, 22);
+            this.tsmClearAIProfile.Text = "Clear AI Profile";
+            this.tsmClearAIProfile.Click += new System.EventHandler(this.tsmClearAIProfile_Click);
+            //
+            // tsmStartingCombat
+            //
+            this.tsmStartingCombat.Name = "tsmStartingCombat";
+            this.tsmStartingCombat.Size = new System.Drawing.Size(108, 20);
+            this.tsmStartingCombat.Text = "Starting Combat";
+            this.tsmStartingCombat.Click += new System.EventHandler(this.tsmStartingCombat_Click);
             //
             // gbItemInformation
             //
@@ -337,9 +373,12 @@
             //
             // groupBox1
             //
+            this.groupBox1.Controls.Add(this.cbKeyAttribute);
+            this.groupBox1.Controls.Add(this.lblKeyAttribute);
             this.groupBox1.Controls.Add(this.txtDeity);
             this.groupBox1.Controls.Add(this.txtClass);
             this.groupBox1.Controls.Add(this.txtBackground);
+            this.groupBox1.Controls.Add(this.txtHeritage);
             this.groupBox1.Controls.Add(this.txtAncestry);
             this.groupBox1.Controls.Add(this.cbSex);
             this.groupBox1.Controls.Add(this.lblSex);
@@ -348,13 +387,35 @@
             this.groupBox1.Controls.Add(this.lblDeity);
             this.groupBox1.Controls.Add(this.lblClass);
             this.groupBox1.Controls.Add(this.lblBackground);
+            this.groupBox1.Controls.Add(this.lblHeritage);
             this.groupBox1.Controls.Add(this.lblAncestry);
             this.groupBox1.Location = new System.Drawing.Point(12, 178);
             this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(395, 101);
+            this.groupBox1.Size = new System.Drawing.Size(395, 125);
             this.groupBox1.TabIndex = 74;
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "Character Information";
+            //
+            // cbKeyAttribute
+            //
+            this.cbKeyAttribute.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbKeyAttribute.Enabled = false;
+            this.cbKeyAttribute.FormattingEnabled = true;
+            this.cbKeyAttribute.Location = new System.Drawing.Point(80, 94);
+            this.cbKeyAttribute.Name = "cbKeyAttribute";
+            this.cbKeyAttribute.Size = new System.Drawing.Size(110, 21);
+            this.cbKeyAttribute.TabIndex = 78;
+            this.cbKeyAttribute.SelectionChangeCommitted += new System.EventHandler(this.cbKeyAttribute_SelectionChangeCommitted);
+            this.cbKeyAttribute.Format += new System.Windows.Forms.ListControlConvertEventHandler(this.cbKeyAttribute_Format);
+            //
+            // lblKeyAttribute
+            //
+            this.lblKeyAttribute.AutoSize = true;
+            this.lblKeyAttribute.Location = new System.Drawing.Point(6, 97);
+            this.lblKeyAttribute.Name = "lblKeyAttribute";
+            this.lblKeyAttribute.Size = new System.Drawing.Size(69, 13);
+            this.lblKeyAttribute.TabIndex = 77;
+            this.lblKeyAttribute.Text = "Key attribute:";
             //
             // txtDeity
             //
@@ -427,6 +488,39 @@
             this.btnSetBackground.Text = "...";
             this.btnSetBackground.UseVisualStyleBackColor = true;
             this.btnSetBackground.Click += new System.EventHandler(this.btnSetBackground_Click);
+            //
+            // txtHeritage
+            //
+            this.txtHeritage.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtHeritage.Controls.Add(this.btnSetHeritage);
+            this.txtHeritage.Location = new System.Drawing.Point(279, 94);
+            this.txtHeritage.Name = "txtHeritage";
+            this.txtHeritage.ReadOnly = true;
+            this.txtHeritage.Size = new System.Drawing.Size(110, 20);
+            this.txtHeritage.TabIndex = 79;
+            //
+            // btnSetHeritage
+            //
+            this.btnSetHeritage.Dock = System.Windows.Forms.DockStyle.Right;
+            this.btnSetHeritage.FlatStyle = System.Windows.Forms.FlatStyle.System;
+            this.btnSetHeritage.Location = new System.Drawing.Point(85, 0);
+            this.btnSetHeritage.Margin = new System.Windows.Forms.Padding(0);
+            this.btnSetHeritage.Name = "btnSetHeritage";
+            this.btnSetHeritage.Size = new System.Drawing.Size(21, 16);
+            this.btnSetHeritage.TabIndex = 33;
+            this.btnSetHeritage.TabStop = false;
+            this.btnSetHeritage.Text = "...";
+            this.btnSetHeritage.UseVisualStyleBackColor = true;
+            this.btnSetHeritage.Click += new System.EventHandler(this.btnSetHeritage_Click);
+            //
+            // lblHeritage
+            //
+            this.lblHeritage.AutoSize = true;
+            this.lblHeritage.Location = new System.Drawing.Point(205, 97);
+            this.lblHeritage.Name = "lblHeritage";
+            this.lblHeritage.Size = new System.Drawing.Size(50, 13);
+            this.lblHeritage.TabIndex = 80;
+            this.lblHeritage.Text = "Heritage:";
             //
             // txtAncestry
             //
@@ -530,7 +624,7 @@
             this.gbLanguages.Controls.Add(this.btnRemoveLanguage);
             this.gbLanguages.Controls.Add(this.btnAddLanguage);
             this.gbLanguages.Controls.Add(this.lsLanguages);
-            this.gbLanguages.Location = new System.Drawing.Point(12, 285);
+            this.gbLanguages.Location = new System.Drawing.Point(12, 309);
             this.gbLanguages.Name = "gbLanguages";
             this.gbLanguages.Size = new System.Drawing.Size(395, 89);
             this.gbLanguages.TabIndex = 75;
@@ -567,6 +661,8 @@
             //
             // gbPreview
             //
+            this.gbPreview.Controls.Add(this.txtClassDC);
+            this.gbPreview.Controls.Add(this.lblClassDC);
             this.gbPreview.Controls.Add(this.lblLevel);
             this.gbPreview.Controls.Add(this.txtLevel);
             this.gbPreview.Controls.Add(this.txtInitiative);
@@ -610,6 +706,23 @@
             this.gbPreview.TabStop = false;
             this.gbPreview.Text = "Preview";
             //
+            // txtClassDC
+            //
+            this.txtClassDC.Location = new System.Drawing.Point(68, 284);
+            this.txtClassDC.Name = "txtClassDC";
+            this.txtClassDC.ReadOnly = true;
+            this.txtClassDC.Size = new System.Drawing.Size(48, 20);
+            this.txtClassDC.TabIndex = 67;
+            //
+            // lblClassDC
+            //
+            this.lblClassDC.AutoSize = true;
+            this.lblClassDC.Location = new System.Drawing.Point(6, 287);
+            this.lblClassDC.Name = "lblClassDC";
+            this.lblClassDC.Size = new System.Drawing.Size(52, 13);
+            this.lblClassDC.TabIndex = 66;
+            this.lblClassDC.Text = "Class DC:";
+            //
             // lblLevel
             //
             this.lblLevel.AutoSize = true;
@@ -635,6 +748,7 @@
             0,
             0,
             0});
+            this.txtLevel.ValueChanged += new System.EventHandler(this.txtLevel_ValueChanged);
             //
             // txtInitiative
             //
@@ -870,9 +984,9 @@
             this.lblDifficultyClass.AutoSize = true;
             this.lblDifficultyClass.Location = new System.Drawing.Point(122, 80);
             this.lblDifficultyClass.Name = "lblDifficultyClass";
-            this.lblDifficultyClass.Size = new System.Drawing.Size(78, 13);
+            this.lblDifficultyClass.Size = new System.Drawing.Size(51, 13);
             this.lblDifficultyClass.TabIndex = 38;
-            this.lblDifficultyClass.Text = "Difficulty Class:";
+            this.lblDifficultyClass.Text = "Spell DC:";
             //
             // txtArmorClass
             //
@@ -951,6 +1065,7 @@
             this.txtDeity.ResumeLayout(false);
             this.txtClass.ResumeLayout(false);
             this.txtBackground.ResumeLayout(false);
+            this.txtHeritage.ResumeLayout(false);
             this.txtAncestry.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.txtAge)).EndInit();
             this.gbLanguages.ResumeLayout(false);
@@ -969,7 +1084,10 @@
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
         private System.Windows.Forms.ToolStripMenuItem tsmDetails;
         private System.Windows.Forms.ToolStripMenuItem tsmRelationships;
-        private System.Windows.Forms.ToolStripMenuItem tsmCombatSpells;
+        private System.Windows.Forms.ToolStripMenuItem tsmAIProfile;
+        private System.Windows.Forms.ToolStripMenuItem tsmSetAIProfile;
+        private System.Windows.Forms.ToolStripMenuItem tsmClearAIProfile;
+        private System.Windows.Forms.ToolStripMenuItem tsmStartingCombat;
         private System.Windows.Forms.GroupBox gbItemInformation;
         private System.Windows.Forms.Label lblName;
         private System.Windows.Forms.TextBox txtName;
@@ -993,6 +1111,8 @@
         private System.Windows.Forms.Label lblAge;
         private System.Windows.Forms.NumericUpDown txtAge;
         private System.Windows.Forms.Label lblDeity;
+        private System.Windows.Forms.ComboBox cbKeyAttribute;
+        private System.Windows.Forms.Label lblKeyAttribute;
         private System.Windows.Forms.ToolStripMenuItem progressionToolStripMenuItem;
         private System.Windows.Forms.GroupBox gbLanguages;
         private System.Windows.Forms.Button btnRemoveLanguage;
@@ -1029,6 +1149,8 @@
         private System.Windows.Forms.Label lblInitiative;
         private System.Windows.Forms.TextBox txtPerception;
         private System.Windows.Forms.Label lblPerception;
+        private System.Windows.Forms.TextBox txtClassDC;
+        private System.Windows.Forms.Label lblClassDC;
         private System.Windows.Forms.TextBox txtWill;
         private System.Windows.Forms.Label lblWill;
         private System.Windows.Forms.TextBox txtReflex;
@@ -1040,6 +1162,9 @@
         private System.Windows.Forms.Button btnSetAncestry;
         private System.Windows.Forms.TextBox txtBackground;
         private System.Windows.Forms.Button btnSetBackground;
+        private System.Windows.Forms.TextBox txtHeritage;
+        private System.Windows.Forms.Button btnSetHeritage;
+        private System.Windows.Forms.Label lblHeritage;
         private System.Windows.Forms.TextBox txtDeity;
         private System.Windows.Forms.Button btnSetDeity;
         private System.Windows.Forms.TextBox txtClass;

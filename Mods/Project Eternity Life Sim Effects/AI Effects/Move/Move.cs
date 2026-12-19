@@ -1,56 +1,47 @@
-﻿using System;
+﻿using System.ComponentModel;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    /// <summary>
+    /// A way of travelling to the Move objective. A behavior that must travel sets the objective and asks for the plan of the Move goal;
+    /// the way of travelling with the highest weight answers.
+    /// </summary>
     public abstract class MovementBehavior : LifeSimBehavior
     {
-        public const string MoveGoal = "Move";
-        public const string MoveDistance = "Distance";
+        public const string MoveGoal = CharacterAI.MoveGoal;
 
-        public MovementBehavior()
-            : base(MoveGoal, MoveGoal)
+        protected MovementBehavior(string BehaviorName)
+            : base(MoveGoal, BehaviorName)
         {
-            UpdatePrecondition(string.Empty, null);
         }
 
-        public static List<AutomatedAction> Follow(LifeSimCharacterParams Params, Vector3 EndPosition, bool Hurried, float Pace = 1f)
+        protected bool HasDestination()
         {
-            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
-            if (Params == null || Params.Owner == null)
-            {
-                return ListSteps;
-            }
+            return Params.Owner.AI.GetObjective(CharacterAI.MoveGoal) != null;
+        }
 
-            Params.Owner.Movement.MovePace = Pace;
+        protected Vector3 GetDestinationPosition()
+        {
+            return (Vector3)Params.Owner.AI.GetObjective(CharacterAI.MoveGoal);
+        }
 
-            Vector3 Goal = EndPosition;
-            object Stored = Params.Owner.AI.GetObjective(MoveGoal);
-            if (Stored is Vector3 Place)
-            {
-                Goal = Place;
-            }
-
-            FollowPath Path = Params.Owner.Navigation.PlanPath(Params.CurrentMapInfo, Goal, Hurried);
-            if (Path.Segments.Count == 0)
-            {
-                return ListSteps;
-            }
-
-            ListSteps.Add(Path);
-            return ListSteps;
+        // Null when the destination is in the chunk the character stands in.
+        protected MapInfo GetDestinationChunk()
+        {
+            return (MapInfo)Params.Owner.AI.GetObjective(CharacterAI.MoveChunkObjective);
         }
     }
 
-    public class WalkToPositionBehavior : LifeSimBehavior
+    public class WalkToPositionBehavior : MovementBehavior
     {
+        public const int WalkWeight = 2;
         private const string WalkToPositionBehaviorName = "Walk To Position";
 
-        private Vector3 EndPosition;
-
         public WalkToPositionBehavior()
-            : base(MovementBehavior.MoveGoal, WalkToPositionBehaviorName)
+            : base(WalkToPositionBehaviorName)
         {
         }
 
@@ -61,64 +52,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Clone;
         }
 
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            int CharacterSpeed = Params.Owner.DicExtraStatByName["Speed"];
-            Vector3 Direction = Vector3.Normalize(EndPosition - Params.Owner.Position);
-            //Owner.Position += Direction;
-            return true;
-        }
-
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            if (!HasDestination())
-            {
-                return new List<AutomatedAction>();
-            }
-
-            return MovementBehavior.Follow(Params, EndPosition, false);
+            return LifePlan.PlanRoute(Params.Owner, GetDestinationChunk(), GetDestinationPosition(), false, FollowPath.KeepOwnPace);
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            object ObjectivePosition;
-            if (Params == null || Params.Owner == null)
+            if (HasDestination())
             {
-                ObjectivePosition = null;
+                EligibilityWeight = WalkWeight;
             }
             else
             {
-                ObjectivePosition = Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal);
-            }
-            if (!(ObjectivePosition is Vector3))
-            {
                 EligibilityWeight = 0;
-                return;
             }
-
-            EndPosition = (Vector3)ObjectivePosition;
-            EligibilityWeight = 1;
-        }
-
-        bool HasDestination()
-        {
-            if (Params == null || Params.Owner == null)
-            {
-                return false;
-            }
-
-            return Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal) is Vector3;
         }
     }
 
-    public class RunToPositionBehavior : LifeSimBehavior
+    public class RunToPositionBehavior : MovementBehavior
     {
+        public const int HurriedWeight = 3;
+        public const int UnhurriedWeight = 1;
         private const string RunToPositionBehaviorName = "Run To Position";
 
-        private Vector3 EndPosition;
-
         public RunToPositionBehavior()
-            : base(MovementBehavior.MoveGoal, RunToPositionBehaviorName)
+            : base(RunToPositionBehaviorName)
         {
         }
 
@@ -129,50 +88,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Clone;
         }
 
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            return true;
-        }
-
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            if (Params == null || Params.Owner == null || !(Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal) is Vector3))
-            {
-                return new List<AutomatedAction>();
-            }
-
-            return MovementBehavior.Follow(Params, EndPosition, true);
+            return LifePlan.PlanRoute(Params.Owner, GetDestinationChunk(), GetDestinationPosition(), true, FollowPath.KeepOwnPace);
         }
 
+        // Running wins over walking when the objective is urgent or a personality prefers running.
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            object ObjectivePosition;
-            if (Params == null || Params.Owner == null)
+            if (!HasDestination())
             {
-                ObjectivePosition = null;
+                EligibilityWeight = 0;
+            }
+            else if (Params.Owner.Navigation.PrefersRunning())
+            {
+                EligibilityWeight = HurriedWeight;
             }
             else
             {
-                ObjectivePosition = Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal);
+                EligibilityWeight = UnhurriedWeight;
             }
-            if (!(ObjectivePosition is Vector3 Destination))
-            {
-                EligibilityWeight = 0;
-                return;
-            }
-
-            EndPosition = Destination;
-            EligibilityWeight = 1;
         }
     }
 
-    public class TiptoeBehavior : LifeSimBehavior
+    public class TiptoeBehavior : MovementBehavior
     {
         public const float Pace = 0.45f;
+        public const int TiptoeWeight = 1;
         private const string TiptoeBehaviorName = "Tiptoe";
 
         public TiptoeBehavior()
-            : base(MovementBehavior.MoveGoal, TiptoeBehaviorName)
+            : base(TiptoeBehaviorName)
         {
         }
 
@@ -183,34 +129,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Clone;
         }
 
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
-        {
-            return true;
-        }
-
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            return MovementBehavior.Follow(Params, Vector3.Zero, false, Pace);
+            return LifePlan.PlanRoute(Params.Owner, GetDestinationChunk(), GetDestinationPosition(), false, Pace);
         }
 
+        // Below walking: a weight adjustment or a personality brings it forward.
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            if (Params == null || Params.Owner == null || Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal) == null)
+            if (HasDestination())
+            {
+                EligibilityWeight = TiptoeWeight;
+            }
+            else
             {
                 EligibilityWeight = 0;
-                return;
             }
-
-            EligibilityWeight = 1;
         }
     }
 
-    public class DriveBehavior : LifeSimBehavior
+    public class DriveBehavior : MovementBehavior
     {
+        public const int DriveWeight = 4;
         private const string DriveBehaviorName = "Drive";
+        private const string CarTag = "Car";
+        private float _MinimumDistance = 640f;
 
         public DriveBehavior()
-            : base(MovementBehavior.MoveGoal, DriveBehaviorName)
+            : base(DriveBehaviorName)
         {
         }
 
@@ -218,50 +164,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DriveBehavior Clone = new DriveBehavior();
             CopyTo(Clone);
+            Clone._MinimumDistance = _MinimumDistance;
             return Clone;
         }
 
-        public override bool Execute(GameTime gameTime, NavMapGameManager Map)
+        public override void WriteConfiguration(BinaryWriter BW)
         {
-            return true;
+            base.WriteConfiguration(BW);
+            BW.Write(_MinimumDistance);
         }
 
+        public override void ReadConfiguration(BinaryReader BR)
+        {
+            base.ReadConfiguration(BR);
+            _MinimumDistance = BR.ReadSingle();
+        }
+
+        // Walks to the car the owner knows about, then drives it to the destination.
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            if (Params == null || Params.Owner == null)
-            {
-                return new List<AutomatedAction>();
-            }
+            PlayerCharacter Driver = Params.Owner;
+            BelievedObject KnownCar = Driver.AI.Belief.FindTagged(CarTag);
+            List<AutomatedAction> ListStep = LifePlan.PlanRoute(Driver, KnownCar.Chunk, KnownCar.LocalPosition, false, FollowPath.KeepOwnPace);
 
-            Params.Owner.Movement.MovePace = 1f;
-            object Stored = Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal);
-            Vector3 Goal;
-            if (Stored is Vector3 Place)
-            {
-                Goal = Place;
-            }
-            else
-            {
-                Goal = Vector3.Zero;
-            }
-            return LifePlan.Drive(Params.Owner, Goal);
+            ListStep.Add(new DriveLegAction(Driver, GetDestinationPosition()));
+            return ListStep;
         }
 
+        // The drive is a straight leg inside the chunk the driver stands in, so it only answers for a far destination of that chunk.
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
         {
-            if (Params == null || Params.Owner == null || Params.Owner.AI.Belief == null)
+            EligibilityWeight = 0;
+            if (!HasDestination() || Params.Owner.AI.Belief.FindTagged(CarTag) == null)
             {
-                EligibilityWeight = 0;
                 return;
             }
 
-            if (Params.Owner.AI.GetObjective(MovementBehavior.MoveGoal) == null || Params.Owner.AI.Belief.FindTagged("Car") == null)
+            MapInfo DestinationChunk = GetDestinationChunk();
+            if (DestinationChunk != null && DestinationChunk != Params.CurrentMapInfo)
             {
-                EligibilityWeight = 0;
                 return;
             }
 
-            EligibilityWeight = 2;
+            if (Vector3.Distance(Params.Owner.Position, GetDestinationPosition()) >= _MinimumDistance)
+            {
+                EligibilityWeight = DriveWeight;
+            }
         }
+
+        #region Properties
+
+        [Category("Driving")]
+        [Description("Shortest trip, in world units, the character takes the car for.")]
+        [DefaultValue(640f)]
+        public float MinimumDistance
+        {
+            get
+            {
+                return _MinimumDistance;
+            }
+
+            set
+            {
+                _MinimumDistance = value;
+            }
+        }
+
+        #endregion
     }
 }

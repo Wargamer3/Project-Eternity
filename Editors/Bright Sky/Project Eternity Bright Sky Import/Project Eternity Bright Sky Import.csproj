@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.Editors.BrightSkyImport</RootNamespace>
+    <AssemblyName>Project Eternity Bright Sky Import</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Editors Standalone\Bright Sky\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
+    <ProjectReference Include="..\..\..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
+    <ProjectReference Include="..\..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Dark Cloud 2 Import.cs" />
+    <Compile Include="Dark Cloud 2 Import Editor.cs" />
+    <Compile Include="Dark Cloud 2 Import Editor.Designer.cs" DependentUpon="Dark Cloud 2 Import Editor.cs" />
+    <Compile Include="Dark Cloud 2 Party Member.cs" />
+    <Compile Include="Dark Cloud 2 Sound Bank.cs" />
+    <Compile Include="Dark Cloud Asset Copy.cs" />
+    <Compile Include="Dark Cloud Bank Note.cs" />
+    <Compile Include="Dark Cloud Characters.cs" />
+    <Compile Include="Dark Cloud Executable.cs" />
+    <Compile Include="Dark Cloud Import.cs" />
+    <Compile Include="Dark Cloud Import Editor.cs" />
+    <Compile Include="Dark Cloud Import Editor.Designer.cs" DependentUpon="Dark Cloud Import Editor.cs" />
+    <Compile Include="Dark Cloud Messages.cs" />
+    <Compile Include="Dark Cloud Motion Key.cs" />
+    <Compile Include="Dark Cloud Texture Animations.cs" />
+    <Compile Include="Dark Cloud Pack.cs" />
+    <Compile Include="Dark Cloud Sequence.cs" />
+    <Compile Include="Dark Cloud Sequence Event.cs" />
+    <Compile Include="Dark Cloud Sequence Renderer.cs" />
+    <Compile Include="Dark Cloud Picture.cs" />
+    <Compile Include="Dark Cloud Reverb.cs" />
+    <Compile Include="Dark Cloud Sound Bank.cs" />
+    <Compile Include="Dark Cloud Synth Voice.cs" />
+    <Compile Include="Dark Cloud Texture Bank.cs" />
+    <Compile Include="Executable Segment.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

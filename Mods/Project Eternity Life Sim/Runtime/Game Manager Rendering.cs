@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using FMOD;
 using Microsoft.Xna.Framework;
@@ -15,33 +15,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly List<Map3DDrawable> RenderCursors;
         readonly List<Map3DDrawable> RenderWater;
         readonly List<MapInfo> RenderTerrain;
+        readonly List<MapInfo> ListVisibleForest;
+        TimeSpan ForestFrameTime;
         readonly List<LifeSimMap> RenderGrids;
         public void DrawChunks(CustomSpriteBatch g, Camera3D Camera, Action<LifeSimMap> Prepare, ZoneDraft Draft = null, PlaySession Viewer = null)
         {
+            DrawChunks(g, Camera, Prepare, Draft, Viewer, -1);
+        }
+
+        internal void DrawChunks(CustomSpriteBatch g, Camera3D Camera, Action<LifeSimMap> Prepare, ZoneDraft Draft, PlaySession Viewer, int VisibleFloor, SceneVisibility Visibility = null)
+        {
             LifeSimRenderResources.SetContent(g.GraphicsDevice, Content);
-            DungeonGlow.Clear();
-            if (Viewer != null && Viewer.InDungeon && Home.Dungeon != null && Camera != null)
+            if (Camera == null)
             {
+                UndergroundView.Reset();
+            }
+            else
+            {
+                UndergroundView.Update(Camera.CameraPosition3D);
+            }
+            DungeonGlow.Clear();
+            LifeSimRenderResources.Get(g.GraphicsDevice).DungeonLight.Hide();
+            if (Viewer != null && Viewer.InDungeon && Camera != null)
+            {
+                DungeonRun Run = Home.RunFor(Viewer);
                 int FloorIndex;
-                if (Home.Dungeon.FloorOf.TryGetValue(Viewer.PartyId, out FloorIndex))
+                if (Run.FloorOf.TryGetValue(Viewer.PartyId, out FloorIndex))
                 {
-                    DungeonFloor Floor = Home.Dungeon.Visit(FloorIndex);
+                    DungeonFloor Floor = Run.Visit(FloorIndex);
                     int X = 0;
                     int Y = 0;
-                    if (Home.Dungeon.CellX.ContainsKey(Viewer.PartyId))
+                    if (Run.CellX.ContainsKey(Viewer.PartyId))
                     {
-                        X = Home.Dungeon.CellX[Viewer.PartyId];
-                        Y = Home.Dungeon.CellY[Viewer.PartyId];
+                        X = Run.CellX[Viewer.PartyId];
+                        Y = Run.CellY[Viewer.PartyId];
                     }
 
-                    Home.Dungeon.Settle(Viewer.PartyId);
+                    Run.Settle(Viewer.PartyId);
                     float Px;
                     float Py;
                     Vector3 Focus = DungeonView.Spot(X, Y, 0);
-                    if (Home.Dungeon.PosX.TryGetValue(Viewer.PartyId, out Px) && Home.Dungeon.PosY.TryGetValue(Viewer.PartyId, out Py))
+                    if (Run.PosX.TryGetValue(Viewer.PartyId, out Px) && Run.PosY.TryGetValue(Viewer.PartyId, out Py))
                     {
                         float Feet = 0f;
-                        if (!Home.Dungeon.Altitude.TryGetValue(Viewer.PartyId, out Feet))
+                        if (!Run.Altitude.TryGetValue(Viewer.PartyId, out Feet))
                         {
                             Feet = DungeonRun.GroundAt(Floor, Px, Py);
                         }
@@ -53,71 +70,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Vector3 Eye = Matrix.Invert(Camera.View).Translation;
                     SkyDraw.Light(Clock, this, Eye);
                     SceneShade.Begin(g.GraphicsDevice);
-                    PlacedBoxDraw.Dungeon(g.GraphicsDevice, Floor, Camera.View, Camera.Projection, Eye, Focus, Home.Dungeon, FloorIndex);
-                    DungeonCharacterMind Mind;
-
-                    PartyMember SelectedPartyMember = Home.Dungeon.Party.Find(Viewer.PartyId);
-
-                    if (SelectedPartyMember != null)
+                    PlacedBoxDraw.Dungeon(g.GraphicsDevice, Floor, Camera.View, Camera.Projection, Eye, Focus, Run, FloorIndex);
+                    PartyMember ViewerMember = Run.Party.Find(Viewer.PartyId);
+                    DungeonCharacterMind Mind = null;
+                    if (ViewerMember != null && ViewerMember.Body != null)
                     {
-                        if (SelectedPartyMember.Body != null)
-                        {
-                            Mind = SelectedPartyMember.Body.DungeonMind;
-                        }
-                        else
-                        {
-                            Mind = null;
-                        }
-                    }
-                    else
-                    {
-                        Mind = null;
-                    }
-                    PlayerCharacter Target;
-
-                    DungeonCharacterMind Mind2 = Mind;
-
-                    PlayerCharacter ActionTarget2 = null;
-
-                    if (Mind2 != null)
-                    {
-                        ActionTarget2 = Mind2.ActionTarget;
+                        Mind = ViewerMember.Body.DungeonMind;
                     }
 
-                    PlayerCharacter ActionTarget3 = ActionTarget2;
-
-                    if (ActionTarget3 != null)
+                    PlayerCharacter Target = null;
+                    if (Mind != null && Mind.ActionTarget != null)
                     {
-                        Target = ActionTarget3;
+                        Target = Mind.ActionTarget;
                     }
-                    else
- if (Viewer.View == CameraStyle.Eyes || Viewer.View == CameraStyle.Orbit)
-                        {
-                            Target = Viewer.DungeonAimTarget;
-                        }
-                        else
- if (Mind != null)
-                            {
-                                Target = Mind.Target;
-                            }
-                            else
-                            {
-                                Target = null;
-                            }
+                    else if (Viewer.View == CameraStyle.Eyes || Viewer.View == CameraStyle.Orbit)
+                    {
+                        Target = Viewer.DungeonAimTarget;
+                    }
+                    else if (Mind != null)
+                    {
+                        Target = Mind.Target;
+                    }
+
                     if (Target != null && Mind != null && Mind.Visible(Target) && Target.CurrentHP > 0)
                     {
                         PlacedBoxDraw.HighlightPerson(g.GraphicsDevice, Target, Camera.View, Camera.Projection, Vector3.Zero);
                     }
-                    SceneShade.Present(g.GraphicsDevice, Camera, this, null, (Device, View, Projection) => PlacedBoxDraw.DungeonDepth(Device, Floor, View, Projection, Eye, Focus, Home.Dungeon, FloorIndex), Camera.Projection, true);
+                    SceneShade.Present(g.GraphicsDevice, Camera, this, null, (Device, View, Projection) => PlacedBoxDraw.DungeonDepth(Device, Floor, View, Projection, Eye, Focus, Run, FloorIndex), Camera.Projection, true);
                     g.Begin();
                     BeginOverlay(g);
-                    DungeonView.DrawSpellFeedback(g, Camera, Mind);
+                    DungeonView.DrawCombatFeedback(g, Camera, Mind);
                     DungeonCombatPresentation.DrawTarget(g, Camera, Mind, Target);
                     return;
                 }
             }
 
             g.End();
+            LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(g.GraphicsDevice).PassTimings;
+            PassTimings.Enabled = ShowPassTimings;
+            PassTimings.BeginFrame();
+            RenderCostFrame Costs = LifeSimRenderResources.Get(g.GraphicsDevice).Costs;
+            Costs.BeginFrame();
             Vector3 Look;
             if (Camera != null)
             {
@@ -133,21 +126,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TownMass.Prepare(this);
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Shadows);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Shadows);
             LifeSimRenderResources.Get(g.GraphicsDevice).Shadows.Render(g.GraphicsDevice, Viewer, this, Camera);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Shadows);
+            PassTimings.EndPass();
             if (Camera != null)
             {
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
+                PrecipitationShelter.Prepare(g.GraphicsDevice, Camera.CameraPosition3D);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
+            }
+
+            if (Camera != null)
+            {
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Reflection);
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
                 Viewport ReflectionPane = g.GraphicsDevice.Viewport;
                 Matrix ReflectionProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, ReflectionPane.Width / (float)Math.Max(1, ReflectionPane.Height), 1f, 10000f);
                 WaterReflection.Prepare(g.GraphicsDevice, Viewer, Camera.View, ReflectionProjection, ListUpdatedMap);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
+                PassTimings.EndPass();
             }
             SceneShade.Begin(g.GraphicsDevice);
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Lights);
+            // The light gathering draws into its maps and atlases; it counts with the effects.
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+            TavernEffects Effects = LifeSimRenderResources.Get(g.GraphicsDevice).TavernEffects;
             if (Camera != null)
             {
                 Viewport Pane = g.GraphicsDevice.Viewport;
                 Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
+                // The baked houses go first: the real-time lamp list leaves out the lamps they already hold.
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.HouseLight);
+                LifeSimRenderResources.Get(g.GraphicsDevice).HouseLight.Gather(g.GraphicsDevice, ListUpdatedMap, Look);
+                PassTimings.EndPass();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.GroundMaps);
+                LifeSimRenderResources.Get(g.GraphicsDevice).GroundMaps.Gather(g.GraphicsDevice, ListUpdatedMap, Look);
+                PassTimings.EndPass();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.LampGlow);
                 LampGlow.Gather(ListUpdatedMap, Look, Camera.View, Projection, g.GraphicsDevice);
+                PassTimings.EndPass();
+                Effects.Begin();
             }
+
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Occlusion);
             Occlusion.Gather(this, Look);
+            PassTimings.EndPass();
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+            PassTimings.EndPass();
             g.Begin();
 
             List<Map3DDrawable> ListCursors = RenderCursors;
@@ -217,6 +244,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListGrids.Add(Map);
             }
 
+            ListDrawnStructure.Clear();
+            if (Camera != null)
+            {
+                Vector3? EditorFocus = null;
+                if (Visibility != null)
+                {
+                    EditorFocus = Camera.LookAtTarget;
+                }
+                Structures.GatherBuildingView(ListTerrain, WorldAnchor.Absolute(Look), WorldStream.BuildingReleaseReach, ListDrawnStructure, EditorFocus);
+            }
+            if (Visibility != null)
+            {
+                Visibility.IncludeEditedStructures(ListDrawnStructure);
+            }
+            ListGridChunks.Clear();
+            foreach (LifeSimMap Grid in ListGrids)
+            {
+                ListGridChunks.Add(Grid.Chunk);
+            }
+            ListGridStructures.Clear();
+            Structures.Overlapping(ListGridChunks, 0f, ListGridStructures);
+            GridStructures.Clear();
+            GridStructures.UnionWith(ListGridStructures);
+            DetailedStructures.Clear();
+            DetailedStructures.UnionWith(ListDrawnStructure);
+            DetailedStructures.UnionWith(GridStructures);
             bool Sheet = Camera != null && HorizonSheet.Ready;
             if (Sheet)
             {
@@ -232,8 +285,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SelectedWho = Viewer.Controlled;
                 }
 
-                HorizonSheet.Draw(g.GraphicsDevice, Camera, Clock, this, SelectedWho);
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Horizon);
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
+                HorizonSheet.Draw(g.GraphicsDevice, Camera, Clock, this, SelectedWho, DetailedStructures, Visibility);
+                PassTimings.EndPass();
+                // The near ground may be the horizon's; the decals read its depth before it is cleared.
+                if (WorldDecals.Count > 0)
+                {
+                    SceneShade.CopySheetDepth(g.GraphicsDevice, HorizonSheet.GroundProjection);
+                }
+
                 g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1f, 0);
+                // The towns the horizon drew go back in the depth with the scene's projection, so the trees behind them stay hidden.
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Towns);
+                Viewport HorizonPane = g.GraphicsDevice.Viewport;
+                Matrix SceneProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, HorizonPane.Width / (float)Math.Max(1, HorizonPane.Height), 1f, 10000f);
+                LifeSimRenderResources.Get(g.GraphicsDevice).Shadows.DrawFarTownDepth(g.GraphicsDevice, Camera.View, SceneProjection);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
+                PassTimings.EndPass();
                 g.Begin();
             }
 
@@ -248,37 +317,106 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SelectedRider = Viewer.Controlled;
             }
 
-            DrawHeight(g, Camera, ListTerrain, SelectedRider);
+            PlayerCharacter SeeingBody = null;
+            if (Viewer != null && Viewer.View == CameraStyle.Eyes)
+            {
+                SeeingBody = Viewer.Controlled;
+            }
+
+            DrawHeight(g, Camera, ListTerrain, SelectedRider, SeeingBody, VisibleFloor, Visibility);
             g.End();
             if (!Sheet)
             {
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Sky);
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
                 SkyDraw.Draw(g.GraphicsDevice, Camera, Clock, this);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
+                PassTimings.EndPass();
             }
 
             g.Begin();
+            // Each grid counts its ground, foliage, pieces, water and people in their own categories.
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Grids);
             for (int G = 0; G < ListGrids.Count; G++)
             {
                 ListGrids[G].ClearOnDraw = false;
+                ListGrids[G].SceneVisibility = Visibility;
                 ListGrids[G].Draw(g);
+                ListGrids[G].SceneVisibility = null;
                 ListGrids[G].ClearOnDraw = true;
             }
 
+            PassTimings.EndPass();
+            if (Camera != null && WorldDecals.Count > 0)
+            {
+                g.End();
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                Viewport DecalPane = g.GraphicsDevice.Viewport;
+                Matrix DecalProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, DecalPane.Width / (float)Math.Max(1, DecalPane.Height), 1f, 10000f);
+                WorldDecals.Draw(g.GraphicsDevice, Camera.View, DecalProjection);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                g.Begin();
+            }
+
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Water);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
             for (int W = 0; W < ListWaterPass.Count; W++)
             {
                 ListWaterPass[W].DrawWater(g);
             }
 
             DrawHeightWater(g, Camera, ListTerrain);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
+            PassTimings.EndPass();
+            DrawGroundRings(g.GraphicsDevice, Camera);
+            DrawGroundPaths(g.GraphicsDevice, Camera);
 
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.EditorPreview);
             for (int C = 0; C < ListCursors.Count; C++)
             {
                 ListCursors[C].DrawCursor(g);
             }
 
-            BuildingZoneDraw.All(g.GraphicsDevice, Camera, ListUpdatedMap, Lots.Lots, Draft);
+            if (Draft != null)
+            {
+                BuildingZoneDraw.All(g.GraphicsDevice, Camera, ListUpdatedMap, Lots.Lots, Draft);
+            }
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.EditorPreview);
+            if (Camera != null && Effects.End())
+            {
+                g.End();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Effects);
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                Viewport Pane = g.GraphicsDevice.Viewport;
+                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
+                Effects.Draw(g.GraphicsDevice, Camera.View, Projection);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                PassTimings.EndPass();
+                g.Begin();
+            }
+            if (Camera != null && WorldBursts.Count > 0)
+            {
+                g.End();
+                Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                Viewport BurstPane = g.GraphicsDevice.Viewport;
+                Matrix BurstProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, BurstPane.Width / (float)Math.Max(1, BurstPane.Height), 1f, 10000f);
+                WorldBursts.Draw(g.GraphicsDevice, LifeSimRenderResources.Get(g.GraphicsDevice).Content, Camera.View, BurstProjection);
+                Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+                g.Begin();
+            }
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Weather);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
             WeatherDraw.All(g, Camera, this);
             g.End();
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
+            PassTimings.EndPass();
+            // The screen pass composes the frame from its targets; it counts with the effects.
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Present);
+            Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
             SceneShade.Present(g.GraphicsDevice, Camera, this, ListTerrain);
+            Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
+            PassTimings.EndPass();
+            PassTimings.EndFrame();
             g.Begin();
         }
 
@@ -301,7 +439,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Map == null || Map.LayerManager == null || Map.LayerManager.LayerHolderDrawable == null;
         }
 
-        void DrawHeight(CustomSpriteBatch g, Camera3D Camera, List<MapInfo> Terrain, PlayerCharacter Rider)
+        // SeeingBody is the body the camera looks out of in first person, or null.
+        void DrawHeight(CustomSpriteBatch g, Camera3D Camera, List<MapInfo> Terrain, PlayerCharacter Rider, PlayerCharacter SeeingBody, int VisibleFloor, SceneVisibility Visibility)
         {
             if (g == null || Camera == null)
             {
@@ -328,28 +467,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Focus = Vector3.Zero;
             }
             GraphicsDevice Device = g.GraphicsDevice;
-            HeightDraw.DrawLoaded(Device, LoadedGround, View, Projection);
-            if (Terrain == null || Terrain.Count == 0)
+            ForestDraw Forest = LifeSimRenderResources.Get(Device).Forest;
+            ListVisibleForest.Clear();
+            ListVisibleForest.AddRange(Terrain);
+            bool WithCanopy = Forest.ColorReady(Device);
+            foreach (MapInfo PreparedChunk in WorldStream.ByCoord.Values)
             {
-                return;
+                if (!PreparedChunk.BodyReady || !StreamingGround(PreparedChunk) || ChunkDistance(PreparedChunk, Camera.CameraPosition3D) >= WorldStream.DetailPreviewReach)
+                {
+                    continue;
+                }
+                if (!LoadedGround.Contains(PreparedChunk))
+                {
+                    LoadedGround.Add(PreparedChunk);
+                }
+                if (WithCanopy && PreparedChunk.Scatter != null && !ListVisibleForest.Contains(PreparedChunk) && !Forest.AwaitingDetail(PreparedChunk) && ForestCanopy.HasSavedTrees(PreparedChunk))
+                {
+                    ListVisibleForest.Add(PreparedChunk);
+                }
             }
-
+            LifeSimPassTimings PassTimings = LifeSimRenderResources.Get(Device).PassTimings;
+            RenderCostFrame Costs = LifeSimRenderResources.Get(Device).Costs;
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Ground);
+            Costs.BeginCategory(Device, RenderCostFrame.Categories.Ground);
+            HeightDraw.DrawView(Device, LoadedGround, View, Projection, HorizonSheet.Ready);
+            PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.RideGuide);
             RideGuide.DrawNear(Device, View, Projection, Terrain, Rider);
-
-            LifeSimRenderResources.Get(Device).Forest.DrawBlobs(Device, Terrain, View, Projection);
-            ForestScatter.Draw(Device, Terrain, View, Projection, false);
-            ForestScatter.Draw(Device, Terrain, View, Projection, true);
-
-            GrassDraw.All(Device, Terrain, View, Projection, WorldAnchor.Render(Camera.CameraPosition3D));
-
+            PassTimings.EndCpuPass();
+            Costs.EndCategory(Device, RenderCostFrame.Categories.Ground);
+            PassTimings.EndPass();
+            // In a closed cave, the rock hides the surface's trees and grass.
+            if (!UndergroundView.IsEnclosed)
+            {
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Trees);
+                Costs.BeginCategory(Device, RenderCostFrame.Categories.Trees);
+                Forest.BeginTriangleCount(Device);
+                ForestScatter.Draw(Device, ListVisibleForest, View, Projection, false, WithCanopy);
+                PassTimings.EndPass();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Leaves);
+                ForestScatter.Draw(Device, ListVisibleForest, View, Projection, true, WithCanopy);
+                Forest.EndTriangleCount();
+                Costs.EndCategory(Device, RenderCostFrame.Categories.Trees);
+                PassTimings.EndPass();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Canopy);
+                Costs.BeginCategory(Device, RenderCostFrame.Categories.Canopy);
+                ForestCanopy.DrawNear(Device, View, Projection);
+                Costs.EndCategory(Device, RenderCostFrame.Categories.Canopy);
+                PassTimings.EndPass();
+                PassTimings.BeginPass(LifeSimPassTimings.Passes.Grass);
+                Costs.BeginCategory(Device, RenderCostFrame.Categories.Grass);
+                GrassDraw.All(Device, Terrain, View, Projection, WorldAnchor.Render(Camera.CameraPosition3D));
+                Costs.EndCategory(Device, RenderCostFrame.Categories.Grass);
+                PassTimings.EndPass();
+            }
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Landmarks);
+            Costs.BeginCategory(Device, RenderCostFrame.Categories.Landmarks);
             for (int T = 0; T < Terrain.Count; T++)
             {
                 LandmarkDraw.Draw(Device, Terrain[T], View, Projection);
                 MeshChunk.Draw(Device, Terrain[T], View, Projection);
             }
 
-            DrawStructures(Device, Terrain, View, Projection, Focus, Watching);
-
+            Costs.EndCategory(Device, RenderCostFrame.Categories.Landmarks);
+            PassTimings.EndPass();
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.Structures);
+            DrawStructures(Device, Terrain, View, Projection, Focus, Watching, VisibleFloor, Visibility);
+            PassTimings.EndPass();
+            PassTimings.BeginPass(LifeSimPassTimings.Passes.People);
+            Costs.BeginCategory(Device, RenderCostFrame.Categories.People);
+            Costs.BeginGroup(Device, "Characters", RenderCostFrame.Categories.People, "Characters", null, Vector3.Zero);
+            int DrawnCharacters = 0;
             for (int T = 0; T < Terrain.Count; T++)
             {
                 MapInfo Info = Terrain[T];
@@ -367,72 +554,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift);
+                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody);
+                    DrawnCharacters++;
                 }
             }
+
+            Costs.EndGroup(Device, DrawnCharacters, false);
+            Costs.EndCategory(Device, RenderCostFrame.Categories.People);
+            PassTimings.EndPass();
         }
 
         // Structures are drawn once from their indexed bounds, including when those bounds cross chunks.
-        void DrawStructures(GraphicsDevice Device, List<MapInfo> Terrain, Matrix View, Matrix Projection, Vector3 Focus, bool Watching)
+        void DrawStructures(GraphicsDevice Device, List<MapInfo> Terrain, Matrix View, Matrix Projection, Vector3 Focus, bool Watching, int VisibleFloor, SceneVisibility Visibility)
         {
             const float ModelSlack = 32f;
-            PieceSight Sight = PlacedBoxDraw.SightOf(View, Projection, 0, false, Focus, Watching);
-            foreach (MapInfo ActiveChunk in Terrain)
+            PieceSight Sight = PlacedBoxDraw.SightOf(View, Projection, Math.Max(0, VisibleFloor), VisibleFloor >= 0, Focus, Watching);
+            Sight.Visibility = Visibility;
+            HeightField Ground = null;
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
+            RenderCostFrame Costs = Resources.Costs;
+            Costs.BeginCategory(Device, RenderCostFrame.Categories.Pieces);
+            foreach (MapInfo ChunkToDraw in Terrain)
             {
-                PlacedBoxDraw.AimPaths(ActiveChunk.LooseBuildings);
-                PlacedBoxDraw.Pieces(Device, ActiveChunk.LooseFurniture, ActiveChunk.LooseBuildings, ChunkOrigin.Near(ActiveChunk), ActiveChunk.Heights, Sight);
-                PlacedBoxDraw.ResourceNodes(Device, ActiveChunk, ChunkOrigin.Near(ActiveChunk), Sight);
+                if (Ground == null)
+                {
+                    Ground = ChunkToDraw.Heights;
+                }
+                Costs.BeginChunkGroup(Device, "Ground props ", ChunkToDraw, RenderCostFrame.Categories.Pieces, "Pieces");
+                PlacedBoxDraw.AimPaths(ChunkToDraw.LooseBuildings);
+                PlacedBoxDraw.Pieces(Device, ChunkToDraw.LooseFurniture, ChunkToDraw.LooseBuildings, ChunkOrigin.Near(ChunkToDraw), ChunkToDraw.Heights, Sight);
+                PlacedBoxDraw.ResourceNodes(Device, ChunkToDraw, ChunkOrigin.Near(ChunkToDraw), Sight);
+                Costs.EndPieceGroup(Device);
             }
 
-            ListDrawnStructure.Clear();
-            Structures.Overlapping(Terrain, 0f, ListDrawnStructure);
+            Costs.EndCategory(Device, RenderCostFrame.Categories.Pieces);
             if (ListDrawnStructure.Count == 0)
             {
                 return;
             }
 
+            Costs.BeginCategory(Device, RenderCostFrame.Categories.Structures);
+            RoadRibbon.DrawTileJoints(Device, View, Projection, ListDrawnStructure, Terrain);
             BoundingFrustum Frustum = new BoundingFrustum(View * Projection);
+            string NextFurnishing = null;
             foreach (Structure ActiveStructure in ListDrawnStructure)
             {
                 BoundingBox Bounds = ActiveStructure.Bounds;
-                bool DrawnByGrid = false;
-                HeightField Ground = null;
-                foreach (MapInfo ActiveChunk in Terrain)
-                {
-                    if (Ground == null)
-                    {
-                        Ground = ActiveChunk.Heights;
-                    }
-
-                    LifeSimMap Grid;
-                    if (ActiveChunk.MapMapContainer == null)
-                    {
-                        Grid = null;
-                    }
-                    else
-                    {
-                        Grid = ActiveChunk.MapMapContainer.ActiveMap as LifeSimMap;
-                    }
-                    float MinX;
-                    float MinY;
-                    float MaxX;
-                    float MaxY;
-                    if (Grid != null && Grid.LayerManager != null && Grid.LayerManager.LayerHolderDrawable != null && StructureWorld.RectOf(ActiveChunk, 0f, out MinX, out MinY, out MaxX, out MaxY)
-                        && Bounds.Min.X <= MaxX && Bounds.Max.X >= MinX && Bounds.Min.Y <= MaxY && Bounds.Max.Y >= MinY)
-                    {
-                        DrawnByGrid = true;
-                        break;
-                    }
-                }
-
-                if (DrawnByGrid)
+                if (GridStructures.Contains(ActiveStructure))
                 {
                     continue;
                 }
 
                 if (!ActiveStructure.PiecesLoaded)
                 {
-                    TownMass.DrawProxy(Device, ActiveStructure, View, Projection);
+                    if (Visibility == null || Visibility.ShowsProxy(ActiveStructure))
+                    {
+                        Costs.BeginStructureGroup(Device, ActiveStructure, RenderCostFrame.Categories.Structures, "Proxy");
+                        TownMass.DrawProxy(Device, ActiveStructure, View, Projection);
+                        Costs.EndGroup(Device, 0, false);
+                    }
                     continue;
                 }
 
@@ -443,8 +623,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (!PlacedBoxDraw.ExteriorModelsReady(Device, ActiveStructure))
+                {
+                    if (Visibility == null || Visibility.ShowsProxy(ActiveStructure))
+                    {
+                        Costs.BeginStructureGroup(Device, ActiveStructure, RenderCostFrame.Categories.Structures, "Proxy");
+                        TownMass.DrawProxy(Device, ActiveStructure, View, Projection);
+                        Costs.EndGroup(Device, 0, false);
+                    }
+                    continue;
+                }
+                List<FurnitureItem> ListFurniture = ActiveStructure.Furniture;
+                string PendingFurnishing = PlacedBoxDraw.GetPendingFurnishing(Resources, ActiveStructure);
+                if (PendingFurnishing != null)
+                {
+                    ListFurniture = null;
+                    if (NextFurnishing == null)
+                    {
+                        NextFurnishing = PendingFurnishing;
+                    }
+                }
+                Costs.BeginStructureGroup(Device, ActiveStructure, RenderCostFrame.Categories.Structures, "Pieces");
                 PlacedBoxDraw.AimPaths(ActiveStructure.Buildings);
-                PlacedBoxDraw.Pieces(Device, ActiveStructure.Furniture, ActiveStructure.Buildings, ChunkOrigin.Near(ActiveStructure.OriginX, ActiveStructure.OriginY), Ground, ActiveStructure, Sight);
+                PlacedBoxDraw.Pieces(Device, ListFurniture, ActiveStructure.Buildings, ChunkOrigin.Near(ActiveStructure.OriginX, ActiveStructure.OriginY), Ground, ActiveStructure, Sight);
+                Costs.EndPieceGroup(Device);
+            }
+            Costs.EndCategory(Device, RenderCostFrame.Categories.Structures);
+            if (NextFurnishing != null)
+            {
+                PlacedBoxDraw.PlacedModelReady(Resources, NextFurnishing);
             }
         }
 
@@ -472,7 +679,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WaterDraw.All(Device, Content, Info.Water, null, Info.Tracks, View, Projection, ChunkOrigin.Near(Info), Eye, Info.Heights, Info);
             }
 
-            Ocean.Draw(Device, View, Projection, Terrain);
+            // DrawHeight also draws the loaded ground past the visible chunks. Its sea bed would cover the far ocean without its own water.
+            ListOceanChunk.Clear();
+            ListOceanChunk.AddRange(Terrain);
+            foreach (MapInfo DrawnGround in LoadedGround)
+            {
+                if (!ListOceanChunk.Contains(DrawnGround))
+                {
+                    ListOceanChunk.Add(DrawnGround);
+                }
+            }
+
+            if (!UndergroundView.IsEnclosed)
+            {
+                Ocean.Draw(Device, View, Projection, ListOceanChunk);
+            }
         }
 
         public void BeginOverlay(CustomSpriteBatch g)
@@ -513,6 +734,246 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.DepthStencilState = PreviousDepth;
             Device.RasterizerState = PreviousRasterizer;
             g.Begin();
+        }
+
+        // A flat ring of Radius around Center, an absolute position on the ground, drawn over the scene so walls and grass do not hide it.
+        // Center is in absolute world space. The ring shows this frame, under the characters.
+        public void AddGroundRing(Vector3 Center, float Radius, float Thickness, Color RingColor)
+        {
+            ListGroundRing.Add(new GroundRing(Center, Radius, Thickness, RingColor));
+        }
+
+        // A line through the points, absolute positions on the ground, drawn like the rings. It shows this frame.
+        public void AddGroundPath(List<Vector3> ListPoint, float Thickness, Color PathColor)
+        {
+            if (ListPoint.Count >= 2)
+            {
+                ListGroundPath.Add(new GroundPath(ListPoint, Thickness, PathColor));
+            }
+        }
+
+        // The paths lie on the terrain or the water over it where their points stand there, and stay at their own height elsewhere, such as on a floor.
+        // Like the rings, they read the depth of the scene without writing it.
+        void DrawGroundPaths(GraphicsDevice Device, Camera3D Camera)
+        {
+            if (ListGroundPath.Count == 0 || Camera == null || Device.Viewport.Height <= 0)
+            {
+                return;
+            }
+
+            float Aspect = Device.Viewport.Width / Convert.ToSingle(Device.Viewport.Height);
+            if (CursorEffect == null)
+            {
+                CursorEffect = new BasicEffect(Device);
+                CursorEffect.VertexColorEnabled = true;
+            }
+
+            BlendState PreviousBlend = Device.BlendState;
+            DepthStencilState PreviousDepth = Device.DepthStencilState;
+            RasterizerState PreviousRasterizer = Device.RasterizerState;
+            Device.BlendState = BlendState.NonPremultiplied;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            Device.RasterizerState = RasterizerState.CullNone;
+            CursorEffect.View = Camera.View;
+            CursorEffect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            foreach (GroundPath ActivePath in ListGroundPath)
+            {
+                Vector3 Origin = ActivePath.ListPoint[0];
+                BuildGroundPath(ActivePath, Origin);
+                if (ListGroundPathVertex.Count == 0)
+                {
+                    continue;
+                }
+
+                VertexPositionColor[] ArrayVertex = ListGroundPathVertex.ToArray();
+                CursorEffect.World = Matrix.CreateTranslation(WorldAnchor.Render(Origin));
+                foreach (EffectPass ActivePass in CursorEffect.CurrentTechnique.Passes)
+                {
+                    ActivePass.Apply();
+                    Device.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayVertex, 0, ArrayVertex.Length / 3);
+                }
+            }
+
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRasterizer;
+        }
+
+        // Cuts the path into short pieces lifted onto the ground under them, then lays a flat band of the path's thickness along them, relative to Origin.
+        void BuildGroundPath(GroundPath ActivePath, Vector3 Origin)
+        {
+            ListGroundPathVertex.Clear();
+            List<Vector3> ListSample = new List<Vector3>();
+            for (int P = 1; P < ActivePath.ListPoint.Count; P++)
+            {
+                Vector3 From = ActivePath.ListPoint[P - 1];
+                Vector3 To = ActivePath.ListPoint[P];
+                float Across = new Vector2(To.X - From.X, To.Z - From.Z).Length();
+                int Pieces = Math.Max(1, Convert.ToInt32(MathF.Ceiling(Across / GroundPathStep)));
+                int First = 1;
+                if (P == 1)
+                {
+                    First = 0;
+                }
+
+                for (int S = First; S <= Pieces; S++)
+                {
+                    Vector3 Sample = Vector3.Lerp(From, To, S / Convert.ToSingle(Pieces));
+                    float Ground;
+                    if (GetGroundRingSurface(Sample.X, Sample.Z, out Ground) && Math.Abs(Ground - Sample.Y) <= GroundRingTerrainTolerance)
+                    {
+                        Sample.Y = Ground;
+                    }
+
+                    ListSample.Add(Sample + new Vector3(0f, GroundRingLift, 0f) - Origin);
+                }
+            }
+
+            float HalfWidth = ActivePath.Thickness * 0.5f;
+            for (int S = 1; S < ListSample.Count; S++)
+            {
+                Vector3 Start = ListSample[S - 1];
+                Vector3 End = ListSample[S];
+                Vector2 Along = new Vector2(End.X - Start.X, End.Z - Start.Z);
+                if (Along.LengthSquared() <= .0001f)
+                {
+                    continue;
+                }
+
+                Along.Normalize();
+                Vector3 Side = new Vector3(-Along.Y, 0f, Along.X) * HalfWidth;
+                ListGroundPathVertex.Add(new VertexPositionColor(Start - Side, ActivePath.PathColor));
+                ListGroundPathVertex.Add(new VertexPositionColor(Start + Side, ActivePath.PathColor));
+                ListGroundPathVertex.Add(new VertexPositionColor(End + Side, ActivePath.PathColor));
+                ListGroundPathVertex.Add(new VertexPositionColor(Start - Side, ActivePath.PathColor));
+                ListGroundPathVertex.Add(new VertexPositionColor(End + Side, ActivePath.PathColor));
+                ListGroundPathVertex.Add(new VertexPositionColor(End - Side, ActivePath.PathColor));
+            }
+        }
+
+        // The rings follow the terrain or the water over it when their center stands there. Elsewhere, such as on a floor of a building, they stay flat at the center's height.
+        // They are drawn after the water, so it does not cover them, and read the depth of the scene without writing it: the ground, walls and characters in front hide them.
+        void DrawGroundRings(GraphicsDevice Device, Camera3D Camera)
+        {
+            if (ListGroundRing.Count == 0 || Camera == null || Device.Viewport.Height <= 0)
+            {
+                return;
+            }
+
+            float Aspect = Device.Viewport.Width / (float)Device.Viewport.Height;
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix View = Camera.View;
+
+            if (CursorEffect == null)
+            {
+                CursorEffect = new BasicEffect(Device);
+                CursorEffect.VertexColorEnabled = true;
+            }
+
+            BlendState PreviousBlend = Device.BlendState;
+            DepthStencilState PreviousDepth = Device.DepthStencilState;
+            RasterizerState PreviousRasterizer = Device.RasterizerState;
+            Device.BlendState = BlendState.NonPremultiplied;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            Device.RasterizerState = RasterizerState.CullNone;
+            CursorEffect.View = View;
+            CursorEffect.Projection = Projection;
+            foreach (GroundRing ActiveRing in ListGroundRing)
+            {
+                BuildGroundRing(ActiveRing);
+                CursorEffect.World = Matrix.CreateTranslation(WorldAnchor.Render(ActiveRing.Center));
+                foreach (EffectPass ActivePass in CursorEffect.CurrentTechnique.Passes)
+                {
+                    ActivePass.Apply();
+                    Device.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayGroundRing, 0, GroundRingSegments * 2);
+                }
+            }
+
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRasterizer;
+        }
+
+        // Fills the vertices of the ring around its center, each lifted above the ground under it.
+        void BuildGroundRing(GroundRing ActiveRing)
+        {
+            float CenterGround;
+            bool FollowsGround = GetGroundRingSurface(ActiveRing.Center.X, ActiveRing.Center.Z, out CenterGround) && Math.Abs(CenterGround - ActiveRing.Center.Y) <= GroundRingTerrainTolerance;
+            float Inner = Math.Max(0f, ActiveRing.Radius - ActiveRing.Thickness * 0.5f);
+            float Outer = ActiveRing.Radius + ActiveRing.Thickness * 0.5f;
+            for (int S = 0; S < GroundRingSegments; S++)
+            {
+                float StartAngle = MathHelper.TwoPi * S / GroundRingSegments;
+                float EndAngle = MathHelper.TwoPi * (S + 1) / GroundRingSegments;
+                Vector3 StartInner = GetGroundRingPoint(ActiveRing, StartAngle, Inner, FollowsGround);
+                Vector3 StartOuter = GetGroundRingPoint(ActiveRing, StartAngle, Outer, FollowsGround);
+                Vector3 EndInner = GetGroundRingPoint(ActiveRing, EndAngle, Inner, FollowsGround);
+                Vector3 EndOuter = GetGroundRingPoint(ActiveRing, EndAngle, Outer, FollowsGround);
+                ArrayGroundRing[S * 6] = new VertexPositionColor(StartInner, ActiveRing.RingColor);
+                ArrayGroundRing[S * 6 + 1] = new VertexPositionColor(StartOuter, ActiveRing.RingColor);
+                ArrayGroundRing[S * 6 + 2] = new VertexPositionColor(EndOuter, ActiveRing.RingColor);
+                ArrayGroundRing[S * 6 + 3] = new VertexPositionColor(StartInner, ActiveRing.RingColor);
+                ArrayGroundRing[S * 6 + 4] = new VertexPositionColor(EndOuter, ActiveRing.RingColor);
+                ArrayGroundRing[S * 6 + 5] = new VertexPositionColor(EndInner, ActiveRing.RingColor);
+            }
+        }
+
+        // A point of the ring relative to its center.
+        static Vector3 GetGroundRingPoint(GroundRing ActiveRing, float Angle, float Distance, bool FollowsGround)
+        {
+            float OffsetX = MathF.Cos(Angle) * Distance;
+            float OffsetZ = MathF.Sin(Angle) * Distance;
+            float Height = 0f;
+            float Ground;
+            if (FollowsGround && GetGroundRingSurface(ActiveRing.Center.X + OffsetX, ActiveRing.Center.Z + OffsetZ, out Ground))
+            {
+                Height = Ground - ActiveRing.Center.Y;
+            }
+
+            return new Vector3(OffsetX, Height + GroundRingLift, OffsetZ);
+        }
+
+        // The height a ring lies on at an absolute point: the terrain, or the water over it, with the sea's waves as the ocean draws them.
+        static bool GetGroundRingSurface(float WorldX, float WorldZ, out float Surface)
+        {
+            Surface = 0f;
+            WorldSlot Slot = WorldStream.Slot;
+            if (Slot == null)
+            {
+                return false;
+            }
+
+            int ChunkX = Convert.ToInt32(MathF.Floor(WorldX / Slot.ChunkSize));
+            int ChunkZ = Convert.ToInt32(MathF.Floor(WorldZ / Slot.ChunkSize));
+            MapInfo Chunk;
+            if (!WorldStream.ByCoord.TryGetValue(WorldStream.Key(ChunkX, ChunkZ), out Chunk) || Chunk.Heights == null)
+            {
+                return false;
+            }
+
+            Vector2 Local = new Vector2(WorldX, WorldZ) - StructureWorld.OriginOf(Chunk);
+            float Ground;
+            float SlopeX;
+            float SlopeY;
+            if (!Chunk.Heights.Sample(Local.X, Local.Y, out Ground, out SlopeX, out SlopeY))
+            {
+                return false;
+            }
+
+            Surface = Ground;
+            if (Chunk.Water != null)
+            {
+                Surface = Math.Max(Surface, HorizonSheet.WaterLevelAt(Chunk.Water, Local.X, Local.Y, Ground));
+            }
+
+            if (Ocean.Covers(Ground))
+            {
+                float WaveLimit = (Ocean.Level - Ground) * Ocean.MaximumWaveDepthFraction;
+                float Wave = Math.Clamp(Ocean.HeightAt(WorldX, WorldZ) - Ocean.Level, -WaveLimit, WaveLimit);
+                Surface = Math.Max(Surface, Ocean.Level + Wave);
+            }
+
+            return true;
         }
 
         // Debug: outlines every physics collider near the camera, drawn through walls.
@@ -593,7 +1054,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         {
                             if (ActiveFurniture != null && ActiveFurniture.BlocksBody())
                             {
-                                AddWalkBox(ActiveFurniture.Body, Frame, Color.Orange);
+                                foreach (BoxVolume Solid in ActiveFurniture.CollisionVolumes())
+                                {
+                                    AddWalkBox(Solid, Frame, Color.Orange);
+                                }
                             }
                         }
                     }
@@ -610,6 +1074,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             if (ActiveBuilding.BlocksBody())
                             {
                                 AddWalkBox(ActiveBuilding.Body, Frame, Color.Orange);
+                            }
+                            if (ActiveBuilding.BlocksWithModel())
+                            {
+                                foreach (BoxVolume Solid in ActiveBuilding.ModelSolids())
+                                {
+                                    AddWalkBox(Solid, Frame, Color.Orange);
+                                }
                             }
 
                             BoxVolume Hull;
@@ -713,7 +1184,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Best;
         }
 
-        static float ChunkDistance(MapInfo Info, Vector3 Eye)
+        internal static float ChunkDistance(MapInfo Info, Vector3 Eye)
         {
             if (Info == null || Info.MapMapContainer == null)
             {

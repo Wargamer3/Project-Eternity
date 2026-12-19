@@ -81,9 +81,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             LapRewardAnnounced = CastleTerrain.CompleteCastleArrival(Map, ActivePlayer, true);
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
-            LapIntro.Update(GameTime);
+            LapIntro.Update(gameTime);
             bool Confirmed = InputHelper.InputConfirmPressed();
             if (!LapRewardAnnounced && (!LapIntro.IsIntro || Confirmed))
             {

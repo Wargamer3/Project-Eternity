@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.ComponentModel;
 using System.Collections.Generic;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -11,6 +12,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 {
     public abstract class VisibleTimeline : Timeline
     {
+        [Browsable(false)]
+        public bool HasSceneRendering { get; }
+        [Browsable(false)]
+        public readonly bool QueuesWorldModels;
         public Dictionary<int, VisibleAnimationObjectKeyFrame> DicAnimationKeyFrame;
 
         public int _SpawnFrame;
@@ -32,9 +37,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public int NextEventKeyFrame;
         protected VisibleAnimationObjectKeyFrame NextEvent;
 
-        public VisibleTimeline(string TimelineEventType, string Name)
+        public VisibleTimeline(string TimelineEventType, string Name, bool HasSceneRendering = false, bool QueuesWorldModels = false)
             : base(TimelineEventType, Name)
         {
+            this.HasSceneRendering = HasSceneRendering;
+            this.QueuesWorldModels = QueuesWorldModels;
             DicAnimationKeyFrame = new Dictionary<int, VisibleAnimationObjectKeyFrame>();
             CanDelete = true;
             NextEvent = null;
@@ -43,7 +50,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         public VisibleTimeline(VisibleTimeline Clone)
-            : this(Clone._TimelineEventType, Clone._TimelineEventType)
+            : this(Clone._TimelineEventType, Clone._TimelineEventType, Clone.HasSceneRendering, Clone.QueuesWorldModels)
         {
             _SpawnFrame = Clone._SpawnFrame;
             _DeathFrame = Clone._DeathFrame;
@@ -53,9 +60,11 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             GroupIndex = Clone.GroupIndex;
         }
 
-        public VisibleTimeline(BinaryReader BR, string TimelineEventType)
+        public VisibleTimeline(BinaryReader BR, string TimelineEventType, bool HasSceneRendering = false, bool QueuesWorldModels = false)
             : base(BR, TimelineEventType)
         {
+            this.HasSceneRendering = HasSceneRendering;
+            this.QueuesWorldModels = QueuesWorldModels;
             _SpawnFrame = BR.ReadInt32();
             _DeathFrame = BR.ReadInt32();
 
@@ -107,8 +116,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public abstract void BeginDraw(CustomSpriteBatch g);
 
         public abstract void Draw(CustomSpriteBatch g, bool IsInEditMode);
-        public virtual bool HasSceneRendering => false;
         public virtual void Draw3D(CustomSpriteBatch g, bool IsInEditMode, Matrix TransformationMatrix2D, Matrix WorldViewProjection)
+        {
+        }
+
+        public virtual void DrawWorld(GraphicsDevice Graphics, Vector2 Origin, Matrix World, Matrix View, Matrix Projection, int Frame, SceneLighting Lighting, float WorldOpacity)
+        {
+        }
+
+        public virtual void QueueWorldModels(GraphicsDevice Graphics, Vector2 Origin, Matrix World, Matrix View, Matrix Projection, int Frame, SceneLighting Lighting, AnimatedModelDrawBatch ModelBatch, float WorldOpacity)
         {
         }
 
@@ -323,57 +339,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             if (DicAnimationKeyFrame.ContainsKey(EventKeyFrameOld) && DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode.Count > 0)
             {
 
-        #region Bezier Curve
-                float t = ProgressionValue;
-
-                float x0 = PositionOld.X;
-                float x2 = DicAnimationKeyFrame[NextEventKeyFrame].Position.X;
-                float y0 = PositionOld.Y;
-                float y2 = DicAnimationKeyFrame[NextEventKeyFrame].Position.Y;
-
-                int n = DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode.Count + 1;
-                double ResultX = Math.Pow(1 - t, n) * x0;
-                double ResultY = Math.Pow(1 - t, n) * y0;
-
-                int nFac = 1;
-                for (int K = 1; K <= n; K++)
-                {
-                    nFac *= K;
-                }
-
-
-                for (int N = 0; N < DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode.Count; N++)
-                {
-                    int i = N + 1;
-
-                    int niFac = 1;
-                    int iFac = 1;
-
-                    for (int K = 1; K <= n - i; K++)
-                    {
-                        niFac *= K;
-                    }
-
-
-                    for (int K = 1; K <= i; K++)
-                    {
-                        iFac *= K;
-                    }
-
-
-                    int nChoosek = nFac / (niFac * iFac);
-
-                    //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
-                    ResultX += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode[N].X;
-                    ResultY += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode[N].Y;
-                }
-
-                ResultX += Math.Pow(t, n) * x2;
-                ResultY += Math.Pow(t, n) * y2;
-
-                Position = new Vector2((float)ResultX, (float)ResultY);
-
-        #endregion
+                Position = GetBezierPosition(PositionOld, DicAnimationKeyFrame[NextEventKeyFrame].Position, DicAnimationKeyFrame[EventKeyFrameOld].ListSpecialEffectNode, ProgressionValue);
             }
             else
             {
@@ -390,6 +356,59 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             {
                 NextEvent = null;
             }
+        }
+
+        protected static Vector2 GetBezierPosition(Vector2 Start, Vector2 End, List<Vector2> ListControlPoint, float Progression)
+        {
+            float t = Progression;
+
+            float x0 = Start.X;
+            float x2 = End.X;
+            float y0 = Start.Y;
+            float y2 = End.Y;
+
+            int n = ListControlPoint.Count + 1;
+            double ResultX = Math.Pow(1 - t, n) * x0;
+            double ResultY = Math.Pow(1 - t, n) * y0;
+
+            int nFac = 1;
+            for (int K = 1; K <= n; K++)
+            {
+                nFac *= K;
+            }
+
+
+            for (int N = 0; N < ListControlPoint.Count; N++)
+            {
+                int i = N + 1;
+
+                int niFac = 1;
+                int iFac = 1;
+
+                for (int K = 1; K <= n - i; K++)
+                {
+                    niFac *= K;
+                }
+
+
+                for (int K = 1; K <= i; K++)
+                {
+                    iFac *= K;
+                }
+
+
+                int nChoosek = nFac / (niFac * iFac);
+
+                //n! / ((n-i)!*i!) * ((1 - t)^(n-1)) * (t ^ i) * Point[i]
+                ResultX += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * ListControlPoint[N].X;
+                ResultY += nChoosek * Math.Pow(1 - t, n - i) * Math.Pow(t, i) * ListControlPoint[N].Y;
+            }
+
+            ResultX += Math.Pow(t, n) * x2;
+            ResultY += Math.Pow(t, n) * y2;
+
+            return new Vector2((float)ResultX, (float)ResultY);
+
         }
 
         public virtual void OnUpdatePosition(Vector2 Translation)

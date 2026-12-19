@@ -472,19 +472,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    // The real-time lamps. Each lamp has its own color times intensity, its reach, and its schedule: a night lamp lights only while the
+    // sun is below the horizon, and no bake ever holds it, so it can switch on and off.
     public static class LampGlow
     {
         public const int Tile = 16;
         public const int MaxLights = 64;
         public const int PerTile = 16;
         const int Packets = PerTile / 4;
+        // The reach of a plain lamp, in world units, unless its LightReach replaces it.
+        public const float DefaultReach = 14f * PracticeMath.UnitsPerMeter;
 
         public static readonly Vector4[] Lights;
+        // Parallel to Lights: rgb holds the lamp's color times its intensity, w is 1 when ground maps bake the lamp, so a mapped
+        // ground leaves it out.
+        public static readonly Vector4[] ArrayLightColor;
         public static int Count;
         public static Vector2 Grid;
         public static Vector2 Origin;
         public static Texture2D Tiles;
         public static readonly Vector3 Color;
+        // The light of a carried flame, such as a torch or a lantern, and of a magical light, such as an everlight crystal, at full strength.
+        static readonly Vector3 FlameColor;
+        static readonly Vector3 MagicalLightColor;
+        // A carried light shines from about the height of the hand that holds it.
+        const float CarriedLightHeight = 1.2f * PracticeMath.UnitsPerMeter;
+        // A light that sheds only dim light, such as a candle, glows at this part of a bright light's strength.
+        const float DimOnlyStrength = 0.4f;
 
         static readonly float[] Best;
         static readonly float[] SpanX;
@@ -495,13 +509,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static Color[] Pixels;
         static readonly List<Structure> Nearby;
         static readonly List<PieceGroup> Groups;
-        const float Reach = 14f * PracticeMath.UnitsPerMeter;
+        static readonly Dictionary<string, Vector4> DicModelLights;
 
         static LampGlow()
         {
             Lights = new Vector4[MaxLights];
+            ArrayLightColor = new Vector4[MaxLights];
             Grid = new Vector2(1f, 1f);
             Color = new Vector3(1f, 0.78f, 0.42f);
+            FlameColor = new Vector3(1f, 0.62f, 0.28f);
+            MagicalLightColor = new Vector3(0.86f, 0.92f, 1f);
             Best = new float[MaxLights];
             SpanX = new float[MaxLights];
             SpanY = new float[MaxLights];
@@ -511,8 +528,100 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Pixels = new Color[1];
             Nearby = new List<Structure>();
             Groups = new List<PieceGroup>();
+            DicModelLights = new Dictionary<string, Vector4>(StringComparer.OrdinalIgnoreCase);
         }
 
+        internal static Vector4 ModelLight(FurnitureItem Item, Vector3 Shift)
+        {
+            if (string.IsNullOrEmpty(Item.Model) || Item.ModelMeters <= 0f)
+            {
+                return Vector4.Zero;
+            }
+
+            Vector4 LocalLight;
+            if (!DicModelLights.TryGetValue(Item.Model, out LocalLight))
+            {
+                LocalLight = ReadModelLight(Item.Model);
+                DicModelLights.Add(Item.Model, LocalLight);
+            }
+
+            float Scale = Item.Height / Item.ModelMeters;
+            Vector3 Feet = new Vector3(Item.Position.X, Item.Position.Z, Item.Position.Y) + Shift;
+            Vector3 Offset = new Vector3(LocalLight.X, LocalLight.Y, LocalLight.Z) + Item.ModelShift;
+            Vector3 Position = Vector3.Transform(Offset * Scale, Matrix.CreateRotationY(-Item.Angle)) + Feet;
+            return new Vector4(Position, LocalLight.W * Scale);
+        }
+
+        static Vector4 ReadModelLight(string FilePath)
+        {
+            if (!System.IO.File.Exists(FilePath))
+            {
+                return Vector4.Zero;
+            }
+
+            SharpGLTF.Schema2.ModelRoot Model = SharpGLTF.Schema2.ModelRoot.Load(FilePath);
+            foreach (SharpGLTF.Schema2.Node LightNode in SharpGLTF.Schema2.Node.Flatten(Model.DefaultScene))
+            {
+                SharpGLTF.Schema2.PunctualLight Light = LightNode.PunctualLight;
+                if (Light != null && Light.LightType == SharpGLTF.Schema2.PunctualLightType.Point && Light.Intensity > 0f && Light.Range > 0f && float.IsFinite(Light.Range))
+                {
+                    System.Numerics.Vector3 Position = LightNode.WorldMatrix.Translation;
+                    return new Vector4(Position.X, Position.Y, Position.Z, Light.Range);
+                }
+            }
+            return Vector4.Zero;
+        }
+
+        // A lamp's bulb in the frame Shift moves it into, with its reach in w, in world units. A LightReach above 0 replaces the reach
+        // of the model's light or the plain lamp's.
+        public static bool HasLampLight(FurnitureItem Item, Vector3 Shift, out Vector4 Light)
+        {
+            Light = Vector4.Zero;
+            if (Item.Interaction == "Lamp")
+            {
+                float Head = Math.Max(Item.Height, 1.4f) * 0.75f;
+                Light = new Vector4(new Vector3(Item.Position.X, Item.Position.Z + Head, Item.Position.Y) + Shift, DefaultReach);
+            }
+            else
+            {
+                CatalogItem Card = BuildCatalog.Find(Item.Interaction);
+                if (Card == null || !Card.HasPointLight)
+                {
+                    return false;
+                }
+
+                Light = ModelLight(Item, Shift);
+                if (Light.W <= 0f)
+                {
+                    return false;
+                }
+            }
+
+            if (Item.LightReach > 0f)
+            {
+                Light.W = Item.LightReach;
+            }
+
+            return true;
+        }
+
+        // The light a lamp gives at full strength, its color times its intensity.
+        public static Vector3 ScaledLightColor(FurnitureItem Lamp)
+        {
+            return Lamp.LightColor * Lamp.LightIntensity;
+        }
+
+        // A lamp that lights at every hour. Only those go into the baked light; a night lamp stays real time.
+        public static bool IsAlwaysOn(FurnitureItem Lamp)
+        {
+            return Lamp.LightSchedule == FurnitureItem.LampSchedules.Always;
+        }
+
+        // A night lamp is on while the sun is below the horizon, where the sky's own light has faded.
+        public static bool IsLampOn(FurnitureItem Lamp)
+        {
+            return IsAlwaysOn(Lamp) || SkyDraw.SunDirection.Y < 0f;
+        }
 
         public static void Gather(IList<MapInfo> Maps, Vector3 Eye, Matrix View, Matrix Projection, GraphicsDevice Device)
         {
@@ -539,9 +648,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Origin = new Vector2(Pane.X, Pane.Y);
             Grid = new Vector2(TilesX, TilesY);
+            HouseLightAtlas Baked = LifeSimRenderResources.Get(Device).HouseLight;
             if (Maps != null && Pane.Width > 0 && Pane.Height > 0)
             {
-                Matrix ViewProjection = View * Projection;
                 for (int M = 0; M < Maps.Count; M++)
                 {
                     MapInfo Info = Maps[M];
@@ -554,33 +663,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     StructureWorld.Near(Info, 0f, Nearby, Groups);
                     foreach (PieceGroup ActiveGroup in Groups)
                     {
-                        foreach (FurnitureItem Item in ActiveGroup.Furniture)
+                        foreach (FurnitureItem FurnitureToCheck in ActiveGroup.Furniture)
                         {
-                            if (Item == null || Item.Interaction != "Lamp")
+                            if (FurnitureToCheck == null)
                             {
                                 continue;
                             }
 
-                            float LocalX = Item.Position.X + ActiveGroup.Shift.X;
-                            float LocalY = Item.Position.Y + ActiveGroup.Shift.Y;
+                            float LocalX = FurnitureToCheck.Position.X + ActiveGroup.Shift.X;
+                            float LocalY = FurnitureToCheck.Position.Y + ActiveGroup.Shift.Y;
                             if (LocalX < 0f || LocalY < 0f || LocalX >= Info.MapMapContainer.SpanX || LocalY >= Info.MapMapContainer.SpanY)
                             {
                                 continue;
                             }
 
-                            Vector3 ChunkShift = ChunkOrigin.Near(Info) - new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
-                            float Head = Math.Max(Item.Height, 1.4f) * 0.75f;
-                            Vector3 At = new Vector3(Item.Position.X + ChunkShift.X, Item.Position.Z + Head, Item.Position.Y + ChunkShift.Z);
-                            float ScreenX;
-                            float ScreenY;
-                            float PixelRadius;
-                            float Distance;
-                            if (!Covers(At, Eye, View, ViewProjection, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
+                            Vector3 Shift = ChunkOrigin.Near(Info) + new Vector3(ActiveGroup.Shift.X, 0f, ActiveGroup.Shift.Y);
+                            Vector4 Light;
+                            if (!HasLampLight(FurnitureToCheck, Shift, out Light) || !IsLampOn(FurnitureToCheck) || Baked.BakesLamp(FurnitureToCheck))
                             {
                                 continue;
                             }
 
-                            int Index = Keep(At, Distance);
+                            Vector3 At = new Vector3(Light.X, Light.Y, Light.Z);
+                            float ScreenX;
+                            float ScreenY;
+                            float PixelRadius;
+                            float Distance;
+                            if (!Covers(At, Light.W, Eye, View, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
+                            {
+                                continue;
+                            }
+
+                            Vector4 LightColor = new Vector4(ScaledLightColor(FurnitureToCheck), Convert.ToSingle(IsAlwaysOn(FurnitureToCheck)));
+                            int Index = Keep(Light, LightColor, Distance);
                             if (Index < 0)
                             {
                                 continue;
@@ -591,6 +706,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             SpanRadius[Index] = PixelRadius;
                         }
                     }
+
+                    GatherCarriedLights(Info, Eye, View, Projection, Pane);
                 }
             }
 
@@ -613,7 +730,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Tiles == null || Tiles.IsDisposed || Tiles.Width != TilesX * Packets || Tiles.Height != TilesY)
+            if (Tiles == null || Tiles.IsDisposed || Tiles.GraphicsDevice != Device || Tiles.Width != TilesX * Packets || Tiles.Height != TilesY)
             {
                 if (Tiles != null && !Tiles.IsDisposed)
                 {
@@ -626,6 +743,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tiles.SetData(Pixels);
         }
 
+        // The lit items the people of the map carry, such as torches and lanterns: each person sheds its widest light, out to the end of its dim light.
+        // A cone light shines all around, as the lamps are points.
+        static void GatherCarriedLights(MapInfo Info, Vector3 Eye, Matrix View, Matrix Projection, Viewport Pane)
+        {
+            Vector3 Shift = ChunkOrigin.Near(Info);
+            foreach (PlayerCharacter Carrier in Info.People)
+            {
+                ItemLight CarriedLight = Carrier.Inventory.GetWidestShedLight();
+                if (CarriedLight == null)
+                {
+                    continue;
+                }
+
+                Vector3 At = new Vector3(Carrier.Position.X, Carrier.Position.Z + CarriedLightHeight, Carrier.Position.Y) + Shift;
+                float Reach = PracticeMath.ToUnits(CarriedLight.BrightRadiusFeet + CarriedLight.DimRadiusFeet);
+                float ScreenX;
+                float ScreenY;
+                float PixelRadius;
+                float Distance;
+                if (!Covers(At, Reach, Eye, View, Projection, Pane, out ScreenX, out ScreenY, out PixelRadius, out Distance))
+                {
+                    continue;
+                }
+
+                Vector3 CarriedColor = FlameColor;
+                if (CarriedLight.Rank > 0)
+                {
+                    CarriedColor = MagicalLightColor;
+                }
+
+                if (CarriedLight.BrightRadiusFeet == 0)
+                {
+                    CarriedColor *= DimOnlyStrength;
+                }
+
+                int Index = Keep(new Vector4(At, Reach), new Vector4(CarriedColor, 0f), Distance);
+                if (Index < 0)
+                {
+                    continue;
+                }
+
+                SpanX[Index] = ScreenX;
+                SpanY[Index] = ScreenY;
+                SpanRadius[Index] = PixelRadius;
+            }
+        }
+
         public static void Apply(Effect Shade)
         {
             if (Shade == null)
@@ -634,7 +798,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             EffectParameter Packed = Shade.Parameters["Lamps"];
-            if (Packed != null)
+            if (Count > 0 && Packed != null)
             {
                 Packed.SetValue(Lights);
             }
@@ -663,14 +827,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Map.SetValue(Tiles);
             }
 
-            EffectParameter Tint = Shade.Parameters["LampColor"];
-            if (Tint != null)
+            EffectParameter Tint = Shade.Parameters["LampColors"];
+            if (Count > 0 && Tint != null)
             {
-                Tint.SetValue(Color);
+                Tint.SetValue(ArrayLightColor);
             }
         }
 
-        static bool Covers(Vector3 At, Vector3 Eye, Matrix View, Matrix ViewProjection, Matrix Projection, Viewport Pane, out float ScreenX, out float ScreenY, out float PixelRadius,
+        static bool Covers(Vector3 At, float Reach, Vector3 Eye, Matrix View, Matrix Projection, Viewport Pane, out float ScreenX, out float ScreenY, out float PixelRadius,
             out float Distance)
         {
             ScreenX = 0f;
@@ -713,12 +877,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        static int Keep(Vector3 At, float Distance)
+        static int Keep(Vector4 Packed, Vector4 LightColor, float Distance)
         {
-            Vector4 Packed = new Vector4(At, Reach);
             if (Count < Lights.Length)
             {
                 Lights[Count] = Packed;
+                ArrayLightColor[Count] = LightColor;
                 Best[Count] = Distance;
                 Count++;
                 return Count - 1;
@@ -739,6 +903,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Lights[Worst] = Packed;
+            ArrayLightColor[Worst] = LightColor;
             Best[Worst] = Distance;
             return Worst;
         }
@@ -822,11 +987,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float Floor = 0.45f;
 
         static readonly float[] Empty;
+        static readonly Vector2[] ArrayDirection;
 
         static GroundOpen()
         {
             Cache = new Dictionary<HeightField, Slot>();
             Empty = new float[0];
+            ArrayDirection = new Vector2[8];
+            for (int D = 0; D < ArrayDirection.Length; D++)
+            {
+                double Angle = D * Math.PI / 4.0;
+                ArrayDirection[D] = new Vector2(Convert.ToSingle(Math.Cos(Angle)), Convert.ToSingle(Math.Sin(Angle)));
+            }
         }
 
         public static void Release(HeightField Field)
@@ -883,33 +1055,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float[] ArrayOpen = new float[ArrayVertices.Length];
             Vector3 Shift = ChunkOrigin.Shift(Info);
             float Spacing = Field.Spacing;
-            for (int V = 0; V < ArrayVertices.Length; V++)
+            Vector2 Minimum = new Vector2(float.MaxValue);
+            Vector2 Maximum = new Vector2(float.MinValue);
+            foreach (HeightVertex GroundVertex in ArrayVertices)
             {
-                float WorldX = ArrayVertices[V].Position.X + Shift.X;
-                float WorldZ = ArrayVertices[V].Position.Z + Shift.Z;
-                float Height = ArrayVertices[V].Position.Y + Shift.Y;
-                ArrayOpen[V] = Measure(WorldX, WorldZ, Height, Spacing);
+                Vector2 Position = new Vector2(GroundVertex.Position.X + Shift.X, GroundVertex.Position.Z + Shift.Z);
+                Minimum = Vector2.Min(Minimum, Position);
+                Maximum = Vector2.Max(Maximum, Position);
             }
+            Vector2 Margin = new Vector2(Steps * Spacing);
+            Minimum -= Margin;
+            Maximum += Margin;
+            List<MapInfo> ListSampleMaps = new List<MapInfo>();
+            if (ChunkCross.Maps != null)
+            {
+                // Keep the world's lookup order where map bounds overlap.
+                foreach (MapInfo LoadedMap in ChunkCross.Maps)
+                {
+                    if (LoadedMap == null || LoadedMap.MapMapContainer == null)
+                    {
+                        continue;
+                    }
+                    float X = LoadedMap.MapMapContainer.OffsetX;
+                    float Z = LoadedMap.MapMapContainer.OffsetY;
+                    if (X <= Maximum.X && Z <= Maximum.Y && X + LoadedMap.MapMapContainer.SpanX > Minimum.X && Z + LoadedMap.MapMapContainer.SpanY > Minimum.Y)
+                    {
+                        ListSampleMaps.Add(LoadedMap);
+                    }
+                }
+            }
+            const int BatchSize = 64;
+            System.Threading.Tasks.Parallel.For(0, (ArrayVertices.Length + BatchSize - 1) / BatchSize, B =>
+            {
+                int End = Math.Min((B + 1) * BatchSize, ArrayVertices.Length);
+                for (int V = B * BatchSize; V < End; V++)
+                {
+                    Vector3 Position = ArrayVertices[V].Position + Shift;
+                    ArrayOpen[V] = Measure(ListSampleMaps, Position.X, Position.Z, Position.Y, Spacing);
+                }
+            });
 
             Found.Open = ArrayOpen;
             Found.Stamp = Key;
             return ArrayOpen;
         }
 
-        static float Measure(float WorldX, float WorldZ, float Height, float Spacing)
+        static float Measure(List<MapInfo> ListSampleMaps, float WorldX, float WorldZ, float Height, float Spacing)
         {
             float Blocked = 0f;
-            for (int D = 0; D < 8; D++)
+            foreach (Vector2 Direction in ArrayDirection)
             {
-                double Angle = D * Math.PI / 4.0;
-                float Dx = (float)Math.Cos(Angle);
-                float Dz = (float)Math.Sin(Angle);
                 float Horizon = 0f;
                 for (int S = 1; S <= Steps; S++)
                 {
                     float Travel = S * Spacing;
                     float Ground;
-                    if (!HeightAt(WorldX + Dx * Travel, WorldZ + Dz * Travel, out Ground))
+                    if (!HeightAt(ListSampleMaps, WorldX + Direction.X * Travel, WorldZ + Direction.Y * Travel, out Ground))
                     {
                         break;
                     }
@@ -979,10 +1180,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Info.Heights.Revision + 1;
         }
 
-        static bool HeightAt(float X, float Z, out float Height)
+        static bool HeightAt(List<MapInfo> ListSampleMaps, float X, float Z, out float Height)
         {
             Height = 0f;
-            MapInfo Info = ChunkCross.At(X, Z);
+            MapInfo Info = ChunkCross.At(ListSampleMaps, X, Z);
             if (Info == null || Info.Heights == null || Info.MapMapContainer == null)
             {
                 return false;

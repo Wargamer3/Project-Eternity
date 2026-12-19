@@ -7,6 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class AttackFirstEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Attack First";
+        private const int AISummonScore = 10;
+        private const int AITerrainChangeScore = 20;
+        private const int AIExchangeScore = 20;
 
         public AttackFirstEffect()
             : base(Name, false)
@@ -28,6 +31,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SummonScore += AISummonScore;
+            ExpectedCreatureState.TerrainChangeScore += AITerrainChangeScore;
+            ExpectedCreatureState.ExchangeScore += AIExchangeScore;
             return true;
         }
 

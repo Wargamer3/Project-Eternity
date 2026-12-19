@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System.Text;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
 
@@ -26,9 +27,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        internal virtual string RestingClip()
+        // The clip the step holds the body in while it runs, such as a ladder climb or sleeping, or null to show the body's state.
+        internal virtual string HeldClip()
         {
             return null;
+        }
+
+        // Starts reading, in the background, the clips the step will play, once it is planned and the body is worn, so it finds them ready.
+        // A seated step needs nothing here: the plan reads the sitting clip from its pose.
+        internal virtual void PrepareClips()
+        {
+        }
+
+        // Lines Remote Control's /inspect adds under the step, such as the points a path still has to walk.
+        internal virtual void WriteInspection(StringBuilder Report)
+        {
         }
 
         public abstract void OnStarted();

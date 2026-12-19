@@ -3,7 +3,6 @@ using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Draws each shrine's events without replacement: a shrine goes through all of its events before one comes back.</summary>
     public sealed class ShrineEventDraw
     {
         private readonly Dictionary<string, ShrineType> DicShrineTypeByName;
@@ -25,14 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>Draws an event from a random place in the shrine's events.</summary>
         public ShrineEvent DrawEvent(SorcererStreetMap Map, int ActivePlayerIndex, string ShrineName)
         {
             ShrineType VisitedShrineType = GetShrineType(ShrineName);
             return DrawEvent(Map, ActivePlayerIndex, ShrineName, RandomHelper.Next(VisitedShrineType.ListEventPath.Count));
         }
 
-        /// <summary>Takes the first unused event from StartIndex that can activate for the visitor, and starts the shrine's events over once none is left.</summary>
         public ShrineEvent DrawEvent(SorcererStreetMap Map, int ActivePlayerIndex, string ShrineName, int StartIndex)
         {
             InitializeVisitorContext(Map, ActivePlayerIndex);
@@ -92,7 +89,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return -1;
         }
 
-        /// <summary>Places the player visiting the shrine in the map context, as the self and the opponent of the event's abilities.</summary>
         public static void InitializeVisitorContext(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -13,53 +12,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         bool TryGetInteractionPosition(MapInfo Area, out Vector3 Position);
     }
 
-    public class InteractionChoice
-    {
-        public string Label;
-        public int Order;
-        public Action Run;
-    }
-
-    public class InteractionContext
-    {
-        public PlayerCharacter Actor;
-        public PlayerCharacter Other;
-        public ILifeInteractable Target;
-        public MapInfo Area;
-        public HouseholdState Home;
-        public PlaySession Session;
-        public IList<FurnitureItem> Room;
-        public IList<PlayerCharacter> People;
-        public Action EnterDungeon;
-
-        public InteractionContext Copy()
-        {
-            InteractionContext Next = new InteractionContext();
-            Next.Actor = Actor;
-            Next.Other = Other;
-            Next.Target = Target;
-            Next.Area = Area;
-            Next.Home = Home;
-            Next.Session = Session;
-            Next.Room = Room;
-            Next.People = People;
-            Next.EnterDungeon = EnterDungeon;
-            return Next;
-        }
-    }
-
+    /// <summary>
+    /// Something near the cursor the interacting character can act on, with the life capabilities it can activate on it.
+    /// </summary>
     public class InteractTarget
     {
         public string Label;
         public ILifeInteractable Target;
         public PlayerCharacter Person;
-        public List<InteractionChoice> Choices;
+        public DroppedWeapon GroundWeapon;
+        public PlayerCharacter PickingCharacter;
+
+        // Who activates the capabilities, and the target as their activation context takes it.
+        public PlayerCharacter InteractingCharacter;
+        public PlaySession Session;
+        public BelievedObject TargetObject;
+        public Vector3 TargetUsePosition;
+        public GatherNode TargetGatherNode;
+        public List<CharacterCapability> ListCapability;
 
         public InteractTarget()
         {
-            Choices = new List<InteractionChoice>();
+            ListCapability = new List<CharacterCapability>();
         }
 
+        // Makes a piece of furniture the target, used from where a character stands to use it.
+        public void SetFurnitureTarget(MapInfo Area, FurnitureItem TargetFurniture)
+        {
+            Vector3 FurniturePosition = LifeKnowledge.FurniturePosition(Area, TargetFurniture, TargetFurniture.Position);
+            Vector3 UsePosition = TargetFurniture.Beside();
+            if (FurnitureUse.IsBed(TargetFurniture))
+            {
+                UsePosition = BedMotion.Approach(InteractingCharacter, TargetFurniture);
+            }
+
+            Target = TargetFurniture;
+            TargetUsePosition = ChunkOrigin.PieceToChunk(Area, TargetFurniture, UsePosition);
+            TargetObject = new BelievedObject();
+            TargetObject.SetFurniture(Area, TargetFurniture, FurniturePosition, TargetUsePosition);
+        }
+
+        // Makes this target the one the interacting character activates the capability on.
+        public void PrepareCapabilityActivation(CharacterCapability Capability)
+        {
+            LifeSimCharacterParams CharacterParams = InteractingCharacter.SharedMapContex;
+
+            CharacterParams.ActivationContext.ActivatedAction = Capability;
+            CharacterParams.ActivationContext.User = InteractingCharacter;
+            CharacterParams.ActivationContext.Session = Session;
+            CharacterParams.ActivationContext.Target = Person;
+            CharacterParams.ActivationContext.TargetObject = TargetObject;
+            CharacterParams.ActivationContext.TargetUsePosition = TargetUsePosition;
+            CharacterParams.ActivationContext.TargetGatherNode = TargetGatherNode;
+            Capability.Init(CharacterParams);
+        }
     }
 
     public sealed class PassageInteractable : ILifeInteractable
@@ -129,110 +135,5 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             return Marker != null && Area != null;
         }
-    }
-
-    public sealed class PassageLifeInteraction : LifeInteraction
-    {
-        public override string Name => "Passage";
-
-        public override void Offer(InteractionContext Context, List<InteractionChoice> Choices)
-        {
-            PassageInteractable Passage;
-            if (Context == null)
-            {
-                Passage = null;
-            }
-            else
-            {
-                Passage = Context.Target as PassageInteractable;
-            }
-            PlayerCharacter Actor;
-            if (Context == null)
-            {
-                Actor = null;
-            }
-            else
-            {
-                Actor = Context.Actor;
-            }
-            if (Passage == null || Passage.Marker == null || Passage.Marker.Kind != WorldMarkerKind.Door || Actor == null || Actor.AI.Belief == null)
-            {
-                return;
-            }
-
-            BelievedObject Door = Actor.AI.Belief.FindObject(Passage.Marker.Name);
-            if (Door == null || Door.Kind != WorldMarkerKind.Door || Door.Chunk != Passage.Area)
-            {
-                return;
-            }
-
-            if (LifePlan.CanOpen(Actor, Door.Name))
-            {
-                Choices.Add(new InteractionChoice
-                {
-                    Label = "Open",
-                    Order = 10,
-                    Run = () => PassageLifeInteraction.UseDoor(Actor, Door.Name, "Open Door")
-                });
-            }
-
-            if (LifePlan.CanLock(Actor, Door.Name))
-            {
-                Choices.Add(new InteractionChoice
-                {
-                    Label = "Lock",
-                    Order = 20,
-                    Run = () => PassageLifeInteraction.UseDoor(Actor, Door.Name, "Lock Door")
-                });
-            }
-
-            if (LifePlan.CanUnlock(Actor, Door.Name))
-            {
-                Choices.Add(new InteractionChoice
-                {
-                    Label = "Unlock",
-                    Order = 30,
-                    Run = () => PassageLifeInteraction.UseDoor(Actor, Door.Name, "Unlock Door")
-                });
-            }
-
-            if (LifePlan.CanBreak(Actor, Door.Name))
-            {
-                Choices.Add(new InteractionChoice
-                {
-                    Label = "Break",
-                    Order = 40,
-                    Run = () => PassageLifeInteraction.UseDoor(Actor, Door.Name, "Break Door")
-                });
-            }
-        }
-
-        public static bool UseDoor(PlayerCharacter Character, string DoorName, string Interaction)
-        {
-            if (Character == null)
-            {
-                return false;
-            }
-
-            List<AutomatedAction> ListSteps = LifePlan.UseDoor(Character, DoorName, Interaction);
-            if (ListSteps.Count == 0)
-            {
-                return false;
-            }
-
-            Character.Orders.GiveOrder("Door", ListSteps);
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// One menu interaction. Reflection builds LifeOrder's dictionary from every concrete subclass,
-    /// including ones loaded later from a DLL.
-    /// </summary>
-    public abstract class LifeInteraction
-    {
-        public abstract string Name { get; }
-
-        public abstract void Offer(InteractionContext Context, List<InteractionChoice> Choices);
     }
 }

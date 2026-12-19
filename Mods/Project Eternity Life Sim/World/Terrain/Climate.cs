@@ -13,9 +13,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float WetGround;
     }
 
+    [FirstUpdateMethods(nameof(Advance), nameof(SampleSky), nameof(Drench))]
     public static class Climate
     {
         public static FieldSample Now;
+        public static Vector2 MeadowWindOffset { get; private set; }
 
         public static void Advance(NavMapGameManager World, float Dt)
         {
@@ -35,13 +37,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Next.Rain = RainOf(Sky);
             Next.Snow = SnowOf(Sky);
             SnowCover.Advance(Dt, Next.Snow, Next.Rain);
-            float Angle = 0.4f;
+            // The periods give the wind's direction; it veers a little either side of it over the day.
+            float Veer = 0f;
             if (World != null && World.Clock != null)
             {
-                Angle = (float)(World.Clock.Day * 1.7 + World.Clock.Hour * 0.21);
+                Veer = (float)System.Math.Sin(World.Clock.Day * 1.7 + World.Clock.Hour * 0.8) * 0.3f;
             }
 
-            Next.Wind = new Vector2((float)System.Math.Cos(Angle), (float)System.Math.Sin(Angle)) * Next.Strength;
+            Vector2 Blown = WindOf(Sky);
+            float Cos = (float)System.Math.Cos(Veer);
+            float Sin = (float)System.Math.Sin(Veer);
+            Next.Wind = new Vector2(Blown.X * Cos - Blown.Y * Sin, Blown.X * Sin + Blown.Y * Cos);
+            // Accumulate travel so a change in wind direction never relocates a gust.
+            Vector2 Offset = MeadowWindOffset + Next.Wind * (26f * Dt);
+            MeadowWindOffset = new Vector2(Offset.X % 8192f, Offset.Y % 16384f);
             if (Next.Rain > 0.05f)
             {
                 Next.WetGround += Dt * Next.Rain * 0.14f;
@@ -80,19 +89,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 for (int P = 0; P < Info.People.Count; P++)
                 {
-                    Drench(Info.People[P], Dt);
+                    PlayerCharacter Person = Info.People[P];
+                    if (Person != null)
+                    {
+                        Vector3 Shift = ChunkOrigin.Shift(Info);
+                        float Rain = RainOf(Forecast.Look(World, Shift.X + Person.Position.X, Shift.Z + Person.Position.Y));
+                        Drench(Person, Dt, Rain);
+                    }
                 }
             }
         }
 
         public static void Drench(PlayerCharacter Who, float Dt)
         {
+            Drench(Who, Dt, Now.Rain);
+        }
+
+        static void Drench(PlayerCharacter Who, float Dt, float Rain)
+        {
             if (Who == null || Who.Movement.WasInWater || Dt <= 0f)
             {
                 return;
             }
 
-            if (Now.Rain > 0.05f && !Roof(Who))
+            if (Rain > 0.05f && !Roof(Who))
             {
                 float Through = 1f;
                 if (Who.SharedMapContex != null && Who.SharedMapContex.CurrentMapInfo != null)
@@ -104,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Cap = 0.22f + 0.33f * Through;
                 if (Who.Movement.WetAmount < Cap)
                 {
-                    Who.Movement.WetAmount += Dt * Now.Rain * 0.28f * Through;
+                    Who.Movement.WetAmount += Dt * Rain * 0.28f * Through;
                     if (Who.Movement.WetAmount > Cap)
                     {
                         Who.Movement.WetAmount = Cap;
@@ -140,7 +160,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Motives.Sheltered(Here, Who.Position.X, Who.Position.Y, BuildFloor.Index(Who.Position.Z));
+            if (Motives.Sheltered(Here, Who.Position.X, Who.Position.Y, BuildFloor.Index(Who.Position.Z)))
+            {
+                return true;
+            }
+            return RockCover.IsUnderRock(Here, Who.Position.X, Who.Position.Y, Who.Position.Z + ListenerShelter.CeilingClearance);
         }
 
         static Outlook SampleSky(NavMapGameManager World)
@@ -148,6 +172,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (World == null)
             {
                 return new Outlook();
+            }
+
+            if (World.ListLocalPlayer != null)
+            {
+                foreach (PlayerOverseer Player in World.ListLocalPlayer)
+                {
+                    if (Player != null && Player.Camera != null)
+                    {
+                        Vector3 Focus = Player.Camera.LookAtTarget;
+                        return Forecast.Look(World, Focus.X, Focus.Z);
+                    }
+                }
             }
 
             float X = 0f;
@@ -173,6 +209,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Forecast.Look(World, X, Z);
         }
 
+        // The wind a period blows, along its direction at its speed, blended with the fading period's.
+        static Vector2 WindOf(Outlook Sky)
+        {
+            Vector2 Now = OneWind(Sky.Period);
+            if (Sky.Dying == null || Sky.Strength <= 0f)
+            {
+                return Now;
+            }
+
+            return Vector2.Lerp(Now, OneWind(Sky.Dying), Sky.Strength);
+        }
+
+        static Vector2 OneWind(TimePeriod Period)
+        {
+            float Angle = 0.4f;
+            float Speed = 2.2f;
+            if (Period != null)
+            {
+                Angle = MathHelper.ToRadians(Period.WindDirection);
+                Speed = Period.WindSpeed;
+            }
+
+            return new Vector2((float)System.Math.Cos(Angle), (float)System.Math.Sin(Angle)) * Speed;
+        }
+
         static float StrengthOf(Outlook Sky)
         {
             float Now = OneStrength(Sky.Period);
@@ -185,7 +246,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Now + (Was - Now) * Sky.Strength;
         }
 
-        static float RainOf(Outlook Sky)
+        internal static float RainOf(Outlook Sky)
         {
             float Now = OneRain(Sky.Period);
             if (Sky.Dying == null || Sky.Strength <= 0f)
@@ -213,17 +274,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return 0f;
             }
-            switch (Period.WeatherType)
-            {
-                case TimePeriod.WeatherTypes.LightSnow:
-                    return 0.35f;
 
-                case TimePeriod.WeatherTypes.HeavySnow:
-                    return 1f;
-
-                default:
-                    return 0f;
-            }
+            return Period.Snow;
         }
 
         static float OneStrength(TimePeriod Period)
@@ -233,28 +285,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 2.2f;
             }
 
-            switch (Period.WeatherType)
-            {
-                case TimePeriod.WeatherTypes.Windy:
-                    return 7f;
-
-                case TimePeriod.WeatherTypes.Sandstorm:
-                    return 10f;
-
-                case TimePeriod.WeatherTypes.Thunderstorm:
-                    return 9f;
-
-                case TimePeriod.WeatherTypes.HeavyRain:
-                case TimePeriod.WeatherTypes.HeavySnow:
-                    return 6f;
-
-                case TimePeriod.WeatherTypes.SmallRain:
-                case TimePeriod.WeatherTypes.LightSnow:
-                    return 4f;
-
-                default:
-                    return 2.2f;
-            }
+            return Period.WindSpeed;
         }
 
         static float OneRain(TimePeriod Period)
@@ -264,20 +295,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
 
-            switch (Period.WeatherType)
-            {
-                case TimePeriod.WeatherTypes.SmallRain:
-                    return 0.45f;
-
-                case TimePeriod.WeatherTypes.HeavyRain:
-                    return 0.8f;
-
-                case TimePeriod.WeatherTypes.Thunderstorm:
-                    return 1f;
-
-                default:
-                    return 0f;
-            }
+            return Period.Rain;
         }
     }
 }

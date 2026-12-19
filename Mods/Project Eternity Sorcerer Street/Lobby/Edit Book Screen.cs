@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class EditBookScreen : GameScreen
     {
-        private enum MenuChoices { EditBook, ChangeBookCover, EditProfile, Copy, NameChange, ResetBook, Return}
+        private enum MenuChoices { Edit, EditProfile, ChangeBookCover, Copy, NameChange, Reset, Return }
 
         #region Ressources
 
@@ -23,22 +23,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Texture2D sprExtraFrame;
         private Texture2D sprFrameTop;
 
-        private readonly Player ActivePlayer;
-        private readonly CardBook ActiveBook;
-
-        private int CursorIndex;
-
         #endregion
 
+        private readonly Player ActivePlayer;
+        private readonly CardBook EditedBook;
 
-        public EditBookScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook ActiveBook)
+        private LobbyMenuList MenuList;
+        private bool ShowsProfile;
+
+        public EditBookScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook EditedBook)
         {
             RequireFocus = true;
             RequireDrawFocus = true;
             this.Symbols = Symbols;
             this.Icons = Icons;
             this.ActivePlayer = ActivePlayer;
-            this.ActiveBook = ActiveBook;
+            this.EditedBook = EditedBook;
         }
 
         public override void Load()
@@ -49,50 +49,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
             sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
+
+            MenuList = new LobbyMenuList(sprFrameTop, fntOxanimumRegular);
+            MenuList.ListRow.Add("Edit");
+            MenuList.ListRow.Add("Edit Profile");
+            MenuList.ListRow.Add("Change Book Cover");
+            MenuList.ListRow.Add("Copy");
+            MenuList.ListRow.Add("Name Change");
+            MenuList.ListRow.Add("Reset");
+            MenuList.ListRow.Add("Return");
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
 
-            float Ratio = Constants.Height / 2160f;
-            int EntryHeight = (int)(128 * Ratio);
-            int DrawX = (int)(250 * Ratio);
-            int DrawY = (int)(470 * Ratio) + EntryHeight / 2 - fntOxanimumRegular.LineSpacing / 2;
-
-            if (MouseHelper.MouseMoved() && MouseHelper.MouseStateCurrent.X >= DrawX && MouseHelper.MouseStateCurrent.X - DrawX < (int)(sprFrameTop.Width * Ratio))
-            {
-                int MouseIndex = (int)Math.Floor((MouseHelper.MouseStateCurrent.Y - (float)DrawY) / EntryHeight);
-
-                if (MouseIndex >= 0 && MouseIndex <= 6)
-                {
-                    CursorIndex = MouseIndex;
-                }
-            }
+            MenuList.Update();
 
             if (InputHelper.InputConfirmPressed())
             {
-                switch ((MenuChoices)CursorIndex)
+                switch ((MenuChoices)MenuList.CursorIndex)
                 {
-                    case MenuChoices.EditBook:
-                        PushScreen(new EditBookCardListScreen(Symbols, Icons, ActivePlayer, ActiveBook));
-                        break;
-
-                    case MenuChoices.ChangeBookCover:
-                        PushScreen(new ChooseBookCoverScreen(ActiveBook));
+                    case MenuChoices.Edit:
+                        PushScreen(new EditBookCardListScreen(Symbols, Icons, ActivePlayer, EditedBook));
                         break;
 
                     case MenuChoices.EditProfile:
+                        PushScreen(new EditBookProfileScreen(ActivePlayer, EditedBook, this));
+                        break;
+
+                    case MenuChoices.ChangeBookCover:
+                        PushScreen(new ChooseBookCoverScreen(EditedBook, ActivePlayer));
                         break;
 
                     case MenuChoices.Copy:
+                        PushScreen(new CopyBookScreen(Symbols, Icons, ActivePlayer, EditedBook));
                         break;
 
                     case MenuChoices.NameChange:
-                        PushScreen(new EditBookNameScreen(ActivePlayer, ActiveBook));
+                        PushScreen(new RenameBookScreen(ActivePlayer, EditedBook, this));
                         break;
 
-                    case MenuChoices.ResetBook:
+                    case MenuChoices.Reset:
+                        PushScreen(new ResetBookScreen(ActivePlayer, EditedBook, this));
                         break;
 
                     case MenuChoices.Return:
@@ -104,19 +103,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 RemoveScreen(this);
             }
-            else if (InputHelper.InputUpPressed())
+            else if (InputHelper.InputRButtonPressed())
             {
-                if (--CursorIndex < 0)
-                {
-                    CursorIndex = 6;
-                }
+                ShowsProfile = !ShowsProfile;
             }
-            else if (InputHelper.InputDownPressed())
+        }
+
+        private string GetChoiceHelp()
+        {
+            switch ((MenuChoices)MenuList.CursorIndex)
             {
-                if (++CursorIndex > 6)
-                {
-                    CursorIndex = 0;
-                }
+                case MenuChoices.Edit:
+                    return "Edit this book's contents";
+
+                case MenuChoices.EditProfile:
+                    return "Change this book's profile";
+
+                case MenuChoices.ChangeBookCover:
+                    return "Change your book cover";
+
+                case MenuChoices.Copy:
+                    return "Copy this book";
+
+                case MenuChoices.NameChange:
+                    return "Change this book's name";
+
+                case MenuChoices.Reset:
+                    return "Reset this book";
+
+                default:
+                    return "Return to the book list";
             }
         }
 
@@ -128,53 +144,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
             SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
 
-            float DrawX = (int)(210 * Ratio);
-            float DrawY = (int)(58 * Ratio);
-            g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, EditedBook);
 
-            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, ActiveBook);
+            MenuList.Draw(g);
 
-            DrawX = (int)(150 * Ratio);
-            DrawY = (int)(400 * Ratio);
+            if (ShowsProfile)
+            {
+                SorcererStreetInventoryScreen.DrawBookProfile(g, sprExtraFrame, fntMenuText, "Book Information", EditedBook);
+            }
+            else
+            {
+                SorcererStreetInventoryScreen.DrawBookInformation(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, EditedBook);
+            }
 
-            int EntryHeight = (int)(108 * Ratio);
-            int BoxHeight = (int)(994 * Ratio);
-
-            g.Draw(sprFrameTop, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
-            g.Draw(sprPixel, new Rectangle((int)(DrawX), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), ColorBox);
-            g.Draw(sprFrameTop, new Vector2(DrawX, DrawY + sprFrameTop.Height * Ratio + BoxHeight), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.FlipVertically, 0.9f);
-
-            DrawX = (int)(250 * Ratio);
-            DrawY = (int)(470 * Ratio) + EntryHeight / 2 - fntOxanimumRegular.LineSpacing / 2;
-
-            g.DrawString(fntOxanimumRegular, "Edit", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Change Book Cover", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Edit Profile", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Copy", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Name Change", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Reset Book", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Return", new Vector2(DrawX, DrawY), ColorText);
-
-            DrawX = (int)(40 * Ratio);
-            DrawY = (int)(490 * Ratio);
-            MenuHelper.DrawFingerIcon(g, new Vector2(DrawX, DrawY + CursorIndex * EntryHeight));
-
-            SorcererStreetInventoryScreen.DrawBookInformation(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, ActivePlayer.Inventory.GlobalBook);
-
-            DrawX = (int)(212 * Ratio);
-            DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, "Edit this Book's contents", new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumRegular, GetChoiceHelp(), new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawBookEditHints(g, fntMenuText, "Select", ColorText);
         }
     }
 }

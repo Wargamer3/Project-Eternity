@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -40,11 +39,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
             if (OpeningRumbleStep < BoardRumble.EndStep)
             {
-                OpeningRumbleSeconds += GameTime.ElapsedGameTime.TotalSeconds;
+                OpeningRumbleSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 int Step = BoardRumble.GetStep(OpeningRumbleSeconds);
                 if (Step != OpeningRumbleStep)
                 {
@@ -56,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return;
                 }
             }
-            base.DoUpdate(GameTime);
+            base.DoUpdate(gameTime);
         }
 
         protected override string GetChoiceLabel(int ChoiceIndex)
@@ -119,7 +118,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ListActionMenuChoice.HasMainPanel)
+            if (Map.HasPendingArrival)
+            {
+                AddToPanelListAndSelect(ActionPanelSpellLanding.CreateArrival(Map));
+            }
+            else if (!ListActionMenuChoice.HasMainPanel)
             {
                 AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
             }

@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private int ActivePlayerIndex;
         private float AnimationTime;
+        private readonly TextWrapCache DescriptionWrap;
 
         public ActionPanelMutatorCommands(SorcererStreetMap Map)
             : this(Map, Map.ActivePlayerIndex)
@@ -22,6 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base("Mutator Commands", Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
+            DescriptionWrap = new TextWrapCache();
         }
 
         public override void OnSelect()
@@ -83,7 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetMutator SelectedMutator = Map.ListActiveMutator[ActionMenuCursor];
             MenuHelper.DrawNamedBox(g, "Command", BoxPosition, BoxWidth, Constants.Height / 2);
             int TextWidth = BoxWidth - 60;
-            TextHelper.DrawTextMultiline(g, Map.fntMenuText, TextHelper.FitToWidth(Map.fntMenuText, SelectedMutator.Description, TextWidth), TextHelper.TextAligns.Left, BoxPosition.X + BoxWidth / 2, BoxPosition.Y + 5, TextWidth, SorcererStreetMap.TextColor);
+            TextHelper.DrawTextMultiline(g, Map.fntMenuText, DescriptionWrap.WrapToWidth(Map.fntMenuText, SelectedMutator.Description, TextWidth), TextHelper.TextAligns.Left, BoxPosition.X + BoxWidth / 2, BoxPosition.Y + 5, TextWidth, SorcererStreetMap.TextColor);
         }
 
         protected override ActionPanel Copy()

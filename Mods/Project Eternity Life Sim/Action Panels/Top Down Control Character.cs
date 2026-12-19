@@ -129,7 +129,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Map.ShownFloor = BuildFloor.Index(ControlledCharacter.Position.Z);
                 }
                 Map.ShowCursor = Here != null && (object.ReferenceEquals(Map.Chunk, Here) || (Here.MapMapContainer != null && object.ReferenceEquals(Here.MapMapContainer.ActiveMap, Map)));
-            });
+            }, null, Owner.Session);
 
             MapManager.BeginOverlay(g);
             if (HoverCharacter != null)

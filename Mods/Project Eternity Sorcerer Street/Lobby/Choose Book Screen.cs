@@ -25,12 +25,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #endregion
 
         private readonly Player ActivePlayer;
-        private readonly CardBook ActiveBook;
 
-        private BookInventoryContainer CurrentContainer;
-        private List<BookInventoryContainer> ListLastContainer;
-
-        private int CursorIndex;
+        private LobbyMenuList BookList;
+        private bool ShowsProfile;
 
         public ChooseBookScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer)
         {
@@ -39,10 +36,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Symbols = Symbols;
             this.Icons = Icons;
             this.ActivePlayer = ActivePlayer;
-
-            ActiveBook = ActivePlayer.Inventory.ActiveBook;
-            CurrentContainer = ActivePlayer.Inventory.RootBookContainer;
-            ListLastContainer = new List<BookInventoryContainer>();
         }
 
         public override void Load()
@@ -53,36 +46,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
             sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
+
+            BookList = new LobbyMenuList(sprFrameTop, fntOxanimumRegular);
+            FillBookRows();
+            BookList.SelectRow(Math.Max(0, ActivePlayer.Inventory.RootBookContainer.ListBook.IndexOf(ActivePlayer.Inventory.ActiveBook)));
+        }
+
+        private void FillBookRows()
+        {
+            BookList.ListRow.Clear();
+            foreach (CardBook ListedBook in ActivePlayer.Inventory.RootBookContainer.ListBook)
+            {
+                BookList.ListRow.Add(ListedBook.BookName);
+            }
+
+            BookList.ListRow.Add("New");
+            BookList.ListRow.Add("Return");
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
 
-            float Ratio = Constants.Height / 2160f;
-            int EntryHeight = (int)(108 * Ratio);
-            int DrawX = (int)(250 * Ratio);
-            int DrawY = (int)(470 * Ratio);
+            FillBookRows();
+            BookList.Update();
 
-            if (MouseHelper.MouseMoved() && MouseHelper.MouseStateCurrent.X >= DrawX && MouseHelper.MouseStateCurrent.X - DrawX < (int)(sprFrameTop.Width * Ratio))
-            {
-                int MouseIndex = (int)Math.Floor((MouseHelper.MouseStateCurrent.Y - (float)DrawY) / EntryHeight);
-
-                if (MouseIndex >= 0 && MouseIndex < ActivePlayer.Inventory.DicOwnedBook.Count + 2)
-                {
-                    CursorIndex = MouseIndex;
-                }
-            }
-
+            List<CardBook> ListBook = ActivePlayer.Inventory.RootBookContainer.ListBook;
             if (InputHelper.InputConfirmPressed())
             {
-                if (CursorIndex < ActivePlayer.Inventory.DicOwnedBook.Count)
+                if (BookList.CursorIndex < ListBook.Count)
                 {
-                    PushScreen(new EditBookScreen(Symbols, Icons, ActivePlayer, CurrentContainer.ListBook[CursorIndex - CurrentContainer.DicFolder.Count]));
+                    PushScreen(new EditBookScreen(Symbols, Icons, ActivePlayer, ListBook[BookList.CursorIndex]));
                 }
-                else if (CursorIndex == ActivePlayer.Inventory.DicOwnedBook.Count)//New Book
+                else if (BookList.CursorIndex == ListBook.Count)
                 {
-                    PushScreen(new EditBookNameScreen(ActivePlayer));
+                    PushScreen(new CreateBookScreen(Symbols, Icons, ActivePlayer, this));
                 }
                 else
                 {
@@ -93,19 +91,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 RemoveScreen(this);
             }
-            else if (InputHelper.InputUpPressed())
+            else if (InputHelper.InputRButtonPressed())
             {
-                if (--CursorIndex < 0)
-                {
-                    CursorIndex = ActivePlayer.Inventory.DicOwnedBook.Count + 1;
-                }
-            }
-            else if (InputHelper.InputDownPressed())
-            {
-                if (++CursorIndex > ActivePlayer.Inventory.DicOwnedBook.Count + 1)
-                {
-                    CursorIndex = 0;
-                }
+                ShowsProfile = !ShowsProfile;
             }
         }
 
@@ -117,49 +105,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
             SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
 
-            float DrawX = (int)(210 * Ratio);
-            float DrawY = (int)(58 * Ratio);
-            g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, ActivePlayer.Inventory.ActiveBook);
 
-            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, ActiveBook);
+            BookList.Draw(g);
 
-            DrawX = (int)(150 * Ratio);
-            DrawY = (int)(400 * Ratio);
-
-            int EntryHeight = (int)(108 * Ratio);
-            int BoxHeight = (int)(994 * Ratio);
-
-            g.Draw(sprFrameTop, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
-            g.Draw(sprPixel, new Rectangle((int)(DrawX), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), ColorBox);
-            g.Draw(sprFrameTop, new Vector2(DrawX, DrawY + sprFrameTop.Height * Ratio + BoxHeight), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.FlipVertically, 0.9f);
-
-            DrawX = (int)(250 * Ratio);
-            DrawY = (int)(470 * Ratio) + EntryHeight / 2 - fntOxanimumRegular.LineSpacing / 2;
-
-            for (int B = 0; B < CurrentContainer.ListBook.Count; ++B)
+            List<CardBook> ListBook = ActivePlayer.Inventory.RootBookContainer.ListBook;
+            if (BookList.CursorIndex < ListBook.Count)
             {
-                g.DrawString(fntOxanimumRegular, CurrentContainer.ListBook[B].BookName, new Vector2(DrawX, DrawY), ColorText);
-                DrawY += EntryHeight;
+                CardBook ShownBook = ListBook[BookList.CursorIndex];
+                if (ShowsProfile)
+                {
+                    SorcererStreetInventoryScreen.DrawBookProfile(g, sprExtraFrame, fntMenuText, "Book Information", ShownBook);
+                }
+                else
+                {
+                    SorcererStreetInventoryScreen.DrawBookInformation(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, ShownBook);
+                }
             }
 
-            g.DrawString(fntOxanimumRegular, "New", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Return", new Vector2(DrawX, DrawY), ColorText);
-
-            DrawX = (int)(40 * Ratio);
-            DrawY = (int)(470 * Ratio);
-            MenuHelper.DrawFingerIcon(g, new Vector2(DrawX, DrawY + CursorIndex * EntryHeight));
-
-            SorcererStreetInventoryScreen.DrawBookInformation(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, ActivePlayer.Inventory.GlobalBook);
-
-            DrawX = (int)(212 * Ratio);
-            DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, "Edit this Book's contents", new Vector2(DrawX, DrawY), ColorText);
+            float BottomY = (int)(2008 * Ratio);
+            g.DrawString(fntOxanimumRegular, "Choose a book", new Vector2((int)(212 * Ratio), BottomY), ColorText);
+            SorcererStreetInventoryScreen.DrawBookEditHints(g, fntMenuText, "Select", ColorText);
         }
     }
 }

@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public abstract class ActiveStanceEffect
+    {
+        public readonly string StancePath;
+
+        protected ActiveStanceEffect(string StancePath)
+        {
+            this.StancePath = StancePath;
+        }
+
+        public abstract bool IsFinished { get; }
+        public abstract void OnTurnStart(PlayerCharacter Combatant);
+        public abstract void OnTurnEnd(PlayerCharacter Combatant);
+        public abstract void AlterHitDamage(PlayerCharacter Target, StrikeRoll Roll);
+        public abstract void End();
+    }
+
+    public abstract class CombatStance
+    {
+        public readonly Weapon Attack;
+        public readonly bool RestrictsStrikes;
+        public readonly int CircumstanceArmor;
+        /// <summary>
+        /// The spell cast to enter a stance that is a spell. Null for a stance that is not a spell.
+        /// </summary>
+        public readonly CastableSpell StanceSpell;
+        public readonly IReadOnlyList<CharacterCapability> ListComponent;
+
+        protected CombatStance(Weapon Attack, bool RestrictsStrikes, int CircumstanceArmor, CastableSpell StanceSpell)
+            : this(Attack, RestrictsStrikes, CircumstanceArmor, StanceSpell, null)
+        {
+        }
+
+        protected CombatStance(Weapon Attack, bool RestrictsStrikes, int CircumstanceArmor, CastableSpell StanceSpell, IReadOnlyList<CharacterCapability> ListComponent)
+        {
+            this.Attack = Attack;
+            this.RestrictsStrikes = RestrictsStrikes;
+            this.CircumstanceArmor = CircumstanceArmor;
+            this.StanceSpell = StanceSpell;
+            this.ListComponent = ListComponent;
+        }
+
+        public abstract bool CanMaintain(PlayerCharacter Character);
+
+        public virtual Weapon GetStrikeWeapon(PlayerCharacter Character)
+        {
+            return Attack;
+        }
+    }
+}

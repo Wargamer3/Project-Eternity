@@ -184,7 +184,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void lsBehaviors_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsBehaviors.SelectedItem != null)
             {
@@ -207,7 +209,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void cbBehaviorType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsBehaviors.SelectedItem != null)
             {

@@ -12,17 +12,17 @@ namespace ProjectEternity.Core.Online
         public readonly List<IOnlineConnection> ListGroupMember;
         public readonly bool SaveLogs;
 
-        internal CommunicationGroup(bool SaveLogs)
+        internal CommunicationGroup(string GroupID, bool SaveLogs)
         {
+            this.GroupID = GroupID;
             this.SaveLogs = SaveLogs;
 
             ListGroupMember = new List<IOnlineConnection>();
         }
 
         internal CommunicationGroup(string GroupID, bool SaveLogs, IOnlineConnection GroupCreator)
-            : this(SaveLogs)
+            : this(GroupID, SaveLogs)
         {
-            this.GroupID = GroupID;
             AddMember(GroupCreator);
         }
 

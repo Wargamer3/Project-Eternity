@@ -41,6 +41,7 @@
             this.txtMagicAtStart = new System.Windows.Forms.NumericUpDown();
             this.lblLowestDieRoll = new System.Windows.Forms.Label();
             this.txtLowestDieRoll = new System.Windows.Forms.NumericUpDown();
+            this.btnSetLighting = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.txtTileWidth)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.txtTileHeight)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.txtMapWidth)).BeginInit();
@@ -247,12 +248,23 @@
             this.txtLowestDieRoll.Name = "txtLowestDieRoll";
             this.txtLowestDieRoll.Size = new System.Drawing.Size(45, 20);
             this.txtLowestDieRoll.TabIndex = 12;
-            // 
+            //
+            // btnSetLighting
+            //
+            this.btnSetLighting.Location = new System.Drawing.Point(221, 352);
+            this.btnSetLighting.Name = "btnSetLighting";
+            this.btnSetLighting.Size = new System.Drawing.Size(117, 23);
+            this.btnSetLighting.TabIndex = 25;
+            this.btnSetLighting.Text = "Set Lighting";
+            this.btnSetLighting.UseVisualStyleBackColor = true;
+            this.btnSetLighting.Click += new System.EventHandler(this.btnSetLighting_Click);
+            //
             // SorcererStreetMapStatistics
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(713, 478);
+            this.Controls.Add(this.btnSetLighting);
             this.Controls.Add(this.groupBox1);
             this.Name = "SorcererStreetMapStatistics";
             this.Text = "Map statistics";
@@ -306,5 +318,6 @@
         public System.Windows.Forms.NumericUpDown txtHighestDieRoll;
         public System.Windows.Forms.NumericUpDown txtLowestDieRoll;
         private System.Windows.Forms.Label lblLowestDieRoll;
+        private System.Windows.Forms.Button btnSetLighting;
     }
 }

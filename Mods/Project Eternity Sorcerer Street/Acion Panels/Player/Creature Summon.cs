@@ -151,7 +151,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!SummonDialogueChecked)
             {
                 SummonDialogueChecked = true;
-                // A map script's dialogue takes the place of the character's chain quote.
                 if (UpdateActionDoneEvent() || ShowChainQuote())
                 {
                     return;
@@ -250,7 +249,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            // The received copy places the creature here, so its update only plays the presentation and ends the phase.
             PlaceCreature();
             CreaturePlaced = true;
         }

@@ -2,247 +2,230 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
-using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.ControlHelper;
+using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class EditBookCardListScreen : GameScreen
     {
+        private enum FinishSteps { Editing, AskingResult, AskingExitOverLimit }
+
+        private const int EndTileIndex = 12;
+        private const int FirstBookCardCell = 14;
+        private const int MaximumSavedCardCount = 60;
+        private const int ReflectChoice = 0;
+        private const int DiscardChoice = 1;
+        private const int ReturnChoice = 2;
+        private const int YesChoice = 0;
+        private const int NoChoice = 1;
+
         #region Ressources
 
-        private CardSymbols Symbols;
-        private IconHolder Icons;
+        private readonly CardSymbols Symbols;
+        private readonly IconHolder Icons;
 
         private SpriteFont fntOxanimumBoldTitle;
         private SpriteFont fntOxanimumRegular;
         private SpriteFont fntMenuText;
 
         private Texture2D sprExtraFrame;
-
-        private Texture2D sprScrollbarBackground;
-        private Texture2D sprScrollbar;
-        private RenderTarget2D CardsRenderTarget;
+        private Texture2D sprFrameTop;
 
         #endregion
 
-        private Scrollbar MissionScrollbar;
-
-        private const int NumberOfFilterCard = 13;
-        private const int CardSpacing = 7;
-        private const int CardWidth = 85;
-        private const int CardHeight = 110;
-        private int HeaderHeight = Constants.Height / 16;
-
         private readonly Player ActivePlayer;
-        private readonly CardBook ActiveBook;
+        private readonly CardBook EditedBook;
+        private readonly CardBook WorkingBook;
 
-        private int CursorIndex;
-        private int ScrollbarIndex;
+        private LobbyCardGrid CardGrid;
+        private LobbyQuestionBox QuestionBox;
+        private FinishSteps FinishStep;
+        private bool ShowsInformation = true;
 
-        public EditBookCardListScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook ActiveBook)
+        public EditBookCardListScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook EditedBook)
         {
             RequireFocus = true;
             RequireDrawFocus = true;
             this.Symbols = Symbols;
             this.Icons = Icons;
             this.ActivePlayer = ActivePlayer;
-            this.ActiveBook = ActiveBook;
+            this.EditedBook = EditedBook;
+
+            WorkingBook = new CardBook(EditedBook, EditedBook.BookName, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
         }
 
         public override void Load()
         {
-            float Ratio = Constants.Height / 2160f;
-            float MaxY = Constants.Height / 6 + 130 * 2 + (CardHeight + 20) * ((ActiveBook.ListCard.Count - 14) / 7);
-
-            sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
-
-            sprScrollbarBackground = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Background");
-            sprScrollbar = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Bar");
-
-            MissionScrollbar = new Scrollbar(sprScrollbar, new Vector2(3780 * Ratio, 360 * Ratio), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnScrollbarChange);
-
             fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
-            int CubeTargetHeight = 900;
-            CardsRenderTarget = new RenderTarget2D(GameScreen.GraphicsDevice, (int)(CubeTargetHeight * 1.777777f), CubeTargetHeight, false, GameScreen.GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24, 16, RenderTargetUsage.DiscardContents);
-        }
+            sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
+            sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
 
-        private void OnScrollbarChange(float ScrollbarValue)
-        {
-            ScrollbarIndex = (int)ScrollbarValue;
+            CardGrid = new LobbyCardGrid();
+            CardGrid.CellCount = FirstBookCardCell + WorkingBook.ListCard.Count;
+            QuestionBox = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
         }
 
         public override void Update(GameTime gameTime)
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
+            CardGrid.CellCount = FirstBookCardCell + WorkingBook.ListCard.Count;
 
-            MissionScrollbar.Update(gameTime);
+            switch (FinishStep)
+            {
+                case FinishSteps.Editing:
+                    UpdateEditing();
+                    break;
+
+                case FinishSteps.AskingResult:
+                    QuestionBox.Update();
+                    if (QuestionBox.ChosenIndex == ReflectChoice)
+                    {
+                        EditedBook.ReplaceCards(WorkingBook);
+                        EditedBook.LastModification = DateTime.Now;
+                        CloseEditor();
+                    }
+                    else if (QuestionBox.ChosenIndex == DiscardChoice)
+                    {
+                        CloseEditor();
+                    }
+                    else if (QuestionBox.ChosenIndex == ReturnChoice)
+                    {
+                        FinishStep = FinishSteps.Editing;
+                    }
+                    break;
+
+                case FinishSteps.AskingExitOverLimit:
+                    QuestionBox.Update();
+                    if (QuestionBox.ChosenIndex == YesChoice)
+                    {
+                        CloseEditor();
+                    }
+                    else if (QuestionBox.ChosenIndex == NoChoice)
+                    {
+                        FinishStep = FinishSteps.Editing;
+                    }
+                    break;
+            }
+        }
+
+        private void UpdateEditing()
+        {
+            CardGrid.Update();
 
             if (InputHelper.InputConfirmPressed())
             {
-                switch (CursorIndex)
+                if (CardGrid.CursorIndex < EndTileIndex)
                 {
-                    case 0:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Creatures));
-                        break;
-
-                    case 1:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Neutral));
-                        break;
-
-                    case 2:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Fire));
-                        break;
-
-                    case 3:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Water));
-                        break;
-
-                    case 4:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Earth));
-                        break;
-
-                    case 5:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Air));
-                        break;
-
-                    case 6:
-                        PushScreen(new EditBookCardListFilterScreen(ActivePlayer, ActiveBook, EditBookCardListFilterScreen.Filters.Dual));
-                        break;
+                    BookCollectionScreen.Filters ChosenFilter = (BookCollectionScreen.Filters)CardGrid.CursorIndex;
+                    PushScreen(new BookCollectionScreen(Symbols, Icons, ActivePlayer, WorkingBook, ChosenFilter, GetCellHelp(CardGrid.CursorIndex)));
                 }
-                if (CursorIndex > NumberOfFilterCard)
+                else if (CardGrid.CursorIndex == EndTileIndex)
                 {
-                    PushScreen(new EditBookCardScreen(ActivePlayer, ActiveBook, ActiveBook.ListCard[CursorIndex - NumberOfFilterCard - 1]));
+                    AskEditResult();
+                }
+                else if (CardGrid.CursorIndex >= FirstBookCardCell)
+                {
+                    PushScreen(new EditBookCardScreen(ActivePlayer, WorkingBook, WorkingBook.ListCard[CardGrid.CursorIndex - FirstBookCardCell]));
                 }
             }
             else if (InputHelper.InputCancelPressed())
             {
-                RemoveScreen(this);
+                AskEditResult();
             }
-            else if (InputHelper.InputRightPressed())
+            else if (InputHelper.InputCommand1Pressed())
             {
-                CursorIndex += 1;
-                if (CursorIndex > NumberOfFilterCard && CursorIndex - NumberOfFilterCard > ActiveBook.ListCard.Count)
-                {
-                    CursorIndex -= CursorIndex % 7;
-                }
-                else if (CursorIndex == NumberOfFilterCard)
-                {
-                    CursorIndex -= NumberOfFilterCard % 7;
-                }
-                else if (CursorIndex % 7 == 0)
-                {
-                    CursorIndex -= 7;
-                }
+                PushScreen(new SortBookCardsScreen(WorkingBook, this));
             }
-            else if (InputHelper.InputLeftPressed())
+            else if (InputHelper.InputRButtonPressed())
             {
-                CursorIndex -= 1;
-                if (CursorIndex < 0)
-                {
-                    CursorIndex = 6;
-                }
-                else if (CursorIndex == 6)
-                {
-                    CursorIndex = NumberOfFilterCard - 1;
-                }
-                else if (CursorIndex % 7 == 6)
-                {
-                    if (CursorIndex >= NumberOfFilterCard)
-                    {
-                        if (CursorIndex - NumberOfFilterCard + 7 > ActiveBook.ListCard.Count)
-                        {
-                            CursorIndex = NumberOfFilterCard + ActiveBook.ListCard.Count;
-                        }
-                        else
-                        {
-                            CursorIndex += 7;
-                        }
-                    }
-                    else
-                    {
-                        CursorIndex += 7;
-                    }
-                }
+                ShowsInformation = !ShowsInformation;
             }
-            else if (InputHelper.InputDownPressed())
+        }
+
+        private void AskEditResult()
+        {
+            if (WorkingBook.TotalCards > MaximumSavedCardCount)
             {
-                if (CursorIndex + 7 > NumberOfFilterCard + ActiveBook.ListCard.Count)
-                {
-                    if (CursorIndex > NumberOfFilterCard)
-                    {
-                        CursorIndex = CursorIndex % 7;
-                    }
-                    else if (ActiveBook.ListCard.Count < 7)
-                    {
-                        CursorIndex = NumberOfFilterCard + ActiveBook.ListCard.Count;
-                    }
-                }
-                else if (CursorIndex + 7 == NumberOfFilterCard)
-                {
-                    CursorIndex = NumberOfFilterCard - 1;
-                }
-                else
-                {
-                    CursorIndex += 7;
-
-                    if (CursorIndex > ActiveBook.ListCard.Count + NumberOfFilterCard)
-                    {
-                        CursorIndex -= 7;
-                    }
-                }
-
-                int CursorY = (CardHeight + 20) * (CursorIndex / 7);
-
-                if (CursorY < ScrollbarIndex)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * (CursorIndex / 7);
-                }
-                else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / 7) - 2);
-                }
+                QuestionBox.Ask("Your card count exceeds 60,\nso changes cannot be saved.\nExit without saving?", NoChoice);
+                QuestionBox.ListChoice.Add("Yes");
+                QuestionBox.ListChoice.Add("No");
+                FinishStep = FinishSteps.AskingExitOverLimit;
+                return;
             }
-            else if (InputHelper.InputUpPressed())
+
+            QuestionBox.Ask("What would you like to do\nwith the edit results?", ReturnChoice);
+            QuestionBox.ListChoice.Add("Reflect");
+            QuestionBox.ListChoice.Add("Discard (Edit results will be lost)");
+            QuestionBox.ListChoice.Add("Return to book editing");
+            FinishStep = FinishSteps.AskingResult;
+        }
+
+        private void CloseEditor()
+        {
+            ActivePlayer.SaveLocally();
+            RemoveScreen(this);
+        }
+
+        private string GetCellHelp(int CellIndex)
+        {
+            switch (CellIndex)
             {
-                CursorIndex -= 7;
-                if (CursorIndex < 0)
-                {
-                    if ((CursorIndex + 7) % 7 >= ActiveBook.ListCard.Count % 7)
-                    {
-                        CursorIndex = (ActiveBook.ListCard.Count / 7 + 2 - 1) * 7 + (CursorIndex + 7) % 7;
-                    }
-                    else
-                    {
-                        CursorIndex = (ActiveBook.ListCard.Count / 7 + 2) * 7 + (CursorIndex + 7) % 7;
-                    }
-                }
+                case 0:
+                    return "Select from all creatures";
 
-                int CursorY = (CardHeight + 20) * (CursorIndex / 7);
+                case 1:
+                    return "Select from neutral creatures";
 
-                if (CursorY < ScrollbarIndex)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * (CursorIndex / 7);
-                }
-                else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / 7) - 2);
-                }
+                case 2:
+                    return "Select from fire creatures";
+
+                case 3:
+                    return "Select from water creatures";
+
+                case 4:
+                    return "Select from earth creatures";
+
+                case 5:
+                    return "Select from air creatures";
+
+                case 6:
+                    return "Select from multi-element creatures";
+
+                case 7:
+                    return "Select from items";
+
+                case 8:
+                    return "Select from spells";
+
+                case 9:
+                    return "Select from newly-acquired cards";
+
+                case 10:
+                    return "Select from all cards";
+
+                case 11:
+                    return "Select from the catalog";
+
+                case EndTileIndex:
+                    return "Finish editing this book";
+
+                default:
+                    if (CellIndex >= FirstBookCardCell)
+                    {
+                        return WorkingBook.ListCard[CellIndex - FirstBookCardCell].Card.Name;
+                    }
+
+                    return string.Empty;
             }
         }
 
         public override void BeginDraw(CustomSpriteBatch g)
         {
-            g.GraphicsDevice.SetRenderTarget(CardsRenderTarget);
-            g.GraphicsDevice.Clear(Color.Transparent);
-            g.Begin();
-            DrawCategoryCards(g);
-            DrawBookCards(g, (CardHeight + 20) * 2 - ScrollbarIndex);
-            g.End();
             SorcererStreetInventoryScreen.CubeBackground.BeginDraw(g);
         }
 
@@ -253,119 +236,133 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
 
-            int X = Constants.Width / 2 - CardWidth / 2 - (CardWidth + CardSpacing) * 3;
-            int Y = Constants.Height / 6;
+            g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, WorkingBook);
 
-            g.Draw(CardsRenderTarget, new Vector2(X, Y), Color.White);
-
-            float DrawX = (int)(210 * Ratio);
-            float DrawY = (int)(58 * Ratio);
-            g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2(DrawX, DrawY), ColorText);
-
-            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, ActiveBook);
-
-            int CursorX = (int)(1150 * Ratio) + (CardWidth + CardSpacing) * (CursorIndex % 7);
-            int CursorY = Constants.Height / 6 + CardHeight/ 2 + (CardHeight + 20) * (CursorIndex / 7);
-            MenuHelper.DrawFingerIcon(g, new Vector2(CursorX, CursorY - ScrollbarIndex));
-
-            SorcererStreetInventoryScreen.DrawBookInformationSmall(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, ActivePlayer.Inventory.GlobalBook);
-
-            DrawX = (int)(212 * Ratio);
-            DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, "Edit this Book's contents", new Vector2(DrawX, DrawY), ColorText);
-
-            MissionScrollbar.Draw(g);
-        }
-
-        private void DrawCategoryCards(CustomSpriteBatch g)
-        {
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
-            int X = 0;
-            int Y = 0 - ScrollbarIndex;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementNeutral, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            g.Draw(Symbols.sprElementEarth, new Vector2(X - 10 + CardWidth / 2 - 8, Y - 10 + CardHeight / 1.8f), Color.White);
-            g.Draw(Symbols.sprElementFire, new Vector2(X + 14 + CardWidth / 2 - 8, Y - 10 + CardHeight / 1.8f), Color.White);
-            g.Draw(Symbols.sprElementWater, new Vector2(X - 10 + CardWidth / 2 - 8, Y + 10 + CardHeight / 1.8f), Color.White);
-            g.Draw(Symbols.sprElementAir, new Vector2(X + 14 + CardWidth / 2 - 8, Y + 10 + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementNeutral, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementFire, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementWater, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementEarth, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementAir, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Creature", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprElementMulti, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            X = 0;
-            Y += CardHeight + 20;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Item", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprItemsWeapon, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Spell", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            g.Draw(Symbols.sprSpellsMultiple, new Vector2(X + CardWidth / 2 - 8, Y + CardHeight / 1.8f), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "New", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "All", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "Catalog", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            X += CardWidth + CardSpacing;
-
-            g.Draw(sprPixel, new Rectangle(X, Y, CardWidth, CardHeight), ColorBox);
-            TextHelper.DrawTextMiddleAligned(g, "End", new Vector2(X + CardWidth / 2, Y + 20), Color.White);
-            X += CardWidth + CardSpacing;
-        }
-
-        private void DrawBookCards(CustomSpriteBatch g, int StartY)
-        {
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
-            int CardNumberBoxWidth = (int)(CardWidth / 3.2f);
-
-            for (int C = 0; C <  ActiveBook.ListCard.Count; ++C)
+            for (int C = CardGrid.GetFirstVisibleCell(); C < CardGrid.GetLastVisibleCell(); ++C)
             {
-                int X = 0 + (CardWidth + CardSpacing) * (C % 7);
-                int Y = StartY + (CardHeight + 20) * (C / 7);
-
-                g.Draw(ActiveBook.ListCard[C].Card.sprCard, new Rectangle((int)X, (int)Y, CardWidth, CardHeight), new Rectangle(0, 0, ActiveBook.ListCard[C].Card.sprCard.Width, ActiveBook.ListCard[C].Card.sprCard.Height), Color.White);
-                g.Draw(sprPixel, new Rectangle(X + CardWidth / 2 - CardNumberBoxWidth / 2, Y + CardHeight - CardNumberBoxWidth / 2, CardNumberBoxWidth, CardNumberBoxWidth), ColorBox);
-                TextHelper.DrawTextMiddleAligned(g, ActiveBook.ListCard[C].QuantityOwned.ToString(), new Vector2(X + CardWidth / 2, Y + 3 + CardHeight - CardNumberBoxWidth / 2), Color.White);
+                Rectangle Cell = CardGrid.GetCellRectangle(C, Ratio);
+                if (C <= EndTileIndex)
+                {
+                    DrawTile(g, C, Cell, Ratio);
+                }
+                else if (C >= FirstBookCardCell)
+                {
+                    CardInfo BookCard = WorkingBook.ListCard[C - FirstBookCardCell];
+                    g.Draw(BookCard.CardSkin.sprCard, Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
+                    DrawCardCount(g, fntMenuText, BookCard.QuantityOwned.ToString(), Cell, Ratio);
+                }
             }
+
+            CardGrid.DrawCursorAndArrows(g);
+
+            if (ShowsInformation)
+            {
+                SorcererStreetInventoryScreen.DrawBookInformationSmall(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, WorkingBook);
+            }
+
+            g.DrawString(fntOxanimumRegular, GetCellHelp(CardGrid.CursorIndex), new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            float HintX = SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Select", "End", ColorText);
+            SorcererStreetInventoryScreen.DrawNextHint(g, fntMenuText, MenuHelper.ButtonHints.Command, "Card sorting", HintX, ColorText);
+
+            if (FinishStep != FinishSteps.Editing)
+            {
+                QuestionBox.Draw(g);
+            }
+        }
+
+        private void DrawTile(CustomSpriteBatch g, int TileIndex, Rectangle Cell, float Ratio)
+        {
+            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
+            g.Draw(sprPixel, Cell, null, ColorBox, 0f, Vector2.Zero, SpriteEffects.None, 0.9f);
+
+            Vector2 LabelPosition = new Vector2(Cell.Center.X, Cell.Y + 50 * Ratio);
+            Vector2 IconCenter = new Vector2(Cell.Center.X, Cell.Y + Cell.Height * 0.6f);
+            switch (TileIndex)
+            {
+                case 0:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementNeutral, IconCenter + new Vector2(-30, -30) * Ratio, Ratio);
+                    DrawTileIcon(g, Symbols.sprElementFire, IconCenter + new Vector2(30, -30) * Ratio, Ratio);
+                    DrawTileIcon(g, Symbols.sprElementWater, IconCenter + new Vector2(-30, 30) * Ratio, Ratio);
+                    DrawTileIcon(g, Symbols.sprElementEarth, IconCenter + new Vector2(30, 30) * Ratio, Ratio);
+                    DrawTileIcon(g, Symbols.sprElementAir, IconCenter + new Vector2(0, 0) * Ratio, Ratio);
+                    break;
+
+                case 1:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementNeutral, IconCenter, Ratio);
+                    break;
+
+                case 2:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementFire, IconCenter, Ratio);
+                    break;
+
+                case 3:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementWater, IconCenter, Ratio);
+                    break;
+
+                case 4:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementEarth, IconCenter, Ratio);
+                    break;
+
+                case 5:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementAir, IconCenter, Ratio);
+                    break;
+
+                case 6:
+                    g.DrawStringMiddleAligned(fntMenuText, "Creature", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprElementMulti, IconCenter, Ratio);
+                    break;
+
+                case 7:
+                    g.DrawStringMiddleAligned(fntMenuText, "Item", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprItemsWeapon, IconCenter, Ratio);
+                    break;
+
+                case 8:
+                    g.DrawStringMiddleAligned(fntMenuText, "Spell", LabelPosition, Color.White);
+                    DrawTileIcon(g, Symbols.sprSpellsMultiple, IconCenter, Ratio);
+                    break;
+
+                case 9:
+                    g.DrawStringMiddleAligned(fntMenuText, "New", LabelPosition, Color.White);
+                    break;
+
+                case 10:
+                    g.DrawStringMiddleAligned(fntMenuText, "All", LabelPosition, Color.White);
+                    break;
+
+                case 11:
+                    g.DrawStringMiddleAligned(fntMenuText, "Catalog", LabelPosition, Color.White);
+                    break;
+
+                case EndTileIndex:
+                    g.DrawStringMiddleAligned(fntMenuText, "End", LabelPosition, Color.White);
+                    break;
+            }
+        }
+
+        private static void DrawTileIcon(CustomSpriteBatch g, Texture2D sprIcon, Vector2 IconCenter, float Ratio)
+        {
+            float IconSize = 64 * Ratio;
+            g.Draw(sprIcon, new Rectangle((int)(IconCenter.X - IconSize / 2), (int)(IconCenter.Y - IconSize / 2), (int)IconSize, (int)IconSize), Color.White);
+        }
+
+        public static void DrawCardCount(CustomSpriteBatch g, SpriteFont CountFont, string CountText, Rectangle Cell, float Ratio)
+        {
+            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            Vector2 CountSize = CountFont.MeasureString(CountText);
+            int BoxWidth = (int)(CountSize.X + 24 * Ratio);
+            int BoxHeight = (int)(CountSize.Y + 8 * Ratio);
+            Rectangle CountBox = new Rectangle(Cell.Center.X - BoxWidth / 2, Cell.Bottom - BoxHeight / 2, BoxWidth, BoxHeight);
+            g.Draw(GameScreen.sprPixel, CountBox, null, ColorBox, 0f, Vector2.Zero, SpriteEffects.None, 0.1f);
+            g.DrawStringCentered(CountFont, CountText, CountBox.Center.ToVector2(), ColorText);
         }
     }
 }

@@ -15,11 +15,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            if (Motion.FenceVault)
-            {
-                Motion.FencePose.ApplyEntry(Owner);
-            }
-        
             ArmatureInstance Armature = Owner.Animation.BodyModel.Armature;
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
             int Hips = Find(ListNodes, "Hips");
@@ -37,16 +32,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            if (Motion.HandSpread == 0f)
+            float HandSpread = ParkourMotion.SupportHandSpacing;
+            if (!Motion.FenceVault && !Motion.WallCatch)
             {
                 Vector3 LeftShoulder = Vector3.Transform(ListNodes[Left].ModelMatrix.Translation, World);
                 Vector3 RightShoulder = Vector3.Transform(ListNodes[Right].ModelMatrix.Translation, World);
-                Motion.HandSpread = Vector3.Distance(LeftShoulder, RightShoulder) * 0.75f;
+                HandSpread = Vector3.Distance(LeftShoulder, RightShoulder) * .75f;
             }
-        
+
             Microsoft.Xna.Framework.Vector3 Position = ChunkOrigin.ModelWorld(Owner.Position, Microsoft.Xna.Framework.Vector3.Zero);
             Vector3 Center = new Vector3(Position.X, Position.Y, Position.Z) + Owner.Movement.BodyPhysics.GetParkourSupportOffset(Owner);
-            Center.Y += Motion.HandSpread * 0.18f;
+            Center.Y += HandSpread * 0.18f;
             Vector3 Across = Vector3.Cross(Vector3.UnitY, Motion.Forward);
             List<SupportChain> ListContacts = new List<SupportChain>();
             Vector3 HandAcross = Across;
@@ -55,19 +51,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HandAcross = Vector3.Cross(Vector3.UnitY, -Motion.LedgeNormal);
             }
         
-            AddHand(ListContacts, ListNodes, "Left", Vector3.Transform(Center + HandAcross * Motion.HandSpread, Inverse), Weight(Motion, true));
-            AddHand(ListContacts, ListNodes, "Right", Vector3.Transform(Center - HandAcross * Motion.HandSpread, Inverse), Weight(Motion, false));
+            AddHand(ListContacts, ListNodes, "Left", Vector3.Transform(Center + HandAcross * HandSpread, Inverse), Weight(Motion, true));
+            AddHand(ListContacts, ListNodes, "Right", Vector3.Transform(Center - HandAcross * HandSpread, Inverse), Weight(Motion, false));
             if (Motion.Kind == Traversal.LeapOver && !Motion.RunningVault && !Motion.FenceVault)
             {
-                Vector3 FootAnchor = Center + Across * Motion.HandSpread + Motion.Forward * Motion.HandSpread * 1.1f;
-                FootAnchor.Y += Motion.HandSpread * .23f;
+                Vector3 FootAnchor = Center + Across * HandSpread + Motion.Forward * HandSpread * 1.1f;
+                FootAnchor.Y += HandSpread * .23f;
                 AddFoot(ListContacts, ListNodes, "Left", Vector3.Transform(FootAnchor, Inverse), Smooth((Motion.AnimationProgress - .18f) / .14f) * (1f - Smooth((Motion.AnimationProgress - .62f) / .16f)));
             }
         
             if (Motion.RunningVault || Motion.FenceVault)
             {
                 Vector3 Landing = new Vector3(Position.X, Position.Y, Position.Z) + Owner.Movement.BodyPhysics.GetParkourLandingOffset(Owner);
-                Landing.Y += Motion.HandSpread * .25f;
+                Landing.Y += HandSpread * .25f;
                 string Lead = "Right";
                 string Trail = "Left";
                 Vector3 FootAcross = Across;
@@ -78,8 +74,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     FootAcross = -Across;
                 }
         
-                Vector3 LeadFoot = Landing - FootAcross * Motion.HandSpread * .45f + Motion.Forward * Motion.HandSpread * .61f;
-                Vector3 TrailFoot = Landing + FootAcross * Motion.HandSpread * .45f - Motion.Forward * Motion.HandSpread * .30f;
+                Vector3 LeadFoot = Landing - FootAcross * HandSpread * .45f + Motion.Forward * HandSpread * .61f;
+                Vector3 TrailFoot = Landing + FootAcross * HandSpread * .45f - Motion.Forward * HandSpread * .30f;
                 AddFoot(ListContacts, ListNodes, Lead, Vector3.Transform(LeadFoot, Inverse), Smooth((Motion.AnimationProgress - .74f) / .06f));
                 AddFoot(ListContacts, ListNodes, Trail, Vector3.Transform(TrailFoot, Inverse), Smooth((Motion.AnimationProgress - .84f) / .06f));
             }
@@ -95,8 +91,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // Repeating a partial weight in the solver concentrates the
                 // approach into a few frames just before the grip becomes firm.
                 ListPelvisContacts = new List<SupportChain>();
-                AddHand(ListPelvisContacts, ListNodes, "Left", Vector3.Transform(Center + Across * Motion.HandSpread, Inverse), 1f);
-                AddHand(ListPelvisContacts, ListNodes, "Right", Vector3.Transform(Center - Across * Motion.HandSpread, Inverse), 1f);
+                AddHand(ListPelvisContacts, ListNodes, "Left", Vector3.Transform(Center + Across * HandSpread, Inverse), 1f);
+                AddHand(ListPelvisContacts, ListNodes, "Right", Vector3.Transform(Center - Across * HandSpread, Inverse), 1f);
             }
         
             // Both support targets stay fixed in obstacle space. Move the pelvis
@@ -227,8 +223,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FootPlant.SettleChildren(Armature, ListNodes, ArrayPosed);
             if (Motion.FenceVault)
             {
-                Motion.FencePose.ClearFeet(Owner);
+                Vector3 Rail = new Vector3(Position.X, Position.Y, Position.Z) + Owner.Movement.BodyPhysics.GetParkourSupportOffset(Owner);
+                ClearFenceFoot(Armature, ListNodes, "Left", World, Inverse, Rail, Motion);
+                ClearFenceFoot(Armature, ListNodes, "Right", World, Inverse, Rail, Motion);
             }
+        }
+
+        private static void ClearFenceFoot(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, string Side, Matrix4x4 World, Matrix4x4 Inverse,
+            Vector3 Rail, ParkourMotion Motion)
+        {
+            int Hip = Find(ListNodes, Side + "UpLeg");
+            int Knee = Find(ListNodes, Side + "Leg");
+            int FootIndex = Find(ListNodes, Side + "Foot");
+            int ToeIndex = Find(ListNodes, Side + "ToeBase");
+            if (Hip < 0 || Knee < 0 || FootIndex < 0 || ToeIndex < 0)
+            {
+                return;
+            }
+
+            Matrix4x4 Foot = ListNodes[FootIndex].ModelMatrix;
+            Vector3 FootWorld = Vector3.Transform(Foot.Translation, World);
+            Vector3 ToeWorld = Vector3.Transform(ListNodes[ToeIndex].ModelMatrix.Translation, World);
+            float FootDistance = MathF.Abs(Vector3.Dot(FootWorld - Rail, Motion.LedgeNormal));
+            float ToeDistance = MathF.Abs(Vector3.Dot(ToeWorld - Rail, Motion.LedgeNormal));
+            float Distance = MathF.Min(FootDistance, ToeDistance);
+            float Weight = 1f - Smooth((Distance - Motion.FenceHalfDepth - 2f) / 5f);
+            Weight *= Smooth((Motion.AnimationProgress - .12f) / .10f);
+            float Lift = MathF.Max(0f, Rail.Y + 2f - MathF.Min(FootWorld.Y, ToeWorld.Y)) * Weight;
+            if (Lift <= .0001f || !Matrix4x4.Decompose(Foot, out _, out Quaternion Rotation, out Vector3 Translation))
+            {
+                return;
+            }
+
+            Vector3 Target = Translation + Vector3.TransformNormal(Vector3.UnitY * Lift, Inverse);
+            FootPlant.PlaceLimb(Armature, ListNodes, Hip, Knee, FootIndex, Target, Rotation, Vector3.Zero);
         }
 
         static float GetSupportReach(ParkourMotion Motion)

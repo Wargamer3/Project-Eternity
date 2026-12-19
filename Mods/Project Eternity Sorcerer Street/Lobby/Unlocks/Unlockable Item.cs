@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool IsInShop;
         public int ShopOrder;
         public bool HiddenUntilUnlocked;//Not visible in the shop until unlocked
+        public string UnlockScenePath = string.Empty;
         public ItemUnlockConditions UnlockConditions;
 
         protected UnlockableItem(string ItemType)
@@ -47,6 +48,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void ReadHeaders(Dictionary<string, string> DicHeaderValue)
         {
             UnlockConditions = new ItemUnlockConditions(DicHeaderValue);
+
+            string SceneValue;
+            if (DicHeaderValue.TryGetValue("Scene", out SceneValue))
+            {
+                UnlockScenePath = SceneValue;
+            }
 
             if (UnlockConditions.ListUnlockConditions.Count > 0)
             {

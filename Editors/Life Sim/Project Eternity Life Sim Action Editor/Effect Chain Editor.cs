@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -13,12 +12,32 @@ namespace ProjectEternity.Editors.LifeSimSkillChainEditor
         public LifeSimSkillChainEditor()
             : base()
         {
-            List<string> ListAllowedRequirements = new List<string>() { "LifeSimRequirement" };
-            List<string> ListAllowedEffect = new List<string>() { "LifeSimEffect" };
 
             tvSkills.NodeMouseClick += (sender, args) => tvSkills.SelectedNode = args.Node;
-            cboRequirementType.Items.AddRange(BaseSkillRequirement.DicDefaultRequirement.Values.Where(E => ListAllowedRequirements.Contains(E.GetType().BaseType.Name)).OrderBy(E => E.ToString()).ToArray());
-            cboEffectType.Items.AddRange(BaseEffect.DicDefaultEffect.Values.Where(E => ListAllowedEffect.Contains(E.GetType().BaseType.Name)).OrderBy(E => E.ToString()).ToArray());
+
+            List<BaseSkillRequirement> ListRequirement = new List<BaseSkillRequirement>();
+            foreach (BaseSkillRequirement AvailableRequirement in BaseSkillRequirement.DicDefaultRequirement.Values)
+            {
+                if (AvailableRequirement.GetType().BaseType.Name == "LifeSimRequirement")
+                {
+                    ListRequirement.Add(AvailableRequirement);
+                }
+            }
+
+            ListRequirement.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
+            cboRequirementType.Items.AddRange(ListRequirement.ToArray());
+
+            List<BaseEffect> ListEffect = new List<BaseEffect>();
+            foreach (BaseEffect AvailableEffect in BaseEffect.DicDefaultEffect.Values)
+            {
+                if (AvailableEffect.GetType().BaseType.Name == "LifeSimEffect")
+                {
+                    ListEffect.Add(AvailableEffect);
+                }
+            }
+
+            ListEffect.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
+            cboEffectType.Items.AddRange(ListEffect.ToArray());
         }
 
         public LifeSimSkillChainEditor(string FilePath, object[] Params)
@@ -47,7 +66,7 @@ namespace ProjectEternity.Editors.LifeSimSkillChainEditor
         {
             AllowEvent = false;
 
-            string Name = SkillChainPath.Substring(0, SkillChainPath.Length - 5).Substring(37);
+            string Name = SkillChainPath.Substring(0, SkillChainPath.Length - 5).Substring(31);
             this.Text = Name + " - Project Eternity Life Sim Effect Chain Editor";
 
             FileStream FS = new FileStream("Content/Life Sim/Effect Chains/" + Name + ".pesc", FileMode.Open, FileAccess.Read);

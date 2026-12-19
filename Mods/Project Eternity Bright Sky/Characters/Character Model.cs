@@ -1,0 +1,1121 @@
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Content;
+using SharpGLTF.Animations;
+using SharpGLTF.Schema2;
+using ProjectEternity.Core.Rendering;
+
+namespace ProjectEternity.GameScreens.BrightSkyScreen
+{
+    /// <summary>
+    /// An exported Dark Cloud model shared by every character drawn with it. Each glTF animation is one KEY line of the model's
+    /// motion, in the same order, so a motion index is an animation index. Before drawing or reading a node, pose it with a motion and a time.
+    /// </summary>
+    public class CharacterModel
+    {
+        /// <summary>
+        /// The PS2's colour scale: a light of 128 leaves a colour as it is.
+        /// </summary>
+        public const float FullIntensity = 128f;
+
+        /// <summary>
+        /// GetCameraFieldOfView for a motion with no field of view keys.
+        /// </summary>
+        public const float NoFieldOfView = -1f;
+
+        private const string FieldOfViewPointerEnd = "/perspective/yfov";
+
+        /// <summary>
+        /// LookAt: no turn for a target nearer the parent's origin than 1e-7 or for a cosine of 0.99999 or more, and a turn of a quarter of
+        /// pi at most.
+        /// </summary>
+        private const float LookMinimumDistance = 0.0000001f;
+        private const float LookStraightCosine = 0.99999f;
+        private const float LookMaximumAngle = MathHelper.PiOver4;
+
+        private readonly Animated3DModel Model;
+        private readonly SceneLighting ModelLighting;
+        private readonly Vector4[] ArrayLightDirection;
+        private readonly Vector3[] ArrayLightColor;
+
+        /// <summary>
+        /// The light past full when the scene's bright rate goes over 1 (the Angel's coin): the PS2 doubles a colour up to 255, where the
+        /// engine stops at the texture's own. The model is drawn a second time in the engine's additive pass lit by the light less one, so the
+        /// two draws add up to the PS2's light up to twice. The same directions as the model's light; the samples of that draw.
+        /// </summary>
+        private readonly SceneLighting ExcessLighting;
+        private readonly Vector3[] ArrayExcessLightColor;
+        private readonly Dictionary<int, ModelMaterialSample> DicExcessSample;
+        private bool HasExcessLight;
+        private readonly Dictionary<string, int> DicNodeIndexByName;
+        private readonly List<float> ListMotionDuration;
+
+        /// <summary>
+        /// The two poses a blend between motions mixes, rebuilt each time the model is posed so.
+        /// </summary>
+        private readonly List<Animated3DModel.AnimationPoseSample> ListBlendSample;
+
+        /// <summary>
+        /// The turns put on frames after the motion (CActionChara::Step's pitch of L_arm), by node index.
+        /// </summary>
+        private readonly Dictionary<int, System.Numerics.Matrix4x4> DicNodeTurn;
+
+        /// <summary>
+        /// Each node's own matrix in the file, before any motion, by node index.
+        /// </summary>
+        private readonly System.Numerics.Matrix4x4[] ArrayRestLocal;
+
+        /// <summary>
+        /// Each node's parent's index, -1 for a root.
+        /// </summary>
+        private readonly int[] ArrayParentIndex;
+
+        /// <summary>
+        /// The own offsets in the file of the nodes at the top of the model (a scene's root and its children), where a part model keeps its
+        /// copy of the frame it hangs from (the ridepod arm's chn189, at the legs' body1).
+        /// </summary>
+        private readonly List<Vector3> ListTopRestTranslation;
+        private readonly Vector3 TopChainRestTranslation;
+
+        /// <summary>
+        /// The materials of the meshes of each node and of the nodes under it, so a script can hide a frame and what hangs from it.
+        /// </summary>
+        private readonly Dictionary<string, List<int>> DicMaterialIndexByNodeName;
+
+        /// <summary>
+        /// The nodes whose meshes share a material with meshes outside them (the tram cart's light_off and its body): they are hidden by
+        /// shrinking them to nothing, by node index, in place of their materials.
+        /// </summary>
+        private readonly HashSet<string> SetSharedMaterialNodeName;
+        private readonly List<int> ListShrunkNodeIndex;
+        private Dictionary<int, ModelMaterialSample> DicHiddenSample;
+
+        /// <summary>
+        /// The frame colour attribute (MG_FRAME_ATTR_COLOR) over 128, white when none; the samples that carry it, rebuilt each draw.
+        /// </summary>
+        private Vector3 FrameColor;
+        private readonly int MaterialCount;
+
+        /// <summary>
+        /// Each material's name: the picture it wears, sometimes followed by @ and a draw mode (e101a01@unlit).
+        /// </summary>
+        private readonly string[] ArrayMaterialName;
+        private readonly Dictionary<int, ModelMaterialSample> DicColorSample;
+
+        /// <summary>
+        /// For a model with subtractive parts only (aNN): the samples that hide them, the samples that show only them in the engine's additive
+        /// pass, and the inversion drawn around that pass. All null otherwise.
+        /// </summary>
+        private readonly Dictionary<int, ModelMaterialSample> DicSubtractiveHiddenSample;
+        private readonly Dictionary<int, ModelMaterialSample> DicSubtractiveOnlySample;
+        private readonly ScreenInversion SubtractiveInversion;
+
+        /// <summary>
+        /// The box of every mesh at the glTF's rest pose, which the item menu scales to its lens (MenuAdjustPolygonScale).
+        /// </summary>
+        public readonly BoundingBox RestBox;
+
+        /// <summary>
+        /// Per motion, its camera's field of view keys (MOTION_KEY_CAMERA_FOV, which the explorer exports as a KHR_animation_pointer track
+        /// on the glTF camera's yfov), or null.
+        /// </summary>
+        private readonly List<ICurveSampler<float>> ListFieldOfViewCurve;
+
+        public int MotionCount
+        {
+            get
+            {
+                return ListMotionDuration.Count;
+            }
+        }
+
+        /// <summary>
+        /// The model is skinned and lit on the GPU: posing it on the CPU recomputed every vertex each time its animation moved.
+        /// The file is read once: the model and the node names come from the same glTF. Its materials' draw flags are the export's own,
+        /// which BrightSkyModelMetadata reads for the engine.
+        /// </summary>
+        public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath)
+        {
+            // The character loads keep the frames' S code (SetAttr's masks leave program_option), such as the forest vines' tree and the
+            // church scene's e208ex2: those frames draw their front faces only.
+            ModelRoot Root = MapFrameCodes.Load(ModelPath);
+            Model = new Animated3DModel(g, Content, Root, true, BrightSkyModelMetadata.Instance, null);
+            Model.IsLooping = false;
+            Model.IsPaused = true;
+            ModelLighting = new SceneLighting();
+            ArrayLightDirection = new Vector4[DungeonLighting.LightCount];
+            ArrayLightColor = new Vector3[DungeonLighting.LightCount];
+            ModelLighting.LightDirections = ArrayLightDirection;
+            ModelLighting.LightColors = ArrayLightColor;
+            ExcessLighting = new SceneLighting();
+            ArrayExcessLightColor = new Vector3[DungeonLighting.LightCount];
+            ExcessLighting.LightDirections = ArrayLightDirection;
+            ExcessLighting.LightColors = ArrayExcessLightColor;
+            DicExcessSample = new Dictionary<int, ModelMaterialSample>();
+            HasExcessLight = false;
+            DicNodeIndexByName = new Dictionary<string, int>();
+            ListMotionDuration = new List<float>();
+            ListBlendSample = new List<Animated3DModel.AnimationPoseSample>();
+            DicNodeTurn = new Dictionary<int, System.Numerics.Matrix4x4>();
+            DicMaterialIndexByNodeName = new Dictionary<string, List<int>>();
+            SetSharedMaterialNodeName = new HashSet<string>();
+            ListShrunkNodeIndex = new List<int>();
+            DicHiddenSample = null;
+            FrameColor = Vector3.One;
+            MaterialCount = Root.LogicalMaterials.Count;
+            ArrayMaterialName = new string[MaterialCount];
+            for (int M = 0; M < MaterialCount; ++M)
+            {
+                ArrayMaterialName[M] = Root.LogicalMaterials[M].Name;
+                if (ArrayMaterialName[M] == null)
+                {
+                    ArrayMaterialName[M] = string.Empty;
+                }
+            }
+
+            DicColorSample = new Dictionary<int, ModelMaterialSample>();
+
+            // The model's armature orders its nodes as the scene walks them, each node before its children (SharpGLTF's ArmatureTemplate): the
+            // file's order, unless a node was added under a root after another root (the explorer's GameCamera). Every node index here is the armature's.
+            List<Node> ListSceneNode = GetSceneNodes(Root);
+            ArrayRestLocal = new System.Numerics.Matrix4x4[ListSceneNode.Count];
+            ArrayParentIndex = new int[ListSceneNode.Count];
+            ListTopRestTranslation = new List<Vector3>();
+            TopChainRestTranslation = Vector3.Zero;
+            int TopChainDepth = int.MaxValue;
+            for (int N = 0; N < ListSceneNode.Count; ++N)
+            {
+                Node SceneNode = ListSceneNode[N];
+                ArrayRestLocal[N] = SceneNode.LocalMatrix;
+                ArrayParentIndex[N] = -1;
+                if (SceneNode.VisualParent != null)
+                {
+                    ArrayParentIndex[N] = ListSceneNode.IndexOf(SceneNode.VisualParent);
+                }
+
+                string ChainName = SceneNode.Name;
+                if (ChainName != null && ChainName.StartsWith("chn"))
+                {
+                    int Depth = 0;
+                    Node ActiveParent = SceneNode.VisualParent;
+                    while (ActiveParent != null)
+                    {
+                        ++Depth;
+                        ActiveParent = ActiveParent.VisualParent;
+                    }
+
+                    if (Depth < TopChainDepth)
+                    {
+                        TopChainDepth = Depth;
+                        System.Numerics.Vector3 ChainTranslation = ArrayRestLocal[N].Translation;
+                        TopChainRestTranslation = new Vector3(ChainTranslation.X, ChainTranslation.Y, ChainTranslation.Z);
+                    }
+                }
+
+                Node TopParent = SceneNode.VisualParent;
+                if (TopParent == null || TopParent.VisualParent == null)
+                {
+                    System.Numerics.Vector3 TopTranslation = ArrayRestLocal[N].Translation;
+                    ListTopRestTranslation.Add(new Vector3(TopTranslation.X, TopTranslation.Y, TopTranslation.Z));
+                }
+
+                string NodeName = SceneNode.Name;
+                if (NodeName != null && !DicNodeIndexByName.ContainsKey(NodeName))
+                {
+                    DicNodeIndexByName.Add(NodeName, N);
+                }
+            }
+
+            foreach (Node ActiveNode in Root.LogicalNodes)
+            {
+                if (ActiveNode.Name != null && !DicMaterialIndexByNodeName.ContainsKey(ActiveNode.Name))
+                {
+                    List<int> ListMaterialIndex = new List<int>();
+                    AddNodeMaterials(ActiveNode, ListMaterialIndex);
+                    DicMaterialIndexByNodeName.Add(ActiveNode.Name, ListMaterialIndex);
+                }
+            }
+
+            Dictionary<int, int> DicMaterialNodeCount = new Dictionary<int, int>();
+            foreach (Node ActiveNode in Root.LogicalNodes)
+            {
+                CountNodeMaterials(ActiveNode, DicMaterialNodeCount, false);
+            }
+
+            foreach (Node ActiveNode in Root.LogicalNodes)
+            {
+                if (ActiveNode.Name == null || SetSharedMaterialNodeName.Contains(ActiveNode.Name))
+                {
+                    continue;
+                }
+
+                Dictionary<int, int> DicSubtreeCount = new Dictionary<int, int>();
+                CountNodeMaterials(ActiveNode, DicSubtreeCount, true);
+                foreach (KeyValuePair<int, int> ActiveCount in DicSubtreeCount)
+                {
+                    if (ActiveCount.Value < DicMaterialNodeCount[ActiveCount.Key])
+                    {
+                        SetSharedMaterialNodeName.Add(ActiveNode.Name);
+                        break;
+                    }
+                }
+            }
+
+            foreach (string MotionName in Model.AnimationNames)
+            {
+                ListMotionDuration.Add((float)Model.AnimationDuration(MotionName));
+            }
+
+            ListFieldOfViewCurve = new List<ICurveSampler<float>>();
+            foreach (Animation LoadedAnimation in Root.LogicalAnimations)
+            {
+                ListFieldOfViewCurve.Add(GetFieldOfViewCurve(LoadedAnimation));
+            }
+
+            RestBox = GetRestBox(Root);
+
+            bool HasSubtractivePart = false;
+            foreach (Material ActiveMaterial in Root.LogicalMaterials)
+            {
+                if (BrightSkyModelMetadata.IsSubtractive(ActiveMaterial))
+                {
+                    HasSubtractivePart = true;
+                }
+            }
+
+            if (HasSubtractivePart)
+            {
+                DicSubtractiveHiddenSample = new Dictionary<int, ModelMaterialSample>();
+                DicSubtractiveOnlySample = new Dictionary<int, ModelMaterialSample>();
+                foreach (Material ActiveMaterial in Root.LogicalMaterials)
+                {
+                    if (BrightSkyModelMetadata.IsSubtractive(ActiveMaterial))
+                    {
+                        DicSubtractiveHiddenSample.Add(ActiveMaterial.LogicalIndex, new ModelMaterialSample(0f));
+                        DicSubtractiveOnlySample.Add(ActiveMaterial.LogicalIndex, new ModelMaterialSample(null, Vector2.Zero, 1f, true));
+                    }
+                    else
+                    {
+                        DicSubtractiveOnlySample.Add(ActiveMaterial.LogicalIndex, new ModelMaterialSample(0f));
+                    }
+                }
+
+                SubtractiveInversion = new ScreenInversion(g);
+            }
+        }
+
+        private static void AddNodeMaterials(Node ActiveNode, List<int> ListMaterialIndex)
+        {
+            if (ActiveNode.Mesh != null)
+            {
+                foreach (MeshPrimitive ActivePrimitive in ActiveNode.Mesh.Primitives)
+                {
+                    if (ActivePrimitive.Material != null && !ListMaterialIndex.Contains(ActivePrimitive.Material.LogicalIndex))
+                    {
+                        ListMaterialIndex.Add(ActivePrimitive.Material.LogicalIndex);
+                    }
+                }
+            }
+
+            foreach (Node ChildNode in ActiveNode.VisualChildren)
+            {
+                AddNodeMaterials(ChildNode, ListMaterialIndex);
+            }
+        }
+
+        /// <summary>
+        /// Counts, for each material, the nodes whose own mesh uses it: the node alone, or with the nodes under it.
+        /// </summary>
+        private static void CountNodeMaterials(Node ActiveNode, Dictionary<int, int> DicMaterialNodeCount, bool IsWithChildren)
+        {
+            if (ActiveNode.Mesh != null)
+            {
+                List<int> ListMaterialIndex = new List<int>();
+                foreach (MeshPrimitive ActivePrimitive in ActiveNode.Mesh.Primitives)
+                {
+                    if (ActivePrimitive.Material != null && !ListMaterialIndex.Contains(ActivePrimitive.Material.LogicalIndex))
+                    {
+                        ListMaterialIndex.Add(ActivePrimitive.Material.LogicalIndex);
+                    }
+                }
+
+                foreach (int MaterialIndex in ListMaterialIndex)
+                {
+                    int Count;
+                    DicMaterialNodeCount.TryGetValue(MaterialIndex, out Count);
+                    DicMaterialNodeCount[MaterialIndex] = Count + 1;
+                }
+            }
+
+            if (!IsWithChildren)
+            {
+                return;
+            }
+
+            foreach (Node ChildNode in ActiveNode.VisualChildren)
+            {
+                CountNodeMaterials(ChildNode, DicMaterialNodeCount, true);
+            }
+        }
+
+        /// <summary>
+        /// _OBJ_DRAW: the next draws leave out the meshes of these nodes and of the nodes under them, by their materials, which the game's
+        /// models mostly give each part; a node sharing a material with the rest of the model is shrunk to nothing instead. An empty list
+        /// shows the whole model again.
+        /// </summary>
+        public void SetHiddenNodes(List<string> ListHiddenNode)
+        {
+            DicHiddenSample = null;
+            ShowShrunkNodes();
+            foreach (string HiddenNode in ListHiddenNode)
+            {
+                int NodeIndex;
+                if (SetSharedMaterialNodeName.Contains(HiddenNode) && DicNodeIndexByName.TryGetValue(HiddenNode, out NodeIndex))
+                {
+                    DicNodeTurn[NodeIndex] = System.Numerics.Matrix4x4.CreateScale(0f);
+                    ListShrunkNodeIndex.Add(NodeIndex);
+                    Model.SetNodeTurns(DicNodeTurn);
+                    continue;
+                }
+
+                List<int> ListMaterialIndex;
+                if (!DicMaterialIndexByNodeName.TryGetValue(HiddenNode, out ListMaterialIndex))
+                {
+                    continue;
+                }
+
+                if (DicHiddenSample == null)
+                {
+                    DicHiddenSample = new Dictionary<int, ModelMaterialSample>();
+                }
+
+                foreach (int MaterialIndex in ListMaterialIndex)
+                {
+                    DicHiddenSample[MaterialIndex] = new ModelMaterialSample(0f);
+                }
+            }
+        }
+
+        public void ShowAllNodes()
+        {
+            DicHiddenSample = null;
+            ShowShrunkNodes();
+        }
+
+        private void ShowShrunkNodes()
+        {
+            if (ListShrunkNodeIndex.Count == 0)
+            {
+                return;
+            }
+
+            foreach (int NodeIndex in ListShrunkNodeIndex)
+            {
+                DicNodeTurn.Remove(NodeIndex);
+            }
+
+            ListShrunkNodeIndex.Clear();
+            if (DicNodeTurn.Count == 0)
+            {
+                Model.SetNodeTurns(null);
+            }
+            else
+            {
+                Model.SetNodeTurns(DicNodeTurn);
+            }
+        }
+
+        /// <summary>
+        /// The frame colour attribute (SetAttrParam with MG_FRAME_ATTR_COLOR), 128 full: it multiplies the model's colours, unlit parts included,
+        /// until it is set again. The engine stops a colour at 1, so it can only darken or tint.
+        /// </summary>
+        public void SetColor(Vector3 Color)
+        {
+            FrameColor = Color / FullIntensity;
+        }
+
+        /// <summary>
+        /// The vertical field of view, in radians, the motion's camera keys give at that time, or NoFieldOfView.
+        /// </summary>
+        public float GetCameraFieldOfView(int Motion, float Seconds)
+        {
+            if (Motion < 0 || Motion >= ListFieldOfViewCurve.Count || ListFieldOfViewCurve[Motion] == null)
+            {
+                return NoFieldOfView;
+            }
+
+            return ListFieldOfViewCurve[Motion].GetPoint(Seconds);
+        }
+
+        private static ICurveSampler<float> GetFieldOfViewCurve(Animation LoadedAnimation)
+        {
+            foreach (AnimationChannel ActiveChannel in LoadedAnimation.Channels)
+            {
+                string PointerPath = ActiveChannel.TargetPointerPath;
+                if (PointerPath == null || !PointerPath.EndsWith(FieldOfViewPointerEnd))
+                {
+                    continue;
+                }
+
+                IAnimationSampler<float> FieldOfViewSampler = ActiveChannel.GetSamplerOrNull<float>();
+                if (FieldOfViewSampler != null)
+                {
+                    return FieldOfViewSampler.CreateCurveSampler(true);
+                }
+            }
+
+            return null;
+        }
+
+        public float GetMotionDuration(int Motion)
+        {
+            if (Motion < 0 || Motion >= ListMotionDuration.Count)
+            {
+                return 0f;
+            }
+
+            return ListMotionDuration[Motion];
+        }
+
+        /// <summary>
+        /// Shows the motion at the given time. A looping motion wraps around its duration.
+        /// </summary>
+        public void Pose(int Motion, float Seconds, bool IsLooping)
+        {
+            if (Motion < 0 || Motion >= ListMotionDuration.Count)
+            {
+                return;
+            }
+
+            float Duration = ListMotionDuration[Motion];
+            if (IsLooping && Duration > 0f)
+            {
+                Seconds = Seconds % Duration;
+            }
+
+            if (Seconds < 0f)
+            {
+                Seconds = 0f;
+            }
+
+            Model.PlayAnimation(Motion);
+            Model.SetAnimationSeconds(Seconds);
+        }
+
+        /// <summary>
+        /// Shows a pose between two motions (SetMotionEX while blending): each frame turns from the first pose toward the second by Weight,
+        /// from 0 (the first pose) to 1 (the second).
+        /// </summary>
+        public void PoseBlend(int FromMotion, float FromSeconds, int ToMotion, float ToSeconds, float Weight)
+        {
+            if (FromMotion < 0 || FromMotion >= ListMotionDuration.Count)
+            {
+                Pose(ToMotion, ToSeconds, false);
+                return;
+            }
+
+            if (ToMotion < 0 || ToMotion >= ListMotionDuration.Count)
+            {
+                return;
+            }
+
+            ListBlendSample.Clear();
+            ListBlendSample.Add(new Animated3DModel.AnimationPoseSample(Model.AnimationNames[FromMotion], GetClampedSeconds(FromMotion, FromSeconds), 1f));
+            ListBlendSample.Add(new Animated3DModel.AnimationPoseSample(Model.AnimationNames[ToMotion], GetClampedSeconds(ToMotion, ToSeconds), Weight));
+            Model.SetAnimationPoseSequence(ListBlendSample);
+        }
+
+        private float GetClampedSeconds(int Motion, float Seconds)
+        {
+            if (Seconds > ListMotionDuration[Motion])
+            {
+                return ListMotionDuration[Motion];
+            }
+
+            if (Seconds < 0f)
+            {
+                return 0f;
+            }
+
+            return Seconds;
+        }
+
+        /// <summary>
+        /// Turns a frame about its own Z axis on top of the motion (sceVu0RotMatrixZ, then the frame's matrix), until set again; 0 takes
+        /// the turn away. Nothing happens for a frame the model lacks.
+        /// </summary>
+        public void SetNodeTurnZ(string NodeName, float Angle)
+        {
+            SetNodeTurn(NodeName, Angle, System.Numerics.Matrix4x4.CreateRotationZ(Angle));
+        }
+
+        /// <summary>
+        /// As SetNodeTurnZ about the frame's X axis (the ridepod bike's "katamuki" pitched to the slope).
+        /// </summary>
+        public void SetNodeTurnX(string NodeName, float Angle)
+        {
+            SetNodeTurn(NodeName, Angle, System.Numerics.Matrix4x4.CreateRotationX(Angle));
+        }
+
+        /// <summary>
+        /// As SetNodeTurnZ about the frame's Y axis (the ridepod flyer's propellers).
+        /// </summary>
+        public void SetNodeTurnY(string NodeName, float Angle)
+        {
+            SetNodeTurn(NodeName, Angle, System.Numerics.Matrix4x4.CreateRotationY(Angle));
+        }
+
+        private void SetNodeTurn(string NodeName, float Angle, System.Numerics.Matrix4x4 Turn)
+        {
+            int NodeIndex;
+            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            {
+                return;
+            }
+
+            if (Angle == 0f)
+            {
+                if (!DicNodeTurn.Remove(NodeIndex))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                DicNodeTurn[NodeIndex] = Turn;
+            }
+
+            if (DicNodeTurn.Count == 0)
+            {
+                Model.SetNodeTurns(null);
+            }
+            else
+            {
+                Model.SetNodeTurns(DicNodeTurn);
+            }
+        }
+
+        /// <summary>
+        /// ObjAnimePlay's SetRotType(2) and SetRotation(x, y, z): a frame turned about X, then Y, then Z about its own origin on top of the
+        /// motion; no turn takes it away.
+        /// </summary>
+        public void SetNodeTurn(string NodeName, Vector3 Rotation)
+        {
+            System.Numerics.Matrix4x4 Turn = System.Numerics.Matrix4x4.CreateRotationX(Rotation.X) * System.Numerics.Matrix4x4.CreateRotationY(Rotation.Y)
+                * System.Numerics.Matrix4x4.CreateRotationZ(Rotation.Z);
+            float Angle = 0f;
+            if (Rotation != Vector3.Zero)
+            {
+                Angle = 1f;
+            }
+
+            SetNodeTurn(NodeName, Angle, Turn);
+        }
+
+        /// <summary>
+        /// Takes away the turn put on a frame on top of the motion. Nothing for a frame the model lacks or that has none.
+        /// </summary>
+        public void ClearNodeTurn(string NodeName)
+        {
+            SetNodeTurn(NodeName, 0f, System.Numerics.Matrix4x4.Identity);
+        }
+
+        /// <summary>
+        /// LookAt with FRAME_CONSTRAINT_X on a frame as the motion posed it: ModelTarget is in the model's space. Nothing for a frame the
+        /// model lacks.
+        /// </summary>
+        public void SetNodeLook(string NodeName, Vector3 ModelTarget)
+        {
+            int NodeIndex;
+            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            {
+                return;
+            }
+
+            ClearNodeTurn(NodeName);
+            System.Numerics.Matrix4x4 NodeMatrix = ToNumerics(Model.GetNodeModelTransform(NodeIndex));
+            System.Numerics.Matrix4x4 ParentMatrix = System.Numerics.Matrix4x4.Identity;
+            if (ArrayParentIndex[NodeIndex] >= 0)
+            {
+                ParentMatrix = ToNumerics(Model.GetNodeModelTransform(ArrayParentIndex[NodeIndex]));
+            }
+
+            System.Numerics.Matrix4x4 InverseParent;
+            if (!System.Numerics.Matrix4x4.Invert(ParentMatrix, out InverseParent))
+            {
+                return;
+            }
+
+            System.Numerics.Matrix4x4 Turn = GetLookTurn(NodeMatrix * InverseParent, ParentMatrix, new System.Numerics.Vector3(ModelTarget.X, ModelTarget.Y, ModelTarget.Z));
+            if (Turn.IsIdentity)
+            {
+                return;
+            }
+
+            DicNodeTurn[NodeIndex] = Turn;
+            Model.SetNodeTurns(DicNodeTurn);
+        }
+
+        /// <summary>
+        /// LookAt (gameutil.cpp) with FRAME_CONSTRAINT_X, as the turn SetNodeTurns puts before a frame's own matrix Local, Parent being its
+        /// parent's matrix in the same space as Target. The way to the target is taken from the parent's origin along the parent's axes. The
+        /// frame's X axis is tilted about the side (axis x way) by the angle between the way and the plane across the axis, 45 degrees at
+        /// most, so that it stands across the way; the tilt turns about the parent's origin. Nothing when the target sits on the origin or
+        /// the axis already stands across the way (cosine 0.99999 or more).
+        /// </summary>
+        public static System.Numerics.Matrix4x4 GetLookTurn(System.Numerics.Matrix4x4 Local, System.Numerics.Matrix4x4 Parent, System.Numerics.Vector3 Target)
+        {
+            System.Numerics.Vector3 Delta = Target - Parent.Translation;
+            System.Numerics.Vector3 InParent = new System.Numerics.Vector3(
+                System.Numerics.Vector3.Dot(Delta, new System.Numerics.Vector3(Parent.M11, Parent.M12, Parent.M13)),
+                System.Numerics.Vector3.Dot(Delta, new System.Numerics.Vector3(Parent.M21, Parent.M22, Parent.M23)),
+                System.Numerics.Vector3.Dot(Delta, new System.Numerics.Vector3(Parent.M31, Parent.M32, Parent.M33)));
+
+            if (InParent.Length() <= LookMinimumDistance)
+            {
+                return System.Numerics.Matrix4x4.Identity;
+            }
+
+            System.Numerics.Vector3 Direction = System.Numerics.Vector3.Normalize(InParent);
+            System.Numerics.Vector3 Axis = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(Local.M11, Local.M12, Local.M13));
+            System.Numerics.Vector3 Side = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(Axis, Direction));
+            System.Numerics.Vector3 Plane = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(Side, Axis));
+            float Cosine = System.Numerics.Vector3.Dot(Direction, Plane);
+            if (!(Cosine < LookStraightCosine))
+            {
+                return System.Numerics.Matrix4x4.Identity;
+            }
+
+            float Angle = Math.Min((float)Math.Acos(Cosine), LookMaximumAngle);
+            if (System.Numerics.Vector3.Dot(Axis, Direction) >= 0f)
+            {
+                Angle = -Angle;
+            }
+
+            System.Numerics.Matrix4x4 InverseLocal;
+            if (!System.Numerics.Matrix4x4.Invert(Local, out InverseLocal))
+            {
+                return System.Numerics.Matrix4x4.Identity;
+            }
+
+            return Local * System.Numerics.Matrix4x4.CreateFromAxisAngle(Side, Angle) * InverseLocal;
+        }
+
+        private static System.Numerics.Matrix4x4 ToNumerics(Matrix Transform)
+        {
+            return new System.Numerics.Matrix4x4(Transform.M11, Transform.M12, Transform.M13, Transform.M14, Transform.M21, Transform.M22,
+                Transform.M23, Transform.M24, Transform.M31, Transform.M32, Transform.M33, Transform.M34, Transform.M41, Transform.M42, Transform.M43,
+                Transform.M44);
+        }
+
+        /// <summary>
+        /// mgCFrame::SetPosition and SetRotation of a frame the game moves itself (a broken stone's pieces): its local matrix becomes Transform
+        /// on top of its own, until the model is posed by a motion that keys it. Nothing for a frame the model lacks. A model without motions is
+        /// posed again only when a node is read: call ApplyNodeTransforms once its frames are set.
+        /// </summary>
+        public void SetNodeTransform(string NodeName, Matrix Transform)
+        {
+            int NodeIndex;
+            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            {
+                return;
+            }
+
+            DicNodeTurn[NodeIndex] = new System.Numerics.Matrix4x4(Transform.M11, Transform.M12, Transform.M13, Transform.M14, Transform.M21, Transform.M22,
+                Transform.M23, Transform.M24, Transform.M31, Transform.M32, Transform.M33, Transform.M34, Transform.M41, Transform.M42, Transform.M43,
+                Transform.M44);
+            Model.SetNodeTurns(DicNodeTurn);
+        }
+
+        /// <summary>
+        /// The pose of a model without motions built again with the frames SetNodeTransform moved (reading a node poses it).
+        /// </summary>
+        public void ApplyNodeTransforms()
+        {
+            Model.GetNodeModelTransform(0);
+        }
+
+        /// <summary>
+        /// mgCFrame::SetTransMatrix of one frame with another's: the moved frame takes the place frame's own matrix of the file from now on
+        /// (SetupRobo: the arm's "ude" set to its frame for the body's type). Only for a frame its motions leave alone; nothing happens for a
+        /// frame the model lacks.
+        /// </summary>
+        public void SetNodePlace(string MovedNodeName, string PlaceNodeName)
+        {
+            int MovedIndex;
+            int PlaceIndex;
+            if (!DicNodeIndexByName.TryGetValue(MovedNodeName, out MovedIndex) || !DicNodeIndexByName.TryGetValue(PlaceNodeName, out PlaceIndex))
+            {
+                return;
+            }
+
+            System.Numerics.Matrix4x4 InverseMoved;
+            if (!System.Numerics.Matrix4x4.Invert(ArrayRestLocal[MovedIndex], out InverseMoved))
+            {
+                return;
+            }
+
+            // The frame's matrix becomes turn * moved, so the turn is place * inverse(moved).
+            DicNodeTurn[MovedIndex] = ArrayRestLocal[PlaceIndex] * InverseMoved;
+            Model.SetNodeTurns(DicNodeTurn);
+        }
+
+        /// <summary>
+        /// A node's own offset in the file, or zero for a node the model lacks.
+        /// </summary>
+        public Vector3 GetRestTranslation(string NodeName)
+        {
+            int NodeIndex;
+            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            {
+                return Vector3.Zero;
+            }
+
+            System.Numerics.Vector3 RestTranslation = ArrayRestLocal[NodeIndex].Translation;
+            return new Vector3(RestTranslation.X, RestTranslation.Y, RestTranslation.Z);
+        }
+
+        /// <summary>
+        /// Whether a node at the top of the model has that own offset in the file (within a hundredth).
+        /// </summary>
+        public bool HasTopRestTranslation(Vector3 Translation)
+        {
+            foreach (Vector3 TopTranslation in ListTopRestTranslation)
+            {
+                if (Vector3.Distance(TopTranslation, Translation) < 0.01f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The rest translation of the model's first chain joint (the shallowest node named chn...), or zero without one: a ridepod arm keeps
+        /// there a copy of the legs' joint it hangs from.
+        /// </summary>
+        public Vector3 GetTopChainRestTranslation()
+        {
+            return TopChainRestTranslation;
+        }
+
+        public bool HasNode(string NodeName)
+        {
+            return DicNodeIndexByName.ContainsKey(NodeName);
+        }
+
+        /// <summary>
+        /// The node a frame of the game names, by its name before "__" (a sky's "sora1" for sora1__ca01), or empty when the model has none.
+        /// </summary>
+        public string FindNodeName(string FrameName)
+        {
+            foreach (string NodeName in DicNodeIndexByName.Keys)
+            {
+                if (DungeonCollisionMesh.GetBaseName(NodeName) == FrameName)
+                {
+                    return NodeName;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// The scene's nodes as the armature walks them: each root in turn, each node before its children, in their order.
+        /// </summary>
+        public static List<Node> GetSceneNodes(ModelRoot Root)
+        {
+            List<Node> ListSceneNode = new List<Node>();
+            List<Node> ListPending = new List<Node>();
+            foreach (Node ActiveRoot in Root.DefaultScene.VisualChildren)
+            {
+                ListPending.Add(ActiveRoot);
+            }
+
+            ListPending.Reverse();
+            while (ListPending.Count > 0)
+            {
+                Node ActiveNode = ListPending[ListPending.Count - 1];
+                ListPending.RemoveAt(ListPending.Count - 1);
+                ListSceneNode.Add(ActiveNode);
+                List<Node> ListChild = new List<Node>(ActiveNode.VisualChildren);
+                for (int C = ListChild.Count - 1; C >= 0; --C)
+                {
+                    ListPending.Add(ListChild[C]);
+                }
+            }
+
+            return ListSceneNode;
+        }
+
+        /// <summary>
+        /// The model's nodes, in the armature's order, and the parent of each (-1 for a root).
+        /// </summary>
+        public int NodeCount
+        {
+            get
+            {
+                return ArrayParentIndex.Length;
+            }
+        }
+
+        public int GetNodeParent(int NodeIndex)
+        {
+            return ArrayParentIndex[NodeIndex];
+        }
+
+        /// <summary>
+        /// The node's matrix in the model's space for the current pose, or the identity when the model has no such node.
+        /// </summary>
+        public Matrix GetNodeMatrix(int NodeIndex)
+        {
+            return Model.GetNodeModelTransform(NodeIndex);
+        }
+
+        /// <summary>
+        /// The materials that wear the picture, whatever their draw mode.
+        /// </summary>
+        public List<int> GetPictureMaterials(string PictureName)
+        {
+            List<int> ListMaterialIndex = new List<int>();
+            for (int M = 0; M < MaterialCount; ++M)
+            {
+                if (ArrayMaterialName[M] == PictureName || ArrayMaterialName[M].StartsWith(PictureName + "@"))
+                {
+                    ListMaterialIndex.Add(M);
+                }
+            }
+
+            return ListMaterialIndex;
+        }
+
+        /// <summary>
+        /// Textures drawn in place of the materials' own until the next call; null gives them back. The caller keeps them.
+        /// </summary>
+        public void SetMaterialTextures(Dictionary<int, Texture2D> DicTexture)
+        {
+            Model.SetMaterialTextures(DicTexture);
+        }
+
+        public Matrix GetNodeMatrix(string NodeName)
+        {
+            int NodeIndex;
+            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            {
+                return Matrix.Identity;
+            }
+
+            return Model.GetNodeModelTransform(NodeIndex);
+        }
+
+        /// <summary>
+        /// Lights the model as the game lights a character (CCharacter::Draw, MGSetPLight, MGSetAmbient): its colours times the ambient light
+        /// plus each light by how much a surface faces it, on the PS2's scale. The lights' directions are turned into the model's own space by
+        /// the inverse of World. The PS2 can brighten a colour up to twice, which the model's colours cannot: they stop at their own. So that a
+        /// flash or an ailment brighter than that still shows its hue, an ambient light past 128 on a channel scales the whole light down by it.
+        /// The scene's bright rate then multiplies the whole light, as DngMainDraw does with the map's light info; past 1 the part of the light
+        /// over full is kept for the second draw (see ExcessLighting).
+        /// </summary>
+        public void SetLighting(DungeonLighting Lighting, Vector3 Ambient, Matrix World)
+        {
+            float Scale = GetLightScale(Ambient);
+            Matrix ToModel = Matrix.Invert(World);
+
+            for (int L = 0; L < DungeonLighting.LightCount; ++L)
+            {
+                Vector3 Direction = Vector3.TransformNormal(Lighting.ArrayLightDirection[L], ToModel);
+                if (Direction.LengthSquared() > 0f)
+                {
+                    Direction.Normalize();
+                }
+
+                ArrayLightDirection[L] = new Vector4(Direction, 0f);
+                ArrayLightColor[L] = Lighting.ArrayLightColor[L] * Scale * Lighting.BrightRate;
+            }
+
+            ModelLighting.Ambient = Ambient * Scale * Lighting.BrightRate;
+            Model.Lighting = ModelLighting;
+            HasExcessLight = Lighting.BrightRate > 1f;
+            if (!HasExcessLight)
+            {
+                return;
+            }
+
+            for (int L = 0; L < DungeonLighting.LightCount; ++L)
+            {
+                ArrayExcessLightColor[L] = ArrayLightColor[L];
+            }
+
+            ExcessLighting.Ambient = ModelLighting.Ambient - Vector3.One;
+        }
+
+        /// <summary>
+        /// What turns the game's light into the model's: 1 over 128, or over the ambient's brightest channel past 128.
+        /// </summary>
+        public static float GetLightScale(Vector3 Ambient)
+        {
+            return 1f / MathHelper.Max(FullIntensity, MathHelper.Max(Ambient.X, MathHelper.Max(Ambient.Y, Ambient.Z)));
+        }
+
+        /// <summary>
+        /// The model shows its own colours, unlit.
+        /// </summary>
+        public void SetUnlit()
+        {
+            Model.Lighting = SceneLighting.Unlit;
+            HasExcessLight = false;
+        }
+
+        /// <summary>
+        /// The box of the meshes' positions placed by their nodes' world matrices, or an empty box at the origin.
+        /// </summary>
+        private static BoundingBox GetRestBox(ModelRoot Root)
+        {
+            Vector3 Minimum = new Vector3(float.MaxValue);
+            Vector3 Maximum = new Vector3(float.MinValue);
+            foreach (Node ActiveNode in Root.LogicalNodes)
+            {
+                if (ActiveNode.Mesh == null)
+                {
+                    continue;
+                }
+
+                System.Numerics.Matrix4x4 NodeWorld = ActiveNode.WorldMatrix;
+                foreach (MeshPrimitive ActivePrimitive in ActiveNode.Mesh.Primitives)
+                {
+                    Accessor PositionAccessor = ActivePrimitive.GetVertexAccessor("POSITION");
+                    if (PositionAccessor == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (System.Numerics.Vector3 Position in PositionAccessor.AsVector3Array())
+                    {
+                        System.Numerics.Vector3 Placed = System.Numerics.Vector3.Transform(Position, NodeWorld);
+                        Vector3 Point = new Vector3(Placed.X, Placed.Y, Placed.Z);
+                        Minimum = Vector3.Min(Minimum, Point);
+                        Maximum = Vector3.Max(Maximum, Point);
+                    }
+                }
+            }
+
+            if (Minimum.X > Maximum.X)
+            {
+                return new BoundingBox(Vector3.Zero, Vector3.Zero);
+            }
+
+            return new BoundingBox(Minimum, Maximum);
+        }
+
+        /// <summary>
+        /// Frees the model's buffers and textures.
+        /// </summary>
+        public void Dispose()
+        {
+            Model.Dispose();
+            if (SubtractiveInversion != null)
+            {
+                SubtractiveInversion.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// The game subtracts some parts from the screen (aNN), which the engine cannot: the model is drawn without them, then they alone are
+        /// added to the inverted screen, which is inverted back (see ScreenInversion).
+        /// </summary>
+        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity)
+        {
+            if (SubtractiveInversion == null)
+            {
+                Dictionary<int, ModelMaterialSample> DicSample = GetColoredSamples(DicHiddenSample);
+                if (DicSample != null)
+                {
+                    Model.SetMaterialSamples(DicSample);
+                    Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+                    Model.SetMaterialSamples(null);
+                }
+                else
+                {
+                    Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+                }
+
+                DrawExcessLight(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+                return;
+            }
+
+            if (Opacity <= 0f)
+            {
+                return;
+            }
+
+            Model.SetMaterialSamples(GetColoredSamples(DicSubtractiveHiddenSample));
+            Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+            SubtractiveInversion.Draw(g);
+            Model.SetMaterialSamples(GetColoredSamples(DicSubtractiveOnlySample));
+            Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+            SubtractiveInversion.Draw(g);
+        }
+
+        /// <summary>
+        /// The second draw of a model lit past full: every shown material in the additive pass with the frame colour, lit by the light less one.
+        /// </summary>
+        private void DrawExcessLight(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World,
+            float Opacity)
+        {
+            if (!HasExcessLight || Opacity <= 0f)
+            {
+                return;
+            }
+
+            DicExcessSample.Clear();
+            for (int M = 0; M < MaterialCount; ++M)
+            {
+                ModelMaterialSample HiddenSample;
+                if (DicHiddenSample != null && DicHiddenSample.TryGetValue(M, out HiddenSample))
+                {
+                    DicExcessSample.Add(M, HiddenSample);
+                    continue;
+                }
+
+                DicExcessSample.Add(M, new ModelMaterialSample(null, Vector2.Zero, 1f, true).MultiplyColor(FrameColor));
+            }
+
+            Model.Lighting = ExcessLighting;
+            Model.SetMaterialSamples(DicExcessSample);
+            Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+            Model.SetMaterialSamples(null);
+            Model.Lighting = ModelLighting;
+        }
+
+        /// <summary>
+        /// The samples of a draw with the frame colour on every material: those given keep their own and take the colour too. Without a colour,
+        /// the samples given.
+        /// </summary>
+        private Dictionary<int, ModelMaterialSample> GetColoredSamples(Dictionary<int, ModelMaterialSample> DicSample)
+        {
+            if (FrameColor == Vector3.One)
+            {
+                return DicSample;
+            }
+
+            DicColorSample.Clear();
+            for (int M = 0; M < MaterialCount; ++M)
+            {
+                ModelMaterialSample ActiveSample;
+                if (DicSample != null && DicSample.TryGetValue(M, out ActiveSample))
+                {
+                    DicColorSample.Add(M, ActiveSample.MultiplyColor(FrameColor));
+                }
+                else
+                {
+                    DicColorSample.Add(M, new ModelMaterialSample(FrameColor));
+                }
+            }
+
+            return DicColorSample;
+        }
+    }
+}

@@ -6,7 +6,6 @@ using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The animation played on a morph land that takes the element of the creature relocated onto it.</summary>
     public sealed class RelocationLandChangeHelper
     {
         private const double DelayTime = 60d / 60d;
@@ -40,13 +39,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
-        public void Update(GameTime Time)
+        public void Update(GameTime gameTime)
         {
             for (int L = ListLandChange.Count - 1; L >= 0; --L)
             {
                 LandChange ActiveLandChange = ListLandChange[L];
                 double SecondsBeforeUpdate = ActiveLandChange.ElapsedSeconds;
-                ActiveLandChange.ElapsedSeconds += Time.ElapsedGameTime.TotalSeconds;
+                ActiveLandChange.ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 if (SecondsBeforeUpdate < DelayTime && ActiveLandChange.ElapsedSeconds >= DelayTime)
                 {
                     SorcererStreetAudio.PlayRelocationLandChange(Map);

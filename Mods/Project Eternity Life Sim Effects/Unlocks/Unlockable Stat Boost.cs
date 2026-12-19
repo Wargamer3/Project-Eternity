@@ -54,18 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Unlock()
         {
-            if (Parent.GetType() == typeof(CharacterAncestry))
-            {
-                Params.Owner.Ancestry.ListStatBoosts.Add(StatBoosts);
-            }
-            else if (Parent.GetType() == typeof(CharacterBackground))
-            {
-                Params.Owner.Background.ListStatBoosts.Add(StatBoosts);
-            }
-            else if (Parent.GetType() == typeof(CharacterClass))
-            {
-                Params.Owner.Class.ListStatBoosts.Add(StatBoosts);
-            }
+            ListSourceStatBoost.Add(StatBoosts);
         }
 
         public override UnlcokableItemType Copy()

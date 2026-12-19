@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AnimatedCreature = LocalContext.OpponentCreature;
             }
 
-            Params.GlobalContext.AbilityPlayback.QueueBattleAnimation(AnimatedCreature, _AnimationPath, null, null, _CardArtworkChangeFrame);
+            Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(AnimatedCreature, _AnimationPath, _CardArtworkChangeFrame));
 
             return null;
         }

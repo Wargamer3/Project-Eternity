@@ -7,6 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ExchangeCreaturesEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Exchange Creatures";
+        private const int StrictEffectiveness = 7;
 
         public ExchangeCreaturesEffect()
             : base(Name, false)
@@ -33,19 +34,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            SpellActivationContext SpellContext = Params.AISpellPreview.SpellContext;
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
             long EstimatedGoldValue = 0;
             TerrainSorcererStreet First = SpellContext.Terrain;
             TerrainSorcererStreet Second = SpellContext.SecondaryTerrain;
             SorcererStreetMap Map = Params.Map;
+            if (Params.AIEffectPreview.SpellUserPreferences.SpellEffectiveness >= StrictEffectiveness && IsElementMatchLostAI(Map, First, Second))
+            {
+                Params.AIEffectPreview.TargetExcludedByAI = true;
+            }
+
             long Gain = AIExpectedCreatureState.GetDefenderChangeValue(Map, First, Second.DefendingCreature) + AIExpectedCreatureState.GetDefenderChangeValue(Map, Second, First.DefendingCreature);
             EstimatedGoldValue = Gain;
             if (SpellContext.Target.TeamIndex != SpellContext.SpellUser.TeamIndex)
             {
                 EstimatedGoldValue = -Gain;
             }
-            Params.AISpellPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedGoldValue);
             return true;
+        }
+
+        private static bool IsElementMatchLostAI(SorcererStreetMap Map, TerrainSorcererStreet First, TerrainSorcererStreet Second)
+        {
+            CardAbilities FirstAbilities = First.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+            string FirstElement = Map.TerrainHolder.ListTerrainType[First.TerrainTypeIndex];
+            string SecondElement = Map.TerrainHolder.ListTerrainType[Second.TerrainTypeIndex];
+            return BattleTerrainBonuses.HasMatchingElement(FirstAbilities, FirstElement) && !BattleTerrainBonuses.HasMatchingElement(FirstAbilities, SecondElement);
         }
 
         protected override string DoExecuteSorcererStreetEffect()

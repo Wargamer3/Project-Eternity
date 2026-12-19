@@ -44,6 +44,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public abstract void LoadPreset(ContentManager Content);
 
+        public abstract void Unload();
+
         public InteractiveProp LoadCopy(BinaryReader BR, int LayerIndex) //Load In Game
         {
             InteractiveProp NewProp = Copy();

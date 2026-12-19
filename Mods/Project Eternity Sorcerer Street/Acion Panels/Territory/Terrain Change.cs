@@ -12,6 +12,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ActionPanelTerrainChange : ActionPanelSorcererStreet
     {
         private const string PanelName = "Terrain Change";
+        private const int MinimumKeptChain = 2;
+        private const int MinimumChangeHP = 21;
+        private const int TerritoryAbilityChangeScore = 40;
+        private const int BoostChangeScore = 30;
+        private const int ArmorChangeScore = 20;
+        private const int NonSingleElementChangeScore = 200;
         private static readonly List<string> ListElement = new List<string>
         {
             TerrainSorcererStreet.FireElement,
@@ -52,15 +58,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             TargetTerritory.TerrainTypeIndex = TerrainTypeIndex;
-            if (!Map.IsServer)
-            {
-                Map.Reset();
-            }
+            Map.RefreshLandBorders();
 
             Map.UpdateTotalMagic();
         }
 
-        /// <summary>A morph land takes the element of the creature placed on it.</summary>
         public static void ChangeMorphLandElement(SorcererStreetMap Map, TerrainSorcererStreet PlacementTerritory, CreatureCard PlacedCreature)
         {
             if (Map.TerrainHolder.ListTerrainType[PlacementTerritory.TerrainTypeIndex] != TerrainSorcererStreet.MorphElement)
@@ -148,37 +150,143 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        public static string GetBestElementForAI(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, out long BestGain)
+        public static bool CanChangeTerrainForAI(AITerritoryCommands Decision)
         {
-            BestGain = 0;
-            if (!CanChangeTerrain(Map, Owner, Territory))
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
-                return "";
-            }
-
-            string CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
-            int Price = GetChangePrice(CurrentElement, Territory.LandLevel);
-            if (Owner.Gold - Price < Owner.Inventory.Character.Character.PlayerCharacterAIParameter.GetGoldReserve())
-            {
-                return "";
-            }
-
-            string BestElement = "";
-            foreach (string NewElement in ListElement)
-            {
-                if (!IsAvailableElement(Map, CurrentElement, NewElement))
+                if (IsTerrainChangeAffordableAI(Decision, OwnedTerritory) && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory.DefendingCreature) && IsLandElementChangedForAI(Decision, OwnedTerritory))
                 {
-                    continue;
-                }
-
-                long Gain = GetElementChangeValue(Map, Territory, NewElement, Territory.LandLevel) - Price;
-                if (Gain > BestGain)
-                {
-                    BestGain = Gain;
-                    BestElement = NewElement;
+                    return true;
                 }
             }
-            return BestElement;
+
+            return false;
+        }
+
+        public static TerrainSorcererStreet GetTerrainChangeForAI(AITerritoryCommands Decision, out string NewElement)
+        {
+            NewElement = "";
+            List<AIScoredTerritory> ListScoredTerritory = new List<AIScoredTerritory>();
+            foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
+            {
+                CreatureCard LandCreature = OwnedTerritory.DefendingCreature;
+                CardAbilities CreatureAbilities = LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+                if (IsTerrainChangeAffordableAI(Decision, OwnedTerritory) && AITerritoryCommands.HasElementAI(CreatureAbilities) && LandCreature.CurrentHP >= MinimumChangeHP
+                    && IsLandElementChangedForAI(Decision, OwnedTerritory) && GetNewElementsAI(Decision, OwnedTerritory).Count > 0)
+                {
+                    AIScoredTerritory.InsertByScore(ListScoredTerritory, new AIScoredTerritory(OwnedTerritory, GetTerrainChangeScoreAI(Decision, OwnedTerritory)));
+                }
+            }
+
+            for (int S = 0; S < ListScoredTerritory.Count; S++)
+            {
+                if (!AITerritoryCommands.IsScoredTerritorySkippedAI(S, ListScoredTerritory.Count))
+                {
+                    TerrainSorcererStreet ScoredTerritory = ListScoredTerritory[S].Territory;
+                    List<string> ListNewElement = GetNewElementsAI(Decision, ScoredTerritory);
+                    NewElement = ListNewElement[RandomHelper.Next(ListNewElement.Count)];
+                    return ScoredTerritory;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsTerrainChangeAffordableAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            return CanChangeTerrain(Decision.Map, Decision.ActivePlayer, Territory) && GetChangePrice(Decision.GetTerrainType(Territory), Territory.LandLevel) <= Decision.SpendableGold;
+        }
+
+        private static bool IsLandElementChangedForAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            string TerrainType = Decision.GetTerrainType(Territory);
+            CardAbilities CreatureAbilities = Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            if (!AITerritoryCommands.IsSingleElementLand(TerrainType))
+            {
+                return AITerritoryCommands.HasElementAI(CreatureAbilities) && !CreatureAbilities.LandEffectNoLimit;
+            }
+
+            if (AITerritoryCommands.HasLandElementAI(CreatureAbilities, TerrainType))
+            {
+                return false;
+            }
+
+            int CurrentElementLandCount = Decision.GetTeamLandCountAI(Territory, TerrainType);
+            if (CurrentElementLandCount < MinimumKeptChain)
+            {
+                return true;
+            }
+
+            foreach (string CreatureElement in AITerritoryCommands.GetCreatureElementsAI(CreatureAbilities))
+            {
+                if (CurrentElementLandCount < Decision.GetTeamLandCountAI(Territory, CreatureElement))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static long GetTerrainChangeScoreAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            string TerrainType = Decision.GetTerrainType(Territory);
+            CreatureCard LandCreature = Territory.DefendingCreature;
+            long BestElementScore = 0;
+            foreach (string CreatureElement in AITerritoryCommands.GetCreatureElementsAI(LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant)))
+            {
+                if (CreatureElement != TerrainType)
+                {
+                    BestElementScore = Math.Max(BestElementScore, Convert.ToInt64(Decision.GetTeamLandCountAI(Territory, CreatureElement)) * LandCreature.CurrentHP * Territory.LandLevel);
+                }
+            }
+
+            long Score = BestElementScore + GetCreatureBonusForTerrainChangeAI(Decision, Territory);
+            if (!AITerritoryCommands.IsSingleElementLand(TerrainType))
+            {
+                Score += NonSingleElementChangeScore;
+            }
+
+            return Score;
+        }
+
+        private static int GetCreatureBonusForTerrainChangeAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            CreatureCard LandCreature = Territory.DefendingCreature;
+            AIEffectPreview CreaturePreview = new AIEffectPreview(new AIExpectedCreatureState(Territory));
+            CreaturePreview.PreviewCardEffects(Decision.Map.SorcererStreetParams, LandCreature);
+            int Bonus = CreaturePreview.ExpectedCreatureState.TerrainChangeScore;
+            if (LandCreature.TerritoryAbility != null)
+            {
+                Bonus += TerritoryAbilityChangeScore;
+            }
+
+            if (LandCreature.HasActivationForRequirement(ActionPanelBattleBoostPhase.RequirementName))
+            {
+                Bonus += BoostChangeScore;
+            }
+
+            if (Array.IndexOf(LandCreature.ArrayItemLimit, ItemCard.ItemTypes.Armor) < 0)
+            {
+                Bonus += ArmorChangeScore;
+            }
+
+            return Bonus;
+        }
+
+        private static List<string> GetNewElementsAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
+        {
+            string CurrentElement = Decision.GetTerrainType(Territory);
+            List<string> ListNewElement = new List<string>();
+            foreach (string CreatureElement in AITerritoryCommands.GetCreatureElementsAI(Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant)))
+            {
+                if (IsAvailableElement(Decision.Map, CurrentElement, CreatureElement))
+                {
+                    ListNewElement.Add(CreatureElement);
+                }
+            }
+
+            return ListNewElement;
         }
 
         public static long GetElementChangeValue(SorcererStreetMap Map, TerrainSorcererStreet Territory, string NewElement, int LandLevel)
@@ -196,8 +304,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int NewChain = 1;
             foreach (TerrainSorcererStreet OtherTerritory in Map.ListSummonedCreature)
             {
-                if (OtherTerritory.PlayerOwner.TeamIndex == Owner.TeamIndex && OtherTerritory.TerrainTypeIndex == NewElementIndex && (TerritoryArea == null
-                    || TerritoryArea.ListTerrainInArea.Contains(OtherTerritory)))
+                if (OtherTerritory.PlayerOwner.TeamIndex == Owner.TeamIndex && OtherTerritory.TerrainTypeIndex == NewElementIndex && TerritoryArea.ListTerrainInArea.Contains(OtherTerritory))
                 {
                     NewChain++;
                 }
@@ -330,9 +437,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new ActionPanelTerrainChange(Map);
         }
 
-        public override void Draw(CustomSpriteBatch Batch)
+        public override void Draw(CustomSpriteBatch g)
         {
-            ActionPanelPlayerDefault.DrawLandInformationTop(Batch, Map, Territory);
+            ActionPanelPlayerDefault.DrawLandInformationTop(g, Map, Territory);
             string CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
             bool CanAffordChange = CanChangeTerrain(Map, Owner, Territory);
             int Price = GetChangePrice(CurrentElement, Territory.LandLevel);
@@ -340,11 +447,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoxWidth = Math.Min(360, Constants.Width - 32);
             int BoxX = Constants.Width - BoxWidth - 24;
             int BoxY = Constants.Height / 7;
-            MenuHelper.DrawNamedBox(Batch, "Menu", new Vector2(BoxX, BoxY), BoxWidth, 7 * LineHeight);
+            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(BoxX, BoxY), BoxWidth, 7 * LineHeight);
 
             int TextX = BoxX + 42;
             int TextY = BoxY + 12;
-            Batch.DrawString(Map.fntMenuText, "Change terrain to which element?", new Vector2(TextX, TextY), Color.White);
+            g.DrawString(Map.fntMenuText, "Change terrain to which element?", new Vector2(TextX, TextY), Color.White);
             TextY += LineHeight;
             for (int E = 0; E < ListElement.Count; E++)
             {
@@ -354,15 +461,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     TextColor = Color.White;
                 }
-                Batch.DrawString(Map.fntMenuText, Element, new Vector2(TextX, TextY), TextColor);
-                Batch.DrawStringRightAligned(Map.fntMenuText, Price + "G", new Vector2(BoxX + BoxWidth - 20, TextY), TextColor);
+                g.DrawString(Map.fntMenuText, Element, new Vector2(TextX, TextY), TextColor);
+                g.DrawStringRightAligned(Map.fntMenuText, Price + "G", new Vector2(BoxX + BoxWidth - 20, TextY), TextColor);
                 TextY += LineHeight;
             }
-            Batch.DrawString(Map.fntMenuText, "Return", new Vector2(TextX, TextY), Color.White);
+            g.DrawString(Map.fntMenuText, "Return", new Vector2(TextX, TextY), Color.White);
 
             if (ActionMenuCursor >= 0)
             {
-                MenuHelper.DrawFingerIcon(Batch, new Vector2(BoxX + 4, BoxY + 12 + LineHeight * (ActionMenuCursor + 1)));
+                MenuHelper.DrawFingerIcon(g, new Vector2(BoxX + 4, BoxY + 12 + LineHeight * (ActionMenuCursor + 1)));
             }
         }
     }

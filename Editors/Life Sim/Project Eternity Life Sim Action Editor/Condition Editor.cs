@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -14,10 +13,19 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private enum ItemSelectionChoices { Trait, Action, Skill, Skin,  };
 
         private ItemSelectionChoices ItemSelectionChoice;
+        // The condition being edited: the grid edits its rules, the other controls its name, description and disabled traits.
+        private Condition EditedCondition;
 
         public ConditionEditor()
         {
             InitializeComponent();
+            EditedCondition = new Condition();
+            pgRules.SelectedObject = EditedCondition;
+            gbBaseStats.Hide();
+            gbBonusStats.Hide();
+            gbRangeStats.Hide();
+            tabControl1.Hide();
+            groupBox2.Text = "Traits to Disable";
         }
 
         public ConditionEditor(string FilePath, object[] Params)
@@ -31,7 +39,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 SaveItem(FilePath, FilePath);
             }
 
-            LoadWeapon(this.FilePath);
+            LoadCondition(this.FilePath);
         }
 
         public override EditorInfo[] LoadEditors()
@@ -51,40 +59,31 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
 
-            BW.Write(txtName.Text);
-            BW.Write(txtDescription.Text);
-
-            BW.Write((byte)lsTraits.Items.Count);
+            EditedCondition.Name = txtName.Text;
+            EditedCondition.Description = txtDescription.Text;
+            EditedCondition.ListTraitToDisable.Clear();
             for (int T = 0; T < lsTraits.Items.Count; ++T)
             {
-                BW.Write(lsTraits.Items[T].ToString());
+                EditedCondition.ListTraitToDisable.Add(lsTraits.Items[T].ToString());
             }
 
-            BW.Write(txtDamage.Text);
-            BW.Write(txtBulk.Text);
-
-            BW.Write((byte)cbHands.SelectedIndex);
-            BW.Write((byte)cbWeaponType.SelectedIndex);
-            BW.Write((byte)cbCategory.SelectedIndex);
-            BW.Write((byte)cbGroup.SelectedIndex);
-
-            BW.Write(txtRange.Text);
-            BW.Write((byte)txtReload.Value);
-
+            EditedCondition.Write(BW);
             FS.Close();
             BW.Close();
         }
 
-        private void LoadWeapon(string ConditionPath)
+        private void LoadCondition(string ConditionPath)
         {
             Name = ConditionPath.Substring(0, ConditionPath.Length - 4).Substring(28);
 
-            Condition LoadedCondition = new Condition(Name, null, BaseSkillRequirement.DicDefaultRequirement, BaseEffect.DicDefaultEffect, AutomaticSkillTargetType.DicDefaultTarget, ManualSkillTarget.DicDefaultTarget);
+            EditedCondition = new Condition(Name);
+            pgRules.SelectedObject = EditedCondition;
 
             this.Text = Name + " - Condition Editor";
 
-            txtName.Text = LoadedCondition.Name;
-            txtDescription.Text = LoadedCondition.Description;
+            txtName.Text = EditedCondition.Name;
+            txtDescription.Text = EditedCondition.Description;
+            lsTraits.Items.AddRange(EditedCondition.ListTraitToDisable.ToArray());
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
@@ -100,7 +99,10 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         private void btnRemoveTrait_Click(object sender, EventArgs e)
         {
-
+            if (lsTraits.SelectedIndex >= 0)
+            {
+                lsTraits.Items.RemoveAt(lsTraits.SelectedIndex);
+            }
         }
 
         #region Skills
@@ -155,7 +157,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -163,7 +167,11 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 switch (ItemSelectionChoice)
                 {
                     case ItemSelectionChoices.Trait:
-                        Name = Items[I].Substring(0, Items[0].Length - 4).Substring(24);
+                        Name = Items[I].Substring(0, Items[I].Length - 4).Substring(24);
+                        if (!lsTraits.Items.Contains(Name))
+                        {
+                            lsTraits.Items.Add(Name);
+                        }
                         break;
 
                     case ItemSelectionChoices.Action:

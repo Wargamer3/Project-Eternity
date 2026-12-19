@@ -51,8 +51,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             HoverProgression += gameTime.ElapsedGameTime.TotalSeconds;
 
             int X = 15 + SelectedPlayerIndex * BoxWidth;
+            int FirstPlayerItemIndex = GetFirstPlayerItemIndex();
 
-            for (int I = 0; I < 2; ++I)
+            for (int I = 0; I < FirstPlayerItemIndex + 2; ++I)
             {
                 int Y = DrawY + 265 + I * 25;
                 if (MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20 && MouseHelper.MouseStateCurrent.Y >= Y && MouseHelper.MouseStateCurrent.Y <= Y + 25)
@@ -61,12 +62,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     if (MouseHelper.InputLeftButtonPressed())
                     {
-                        if (I == 0)
+                        if (I < FirstPlayerItemIndex)
+                        {
+                            Owner.PushScreen(new SelectSeatAIScreen(Symbols, Icons, (Player)PlayerManager.ListLocalPlayer[0], (Player)Room.ListRoomPlayer[SelectedPlayerIndex]));
+                            RemoveFromPanelList(this);
+                        }
+                        else if (I == FirstPlayerItemIndex)
                         {
                             Owner.PushScreen(new CharacterSelectionScreen(Symbols, (Player)Room.ListRoomPlayer[SelectedPlayerIndex], false));
                             RemoveFromPanelList(this);
                         }
-                        else if (I == 1)
+                        else
                         {
                             Owner.PushScreen(new ChooseBookScreen(Symbols, Icons, (Player)Room.ListRoomPlayer[SelectedPlayerIndex]));
                             RemoveFromPanelList(this);
@@ -79,6 +85,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 RemoveFromPanelList(this);
             }
+        }
+
+        private int GetFirstPlayerItemIndex()
+        {
+            if (SelectedPlayerIndex < Room.ListRoomBot.Count && Room.ListRoomPlayer[SelectedPlayerIndex] == Room.ListRoomBot[SelectedPlayerIndex])
+            {
+                return 1;
+            }
+
+            return 0;
         }
 
         public override void DoRead(ByteReader BR)
@@ -100,6 +116,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Draw(GameScreen.sprPixel, new Rectangle(X + 20, Y + SelectedMenuIndex * 25, BoxWidth - 40, 25), Color.FromNonPremultiplied(255, 255, 255, 127));
 
             Y += 13;
+            if (GetFirstPlayerItemIndex() > 0)
+            {
+                g.DrawStringCentered(fntText, "Select AI", new Vector2(X + BoxWidth / 2, Y), Color.White);
+                Y += 25;
+            }
+
             g.DrawStringCentered(fntText, "Select Character", new Vector2(X + BoxWidth / 2, Y), Color.White);
             Y += 25;
             g.DrawStringCentered(fntText, "Edit Book", new Vector2(X + BoxWidth / 2, Y), Color.White);

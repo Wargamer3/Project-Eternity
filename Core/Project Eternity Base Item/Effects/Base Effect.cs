@@ -291,14 +291,7 @@ namespace ProjectEternity.Core.Item
             IsUsed = false;
         }
 
-        protected bool HasExecuted => IsUsed;
-
-        // Prepare choices needed by presentation after confirmation and before effects execute.
-        public virtual void PreparePresentation()
-        {
-        }
-
-        public virtual void ExecuteEffect()
+        public void ExecuteEffect()
         {
             if (!IsPassive && IsUsed)
             {

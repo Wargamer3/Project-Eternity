@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Units;
@@ -9,6 +10,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelCreatureMovement : ActionPanelViewMap
     {
+        private const int AIInvasionMinimumGold = 300;
+        private const int CheapSourceLevelLimit = 4;
+        private static readonly int[] ArrayOffElementInvasionPercent = new int[] { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
+
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private TerrainSorcererStreet SourceTerrain;
@@ -183,11 +188,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Area ActiveArea = Map.GetTerrainArea(SourceTerritory);
-            if (ActiveArea == null)
-            {
-                return;
-            }
-
             foreach (TerrainSorcererStreet AreaTerritory in ActiveArea.ListTerrainInArea)
             {
                 if (AreaTerritory.DefendingCreature != null || AreaTerritory.PlayerOwner != null)
@@ -240,6 +240,130 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.CreatureActions.StartAction(MovingCreature, new CreatureAction(CreatureAction.Animations.FallFromSky));
                 SorcererStreetAudio.PlayCreatureLanding(Map);
             }
+        }
+
+        public static bool CanMoveCreatureForAI(AITerritoryCommands Decision)
+        {
+            foreach (TerrainSorcererStreet SourceTerritory in Decision.ListOwnedTerritory)
+            {
+                long SourceValue = AITerritoryCommands.GetLandValueAI(SourceTerritory);
+                foreach (TerrainSorcererStreet DestinationTerritory in GetTerritoryCreatureDestinations(Decision.Map, Decision.ActivePlayer, SourceTerritory))
+                {
+                    if (DestinationTerritory.DefendingCreature == null)
+                    {
+                        if (IsVacantDestinationKeptAI(Decision, SourceTerritory, DestinationTerritory))
+                        {
+                            return true;
+                        }
+                    }
+                    else if (Decision.ActivePlayer.Gold > AIInvasionMinimumGold && AITerritoryCommands.GetLandValueAI(DestinationTerritory) > SourceValue)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        public static TerrainSorcererStreet GetMovementForAI(AITerritoryCommands Decision, out TerrainSorcererStreet Destination)
+        {
+            Destination = null;
+            TerrainSorcererStreet MoveSource = null;
+            long BestDestinationValue = 0;
+            foreach (TerrainSorcererStreet SourceTerritory in Decision.ListOwnedTerritory)
+            {
+                foreach (TerrainSorcererStreet DestinationTerritory in GetTerritoryCreatureDestinations(Decision.Map, Decision.ActivePlayer, SourceTerritory))
+                {
+                    long DestinationValue = AITerritoryCommands.GetLandValueAI(DestinationTerritory);
+                    if (DestinationValue <= BestDestinationValue)
+                    {
+                        continue;
+                    }
+
+                    if (DestinationTerritory.DefendingCreature == null)
+                    {
+                        if (!IsVacantDestinationKeptAI(Decision, SourceTerritory, DestinationTerritory))
+                        {
+                            continue;
+                        }
+                    }
+                    else if (Decision.ActivePlayer.Gold <= AIInvasionMinimumGold || !IsInvasionKeptAI(Decision, SourceTerritory, DestinationTerritory))
+                    {
+                        continue;
+                    }
+
+                    MoveSource = SourceTerritory;
+                    Destination = DestinationTerritory;
+                    BestDestinationValue = DestinationValue;
+                }
+            }
+
+            return MoveSource;
+        }
+
+        private static bool IsVacantDestinationKeptAI(AITerritoryCommands Decision, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)
+        {
+            long SourceValue = AITerritoryCommands.GetLandValueAI(SourceTerritory);
+            long DestinationValue = AITerritoryCommands.GetLandValueAI(DestinationTerritory);
+            if (SourceTerritory.LandLevel < CheapSourceLevelLimit && DestinationValue > SourceValue * 3 / 2)
+            {
+                return true;
+            }
+
+            if (DestinationValue < SourceValue)
+            {
+                return false;
+            }
+
+            CardAbilities MoverAbilities = SourceTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            string SourceType = Decision.GetTerrainType(SourceTerritory);
+            bool IsOnSourceElement = MoverAbilities.LandEffectNoLimit;
+            if (AITerritoryCommands.IsSingleElementLand(SourceType))
+            {
+                IsOnSourceElement = AITerritoryCommands.HasLandElementAI(MoverAbilities, SourceType);
+            }
+
+            string DestinationType = Decision.GetTerrainType(DestinationTerritory);
+            return !IsOnSourceElement && AITerritoryCommands.IsSingleElementLand(DestinationType) && AITerritoryCommands.HasLandElementAI(MoverAbilities, DestinationType);
+        }
+
+        private static bool IsInvasionKeptAI(AITerritoryCommands Decision, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)
+        {
+            long SourceValue = AITerritoryCommands.GetLandValueAI(SourceTerritory);
+            long DestinationValue = AITerritoryCommands.GetLandValueAI(DestinationTerritory);
+            string DestinationType = Decision.GetTerrainType(DestinationTerritory);
+            CardAbilities MoverAbilities = SourceTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            bool IsOffDestinationElement = AITerritoryCommands.IsSingleElementLand(DestinationType) && !AITerritoryCommands.HasLandElementAI(MoverAbilities, DestinationType);
+            if (DestinationValue > SourceValue * 2)
+            {
+                if (IsOffDestinationElement && RandomHelper.Next(100) < ArrayOffElementInvasionPercent[Decision.Preferences.InvasionElement - 1])
+                {
+                    return false;
+                }
+            }
+            else if (DestinationValue < SourceValue || IsOffDestinationElement)
+            {
+                return false;
+            }
+
+            return HasWinningInvasionTrialAI(Decision, SourceTerritory, DestinationTerritory);
+        }
+
+        private static bool HasWinningInvasionTrialAI(AITerritoryCommands Decision, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)
+        {
+            CreatureCard MovingCreature = SourceTerritory.DefendingCreature;
+            AIBattleForecast Trial = new AIBattleForecast(Decision.Map, DestinationTerritory, Decision.ActivePlayerIndex, MovingCreature);
+            AIInvasionTrials Trials = Trial.RunInvasionTrialsAI(MovingCreature, -1, 0, new List<Card>());
+            foreach (AIInvasionTrialColumn ItemColumn in Trials.ListColumn)
+            {
+                if (ItemColumn.Wins > 0 && ItemColumn.Stalemates == 0 && ItemColumn.Deaths == 0 && ItemColumn.ItemCost <= Decision.SpendableGold)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static long GetSpellMoveValue(SorcererStreetMap Map, SpellActivationContext SpellContext, int SpellCost)
@@ -296,18 +420,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 Area TerritoryArea = Map.GetTerrainArea(Territory);
                 int ChainChange = 0;
-                if (Territory.TerrainTypeIndex == Source.TerrainTypeIndex && (TerritoryArea == null || TerritoryArea == SourceArea))
+                if (Territory.TerrainTypeIndex == Source.TerrainTypeIndex && TerritoryArea == SourceArea)
                 {
                     ChainChange--;
                 }
                 if (Destination != null && Territory.TerrainTypeIndex == Destination.TerrainTypeIndex)
                 {
-                    if (TerritoryArea == null || TerritoryArea == DestinationArea)
+                    if (TerritoryArea == DestinationArea)
                     {
                         ChainChange++;
-                    }
-                    if (DestinationArea == null || DestinationArea == TerritoryArea)
-                    {
                         DestinationChain++;
                     }
                 }

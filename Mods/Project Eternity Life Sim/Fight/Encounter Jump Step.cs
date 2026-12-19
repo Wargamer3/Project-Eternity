@@ -1,0 +1,458 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Online;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    public sealed class EncounterJumpStep : AutomatedAction
+    {
+        const string LeapClip = "Leap";
+        private readonly OverworldEncounter Encounter;
+        private readonly EncounterJump Jump;
+        private readonly FollowPath RunUp;
+        // The chunk whose frame Target, Start, Landing and the arc are in: the jumper's when it chose the jump. A run-up may carry it into another chunk.
+        private readonly MapInfo Frame;
+        private readonly Vector3 Target;
+        private readonly float RunUpFeet;
+        private readonly EncounterJumpStrike JumpStrike;
+        private readonly bool ChooseStrike;
+        private readonly bool CanEndInAir;
+        private readonly PlayerOverseer StrikeChooser;
+        private readonly JumpLandingProtection LandingProtection;
+        private bool Walking;
+        private bool Flying;
+        private bool AirEndpoint;
+        private bool StrikeDeclined;
+        private Vector3 Start;
+        private Vector3 Landing;
+        private Vector3 PreviousPosition;
+        private float Arc;
+        private float Duration;
+        private float Elapsed;
+        private float StalledFor;
+        private JumpOutcome Outcome;
+        public bool WaitingForStrike { get; private set; }
+
+        public EncounterJumpStep(PlayerCharacter Owner, OverworldEncounter Encounter, string Name, EncounterJump Jump, FollowPath RunUp, float RunUpFeet, Vector3 Target,
+            EncounterJumpStrike JumpStrike, bool ChooseStrike, JumpLandingProtection LandingProtection)
+            : base(Name, Owner)
+        {
+            this.Encounter = Encounter;
+            this.Jump = Jump;
+            this.RunUp = RunUp;
+            this.RunUpFeet = RunUpFeet;
+            this.Target = Target;
+            Frame = CombatFrame.FrameOf(Owner);
+            this.JumpStrike = JumpStrike;
+            this.ChooseStrike = ChooseStrike;
+            CanEndInAir = JumpStrike != null && JumpStrike.CanEndInAir;
+            StrikeChooser = Owner.SharedMapContex.User;
+            this.LandingProtection = LandingProtection;
+        }
+
+        public bool CheckStandingLanding()
+        {
+            Start = CombatFrame.PositionIn(Owner, Frame);
+            int PreviewNatural = 0;
+            if (Jump.RequiresCheck)
+            {
+                PreviewNatural = 20;
+            }
+            Outcome = Jump.GetOutcome(Owner, Target.Z - Start.Z > 3f, 0f, PreviewNatural);
+            return FindLanding(Jump.RequiresCheck);
+        }
+
+        public override void OnStarted()
+        {
+            Walking = RunUp != null && RunUp.Segments.Count > 0;
+            if (Walking)
+            {
+                PreviousPosition = CombatFrame.PositionIn(Owner, Frame);
+                RunUp.OnStarted();
+                return;
+            }
+
+            BeginJump(0f);
+        }
+
+        public override bool Update(GameTime Time)
+        {
+            if (!Owner.Movement.PhysicsDriven)
+            {
+                OnCancel();
+                return false;
+            }
+
+            float Seconds = Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds);
+            if (Walking)
+            {
+                if (!AdvanceRunUp(Time, Seconds))
+                {
+                    return Flying;
+                }
+                return true;
+            }
+
+            if (!Flying)
+            {
+                return false;
+            }
+
+            if (WaitingForStrike)
+            {
+                if (StrikeChooser != null && Owner.SharedMapContex.User != StrikeChooser)
+                {
+                    DeclineStrike();
+                    return false;
+                }
+                Owner.Movement.Physics.MoveTraversalBody(Owner, CombatFrame.PointForCreature(Owner, Landing, Frame));
+                if (GetStrikeTargets().Count > 0)
+                {
+                    return true;
+                }
+                CompleteStrike(null);
+                return false;
+            }
+
+            Elapsed = Math.Min(Elapsed + Seconds, Duration);
+            Vector3 Point = CombatFrame.PointForCreature(Owner, ArcPoint(Elapsed / Duration), Frame);
+            PhysicsManager Physics = Owner.Movement.Physics;
+            if (!Physics.IsTraversalStepClear(Owner, Owner.Position, Point))
+            {
+                Encounter.Fight.Report(new CombatLogLine().AddAction(ActionName).AddText(" was blocked."));
+                OnCancel();
+                return false;
+            }
+
+            Physics.MoveTraversalBody(Owner, Point);
+            Owner.Combat.Fall.NotePosition(Owner, Point.Z);
+            if (Elapsed < Duration)
+            {
+                Owner.Movement.CurrentPose = Pose.MidAir;
+                return true;
+            }
+
+            if (JumpStrike != null && !StrikeDeclined && !Outcome.FallProne && (StrikeChooser == null || Owner.SharedMapContex.User == StrikeChooser))
+            {
+                WaitingForStrike = true;
+                List<PlayerCharacter> ListTarget = GetStrikeTargets();
+                if (ListTarget.Count > 0)
+                {
+                    if (ChooseStrike)
+                    {
+                        Encounter.Fight.Report(new CombatLogLine().AddCombatant(Owner).AddText(" used ").AddAction(ActionName).AddText(": " + Outcome.Result + " Choose a foe to Strike."));
+                        return true;
+                    }
+                    CompleteStrike(ListTarget[0]);
+                    return false;
+                }
+            }
+            FinishJump();
+            return false;
+        }
+
+        public List<PlayerCharacter> GetStrikeTargets()
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            if (WaitingForStrike)
+            {
+                foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+                {
+                    if (JumpStrike.GetAttack(Encounter, Owner, Combatant) != null)
+                    {
+                        ListTarget.Add(Combatant);
+                    }
+                }
+            }
+            return ListTarget;
+        }
+
+        public bool CompleteStrike(PlayerCharacter Target)
+        {
+            if (!WaitingForStrike)
+            {
+                return false;
+            }
+            if (Target != null)
+            {
+                Weapon Attack = JumpStrike.GetAttack(Encounter, Owner, Target);
+                if (Attack == null)
+                {
+                    return false;
+                }
+                WaitingForStrike = false;
+                EncounterStrike LandingStrike = Encounter.Fight.Strikes.StartSubordinateStrike(Owner, Target, Attack, RandomHelper.Next(20) + 1, ActionName, null, false, true);
+                if (LandingStrike == null)
+                {
+                    FinishJump(false);
+                }
+                else
+                {
+                    Encounter.Fight.StartSequence(new EncounterJumpStrikeLanding(this, LandingStrike), Owner);
+                }
+            }
+            else
+            {
+                FinishJump();
+            }
+            return true;
+        }
+
+        /// <summary>Ends the jump once the Strike made at its landing is over.</summary>
+        public void FinishJumpAfterStrike()
+        {
+            FinishJump(false);
+        }
+
+        public void DeclineStrike()
+        {
+            StrikeDeclined = true;
+            if (WaitingForStrike)
+            {
+                CompleteStrike(null);
+            }
+        }
+
+        private bool AdvanceRunUp(GameTime Time, float Seconds)
+        {
+            if (!RunUp.Update(Time))
+            {
+                Walking = false;
+                float Distance = RunUpFeet;
+                if (RunUp.Failed)
+                {
+                    Distance = 0f;
+                }
+                BeginJump(Distance);
+                return false;
+            }
+
+            Vector3 RunUpPosition = CombatFrame.PositionIn(Owner, Frame);
+            if (Vector3.DistanceSquared(RunUpPosition, PreviousPosition) > .01f)
+            {
+                PreviousPosition = RunUpPosition;
+                StalledFor = 0f;
+            }
+            else
+            {
+                StalledFor += Seconds;
+                if (StalledFor >= 1f)
+                {
+                    RunUp.OnCancel();
+                    Walking = false;
+                    BeginJump(0f);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void BeginJump(float Distance)
+        {
+            if (Jump.RequiresCheck)
+            {
+                Start = CombatFrame.PositionIn(Owner, Frame);
+                Outcome = Jump.GetOutcome(Owner, Target.Z - Start.Z > 3f, Distance, RandomHelper.Next(20) + 1);
+            }
+            if (!FindLanding(Jump.RequiresCheck))
+            {
+                FinishJump();
+                return;
+            }
+
+            Duration = Math.Clamp(Vector3.Distance(Start, Landing) / 260f, .28f, .9f);
+            Vector3 Direction = Landing - Start;
+            if (Direction.X * Direction.X + Direction.Y * Direction.Y > .01f)
+            {
+                Owner.RotationMatrix = Matrix.CreateRotationY(MathF.Atan2(Direction.X, Direction.Y));
+            }
+            Flying = true;
+            Owner.Combat.Fall.BeginTraversal(Owner, Start.Z, LandingProtection);
+            Owner.Movement.CurrentPose = Pose.MidAir;
+            Owner.Combat.GetActiveStance();
+        }
+
+        private bool FindLanding(bool AllowShorter)
+        {
+            Vector3 Offset = Target - Start;
+            float FlatDistance = new Vector2(Offset.X, Offset.Y).Length();
+            float Reach = PracticeMath.ToUnits(Outcome.HorizontalFeet);
+            float Rise = PracticeMath.ToUnits(Outcome.VerticalFeet);
+            if (Outcome.HorizontalFeet == 0 && Outcome.VerticalFeet == 0)
+            {
+                return false;
+            }
+            if (!AllowShorter && (FlatDistance > Reach + .01f || Offset.Z > Rise + .01f || Offset.Z < -3f))
+            {
+                return false;
+            }
+
+            float Scale = 1f;
+            if (FlatDistance > Reach)
+            {
+                Scale = Reach / FlatDistance;
+            }
+            PhysicsManager Physics = Owner.Movement.Physics;
+            Vector3 Desired = Start + Offset * Scale;
+            if (CanEndInAir)
+            {
+                Desired.Z = Math.Min(Desired.Z, Start.Z + Rise);
+            }
+            if (FindSurface(Physics, Desired, Rise) && IsArcClear(Physics))
+            {
+                return true;
+            }
+
+            if (!AllowShorter)
+            {
+                return false;
+            }
+            // A lesser roll may leave the selected surface beyond reach.
+            // Search back along the jump direction for the farthest supported landing.
+            Vector3 Ahead = new Vector3(Desired.X - Start.X, Desired.Y - Start.Y, 0f);
+            float Distance = Ahead.Length();
+            for (float D = Distance; D > 1f; D -= 4f)
+            {
+                Vector3 Point = Start + Ahead * (D / Distance);
+                if (FindSurface(Physics, Point, Rise) && IsArcClear(Physics))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool FindSurface(PhysicsManager Physics, Vector3 Point, float Rise)
+        {
+            AirEndpoint = false;
+            bool HasGround = Physics.GetJumpGround(Owner, CombatFrame.PointForCreature(Owner, Point, Frame), out Vector3 Ground);
+            Landing = CombatFrame.PointFromCreature(Owner, Ground, Frame);
+            if (!HasGround || Landing.Z > Start.Z + Rise + .01f || Landing.Z < Start.Z - 3f)
+            {
+                if (!CanEndInAir || Point.Z > Start.Z + Rise + .01f || Point.Z < Start.Z - 3f)
+                {
+                    return false;
+                }
+                Landing = Point;
+                AirEndpoint = true;
+            }
+
+            Arc = PracticeMath.ToUnits(2f);
+            return Vector3.DistanceSquared(Start, Landing) > 1f;
+        }
+
+        private bool IsArcClear(PhysicsManager Physics)
+        {
+            Vector3 From = Start;
+            for (int S = 1; S <= 12; S++)
+            {
+                Vector3 To = ArcPoint(S / 12f);
+                if (!Physics.IsTraversalStepClear(Owner, CombatFrame.PointForCreature(Owner, From, Frame), CombatFrame.PointForCreature(Owner, To, Frame)))
+                {
+                    return false;
+                }
+                From = To;
+            }
+            return true;
+        }
+
+        private Vector3 ArcPoint(float Progress)
+        {
+            Vector3 Point = Vector3.Lerp(Start, Landing, Progress);
+            float Apex = Math.Max(Start.Z, Landing.Z) + Arc;
+            if (Progress < .5f)
+            {
+                float Rise = 1f - 2f * Progress;
+                Point.Z = MathHelper.Lerp(Apex, Start.Z, Rise * Rise);
+            }
+            else
+            {
+                float Fall = 2f * Progress - 1f;
+                Point.Z = MathHelper.Lerp(Apex, Landing.Z, Fall * Fall);
+            }
+            return Point;
+        }
+
+        private void FinishJump(bool ReportOutcome = true)
+        {
+            if (Flying)
+            {
+                Owner.Combat.Fall.EndTraversal();
+            }
+            if (!Flying || !AirEndpoint)
+            {
+                Owner.Movement.CurrentPose = Pose.Stand;
+            }
+            if (Outcome.FallProne)
+            {
+                Owner.Combat.Prone = true;
+            }
+
+            if (ReportOutcome)
+            {
+                Encounter.Fight.Report(new CombatLogLine().AddCombatant(Owner).AddText(" used ").AddAction(ActionName).AddText(": " + Outcome.Result));
+                if (!Flying && !Outcome.FallProne)
+                {
+                    Encounter.Fight.ReportOutcome(new CombatLogLine().AddText("No clear landing within reach."));
+                }
+            }
+            Flying = false;
+            WaitingForStrike = false;
+        }
+
+        internal override void PrepareClips()
+        {
+            Owner.Animation.BodyModel.PrepareAnimation(LeapClip);
+        }
+
+        // The leap clip shows from takeoff to landing.
+        internal override string HeldClip()
+        {
+            if (Flying)
+            {
+                return LeapClip;
+            }
+
+            return null;
+        }
+
+        public override void OnCancel()
+        {
+            if (Walking)
+            {
+                RunUp.OnCancel();
+            }
+            Walking = false;
+            if (Flying)
+            {
+                Owner.Combat.Fall.EndTraversal();
+            }
+            Flying = false;
+            WaitingForStrike = false;
+        }
+
+        protected override AutomatedAction Copy()
+        {
+            return new EncounterJumpStep(Owner, Encounter, ActionName, Jump, RunUp, RunUpFeet, Target, JumpStrike, ChooseStrike, LandingProtection);
+        }
+
+        public override void DoRead(ByteReader BR)
+        {
+        }
+
+        public override void DoWrite(ByteWriter BW)
+        {
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+        }
+
+        public override void DrawIcon(CustomSpriteBatch g, Vector2 Position)
+        {
+        }
+    }
+}

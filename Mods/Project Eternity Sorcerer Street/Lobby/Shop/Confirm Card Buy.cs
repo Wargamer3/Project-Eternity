@@ -100,14 +100,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void BuyCard()
         {
             sndButtonClick.Play();
-            if (Inventory.GlobalBook.DicCardsByType[CardToBuy.CardToBuy.CardType].ContainsKey(CardToBuy.CardToBuy.Path))
-            {
-                Inventory.GlobalBook.DicCardsByType[CardToBuy.CardToBuy.CardType][CardToBuy.CardToBuy.Path].QuantityOwned++;
-            }
-            else
-            {
-                Inventory.GlobalBook.DicCardsByType[CardToBuy.CardToBuy.CardType].Add(CardToBuy.CardToBuy.Path, new CardInfo(CardToBuy.CardToBuy, 1));
-            }
+            Inventory.GlobalBook.AddCopies(CardToBuy.CardToBuy, 1);
 
             RemoveScreen(this);
         }

@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Pays for a spell that moves a creature and applies its effects on the territory the creature leaves.</summary>
     public sealed class CreatureMovementSpellCast : MapSpellCast
     {
         private readonly SorcererStreetMap Map;

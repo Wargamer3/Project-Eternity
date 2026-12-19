@@ -1,0 +1,25 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\UwpLibrary.props" />
+  <PropertyGroup>
+    <ProjectGuid>{997EA749-251C-4B38-8AA3-574BA87961A0}</ProjectGuid>
+    <AssemblyName>Project Eternity Sorcerer Street Mutators</AssemblyName>
+    <RootNamespace>ProjectEternity.GameScreens.SorcererStreetScreen</RootNamespace>
+    <RuntimeSource>..\..\..\Mods\Project Eternity Sorcerer Street Mutators\</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Constants\Constants.UWP.csproj"><Name>Constants.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Input\Input.UWP.csproj"><Name>Input.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Online\Online.UWP.csproj"><Name>Online.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BaseItem\BaseItem.UWP.csproj"><Name>BaseItem.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\GameScreen\GameScreen.UWP.csproj"><Name>GameScreen.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Graphics\Graphics.UWP.csproj"><Name>Graphics.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\BattleMap\BattleMap.UWP.csproj"><Name>BattleMap.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\SorcererStreet\SorcererStreet.UWP.csproj"><Name>SorcererStreet.UWP</Name></ProjectReference>
+    <ProjectReference Include="..\SorcererEffects\SorcererEffects.UWP.csproj"><Name>SorcererEffects.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Throw Bomb\Throw Bomb Mutator.cs"><Link>Shared\Throw Bomb\Throw Bomb Mutator.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Throw Bomb\Throw Bomb Target.cs"><Link>Shared\Throw Bomb\Throw Bomb Target.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Throw Bomb\Thrown Bomb.cs"><Link>Shared\Throw Bomb\Thrown Bomb.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="..\UwpLibrary.targets" />
+</Project>

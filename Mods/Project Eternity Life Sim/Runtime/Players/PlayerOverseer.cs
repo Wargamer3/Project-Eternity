@@ -12,6 +12,7 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    [FirstUpdateMethods(nameof(Update), nameof(UpdateEncounterNotice))]
     public class PlayerOverseer
     {
         private readonly NavMapGameManager MapManager;
@@ -19,6 +20,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<PlayerCharacter> ListControlledCharacter;
         private KnowledgeContainer Knowledge;
         public Camera3D Camera;
+        FightCamera FightView;
+        // A right press that moves less than this before release is a click that cancels; more is a drag that turns the camera.
+        const float RightClickDragLimit = 6f;
+        // The band along the pane's edges where the mouse pans the fight view.
+        const int FightEdgePixels = 12;
+        float RightDragPixels;
+        bool RightClicked;
 
         public PlayerInput ActiveInputManager;
         public ActionPanelHolder ActionHolder;
@@ -31,15 +39,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SeatIndex = 1;
         public ZoneDraft ZoneDraft;
         public bool OwnsKeyboard;
+        WorldSlot EditedWorld;
+        WorldEditHistory EditorHistory;
 
         const double EncounterNoticeDuration = 4d;
+        const int WaitingLogHeight = 480;
         OverworldEncounter ObservedEncounter;
         bool EncounterNoticeShown;
         double EncounterNoticeRemaining;
         bool InLocalEncounter;
+        private string CharacterSaveMessage = string.Empty;
+        private double CharacterSaveMessageRemaining;
+        private string PendingCharacterSavePartyId;
+        private bool ReportPendingCharacterSave;
 
         readonly List<GamepadInput> Pads;
         readonly ProjectEternity.GameScreens.BattleMapScreen.KeyboardInput Keyboard;
+        private PlayerInput _deviceInput;
 
         public PlayerOverseer(NavMapGameManager MapManager, MapInfo CurrentMapInfo)
         {
@@ -53,6 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Session.Home = MapManager.Home;
             ListControlledCharacter = Session.Assigned;
             ActiveInputManager = Keyboard;
+            _deviceInput = ActiveInputManager;
 
             Cursor = new WorldCursor(CurrentMapInfo, HomeCursor(CurrentMapInfo));
 
@@ -115,7 +132,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void ControlCharacter(PlayerCharacter CharacterToControl)
         {
-            Session.ToggleAssigned(CharacterToControl);
+            if (!Session.Assigned.Contains(CharacterToControl))
+            {
+                Session.ToggleAssigned(CharacterToControl);
+            }
             Session.TakeCharacter(CharacterToControl);
             ActionHolder.AddToPanelListAndSelect(new ActionPanelThirdPersonControlCharacter(this, CharacterToControl, MapManager, ActionHolder));
         }
@@ -215,21 +235,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || Panel is ActionPanelPracticeLog || Panel is ActionPanelPracticeLeave;
         }
 
+        internal WorldEditHistory GetWorldEditHistory()
+        {
+            if (EditorHistory == null || EditedWorld != WorldStream.Slot)
+            {
+                EditedWorld = WorldStream.Slot;
+                EditorHistory = new WorldEditHistory();
+            }
+            return EditorHistory;
+        }
+
         public bool TakeToolKeys(ActionPanel Current)
         {
             if (KeyPressed(Keys.O))
             {
-                MapManager.PushScreen(new OptionMenu());
+                MapManager.PushScreen(new LifeSimOptionMenu());
                 EndKeys();
                 return true;
             }
 
-            if (KeyPressed(Keys.F1))
+            if (KeyPressed(Keys.F1) || EditorPressed())
             {
                 Session.ApplyKey(Keys.F1);
                 if (Session.AdminOpen)
                 {
-                    ActionHolder.AddToPanelListAndSelect(new ActionPanelAdminMenu(this, MapManager, ActionHolder));
+                    ActionHolder.AddToPanelListAndSelect(ActionPanelAdminMenu.Open(this, MapManager, ActionHolder));
                 }
 
                 EndKeys();
@@ -259,6 +289,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            if (KeyPressed(Keys.L))
+            {
+                OpenControlledLog();
+                EndKeys();
+                return true;
+            }
+
+            if (SheetPressed(Microsoft.Xna.Framework.Input.Keyboard.GetState()))
+            {
+                OpenControlledSheet();
+                EndKeys();
+                return true;
+            }
+
             if (BuildPressed())
             {
                 Session.ApplyKey(Keys.Escape);
@@ -272,6 +316,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The controlled character's sheet: its portrait and traits, then actions, inventory, proficiencies, feats and biography with left
+        // and right. Escape or B closes it.
+        public void OpenControlledSheet()
+        {
+            PlayerCharacter Who = Session.Controlled;
+            if (Who == null)
+            {
+                return;
+            }
+
+            ActionHolder.AddToPanelListAndSelect(new ActionPanelViewCharacter(this, Who, MapManager, ActionHolder));
+        }
+
+        // The controlled character's own log: what it did, saw and fought, readable at any time of normal play. During a fight, the fight's log instead.
+        public void OpenControlledLog()
+        {
+            PlayerCharacter Who = Session.Controlled;
+            if (Who == null)
+            {
+                return;
+            }
+
+            OverworldEncounter Encounter = MapManager.Encounters.Current;
+            if (Encounter != null && Encounter.Fight.Bodies.Contains(Who))
+            {
+                ActionHolder.AddToPanelListAndSelect(new ActionPanelViewLogs(this, MapManager, ActionHolder, Who, Encounter.Fight.Record, null, ActionPanelViewLogs.LogViews.Results));
+                return;
+            }
+
+            ActionHolder.AddToPanelListAndSelect(new ActionPanelViewLogs(this, MapManager, ActionHolder, Who, null, null, ActionPanelViewLogs.LogViews.Journal));
         }
 
         public void Bind(List<LocalDevice> Devices, ControllerHelper[] Helpers)
@@ -314,6 +390,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActiveInputManager = new CombinedInput(ListSources);
             }
+            _deviceInput = ActiveInputManager;
         }
 
         public bool KeyPressed(Keys Key)
@@ -344,6 +421,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        internal ControllerHelper GetEditorPad()
+        {
+            ControllerHelper Connected = null;
+            foreach (GamepadInput Device in Pads)
+            {
+                if (Device.Pad != null && Device.Pad.IsConnected)
+                {
+                    Connected = Device.Pad;
+                    if (WorldEditorController.IsUsing(Connected))
+                    {
+                        return Connected;
+                    }
+                }
+            }
+            return Connected;
+        }
+
+        internal bool EditorPressed()
+        {
+            ControllerHelper Pad = GetEditorPad();
+            return Pad != null && Pad.IsButtonPressed(Buttons.Back);
+        }
+
         public bool BuildPressed()
         {
             if (KeyPressed(Keys.Escape))
@@ -362,16 +462,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        public bool SpellPressed()
+        // C on the keyboard or the right shoulder button opens the controlled character's sheet.
+        public bool SheetPressed(KeyboardState Held)
         {
-            if (KeyPressed(Keys.C))
+            if (KeyPressed(Keys.C, Held))
             {
                 return true;
             }
 
             for (int P = 0; P < Pads.Count; P++)
             {
-                if (Pads[P].SpellPressed())
+                if (Pads[P].SheetPressed())
                 {
                     return true;
                 }
@@ -382,7 +483,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool JumpPressed()
         {
-            if (KeyPressed(Keys.Space))
+            return JumpPressed(Microsoft.Xna.Framework.Input.Keyboard.GetState());
+        }
+
+        public bool JumpPressed(KeyboardState Held)
+        {
+            // A replay can replace the controls while the physical devices are still assigned.
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+            if (KeyPressed(Keys.Space, Held))
             {
                 return true;
             }
@@ -390,6 +501,150 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = 0; P < Pads.Count; P++)
             {
                 if (Pads[P].JumpPressed())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A swing in an arena match: the left mouse button or the left shoulder.
+        // An ability of the arena class: R or the pad's B for the first, G or the right stick for the second.
+        public bool AbilityPressed(int Slot, KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            Keys AbilityKey = Keys.R;
+            if (Slot == 1)
+            {
+                AbilityKey = Keys.G;
+            }
+
+            if (KeyPressed(AbilityKey, Held))
+            {
+                return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].AbilityPressed(Slot))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Z, or up on the pad's directional pad, chooses the next arena deployable.
+        public bool NextDeployablePressed(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (KeyPressed(Keys.Z, Held))
+            {
+                return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].NextDeployablePressed())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // X, or the pad's left stick, puts the chosen arena deployable down.
+        public bool DeployPressed(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (KeyPressed(Keys.X, Held))
+            {
+                return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].DeployPressed())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Whether the jump is held down, for a flight that rises while it is.
+        public bool JumpHeld(KeyboardState Held)
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (OwnsKeyboard && Held.IsKeyDown(Keys.Space))
+            {
+                return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].JumpHeld())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool AttackPressed()
+        {
+            if (ActiveInputManager != _deviceInput)
+            {
+                return false;
+            }
+
+            if (MouseHelper.InputLeftButtonPressed())
+            {
+                return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].AttackPressed())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool PausePressed()
+        {
+            if (KeyPressed(Keys.P))
+            {
+                return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].PausePressed())
                 {
                     return true;
                 }
@@ -436,17 +691,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Update(GameTime gameTime)
         {
-            if ((Session != null && Session.SynchronizeDungeonReturn(MapManager.Home.Dungeon) == true))
+            if (Session != null && Session.InDungeon && Session.SynchronizeDungeonReturn(MapManager.Home.RunFor(Session)))
             {
-                List<ActionPanel> ListPanels = ActionHolder.GetActionPanels();
-                for (int P = ListPanels.Count - 1; P >= 0; P--)
-                {
-                    if (ListPanels[P] is ActionPanelDungeonSpells)
-                    {
-                        ActionHolder.Remove(ListPanels[P]);
-                    }
-                }
-        
                 if (ActionHolder.HasMainPanel)
                 {
                     ActionPanel Root = ActionHolder.GetMainPanel();
@@ -462,13 +708,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             UpdateEncounterNotice(MapManager.Encounters.Current, gameTime.ElapsedGameTime.TotalSeconds);
-        
+            CharacterSaveMessageRemaining = Math.Max(0d, CharacterSaveMessageRemaining - gameTime.ElapsedGameTime.TotalSeconds);
             if (KeyPressed(Keys.F9))
             {
                 MapManager.ShowColliders = !MapManager.ShowColliders;
             }
+
+            if (KeyPressed(Keys.F8))
+            {
+                MapManager.ShowPassTimings = !MapManager.ShowPassTimings;
+            }
         
         
+            TrackRightClick();
             if (ActionHolder.HasSubPanels)
             {
                 ActionHolder.Last().Update(gameTime);
@@ -477,6 +729,213 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActionHolder.GetMainPanel().Update(gameTime);
             }
+
+            UpdateFightCamera(gameTime);
+        }
+
+        // The middle button grabs the ground and drags the fight view.
+        Vector2 GetFightDrag()
+        {
+            if (MouseHelper.MouseStateCurrent.MiddleButton != ButtonState.Pressed || MouseHelper.MouseStateLast.MiddleButton != ButtonState.Pressed)
+            {
+                return Vector2.Zero;
+            }
+
+            return new Vector2(MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X, MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y);
+        }
+
+        // The mouse at an edge of the pane, or W, A, S and D, pan the fight view; the encounter menus use the arrows.
+        // The edge only pans while the game window has the focus: a mouse left by another window must not carry the view away.
+        Vector2 GetFightPan()
+        {
+            Vector2 Pan = Vector2.Zero;
+            if (!OwnsKeyboard && Pads.Count > 0)
+            {
+                return Pan;
+            }
+
+            int MouseX = MouseHelper.MouseStateCurrent.X;
+            int MouseY = MouseHelper.MouseStateCurrent.Y;
+            if (MouseHelper.WindowActive && Pane.Contains(MouseX, MouseY))
+            {
+                if (MouseX < Pane.Left + FightEdgePixels)
+                {
+                    Pan.X -= 1f;
+                }
+                else if (MouseX >= Pane.Right - FightEdgePixels)
+                {
+                    Pan.X += 1f;
+                }
+                if (MouseY < Pane.Top + FightEdgePixels)
+                {
+                    Pan.Y += 1f;
+                }
+                else if (MouseY >= Pane.Bottom - FightEdgePixels)
+                {
+                    Pan.Y -= 1f;
+                }
+            }
+
+            KeyboardState Held = Microsoft.Xna.Framework.Input.Keyboard.GetState();
+            if (Held.IsKeyDown(Keys.D))
+            {
+                Pan.X += 1f;
+            }
+            if (Held.IsKeyDown(Keys.A))
+            {
+                Pan.X -= 1f;
+            }
+            if (Held.IsKeyDown(Keys.W))
+            {
+                Pan.Y += 1f;
+            }
+            if (Held.IsKeyDown(Keys.S))
+            {
+                Pan.Y -= 1f;
+            }
+            return Pan;
+        }
+
+        // A right press released without moving the mouse is a click; one that moved it turned the camera.
+        void TrackRightClick()
+        {
+            RightClicked = false;
+            if (MouseHelper.InputRightButtonPressed())
+            {
+                RightDragPixels = 0f;
+            }
+            else if (MouseHelper.InputRightButtonHold())
+            {
+                RightDragPixels += Math.Abs(MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X) + Math.Abs(MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y);
+            }
+
+            if (MouseHelper.InputRightButtonReleased() && RightDragPixels < RightClickDragLimit)
+            {
+                RightClicked = true;
+            }
+        }
+
+        // Escape, a pad's cancel, or a right click; a right drag only turns the camera.
+        public bool CancelPressed()
+        {
+            if (KeyPressed(Keys.Escape) || KeyboardHelper.InputCancelPressed())
+            {
+                return true;
+            }
+
+            if (ActiveInputManager != Keyboard && ActiveInputManager.InputCancelPressed())
+            {
+                return true;
+            }
+
+            return RightClicked;
+        }
+
+        // A turn-based fight is watched from above with the life camera, following the combatant whose turn it is.
+        // The previous camera comes back once the fight ends.
+        void UpdateFightCamera(GameTime gameTime)
+        {
+            bool Fighting = Session != null && Session.Fighting && GameScreen.GraphicsDevice != null;
+            if (!Fighting)
+            {
+                if (FightView != null)
+                {
+                    Camera = FightView.CameraBeforeFight;
+                    FightView = null;
+                }
+
+                return;
+            }
+
+            if (FightView == null)
+            {
+                FightView = new FightCamera(GameScreen.GraphicsDevice, this, Camera);
+            }
+
+            Camera = FightView.Camera;
+            PlayerCharacter WatchedFighter = Session.Controlled;
+            OverworldEncounter Encounter = MapManager.Encounters.Current;
+            if (Encounter != null && !Encounter.RealTime && Encounter.Fight.Acting != null)
+            {
+                WatchedFighter = Encounter.Fight.Acting;
+            }
+            FightView.Update(WatchedFighter, (float)gameTime.ElapsedGameTime.TotalSeconds, GetFightPan(), GetFightDrag(), Pane.Height);
+        }
+
+        internal string UpdateCharacterSave(bool SaveDue, bool ManualSave)
+        {
+            if (!SaveDue && string.IsNullOrEmpty(PendingCharacterSavePartyId))
+            {
+                return string.Empty;
+            }
+            if (Session == null || string.IsNullOrEmpty(Session.PartyId))
+            {
+                PendingCharacterSavePartyId = null;
+                ReportPendingCharacterSave = false;
+                if (ManualSave)
+                {
+                    return "No character joined.";
+                }
+                return string.Empty;
+            }
+
+            if (PendingCharacterSavePartyId != Session.PartyId)
+            {
+                PendingCharacterSavePartyId = null;
+                ReportPendingCharacterSave = false;
+            }
+            if (SaveDue)
+            {
+                PendingCharacterSavePartyId = Session.PartyId;
+                ReportPendingCharacterSave |= ManualSave;
+            }
+            if (PendingCharacterSavePartyId == null)
+            {
+                return string.Empty;
+            }
+
+            string PendingMessage = string.Empty;
+            if (ManualSave)
+            {
+                PendingMessage = "Character save queued until you can save in the overworld.";
+            }
+            PartyMember Member = MapManager.Home.Party.Find(Session.PartyId);
+            if (Member == null || Member.Body == null)
+            {
+                return PendingMessage;
+            }
+            PlayerCharacter Character = Member.Body;
+            if (Session.InDungeon || Character.Combat.CombatEncounter != null || Character.Combat.InPractice || Character.Combat.Dying || Character.Life.Away.Busy)
+            {
+                return PendingMessage;
+            }
+
+            MapInfo Here = Character.SharedMapContex.CurrentMapInfo;
+            WorldSlot Slot = WorldStream.Slot;
+            if (Here == null || Slot == null || !Slot.Holds(Here.ChunkX, Here.ChunkZ)
+                || !WorldStream.ByCoord.TryGetValue(WorldStream.Key(Here.ChunkX, Here.ChunkZ), out MapInfo Overworld) || Overworld != Here)
+            {
+                return PendingMessage;
+            }
+            bool ReportSuccess = ReportPendingCharacterSave;
+            PendingCharacterSavePartyId = null;
+            ReportPendingCharacterSave = false;
+            if (!CharacterSave.Save(Character, CharacterSave.GetWorldName(Slot), Here, out string Message))
+            {
+                Character.Logs.AddLog(Message);
+                return Message;
+            }
+            if (ReportSuccess)
+            {
+                return Message;
+            }
+            return string.Empty;
+        }
+
+        internal void ReportCharacterSave(string Message)
+        {
+            CharacterSaveMessage = Message;
+            CharacterSaveMessageRemaining = 4d;
         }
 
         public void Draw(CustomSpriteBatch g)
@@ -486,13 +945,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 g.GraphicsDevice.Viewport = new Viewport(Pane);
             }
-            if (ActionHolder.HasMainPanel)
+            ActionPanel ForegroundPanel = null;
+            if (ActionHolder.HasSubPanels)
+            {
+                ForegroundPanel = ActionHolder.Last();
+            }
+            if (ForegroundPanel is ActionPanelAdminMenu)
+            {
+                ForegroundPanel.Draw(g);
+                g.GraphicsDevice.Viewport = Previous;
+                return;
+            }
+            bool ForegroundDrawsWorld = ForegroundPanel is ActionPanelThirdPersonControlCharacter || ForegroundPanel is ActionPanelTopDownControlCharacter || ForegroundPanel is ActionPanelFreeCam;
+            if (ActionHolder.HasMainPanel && !ForegroundDrawsWorld)
             {
                 ActionHolder.GetMainPanel().Draw(g);
             }
-            if (ActionHolder.HasSubPanels)
+            // The logs fill the screen: nothing of the HUD is drawn over them.
+            if (ForegroundPanel is ActionPanelViewLogs)
             {
-                ActionHolder.Last().Draw(g);
+                ForegroundPanel.Draw(g);
+                g.GraphicsDevice.Viewport = Previous;
+                return;
+            }
+            if (ForegroundPanel != null)
+            {
+                ForegroundPanel.Draw(g);
+            }
+            if (Camera != null)
+            {
+                Viewport LocalPane = g.GraphicsDevice.Viewport;
+                LocalPane.X = 0;
+                LocalPane.Y = 0;
+                SpeechBubbles.Draw(g, MapManager.fntMenuText, LocalPane, Camera.View, Camera.Projection, Camera.LookAtTarget);
+            }
+            if (CharacterSaveMessageRemaining > 0d)
+            {
+                TextHelper.DrawText(g, CharacterSaveMessage, new Vector2(40, g.GraphicsDevice.Viewport.Height - 76), Color.White);
             }
 
             DrawWorldCursor(g);
@@ -524,7 +1013,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DrawCameraReadout(g);
+            if (MapManager.ShowPassTimings)
+            {
+                int TimingsX = Math.Max(8, Pane.Width - LifeSimPassTimings.BoxWidth - 8);
+                int TimingsHeight = LifeSimRenderResources.Get(g.GraphicsDevice).PassTimings.Draw(g, TimingsX, 74);
+                TownMass.FarCounts.Draw(g, TimingsX, 74 + TimingsHeight + 8);
+            }
+
+            DrawHealth(g);
             DrawEncounterNotice(g);
+            DrawTurnAnnouncement(g);
             g.GraphicsDevice.Viewport = Previous;
         }
 
@@ -552,6 +1050,81 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 EncounterNoticeRemaining = EncounterNoticeDuration;
                 EncounterNoticeShown = true;
             }
+        }
+
+        // The controlled character's hit points, and during an encounter those of every combatant above their heads and, when the player fights in it, in a list.
+        void DrawHealth(CustomSpriteBatch g)
+        {
+            if (GameScreen.sprPixel == null || TextHelper.fntShadowFont == null || Session == null)
+            {
+                return;
+            }
+
+            OverworldEncounter Encounter = MapManager.Encounters.Current;
+            if (Encounter != null && Camera != null && !Session.InDungeon)
+            {
+                HealthBars.DrawAboveHeads(g, Encounter, Camera.View, Camera.Projection, Camera.LookAtTarget);
+            }
+            if (Session.Controlled != null && Session.Controlled.MaxHP > 0)
+            {
+                HealthBars.DrawControlled(g, Session.Controlled);
+            }
+            if (InLocalEncounter && ObservedEncounter != null)
+            {
+                HealthBars.DrawRoster(g, ObservedEncounter);
+                if (!HasEncounterPanel())
+                {
+                    DrawWaitingLog(g, ObservedEncounter);
+                }
+            }
+        }
+
+        // Between this player's turns no encounter panel is open, so the log and whose turn it is are drawn here.
+        static void DrawWaitingLog(CustomSpriteBatch g, OverworldEncounter Encounter)
+        {
+            Skirmish Fight = Encounter.Fight;
+            EncounterLogText.DrawHeader(g, "Round " + Fight.Round, 80);
+            if (!Encounter.RealTime && Fight.Acting != null)
+            {
+                EncounterLogText.DrawHeader(g, Encounter.GetTurnName(Fight.Acting) + "'s turn, " + Fight.Acting.Combat.ActionsLeft + " actions left", 104);
+            }
+            EncounterLogText.Draw(g, Fight, 140, WaitingLogHeight);
+        }
+
+        bool HasEncounterPanel()
+        {
+            foreach (ActionPanel OpenPanel in ActionHolder.GetActionPanels())
+            {
+                if (OpenPanel is OverworldEncounterPanel || OpenPanel is ActionPanelOverworldEncounterSpectator)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // "Goblin Warrior 2 turn" across the screen while the encounter announces a new turn.
+        void DrawTurnAnnouncement(CustomSpriteBatch g)
+        {
+            if (TextHelper.fntShadowFont == null || !InLocalEncounter || ObservedEncounter == null || !ObservedEncounter.AnnouncingTurn)
+            {
+                return;
+            }
+
+            string Text = ObservedEncounter.GetTurnName(ObservedEncounter.AnnouncedCombatant) + " turn";
+            Vector2 TextSize = TextHelper.fntShadowFont.MeasureString(Text);
+            int Width = g.GraphicsDevice.Viewport.Width;
+            int Height = g.GraphicsDevice.Viewport.Height;
+            float Scale = Math.Min(2f, (Width - 24f) / TextSize.X);
+            Vector2 Size = TextSize * Scale;
+            Vector2 Position = new Vector2((Width - Size.X) / 2f, Height * 0.35f);
+            if (GameScreen.sprPixel != null)
+            {
+                g.Draw(GameScreen.sprPixel, new Rectangle((int)Position.X - 10, (int)Position.Y - 4, (int)Size.X + 20, (int)Size.Y + 8), new Color(0, 0, 0, 190));
+            }
+
+            TextHelper.DrawText(g, Text, Position, Color.White, Scale);
         }
 
         void DrawEncounterNotice(CustomSpriteBatch g)
@@ -641,6 +1214,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
             if (CursorInput.UsingMouse)
+            {
+                return;
+            }
+            if (ActivePanel is ActionPanelThirdPersonControlCharacter || ActivePanel is ActionPanelTopDownControlCharacter)
             {
                 return;
             }

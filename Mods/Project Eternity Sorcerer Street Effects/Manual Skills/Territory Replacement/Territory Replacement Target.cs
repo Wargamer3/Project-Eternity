@@ -5,7 +5,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell that replaces a creature on a territory with a creature from its owner's hand: the spell user picks the player, the territory, then the creature.</summary>
     public sealed class SorcererStreetTerritoryReplacementTarget : ManualSkillActivationSorcererStreet
     {
         public enum PlayerTargets { Self, Any, Enemy }
@@ -80,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (Player TargetPlayer in GetTargetPlayers(Spell, SpellContext))
             {
@@ -102,7 +101,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // The creatures in the target player's hand that can take the place of one of their creatures.
         public List<Card> GetReplacementCreatures(Player TargetPlayer)
         {
             List<Card> ListReplacementCreature = new List<Card>();
@@ -117,7 +115,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListReplacementCreature;
         }
 
-        // Every player who has a territory the spell can be cast on.
         public List<Player> GetTargetPlayers(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<Player> ListTargetPlayer = new List<Player>();
@@ -132,7 +129,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetPlayer;
         }
 
-        // Every territory of TargetPlayer the spell can be cast on.
         public List<TerrainSorcererStreet> GetTargetTerritories(ManualSkill Spell, SpellActivationContext SpellContext, Player TargetPlayer)
         {
             List<TerrainSorcererStreet> ListTargetTerritory = new List<TerrainSorcererStreet>();
@@ -150,7 +146,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetTerritory;
         }
 
-        // Whether the creature on the territory TargetSpellContext aims at can be replaced by a creature from its owner's hand.
         public bool CanReplaceCreatureOnTerritory(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -172,7 +167,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            // When the spell user replaces their own creature, their hand must hold the spell, its discards and the replacement creature.
+            if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
+            {
+                return false;
+            }
+
             if (TargetPlayer == SpellUser && TargetSpellContext.HandSpell != null && SpellUser.ListCardInHand.Count < TargetSpellContext.HandSpell.DiscardCost + 2)
             {
                 return false;
@@ -186,7 +185,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, true) && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 
-        // The player confirmed the replacement: the discards are chosen first when the spell costs any. The replacement creature cannot be discarded.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;

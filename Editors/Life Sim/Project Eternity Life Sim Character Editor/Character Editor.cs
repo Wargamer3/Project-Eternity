@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using ProjectEternity.Core.Item;
@@ -13,7 +12,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
     public partial class CharacterEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Nothing, Ancestry, Background, Class, Deity, Language, Capability, AIProfile, Skill, Skin,  };
+        private enum ItemSelectionChoices { Nothing, Ancestry, Heritage, Background, Class, Deity, Language, Capability, AIProfile, Skill, Skin,  };
 
         private ItemSelectionChoices ItemSelectionChoice;
 
@@ -22,28 +21,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private RelationshipEditor frmRelationshipEditor;
 
         private PlayerCharacter LoadedCharacter;
-        private readonly ToolStripMenuItem tsmAIProfile;
-        private readonly ToolStripMenuItem tsmSetAIProfile;
-        private readonly ToolStripMenuItem tsmClearAIProfile;
 
         public CharacterEditor()
         {
             InitializeComponent();
             ItemSelectionChoice = ItemSelectionChoices.Nothing;
             frmDetailsEditor = new DetailsEditor();
-
-            tsmAIProfile = new ToolStripMenuItem("AI Profile: None");
-            tsmSetAIProfile = new ToolStripMenuItem("Select AI Profile");
-            tsmClearAIProfile = new ToolStripMenuItem("Clear AI Profile");
-            tsmSetAIProfile.Click += tsmSetAIProfile_Click;
-            tsmClearAIProfile.Click += tsmClearAIProfile_Click;
-            tsmAIProfile.DropDownItems.Add(tsmSetAIProfile);
-            tsmAIProfile.DropDownItems.Add(tsmClearAIProfile);
-            menuStrip1.Items.Add(tsmAIProfile);
-            ToolStripMenuItem StartingCombat = new ToolStripMenuItem("Starting Combat");
-            StartingCombat.Click += tsmStartingCombat_Click;
-            menuStrip1.Items.Add(StartingCombat);
-            txtLevel.ValueChanged += txtLevel_ValueChanged;
         }
 
         public CharacterEditor(string FilePath, object[] Params)
@@ -77,35 +60,46 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
+            ReadKeyAttributeChoice();
+            if (LoadedCharacter.Class.ListKeyAttribute.Count > 0 && LoadedCharacter.KeyAttribute == PlayerCharacter.CharacterStats.Free)
+            {
+                MessageBox.Show(this, "Choose a key attribute before saving.", "Character Editor", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                cbKeyAttribute.Focus();
+                return;
+            }
+
+            foreach (LevelUpChoice ActiveChoice in LoadedCharacter.GetLevelUpChoices())
+            {
+                string Selection = LoadedCharacter.GetLevelUpSelection(ActiveChoice.Name);
+                if (!ActiveChoice.Allows(Selection) && ActiveChoice.ListOption.Count > 0)
+                {
+                    MessageBox.Show(this, "Choose an option for " + ActiveChoice.Name + " in Progression before saving.", "Character Editor",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+            }
+
             this.Text = ItemName + " - Character Editor";
-            string CombatFactionId = frmDetailsEditor == null ? string.Empty : frmDetailsEditor.txtCombatFactionId.Text;
+            string CombatFactionId = string.Empty;
+            if (frmDetailsEditor != null)
+            {
+                CombatFactionId = frmDetailsEditor.txtCombatFactionId.Text;
+            }
             if (!string.IsNullOrWhiteSpace(CombatFactionId))
             {
                 CombatRelations.NormalizeFactionId(CombatFactionId);
             }
-            bool SaveAs = !string.IsNullOrEmpty(FilePath)
-                && !string.Equals(Path.GetFullPath(ItemPath), Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase);
-            CharacterCombatLoadout StartingLoadout;
-            List<SpellCard> ListStartingSpell = null;
-            if (SaveAs)
+            CharacterCombatLoadout StartingLoadout = LoadedCharacter.Combat.StartingCombatLoadout;
+            if (StartingLoadout != null)
             {
-                StartingLoadout = CharacterCombatLoadout.Load(FilePath);
-                string SourceSpellPath = Path.ChangeExtension(FilePath, ".pfs");
-                if (File.Exists(SourceSpellPath))
-                {
-                    ListStartingSpell = SpellLoadout.Parse(File.ReadAllLines(SourceSpellPath));
-                }
+                StartingLoadout.Validate();
             }
-            else
-            {
-                StartingLoadout = CharacterCombatLoadout.Load(ItemPath);
-            }
-
             FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
 
             BW.Write(txtName.Text);
             BW.Write(txtDescription.Text);
+            CharacterCombatLoadout.Write(BW, StartingLoadout);
 
             if (frmDetailsEditor == null)
             {
@@ -123,9 +117,18 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
 
             BW.Write(LoadedCharacter.Ancestry.RelativePath);
+            string HeritagePath = string.Empty;
+            if (LoadedCharacter.Heritage != null)
+            {
+                HeritagePath = LoadedCharacter.Heritage.RelativePath;
+            }
+            BW.Write(HeritagePath);
             BW.Write(LoadedCharacter.Background.RelativePath);
             BW.Write(LoadedCharacter.Class.RelativePath);
             BW.Write(LoadedCharacter.Deity.RelativePath);
+            BW.Write(Convert.ToByte(LoadedCharacter.KeyAttribute));
+            BW.Write(Math.Max(1, decimal.ToInt32(txtLevel.Value)));
+            LoadedCharacter.WriteLevelUpSelections(BW);
             BW.Write((byte)txtAge.Value);
             BW.Write((byte)cbSex.SelectedIndex);
 
@@ -143,7 +146,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 BW.Write(ActiveCapability);
             }
 
-            BW.Write(LoadedCharacter.AI.AIProfilePath ?? string.Empty);
+            string AIProfilePath = LoadedCharacter.AI.AIProfilePath;
+            if (AIProfilePath == null)
+            {
+                AIProfilePath = string.Empty;
+            }
+            BW.Write(AIProfilePath);
 
             BW.Write((byte)lsPassiveSkills.Items.Count);
             foreach (string ActiveSpell in lsPassiveSkills.Items)
@@ -174,11 +182,15 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             {
                 BW.Write(frmQuoteEditor.lsMapQuotes.Items.Count - 1);
                 for (int Q = 1; Q < frmQuoteEditor.lsMapQuotes.Items.Count; Q++)
+                {
                     BW.Write((string)frmQuoteEditor.lsMapQuotes.Items[Q]);
+                }
 
                 BW.Write(frmQuoteEditor.lsVersusQuotes.Items.Count - 1);
                 for (int Q = 1; Q < frmQuoteEditor.lsVersusQuotes.Items.Count; Q++)
+                {
                     BW.Write((string)frmQuoteEditor.lsVersusQuotes.Items[Q]);
+                }
 
 
                 BW.Write((byte)frmQuoteEditor.lvBaseQuotes.Items.Count);
@@ -204,33 +216,6 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             FS.Close();
             BW.Close();
             CombatRelations.SaveCharacterFactionId(ItemPath, CombatFactionId);
-            int StartingLevel = Math.Max(1, Convert.ToInt32(decimal.Truncate(txtLevel.Value)));
-            if (SaveAs && StartingLoadout == null && StartingLevel == 1)
-            {
-                File.Delete(Path.ChangeExtension(ItemPath, ".pcl"));
-            }
-            else
-            {
-                if (StartingLoadout == null)
-                {
-                    StartingLoadout = new CharacterCombatLoadout();
-                }
-
-                StartingLoadout.Level = StartingLevel;
-                StartingLoadout.Save(ItemPath);
-            }
-
-            if (SaveAs)
-            {
-                if (ListStartingSpell == null)
-                {
-                    File.Delete(Path.ChangeExtension(ItemPath, ".pfs"));
-                }
-                else
-                {
-                    SpellLoadout.Save(Path.ChangeExtension(ItemPath, ".pfs"), ListStartingSpell);
-                }
-            }
         }
 
         private void LoadCharacter(string CharacterPath)
@@ -246,12 +231,20 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtDescription.Text = LoadedCharacter.Description;
 
             txtAncestry.Text = LoadedCharacter.Ancestry.Name;
+            txtHeritage.Text = string.Empty;
+            if (LoadedCharacter.Heritage != null)
+            {
+                txtHeritage.Text = LoadedCharacter.Heritage.Name;
+            }
             txtBackground.Text = LoadedCharacter.Background.Name;
             txtClass.Text = LoadedCharacter.Class.Name;
+            LoadKeyAttributeChoices(LoadedCharacter.KeyAttribute);
             txtDeity.Text = LoadedCharacter.Deity.Name;
-            tsmAIProfile.Text = string.IsNullOrEmpty(LoadedCharacter.AI.AIProfilePath)
-                ? "AI Profile: None"
-                : "AI Profile: " + LoadedCharacter.AI.AIProfilePath;
+            tsmAIProfile.Text = "AI Profile: None";
+            if (!string.IsNullOrEmpty(LoadedCharacter.AI.AIProfilePath))
+            {
+                tsmAIProfile.Text = "AI Profile: " + LoadedCharacter.AI.AIProfilePath;
+            }
             txtAge.Value = LoadedCharacter.Age;
             cbSex.SelectedIndex = (int)LoadedCharacter.CharacterSex;
 
@@ -266,7 +259,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             frmDetailsEditor.txtCombatFactionId.Text = LoadedCharacter.Combat.CombatFactionId;
 
             UpdateStats();
-            decimal ShownLevel = LoadedCharacter.Level < 1 ? 1 : LoadedCharacter.Level;
+            decimal ShownLevel = Math.Max(1, LoadedCharacter.Level);
             if (ShownLevel > txtLevel.Maximum)
             {
                 txtLevel.Maximum = ShownLevel;
@@ -290,20 +283,20 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             SaveItem(FilePath, Path.GetFileName(FilePath));
         }
 
+        private void progressionToolStripMenuItem_Click(object Sender, EventArgs Args)
+        {
+            using (LevelUpChoicesEditor Editor = new LevelUpChoicesEditor(LoadedCharacter))
+            {
+                if (Editor.ShowDialog(this) == DialogResult.OK)
+                {
+                    UpdateStats();
+                }
+            }
+        }
+
         public override void DeleteItem()
         {
             CombatRelations.SaveCharacterFactionId(FilePath, string.Empty);
-            string SpellFilePath = Path.ChangeExtension(FilePath, ".pfs");
-            if (File.Exists(SpellFilePath))
-            {
-                File.Delete(SpellFilePath);
-            }
-            string LoadoutFilePath = Path.ChangeExtension(FilePath, ".pcl");
-            if (File.Exists(LoadoutFilePath))
-            {
-                File.Delete(LoadoutFilePath);
-            }
-
             base.DeleteItem();
         }
 
@@ -322,19 +315,14 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             frmRelationshipEditor.ShowDialog();
         }
 
-        private void tsmCombatSpells_Click(object sender, EventArgs e)
-        {
-            using (CombatSpellLoadoutEditor Editor = new CombatSpellLoadoutEditor(FilePath))
-            {
-                Editor.ShowDialog(this);
-            }
-        }
-
         private void tsmStartingCombat_Click(object sender, EventArgs e)
         {
-            using (StartingCombatLoadoutEditor Editor = new StartingCombatLoadoutEditor(FilePath))
+            using (StartingCombatLoadoutEditor Editor = new StartingCombatLoadoutEditor(FilePath, LoadedCharacter.Combat.StartingCombatLoadout))
             {
-                Editor.ShowDialog(this);
+                if (Editor.ShowDialog(this) == DialogResult.OK)
+                {
+                    LoadedCharacter.Combat.StartingCombatLoadout = Editor.Loadout;
+                }
             }
         }
 
@@ -355,6 +343,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         {
             ItemSelectionChoice = ItemSelectionChoices.Ancestry;
             ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimAncestries));
+        }
+
+        private void btnSetHeritage_Click(object sender, EventArgs e)
+        {
+            ItemSelectionChoice = ItemSelectionChoices.Heritage;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterHeritages));
         }
 
         private void btnSetBackground_Click(object sender, EventArgs e)
@@ -441,6 +435,19 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void UpdateStats()
         {
             LoadedCharacter.Init();
+            txtClassDC.Text = "";
+            if (LoadedCharacter.KeyAttribute != PlayerCharacter.CharacterStats.Free)
+            {
+                foreach (ProficiencyLink ActiveProficiency in LoadedCharacter.Class.DicProficiencyLevelByName.Values)
+                {
+                    if (ActiveProficiency.LinkedProficiency.UsesKeyAttribute
+                        && LoadedCharacter.DicProficiencyLevelByName.TryGetValue(ActiveProficiency.LinkedProficiencyRelativePath, out ProficiencyLink ClassDc))
+                    {
+                        txtClassDC.Text = ClassDc.GetValue(LoadedCharacter).ToString();
+                        break;
+                    }
+                }
+            }
             txtHP.Text = "" + LoadedCharacter.MaxHP;
             txtArmorClass.Text = "" + LoadedCharacter.Combat.AC;
             txtSTR.Text = "" + LoadedCharacter.STR;
@@ -454,19 +461,86 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtWill.Text = "" + LoadedCharacter.Combat.Will;
             txtPerception.Text = "" + LoadedCharacter.Combat.Perception;
             txtInitiative.Text = "" + LoadedCharacter.Combat.Perception;
-            txtSpeed.Text = "" + LoadedCharacter.Combat.SpeedFeet;
-            txtSize.Text = LoadedCharacter.Ancestry == null ? "" : LoadedCharacter.Ancestry.Size.ToString();
-            int SheetLevel = LoadedCharacter.Level < 1 ? 1 : LoadedCharacter.Level;
-            txtDifficultyClass.Text = LoadedCharacter.Combat.StartingCombatLoadout != null
-                && LoadedCharacter.Combat.StartingCombatLoadout.SpellRank != Proficiency.ProficiencyRanks.None
-                ? "" + (10 + LoadedCharacter.Combat.CastingAbility + SheetLevel + LoadedCharacter.Combat.SpellProficiency)
-                : "";
+            txtSpeed.Text = LoadedCharacter.Combat.GetSpeedFeet().ToString();
+            txtSize.Text = string.Empty;
+            if (LoadedCharacter.Ancestry != null)
+            {
+                txtSize.Text = LoadedCharacter.CreatureSize.GetSize().ToString();
+            }
+            txtDifficultyClass.Text = string.Empty;
+            if (LoadedCharacter.Combat.HasSlotSpellcastingSource())
+            {
+                txtDifficultyClass.Text = LoadedCharacter.Combat.SpellDifficultyClass(LoadedCharacter.Combat.SlotSpellcastingSourceName).ToString();
+            }
+        }
+
+        private void LoadKeyAttributeChoices(PlayerCharacter.CharacterStats SavedChoice)
+        {
+            cbKeyAttribute.Items.Clear();
+            foreach (PlayerCharacter.CharacterStats Attribute in LoadedCharacter.Class.ListKeyAttribute)
+            {
+                cbKeyAttribute.Items.Add(Attribute);
+            }
+
+            cbKeyAttribute.Enabled = cbKeyAttribute.Items.Count > 0;
+            cbKeyAttribute.SelectedItem = SavedChoice;
+            if (cbKeyAttribute.Items.Count == 1)
+            {
+                cbKeyAttribute.SelectedIndex = 0;
+            }
+            ReadKeyAttributeChoice();
+        }
+
+        private void ReadKeyAttributeChoice()
+        {
+            if (cbKeyAttribute.SelectedItem != null && Enum.TryParse(cbKeyAttribute.SelectedItem.ToString(), out PlayerCharacter.CharacterStats Attribute))
+            {
+                LoadedCharacter.SetKeyAttribute(Attribute);
+            }
+        }
+
+        private void cbKeyAttribute_SelectionChangeCommitted(object Sender, EventArgs Args)
+        {
+            ReadKeyAttributeChoice();
+            UpdateStats();
+        }
+
+        private void cbKeyAttribute_Format(object Sender, ListControlConvertEventArgs Args)
+        {
+            switch (Args.ListItem.ToString())
+            {
+                case "STR":
+                    Args.Value = "Strength";
+                    break;
+
+                case "DEX":
+                    Args.Value = "Dexterity";
+                    break;
+
+                case "CON":
+                    Args.Value = "Constitution";
+                    break;
+
+                case "INT":
+                    Args.Value = "Intelligence";
+                    break;
+
+                case "WIS":
+                    Args.Value = "Wisdom";
+                    break;
+
+                case "CHA":
+                    Args.Value = "Charisma";
+                    break;
+            }
         }
 
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)
@@ -480,6 +554,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                         LoadedCharacter.Ancestry = LoadedAncestry;
                         break;
 
+                    case ItemSelectionChoices.Heritage:
+                        Name = GetContentItemName(Items[I], "Heritages");
+                        txtHeritage.Text = Name;
+                        LoadedCharacter.Heritage = new CharacterHeritage(Name);
+                        break;
+
                     case ItemSelectionChoices.Background:
                         Name = GetContentItemName(Items[I], "Character Backgrounds");
                         txtBackground.Text = Name;
@@ -489,9 +569,20 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
                     case ItemSelectionChoices.Class:
                         Name = GetContentItemName(Items[I], "Classes");
+                        PlayerCharacter.CharacterStats SavedChoice = PlayerCharacter.CharacterStats.Free;
+                        if (LoadedCharacter.Class.RelativePath == Name)
+                        {
+                            SavedChoice = LoadedCharacter.KeyAttribute;
+                        }
+                        else
+                        {
+                            LoadedCharacter.ClearLevelUpSelections();
+                        }
                         txtClass.Text = Name;
                         CharacterClass LoadedClass = new CharacterClass(Name, null);
                         LoadedCharacter.Class = LoadedClass;
+                        LoadedCharacter.SetKeyAttribute(SavedChoice);
+                        LoadKeyAttributeChoices(SavedChoice);
                         break;
 
                     case ItemSelectionChoices.Deity:

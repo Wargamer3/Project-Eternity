@@ -20,23 +20,15 @@
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
+    <ProjectReference Include="..\Project Eternity Animation Editor\Project Eternity Animation Editor.csproj" />
     <ProjectReference Include="..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="Scene Event Viewer.cs" />
-    <Compile Include="Scene Preview Viewer.cs" />
-    <Compile Include="Scene Properties.cs" />
-    <Compile Include="Scene Properties.Designer.cs" DependentUpon="Scene Properties.cs" />
-    <Compile Include="Scene Timeline Viewer.cs" />
-    <Compile Include="Project Eternity Scene Editor.cs" />
-    <Compile Include="Project Eternity Scene Editor.Designer.cs" DependentUpon="Project Eternity Scene Editor.cs" />
+    <Compile Include="Cinematic Preview.cs" />
+    <Compile Include="Scene Workbench.cs" />
+    <Compile Include="Scene Workbench Timeline.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Project Eternity Scene Editor.resx" DependentUpon="Project Eternity Scene Editor.cs" />
-    <EmbeddedResource Include="Scene Properties.resx" DependentUpon="Scene Properties.cs" />
   </ItemGroup>
 
 </Project>

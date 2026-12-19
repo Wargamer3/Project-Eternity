@@ -1,0 +1,10815 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Rendering;
+using ProjectEternity.Core.ControlHelper;
+
+namespace ProjectEternity.GameScreens.BrightSkyScreen
+{
+    /// <summary>
+    /// A dungeon floor played the way Dark Cloud plays it: Toan explores a random floor, fights its monsters with his weapon,
+    /// fills the weapon's ABS to level it up, and needs the key one monster carries to open the gate to the next floor.
+    /// Past the last random floor waits the boss on its fixed map; defeating it clears the dungeon.
+    /// </summary>
+    public class BrightSkyScreen : GameScreen, IDungeonEventHost
+    {
+        private const float TickSeconds = 1f / DungeonPlayer.TicksPerSecond;
+        private const int MaximumTicksPerUpdate = 4;
+        private const int MessageTicks = 180;
+
+        /// <summary>
+        /// ItemGetMes from the event script (_ITEM_GET_MES): the system message lasts 40 frames, and with its input key it holds at its
+        /// second-to-last frame until Confirm (SystemMesStep).
+        /// </summary>
+        private const int ScriptItemMessageTicks = 40;
+
+        /// <summary>
+        /// LostGateKey takes back the room keys from 216 (the Bone Key) to 222 (the Silver Key).
+        /// </summary>
+        private const int RoomKeyCount = 7;
+        private const int KeyedMessageWaitTicks = 2;
+
+        /// <summary>
+        /// System message 0x50, shown 90 ticks at the bottom when OK is pressed by a hovering character over a drop.
+        /// </summary>
+        public const string FallWarning = "Be careful or you'll\nfall.";
+        private const int FallWarningTicks = 90;
+        private const int MessageWindowWidth = 300;
+        private const int StayFrameTextX = 0x10;
+        private const int StayFrameTextY = 0xE;
+        private const int StayFrameExtraWidth = 0x20;
+        private const int StayFrameExtraHeight = 0x1C;
+        private const int StayFrameAlpha = 100;
+        private const int MonsterNameLetterWidth = 14;
+        private const int FirstMember = 0;
+
+        /// <summary>
+        /// GAME_TASK_CHARA_CHANGED: ceffe_s.chr of dun/pack/maindat.pac at the new character's place and facing, motion 0 from key 1 at 0.26 a
+        /// frame until 0.3 before its last key, and SE_SPARKLE.
+        /// </summary>
+        private const string ChangeEffectModelName = "ceffe_s";
+        private const int ChangeEffectMotionIndex = 0;
+        private const float ChangeEffectEndMargin = 0.3f;
+        private const int ChangeSound = 15;
+
+        /// <summary>
+        /// Water_Splash: water_sp.chr of dun/pack/maindat.pac, motion 0, where the character meets healing water.
+        /// </summary>
+        private const string WaterSplashModelName = "water_sp";
+        private const int WaterSplashMotionIndex = 0;
+        private const float SparkleFullAlpha = 128f;
+        private static readonly Rectangle WaterRingSource = new Rectangle(0, 64, 64, 64);
+
+        /// <summary>
+        /// The weapon hangs from the character's "weapon" frame, in the right hand (EquipWeaponFrame); thrown items leave from the "item"
+        /// frame, in the left hand (the throw in gameloop).
+        /// </summary>
+        private const string WeaponFrame = "weapon";
+        private const string ItemHandFrame = "item";
+        private const float AbsUpMultiplier = 1.2f;
+        private const int CriticalChance = 1;
+        private const int StealChance = 10;
+        private const float StealLift = 12f;
+        private const float PercentScale = 100f;
+        private const string FeatherWornOutMessage = "\" broke and disappeared.";
+        private const float ThirstKillWater = 10f;
+        private const float GuardedWear = 0.1f;
+        private const float BlowRadius = 8f;
+        private const int BlowTicks = 5;
+        private const float ItemBlastScale = 1f;
+        private const float LockedThrowSpeed = 4.5f;
+        private const float LockedThrowLift = 5f;
+        private const double ExitHoldSeconds = 1;
+        private const float CursorWidth = 12f;
+        private const float CursorHeight = 6f;
+        private const int CursorCornerSize = 0x10;
+        private const float LockNameLift = 10f;
+        private const int LifeGaugeOffsetY = 42;
+        private const int LifeGaugeWidth = 64;
+        private const int LifeGaugeHeight = 4;
+        private const int HitPointMarkU = 0;
+        private const int HitPointMarkV = 0x20;
+        private const int HitPointMarkTexels = 0x30;
+        private const int DefeatMusicFadeTicks = 60;
+
+        /// <summary>
+        /// A trap's explosion (_BOM_SET, SetBombEffect): at Toan's chest a little behind him, at scale 0.8, hurting 20 plus 20 a dungeon and
+        /// throwing toward +Z (the hit's velocity is set to (0, 0, 0.8)). OK on an
+        /// event is ignored for 30 ticks after it (event_block_frames). A trap's ailment comes with a hit of 2 once play resumes.
+        /// </summary>
+        private const float TrapBombScale = 0.8f;
+        private const int TrapBombDamageBase = 20;
+        private const int TrapBombDamagePerDungeon = 20;
+        private const int TrapBombBlockTicks = 30;
+        private const int TrapHitDamage = 2;
+        private static readonly Vector3 TrapBombOffset;
+        private static readonly Vector3 TrapHitOffset;
+        private const Item.ItemUses AilmentMask = Item.ItemUses.Freeze | Item.ItemUses.Poison | Item.ItemUses.Goo;
+
+        /// <summary>
+        /// The game only drops an attachment when no character is credited with the kill, such as a kill with an item:
+        /// a kill with the character's own weapon gives ABS and never an attachment.
+        /// </summary>
+        private const bool OnlyUncreditedKillsDropAttachments = true;
+
+        private const int MaximumShotEffectCount = 5;
+
+        /// <summary>
+        /// The "!" over Toan while an event can be opened (bicCursorFrame, dun/etc/bic.mds): 0.7 times its size, 22 up plus the character's
+        /// height less 15, bobbing by 0.5 with a phase that starts at -pi and gains 6 degrees a tick.
+        /// </summary>
+        private const string EventMarkerModelName = "bic.mds";
+
+        /// <summary>
+        /// The cursor model (cursorFrame, dun/etc/cursor.mds) the game puts its body height above the monster Toan would lock on to
+        /// (SetNearLockOnTarget) and above every monster held asleep past the four nearest (DrawMonstorCursor), drawn without filtering.
+        /// </summary>
+        private const string CursorModelPath = "dun/etc/cursor";
+
+        /// <summary>
+        /// System message 70 after the character's name (NotGetAtraMes).
+        /// </summary>
+        private const string AtlaRefusalMessage = " can't touch \n Atla.";
+
+        /// <summary>
+        /// Leaving the dungeon (BtEscape_Init and BtEscape_Loop): monsters and effects hide and Toan stands still while escape.chr plays its
+        /// motion from Toan's place and facing (KEY 0 of its info.cfg: frames 10 to 70 at 0.5, so 120 ticks), the special sound 8 plays and
+        /// the screen fades to black over 120 frames (EdFadeOut); then the dungeon is left.
+        /// </summary>
+        private const string EscapeModelPath = "dun/effect/escape";
+        private const int EscapeMotionIndex = 0;
+        private const int EscapeSoundSpecial = 8;
+        private const float EscapeFadeTicks = 120f;
+
+        /// <summary>
+        /// The entrance board's sheets (dunenter.img of commenu/dunenter/dunenterN.pak): the board, the floor names, and each dungeon's
+        /// background, written as dunframe and the dungeon's number.
+        /// </summary>
+        private const string EntranceBoardSheetName = "dunenter";
+        private const string EntranceFloorNameSheetName = "kaisou";
+        private const string EntranceFrameSheetName = "dunframe";
+        private static readonly MonsterMotion EscapeMotion;
+        private static readonly MonsterMotion ChangeEffectMotion;
+
+        /// <summary>
+        /// The model of an item a Steal weapon takes (StealModel): kara0N.mds of maindat.pac, N being the dungeon's number plus 1.
+        /// </summary>
+        private const string StolenItemModelName = "kara01.mds";
+        private const float EventMarkerScale = 0.7f;
+        private const float EventMarkerLift = 22f;
+        private const float EventMarkerHeightBase = 15f;
+        private const float EventMarkerBob = 0.5f;
+        private const float EventMarkerPhaseStep = 0.10471976f;
+
+        /// <summary>
+        /// The pose of a weapon rising from a large box, by its owner (BtGetTreasureboxBig_Loop): the slingshot, the gun and the ring turn
+        /// otherwise and shift along X, and the ring shows twice its size.
+        /// </summary>
+
+        /// <summary>
+        /// Xiao's stone (CSHOT): 120 ticks of life, a hit record of radius 3 that lasts one tick, left on the map too. Its picture is the cell
+        /// of basefx01 numbered by the slingshot's item less 300 (items count weapons from 257), 32 texels square, 4 a row, 1 across.
+        /// </summary>
+        private const int StoneCellSize = 32;
+        private const int StoneCellsPerRow = 4;
+        private const float StoneSize = 1f;
+
+        /// <summary>
+        /// Osmond's bullet (CSHOT_MACHINGUN): 240 ticks of life, unseen, a hit record of radius 4 that lasts two ticks, none on the map.
+        /// </summary>
+        private const int FlameCellSize = 128;
+        private const float SpriteAlphaScale = 128f;
+
+        /// <summary>
+        /// The attack numbers of the hit ids monsters read: Osmond's bullets and flame are his attack 6, Ungaga's spirit his attack 2, Goro's
+        /// smash his attack 1; Ruby's shots and Osmond's heavy shot count by their element.
+        /// </summary>
+        private const int HitIdPerCharacter = 10;
+
+        /// <summary>
+        /// Program 100's fade in once the floor's start functions end (_FADE_IN(30)).
+        /// </summary>
+        private const int StartFadeInTicks = 30;
+
+        /// <summary>
+        /// A map character loads the info.cfg of its character file (SetNPC's LoadPackData2), and _SET_MOTION_OBJHDL's flags stop it (1), hold
+        /// its motion at the end (2) or start it again (4).
+        /// </summary>
+        private const string MapNpcConfigName = "info.cfg";
+
+        /// <summary>
+        /// The game's story number (_SGET_GAME_INT_FLAG 0) the boss floors' arrival scenes compare with.
+        /// </summary>
+        private const int StoryIntFlag = 0;
+
+        /// <summary>
+        /// _MAP_JUMP(1001) at the end of the ending (s41): MapJump(1000), the ending's save (SAVE_MENU_MODE_ENDING).
+        /// </summary>
+        private const int EndingSaveMap = 1001;
+
+        /// <summary>
+        /// EdLoop's program for a town's door to "dungeon" (Norune's way into the Divine Beast Cave).
+        /// </summary>
+        private const int DungeonWayProgram = 130;
+
+        /// <summary>
+        /// Matataki's water gate: game flag 20 once the water flows, program 11 that opens it.
+        /// </summary>
+        private const int MatatakiWaterFlag = 20;
+        private const int MatatakiWaterProgram = 11;
+
+        /// <summary>
+        /// EdSetBgmVol's hours on the town's clock, and the music's default volume (SndGetDefaultBgmVol, the sequence's own, taken here as
+        /// full) with the least that still plays.
+        /// </summary>
+        private const float TownMusicFadeStart = 3f;
+        private const float TownMusicSilentStart = 4f;
+        private const float TownMusicSilentEnd = 11f;
+        private const float DefaultBgmVolume = 128f;
+        private const float MinimumBgmVolume = 2f;
+
+        /// <summary>
+        /// _GET_OLD_MAPNO after the title's Continue: OldMapNo -1 at boot, plus 1.
+        /// </summary>
+        private const int TitleOldMapNumber = 0;
+
+        /// <summary>
+        /// InitMenuMove's "demon shaft On": once the game is cleared, a world map opened after s30 was visited (40 from 0) marks s50 (60) visited.
+        /// </summary>
+        private const int WorldMapCastleApproachMap = 40;
+        private const int WorldMapDemonShaftMap = 60;
+        private const int MapNpcStoppedFlag = 1;
+        private const int MapNpcHeldFlag = 2;
+        private const int MapNpcRestartFlag = 4;
+        private const int ElementFormCount = 5;
+
+        /// <summary>
+        /// The range of Xiao's, Ruby's and Osmond's hits (mu 1461-1580): from Toan's feet to the hit, 1.5 times at 20 or less, at 50 or more
+        /// (150 - distance) / 100 times, never under half.
+        /// </summary>
+        private const float CloseRange = 20f;
+        private const float FarRange = 50f;
+        private const float CloseRangeMultiplier = 1.5f;
+        private const float FarRangeScale = 100f;
+        private const float FarRangeMinimum = 0.5f;
+
+        /// <summary>
+        /// The eye camera opens and closes with R2, which the input helper has no button for: the V key stands in, next to R1's C. L1 and
+        /// Cancel close it too. From it Xiao's stones fly at 3.5 (not 5), and Osmond fires from 10 above his feet; the view looks 10 ahead.
+        /// </summary>
+        private const Keys FirstPersonKey = Keys.V;
+
+        /// <summary>
+        /// Select opens the quick change ring; the input helper has no button for it, so the Q key stands in, next to Command 1's A.
+        /// </summary>
+        private const Keys QuickChangeKey = Keys.Q;
+
+        /// <summary>
+        /// Select starts and ends building in a town (ED_MODE_GEORAMA); the input helper has no button for it, so the G key stands in. L2 and
+        /// R2 turn the chosen part a quarter: the Z and X keys stand in. Triangle, which opens the edit menu, picks the next part found instead.
+        /// </summary>
+        private const Keys GeoramaKey = Keys.G;
+        private const Keys GeoramaTurnLeftKey = Keys.Z;
+        private const Keys GeoramaTurnRightKey = Keys.X;
+
+        /// <summary>
+        /// EditLoop runs a ground's program only once the map has looped more than 10 times (loop_counter).
+        /// </summary>
+        private const int TownEventDelayTicks = 10;
+        private const int StoryEventDelayTicks = 60;
+
+        /// <summary>
+        /// The doors (GotoInterior, edit_in's way out): the count going in and out, the open sound at 100, the fade out over 100, the interior
+        /// loaded once the count is below 150 and the fade over, the fade in over 64; the camera looks at 14 over the player at the door, 17 over
+        /// him from an interior's camera. An interior with no start event runs 128; leaving Brooke's house (i04h04) by its script plays no close
+        /// sound.
+        /// </summary>
+        private const int DoorInTicks = 160;
+        private const int DoorOutTicks = 140;
+        private const int DoorSoundTicks = 100;
+        private const int DoorFadeTicks = 100;
+        private const int DoorLoadTicks = 150;
+        private const int DoorFadeInTicks = 64;
+        private const float DoorCameraLift = 14f;
+        private const float InteriorCameraLift = 17f;
+        private const string SilentExitInterior = "i04h04";
+        private const int TownStartProgram = 128;
+        private const int TalkProgram = 256;
+        private const int PeriodProgram = 132;
+        private const int WorkFlagCount = 32;
+
+        /// <summary>
+        /// NowTime's step a tick while the player walks in town (EditLoop), on the 12 steps of the town clock.
+        /// </summary>
+        private const float TownClockStep = 0.0011133334f;
+        private const float TownClockLoop = 12f;
+        private const string VillagerFolder = "/chara/";
+        private const string VillagerExtension = ".chr";
+        private const string VillagerConfigExtension = ".cfg";
+
+        /// <summary>
+        /// EdDrawSysCursor's villager marks (gedit/system/esys.pak): cursor01 over the villager Toan can talk to, 2 above its body height, with
+        /// its name 70 pixels over that point; cursor02, 2.5 times its size, over each villager too far to be drawn, outside the houses, rising
+        /// from 2.5 to 0 by 0.1 a tick and again.
+        /// </summary>
+        private const string VillagerMarkPackPath = "gedit/system/esys.pak";
+        private const string TalkMarkModelName = "cursor01.mds";
+        private const string FarMarkModelName = "cursor02.mds";
+        private const float VillagerMarkLift = 2f;
+        private const float FarMarkScale = 2.5f;
+        private const float FarMarkBobStart = 2.5f;
+        private const float FarMarkBobStep = 0.1f;
+        private const int VillagerNameRise = 70;
+        private const float BalloonPointHeight = 0.85f;
+
+        /// <summary>
+        /// ShopNoInput: shop numbers from 100 on are the storage shops.
+        /// </summary>
+        private const int ItemShopNumberLimit = 100;
+
+        /// <summary>
+        /// The buttons pressed for a town tick, kept from the frame to its first tick.
+        /// </summary>
+        private const int TownPadConfirm = 0x1;
+        private const int TownPadDelete = 0x2;
+        private const int TownPadMenu = 0x4;
+
+        /// <summary>
+        /// The world map's targets: the dungeons' maps start at 200 (MapJump), and Matataki (map 1) always counts as visited there.
+        /// </summary>
+        private const int WorldMapDungeonMaps = 200;
+        private const int WorldMapMatatakiMap = 1;
+        private const int TownPadCancel = 0x8;
+        private const int TownPadSelect = 0x10;
+        private const int TownPadUp = 0x20;
+        private const int TownPadDown = 0x40;
+        private const int TownPadLeft = 0x80;
+        private const int TownPadRight = 0x100;
+        private const int TownPadTurnLeft = 0x200;
+        private const int TownPadTurnRight = 0x400;
+
+        /// <summary>
+        /// CPartsCursor's pieces (gedit/e01/mds/e01a03_0 to e01a05_0, which Muska Racka's mds.pak holds too): a corner, an edge and the middle,
+        /// a quarter cell each, 5 above the ground and dim (ambient 60, no lights) where the part cannot go; the chosen part floats 50 above the
+        /// cursor, easing an eighth of the way a tick.
+        /// </summary>
+        private static readonly string[] ArrayCursorPieceName = { "e01a03_0.mds", "e01a04_0.mds", "e01a05_0.mds" };
+        private const int CursorCornerPiece = 0;
+        private const int CursorEdgePiece = 1;
+        private const int CursorMiddlePiece = 2;
+        private const float CursorLift = 5f;
+        private const float PreviewLift = 50f;
+        private const float PreviewEase = 8f;
+        private const float PreviewSnap = 1f;
+        private const float BlockedCursorAmbient = 60f;
+
+        /// <summary>
+        /// GAME_TASK_DEAD_CHANGE_CHARA: once the knocked out motion has played, DeadMes ("X is nearly destroyed.") shows after 0x3C frames
+        /// (DeadKeyStartWait) for 0x168; the cross or the circle opens the ring on its prompt. GAME_TASK_EXIT_FADE_START darkens the screen by
+        /// 8 a frame when the party leaves from the prompt (SetDead keeps half the money).
+        /// </summary>
+        private const int FallenMessageWait = 0x3C;
+        private const int FallenMessageTicks = 0x168;
+        private const string FallenMessageEnd = " is\nnearly destroyed.";
+        private const float ExitFadeStep = 8f;
+        private const float FirstPersonLookReach = 10f;
+
+        /// <summary>
+        /// The cell of c05w_h the flame shows by its element: fire, ice, thunder, wind, holy, then none.
+        /// </summary>
+        private static readonly Point[] ArrayFlameCell;
+
+        /// <summary>
+        /// The dungeons the entrance board offers, what the session keeps of each (deepest floor, kills), the board, and the dungeon the
+        /// player is in with the key its current floor's gate takes.
+        /// </summary>
+        private readonly List<DungeonFloorSetup> ListDungeonSetup;
+        private readonly List<DungeonRecord> ListDungeonRecord;
+        private DungeonEntranceMenu EntranceMenu;
+        private DungeonFloorSetup FloorSetup;
+        private int DungeonIndex;
+        private string FloorGateKeyName;
+        private readonly Random GameRandom;
+
+        /// <summary>
+        /// The draws' own randoms (a shaking shot's offset), apart from the game's so that drawing more or less often changes nothing it does.
+        /// </summary>
+        private readonly Random DrawRandom;
+
+        /// <summary>
+        /// EdThunderEffect on Dark Heaven Castle's maps.
+        /// </summary>
+        private readonly DungeonThunder Thunder;
+
+        /// <summary>
+        /// GameClearFlag: the card's clear word (BrightSkySaveFile.ReadGameClear) as the screen and the Continue board read it, ORed with the
+        /// ending's; never cleared in a session.
+        /// </summary>
+        private bool IsGameCleared;
+
+        /// <summary>
+        /// The ending's save board (SAVE_MENU_MODE_ENDING): its save writes the clear word alone, no game file.
+        /// </summary>
+        private bool IsEndingSave;
+        private readonly List<string> ListLoadError;
+        private readonly List<DungeonMonster> ListMonster;
+        private readonly MonsterViewLevel ViewLevel;
+        private readonly List<DungeonDrop> ListDrop;
+        private readonly DungeonStolenItems StolenItems;
+        private readonly List<Attachment> ListAttachment;
+        private readonly Dictionary<string, Item> DicItemByName;
+        private readonly ItemPack Pack;
+        private readonly Dictionary<string, CharacterModel> DicModelByPath;
+        private readonly Dictionary<string, DungeonMapNpcTextures> DicMapNpcTexturesByPath;
+        private readonly Dictionary<string, ShadowMesh> DicShadowMeshByPath;
+
+        /// <summary>
+        /// The pictures of each monster kind's pack its texture animations read and draw on, by picture name, by model path.
+        /// </summary>
+        private readonly Dictionary<string, Dictionary<string, MonsterPicture>> DicMonsterPicturesByPath;
+        private readonly Dictionary<string, Animated3DModel> DicFloorModelByPath;
+        /// <summary>
+        /// The texture scrolls of the part models in DicFloorModelByPath (the flowing water), stepped every tick.
+        /// </summary>
+        private readonly DungeonMapTextures MapTextures;
+        private readonly Dictionary<string, Monster> DicMonsterByPath;
+        private readonly Dictionary<string, MonsterScript> DicScriptByPath;
+        private readonly List<string> ListScriptWarning;
+        private readonly Dictionary<int, DungeonShotEffect> DicShotEffectByNumber;
+        private DungeonPartyMember[] ArrayMember;
+        private List<DungeonShotEffect> ListPlayerShotEffect;
+        private readonly List<DungeonShotHit> ListShotHit;
+        private readonly List<DungeonBlast> ListBlast;
+        private readonly List<ThrownItem> ListThrownItem;
+        private readonly List<ItemHit> ListItemHit;
+        private readonly DungeonPellets Pellets;
+        private readonly DungeonHealingWater HealingWater;
+        private readonly DungeonRunDust RunDust;
+        private readonly DungeonFlameBar FlameBar;
+
+        /// <summary>
+        /// The effect the character's charge holds on its frame (ruby_effect_id), or null.
+        /// </summary>
+        private DungeonShot ChargeOrb;
+        private readonly DungeonWeaponTrail WeaponTrail;
+        private readonly List<ItemBurst> ListItemBurst;
+        private readonly DungeonLockOn LockOn;
+        private DungeonTreasureBoxes Boxes;
+        private DungeonAtlaBalls AtlaBalls;
+        private readonly DungeonTrapCircles TrapCircles;
+        private readonly Dictionary<int, WeaponStock> DicWeaponStockByOwner;
+
+        private AlphaTestEffect ModelEffect;
+        private MarkerMesh Marker;
+        private BillboardSprite Billboard;
+        private WeaponTrailMesh TrailMesh;
+        private DungeonFireEffect FireEffect;
+        private DungeonHeatShimmer HeatShimmer;
+        private DungeonLensFlare LensFlare;
+        private Texture2D LensFlareSheet;
+
+        /// <summary>
+        /// The town's day banner (_DRAW_DAY) and its picture; the adventure's days (SaveData's day), one more each time the town's clock
+        /// reaches morning (AddNowTime past 8.5).
+        /// </summary>
+        private readonly DungeonDayBanner DayBanner;
+        private Texture2D DayBannerSheet;
+        private int TownDay;
+        private const float NewDayClock = 8.5f;
+        private const int DayLimit = 9998;
+
+        /// <summary>
+        /// TecGetMes's names (system message 500 + technique): Toan's Windmill Slash.
+        /// </summary>
+        private static readonly string[] ArrayTechniqueName = { "Windmill Slash" };
+
+        /// <summary>
+        /// The picture of the King's Curse's spirit's swarm (DungeonBeeSwarm), loaded with the first swarm.
+        /// </summary>
+        private Texture2D BeeSheet;
+        private bool IsLensFlareShown;
+        private Vector2 LensFlarePlace;
+        private DungeonShadows Shadows;
+        private DungeonSoundPlayer SoundPlayer;
+        private DungeonMusic Music;
+        private DungeonMusicPlayer MusicPlayer;
+        private DungeonCamera Camera;
+        private DungeonFloor Floor;
+        private DungeonDefinition Dungeon;
+        private DungeonPlayer Player;
+        private MonsterScriptContext MonsterContext;
+        private PlayerCharacter Character;
+        private CharacterModel PlayerModel;
+        private CharacterModel PlayerHandModel;
+        private CharacterModel PlayerShadowModel;
+        private ShadowMesh PlayerShadowMesh;
+        private Weapon StartingWeapon;
+        private Weapon BrokenWeapon;
+        private BrightSkyInterface Interface;
+        private DungeonHud Hud;
+        private DungeonMiniMap MiniMap;
+
+        /// <summary>
+        /// The other side of the tram: the floor's back floor while the player is on the floor, the floor while on its back floor, null when
+        /// the floor has none.
+        /// </summary>
+        private DungeonFloorState OtherFloorState;
+
+        /// <summary>
+        /// The dungeon's mini map tiles (the MINIMAP_IMG of its floor cfg), null on a fixed floor or when the sheet is missing.
+        /// </summary>
+        private Texture2D MiniMapSheet;
+        private ItemMenu Menu;
+        private DungeonMenu MenuBar;
+        private QuickChangeRing ChangeRing;
+        private int FallenWaitTicks;
+        private bool IsExitFading;
+        private DungeonDrop RefusedDrop;
+        private Item ThrowingItem;
+        private int ThrowingSlot;
+        private Item DrinkingItem;
+        private int DrinkingSlot;
+        private double CancelHeldSeconds;
+        private int SelectedQuickSlot;
+        private GameTime LastGameTime;
+        private double TickTimeLeft;
+        private int FloorNumber;
+        private bool HasGateKey;
+        private bool IsGateMessageShown;
+        private bool IsDungeonCleared;
+        private DungeonLimitZone.LimitZones LimitZone;
+        private DungeonFloorTitle FloorTitle;
+        private Texture2D FloorTitleSheet;
+        private Texture2D DropSheet;
+        private string Message;
+        private int MessageTicksLeft;
+        private bool IsMessageKeyed;
+        private float SpinTime;
+        private DungeonBoxScene BoxScene;
+        private DungeonAtlaScene AtlaScene;
+        private CharacterModel AtlaBallModel;
+        private CharacterModel EventMarkerModel;
+        private CharacterModel CursorModel;
+        private CharacterModel StolenItemModel;
+        private CharacterModel EscapeModel;
+        private CharacterModel ChangeEffectModel;
+        private CharacterModel WaterSplashModel;
+        private float ChangeEffectFrame;
+        private bool IsChangeEffectShown;
+        private int CurrentMember;
+        private bool IsEscaping;
+        private float EscapeFrame;
+        private float EscapeFade;
+
+        /// <summary>
+        /// The box whose event Toan stands in and can open, shown by the "!" marker; null when there is none.
+        /// </summary>
+        private DungeonTreasureBox EventBox;
+
+        /// <summary>
+        /// The Atla ball whose event Toan stands in, shown by the "!" marker; null when there is none.
+        /// </summary>
+        private DungeonAtlaBall EventAtla;
+        private float EventMarkerPhase;
+
+        /// <summary>
+        /// BtEquipMap and BtEquipMasuisyou: the floor's Map and Magical Crystal were taken from their boxes.
+        /// </summary>
+        private bool HasMap;
+        private bool HasMagicalCrystal;
+
+        /// <summary>
+        /// The dungeon's event script, which asks how to open a trapped large box and plays the Happy Clown.
+        /// </summary>
+        private DungeonEventScript EventScript;
+
+        /// <summary>
+        /// The pad bits pressed since the last event tick, which the next one reads.
+        /// </summary>
+        private int EventPadDownBits;
+        private float EventPlayerSeconds;
+        private int EventBlockTicks;
+        private bool HasTrapHit;
+
+        /// <summary>
+        /// The fixed map of the floor when it is an interlude floor (FloorSetup.ListInterludeMap), else null.
+        /// </summary>
+        private DungeonInterludeFloor InterludeMap;
+
+        /// <summary>
+        /// The event place of a fixed map Toan stands at (SearchDataSlotPos2), shown by the "!" marker, and the hit place a weapon set off
+        /// this tick (CheckCollisionDataHit), whose program starts on the next one.
+        /// </summary>
+        private DungeonMapMarker EventMarker;
+        private DungeonMapMarker HitMarker;
+
+        /// <summary>
+        /// The element Ruby's doors of the floor's map wait for (BtRubyDoorKey): TEIGIAnalyz draws it, 0 to 4, as a map's cfg loads, so it stays
+        /// while the next floors use the same map; RubyElementConfigPath is the cfg it was drawn for, empty once entering a dungeon clears the
+        /// cache (BtMapJumpCashClear).
+        /// </summary>
+        private int RubyElement;
+        private string RubyElementConfigPath;
+
+        /// <summary>
+        /// What the floor's start still has to run, one after the other as each ends: the functions program 100 calls (the Shipwreck's door reset
+        /// and crane ride), then an interlude's scene or the boss floor's start program.
+        /// </summary>
+        private readonly List<int> ListPendingStartFunction;
+        private int PendingStartProgram;
+
+        /// <summary>
+        /// Program 100 fades the floor in (_FADE_IN(30)) after its start functions, unless it runs a scene, which fades in itself.
+        /// </summary>
+        private bool IsStartFadeInPending;
+
+        /// <summary>
+        /// The game's story flags the scripts set (_SSET_GAME_FLAG), such as 111 once the Killer Snake is beaten.
+        /// </summary>
+        private readonly List<int> ListGameFlag;
+
+        /// <summary>
+        /// The game's story numbers the scripts set (_SSET_GAME_INT_FLAG), such as number 0 at 300 once the Ice Queen is beaten.
+        /// </summary>
+        private readonly Dictionary<int, int> DicGameIntFlag;
+
+        /// <summary>
+        /// The scene map shown (_MAP_JUMP to a DungeonSceneMap) while its script runs, null on the dungeon's floors; DungeonScript keeps the
+        /// dungeon's event script meanwhile.
+        /// </summary>
+        private DungeonSceneMap SceneMap;
+        private DungeonEventScript DungeonScript;
+
+        /// <summary>
+        /// On a town map the player walks: the building mode, the cursor's pieces, where the chosen part floats, the ticks since the map came
+        /// up, the buttons for the next tick, whether a program asked for the "!" this tick, the georama state the floor shows, and the map the
+        /// player came from (_GET_OLD_MAPNO).
+        /// </summary>
+        private readonly GeoramaEditor GeoramaEdit;
+        private readonly CharacterModel[] ArrayCursorPieceModel;
+        private Vector3 GeoramaPreviewPosition;
+        private int TownWalkTicks;
+
+        /// <summary>
+        /// _SET_OUT_BGM_NO: the music the map plays once the player leaves the interior, NoMusic for the map's own.
+        /// </summary>
+        private int OutsideMusic;
+        private int TownPadBits;
+        private bool IsTownMarkShown;
+        private int ShownGeoramaRevision;
+        private int OldMapNumber;
+
+        /// <summary>
+        /// A town's houses (edit_in): the town's floor, map and script, kept while the player is in a house, and where he stood; the door gone
+        /// through (EdEventInfo.door_open_cnt counting down, 160 going in, 140 going out) with the motion it plays and its sound kind, the
+        /// interior, plot and start event it leads to, the program the town runs once back outside (_GOTO_OUTSIDE), the scripts' 32 work
+        /// numbers, the town's villagers, the talk with one of them and the part of the day the town is in.
+        /// </summary>
+        private DungeonFloor TownFloor;
+        private DungeonSceneMap TownSceneMap;
+        private DungeonEventScript TownEventScript;
+        private Vector3 TownPlayerPosition;
+        private float TownPlayerFacing;
+        private bool IsDoorRunning;
+        private bool IsDoorEntering;
+        private bool IsDoorFromScript;
+        private GeoramaDoor OpenedDoor;
+        private int DoorTicksLeft;
+        private int DoorMotion;
+        private int DoorSoundKind;
+        private string DoorInterior;
+        private int DoorPlot;
+        private int DoorStartEvent;
+        private int OutsideProgram;
+        private readonly int[] ArrayWorkFlag;
+        private GeoramaVillagers Villagers;
+        private readonly GeoramaTalk Talk;
+        private int TalkSlot;
+        private int TownPeriod;
+
+        /// <summary>
+        /// The villager slot EdSearchNearNPC found last (talk_target), or none.
+        /// </summary>
+        private int TalkTargetSlot;
+
+        /// <summary>
+        /// The town's item shop (ShopNoInput below 100) and storage (from 100), the one open, its keys gathered between ticks, and their
+        /// messages; the store the storage shops share.
+        /// </summary>
+        private ItemShop TownShop;
+        private StorageShop TownStorage;
+        private ShopBoardMenu ActiveShop;
+        private readonly ItemStorage Storage;
+        private int ShopPadBits;
+        private byte[] ArrayShopMenuMessage;
+        private byte[] ArrayShopKeeperMessage;
+
+        /// <summary>
+        /// The georama edit menu and its messages (the menu's allmenu.mes, the Atla board's atrames.bin, the part names' SystemMes).
+        /// </summary>
+        private GeoramaEditMenu EditMenu;
+        private byte[] ArrayEditMenuMessage;
+        private byte[] ArrayAtlaMessage;
+        private byte[] ArraySystemMessage;
+
+        /// <summary>
+        /// Each town's georama as the save keeps it between visits (EditSave / EditLoad), by its number, made at the first visit or the first Atla
+        /// taken for it.
+        /// </summary>
+        private readonly Dictionary<int, GeoramaTownSave> DicTownSave;
+
+        /// <summary>
+        /// The developer's start (main mode 7 with gdata0.edt) instead of a new game's empty town: a town seen for the first time has its first 22
+        /// parts found and whole, laid out as the developer's layout. For tests.
+        /// </summary>
+        public bool IsDeveloperTownStart;
+
+        /// <summary>
+        /// The save board of Continue (SAVE_MENU_MODE_LOAD), the play time (play_time, counted in seconds, shown in frames), the times the
+        /// dungeons were entered from the board (quest_dungeon_total), and where a loaded save resumes: its town map and time of day.
+        /// </summary>
+        private SaveBoardMenu LoadBoard;
+
+        /// <summary>
+        /// VisitMap: the game's map numbers (from 0) of the scene maps entered, which the world map marks and picks its region from.
+        /// </summary>
+        private readonly HashSet<int> SetVisitedMap;
+
+        /// <summary>
+        /// The Options screen's settings, read at start and written when the screen closes.
+        /// </summary>
+        private readonly BrightSkyOptions Options;
+        private OptionMenu OptionPage;
+        private double PlaySeconds;
+        private int DungeonEntryCount;
+        private int ResumeMapNumber;
+        private float ResumeClock;
+        private CharacterModel TalkMarkModel;
+        private CharacterModel FarMarkModel;
+        private float FarMarkBob;
+        private byte[] ArrayNameMessage;
+        private int VillagerNameMessage;
+        private string VillagerName;
+
+        /// <summary>
+        /// The event battle's sheets (img/ebat.pak), loaded with the first battle.
+        /// </summary>
+        private Texture2D EventBattleButtonSheet;
+        private Texture2D EventBattleWordSheet;
+        private bool IsEventBattleSheetLoaded;
+
+        /// <summary>
+        /// The sheets the event script's sprites name (_SP_SET_TEX), each loaded the first time a sprite shows it; null for a missing one.
+        /// </summary>
+        private readonly Dictionary<string, Texture2D> DicEventSpriteSheet;
+
+        /// <summary>
+        /// The monsters of the floor in its list's order (BtLoadMonstor), which _SET_MONSTOR_ID numbers.
+        /// </summary>
+        private readonly List<Monster> ListFloorMonster;
+
+        /// <summary>
+        /// The window _ITEM_USE_WINDOW opens on the bag (eventmnu of eventmnu2.pak), and the serial of the player's script motion shown.
+        /// </summary>
+        private EventItemWindow EventItemWindow;
+        private int ShownPlayerMotionSerial;
+
+        /// <summary>
+        /// The window _OPEN_ESCAPE_WINDOW opens at a floor's way out, over each dungeon's town picture (commenu/d0No.img, the town's number
+        /// one past the dungeon's).
+        /// </summary>
+        private DungeonExitWindow ExitWindow;
+        private const string ExitTownSheetStart = "d0";
+        private const string ExitTownSheetEnd = "o";
+
+        private const string EventItemBoardSheetName = "eventmnu";
+
+        static BrightSkyScreen()
+        {
+            TrapBombOffset = new Vector3(0f, 16f, -3f);
+            TrapHitOffset = new Vector3(0f, 16f, 0f);
+            EscapeMotion = new MonsterMotion(10, 70, 0.5f);
+            ChangeEffectMotion = new MonsterMotion(1, 15, 0.26f);
+            ArrayFlameCell = new Point[] { new Point(0, 1), new Point(1, 1), new Point(1, 0), new Point(0, 0), new Point(2, 1), new Point(0, 1) };
+        }
+
+        public BrightSkyScreen()
+        {
+            GameRandom = new Random();
+            ListDungeonSetup = DungeonFloorSetup.CreateDungeons();
+            ListDungeonRecord = new List<DungeonRecord>();
+            foreach (DungeonFloorSetup ActiveSetup in ListDungeonSetup)
+            {
+                ActiveSetup.DrawRandomZones(GameRandom);
+                ListDungeonRecord.Add(new DungeonRecord(DungeonEntranceMenu.GetMaximumFloor(ActiveSetup)));
+            }
+
+            DicTownSave = new Dictionary<int, GeoramaTownSave>();
+            IsDeveloperTownStart = false;
+            Options = new BrightSkyOptions();
+            SetVisitedMap = new HashSet<int>();
+            PlaySeconds = 0;
+            DungeonEntryCount = 0;
+            TownDay = 0;
+            ResumeMapNumber = 0;
+            ResumeClock = 0f;
+            DungeonIndex = 0;
+            FloorSetup = ListDungeonSetup[DungeonIndex];
+            FloorGateKeyName = string.Empty;
+            EntranceMenu = null;
+            DrawRandom = new Random();
+            Thunder = new DungeonThunder();
+            IsGameCleared = BrightSkySaveFile.ReadGameClear();
+            IsEndingSave = false;
+            ChargeOrb = null;
+            ListLoadError = new List<string>();
+            ListMonster = new List<DungeonMonster>();
+            ListFloorMonster = new List<Monster>();
+            DicEventSpriteSheet = new Dictionary<string, Texture2D>();
+            ViewLevel = new MonsterViewLevel();
+            ListDrop = new List<DungeonDrop>();
+            ListGameFlag = new List<int>();
+            DicGameIntFlag = new Dictionary<int, int>();
+            SceneMap = null;
+            DungeonScript = null;
+            StolenItems = new DungeonStolenItems();
+            ListAttachment = new List<Attachment>();
+            DicItemByName = new Dictionary<string, Item>();
+            Pack = new ItemPack();
+            DicModelByPath = new Dictionary<string, CharacterModel>();
+            DicMapNpcTexturesByPath = new Dictionary<string, DungeonMapNpcTextures>();
+            DicShadowMeshByPath = new Dictionary<string, ShadowMesh>();
+            DicMonsterPicturesByPath = new Dictionary<string, Dictionary<string, MonsterPicture>>();
+            DicFloorModelByPath = new Dictionary<string, Animated3DModel>();
+            MapTextures = new DungeonMapTextures();
+            DicMonsterByPath = new Dictionary<string, Monster>();
+            DicScriptByPath = new Dictionary<string, MonsterScript>();
+            ListScriptWarning = new List<string>();
+            DicShotEffectByNumber = new Dictionary<int, DungeonShotEffect>();
+            ListPlayerShotEffect = new List<DungeonShotEffect>();
+            ArrayMember = new DungeonPartyMember[0];
+            CurrentMember = FirstMember;
+            ListShotHit = new List<DungeonShotHit>();
+            ListPendingStartFunction = new List<int>();
+            PendingStartProgram = DungeonInterludeFloor.NoProgram;
+            IsStartFadeInPending = false;
+            RubyElement = 0;
+            RubyElementConfigPath = string.Empty;
+            ListBlast = new List<DungeonBlast>();
+            ListThrownItem = new List<ThrownItem>();
+            ListItemHit = new List<ItemHit>();
+            Pellets = new DungeonPellets();
+            HealingWater = new DungeonHealingWater();
+            RunDust = new DungeonRunDust();
+            FlameBar = new DungeonFlameBar();
+            WeaponTrail = new DungeonWeaponTrail();
+            ListItemBurst = new List<ItemBurst>();
+            LockOn = new DungeonLockOn();
+            Boxes = new DungeonTreasureBoxes();
+            AtlaBalls = new DungeonAtlaBalls();
+            TrapCircles = new DungeonTrapCircles();
+            GeoramaEdit = new GeoramaEditor();
+            ArrayCursorPieceModel = new CharacterModel[ArrayCursorPieceName.Length];
+            GeoramaPreviewPosition = Vector3.Zero;
+            TownWalkTicks = 0;
+            TownPadBits = 0;
+            IsTownMarkShown = false;
+            ShownGeoramaRevision = 0;
+            OutsideMusic = DungeonMusic.NoMusic;
+            OldMapNumber = 0;
+            TownFloor = null;
+            TownSceneMap = null;
+            TownEventScript = null;
+            TownPlayerPosition = Vector3.Zero;
+            TownPlayerFacing = 0f;
+            IsDoorRunning = false;
+            IsDoorEntering = false;
+            IsDoorFromScript = false;
+            OpenedDoor = null;
+            DoorTicksLeft = 0;
+            DoorMotion = 0;
+            DoorSoundKind = GeoramaDoor.NoSound;
+            DoorInterior = string.Empty;
+            DoorPlot = 0;
+            DoorStartEvent = DungeonEventScript.NoMapEvent;
+            OutsideProgram = DungeonEventScript.NoMapEvent;
+            ArrayWorkFlag = new int[WorkFlagCount];
+            Villagers = null;
+            Talk = new GeoramaTalk(new Random());
+            TalkSlot = GeoramaVillagers.NoSlot;
+            TownPeriod = DungeonPartSet.DayPeriod;
+            TalkTargetSlot = GeoramaVillagers.NoSlot;
+            TownShop = null;
+            EditMenu = null;
+            ArrayEditMenuMessage = null;
+            ArrayAtlaMessage = null;
+            ArraySystemMessage = null;
+            TownStorage = null;
+            ActiveShop = null;
+            Storage = new ItemStorage();
+            DayBanner = new DungeonDayBanner();
+            ShopPadBits = 0;
+            ArrayShopMenuMessage = null;
+            ArrayShopKeeperMessage = null;
+            TalkMarkModel = null;
+            FarMarkModel = null;
+            FarMarkBob = FarMarkBobStart;
+            ArrayNameMessage = null;
+            VillagerNameMessage = -1;
+            VillagerName = string.Empty;
+            OtherFloorState = null;
+            DicWeaponStockByOwner = new Dictionary<int, WeaponStock>();
+
+            LastGameTime = new GameTime();
+            Message = string.Empty;
+        }
+
+        public override void Load()
+        {
+            ModelEffect = new AlphaTestEffect(GraphicsDevice);
+            Marker = new MarkerMesh(GraphicsDevice);
+            Billboard = new BillboardSprite(GraphicsDevice);
+            TrailMesh = new WeaponTrailMesh(GraphicsDevice);
+            Camera = new DungeonCamera(GraphicsDevice.Viewport.AspectRatio);
+
+            if (!LoadParty())
+            {
+                return;
+            }
+
+            Interface = new BrightSkyInterface(GraphicsDevice, sprPixel, ListLoadError);
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember.Character.FaceSheetPath.Length > 0)
+                {
+                    ActiveMember.FaceSheet = Interface.GetCharacterSheet(GraphicsDevice, ActiveMember.Character.FaceSheetPath, ListLoadError);
+                }
+            }
+
+            EventItemWindow = new EventItemWindow(Interface, Interface.GetCharacterSheet(GraphicsDevice, EventItemBoardSheetName, ListLoadError));
+            FloorTitle = new DungeonFloorTitle();
+            FloorTitleSheet = null;
+
+            FireEffect = new DungeonFireEffect(GraphicsDevice, new DungeonFireAnimation(new Random()), ListLoadError);
+            HeatShimmer = new DungeonHeatShimmer(GraphicsDevice, FireEffect.Animation, ListLoadError);
+            LensFlare = new DungeonLensFlare(GraphicsDevice);
+            LensFlareSheet = null;
+            DayBannerSheet = null;
+            BeeSheet = null;
+            IsLensFlareShown = false;
+            Shadows = new DungeonShadows(GraphicsDevice);
+            EventMarkerModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(DungeonBoxScene.EffectPackPath, EventMarkerModelName));
+            TalkMarkModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(VillagerMarkPackPath, TalkMarkModelName));
+            Talk.Bubble.LoadContent(GraphicsDevice);
+            TownShop = new ItemShop(Interface, GameRandom);
+            TownShop.Keeper.Bubble.LoadContent(GraphicsDevice);
+            TownStorage = new StorageShop(Interface, GameRandom);
+            OptionPage = new OptionMenu(Interface, Options);
+            OptionPage.LoadSheet(GraphicsDevice, ListLoadError);
+            EditMenu = new GeoramaEditMenu(Interface, OptionPage);
+            ArrayEditMenuMessage = ReadDataFile(GeoramaMenuFiles.MenuMessagePath);
+            ArrayAtlaMessage = ReadDataFile(GeoramaMenuFiles.BoardMessagePath);
+            ArraySystemMessage = ReadDataFile(GeoramaMenuFiles.SystemMessagePath);
+            TownStorage.Keeper.Bubble.LoadContent(GraphicsDevice);
+            ArrayShopMenuMessage = ReadDataFile(ItemShop.MenuMessagePath);
+            ArrayShopKeeperMessage = ReadDataFile(ItemShop.KeeperMessagePath);
+            FarMarkModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(VillagerMarkPackPath, FarMarkModelName));
+            if (File.Exists(BrightSkyContent.DataPath + GeoramaVillagers.NameMessagePath))
+            {
+                ArrayNameMessage = File.ReadAllBytes(BrightSkyContent.DataPath + GeoramaVillagers.NameMessagePath);
+            }
+            else
+            {
+                ListLoadError.Add("No villager names " + GeoramaVillagers.NameMessagePath);
+            }
+            CursorModel = GetCharacterModel(BrightSkyContent.GetLooseModelPath(CursorModelPath));
+            AtlaBallModel = GetCharacterModel(BrightSkyContent.GetLooseModelPath(DungeonAtlaBalls.BallModelPath));
+            AtlaScene = new DungeonAtlaScene(GetCharacterModel(BrightSkyContent.GetCharacterModelPath(DungeonAtlaScene.EffectModelPath)));
+            StolenItemModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(DungeonBoxScene.EffectPackPath, StolenItemModelName));
+            EscapeModel = GetCharacterModel(BrightSkyContent.GetCharacterModelPath(EscapeModelPath));
+            ChangeEffectModel = GetCharacterModel(BrightSkyContent.GetPackedCharacterModelPath(DungeonBoxScene.EffectPackPath, ChangeEffectModelName));
+            WaterSplashModel = GetCharacterModel(BrightSkyContent.GetPackedCharacterModelPath(DungeonBoxScene.EffectPackPath, WaterSplashModelName));
+
+            if (Directory.Exists(Attachment.ContentPath))
+            {
+                foreach (string AttachmentFile in Directory.GetFiles(Attachment.ContentPath, "*" + Attachment.FileExtension))
+                {
+                    ListAttachment.Add(new Attachment(Path.GetFileNameWithoutExtension(AttachmentFile)));
+                }
+            }
+
+            LoadItems();
+
+            if (ListLoadError.Count > 0)
+            {
+                return;
+            }
+
+            DungeonSounds PartySounds = new DungeonSounds();
+            DungeonHitValues PartyHitValues = new DungeonHitValues();
+            for (int M = 0; M < ArrayMember.Length; ++M)
+            {
+                DungeonPartyMember NewMember = ArrayMember[M];
+                NewMember.Player = new DungeonPlayer(Vector3.Zero, 0f, new OwnedWeapon(NewMember.StartingWeapon, false), NewMember.Character, PartySounds, PartyHitValues);
+                NewMember.Player.Pack = Pack;
+                GetWeaponStock(NewMember.StartingWeapon.Owner).Add(NewMember.Player.Weapon);
+            }
+
+            if (FMODSystem != null && FMOD.SoundSystem.AudioFound)
+            {
+                SoundPlayer = new DungeonSoundPlayer(FMODSystem.System, FloorSetup.SoundSet);
+                MusicPlayer = new DungeonMusicPlayer(FMODSystem.System);
+            }
+
+            Music = new DungeonMusic();
+
+            Hud = new DungeonHud(Interface);
+            MiniMap = new DungeonMiniMap();
+            MiniMapSheet = null;
+            DungeonPartyMember StartingMember = ArrayMember[FirstMember];
+            Menu = new ItemMenu(Interface, Pack, GetWeaponStock(StartingMember.StartingWeapon.Owner), StartingMember.StartingWeapon, GameRandom,
+                StartingMember.Character.Name);
+            MenuBar = new DungeonMenu(Interface, Menu, new EscapeMenu(Interface, Pack, FindEscapePowder()), new AlliesMenu(Interface), OptionPage);
+            MenuBar.ArrayMenuMessage = ArrayEditMenuMessage;
+            MenuBar.ArrayBoardMessage = ArrayAtlaMessage;
+            MenuBar.ArraySystemMessage = ArraySystemMessage;
+            MenuBar.WorldMap.LoadSheet(GraphicsDevice, ListLoadError);
+            ChangeRing = new QuickChangeRing(Interface, Pack, FindStandInPowder());
+            SetCurrentMember(FirstMember);
+
+            Texture2D[] ArrayFrameSheet = new Texture2D[ListDungeonSetup.Count];
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                ArrayFrameSheet[D] = Interface.GetCharacterSheet(GraphicsDevice, EntranceFrameSheetName + ListDungeonSetup[D].Number, ListLoadError);
+            }
+
+            EntranceMenu = new DungeonEntranceMenu(Interface, Interface.GetCharacterSheet(GraphicsDevice, EntranceBoardSheetName, ListLoadError),
+                Interface.GetCharacterSheet(GraphicsDevice, EntranceFloorNameSheetName, ListLoadError), ArrayFrameSheet, ListDungeonSetup, ListDungeonRecord);
+
+            Texture2D[] ArrayTownSheet = new Texture2D[ListDungeonSetup.Count];
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                ArrayTownSheet[D] = Interface.GetCharacterSheet(GraphicsDevice, ExitTownSheetStart + (ListDungeonSetup[D].Number + 1) + ExitTownSheetEnd, ListLoadError);
+            }
+
+            ExitWindow = new DungeonExitWindow(Interface, ArrayTownSheet);
+            LoadBoard = new SaveBoardMenu(Interface);
+            LoadBoard.LoadSheets(GraphicsDevice, ListLoadError);
+            Options.Load();
+            ApplyOptions();
+            EntranceMenu.ContinueSheet = LoadBoard.Sheet;
+            EntranceMenu.HasContinue = BrightSkySaveFile.HasAnySave();
+            EntranceMenu.IsDemonShaftShown = IsGameCleared;
+            if (EntranceMenu.HasContinue)
+            {
+                EntranceMenu.Open(DungeonEntranceMenu.ContinueRow);
+            }
+            else
+            {
+                EntranceMenu.Open(DungeonIndex);
+            }
+        }
+
+        /// <summary>
+        /// The entrance board's choice: the dungeon's own files (its .bsd, its event script, its maps' cfgs), the floor title, the opened box
+        /// models of its first map pack and its monsters, then the floor chosen, counted from 1. Monsters loaded for another dungeon stay.
+        /// </summary>
+        public void EnterDungeon(int NewDungeonIndex, int NewFloorNumber)
+        {
+            EntranceMenu.Close();
+            if (!LoadDungeon(NewDungeonIndex))
+            {
+                return;
+            }
+
+            FloorNumber = NewFloorNumber;
+            StartFloor();
+        }
+
+        /// <summary>
+        /// The dungeon's own files, script, title, box models and monsters; false when one is missing.
+        /// </summary>
+        private bool LoadDungeon(int NewDungeonIndex)
+        {
+            DungeonIndex = NewDungeonIndex;
+            FloorSetup = ListDungeonSetup[DungeonIndex];
+            RubyElementConfigPath = string.Empty;
+            foreach (DungeonRandomMap ActiveMap in FloorSetup.ListRandomMap)
+            {
+                if (!CheckFile(BrightSkyContent.DataPath + ActiveMap.PartConfigPath))
+                {
+                    return false;
+                }
+            }
+
+            if (!CheckFile(BrightSkyContent.DataPath + FloorSetup.BossFloor.PartConfigPath)
+                || !CheckFile(DungeonDefinition.ContentPath + FloorSetup.DungeonPath + DungeonDefinition.FileExtension))
+            {
+                return false;
+            }
+
+            Dungeon = new DungeonDefinition(FloorSetup.DungeonPath);
+            if (!CheckFile(BrightSkyContent.DataPath + Dungeon.EventScriptPath + MonsterScript.FileExtension))
+            {
+                return false;
+            }
+
+            EventScript = new DungeonEventScript(new MonsterScript(Dungeon.EventScriptPath), Dungeon, this, GameRandom);
+            LoadTrapCircle();
+            FloorTitleSheet = null;
+            if (FloorSetup.TitleSheetName.Length > 0)
+            {
+                FloorTitleSheet = Interface.GetCharacterSheet(GraphicsDevice, FloorSetup.TitleSheetName, ListLoadError);
+            }
+
+            DropSheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonDrop.SheetNameStart + (FloorSetup.Number + 1), ListLoadError);
+
+            string BoxPackPath = FloorSetup.ListRandomMap[0].PartPackPath;
+            BoxScene = new DungeonBoxScene(GetCharacterModel(BrightSkyContent.GetPackedModelPath(BoxPackPath, DungeonBoxScene.SmallOpenModelName)),
+                GetCharacterModel(BrightSkyContent.GetPackedModelPath(BoxPackPath, DungeonBoxScene.LargeOpenModelName)),
+                GetCharacterModel(BrightSkyContent.GetPackedModelPath(DungeonBoxScene.EffectPackPath, DungeonBoxScene.SmallLightModelName)),
+                GetCharacterModel(BrightSkyContent.GetPackedModelPath(DungeonBoxScene.EffectPackPath, DungeonBoxScene.LargeLightModelName)));
+
+            foreach (string MonsterPath in FloorSetup.GetAllMonsterPaths())
+            {
+                if (!DicMonsterByPath.ContainsKey(MonsterPath))
+                {
+                    LoadMonster(MonsterPath);
+                }
+            }
+
+            if (ListLoadError.Count > 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Leaving the dungeon (the escape, the ring's Leave, or a fallen party): the game goes back to the town, Bright Sky to the entrance
+        /// board with the hand on the dungeon left. The sounds and music stop; a party whose leader has fallen comes back whole.
+        /// </summary>
+        private void ReturnToEntrance()
+        {
+            LeaveSceneMap();
+            IsEscaping = false;
+            IsExitFading = false;
+            EscapeFade = 0f;
+            MessageTicksLeft = 0;
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.StopAll();
+            }
+
+            if (MusicPlayer != null)
+            {
+                MusicPlayer.Release();
+            }
+
+            Music = new DungeonMusic();
+            if (Player.State == DungeonPlayer.PlayerStates.Dead)
+            {
+                RestartParty();
+            }
+
+            LoseRoomKeys();
+            EntranceMenu.IsDemonShaftShown = IsGameCleared;
+            EntranceMenu.Open(DungeonIndex);
+        }
+
+        /// <summary>
+        /// GAME_TASK_EXIT_FADE_WAIT: the party leaves the dungeon for its town's map (MapJump(map, -1), the Sun and Moon Temple's square before
+        /// Muska Racka), where it walks; a dungeon without one goes back to the entrance board.
+        /// </summary>
+        private void LeaveDungeon()
+        {
+            DungeonSceneMap LeaveMap = FloorSetup.GetSceneMap(FloorSetup.LeaveMapNumber);
+            if (LeaveMap == null || SceneMap != null)
+            {
+                ReturnToEntrance();
+                return;
+            }
+
+            IsEscaping = false;
+            IsExitFading = false;
+            EscapeFade = 0f;
+            MessageTicksLeft = 0;
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.StopAll();
+            }
+
+            if (Player.State == DungeonPlayer.PlayerStates.Dead)
+            {
+                RestartParty();
+            }
+
+            LoseRoomKeys();
+            OldMapNumber = FloorSetup.MapNumber;
+            StartSceneMap(LeaveMap, DungeonFloorSetup.LeaveMapProgram);
+        }
+
+        /// <summary>
+        /// LostGateKey for the room gates' keys, as each floor starts and as the party leaves: every key from 216 to 222 the dungeon's script
+        /// knows goes from the bag.
+        /// </summary>
+        private void LoseRoomKeys()
+        {
+            for (int K = 0; K < RoomKeyCount; ++K)
+            {
+                DungeonBoxItem RoomKey = Dungeon.GetScriptItem(DungeonFloorSetup.FirstRoomKeyItem + K);
+                while (RoomKey != null && HasItem(RoomKey))
+                {
+                    LoseItem(RoomKey);
+                }
+            }
+        }
+
+        /// <summary>
+        /// GetRoomLinkInfo's box: on a floor with a room gate, a small box holding the dungeon's room key, put down in the key room before the
+        /// floor's other boxes.
+        /// </summary>
+        private void PlaceRoomKeyBox()
+        {
+            if (!Floor.Layout.HasRoomGate)
+            {
+                return;
+            }
+
+            DungeonBoxItem RoomKey = Dungeon.GetScriptItem(FloorSetup.RoomKeyItem);
+            if (RoomKey == null)
+            {
+                ListLoadError.Add("No room key item " + FloorSetup.RoomKeyItem + " in the dungeon's script items");
+                return;
+            }
+
+            PlaceBox(Floor.GetRoomKeyPosition(), RoomKey);
+        }
+
+        /// <summary>
+        /// The save board of Continue: its sounds, the file read when it asks, then the game resumed in its town or the dungeon list back.
+        /// </summary>
+        private void UpdateLoadBoard()
+        {
+            LoadBoard.Update(GetShopPadBits());
+            if (LoadBoard.SoundToPlay != SaveBoardMenu.NoSound)
+            {
+                Player.Sounds.Play(LoadBoard.SoundToPlay);
+                LoadBoard.SoundToPlay = SaveBoardMenu.NoSound;
+            }
+
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.PlayRequests(Player.Sounds, Vector3.Zero, Vector3.UnitX);
+            }
+            else
+            {
+                Player.Sounds.ClearRequests();
+            }
+
+            if (LoadBoard.IsReadRequested)
+            {
+                LoadBoard.FinishLoad(LoadGame(LoadBoard.FileCursor));
+            }
+
+            if (LoadBoard.IsWriteRequested)
+            {
+                if (IsEndingSave)
+                {
+                    LoadBoard.FinishSave(WriteGameClear(), BrightSkySaveFile.ReadAll());
+                }
+                else
+                {
+                    LoadBoard.FinishSave(SaveGame(LoadBoard.FileCursor), BrightSkySaveFile.ReadAll());
+                }
+            }
+
+            if (LoadBoard.Result == SaveBoardMenu.MenuResults.Loaded)
+            {
+                LoadBoard.Result = SaveBoardMenu.MenuResults.None;
+                ResumeSavedGame();
+            }
+            else if (LoadBoard.Result == SaveBoardMenu.MenuResults.Closed)
+            {
+                LoadBoard.Result = SaveBoardMenu.MenuResults.None;
+                IsEndingSave = false;
+                EntranceMenu.IsDemonShaftShown = IsGameCleared;
+                EntranceMenu.ResumeList();
+            }
+        }
+
+        /// <summary>
+        /// MapJump(map_no, -1) after a load: the save's dungeon is loaded as the board would, then its town map opens with its own start
+        /// (program 128), where EditLoad puts the georama back, at the save's time of day.
+        /// </summary>
+        private void ResumeSavedGame()
+        {
+            EntranceMenu.Close();
+            if (!LoadDungeon(DungeonIndex))
+            {
+                return;
+            }
+
+            FloorNumber = 1;
+            DungeonSceneMap ResumeMap = FloorSetup.GetSceneMap(ResumeMapNumber);
+            if (ResumeMap == null)
+            {
+                AddScriptWarning("The save's map " + ResumeMapNumber + " is not one of the dungeon " + DungeonIndex + "'s");
+                ReturnToEntrance();
+                return;
+            }
+
+            // The title's Continue: MapJump from MapNo -1 (_GET_OLD_MAPNO gives 0), so program 128 takes its own start, not the dungeon's way out.
+            OldMapNumber = TitleOldMapNumber;
+            StartSceneMap(ResumeMap, DungeonEventScript.NoMapEvent);
+            if (SceneMap == ResumeMap && Floor.Georama != null)
+            {
+                SetClock(DungeonPartSet.GetHour(ResumeClock));
+            }
+        }
+
+        /// <summary>
+        /// The save board's write (McAccess SAVE): EditSave first, then the header and the game into a file beside the slot's, which then takes
+        /// its place; the slot becomes the last used. False when the file could not be written.
+        /// </summary>
+        /// <summary>
+        /// The ending's save: the clear word alone; false when the folder cannot be written.
+        /// </summary>
+        private bool WriteGameClear()
+        {
+            try
+            {
+                BrightSkySaveFile.WriteGameClear(true);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private bool SaveGame(int Slot)
+        {
+            KeepTownGeorama();
+            try
+            {
+                Directory.CreateDirectory(BrightSkySaveFile.GetFolder());
+                string FilePath = BrightSkySaveFile.GetFilePath(Slot);
+                string WritingPath = FilePath + ".new";
+                FileStream FS = new FileStream(WritingPath, FileMode.Create, FileAccess.Write);
+                BinaryWriter BW = new BinaryWriter(FS);
+                int PlayFrames = (int)Math.Min(PlaySeconds * 60.0, int.MaxValue);
+                int MapNumber = Math.Max(GetResumeMapNumber() - 1, 0);
+                new BrightSkySaveFile(Slot, true, PlayFrames, ArrayMember.Length, MapNumber, DungeonEntryCount).WriteHeader(BW);
+                WriteGame(BW);
+                BW.Close();
+                FS.Close();
+                File.Move(WritingPath, FilePath, true);
+                BrightSkySaveFile.WriteLastSlot(Slot);
+                // Every save writes the card's system config again, its clear word with it.
+                BrightSkySaveFile.WriteGameClear(IsGameCleared);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The save board's read (McAccess LOAD): the slot's file replaces the game; false when it cannot be read or is not a save.
+        /// </summary>
+        private bool LoadGame(int Slot)
+        {
+            try
+            {
+                FileStream FS = new FileStream(BrightSkySaveFile.GetFilePath(Slot), FileMode.Open, FileAccess.Read);
+                BinaryReader BR = new BinaryReader(FS);
+                BrightSkySaveFile Info = BrightSkySaveFile.ReadHeader(BR, Slot);
+                bool IsRead = Info.IsPresent;
+                if (IsRead)
+                {
+                    PlaySeconds = Info.PlayFrames / 60.0;
+                    DungeonEntryCount = Info.DungeonCount;
+                    ReadGame(BR);
+                    BrightSkySaveFile.WriteLastSlot(Slot);
+                }
+
+                BR.Close();
+                FS.Close();
+                return IsRead;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// What CSaveData keeps, after the header: the dungeon and town map the game resumes on and its time of day, the leader, the game flags
+        /// and numbers, each dungeon's record, each town's georama, the pack, the storage, then each member's weapons and body.
+        /// </summary>
+        private void WriteGame(BinaryWriter BW)
+        {
+            BW.Write(DungeonIndex);
+            int MapNumber = GetResumeMapNumber();
+            BW.Write(MapNumber);
+            BW.Write(GetTownClock());
+            BW.Write(CurrentMember);
+            BW.Write(ListGameFlag.Count);
+            foreach (int GameFlag in ListGameFlag)
+            {
+                BW.Write(GameFlag);
+            }
+
+            BW.Write(DicGameIntFlag.Count);
+            foreach (KeyValuePair<int, int> ActiveFlag in DicGameIntFlag)
+            {
+                BW.Write(ActiveFlag.Key);
+                BW.Write(ActiveFlag.Value);
+            }
+
+            BW.Write(ListDungeonSetup.Count);
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                BrightSkySaveData.WriteDungeon(BW, ListDungeonRecord[D], ListDungeonSetup[D]);
+            }
+
+            BW.Write(DicTownSave.Count);
+            foreach (GeoramaTownSave TownSave in DicTownSave.Values)
+            {
+                BrightSkySaveData.WriteTown(BW, TownSave);
+            }
+
+            BW.Write(SetVisitedMap.Count);
+            foreach (int VisitedMap in SetVisitedMap)
+            {
+                BW.Write(VisitedMap);
+            }
+
+            BrightSkySaveData.WritePack(BW, Pack);
+            BrightSkySaveData.WriteStorage(BW, Storage);
+            BW.Write(ArrayMember.Length);
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                WeaponStock Stock = GetWeaponStock(ActiveMember.StartingWeapon.Owner);
+                DungeonPlayer MemberPlayer = ActiveMember.Player;
+                BrightSkySaveData.WriteStock(BW, Stock);
+                BW.Write(Array.IndexOf(Stock.ArrayWeapon, MemberPlayer.Weapon));
+                BW.Write(MemberPlayer.HP);
+                BW.Write(MemberPlayer.MaximumHP);
+                BW.Write(MemberPlayer.Defense);
+                BW.Write(MemberPlayer.Water);
+                BW.Write(MemberPlayer.MaximumWater);
+                BW.Write(MemberPlayer.Money);
+                BW.Write(MemberPlayer.HasChargeSkill);
+            }
+
+            BW.Write(TownDay);
+        }
+
+        /// <summary>
+        /// Reads what WriteGame wrote into the game's own objects; the town saves are made again for the towns of Bright Sky's dungeons.
+        /// </summary>
+        private void ReadGame(BinaryReader BR)
+        {
+            DungeonIndex = Math.Max(0, Math.Min(ListDungeonSetup.Count - 1, BR.ReadInt32()));
+            FloorSetup = ListDungeonSetup[DungeonIndex];
+            ResumeMapNumber = BR.ReadInt32();
+            ResumeClock = BR.ReadSingle();
+            int SavedMember = BR.ReadInt32();
+            ListGameFlag.Clear();
+            int FlagCount = BR.ReadInt32();
+            for (int F = 0; F < FlagCount; ++F)
+            {
+                ListGameFlag.Add(BR.ReadInt32());
+            }
+
+            DicGameIntFlag.Clear();
+            int IntFlagCount = BR.ReadInt32();
+            for (int F = 0; F < IntFlagCount; ++F)
+            {
+                int Key = BR.ReadInt32();
+                DicGameIntFlag[Key] = BR.ReadInt32();
+            }
+
+            int DungeonCount = BR.ReadInt32();
+            for (int D = 0; D < DungeonCount; ++D)
+            {
+                DungeonRecord Record = new DungeonRecord(0);
+                DungeonFloorSetup Setup = FloorSetup;
+                if (D < ListDungeonSetup.Count)
+                {
+                    Record = ListDungeonRecord[D];
+                    Setup = ListDungeonSetup[D];
+                }
+
+                BrightSkySaveData.ReadDungeon(BR, Record, Setup);
+            }
+
+            DicTownSave.Clear();
+            int TownCount = BR.ReadInt32();
+            for (int T = 0; T < TownCount; ++T)
+            {
+                int TownNumber = BR.ReadInt32();
+                GeoramaTown Town = FindTown(TownNumber);
+                GeoramaTownSave TownSave;
+                if (Town != null)
+                {
+                    TownSave = GetTownSave(Town);
+                }
+                else
+                {
+                    TownSave = GetMissingTownSave(TownNumber);
+                }
+
+                BrightSkySaveData.ReadTown(BR, TownSave);
+            }
+
+            SetVisitedMap.Clear();
+            int VisitedCount = BR.ReadInt32();
+            for (int V = 0; V < VisitedCount; ++V)
+            {
+                SetVisitedMap.Add(BR.ReadInt32());
+            }
+
+            Dictionary<string, Item> DicItemByPath = new Dictionary<string, Item>();
+            foreach (Item LoadedItem in DicItemByName.Values)
+            {
+                DicItemByPath[LoadedItem.RelativePath] = LoadedItem;
+            }
+
+            BrightSkySaveData.ReadPack(BR, Pack, DicItemByPath);
+            BrightSkySaveData.ReadStorage(BR, Storage, DicItemByPath);
+            int MemberCount = BR.ReadInt32();
+            for (int M = 0; M < MemberCount; ++M)
+            {
+                DungeonPartyMember ActiveMember = ArrayMember[Math.Min(M, ArrayMember.Length - 1)];
+                WeaponStock Stock = GetWeaponStock(ActiveMember.StartingWeapon.Owner);
+                List<Weapon> ListKnownWeapon = new List<Weapon>();
+                ListKnownWeapon.Add(ActiveMember.StartingWeapon);
+                ListKnownWeapon.Add(ActiveMember.BrokenWeapon);
+                BrightSkySaveData.ReadStock(BR, Stock, ListKnownWeapon);
+                int WeaponCell = BR.ReadInt32();
+                DungeonPlayer MemberPlayer = ActiveMember.Player;
+                if (WeaponCell >= 0 && WeaponCell < Stock.ArrayWeapon.Length && Stock.ArrayWeapon[WeaponCell] != null)
+                {
+                    MemberPlayer.Weapon = Stock.ArrayWeapon[WeaponCell];
+                }
+
+                MemberPlayer.HP = BR.ReadInt32();
+                MemberPlayer.MaximumHP = BR.ReadInt32();
+                MemberPlayer.Defense = BR.ReadInt32();
+                MemberPlayer.Water = BR.ReadSingle();
+                MemberPlayer.MaximumWater = BR.ReadSingle();
+                MemberPlayer.Money = BR.ReadInt32();
+                MemberPlayer.HasChargeSkill = BR.ReadBoolean();
+            }
+
+            TownDay = BR.ReadInt32();
+
+            SetCurrentMember(Math.Max(0, Math.Min(ArrayMember.Length - 1, SavedMember)));
+        }
+
+        /// <summary>
+        /// The town of that number among Bright Sky's dungeons' scene maps; null when none has it.
+        /// </summary>
+        private GeoramaTown FindTown(int TownNumber)
+        {
+            foreach (DungeonFloorSetup ActiveSetup in ListDungeonSetup)
+            {
+                foreach (DungeonSceneMap ActiveMap in ActiveSetup.ListSceneMap)
+                {
+                    if (ActiveMap.Town != null && ActiveMap.Town.TownNumber == TownNumber)
+                    {
+                        return ActiveMap.Town;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The entrance board's frame: the pads held, its sounds, then the dungeon entered or the screen left.
+        /// </summary>
+        private void UpdateEntranceMenu()
+        {
+            int Pad = 0;
+            if (InputHelper.InputUpHold())
+            {
+                Pad |= DungeonEntranceMenu.PadUp;
+            }
+
+            if (InputHelper.InputDownHold())
+            {
+                Pad |= DungeonEntranceMenu.PadDown;
+            }
+
+            if (InputHelper.InputLeftHold())
+            {
+                Pad |= DungeonEntranceMenu.PadLeft;
+            }
+
+            if (InputHelper.InputRightHold())
+            {
+                Pad |= DungeonEntranceMenu.PadRight;
+            }
+
+            if (InputHelper.InputLButtonHold())
+            {
+                Pad |= DungeonEntranceMenu.PadL;
+            }
+
+            if (InputHelper.InputRButtonHold())
+            {
+                Pad |= DungeonEntranceMenu.PadR;
+            }
+
+            if (InputHelper.InputConfirmHold())
+            {
+                Pad |= DungeonEntranceMenu.PadConfirm;
+            }
+
+            if (InputHelper.InputCancelHold())
+            {
+                Pad |= DungeonEntranceMenu.PadCancel;
+            }
+
+            DungeonEntranceMenu.MenuResults Result = EntranceMenu.Update(Pad, Player.Sounds);
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.PlayRequests(Player.Sounds, Vector3.Zero, Vector3.UnitX);
+            }
+            else
+            {
+                Player.Sounds.ClearRequests();
+            }
+
+            if (Result == DungeonEntranceMenu.MenuResults.Enter)
+            {
+                DungeonEntryCount = Math.Min(DungeonEntryCount + 1, BrightSkySaveFile.DungeonCountLimit);
+                EnterDungeon(EntranceMenu.SelectedDungeon, EntranceMenu.SelectedFloor + 1);
+            }
+            else if (Result == DungeonEntranceMenu.MenuResults.Continue)
+            {
+                IsGameCleared |= BrightSkySaveFile.ReadGameClear();
+                LoadBoard.Open(SaveBoardMenu.MenuModes.Load, BrightSkySaveFile.ReadAll(), BrightSkySaveFile.ReadLastSlot(), ArrayEditMenuMessage);
+            }
+            else if (Result == DungeonEntranceMenu.MenuResults.Exit)
+            {
+                RemoveScreen(this);
+            }
+        }
+
+        /// <summary>
+        /// Every character of Content/Bright Sky/Characters (*.bsc), all in the party from the start in the order of their numbers, with their
+        /// files, models, the weapons they start with and their own shots (CharaMainEffect, of six slots), loaded once for the
+        /// dungeon as CharaChangeInitToGL reads them on a change. False when there is no character or a file is missing.
+        /// </summary>
+        private bool LoadParty()
+        {
+            List<PlayerCharacter> ListCharacter = LoadCharacters();
+            if (ListCharacter.Count == 0)
+            {
+                ListLoadError.Add("No character in " + PlayerCharacter.ContentPath);
+                return false;
+            }
+
+            ArrayMember = new DungeonPartyMember[ListCharacter.Count];
+            for (int M = 0; M < ArrayMember.Length; ++M)
+            {
+                PlayerCharacter MemberCharacter = ListCharacter[M];
+                if (!CheckFile(Weapon.ContentPath + MemberCharacter.StartingWeaponPath + Weapon.FileExtension)
+                    || !CheckFile(Weapon.ContentPath + MemberCharacter.BrokenWeaponPath + Weapon.FileExtension))
+                {
+                    return false;
+                }
+
+                CharacterModel MemberModel = GetCharacterModel(BrightSkyContent.FindCharacterModelPath(MemberCharacter.ModelPath));
+                DungeonPartyMember NewMember = new DungeonPartyMember(MemberCharacter, MemberModel, new Weapon(MemberCharacter.StartingWeaponPath),
+                    new Weapon(MemberCharacter.BrokenWeaponPath));
+                GetCharacterModel(BrightSkyContent.GetHeldWeaponModelPath(NewMember.StartingWeapon.ModelPath));
+                GetCharacterModel(BrightSkyContent.GetHeldWeaponModelPath(NewMember.BrokenWeapon.ModelPath));
+                if (MemberCharacter.HandModelName.Length > 0)
+                {
+                    NewMember.HandModel = GetCharacterModel(BrightSkyContent.GetCharacterPackModelPath(MemberCharacter.ModelPath, MemberCharacter.HandModelName));
+                }
+
+                LoadShadow(NewMember);
+
+                foreach (MonsterShot ActiveShot in MemberCharacter.ListShot)
+                {
+                    CharacterModel ShotModel = GetCharacterModel(BrightSkyContent.FindCharacterModelPath(ActiveShot.ModelPath));
+                    if (ShotModel != null)
+                    {
+                        NewMember.ListShotEffect.Add(new DungeonShotEffect(ActiveShot, ShotModel, DungeonShotEffect.PlayerSlotCount, true));
+                    }
+                }
+
+                ArrayMember[M] = NewMember;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The character files of Content/Bright Sky/Characters and its folders, by number, then by path when two share one.
+        /// </summary>
+        private static List<PlayerCharacter> LoadCharacters()
+        {
+            List<PlayerCharacter> ListCharacter = new List<PlayerCharacter>();
+            if (!Directory.Exists(PlayerCharacter.ContentPath))
+            {
+                return ListCharacter;
+            }
+
+            string[] ArrayFilePath = Directory.GetFiles(PlayerCharacter.ContentPath, "*" + PlayerCharacter.FileExtension, SearchOption.AllDirectories);
+            Array.Sort(ArrayFilePath, StringComparer.OrdinalIgnoreCase);
+            foreach (string FilePath in ArrayFilePath)
+            {
+                string RelativePath = FilePath.Substring(PlayerCharacter.ContentPath.Length).Replace('\\', '/');
+                RelativePath = RelativePath.Substring(0, RelativePath.Length - PlayerCharacter.FileExtension.Length);
+                PlayerCharacter LoadedCharacter = new PlayerCharacter(RelativePath);
+                int Index = ListCharacter.Count;
+                while (Index > 0 && ListCharacter[Index - 1].Number > LoadedCharacter.Number)
+                {
+                    --Index;
+                }
+
+                ListCharacter.Insert(Index, LoadedCharacter);
+            }
+
+            return ListCharacter;
+        }
+
+        /// <summary>
+        /// The weapons a character of this number carries, an empty stock the first time.
+        /// </summary>
+        private WeaponStock GetWeaponStock(int Owner)
+        {
+            WeaponStock Stock;
+            if (!DicWeaponStockByOwner.TryGetValue(Owner, out Stock))
+            {
+                Stock = new WeaponStock();
+                DicWeaponStockByOwner.Add(Owner, Stock);
+            }
+
+            return Stock;
+        }
+
+        /// <summary>
+        /// The name of the party's character of this number, or its number when no member has it.
+        /// </summary>
+        public string GetCharacterName(int Number)
+        {
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember.Character.Number == Number)
+                {
+                    return ActiveMember.Character.Name;
+                }
+            }
+
+            return "Character " + Number;
+        }
+
+        /// <summary>
+        /// The party's character of this number, or null.
+        /// </summary>
+        private PlayerCharacter FindCharacter(int Number)
+        {
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember.Character.Number == Number)
+                {
+                    return ActiveMember.Character;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The member the player controls from now on: its body, model, weapons, shots and voice set (SndVoiceLoad(cur_chara)).
+        /// </summary>
+        private void SetCurrentMember(int Member)
+        {
+            DungeonPartyMember NewMember = ArrayMember[Member];
+            CurrentMember = Member;
+            Player = NewMember.Player;
+            Character = NewMember.Character;
+            PlayerModel = NewMember.Model;
+            PlayerHandModel = NewMember.HandModel;
+            PlayerShadowModel = NewMember.ShadowModel;
+            PlayerShadowMesh = NewMember.ShadowMesh;
+            StartingWeapon = NewMember.StartingWeapon;
+            BrokenWeapon = NewMember.BrokenWeapon;
+            ListPlayerShotEffect = NewMember.ListShotEffect;
+            Menu.SetCharacter(GetWeaponStock(StartingWeapon.Owner), StartingWeapon, Character.Name);
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.VoiceSet = Character.VoiceSet;
+            }
+        }
+
+        /// <summary>
+        /// BtMenuLoadChara and GAME_TASK_CHARA_CHANGED: the member takes the last one's place and facing, the lock-on lets go, the last one's
+        /// shots vanish with it, the change effect plays with SE_SPARKLE, and the new member flashes white, or red with 0xA0 invincible frames
+        /// when it stands in for a fallen character.
+        /// </summary>
+        private void ChangeCharacter(int Member, bool IsStandIn)
+        {
+            DungeonPlayer Previous = Player;
+            foreach (DungeonShotEffect PlayerShotEffect in ListPlayerShotEffect)
+            {
+                PlayerShotEffect.Clear();
+            }
+
+            ArrayMember[Member].Player.TakeOver(Previous);
+            SetCurrentMember(Member);
+            Player.FlashChange();
+            WeaponTrail.Reset();
+            LockOn.LockOff();
+            if (IsStandIn)
+            {
+                Player.StandIn();
+            }
+
+            Player.Sounds.Play(ChangeSound);
+            IsChangeEffectShown = ChangeEffectModel != null;
+            ChangeEffectFrame = ChangeEffectMotion.Start;
+        }
+
+        /// <summary>
+        /// A fallen leader with another member to stand in waits for the knocked out motion, then 0x3C frames before DeadMes; the cross or
+        /// the circle opens the ring on its prompt. Without one, Confirm takes the party back to the entrance board, whole again.
+        /// </summary>
+        private void UpdateFallenLeader()
+        {
+            if (!CanAnotherMemberStandIn())
+            {
+                if (InputHelper.InputConfirmPressed())
+                {
+                    RestartParty();
+                    ReturnToEntrance();
+                }
+
+                return;
+            }
+
+            if (!Player.IsKnockedOutMotionDone)
+            {
+                FallenWaitTicks = FallenMessageWait;
+                return;
+            }
+
+            if (FallenWaitTicks > 0)
+            {
+                --FallenWaitTicks;
+                if (FallenWaitTicks == 0)
+                {
+                    ShowMessage(Character.Name + FallenMessageEnd, FallenMessageTicks);
+                }
+            }
+
+            if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
+            {
+                OpenChangeRing(QuickChangeRing.RingModes.Fallen);
+            }
+        }
+
+        /// <summary>
+        /// The next member after the current one, in the order of the party, that still has HP; -1 when nobody else does.
+        /// </summary>
+        private int GetLivingMember()
+        {
+            for (int O = 1; O < ArrayMember.Length; ++O)
+            {
+                int Member = (CurrentMember + O) % ArrayMember.Length;
+                if (ArrayMember[Member].IsAlive)
+                {
+                    return Member;
+                }
+            }
+
+            return -1;
+        }
+
+        private Item FindStandInPowder()
+        {
+            foreach (Item LoadedItem in DicItemByName.Values)
+            {
+                if (LoadedItem.SpecialEffect == Item.SpecialEffects.StandIn)
+                {
+                    return LoadedItem;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The fallen leader goes to GAME_TASK_DEAD_CHANGE_CHARA rather than to the game over when another member of a party of two or more
+        /// still has HP (GetLiveUnit).
+        /// </summary>
+        private bool CanAnotherMemberStandIn()
+        {
+            return ArrayMember.Length >= 2 && GetLivingMember() >= 0;
+        }
+
+        /// <summary>
+        /// BtMiniChrSelect_Init: the messages go and the ring opens on the frozen world, on its prompt when the leader has fallen.
+        /// </summary>
+        private void OpenChangeRing(QuickChangeRing.RingModes Mode)
+        {
+            MessageTicksLeft = 0;
+            ChangeRing.Open(Player, ArrayMember, CurrentMember, Mode, QuickChangeRing.GetBlock(LimitZone, Player));
+        }
+
+        /// <summary>
+        /// GAME_TASK_CHARA_SELECT_LOOP: leaving keeps half the money and fades out; another member takes the leader's place with the change
+        /// effect, standing in for the fallen one when a Stand-in Powder went.
+        /// </summary>
+        private void UpdateChangeRing()
+        {
+            QuickChangeRing.RingResults Result = ChangeRing.Update(InputHelper.InputConfirmPressed(), InputHelper.InputCancelPressed(), InputHelper.InputUpPressed(),
+                InputHelper.InputDownPressed(), InputHelper.InputLeftPressed(), InputHelper.InputRightPressed());
+
+            if (Result == QuickChangeRing.RingResults.Leave)
+            {
+                Player.Money >>= 1;
+                IsExitFading = true;
+                EscapeFade = 0f;
+            }
+            else if (Result == QuickChangeRing.RingResults.Changed)
+            {
+                ChangeCharacter(ChangeRing.SelectedMember, ChangeRing.IsStandIn);
+            }
+        }
+
+        /// <summary>
+        /// Starting the dungeon again: every member comes back with full HP and the weapon it holds, and Toan leads (LoadData).
+        /// </summary>
+        private void RestartParty()
+        {
+            DungeonSounds PartySounds = Player.Sounds;
+            DungeonHitValues PartyHitValues = Player.HitValues;
+            for (int M = 0; M < ArrayMember.Length; ++M)
+            {
+                DungeonPartyMember ActiveMember = ArrayMember[M];
+                ActiveMember.Player = new DungeonPlayer(Vector3.Zero, 0f, ActiveMember.Player.Weapon, ActiveMember.Character, PartySounds, PartyHitValues);
+                ActiveMember.Player.Pack = Pack;
+            }
+
+            SetCurrentMember(FirstMember);
+        }
+
+        /// <summary>
+        /// Every item of the import, found by name: drops name the item they leave.
+        /// </summary>
+        private void LoadItems()
+        {
+            if (!Directory.Exists(Item.ContentPath))
+            {
+                ListLoadError.Add("Missing " + Item.ContentPath);
+                return;
+            }
+
+            foreach (string ItemFile in Directory.GetFiles(Item.ContentPath, "*" + Item.FileExtension))
+            {
+                Item LoadedItem = new Item(Path.GetFileNameWithoutExtension(ItemFile));
+                if (!DicItemByName.ContainsKey(LoadedItem.Name))
+                {
+                    DicItemByName.Add(LoadedItem.Name, LoadedItem);
+                }
+
+                if (LoadedItem.ThrowModelPath.Length > 0)
+                {
+                    GetCharacterModel(BrightSkyContent.GetCharacterModelPath(LoadedItem.ThrowModelPath));
+                }
+            }
+        }
+
+        private bool CheckFile(string FilePath)
+        {
+            if (File.Exists(FilePath))
+            {
+                return true;
+            }
+
+            ListLoadError.Add("Missing " + FilePath);
+            return false;
+        }
+
+        /// <summary>
+        /// Loads a monster with its model, its script and the models of its shots. A monster missing any of them stays out of the floors.
+        /// </summary>
+        private void LoadMonster(string MonsterPath)
+        {
+            if (!CheckFile(Monster.ContentPath + MonsterPath + Monster.FileExtension))
+            {
+                return;
+            }
+
+            Monster LoadedMonster = new Monster(MonsterPath);
+            if (GetCharacterModel(BrightSkyContent.FindCharacterModelPath(LoadedMonster.ModelPath)) == null || !LoadMonsterScript(LoadedMonster.ScriptPath))
+            {
+                return;
+            }
+
+            foreach (MonsterShot ActiveShot in LoadedMonster.ListShot)
+            {
+                if (GetCharacterModel(BrightSkyContent.FindCharacterModelPath(ActiveShot.ModelPath)) == null)
+                {
+                    return;
+                }
+            }
+
+            ShadowMesh LoadedShadowMesh;
+            GetShadowModel(LoadedMonster.ModelPath, LoadedMonster.ShadowModelName, out LoadedShadowMesh);
+            LoadMonsterPictures(LoadedMonster);
+            DicMonsterByPath.Add(MonsterPath, LoadedMonster);
+        }
+
+        /// <summary>
+        /// The pictures the kind's texture animations name, as the import wrote them; one that is missing is reported and its records draw
+        /// nothing.
+        /// </summary>
+        private void LoadMonsterPictures(Monster LoadedMonster)
+        {
+            if (LoadedMonster.ListTextureGroup.Count == 0 || DicMonsterPicturesByPath.ContainsKey(LoadedMonster.ModelPath))
+            {
+                return;
+            }
+
+            Dictionary<string, MonsterPicture> DicPictureByName = new Dictionary<string, MonsterPicture>();
+            foreach (MonsterTextureGroup ActiveGroup in LoadedMonster.ListTextureGroup)
+            {
+                foreach (MonsterTextureFrame ActiveFrame in ActiveGroup.ListFrame)
+                {
+                    LoadMonsterPicture(LoadedMonster.ModelPath, ActiveFrame.SourceName, DicPictureByName);
+                    LoadMonsterPicture(LoadedMonster.ModelPath, ActiveFrame.DestinationName, DicPictureByName);
+                }
+            }
+
+            DicMonsterPicturesByPath.Add(LoadedMonster.ModelPath, DicPictureByName);
+        }
+
+        /// <summary>
+        /// LoadDungeonData's Trap_Circle: trap01.chr of the effect pack, with its own copies of the pictures its texture animations paint.
+        /// </summary>
+        private void LoadTrapCircle()
+        {
+            CharacterModel CircleModel = GetCharacterModel(BrightSkyContent.GetPackedCharacterModelPath(DungeonBoxScene.EffectPackPath, DungeonTrapCircles.ModelName));
+            DungeonMonsterTextures CircleTextures = null;
+            if (CircleModel != null && Dungeon.ListTrapCircleTextureGroup.Count > 0)
+            {
+                Dictionary<string, MonsterPicture> DicPictureByName = new Dictionary<string, MonsterPicture>();
+                foreach (MonsterTextureGroup ActiveGroup in Dungeon.ListTrapCircleTextureGroup)
+                {
+                    foreach (MonsterTextureFrame ActiveFrame in ActiveGroup.ListFrame)
+                    {
+                        LoadMonsterPicture(DungeonTrapCircles.PicturePackPath, ActiveFrame.SourceName, DicPictureByName);
+                        LoadMonsterPicture(DungeonTrapCircles.PicturePackPath, ActiveFrame.DestinationName, DicPictureByName);
+                    }
+                }
+
+                CircleTextures = new DungeonMonsterTextures(GraphicsDevice, CircleModel, DicPictureByName, Dungeon.ListTrapCircleTextureGroup);
+                if (!CircleTextures.HasCanvases)
+                {
+                    CircleTextures.Dispose();
+                    CircleTextures = null;
+                }
+            }
+
+            TrapCircles.SetModel(CircleModel, CircleTextures, Dungeon.ListTrapCircleTextureGroup);
+        }
+
+        /// <summary>
+        /// What buildEventData and ArrangementPos keep 20 away from: the boxes, the trap circles and the Atla already on the floor.
+        /// </summary>
+        private List<Vector3> GetPlacedObjectPositions()
+        {
+            List<Vector3> ListPosition = Boxes.GetBoxPositions();
+            TrapCircles.AddPositions(ListPosition);
+            AtlaBalls.AddPositions(ListPosition);
+            return ListPosition;
+        }
+
+        /// <summary>
+        /// Run_TrapCircle gives stamina to a character holding their default weapon (defWeapon, broken, or the one after it, their first).
+        /// </summary>
+        private bool IsHoldingDefaultWeapon()
+        {
+            return Player.Weapon.IsBroken || Player.Weapon.Definition.RelativePath == Player.Character.StartingWeaponPath;
+        }
+
+        private void LoadMonsterPicture(string CharacterPath, string PictureName, Dictionary<string, MonsterPicture> DicPictureByName)
+        {
+            if (DicPictureByName.ContainsKey(PictureName))
+            {
+                return;
+            }
+
+            string PicturePath = BrightSkyContent.GetCharacterPicturePath(CharacterPath, PictureName);
+            if (!CheckFile(PicturePath))
+            {
+                return;
+            }
+
+            DicPictureByName.Add(PictureName, MonsterPicture.Load(GraphicsDevice, PicturePath));
+        }
+
+        /// <summary>
+        /// The monster's own copies of the pictures its texture animations draw on, or null when its kind has none its model wears.
+        /// </summary>
+        private DungeonMonsterTextures CreateMonsterTextures(Monster Definition, CharacterModel Model)
+        {
+            Dictionary<string, MonsterPicture> DicPictureByName;
+            if (!DicMonsterPicturesByPath.TryGetValue(Definition.ModelPath, out DicPictureByName))
+            {
+                return null;
+            }
+
+            DungeonMonsterTextures NewTextures = new DungeonMonsterTextures(GraphicsDevice, Model, DicPictureByName, Definition.ListTextureGroup);
+            if (!NewTextures.HasCanvases)
+            {
+                return null;
+            }
+
+            return NewTextures;
+        }
+
+        /// <summary>
+        /// CMonstorUnit's draw runs each drawn monster's TextureAnime, a held world included (only the town editor stops the animations).
+        /// </summary>
+        private void StepMonsterTextures()
+        {
+            if (IsSceneHidingMonsters)
+            {
+                return;
+            }
+
+            foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
+            {
+                if (IsMonsterInView(ActiveMonster))
+                {
+                    ActiveMonster.StepTextureAnimation();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Monsters leave the floor with the textures their animations drew.
+        /// </summary>
+        private void ReleaseMonsterTextures(DungeonMonster ActiveMonster)
+        {
+            if (ActiveMonster.Textures != null)
+            {
+                ActiveMonster.Textures.Dispose();
+                ActiveMonster.Textures = null;
+            }
+        }
+
+        /// <summary>
+        /// Monsters of the same kind share their script file; each monster runs it on a machine of its own.
+        /// </summary>
+        private bool LoadMonsterScript(string ScriptPath)
+        {
+            if (DicScriptByPath.ContainsKey(ScriptPath))
+            {
+                return true;
+            }
+
+            if (!CheckFile(BrightSkyContent.DataPath + ScriptPath + MonsterScript.FileExtension))
+            {
+                return false;
+            }
+
+            DicScriptByPath.Add(ScriptPath, new MonsterScript(ScriptPath));
+            return true;
+        }
+
+        /// <summary>
+        /// CSHOT_EFFECT_PACK::Entry for each shot of a monster: monsters firing the same effect share it, and the first monster of the floor
+        /// to use it gives its slot count. The game holds at most five effects, set up again on each floor.
+        /// </summary>
+        private void LoadShotEffects(Monster LoadedMonster)
+        {
+            foreach (MonsterShot ActiveShot in LoadedMonster.ListShot)
+            {
+                if (DicShotEffectByNumber.ContainsKey(ActiveShot.EffectNumber) || DicShotEffectByNumber.Count >= MaximumShotEffectCount)
+                {
+                    continue;
+                }
+
+                CharacterModel ShotModel = GetCharacterModel(BrightSkyContent.FindCharacterModelPath(ActiveShot.ModelPath));
+                if (ShotModel == null)
+                {
+                    continue;
+                }
+
+                int ShotCount = DungeonShotEffect.SlotCount;
+                if (LoadedMonster.Kind == Monster.MonsterKinds.NoLockOn)
+                {
+                    ShotCount = DungeonShotEffect.NoLockOnSlotCount;
+                }
+
+                DicShotEffectByNumber.Add(ActiveShot.EffectNumber, new DungeonShotEffect(ActiveShot, ShotModel, ShotCount, false));
+            }
+        }
+
+        /// <summary>
+        /// A member's shadow: its SHADOW_MODEL, posed as its body, and the triangles read from the same file. None when the character names no
+        /// shadow model or its export is missing.
+        /// </summary>
+        private void LoadShadow(DungeonPartyMember NewMember)
+        {
+            PlayerCharacter MemberCharacter = NewMember.Character;
+            NewMember.ShadowModel = GetShadowModel(MemberCharacter.ModelPath, MemberCharacter.ShadowModelName, out NewMember.ShadowMesh);
+        }
+
+        /// <summary>
+        /// A pack's SHADOW_MODEL and the triangles read from the same file, loaded once and shared by everyone of that pack. Null for a
+        /// pack that names none or whose export is missing: the casters then go without a shadow, with no warning, as a shadow is no part of
+        /// the play. As in the game
+        /// (CommandSHADOW_MODEL prints not found), Dran's c12a and e04a name a SHADOW_MODEL their packs do not hold.
+        /// </summary>
+        private CharacterModel GetShadowModel(string CharacterPath, string ShadowModelName, out ShadowMesh Mesh)
+        {
+            Mesh = null;
+            if (ShadowModelName.Length == 0)
+            {
+                return null;
+            }
+
+            string ShadowPath = BrightSkyContent.GetCharacterPackModelPath(CharacterPath, ShadowModelName);
+            if (!File.Exists(ShadowPath))
+            {
+                return null;
+            }
+
+            CharacterModel ShadowModel = GetOptionalModel(ShadowPath);
+
+            if (!DicShadowMeshByPath.TryGetValue(ShadowPath, out Mesh))
+            {
+                Mesh = new ShadowMesh(ShadowPath);
+                DicShadowMeshByPath.Add(ShadowPath, Mesh);
+            }
+
+            return ShadowModel;
+        }
+
+        /// <summary>
+        /// CMonUnitHyde and CEffectHyde: a box scene or an event script (BtAllClear) hides the monsters, their shadows (BtEventMode), their
+        /// shots and the effects.
+        /// </summary>
+        private bool IsSceneHidingMonsters
+        {
+            get
+            {
+                return BoxScene.IsPlaying || AtlaScene.IsPlaying || EventScript.IsRunning || IsEscaping;
+            }
+        }
+
+        /// <summary>
+        /// Draw_MainUnitShadow, light 0 with its x and z scaled: the character's shadow, while it is seen (not in the eye view, player_visible)
+        /// and no box opens (shadow_visible), on the plane ShadowDrop below its feet; then DrawShadowMonstor, unless a scene hides the
+        /// monsters: each drawn monster whose shadow is on and that has not faded, on the plane ShadowLength below it.
+        /// While a script's stand-in (LOAD_CHARA -1) takes Toan's place, his shadow is left out with him.
+        /// </summary>
+        private void DrawShadows()
+        {
+            // _DRAW_SHADOW(0): the program's scene has no map shadows.
+            if (EventScript != null && EventScript.IsRunning && EventScript.AreShadowsHidden)
+            {
+                return;
+            }
+
+            Shadows.Begin();
+            Vector3 Direction = DungeonShadows.GetShadowDirection(Floor.PartSet.Lighting.ArrayLightDirection[0]);
+            bool IsPlayerStoodFor = (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap();
+            if (PlayerShadowModel != null && !Player.IsFirstPerson && !BoxScene.IsPlaying && !AtlaScene.IsPlaying && !IsPlayerStoodFor)
+            {
+                Player.PoseShadowModel(PlayerShadowModel);
+                Shadows.AddCaster(PlayerShadowMesh, PlayerShadowModel, Player.World, Player.Position.Y - Character.ShadowDrop, Direction);
+            }
+
+            if (!IsSceneHidingMonsters)
+            {
+                foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
+                {
+                    if (ActiveMonster.ShadowModel == null || !ActiveMonster.IsShadowSeen || !IsMonsterInView(ActiveMonster))
+                    {
+                        continue;
+                    }
+
+                    ActiveMonster.PoseShadowModel();
+                    Shadows.AddCaster(ActiveMonster.ShadowMesh, ActiveMonster.ShadowModel, ActiveMonster.World,
+                        ActiveMonster.Position.Y - ActiveMonster.ShadowLength, Direction);
+                }
+            }
+
+            // Draw_MainUnit's shadows: while a script runs, the six characters it loaded that have a SHADOW_MODEL, drawn with their shadows on.
+            if (EventScript != null && EventScript.IsRunning)
+            {
+                for (int C = 0; C < DungeonEventScript.CharacterCount; ++C)
+                {
+                    AddEventShadow(EventScript.GetLoadedCharacter(C), Direction);
+                }
+            }
+
+            Shadows.Draw(Camera.View, Camera.Projection);
+        }
+
+        private void AddEventShadow(DungeonEventCharacter ShadowCharacter, Vector3 Direction)
+        {
+            if (ShadowCharacter == null || !ShadowCharacter.IsDrawn || !ShadowCharacter.IsShadowDrawn || ShadowCharacter.ActiveModel == null
+                || ShadowCharacter.ActiveDefinition.ShadowModelName.Length == 0)
+            {
+                return;
+            }
+
+            ShadowMesh EventShadowMesh;
+            CharacterModel EventShadowModel = GetEventShadowModel(ShadowCharacter.ActiveDefinition, out EventShadowMesh);
+            if (EventShadowModel == null)
+            {
+                return;
+            }
+
+            ShadowCharacter.Pose(EventShadowModel);
+            Shadows.AddCaster(EventShadowMesh, EventShadowModel, ShadowCharacter.ShadowWorld, ShadowCharacter.Position.Y - DungeonEventCharacter.ShadowDrop,
+                Direction);
+        }
+
+        /// <summary>
+        /// The SHADOW_MODEL of an event character's cfg, from its pack, and the volume mesh built from it.
+        /// </summary>
+        private CharacterModel GetEventShadowModel(DungeonEventModel Definition, out ShadowMesh Mesh)
+        {
+            Mesh = null;
+            string ShadowPath = BrightSkyContent.GetPackedModelPath(Definition.PackPath, Definition.ShadowModelName);
+            if (!File.Exists(ShadowPath))
+            {
+                return null;
+            }
+
+            CharacterModel ShadowModel = GetOptionalModel(ShadowPath);
+            if (!DicShadowMeshByPath.TryGetValue(ShadowPath, out Mesh))
+            {
+                Mesh = new ShadowMesh(ShadowPath);
+                DicShadowMeshByPath.Add(ShadowPath, Mesh);
+            }
+
+            return ShadowModel;
+        }
+
+        /// <summary>
+        /// A monster close enough to the camera's target to be drawn.
+        /// </summary>
+        private bool IsMonsterInView(DungeonMonster ActiveMonster)
+        {
+            return (ActiveMonster.Position - Camera.Target).Length() <= DungeonFloor.DrawDistance;
+        }
+
+        private CharacterModel GetCharacterModel(string ModelPath)
+        {
+            CharacterModel LoadedModel;
+            if (DicModelByPath.TryGetValue(ModelPath, out LoadedModel))
+            {
+                return LoadedModel;
+            }
+
+            if (!CheckFile(ModelPath))
+            {
+                return null;
+            }
+
+            LoadedModel = new CharacterModel(GraphicsDevice, Content, ModelPath);
+            DicModelByPath.Add(ModelPath, LoadedModel);
+            return LoadedModel;
+        }
+
+        /// <summary>
+        /// Every floor shares the models loaded for the dungeon, so they are freed only here.
+        /// </summary>
+        public override void Unload()
+        {
+            foreach (DungeonMonster UnloadedMonster in ListMonster)
+            {
+                ReleaseMonsterTextures(UnloadedMonster);
+            }
+
+            TrapCircles.SetModel(null, null, new List<MonsterTextureGroup>());
+
+            foreach (CharacterModel LoadedModel in DicModelByPath.Values)
+            {
+                if (LoadedModel != null)
+                {
+                    LoadedModel.Dispose();
+                }
+            }
+
+            DicModelByPath.Clear();
+            MapTextures.Clear();
+            foreach (Animated3DModel FloorModel in DicFloorModelByPath.Values)
+            {
+                if (FloorModel != null)
+                {
+                    FloorModel.Dispose();
+                }
+            }
+
+            DicFloorModelByPath.Clear();
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.Release();
+            }
+
+            if (MusicPlayer != null)
+            {
+                MusicPlayer.Release();
+            }
+        }
+
+        /// <summary>
+        /// Builds a new random floor, puts Toan on its stairs and spreads its monsters. One of them carries the gate key.
+        /// The boss floor is the fixed map instead: Toan arrives at its marker and the boss appears where its script puts it.
+        /// </summary>
+        /// <summary>
+        /// The jump the program that ended asked for: the next floor, a map (_MAP_JUMP), or out (_WORLD_MAP in a town).
+        /// </summary>
+        private void FollowMapJump()
+        {
+            DungeonEventScript EndedScript = EventScript;
+            DungeonEventScript.MapJumps Jump = EndedScript.MapJump;
+            EndedScript.MapJump = DungeonEventScript.MapJumps.None;
+            if (Jump == DungeonEventScript.MapJumps.NextFloor)
+            {
+                // Program 100 builds the floor _SET_DUNGEON_FLOOR gave (_GET_DUNGEON_FLOOR), as the Dark Genie's defeat program brings the
+                // player back to floor 25 for the next stage; else the next one.
+                if (EndedScript.MapJumpFloor != DungeonEventScript.NoJumpFloor)
+                {
+                    FloorNumber = EndedScript.MapJumpFloor + 1;
+                }
+                else
+                {
+                    ++FloorNumber;
+                }
+
+                StartFloor();
+            }
+            else if (Jump == DungeonEventScript.MapJumps.Map)
+            {
+                JumpToMap(EndedScript.MapJumpMap, EndedScript.MapJumpEvent, EndedScript.MapJumpFloor);
+            }
+            else if (Jump == DungeonEventScript.MapJumps.Interior)
+            {
+                StartDoorIn(null, EndedScript.MapJumpInterior, EndedScript.MapJumpEntrance, EndedScript.MapJumpEvent);
+            }
+            else if (Jump == DungeonEventScript.MapJumps.Outside)
+            {
+                StartDoorOut(null, EndedScript.MapJumpEvent);
+            }
+            else
+            {
+                ReturnToEntrance();
+            }
+        }
+
+        /// <summary>
+        /// _MAP_JUMP once the program that asked for it ends: a scene map of the dungeon runs its event; the dungeon's own map comes back on
+        /// the floor _SET_DUNGEON_FLOOR gave, counted from 0, as the church's scenes send the player to the Ice Queen's floor; another
+        /// dungeon's scene map or map loads that dungeon first, as the Moon Sea's robot flies on to Dark Heaven Castle (map 39); any other map
+        /// is outside the dungeon.
+        /// </summary>
+        private void JumpToMap(int MapNumber, int MapEvent, int JumpFloor)
+        {
+            if (MapNumber == EndingSaveMap)
+            {
+                // GameFollowMapJump's 1000 (SAVE_MENU_MODE_ENDING): InitMenuSave sets the clear word at once; the board's save writes it alone
+                // (MC_OPERATION_SAVE_CONFIG), no game file, and the player goes on from an earlier save. Then the dungeon list.
+                IsGameCleared = true;
+                IsEndingSave = true;
+                LeaveSceneMap();
+                ReturnToEntrance();
+                LoadBoard.Open(SaveBoardMenu.MenuModes.Save, BrightSkySaveFile.ReadAll(), BrightSkySaveFile.ReadLastSlot(), ArrayEditMenuMessage);
+                return;
+            }
+
+            OldMapNumber = GetShownMapNumber();
+            DungeonSceneMap JumpSceneMap = FloorSetup.GetSceneMap(MapNumber);
+            if (JumpSceneMap != null)
+            {
+                StartSceneMap(JumpSceneMap, MapEvent);
+                return;
+            }
+
+            int OtherDungeon = FindSceneMapDungeon(MapNumber, out JumpSceneMap);
+            if (OtherDungeon < 0 && MapNumber >= DungeonFloorSetup.FirstDungeonMapNumber)
+            {
+                OtherDungeon = FindDungeonIndex(MapNumber - DungeonFloorSetup.FirstDungeonMapNumber);
+            }
+
+            if (OtherDungeon >= 0 && OtherDungeon != DungeonIndex)
+            {
+                LeaveSceneMap();
+                if (!LoadDungeon(OtherDungeon))
+                {
+                    return;
+                }
+
+                if (JumpSceneMap != null)
+                {
+                    StartSceneMap(JumpSceneMap, MapEvent);
+                    return;
+                }
+            }
+
+            LeaveSceneMap();
+            if (MapNumber == FloorSetup.MapNumber && JumpFloor != DungeonEventScript.NoJumpFloor)
+            {
+                FloorNumber = JumpFloor + 1;
+                StartFloor();
+                return;
+            }
+
+            ReturnToEntrance();
+            if (MapNumber == FloorSetup.MapNumber)
+            {
+                // Program 100 with no floor and no old floor: _OPEN_ENTRANCE_WINDOW, the floor choice (the Demon Shaft's lift, the castle's way in).
+                EntranceMenu.OpenFloors();
+            }
+        }
+
+        /// <summary>
+        /// EdMapJump to a scene map: the floor's monsters, boxes, Atla, drops and markers go, the map's models, lights and background come up,
+        /// and its script runs the event, the dungeon's script kept for the jump back. Toan is not drawn there, nor the HUD; the scenes load
+        /// their own stand-in.
+        /// </summary>
+        private void StartSceneMap(DungeonSceneMap NewSceneMap, int MapEvent)
+        {
+            if (!CheckFile(BrightSkyContent.DataPath + NewSceneMap.EventScriptPath + MonsterScript.FileExtension)
+                || !CheckFile(BrightSkyContent.DataPath + NewSceneMap.ConfigPath))
+            {
+                LeaveSceneMap();
+                ReturnToEntrance();
+                return;
+            }
+
+            if (TownFloor != null)
+            {
+                DisposeFloorSky();
+                Floor = TownFloor;
+                SceneMap = TownSceneMap;
+                EventScript = TownEventScript;
+            }
+
+            ClearTown();
+            if (SceneMap == null)
+            {
+                DungeonScript = EventScript;
+            }
+
+            SceneMap = NewSceneMap;
+            SetVisitedMap.Add(NewSceneMap.MapNumber - 1);
+            EventScript = new DungeonEventScript(new MonsterScript(NewSceneMap.EventScriptPath), Dungeon, this, GameRandom);
+            bool HasTalkMessages = File.Exists(BrightSkyContent.DataPath + NewSceneMap.TalkMessagePath);
+            if (HasTalkMessages)
+            {
+                EventScript.SetTalkMessages(File.ReadAllBytes(BrightSkyContent.DataPath + NewSceneMap.TalkMessagePath));
+            }
+
+            EventScript.SetMainCharacterBase(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName);
+            if (Dungeon.GetEventModel(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName) == null)
+            {
+                AddScriptWarning("No main character " + DungeonSceneMap.MainCharacterPackPath + " " + DungeonSceneMap.MainCharacterConfigName);
+            }
+
+            WeaponTrail.Reset();
+            InterludeMap = null;
+            EventMarker = null;
+            HitMarker = null;
+            DisposeFloorSky();
+            Floor = new DungeonFloor(GraphicsDevice, Content, NewSceneMap, DicFloorModelByPath, MapTextures);
+            Thunder.Reset();
+            // SndSoundLoad: a town map's SOUND_SET, its placed sounds' set; without one the set loaded stays.
+            if (Floor.PartSet.SoundSetNumber != DungeonPartSet.NoSoundSet)
+            {
+                SetSoundSet(Floor.PartSet.SoundSetNumber);
+            }
+            foreach (string MissingModelPath in Floor.ListMissingModelPath)
+            {
+                ListLoadError.Add("Missing " + MissingModelPath);
+            }
+
+            // A map of scenes only, as the robot's inside (s31), or with no one living there, as the Moon Sea's entrance (s27), has no talk
+            // messages.
+            if (!HasTalkMessages && NewSceneMap.IsWalkable && (Floor.ListMapNpc.Count > 0 || Floor.Georama != null))
+            {
+                AddScriptWarning("No talk messages " + NewSceneMap.TalkMessagePath);
+            }
+
+            MiniMapSheet = null;
+            Boxes.Clear();
+            TrapCircles.Clear();
+            AtlaBalls.Clear();
+            EventAtla = null;
+            OtherFloorState = null;
+            ListPendingStartFunction.Clear();
+            PendingStartProgram = DungeonInterludeFloor.NoProgram;
+            IsStartFadeInPending = false;
+            EventBox = null;
+            ListDrop.Clear();
+            StolenItems.Clear();
+            ClearFloorMonsters();
+            Player.Position = Vector3.Zero;
+            Player.Facing = 0f;
+            Player.ResetMovePower();
+            Camera.Reset(Player.Position, Player.Facing);
+            TownWalkTicks = 0;
+            TownPadBits = 0;
+            Player.IsInTown = NewSceneMap.IsWalkable;
+            GeoramaEdit.Close();
+            if (Floor.Georama != null)
+            {
+                OpenTownGeorama(NewSceneMap);
+                ShownGeoramaRevision = Floor.Georama.Revision;
+                // EdCreateVillagerTable as the town opens; the start program loads the hour's villagers (_LOAD_VILLAGER).
+                Villagers = new GeoramaVillagers(Floor.Georama.MapInfo, Floor.Georama.Town, GameRandom);
+                TownPeriod = DungeonPartSet.GetTimePeriod(Floor.PartSet.Clock);
+            }
+            else if (NewSceneMap.IsWalkable && !NewSceneMap.IsInterior && Floor.PartSet.Georama.ListVillager.Count > 0)
+            {
+                // A town map with no georama keeps its PEOPLE2 villagers (Dark Heaven Castle's Fairy King): they stand at their VILLAGER records.
+                Villagers = new GeoramaVillagers(Floor.PartSet.Georama, null, GameRandom);
+                TownPeriod = DungeonPartSet.GetTimePeriod(Floor.PartSet.Clock);
+            }
+
+            // A town plays its own music (BGM_NO), the dungeon's coming back with its floors.
+            if (NewSceneMap.IsWalkable && Floor.PartSet.MusicNumber != DungeonPartSet.NoMusic)
+            {
+                PlayMusic(Floor.PartSet.MusicNumber);
+            }
+
+            // MapJump(map, -1): EditInit runs program 128.
+            if (MapEvent == DungeonEventScript.NoMapEvent)
+            {
+                MapEvent = DungeonFloorSetup.LeaveMapProgram;
+            }
+
+            if (!EventScript.HasProgram(MapEvent))
+            {
+                AddScriptWarning(NewSceneMap.EventScriptPath + " has no program " + MapEvent);
+                LeaveSceneMap();
+                ReturnToEntrance();
+                return;
+            }
+
+            StartProgramEvent(MapEvent, DungeonEventScript.BoxActionMode, false);
+        }
+
+        /// <summary>
+        /// Back from a scene map: the dungeon's event script runs the floors again.
+        /// </summary>
+        private void LeaveSceneMap()
+        {
+            if (SceneMap == null)
+            {
+                return;
+            }
+
+            if (TownFloor != null)
+            {
+                DisposeFloorSky();
+                Floor = TownFloor;
+            }
+
+            ClearTown();
+            SceneMap = null;
+            EventScript = DungeonScript;
+            DungeonScript = null;
+        }
+
+        /// <summary>
+        /// Program 100 on a boss floor with an arrival scene, while the story number 0 is below the scene's: without the scene's flag the player
+        /// goes to the scene, which comes back to this floor once it set the flag; with it, the flag is cleared and the floor starts.
+        /// </summary>
+        private bool StartArrivalScene()
+        {
+            foreach (DungeonFloorScene ActiveScene in FloorSetup.ListFloorScene)
+            {
+                DungeonSceneMap FloorSceneMap = FloorSetup.GetSceneMap(ActiveScene.SceneMap);
+                if (ActiveScene.FloorNumber == FloorNumber && FloorSceneMap != null && !IsGameFlagSet(ActiveScene.GameFlag))
+                {
+                    SetGameFlag(ActiveScene.GameFlag, true);
+                    StartSceneMap(FloorSceneMap, ActiveScene.SceneEvent);
+                    return true;
+                }
+            }
+
+            if (FloorNumber != FloorSetup.BossFloorNumber)
+            {
+                return false;
+            }
+
+            if (ChooseBossStage())
+            {
+                return true;
+            }
+
+            DungeonBossFloor BossFloor = FloorSetup.GetActiveBossFloor();
+            DungeonSceneMap ArrivalSceneMap = FloorSetup.GetSceneMap(BossFloor.ArrivalSceneMap);
+            if (ArrivalSceneMap == null || GetGameIntFlag(StoryIntFlag) >= BossFloor.ArrivalSceneStory)
+            {
+                return false;
+            }
+
+            if (IsGameFlagSet(BossFloor.ArrivalSceneFlag))
+            {
+                SetGameFlag(BossFloor.ArrivalSceneFlag, false);
+                return false;
+            }
+
+            StartSceneMap(ArrivalSceneMap, BossFloor.ArrivalSceneEvent);
+            return true;
+        }
+
+        /// <summary>
+        /// Program 100's stage machine (DungeonBossFloor.ListNextStage): the boss floor's stage by its game int, 1 for a fresh arrival unless
+        /// the kept flag says a stage was just won; while the int is 0 the first arrival goes to the scene map instead. Returns whether it did.
+        /// </summary>
+        private bool ChooseBossStage()
+        {
+            DungeonBossFloor BaseFloor = FloorSetup.BossFloor;
+            FloorSetup.BossStage = DungeonFloorSetup.FirstBossStage;
+            if (BaseFloor.StageIntFlag == DungeonBossFloor.NoFlag)
+            {
+                return false;
+            }
+
+            int Stage = GetGameIntFlag(BaseFloor.StageIntFlag);
+            if (Stage == 0)
+            {
+                SetGameIntFlag(BaseFloor.StageIntFlag, DungeonFloorSetup.FirstBossStage);
+                SetGameFlag(BaseFloor.StageKeptFlag, false);
+                DungeonSceneMap FirstVisitMap = FloorSetup.GetSceneMap(BaseFloor.FirstVisitSceneMap);
+                if (FirstVisitMap != null)
+                {
+                    StartSceneMap(FirstVisitMap, DungeonEventScript.NoMapEvent);
+                    return true;
+                }
+            }
+
+            if (!IsGameFlagSet(BaseFloor.StageKeptFlag))
+            {
+                Stage = DungeonFloorSetup.FirstBossStage;
+                SetGameIntFlag(BaseFloor.StageIntFlag, Stage);
+            }
+
+            SetGameFlag(BaseFloor.StageKeptFlag, false);
+            FloorSetup.BossStage = Stage;
+            if (FloorSetup.GetActiveBossFloor().StageStory != DungeonBossFloor.NoStory)
+            {
+                SetGameIntFlag(StoryIntFlag, FloorSetup.GetActiveBossFloor().StageStory);
+            }
+
+            return false;
+        }
+
+        private void StartFloor()
+        {
+            if (StartArrivalScene())
+            {
+                return;
+            }
+
+            LoseRoomKeys();
+            WeaponTrail.Reset();
+            Player.IsInTown = false;
+            Player.Sounds.Reset();
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.StopAll();
+                SoundPlayer.SoundSet = FloorSetup.GetSoundSet(FloorNumber);
+            }
+
+            DungeonAmbience.Start(Player.Sounds, FloorSetup.ArrayAmbientSound);
+
+            bool IsBossFloor = FloorNumber == FloorSetup.BossFloorNumber;
+            DisposeFloorSky();
+            InterludeMap = FloorSetup.GetInterludeMap(FloorNumber);
+            EventMarker = null;
+            HitMarker = null;
+            if (EventScript != null)
+            {
+                EventScript.ClearFade();
+                EventScript.ClearProgram = DungeonEventScript.NoProgram;
+            }
+
+            StartFloorMusic(IsBossFloor);
+            DrawRubyElement(IsBossFloor);
+            if (IsBossFloor)
+            {
+                DungeonBossFloor BossFloor = FloorSetup.GetActiveBossFloor();
+                Floor = new DungeonFloor(GraphicsDevice, Content, BossFloor.PartPackPath, BossFloor.PartConfigPath, BossFloor.StartMarkerName,
+                    BossFloor.GetSwitchObjectNames(), DicFloorModelByPath, DicModelByPath, MapTextures);
+                foreach (string HiddenObjectName in BossFloor.ListHiddenObjectName)
+                {
+                    Floor.SetObjectShown(HiddenObjectName, false);
+                }
+            }
+            else if (InterludeMap != null)
+            {
+                Floor = new DungeonFloor(GraphicsDevice, Content, InterludeMap.PartPackPath, InterludeMap.PartConfigPath, InterludeMap.StartMarkerName,
+                    InterludeMap.ListSwitchObjectName, DicFloorModelByPath, DicModelByPath, MapTextures);
+                foreach (KeyValuePair<string, Vector3> ActiveOffset in InterludeMap.DicStartOffsetByObject)
+                {
+                    Floor.SetObjectOffset(ActiveOffset.Key, ActiveOffset.Value);
+                }
+            }
+            else
+            {
+                Floor = new DungeonFloor(GraphicsDevice, Content, FloorSetup, FloorNumber, Dungeon, DungeonFloorLayout.GetRandomSeed(GameRandom), ArrayMember.Length,
+                    DicFloorModelByPath, MapTextures);
+            }
+
+            // GameInit: the dungeon's Atla are spread over its floors on its first visit (BtAtraListMake).
+            if (ListDungeonRecord[DungeonIndex].FloorReached == DungeonRecord.NotEntered)
+            {
+                ListDungeonRecord[DungeonIndex].MakeAtlaList(Dungeon, GameRandom);
+            }
+
+            ListDungeonRecord[DungeonIndex].EnterFloor(FloorNumber);
+
+            MiniMapSheet = null;
+            if (Floor.Layout != null)
+            {
+                MiniMap.Reset(Floor.Layout);
+                if (Floor.PartSet.MiniMapName.Length > 0)
+                {
+                    MiniMapSheet = Interface.GetCharacterSheet(GraphicsDevice, Floor.PartSet.MiniMapName, ListLoadError);
+                }
+            }
+
+            Boxes.Clear();
+            if (Floor.Layout != null || InterludeMap != null)
+            {
+                ListLoadError.AddRange(Boxes.Load(Floor, GraphicsDevice, Content, Floor.PartPackPath));
+            }
+
+            if (Floor.Layout != null)
+            {
+                PlaceRoomKeyBox();
+                Boxes.Place(Floor, Dungeon, FloorNumber, GameRandom, GetWeaponCounts());
+            }
+
+            // buildEventData: the trap circles come after the boxes and before the Atla, on random floors only.
+            TrapCircles.Clear();
+            if (Floor.Layout != null)
+            {
+                TrapCircles.Place(Floor, Boxes.GetBoxPositions(), GameRandom);
+            }
+
+            AtlaBalls.Clear();
+            EventAtla = null;
+            if (Floor.Layout != null || InterludeMap != null)
+            {
+                ListLoadError.AddRange(AtlaBalls.Load(Floor.Collision));
+            }
+
+            if (Floor.Layout != null)
+            {
+                List<int> ListFloorAtla = ListDungeonRecord[DungeonIndex].ChooseFloorAtla(Dungeon, FloorNumber - 1, GameRandom);
+                AtlaBalls.Place(Floor, GetPlacedObjectPositions(), ListFloorAtla, GameRandom);
+            }
+
+            // BtCleatRandomMap: the back floor follows the floor, and the event flags start cleared (ClearEventFlag).
+            OtherFloorState = null;
+            if (Floor.Layout != null)
+            {
+                EventScript.ClearEventFlags();
+                if (!IsBossFloor && InterludeMap == null && Floor.Layout.GetBackFloorEntranceIndex() >= 0)
+                {
+                    BuildBackFloor();
+                }
+            }
+
+            foreach (string MissingModelPath in Floor.ListMissingModelPath)
+            {
+                ListLoadError.Add("Missing " + MissingModelPath);
+            }
+
+            StartLimitZone();
+            FloorTitle.Start();
+            Hud.StartSlide();
+            Player.ResetHudShake();
+            HealingWater.Reset();
+            RunDust.Reset();
+            Player.Position = Floor.GetStartPosition();
+            Player.Facing = 0f;
+            if (IsBossFloor && FloorSetup.GetActiveBossFloor().HasStartPosition)
+            {
+                Player.Position = FloorSetup.GetActiveBossFloor().StartPosition;
+                Player.Facing = FloorSetup.GetActiveBossFloor().StartFacing;
+            }
+
+            QueueFloorStart(IsBossFloor);
+            LoadMapNpcs();
+            if (InterludeMap != null)
+            {
+                // F_129a8: the world coord is the start frame (F_8ef8 on in_2), and the player stands at the arrival offset in it, facing its turn.
+                float StartTurn = Floor.GetStartTurn();
+                Player.Position = Floor.GetStartPosition() + Vector3.Transform(InterludeMap.ArrivalOffset, Matrix.CreateRotationY(StartTurn));
+                Player.Facing = StartTurn;
+            }
+            else if (IsBossFloor && FloorSetup.GetActiveBossFloor().HasArrivalOffset)
+            {
+                float StartTurn = Floor.GetStartTurn();
+                Player.Position = Floor.GetStartPosition() + Vector3.Transform(FloorSetup.GetActiveBossFloor().ArrivalOffset, Matrix.CreateRotationY(StartTurn));
+                Player.Facing = StartTurn;
+            }
+
+            Player.ResetMovePower();
+            Camera.Reset(Player.Position, Player.Facing);
+            EventBox = null;
+            HasMap = false;
+            EventBlockTicks = 0;
+            HasTrapHit = false;
+            HasMagicalCrystal = false;
+            HasGateKey = false;
+            IsGateMessageShown = false;
+            IsDungeonCleared = false;
+            RefusedDrop = null;
+            ListDrop.Clear();
+            StolenItems.Clear();
+            ClearFloorMonsters();
+            LoadFloorMonsters(FloorSetup.GetMonsterPaths(FloorNumber));
+            if (IsBossFloor && !FloorSetup.GetActiveBossFloor().IsPlacedByScript)
+            {
+                PlaceBoss(ListFloorMonster);
+            }
+            else if (Floor.Layout != null)
+            {
+                PlaceMonsters(ListFloorMonster, FloorSetup.MonsterCount);
+            }
+
+            AppearMonsters();
+
+            if (IsBossFloor)
+            {
+                foreach (DungeonMonster BossMonster in ListMonster)
+                {
+                    ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ". " + BossMonster.Definition.Name + " awaits.");
+                }
+
+                StartBossFloorObjects();
+
+                ShowLimitZoneMessage();
+                return;
+            }
+
+            if (InterludeMap != null)
+            {
+                StartInterludeMarkers();
+                ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ".");
+                ShowLimitZoneMessage();
+                return;
+            }
+
+            FloorGateKeyName = FloorSetup.DrawGateKeyName(GameRandom);
+            ChooseKeyHolders();
+            if (HasGateKey)
+            {
+                ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ".");
+            }
+            else
+            {
+                ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ". Find " + FloorGateKeyName + " to open the gate.");
+            }
+
+            ShowLimitZoneMessage();
+        }
+
+        /// <summary>
+        /// The monsters placed come out (and the view levels are set for them).
+        /// </summary>
+        private void AppearMonsters()
+        {
+            foreach (DungeonMonster AppearingMonster in ListMonster)
+            {
+                AppearingMonster.HitValues = Player.HitValues;
+                AppearingMonster.Appear(MonsterContext);
+            }
+
+            UpdateViewLevel();
+        }
+
+        /// <summary>
+        /// CleanViewMonstor: the floor's monsters, their shots and the thrown items go, and Toan lets go of his lock.
+        /// </summary>
+        private void ClearFloorMonsters()
+        {
+            foreach (DungeonMonster ClearedMonster in ListMonster)
+            {
+                ReleaseMonsterTextures(ClearedMonster);
+            }
+
+            ListMonster.Clear();
+            ViewLevel.Clear();
+            ListBlast.Clear();
+            ListShotHit.Clear();
+            foreach (DungeonShotEffect PlayerShotEffect in ListPlayerShotEffect)
+            {
+                PlayerShotEffect.Clear();
+            }
+
+            Pellets.Clear();
+            FlameBar.PutOut();
+            ListThrownItem.Clear();
+            ListItemHit.Clear();
+            ListItemBurst.Clear();
+            ThrowingItem = null;
+            DrinkingItem = null;
+            LockOn.LockOff();
+        }
+
+        /// <summary>
+        /// BtLoadMonstor: the monsters of the paths that can come out, their shots, and the context their scripts run in.
+        /// </summary>
+        private void LoadFloorMonsters(List<string> ListMonsterPath)
+        {
+            ListFloorMonster.Clear();
+            foreach (string MonsterPath in ListMonsterPath)
+            {
+                Monster FloorMonster;
+                if (DicMonsterByPath.TryGetValue(MonsterPath, out FloorMonster))
+                {
+                    ListFloorMonster.Add(FloorMonster);
+                }
+            }
+
+            DicShotEffectByNumber.Clear();
+            foreach (Monster FloorMonster in ListFloorMonster)
+            {
+                LoadShotEffects(FloorMonster);
+            }
+
+            MonsterContext = new MonsterScriptContext(Player, Floor.Collision, GameRandom, ListMonster, DicShotEffectByNumber);
+        }
+
+        /// <summary>
+        /// BtCleatRandomMap's back floor (UraDungeonMap, buildRandomMap 6 then buildEventData with special 1): built on from the floor's
+        /// generator, with boxes from the back floor's lists (no Map nor Magical Crystal), trap circles and a mini map of its own, but no Atla.
+        /// It waits for the tram. A back floor without an entrance is dropped.
+        /// </summary>
+        private void BuildBackFloor()
+        {
+            DungeonFloor BackFloor = new DungeonFloor(GraphicsDevice, Content, FloorSetup, FloorNumber, Dungeon, Floor, DicFloorModelByPath, MapTextures);
+            if (BackFloor.Layout.GetBackFloorEntranceIndex() < 0)
+            {
+                return;
+            }
+
+            foreach (string MissingModelPath in BackFloor.ListMissingModelPath)
+            {
+                ListLoadError.Add("Missing " + MissingModelPath);
+            }
+
+            DungeonTreasureBoxes BackBoxes = new DungeonTreasureBoxes();
+            ListLoadError.AddRange(BackBoxes.Load(BackFloor, GraphicsDevice, Content, BackFloor.PartPackPath));
+            BackBoxes.Place(BackFloor, Dungeon, FloorNumber, GameRandom, GetWeaponCounts());
+
+            List<DungeonTrapCircle> ListFrontCircle = new List<DungeonTrapCircle>(TrapCircles.ListCircle);
+            TrapCircles.Clear();
+            TrapCircles.Place(BackFloor, BackBoxes.GetBoxPositions(), GameRandom);
+            List<DungeonTrapCircle> ListBackCircle = new List<DungeonTrapCircle>(TrapCircles.ListCircle);
+            TrapCircles.SetCircles(ListFrontCircle);
+
+            DungeonAtlaBalls BackAtlaBalls = new DungeonAtlaBalls();
+            ListLoadError.AddRange(BackAtlaBalls.Load(BackFloor.Collision));
+            DungeonMiniMap BackMiniMap = new DungeonMiniMap();
+            BackMiniMap.Reset(BackFloor.Layout);
+            OtherFloorState = new DungeonFloorState(BackFloor, BackBoxes, ListBackCircle, BackAtlaBalls, BackMiniMap, new List<DungeonDrop>());
+        }
+
+        /// <summary>
+        /// GAME_TASK_URA_SWAP: the floor the tram leaves keeps its boxes (less the mimics', RsetMimicEvent), circles, Atla, mini map and the
+        /// items lying on it; its monsters go. On the floor it arrives at, the monsters are laid out again (ArrangementPos): 8 from the back
+        /// floor's list on a back floor, the floor's 15 otherwise, picked alike whatever their rates. Back on the floor, the gate key goes to a
+        /// monster again if the party has none and none lies on the floor (SetKey).
+        /// </summary>
+        public void SwapBackFloor()
+        {
+            if (OtherFloorState == null)
+            {
+                AddScriptWarning("_SET_URA_DUNGEON: floor " + FloorNumber + " has no back floor");
+                return;
+            }
+
+            Boxes.RemoveMimicBoxes();
+            DungeonFloorState ArrivingState = OtherFloorState;
+            OtherFloorState = new DungeonFloorState(Floor, Boxes, TrapCircles.ListCircle, AtlaBalls, MiniMap, ListDrop);
+            Floor = ArrivingState.Floor;
+            Boxes = ArrivingState.Boxes;
+            TrapCircles.SetCircles(ArrivingState.ListTrapCircle);
+            AtlaBalls = ArrivingState.AtlaBalls;
+            MiniMap = ArrivingState.MiniMap;
+            ListDrop.Clear();
+            ListDrop.AddRange(ArrivingState.ListDrop);
+
+            ClearFloorMonsters();
+            if (Floor.IsBackFloor)
+            {
+                LoadFloorMonsters(FloorSetup.GetBackFloorMonsterPaths(FloorNumber));
+                PlaceMonsters(ListFloorMonster, DungeonFloorSetup.BackFloorMonsterCount);
+            }
+            else
+            {
+                LoadFloorMonsters(FloorSetup.GetMonsterPaths(FloorNumber));
+                PlaceMonsters(ListFloorMonster, FloorSetup.MonsterCount);
+                if (!HasGateKey && !IsGateKeyDropped())
+                {
+                    ChooseKeyHolders();
+                }
+            }
+
+            AppearMonsters();
+            LoadMapNpcs();
+        }
+
+        private bool IsGateKeyDropped()
+        {
+            foreach (DungeonDrop ActiveDrop in ListDrop)
+            {
+                if (ActiveDrop.Kind == DungeonDrop.DropKinds.Key)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Program 100 on an interlude floor: the event places of a program go off once its story flag is set, such as the snake's once it
+        /// was beaten, and its boxes are placed (_SET_IBOX), such as the cave's gate key on floor 8.
+        /// </summary>
+        /// <summary>
+        /// Program 100 on a boss floor: the objects shown by their flags (the King's Curse's signets on their stands) and, with all of them set,
+        /// the event places of the return program switched on.
+        /// </summary>
+        private void StartBossFloorObjects()
+        {
+            DungeonBossFloor BossFloor = FloorSetup.GetActiveBossFloor();
+            StartBossFloorFlags(BossFloor);
+            if (BossFloor.DicShownObjectByGameFlag.Count == 0)
+            {
+                return;
+            }
+
+            bool IsEveryFlagSet = true;
+            foreach (KeyValuePair<int, string> ActiveObject in BossFloor.DicShownObjectByGameFlag)
+            {
+                if (IsGameFlagSet(ActiveObject.Key))
+                {
+                    Floor.SetObjectShown(ActiveObject.Value, true);
+                }
+                else
+                {
+                    IsEveryFlagSet = false;
+                }
+            }
+
+            if (IsEveryFlagSet && BossFloor.ReturnProgram != DungeonInterludeFloor.NoProgram)
+            {
+                SetMarkerSwitch(BossFloor.ReturnProgram, true);
+            }
+        }
+
+        /// <summary>
+        /// Program 100's boss block by flags (the Coliseum): the boss beaten, its objects, map characters and programs go; the fight started or
+        /// the ticket given, its gate stands open, the gate's item event takes no more items and the fight's program waits.
+        /// </summary>
+        private void StartBossFloorFlags(DungeonBossFloor BossFloor)
+        {
+            if (BossFloor.DefeatFlag != DungeonBossFloor.NoFlag && IsGameFlagSet(BossFloor.DefeatFlag))
+            {
+                foreach (string HiddenName in BossFloor.ListDefeatFlagHiddenObjectName)
+                {
+                    Floor.SetObjectShown(HiddenName, false);
+                }
+
+                foreach (int NpcIndex in BossFloor.ListDefeatFlagHiddenMapNpc)
+                {
+                    if (NpcIndex >= 0 && NpcIndex < Floor.ListMapNpc.Count)
+                    {
+                        Floor.ListMapNpc[NpcIndex].IsVisible = false;
+                    }
+                }
+
+                foreach (int Program in BossFloor.ListDefeatFlagOffProgram)
+                {
+                    SetMarkerSwitch(Program, false);
+                }
+
+                return;
+            }
+
+            bool IsOpen = false;
+            foreach (int OpenFlag in BossFloor.ListOpenFlag)
+            {
+                IsOpen |= IsGameFlagSet(OpenFlag);
+            }
+
+            if (!IsOpen)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<string, Vector3> ActiveTurn in BossFloor.DicOpenObjectTurn)
+            {
+                Floor.SetObjectRotation(ActiveTurn.Key, ActiveTurn.Value);
+            }
+
+            foreach (int Program in BossFloor.ListOpenHeldProgram)
+            {
+                ReleaseItemEvent(Program);
+            }
+
+            foreach (int Program in BossFloor.ListOpenOnProgram)
+            {
+                SetMarkerSwitch(Program, true);
+            }
+        }
+
+        private void StartInterludeMarkers()
+        {
+            foreach (KeyValuePair<int, bool> ActiveSwitch in InterludeMap.DicStartSwitchByProgram)
+            {
+                SetMarkerSwitch(ActiveSwitch.Key, ActiveSwitch.Value);
+            }
+
+            foreach (KeyValuePair<int, int> ActiveFlag in InterludeMap.DicSwitchedOffProgramByGameFlag)
+            {
+                if (IsGameFlagSet(ActiveFlag.Key))
+                {
+                    SetMarkerSwitch(ActiveFlag.Value, false);
+                }
+            }
+
+            foreach (DungeonStartBox ActiveBox in InterludeMap.ListStartBox)
+            {
+                DungeonBoxItem StartItem = Dungeon.GetScriptItem(ActiveBox.ItemNumber);
+                if (StartItem == null)
+                {
+                    AddScriptWarning("_SET_IBOX: no item " + ActiveBox.ItemNumber);
+                    continue;
+                }
+
+                PlaceBox(ActiveBox.Position, StartItem);
+            }
+
+            foreach (DungeonStartAtla ActiveAtla in InterludeMap.ListStartAtla)
+            {
+                DungeonAtla StartAtla = Dungeon.GetAtla(ActiveAtla.AtlaNumber);
+                if (IsGameFlagSet(ActiveAtla.GameFlag) && StartAtla != null && !HasAtla(StartAtla.Id))
+                {
+                    PlaceAtla(ActiveAtla.Position, ActiveAtla.AtlaNumber);
+                }
+            }
+
+            // Once the floor's scene was seen, the monsters it placed come back, but those that fell; the first placed clears the floor's.
+            if (InterludeMap.StartProgram != DungeonInterludeFloor.NoProgram && !IsGameFlagSet(InterludeMap.StartProgramFlag))
+            {
+                return;
+            }
+
+            bool ClearsMonsters = true;
+            foreach (DungeonStartMonster ActiveMonster in InterludeMap.ListStartMonster)
+            {
+                if (!IsGameFlagSet(ActiveMonster.GameFlag))
+                {
+                    SetupMonster(ActiveMonster.ModelNumber, ActiveMonster.Position, ClearsMonsters, ActiveMonster.Program);
+                    ClearsMonsters = false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// SearchDataSlotPos2 and CheckCollisionDataHit, once a tick while Toan stands free: the first switched-on event place he stands at
+        /// shows the "!" (a hit place the character already answered is passed by). OK at a hit place runs its program in mode 0, asking for
+        /// the character's help (and marks it answered when that character pressed); a fading place runs its program as soon as he steps in
+        /// (the game's 120-frame fade is cleared by the script's start); SQUARE at a held place runs it in mode 2 (using an item there), else OK
+        /// at any place runs it in mode 1. A hit place set off by a weapon runs its program in mode 1.
+        /// </summary>
+        private bool UpdateMarkers(bool IsAttackPressed)
+        {
+            EventMarker = null;
+            if (HitMarker != null)
+            {
+                DungeonMapMarker StartedMarker = HitMarker;
+                HitMarker = null;
+                StartMarkerEvent(StartedMarker, DungeonEventScript.BoxActionMode, false);
+                return true;
+            }
+
+            if (Floor.ListMarker.Count == 0 || Player.State != DungeonPlayer.PlayerStates.Free || Player.RecoilTicks > 0 || Player.IsFirstPerson)
+            {
+                return false;
+            }
+
+            int CurrentCharacter = GetCurrentCharacter();
+            foreach (DungeonMapMarker ActiveMarker in Floor.ListMarker)
+            {
+                if (!ActiveMarker.IsReachedFrom(Player.Position) || (ActiveMarker.IsHitMarker && ActiveMarker.DoneCharacter == CurrentCharacter))
+                {
+                    continue;
+                }
+
+                EventMarker = ActiveMarker;
+                break;
+            }
+
+            if (EventMarker == null)
+            {
+                return false;
+            }
+
+            if (EventMarker.IsHitMarker)
+            {
+                if (!IsAttackPressed || EventBlockTicks > 0)
+                {
+                    return false;
+                }
+
+                if (CurrentCharacter == EventMarker.CharacterNumber)
+                {
+                    EventMarker.DoneCharacter = CurrentCharacter;
+                }
+
+                StartMarkerEvent(EventMarker, DungeonEventScript.HitActionMode, true);
+                return true;
+            }
+
+            if (EventMarker.Fades)
+            {
+                StartMarkerEvent(EventMarker, DungeonEventScript.BoxActionMode, false);
+                return true;
+            }
+
+            if (EventMarker.IsHeld && InputHelper.InputCommand1Pressed() && EventBlockTicks <= 0)
+            {
+                StartMarkerEvent(EventMarker, DungeonEventScript.ItemActionMode, false);
+                return true;
+            }
+
+            if (IsAttackPressed && EventBlockTicks <= 0)
+            {
+                StartMarkerEvent(EventMarker, DungeonEventScript.BoxActionMode, false);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// GAME_TASK_SCRIPT_START for an event place or the floor's monsters gone: Toan lets go of his lock and stands in his standing motion
+        /// while the program runs.
+        /// </summary>
+        private void StartMarkerEvent(DungeonMapMarker StartedMarker, int ActionMode, bool IsCharacterHelp)
+        {
+            EventScript.SetEventPlace(StartedMarker.Position, StartedMarker.Direction);
+            StartProgramEvent(StartedMarker.Program, ActionMode, IsCharacterHelp);
+        }
+
+        private void StartProgramEvent(int Program, int ActionMode, bool IsCharacterHelp)
+        {
+            PrepareScriptEvent();
+            if (!EventScript.Start(Program, null, Player.Sounds, ActionMode, IsCharacterHelp))
+            {
+                EndBoxEvent();
+            }
+        }
+
+        /// <summary>
+        /// A function of the dungeon's script that the floor's start calls, run as a program is.
+        /// </summary>
+        private void StartFunctionEvent(int CodeFunctionOffset)
+        {
+            PrepareScriptEvent();
+            if (!EventScript.StartFunction(CodeFunctionOffset, Player.Sounds))
+            {
+                EndBoxEvent();
+            }
+        }
+
+        private void PrepareScriptEvent()
+        {
+            EventMarker = null;
+            LockOn.LockOff();
+            MessageTicksLeft = 0;
+            Player.StartScene(Player.Position, Player.Facing);
+            EventPlayerSeconds = 0f;
+            Player.PoseScene(0, EventPlayerSeconds);
+            EventPadDownBits = 0;
+            ShownPlayerMotionSerial = 0;
+        }
+
+        /// <summary>
+        /// What the floor's start runs once it is built: on a random floor (not a back floor) the functions program 100 calls; on an interlude
+        /// floor its own, then its scene while its story flag is not set; on the boss floor its start program.
+        /// </summary>
+        private void QueueFloorStart(bool IsBossFloor)
+        {
+            ListPendingStartFunction.Clear();
+            PendingStartProgram = DungeonInterludeFloor.NoProgram;
+            IsStartFadeInPending = false;
+            if (IsBossFloor)
+            {
+                ListPendingStartFunction.AddRange(FloorSetup.GetActiveBossFloor().ListStartFunction);
+                PendingStartProgram = FloorSetup.GetActiveBossFloor().StartProgram;
+                int StartProgramStory = FloorSetup.GetActiveBossFloor().StartProgramStory;
+                if (StartProgramStory != DungeonBossFloor.NoStory && GetGameIntFlag(StoryIntFlag) >= StartProgramStory)
+                {
+                    PendingStartProgram = DungeonInterludeFloor.NoProgram;
+                }
+            }
+            else if (InterludeMap != null)
+            {
+                ListPendingStartFunction.AddRange(InterludeMap.ListStartFunction);
+                if (!IsGameFlagSet(InterludeMap.StartProgramFlag))
+                {
+                    PendingStartProgram = InterludeMap.StartProgram;
+                }
+            }
+            else if (!Floor.IsBackFloor)
+            {
+                ListPendingStartFunction.AddRange(FloorSetup.ListFloorStartFunction);
+            }
+
+            IsStartFadeInPending = ListPendingStartFunction.Count > 0;
+        }
+
+        /// <summary>
+        /// The next of the floor start's functions and program, while no script runs; one that ends at once lets the next start the same tick.
+        /// True while one runs.
+        /// </summary>
+        private bool StartPendingFloorEvent()
+        {
+            while (ListPendingStartFunction.Count > 0 || PendingStartProgram != DungeonInterludeFloor.NoProgram)
+            {
+                if (ListPendingStartFunction.Count > 0)
+                {
+                    int StartFunction = ListPendingStartFunction[0];
+                    ListPendingStartFunction.RemoveAt(0);
+                    StartFunctionEvent(StartFunction);
+                }
+                else
+                {
+                    int StartProgram = PendingStartProgram;
+                    PendingStartProgram = DungeonInterludeFloor.NoProgram;
+                    if (!EventScript.HasProgram(StartProgram))
+                    {
+                        continue;
+                    }
+
+                    IsStartFadeInPending = false;
+                    StartProgramEvent(StartProgram, DungeonEventScript.BoxActionMode, false);
+                }
+
+                if (EventScript.IsRunning)
+                {
+                    return true;
+                }
+            }
+
+            if (IsStartFadeInPending)
+            {
+                IsStartFadeInPending = false;
+                EventScript.FadeIn(StartFadeInTicks);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// TEIGIAnalyz's draw of the element Ruby's doors wait for, when the floor's map is not the one it was drawn for; the dungeon's fire floor
+        /// always takes fire.
+        /// </summary>
+        private void DrawRubyElement(bool IsBossFloor)
+        {
+            string ConfigPath = FloorSetup.GetRandomMap(FloorNumber).PartConfigPath;
+            if (IsBossFloor)
+            {
+                ConfigPath = FloorSetup.GetActiveBossFloor().PartConfigPath;
+            }
+            else if (InterludeMap != null)
+            {
+                ConfigPath = InterludeMap.PartConfigPath;
+            }
+
+            if (ConfigPath == RubyElementConfigPath)
+            {
+                return;
+            }
+
+            RubyElementConfigPath = ConfigPath;
+            RubyElement = (int)(ElementFormCount * GameRandom.NextDouble());
+            if (FloorNumber == FloorSetup.FireRubyElementFloor)
+            {
+                RubyElement = 0;
+            }
+        }
+
+        /// <summary>
+        /// CheckCollisionDataHit: a live hit at HitCenter of a character's weapon or shot, with its attack number (a shot of Ruby's carries her
+        /// weapon's element), sets off the hit place it reaches.
+        /// </summary>
+        private void HitMarkers(Vector3 HitCenter, int HitCharacter, int AttackNumber)
+        {
+            if (HitMarker != null)
+            {
+                return;
+            }
+
+            foreach (DungeonMapMarker ActiveMarker in Floor.ListMarker)
+            {
+                if (ActiveMarker.IsHitBy(HitCharacter, AttackNumber, HitCenter, RubyElement))
+                {
+                    HitMarker = ActiveMarker;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The floor's zone, as its event script sets it while the floor loads. A zone for one character summons that character first, without
+        /// the change's effect (_SET_MAIN_CHR2, selectChrUnit), with 1 HP if it had none left (the floor start's CheckLife). Every member drains
+        /// water as the zone says.
+        /// </summary>
+        private void StartLimitZone()
+        {
+            LimitZone = FloorSetup.GetLimitZone(FloorNumber);
+            if (DungeonLimitZone.IsSingleCharacter(LimitZone))
+            {
+                SummonMember((int)LimitZone);
+            }
+
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember.Player != null)
+                {
+                    ActiveMember.Player.IsInThirstZone = LimitZone == DungeonLimitZone.LimitZones.Thirst;
+                    ActiveMember.Player.DungeonNumber = FloorSetup.Number;
+                }
+            }
+        }
+
+        /// <summary>
+        /// _SET_MAIN_CHR2: the member with the character's number takes over, if the party has it.
+        /// </summary>
+        private void SummonMember(int CharacterNumber)
+        {
+            for (int M = 0; M < ArrayMember.Length; ++M)
+            {
+                if (M == CurrentMember || ArrayMember[M].Character.Number != CharacterNumber || ArrayMember[M].Player == null)
+                {
+                    continue;
+                }
+
+                foreach (DungeonShotEffect PlayerShotEffect in ListPlayerShotEffect)
+                {
+                    PlayerShotEffect.Clear();
+                }
+
+                ArrayMember[M].Player.TakeOver(Player);
+                SetCurrentMember(M);
+                if (Player.HP <= 0)
+                {
+                    Player.HP = 1;
+                }
+
+                return;
+            }
+        }
+
+        /// <summary>
+        /// A zone's floor starts with its message, which names the character played, and its sound (CDngMessageMan::LimmitZone, SndSPSePlay(0x1B)).
+        /// </summary>
+        private void ShowLimitZoneMessage()
+        {
+            string FloorMessage = DungeonLimitZone.GetFloorMessage(LimitZone, Character.Name);
+            if (FloorMessage == null)
+            {
+                return;
+            }
+
+            ShowMessage(FloorMessage, DungeonLimitZone.FloorMessageTicks);
+            Player.Sounds.PlaySpecial(DungeonLimitZone.ZoneSoundSpecial);
+        }
+
+        /// <summary>
+        /// SetupViewMonstor: the monster with its script, and each model it carries (chara[monster][1 to 3]) whose export is there.
+        /// </summary>
+        private DungeonMonster CreateMonster(Monster Definition, CharacterModel Model, Vector3 Position, float Facing)
+        {
+            DungeonMonster NewMonster = new DungeonMonster(Definition, Model, DicScriptByPath[Definition.ScriptPath], Position, Facing);
+            NewMonster.ShadowModel = GetShadowModel(Definition.ModelPath, Definition.ShadowModelName, out NewMonster.ShadowMesh);
+            NewMonster.Textures = CreateMonsterTextures(Definition, Model);
+            foreach (MonsterAttachment ActiveAttachment in Definition.ListAttachment)
+            {
+                CharacterModel AttachmentModel = GetOptionalModel(BrightSkyContent.GetCharacterModelPath(ActiveAttachment.ModelPath));
+                if (AttachmentModel != null)
+                {
+                    NewMonster.ListAttachment.Add(new DungeonMonsterAttachment(ActiveAttachment, AttachmentModel));
+                }
+            }
+
+            return NewMonster;
+        }
+
+        /// <summary>
+        /// The dungeon script's _SET_MONSTOR_ID(0, 1) brings the boss in with no place of its own: its first program sets its position.
+        /// </summary>
+        private void PlaceBoss(List<Monster> ListFloorMonster)
+        {
+            foreach (Monster BossMonster in ListFloorMonster)
+            {
+                CharacterModel BossModel = GetCharacterModel(BrightSkyContent.FindCharacterModelPath(BossMonster.ModelPath));
+                ListMonster.Add(CreateMonster(BossMonster, BossModel, Vector3.Zero, 0f));
+            }
+        }
+
+        /// <summary>
+        /// CMonstorUnit::ArrangementPos: each place takes one of the floor's monsters at random. A monster that is neither ordinary nor a
+        /// small mimic appears at most once per floor; a place left with no monster to take stays empty.
+        /// </summary>
+        private void PlaceMonsters(List<Monster> ListFloorMonster, int MonsterCount)
+        {
+            List<Monster> ListPlacedSingleMonster = new List<Monster>();
+
+            foreach (Vector3 MonsterPosition in Floor.GetMonsterPositions(MonsterCount, GameRandom, GetPlacedObjectPositions()))
+            {
+                List<Monster> ListMonsterChoice = new List<Monster>();
+                foreach (Monster FloorMonster in ListFloorMonster)
+                {
+                    if (!ListPlacedSingleMonster.Contains(FloorMonster))
+                    {
+                        ListMonsterChoice.Add(FloorMonster);
+                    }
+                }
+
+                if (ListMonsterChoice.Count == 0)
+                {
+                    continue;
+                }
+
+                Monster ChosenMonster = ListMonsterChoice[GameRandom.Next(ListMonsterChoice.Count)];
+                if (ChosenMonster.Kind != Monster.MonsterKinds.Normal && ChosenMonster.Kind != Monster.MonsterKinds.MimicSmall)
+                {
+                    ListPlacedSingleMonster.Add(ChosenMonster);
+                }
+
+                CharacterModel MonsterModel = GetCharacterModel(BrightSkyContent.FindCharacterModelPath(ChosenMonster.ModelPath));
+                if (ChosenMonster.Kind == Monster.MonsterKinds.MimicSmall || ChosenMonster.Kind == Monster.MonsterKinds.MimicLarge)
+                {
+                    PlaceMimic(ChosenMonster, MonsterModel, MonsterPosition);
+                    continue;
+                }
+
+                // SetupViewMonstor turns every monster to rotation 0; its first program may turn it.
+                ListMonster.Add(CreateMonster(ChosenMonster, MonsterModel, MonsterPosition, 0f));
+            }
+        }
+
+        /// <summary>
+        /// SetupViewMonstor for a mimic: it stands unturned at its place, hidden in a box of its size (SetMimicEvent) until Toan opens it.
+        /// </summary>
+        private void PlaceMimic(Monster MimicDefinition, CharacterModel MonsterModel, Vector3 MonsterPosition)
+        {
+            DungeonMonster Mimic = CreateMonster(MimicDefinition, MonsterModel, MonsterPosition, 0f);
+            DungeonTreasureBox.BoxKinds Kind = DungeonTreasureBox.BoxKinds.Small;
+            if (MimicDefinition.Kind == Monster.MonsterKinds.MimicLarge)
+            {
+                Kind = DungeonTreasureBox.BoxKinds.Large;
+            }
+
+            Mimic.IsHiddenInBox = Boxes.AddMimic(Mimic, Kind);
+            ListMonster.Add(Mimic);
+        }
+
+        /// <summary>
+        /// OK on a box's event (SndSePlay(1), then BtGetTreasureboxSmall_Init or BtGetTreasureboxBig_Init). A box whose item Toan cannot carry is
+        /// refused: its lid lifts until OK and it can be opened later. Otherwise the opening scene starts with Toan at the box.
+        /// </summary>
+        private void OpenBox(DungeonTreasureBox OpenedBox)
+        {
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+            string Refusal = GetBoxRefusal(OpenedBox.Content);
+            if (Refusal.Length > 0)
+            {
+                BoxScene.StartRefusal(OpenedBox, Player.Sounds);
+                Player.StartScene(Player.Position, Player.Facing);
+                Player.PoseScene(0, 0f);
+                ShowHeldMessage(Refusal);
+                return;
+            }
+
+            Matrix ItemRotation = Matrix.Identity;
+            Vector3 ItemShift = Vector3.Zero;
+            float ItemScale = 1f;
+            if (OpenedBox.Content.Kind == DungeonBoxItem.BoxItemKinds.Weapon)
+            {
+                Weapon BoxWeapon = new Weapon(OpenedBox.Content.Path);
+                GetWeaponPose(FindCharacter(BoxWeapon.Owner), out ItemRotation, out ItemShift, out ItemScale);
+            }
+
+            CharacterModel ItemModel = GetItemModel(OpenedBox.Content);
+
+            BoxScene.Start(OpenedBox, ItemModel, ItemRotation, ItemShift, ItemScale);
+            Player.StartScene(OpenedBox.Position, 0f);
+            Player.PoseScene(BoxScene.GetPlayerMotion(), BoxScene.GetPlayerMotionSeconds());
+        }
+
+        /// <summary>
+        /// OK on a trapped large box (movechara): the Happy Clown's box loses its event for good and runs program 16, a locked box runs program
+        /// 15 and keeps its event. Neither sounds the confirm sound. Toan lets go of his lock and stands in his standing motion while it runs.
+        /// </summary>
+        private void StartBoxEvent(DungeonTreasureBox EventedBox)
+        {
+            int Program = DungeonEventScript.LockedBoxProgram;
+            if (EventedBox.TrapNumber == DungeonEventScript.ClownTrap)
+            {
+                Program = DungeonEventScript.ClownProgram;
+                EventedBox.HasEvent = false;
+            }
+
+            LockOn.LockOff();
+            MessageTicksLeft = 0;
+            Player.StartScene(Player.Position, Player.Facing);
+            EventPlayerSeconds = 0f;
+            Player.PoseScene(0, EventPlayerSeconds);
+            EventPadDownBits = 0;
+            if (!EventScript.Start(Program, EventedBox, Player.Sounds))
+            {
+                EndBoxEvent();
+            }
+        }
+
+        /// <summary>
+        /// One tick of an event script: the world is held while the script runs with the pad of the tick, its camera shows when it has one.
+        /// </summary>
+        private void UpdateBoxEvent()
+        {
+            if (EventScript.IsAskingItem)
+            {
+                UpdateEventItemWindow();
+                return;
+            }
+
+            if (EventScript.IsAskingExit)
+            {
+                UpdateExitWindow();
+                return;
+            }
+
+            int PadHeldBits = EventPadDownBits & DungeonEventScript.PadConfirm;
+            if (InputHelper.InputConfirmHold())
+            {
+                PadHeldBits |= DungeonEventScript.PadConfirm;
+            }
+
+            float StickY = 0f;
+            if (InputHelper.InputUpHold())
+            {
+                StickY = -1f;
+            }
+            else if (InputHelper.InputDownHold())
+            {
+                StickY = 1f;
+            }
+
+            EventScript.Update(EventPadDownBits, PadHeldBits, StickY);
+            EventPadDownBits = 0;
+            if (EventScript.Battle.IsRunning || EventScript.Battle.IsIntroRunning)
+            {
+                LoadEventBattleSheets();
+            }
+
+            if (!EventScript.IsRunning && EventScript.MapJump != DungeonEventScript.MapJumps.None)
+            {
+                EndBoxEvent();
+                FollowMapJump();
+                return;
+            }
+
+            EventPlayerSeconds += TickSeconds;
+            if (EventScript.PlayerMotionSerial != ShownPlayerMotionSerial)
+            {
+                ShownPlayerMotionSerial = EventScript.PlayerMotionSerial;
+                EventPlayerSeconds = 0f;
+            }
+
+            Player.PoseScene(EventScript.PlayerMotion, EventPlayerSeconds);
+            Camera.SetProjectionScale(EventScript.ProjectionScale);
+            if (EventScript.HasCamera)
+            {
+                Camera.ShowScene(EventScript.CameraEye, EventScript.CameraLookAt, EventScript.CameraRoll, EventScript.ProjectionScale);
+            }
+
+            if (!EventScript.IsRunning)
+            {
+                EndBoxEvent();
+                AfterTownProgram();
+            }
+
+            if (Villagers != null)
+            {
+                StepVillagerCharacters();
+            }
+
+            Hud.Update(Player);
+            DungeonAmbience.Update(Player.Sounds, Floor.ListFire, Floor.ListWaterPosition, Camera.Position, Player.Position, false);
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// GAME_TASK_SCRIPT_ITEM_SELECT: the world and the script hold while the item window opens on the bag and is answered.
+        /// </summary>
+        private void UpdateEventItemWindow()
+        {
+            if (!EventItemWindow.IsOpen)
+            {
+                EventItemWindow.Open(Pack);
+            }
+            else if (EventItemWindow.Update(GetEventItemPad(EventPadDownBits), Player.Sounds))
+            {
+                if (EventItemWindow.SelectedCopy != null && EventScript.IsItemUsedUp(EventItemWindow.SelectedItem))
+                {
+                    Pack.RemoveCopy(EventItemWindow.SelectedCopy);
+                }
+
+                EventScript.AnswerItem(EventItemWindow.SelectedItem);
+            }
+
+            EventPadDownBits = 0;
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// BT_GAME_MODE_ESCAPE_MSG: the world and the script hold while the exit window opens on the dungeon's town and is answered.
+        /// </summary>
+        private void UpdateExitWindow()
+        {
+            if (!ExitWindow.IsOpen)
+            {
+                ExitWindow.Open(DungeonIndex);
+            }
+            else if (ExitWindow.Update(GetEventItemPad(EventPadDownBits), Player.Sounds))
+            {
+                EventScript.AnswerExit(ExitWindow.Answer);
+            }
+
+            EventPadDownBits = 0;
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// The item window's buttons from the event pad's (the exit window takes the same).
+        /// </summary>
+        private static int GetEventItemPad(int PadDownBits)
+        {
+            int Pad = 0;
+            int[] ArrayEventBit = { DungeonEventScript.PadUp, DungeonEventScript.PadDown, DungeonEventBattle.PadLeft, DungeonEventBattle.PadRight,
+                DungeonEventScript.PadConfirm, DungeonEventBattle.PadCross, DungeonEventBattle.PadSquare };
+            int[] ArrayWindowBit = { EventItemWindow.PadUp, EventItemWindow.PadDown, EventItemWindow.PadLeft, EventItemWindow.PadRight, EventItemWindow.PadConfirm,
+                EventItemWindow.PadCancel, EventItemWindow.PadSquare };
+            for (int B = 0; B < ArrayEventBit.Length; ++B)
+            {
+                if ((PadDownBits & ArrayEventBit[B]) != 0)
+                {
+                    Pad |= ArrayWindowBit[B];
+                }
+            }
+
+            return Pad;
+        }
+
+        /// <summary>
+        /// BtSystemScriptAfter: Toan stands free where the script left him; a trap's ailment hits him now.
+        /// </summary>
+        private void EndBoxEvent()
+        {
+            Player.EndScene(Player.Position, Player.Facing);
+            Camera.SetProjectionScale(DungeonCamera.ProjectionScale);
+            if (EventScript.ResetsCamera)
+            {
+                EventScript.ResetsCamera = false;
+                Camera.Reset(Player.Position, Player.Facing, EventScript.CameraResetYaw);
+            }
+
+            MessageTicksLeft = 0;
+            if (HasTrapHit)
+            {
+                HasTrapHit = false;
+                Player.ReceiveHit(TrapHitDamage, DungeonPlayer.HitEffects.None, false, Player.Position, Player.Position + TrapHitOffset, null);
+            }
+
+            ReportScriptWarnings();
+        }
+
+        /// <summary>
+        /// The external functions the script called that Bright Sky does not know, and its runtime error.
+        /// </summary>
+        private void ReportScriptWarnings()
+        {
+            string ScriptPath = Dungeon.EventScriptPath;
+            if (SceneMap != null)
+            {
+                ScriptPath = SceneMap.EventScriptPath;
+            }
+
+            foreach (int UnknownFunction in EventScript.ListUnknownFunction)
+            {
+                AddScriptWarning(ScriptPath + " calls external function " + UnknownFunction);
+            }
+
+            if (EventScript.Machine.RuntimeError.Length > 0)
+            {
+                AddScriptWarning(ScriptPath + " stopped: " + EventScript.Machine.RuntimeError);
+            }
+        }
+
+        /// <summary>
+        /// _GET_PADDOWN's bits for the buttons pressed (OK already swapped to circle): OK, cancel (cross), the menu (triangle), the item
+        /// (square) and the four directions, as the event battle asks for them.
+        /// </summary>
+        private static int GetEventPadDownBits()
+        {
+            int PadDownBits = 0;
+            if (InputHelper.InputConfirmPressed())
+            {
+                PadDownBits |= DungeonEventScript.PadConfirm;
+            }
+
+            if (InputHelper.InputCancelPressed())
+            {
+                PadDownBits |= DungeonEventBattle.PadCross;
+            }
+
+            if (InputHelper.InputCommand2Pressed())
+            {
+                PadDownBits |= DungeonEventBattle.PadTriangle;
+            }
+
+            if (InputHelper.InputCommand1Pressed())
+            {
+                PadDownBits |= DungeonEventBattle.PadSquare;
+            }
+
+            if (InputHelper.InputUpPressed())
+            {
+                PadDownBits |= DungeonEventScript.PadUp;
+            }
+
+            if (InputHelper.InputDownPressed())
+            {
+                PadDownBits |= DungeonEventScript.PadDown;
+            }
+
+            if (InputHelper.InputLeftPressed())
+            {
+                PadDownBits |= DungeonEventBattle.PadLeft;
+            }
+
+            if (InputHelper.InputRightPressed())
+            {
+                PadDownBits |= DungeonEventBattle.PadRight;
+            }
+
+            return PadDownBits;
+        }
+
+        /// <summary>
+        /// _LOAD_SPRITE_TEXTURE("ebat.img"): the event battle's two sheets, once. A missing sheet is a warning; the battle plays without it.
+        /// </summary>
+        private void LoadEventBattleSheets()
+        {
+            if (IsEventBattleSheetLoaded)
+            {
+                return;
+            }
+
+            IsEventBattleSheetLoaded = true;
+            List<string> ListSheetError = new List<string>();
+            EventBattleButtonSheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonEventBattle.ButtonSheetName, ListSheetError);
+            EventBattleWordSheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonEventBattle.WordSheetName, ListSheetError);
+            foreach (string SheetError in ListSheetError)
+            {
+                AddScriptWarning(SheetError);
+            }
+        }
+
+        public bool HasItem(DungeonBoxItem Item)
+        {
+            return Item.Kind == DungeonBoxItem.BoxItemKinds.Item && Pack.CountItem(GetBoxItemDefinition(Item)) > 0;
+        }
+
+        public void LoseItem(DungeonBoxItem Item)
+        {
+            if (Item.Kind == DungeonBoxItem.BoxItemKinds.Item)
+            {
+                Pack.RemoveItem(GetBoxItemDefinition(Item));
+            }
+        }
+
+        public void GiveItem(DungeonBoxItem Item)
+        {
+            GiveBoxItem(Item);
+        }
+
+        public void ShowItemMessage(DungeonBoxItem Item)
+        {
+            Message = GetAcquiredMessage(Item);
+            MessageTicksLeft = ScriptItemMessageTicks;
+            IsMessageKeyed = true;
+        }
+
+        public void ClearItemMessage()
+        {
+            MessageTicksLeft = 0;
+        }
+
+        public int GetWeaponOwner(DungeonBoxItem Item)
+        {
+            if (Item.Kind != DungeonBoxItem.BoxItemKinds.Weapon)
+            {
+                return -1;
+            }
+
+            return new Weapon(Item.Path).Owner;
+        }
+
+        /// <summary>
+        /// ItemPaths: a weapon rises as the model its character holds, an item or attachment as its dun/item/main_data model, unturned. Null
+        /// for an item without a model.
+        /// </summary>
+        public CharacterModel GetItemModel(DungeonBoxItem Item)
+        {
+            if (Item.Kind == DungeonBoxItem.BoxItemKinds.Weapon)
+            {
+                return GetOptionalModel(BrightSkyContent.GetHeldWeaponModelPath(new Weapon(Item.Path).ModelPath));
+            }
+
+            if (Item.ModelPath.Length == 0)
+            {
+                return null;
+            }
+
+            string ItemModelPath = BrightSkyContent.GetLooseModelPath(Item.ModelPath);
+            if (ItemModelPath.Length == 0)
+            {
+                AddScriptWarning("Missing " + BrightSkyContent.ModelsPath + Item.ModelPath + ".mds__*" + BrightSkyContent.ModelExtension);
+                return null;
+            }
+
+            return GetOptionalModel(ItemModelPath);
+        }
+
+        public CharacterModel GetEventModel(string PackPath, string ModelName)
+        {
+            return GetOptionalModel(BrightSkyContent.GetPackedModelPath(PackPath, ModelName));
+        }
+
+        public void PlacePlayer(Vector3 Position)
+        {
+            Player.Position = Position;
+        }
+
+        public void TurnPlayer(float Facing)
+        {
+            Player.Facing = Facing;
+        }
+
+        public void SetTrapAilment(DungeonPlayer.Ailments Ailment)
+        {
+            Player.SetAilment(Ailment);
+            HasTrapHit = true;
+        }
+
+        public void SetTrapBomb()
+        {
+            DungeonBlast TrapBlast = DungeonBlast.AddBlast(ListBlast, Player.Position + TrapBombOffset, TrapBombScale,
+                TrapBombDamageBase + Dungeon.MapNumber * TrapBombDamagePerDungeon, DungeonBlast.PlayerTarget, Player.Sounds);
+            if (TrapBlast != null)
+            {
+                TrapBlast.BlowDirection = Vector3.UnitZ;
+            }
+
+            EventBlockTicks = TrapBombBlockTicks;
+        }
+
+        public int GetFloorNumber()
+        {
+            return FloorNumber;
+        }
+
+        public int GetDungeonNumber()
+        {
+            return FloorSetup.Number;
+        }
+
+        public Vector3 GetPlayerPosition()
+        {
+            return Player.Position;
+        }
+
+        public float GetPlayerBodyHeight()
+        {
+            return Player.Character.Height;
+        }
+
+        public float GetPlayerFacing()
+        {
+            return Player.Facing;
+        }
+
+        public int GetCurrentCharacter()
+        {
+            return ArrayMember[CurrentMember].Character.Number;
+        }
+
+        public void SetMarkerSwitch(int Program, bool IsOn)
+        {
+            foreach (DungeonMapMarker ActiveMarker in Floor.ListMarker)
+            {
+                if (ActiveMarker.Program == Program)
+                {
+                    ActiveMarker.IsSwitchedOn = IsOn;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The back floor is a copy of the floor (UraDungeonMap = MainDungeonMap) whose parts share their frames: an object moved, turned or
+        /// switched on one floor is on the other too, such as the forest's leaf, gone once its boat is made.
+        /// </summary>
+        public void SetObjectOffset(string ObjectName, Vector3 Offset)
+        {
+            Floor.SetObjectOffset(ObjectName, Offset);
+            if (OtherFloorState != null)
+            {
+                OtherFloorState.Floor.SetObjectOffset(ObjectName, Offset);
+            }
+        }
+
+        public void SetGeoramaObjectOffset(int Plot, string FrameName, Vector3 Offset)
+        {
+            if (TownFloor != null)
+            {
+                TownFloor.SetGeoramaObjectOffset(Plot, FrameName, Offset);
+            }
+            else if (Floor != null)
+            {
+                Floor.SetGeoramaObjectOffset(Plot, FrameName, Offset);
+            }
+        }
+
+        public void SetObjectShown(string ObjectName, bool IsShown)
+        {
+            Floor.SetObjectShown(ObjectName, IsShown);
+            if (OtherFloorState != null)
+            {
+                OtherFloorState.Floor.SetObjectShown(ObjectName, IsShown);
+            }
+        }
+
+        public bool IsGameFlagSet(int Flag)
+        {
+            return ListGameFlag.Contains(Flag);
+        }
+
+        public void SetGameFlag(int Flag, bool IsSet)
+        {
+            ListGameFlag.Remove(Flag);
+            if (IsSet)
+            {
+                ListGameFlag.Add(Flag);
+            }
+        }
+
+        public int GetGameIntFlag(int Flag)
+        {
+            int Value;
+            if (DicGameIntFlag.TryGetValue(Flag, out Value))
+            {
+                return Value;
+            }
+
+            return 0;
+        }
+
+        public void SetGameIntFlag(int Flag, int Value)
+        {
+            DicGameIntFlag[Flag] = Value;
+        }
+
+        public DungeonLighting GetLighting()
+        {
+            return Floor.PartSet.Lighting;
+        }
+
+        public void SetClock(float Hour)
+        {
+            Floor.PartSet.SetClock(Hour);
+        }
+
+        /// <summary>
+        /// Frees the sky of the scene map left behind.
+        /// </summary>
+        private void DisposeFloorSky()
+        {
+            if (Floor != null)
+            {
+                Floor.TownSounds.StopAll(Player.Sounds);
+                Floor.DisposeTownEffects();
+            }
+        }
+
+        /// <summary>
+        /// A town scene map's frame (MainEditMode, then EdSetSoundSrcVol): its water ripples, its object timers show their frames for the hour,
+        /// and its placed sounds play as heard from the eye.
+        /// </summary>
+        private void StepTownMap()
+        {
+            Floor.StepWater(GameRandom);
+            Floor.ApplyObjectTimers(Floor.PartSet.Clock);
+            Floor.ApplyTownFires(Floor.PartSet.Clock);
+            if (DungeonThunder.HasThunder(SceneMap.MapNumber))
+            {
+                Thunder.Update(Floor, Player.Sounds, DrawRandom);
+            }
+
+            Matrix Eye = Matrix.Invert(Camera.View);
+            // GetNearParts leaves the rivers out while building, and _DRAW_EDIT_WATER silences them.
+            Floor.TownSounds.ListRiverPlace.Clear();
+            if (Floor.Georama != null && !GeoramaEdit.IsOpen && !Floor.IsEditWaterHidden)
+            {
+                foreach (GeoramaPlacedPart ActivePart in Floor.Georama.ArrayPlaced)
+                {
+                    if (ActivePart != null && ActivePart.Subtype == GeoramaMapInfo.PartSubtypes.River && ActivePart.DrawnPart != null)
+                    {
+                        Floor.TownSounds.ListRiverPlace.Add(ActivePart.Position);
+                    }
+                }
+            }
+
+            Floor.TownSounds.Step(Player.Sounds, Floor.PartSet.Clock, Eye.Translation, Eye.Right);
+        }
+
+        /// <summary>
+        /// A town map the player walks on with no program running (ED_MODE_WALK or ED_MODE_GEORAMA).
+        /// </summary>
+        private bool IsTownWalking()
+        {
+            return SceneMap != null && SceneMap.IsWalkable && !EventScript.IsRunning;
+        }
+
+        /// <summary>
+        /// A scene map only its scripts move on, where Toan is not drawn.
+        /// </summary>
+        private bool IsSceneOnlyMap()
+        {
+            return SceneMap != null && !SceneMap.IsWalkable;
+        }
+
+        /// <summary>
+        /// The map shown, counted from 1 as the scripts give it: the scene map's, or the dungeon's own.
+        /// </summary>
+        private int GetShownMapNumber()
+        {
+            if (SceneMap != null)
+            {
+                return SceneMap.MapNumber;
+            }
+
+            return FloorSetup.MapNumber;
+        }
+
+        private static int GetTownPadBits()
+        {
+            int PadBits = 0;
+            if (InputHelper.InputConfirmPressed())
+            {
+                PadBits |= TownPadConfirm;
+            }
+
+            if (InputHelper.InputSkipPressed())
+            {
+                PadBits |= TownPadDelete;
+            }
+
+            if (InputHelper.InputCommand1Pressed())
+            {
+                PadBits |= TownPadMenu;
+            }
+
+            if (InputHelper.InputCancelPressed())
+            {
+                PadBits |= TownPadCancel;
+            }
+
+            if (KeyboardHelper.KeyPressed(GeoramaKey))
+            {
+                PadBits |= TownPadSelect;
+            }
+
+            if (InputHelper.InputUpPressed())
+            {
+                PadBits |= TownPadUp;
+            }
+
+            if (InputHelper.InputDownPressed())
+            {
+                PadBits |= TownPadDown;
+            }
+
+            if (InputHelper.InputLeftPressed())
+            {
+                PadBits |= TownPadLeft;
+            }
+
+            if (InputHelper.InputRightPressed())
+            {
+                PadBits |= TownPadRight;
+            }
+
+            if (KeyboardHelper.KeyPressed(GeoramaTurnLeftKey))
+            {
+                PadBits |= TownPadTurnLeft;
+            }
+
+            if (KeyboardHelper.KeyPressed(GeoramaTurnRightKey))
+            {
+                PadBits |= TownPadTurnRight;
+            }
+
+            return PadBits;
+        }
+
+        /// <summary>
+        /// A town tick (EditLoop in ED_MODE_WALK): Toan walks on the map's collision with no weapon, the dungeon's camera follows, and once
+        /// the map has looped 10 times the ground he landed on, of a kind above 0, runs the map's program of that number, as Muska Racka's way
+        /// to the world map (1) and to the temple (2). Select starts building.
+        /// </summary>
+        private void UpdateTownWalk()
+        {
+            ++TownWalkTicks;
+            Player.IsInTown = true;
+            int PadBits = TownPadBits;
+            TownPadBits = 0;
+            if (ActiveShop != null && ActiveShop.IsOpen)
+            {
+                UpdateShop();
+                return;
+            }
+
+            IsTownMarkShown = false;
+            FarMarkBob -= FarMarkBobStep;
+            if (FarMarkBob < 0f)
+            {
+                FarMarkBob = FarMarkBobStart;
+            }
+            if (EditMenu != null && EditMenu.IsOpen)
+            {
+                UpdateEditMenu();
+                return;
+            }
+
+            if (GeoramaEdit.IsOpen)
+            {
+                UpdateGeoramaEdit(PadBits);
+                return;
+            }
+
+            if (IsDoorRunning)
+            {
+                UpdateDoor();
+                return;
+            }
+
+            if (Talk.IsOpen)
+            {
+                UpdateTalk(PadBits);
+                return;
+            }
+
+            if ((PadBits & TownPadSelect) != 0 && Floor.Georama != null && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                OpenGeorama();
+                return;
+            }
+
+            // EditLoop in ED_MODE_WALK: Triangle opens the town's menu (BattleMenuInit in town mode), Toan standing.
+            if ((PadBits & TownPadMenu) != 0 && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                PrepareWorldMap();
+                MenuBar.OpenTown(Player, ArrayMember, CurrentMember, IsInInterior(), GetGeorama(), GraphicsDevice);
+                return;
+            }
+
+            if (InputHelper.InputLButtonHold())
+            {
+                Camera.Turn(DungeonCamera.ButtonTurn);
+            }
+
+            if (InputHelper.InputRButtonHold())
+            {
+                Camera.Turn(-DungeonCamera.ButtonTurn);
+            }
+
+            Floor.Update();
+            Player.IsGuardHeld = false;
+            Player.IsAttackHeld = false;
+            Player.Update(GetStickDirection(), false, Floor.Collision, PlayerModel, ViewLevel.ListAwakeMonster);
+            for (int D = 0; D < Player.DustPuffCount; ++D)
+            {
+                RunDust.Start(Player.Position);
+            }
+
+            RunDust.Update();
+            UpdateVillagers();
+            if ((PadBits & TownPadConfirm) != 0 && Player.State == DungeonPlayer.PlayerStates.Free && OpenNearDoor(PadBits))
+            {
+                UpdateMusic();
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            // EdLoop: a door to "dungeon" the player stands at runs program 130 (the way into the town's dungeon), no button needed.
+            if (!EventScript.IsRunning && Player.State == DungeonPlayer.PlayerStates.Free && !IsInInterior() && EventScript.HasProgram(DungeonWayProgram))
+            {
+                foreach (GeoramaDoor NearDoor in Floor.ListDoor)
+                {
+                    if (NearDoor.IsDungeonWay && NearDoor.IsReached(Player.Position, Player.Facing, GeoramaDoor.TownFacingRange))
+                    {
+                        StartTownProgram(DungeonWayProgram, PadBits);
+                        break;
+                    }
+                }
+            }
+
+            if (!EventScript.IsRunning && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                StartNearTalk(PadBits);
+            }
+
+            if (!EventScript.IsRunning && TownWalkTicks > TownEventDelayTicks && Player.GroundKind > 0 && EventScript.HasProgram(Player.GroundKind))
+            {
+                StartTownProgram(Player.GroundKind, PadBits);
+            }
+
+            if (!EventScript.IsRunning)
+            {
+                SetTownMusicVolume();
+            }
+
+            // EdGetEvent's event points (kind 18): the program of the point the player stands in runs, and waits for OK itself.
+            if (!EventScript.IsRunning && TownWalkTicks > TownEventDelayTicks && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                DungeonEventPoint StoodPoint = DungeonEventPoint.Find(Floor.ListEventPoint, Player.Position);
+                if (StoodPoint != null && EventScript.HasProgram(StoodPoint.Program))
+                {
+                    StartTownProgram(StoodPoint.Program, PadBits);
+                }
+            }
+
+            // EditLoop past its 60th loop: a complete story building underfoot whose event has not run runs it (plot + 200).
+            if (!EventScript.IsRunning && TownWalkTicks > StoryEventDelayTicks && Floor.Georama != null && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                int StoryPlot = Floor.Georama.GetStoryEventPlot(Player.Position);
+                if (StoryPlot != GeoramaGround.NoPlacement && EventScript.HasProgram(GeoramaTown.FirstStoryEventProgram + StoryPlot))
+                {
+                    StartTownProgram(GeoramaTown.FirstStoryEventProgram + StoryPlot, 0);
+                }
+            }
+
+            if (!EventScript.IsRunning && !Talk.IsOpen)
+            {
+                StepTownClock();
+            }
+
+            if (!EventScript.IsRunning && !Talk.IsOpen)
+            {
+                UpdateWalkCamera();
+            }
+
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// RunEvent of a town's program: its first slice reads the press of this tick. One that ends at once, as the temple door's while it
+        /// only shows the "!", leaves Toan walking; one that goes on holds him for its scene.
+        /// </summary>
+        private void StartTownProgram(int Program, int PadBits)
+        {
+            EventScript.StartPadDownBits = 0;
+            if ((PadBits & TownPadConfirm) != 0)
+            {
+                EventScript.StartPadDownBits = DungeonEventScript.PadConfirm;
+            }
+
+            Vector3 WalkPosition = Player.Position;
+            float WalkFacing = Player.Facing;
+            if (!EventScript.Start(Program, null, Player.Sounds, DungeonEventScript.BoxActionMode, false))
+            {
+                ReportScriptWarnings();
+                if (EventScript.MapJump != DungeonEventScript.MapJumps.None)
+                {
+                    FollowMapJump();
+                }
+                else
+                {
+                    AfterTownProgram();
+                }
+
+                return;
+            }
+
+            EventMarker = null;
+            MessageTicksLeft = 0;
+            Player.StartScene(WalkPosition, WalkFacing);
+            EventPlayerSeconds = 0f;
+            Player.PoseScene(0, EventPlayerSeconds);
+            EventPadDownBits = 0;
+            ShownPlayerMotionSerial = 0;
+        }
+
+        /// <summary>
+        /// Select while walking (ED_MODE_WALK to ED_MODE_GEORAMA): the cursor starts at Toan's feet with no part chosen, the edit camera where
+        /// the walking camera stands, turned as it is.
+        /// </summary>
+        private void OpenGeorama()
+        {
+            Vector3 Forward = Camera.GetGroundForward();
+            GeoramaEdit.Open(Player.Position, (float)Math.Atan2(-Forward.X, -Forward.Z), Camera.Position, Camera.Target);
+            GeoramaPreviewPosition = Player.Position;
+            for (int P = 0; P < ArrayCursorPieceModel.Length; ++P)
+            {
+                if (ArrayCursorPieceModel[P] == null)
+                {
+                    ArrayCursorPieceModel[P] = GetCharacterModel(SceneMap.GetPackedModelPath(ArrayCursorPieceName[P]));
+                }
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+        }
+
+        /// <summary>
+        /// A building tick (MoveEditCursor): the pad steps the cursor a cell on a grid, or moves it off them; Z and X turn the chosen part; OK
+        /// places it, or picks up the part under the cursor with none chosen; Square takes that part away; Triangle chooses the next part and
+        /// Cancel lets the chosen one go. The wishes are read again every tick (RequestCheck). Select goes back to walking where the cursor
+        /// stands on a grid's ground or a road (CheckEditToWalk), then the town's reward runs once every wish is met (FadeOutToEvent(131)).
+        /// </summary>
+        private void UpdateGeoramaEdit(int PadBits)
+        {
+            GeoramaGround Ground = Floor.Georama;
+            if ((PadBits & TownPadSelect) != 0)
+            {
+                Vector3 WalkPosition;
+                if (GeoramaEdit.Mode != GeoramaEditor.EditModes.Replace && GeoramaEdit.CanWalkHere(Ground, Floor.Collision, out WalkPosition))
+                {
+                    GeoramaEdit.Close();
+                    Player.Position = WalkPosition;
+                    Player.ResetMovePower();
+                    Camera.Reset(Player.Position, Player.Facing);
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                    // FadeOutToEvent(0xB, 0xA) in Matataki: its river chained before the water flows (game flag 20) runs program 11, which outranks
+                    // the reward (131, level 9), left for the next time the building mode closes.
+                    if (Ground.Town.TownNumber == GeoramaTown.MatatakiTown && !IsGameFlagSet(MatatakiWaterFlag)
+                        && Ground.GetRequest(GeoramaGround.MatatakiRiverPlot) && EventScript.HasProgram(MatatakiWaterProgram))
+                    {
+                        StartTownProgram(MatatakiWaterProgram, 0);
+                    }
+                    else if (Ground.IsCompleteEventDue() && EventScript.HasProgram(GeoramaTown.CompleteProgram))
+                    {
+                        StartTownProgram(GeoramaTown.CompleteProgram, 0);
+                    }
+                }
+                else
+                {
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
+                }
+
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            // EdInitMenu(ED_MENU_EDIT): Triangle or Circle opens the edit menu, straight on the Atla board while a part from it is held.
+            if ((PadBits & (TownPadMenu | TownPadCancel)) != 0)
+            {
+                EditMenu.Open(GraphicsDevice, Ground, GeoramaEdit.Mode == GeoramaEditor.EditModes.Place, ArrayEditMenuMessage, ArrayAtlaMessage,
+                    ArraySystemMessage, ListLoadError);
+                ShopPadBits = 0;
+                Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            int StepForward = GetPadStep(PadBits, TownPadUp, TownPadDown);
+            int StepRight = GetPadStep(PadBits, TownPadRight, TownPadLeft);
+            int TurnStep = GetPadStep(PadBits, TownPadTurnLeft, TownPadTurnRight);
+            float CameraTurn = 0f;
+            if (InputHelper.InputLButtonHold())
+            {
+                CameraTurn += GeoramaEditor.ButtonTurn;
+            }
+
+            if (InputHelper.InputRButtonHold())
+            {
+                CameraTurn -= GeoramaEditor.ButtonTurn;
+            }
+
+            GeoramaEdit.Update(Ground, StepForward, StepRight, new Vector2(GetStickX(), GetStickUp()), TurnStep, (PadBits & TownPadConfirm) != 0,
+                (PadBits & TownPadDelete) != 0, CameraTurn);
+            if (GeoramaEdit.Sound != GeoramaEditor.NoSound)
+            {
+                Player.Sounds.Play(GeoramaEdit.Sound);
+            }
+
+            Ground.StoryProgress = GetGameIntFlag(StoryIntFlag);
+            Ground.RequestCheck();
+            if (Ground.Revision != ShownGeoramaRevision)
+            {
+                ShownGeoramaRevision = Ground.Revision;
+                Floor.SyncGeorama(GraphicsDevice, Content);
+            }
+
+            Camera.ShowScene(GeoramaEdit.CameraEye, GeoramaEdit.CameraLookAt);
+            Floor.Update();
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// 1 for the first button pressed, -1 for the second, 0 for neither or both.
+        /// </summary>
+        private static int GetPadStep(int PadBits, int PlusBit, int MinusBit)
+        {
+            int Step = 0;
+            if ((PadBits & PlusBit) != 0)
+            {
+                ++Step;
+            }
+
+            if ((PadBits & MinusBit) != 0)
+            {
+                --Step;
+            }
+
+            return Step;
+        }
+
+        /// <summary>
+        /// While building (edit_mode_draw, the grids' ground being drawn with the floor in every mode): DrawPartsCursor: the pieces around the cells the chosen part would take, dim where
+        /// it cannot go, and the part itself floating above, turned as the cursor eases. With no part chosen the game draws no cursor; the
+        /// cells of the part under it, or the cell itself, are drawn here so the cursor can be seen.
+        /// </summary>
+        private void DrawGeorama()
+        {
+            if (!GeoramaEdit.IsOpen || Floor.Georama == null)
+            {
+                return;
+            }
+
+            GeoramaGround Ground = Floor.Georama;
+            Vector3 At = GeoramaEdit.CursorPosition;
+            At.Y = Ground.GetAltitude(At);
+            int AreaIndex = Ground.GetAreaIndex(At);
+            if (AreaIndex < 0)
+            {
+                GeoramaPreviewPosition = At;
+                return;
+            }
+
+            GeoramaArea Area = Ground.ListArea[AreaIndex];
+            int Plot = GeoramaEdit.SelectedPlot;
+            GeoramaShape Shape = Ground.GetPlotShape(Plot);
+            int Width = 1;
+            int Height = 1;
+            bool CanPlace = true;
+            if (Shape != null)
+            {
+                Width = Shape.Width;
+                Height = Shape.Height;
+                CanPlace = Ground.CanPlace(Plot, At, GeoramaEdit.SelectedTurn);
+            }
+            else
+            {
+                GeoramaPlacedPart FocusPart = Ground.GetPartAt(At);
+                if (FocusPart != null)
+                {
+                    Width = FocusPart.Width;
+                    Height = FocusPart.Height;
+                    At = FocusPart.Position;
+                }
+            }
+
+            if (Shape != null && !Area.ContainsRect(At, Width, Height))
+            {
+                GeoramaPreviewPosition = At;
+                return;
+            }
+
+            Vector3 Cell = Area.GetCellCorner(At);
+            Cell.Y = Area.GetAltitude(At) + CursorLift;
+            if (Width % 2 == 1)
+            {
+                Cell.X += 0.5f * Area.UnitSize;
+            }
+
+            if (Height % 2 == 1)
+            {
+                Cell.Z += 0.5f * Area.UnitSize;
+            }
+
+            DrawCursorPieces(Cell, Width, Height, Area.UnitSize, CanPlace);
+            Vector3 Goal = Cell + new Vector3(0f, PreviewLift, 0f);
+            Vector3 Step = Goal - GeoramaPreviewPosition;
+            if (Step.Length() < PreviewSnap)
+            {
+                GeoramaPreviewPosition = Goal;
+            }
+            else
+            {
+                GeoramaPreviewPosition += Step / PreviewEase;
+            }
+
+            DungeonScenePart PreviewPart = Ground.GetPlotPart(Plot);
+            if (PreviewPart != null && Ground.MapInfo.ArrayPlotSubtype[Plot] != GeoramaMapInfo.PartSubtypes.River
+                && Ground.MapInfo.ArrayPlotSubtype[Plot] != GeoramaMapInfo.PartSubtypes.Bridge)
+            {
+                Floor.DrawScenePart(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, PreviewPart,
+                    Matrix.CreateRotationY(GeoramaEdit.CursorTurn) * Matrix.CreateTranslation(GeoramaPreviewPosition));
+            }
+        }
+
+        /// <summary>
+        /// CPartsCursor::Draw: a quarter-cell piece on each half cell of Width by Height cells centred on Center, corners and edges turned to
+        /// face out, scaled to the grid (unit / 100).
+        /// </summary>
+        private void DrawCursorPieces(Vector3 Center, int Width, int Height, float UnitSize, bool CanPlace)
+        {
+            int Columns = Width * 2;
+            int Rows = Height * 2;
+            Vector3 Corner = Center - new Vector3(0.5f * UnitSize * Width - 0.25f * UnitSize, 0f, 0.5f * UnitSize * Height - 0.25f * UnitSize);
+            DungeonLighting Lighting = GetDrawnLighting();
+            Vector3 Ambient = Lighting.Ambient;
+            if (!CanPlace)
+            {
+                Lighting = new DungeonLighting();
+                Ambient = new Vector3(BlockedCursorAmbient);
+            }
+
+            float Scale = UnitSize / 100f;
+            for (int I = 0; I < Columns; ++I)
+            {
+                for (int J = 0; J < Rows; ++J)
+                {
+                    int Piece = CursorMiddlePiece;
+                    int Turn = 0;
+                    bool IsFirstColumn = I == 0;
+                    bool IsLastColumn = I == Columns - 1;
+                    bool IsFirstRow = J == 0;
+                    bool IsLastRow = J == Rows - 1;
+                    if (IsFirstColumn && IsFirstRow)
+                    {
+                        Piece = CursorCornerPiece;
+                    }
+                    else if (IsLastColumn && IsFirstRow)
+                    {
+                        Piece = CursorCornerPiece;
+                        Turn = -1;
+                    }
+                    else if (IsLastColumn && IsLastRow)
+                    {
+                        Piece = CursorCornerPiece;
+                        Turn = 2;
+                    }
+                    else if (IsFirstColumn && IsLastRow)
+                    {
+                        Piece = CursorCornerPiece;
+                        Turn = 1;
+                    }
+                    else if (IsFirstRow)
+                    {
+                        Piece = CursorEdgePiece;
+                        Turn = 2;
+                    }
+                    else if (IsLastColumn)
+                    {
+                        Piece = CursorEdgePiece;
+                        Turn = 1;
+                    }
+                    else if (IsLastRow)
+                    {
+                        Piece = CursorEdgePiece;
+                    }
+                    else if (IsFirstColumn)
+                    {
+                        Piece = CursorEdgePiece;
+                        Turn = -1;
+                    }
+
+                    CharacterModel PieceModel = ArrayCursorPieceModel[Piece];
+                    if (PieceModel == null)
+                    {
+                        continue;
+                    }
+
+                    Matrix PieceWorld = Matrix.CreateScale(Scale) * Matrix.CreateRotationY(MathHelper.PiOver2 * Turn)
+                        * Matrix.CreateTranslation(Corner + new Vector3(0.5f * UnitSize * I, 0f, 0.5f * UnitSize * J));
+                    PieceModel.Pose(0, 0f, false);
+                    PieceModel.SetLighting(Lighting, Ambient, PieceWorld);
+                    PieceModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, PieceWorld, 1f);
+                    PieceModel.SetUnlit();
+                }
+            }
+        }
+
+        /// <summary>
+        /// The lights the characters take: the running script's (_SET_LIGHT, _SET_AMBIENT) once it set them, the map's otherwise.
+        /// </summary>
+        private DungeonLighting GetDrawnLighting()
+        {
+            if (EventScript.IsRunning && EventScript.HasLighting)
+            {
+                return EventScript.Lighting;
+            }
+
+            return Floor.PartSet.Lighting;
+        }
+
+        public void SetResumeFloor(int ResumeFloorNumber)
+        {
+            // The Dark Genie's second form sets floor level 25 (its monster row, the 26th) for a moment: no floor past the boss's is reached.
+            ListDungeonRecord[DungeonIndex].EnterFloor(Math.Min(ResumeFloorNumber, FloorSetup.BossFloorNumber));
+        }
+
+        public int GetMusic()
+        {
+            return Music.MusicSet;
+        }
+
+        public void PlayMusic(int MusicSet)
+        {
+            Music.Play(MusicSet);
+        }
+
+        public void SetOutsideMusic(int MusicSet)
+        {
+            OutsideMusic = MusicSet;
+        }
+
+        public int GetPartyCount()
+        {
+            return ArrayMember.Length;
+        }
+
+        /// <summary>
+        /// _DELETE_ROBO_PARTS, which only Osmond's place (s2201) calls, away from the Moon Factory: its save is emptied.
+        /// </summary>
+        public void DeleteRobotParts()
+        {
+            GeoramaTownSave TownSave = GetTownSaveByScriptNumber(GeoramaTown.YellowDropsTown + 1);
+            if (TownSave == null)
+            {
+                TownSave = GetMissingTownSave(GeoramaTown.YellowDropsTown);
+            }
+
+            TownSave.DeleteRobotParts();
+        }
+
+        public void SetMapFlag(int Flag, bool IsSet)
+        {
+            if (IsSet)
+            {
+                Floor.SetMapFlag.Add(Flag);
+            }
+            else
+            {
+                Floor.SetMapFlag.Remove(Flag);
+            }
+        }
+
+        public int AddMapVisit(int MapNumber, int Count)
+        {
+            if (Count > 0)
+            {
+                SetVisitedMap.Add(MapNumber);
+            }
+            else if (Count < 0)
+            {
+                SetVisitedMap.Remove(MapNumber);
+            }
+
+            return BoolToVisitCount(SetVisitedMap.Contains(MapNumber));
+        }
+
+        private static int BoolToVisitCount(bool IsVisited)
+        {
+            if (IsVisited)
+            {
+                return 1;
+            }
+
+            return 0;
+        }
+
+        public void SetGroundPartShown(int GroundPart, bool IsShown)
+        {
+            Floor.SetGroundPartShown(GroundPart, IsShown);
+        }
+
+        public void SetThunder(bool IsOn)
+        {
+            Thunder.IsOn = IsOn;
+        }
+
+        public bool IsMusicFading()
+        {
+            return Music.IsFading;
+        }
+
+        public int GetTownRequestPercent(int TownScriptNumber)
+        {
+            GeoramaGround Ground = GetGeorama();
+            if (Ground != null && Ground.Town.ScriptNumber == TownScriptNumber)
+            {
+                return Ground.GetRequestPercent();
+            }
+
+            GeoramaTownSave TownSave;
+            if (DicTownSave.TryGetValue(TownScriptNumber - 1, out TownSave))
+            {
+                return TownSave.GetRequestPercent();
+            }
+
+            return 0;
+        }
+
+        public void FadeOutMusic(int Ticks)
+        {
+            Music.FadeTo(DungeonMusic.NoMusic, Ticks);
+        }
+
+        public void FadeInMusic(int Ticks)
+        {
+            Music.FadeIn(Ticks);
+        }
+
+        public void SetObjectRotation(string ObjectName, Vector3 Rotation)
+        {
+            Floor.SetObjectRotation(ObjectName, Rotation);
+            if (OtherFloorState != null)
+            {
+                OtherFloorState.Floor.SetObjectRotation(ObjectName, Rotation);
+            }
+        }
+
+        public void ReleaseItemEvent(int Program)
+        {
+            ReleaseItemEvent(Floor, Program);
+            if (OtherFloorState != null)
+            {
+                ReleaseItemEvent(OtherFloorState.Floor, Program);
+            }
+        }
+
+        private static void ReleaseItemEvent(DungeonFloor MarkedFloor, int Program)
+        {
+            foreach (DungeonMapMarker ActiveMarker in MarkedFloor.ListMarker)
+            {
+                if (ActiveMarker.Program == Program)
+                {
+                    ActiveMarker.IsHeld = false;
+                }
+            }
+        }
+
+        public void ShowFloorTitle()
+        {
+            FloorTitle.Start();
+        }
+
+        public void HideFloorTitle()
+        {
+            FloorTitle.IsHidden = true;
+        }
+
+        public void SetMapNpcDrawn(int NpcNumber, bool IsDrawn)
+        {
+            foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+            {
+                if (ActiveMapNpc.Npc.NpcNumber == NpcNumber && ActiveMapNpc.Character != null)
+                {
+                    ActiveMapNpc.Character.IsDrawn = IsDrawn;
+                }
+            }
+        }
+
+        public void SetMapNpcVisible(int NpcNumber, bool IsVisible)
+        {
+            foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+            {
+                if (ActiveMapNpc.Npc.NpcNumber == NpcNumber && ActiveMapNpc.Character != null)
+                {
+                    ActiveMapNpc.IsVisible = IsVisible;
+                }
+            }
+        }
+
+        public void SetMapNpcMotion(int NpcNumber, int Motion, float Speed, int MotionFlags)
+        {
+            foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+            {
+                if (ActiveMapNpc.Npc.NpcNumber != NpcNumber || ActiveMapNpc.Character == null)
+                {
+                    continue;
+                }
+
+                ActiveMapNpc.Character.MotionSpeed = Speed;
+                ActiveMapNpc.Character.IsStopped = (MotionFlags & MapNpcStoppedFlag) != 0;
+                ActiveMapNpc.Character.SetMotion(Motion, (MotionFlags & MapNpcHeldFlag) != 0, (MotionFlags & MapNpcRestartFlag) != 0);
+            }
+        }
+
+        /// <summary>
+        /// SetNPC for the floor's map characters not looked for yet: the info.cfg of the character file in the map pack, from the dungeon's
+        /// event models, with its model; it stands where the floor puts it, plays its cfg motion and casts no shadow (DrawNPCDraw draws none).
+        /// A character the import did not write is reported once and left out.
+        /// </summary>
+        private void LoadMapNpcs()
+        {
+            foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+            {
+                if (ActiveMapNpc.IsLoaded)
+                {
+                    continue;
+                }
+
+                ActiveMapNpc.IsLoaded = true;
+                string PackPath = BrightSkyContent.GetMapCharacterPackPath(Floor.PartPackPath, ActiveMapNpc.Npc.CharacterFile);
+                DungeonEventModel Definition = Dungeon.GetEventModel(PackPath, MapNpcConfigName);
+                if (Definition == null)
+                {
+                    AddScriptWarning("PT_NPC: no " + PackPath + " " + MapNpcConfigName);
+                    continue;
+                }
+
+                string NpcModelPath = BrightSkyContent.GetMapCharacterModelPath(Floor.PartPackPath, ActiveMapNpc.Npc.CharacterFile, Definition.ModelName);
+                CharacterModel NpcModel = GetOptionalModel(NpcModelPath);
+                ActiveMapNpc.Textures = GetMapNpcTextures(ActiveMapNpc.Npc.CharacterFile, NpcModelPath, NpcModel, Definition.ListTextureGroup);
+                DungeonEventCharacter NewCharacter = new DungeonEventCharacter(Definition, NpcModel);
+                NewCharacter.Position = ActiveMapNpc.Position;
+                // DrawNPCDraw turns it about Y only: the cfg's X and Z turns are read but not drawn.
+                NewCharacter.Rotation = new Vector3(0f, ActiveMapNpc.Turn, 0f);
+                NewCharacter.IsShadowDrawn = false;
+                NewCharacter.SetMotion(ActiveMapNpc.Npc.Motion, false, false);
+                ActiveMapNpc.Character = NewCharacter;
+            }
+        }
+
+        /// <summary>
+        /// The texture animations of a map character's model, made the first time a place of it loads: its pictures the import wrote beside
+        /// the model, its own copies of those it draws on. Null without groups, model or a picture its model wears.
+        /// </summary>
+        private DungeonMapNpcTextures GetMapNpcTextures(string CharacterFile, string ModelPath, CharacterModel NpcModel, List<MonsterTextureGroup> ListGroup)
+        {
+            if (NpcModel == null || ListGroup.Count == 0)
+            {
+                return null;
+            }
+
+            DungeonMapNpcTextures LoadedTextures;
+            if (DicMapNpcTexturesByPath.TryGetValue(ModelPath, out LoadedTextures))
+            {
+                return LoadedTextures;
+            }
+
+            Dictionary<string, MonsterPicture> DicPictureByName = new Dictionary<string, MonsterPicture>();
+            foreach (MonsterTextureGroup ActiveGroup in ListGroup)
+            {
+                foreach (MonsterTextureFrame ActiveFrame in ActiveGroup.ListFrame)
+                {
+                    LoadMapNpcPicture(CharacterFile, ActiveFrame.SourceName, DicPictureByName);
+                    LoadMapNpcPicture(CharacterFile, ActiveFrame.DestinationName, DicPictureByName);
+                }
+            }
+
+            DungeonMonsterTextures NewTextures = new DungeonMonsterTextures(GraphicsDevice, NpcModel, DicPictureByName, ListGroup);
+            if (!NewTextures.HasCanvases)
+            {
+                NewTextures.Dispose();
+                DicMapNpcTexturesByPath.Add(ModelPath, null);
+                return null;
+            }
+
+            LoadedTextures = new DungeonMapNpcTextures(NpcModel, NewTextures, ListGroup);
+            DicMapNpcTexturesByPath.Add(ModelPath, LoadedTextures);
+            return LoadedTextures;
+        }
+
+        private void LoadMapNpcPicture(string CharacterFile, string PictureName, Dictionary<string, MonsterPicture> DicPictureByName)
+        {
+            if (DicPictureByName.ContainsKey(PictureName))
+            {
+                return;
+            }
+
+            string PicturePath = BrightSkyContent.GetMapCharacterPicturePath(Floor.PartPackPath, CharacterFile, PictureName);
+            if (!CheckFile(PicturePath))
+            {
+                return;
+            }
+
+            DicPictureByName.Add(PictureName, MonsterPicture.Load(GraphicsDevice, PicturePath));
+        }
+
+        /// <summary>
+        /// StepNPC: each shown map character plays its motion, events and scenes included. Then DrawNPCDraw's TextureAnime: each map character's
+        /// texture animations step once for each of its shown places the floor draws (every place on a fixed map, those within the drawing
+        /// distance of what the camera looks at on a random floor).
+        /// </summary>
+        private void StepMapNpcs()
+        {
+            foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+            {
+                if (ActiveMapNpc.Character != null && ActiveMapNpc.IsVisible)
+                {
+                    ActiveMapNpc.Character.Step();
+                }
+            }
+
+            foreach (DungeonMapNpcTextures ActiveTextures in DicMapNpcTexturesByPath.Values)
+            {
+                if (ActiveTextures == null)
+                {
+                    continue;
+                }
+
+                int DrawnCount = 0;
+                foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+                {
+                    if (ActiveMapNpc.Textures == ActiveTextures && ActiveMapNpc.Character != null && ActiveMapNpc.IsVisible && IsMapNpcPlaceDrawn(ActiveMapNpc))
+                    {
+                        ++DrawnCount;
+                    }
+                }
+
+                ActiveTextures.Step(DrawnCount);
+            }
+        }
+
+        private bool IsMapNpcPlaceDrawn(DungeonMapNpc ActiveMapNpc)
+        {
+            if (Floor.Layout == null)
+            {
+                return true;
+            }
+
+            Vector3 Difference = ActiveMapNpc.Position - Camera.Target;
+            return Difference.X * Difference.X + Difference.Z * Difference.Z <= DungeonFloor.DrawDistance * DungeonFloor.DrawDistance;
+        }
+
+        private void DrawMapNpcs()
+        {
+            foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
+            {
+                if (ActiveMapNpc.Character == null || !ActiveMapNpc.IsVisible)
+                {
+                    continue;
+                }
+
+                if (ActiveMapNpc.Textures != null)
+                {
+                    ActiveMapNpc.Textures.Model.SetMaterialTextures(ActiveMapNpc.Textures.Textures.DicTexture);
+                }
+
+                ActiveMapNpc.Character.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+                if (ActiveMapNpc.Textures != null)
+                {
+                    ActiveMapNpc.Textures.Model.SetMaterialTextures(null);
+                }
+            }
+        }
+
+        public int GetRubyElement()
+        {
+            return RubyElement;
+        }
+
+        public Vector3 GetCameraEye()
+        {
+            return Camera.Position;
+        }
+
+        public Vector3 GetCameraLookAt()
+        {
+            return Camera.Target;
+        }
+
+        public void SetSoundSet(int SoundSet)
+        {
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.SoundSet = SoundSet;
+            }
+        }
+
+        public string GetEquippedWeaponPath(int CharacterNumber)
+        {
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember.Character.Number == CharacterNumber && ActiveMember.Player != null && ActiveMember.Player.Weapon != null)
+                {
+                    return ActiveMember.Player.Weapon.Definition.RelativePath;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// selectChrUnit: the member takes the last one's place quietly, standing in the scene.
+        /// </summary>
+        public void StopBattleMusic()
+        {
+            Music.StopBattle();
+        }
+
+        public void SetupMonster(int ModelNumber, Vector3 Position, bool Clears, int EventProgram)
+        {
+            if (Clears)
+            {
+                foreach (DungeonMonster ClearedMonster in ListMonster)
+                {
+                    ReleaseMonsterTextures(ClearedMonster);
+                    ViewLevel.Remove(ClearedMonster);
+                }
+
+                ListMonster.Clear();
+                LockOn.LockOff();
+            }
+
+            if (ModelNumber < 0 || ModelNumber >= ListFloorMonster.Count)
+            {
+                AddScriptWarning("_SET_MONSTOR_ID: floor " + FloorNumber + " has no monster " + ModelNumber);
+                return;
+            }
+
+            Monster Definition = ListFloorMonster[ModelNumber];
+            CharacterModel MonsterModel = GetCharacterModel(BrightSkyContent.FindCharacterModelPath(Definition.ModelPath));
+            DungeonMonster NewMonster = CreateMonster(Definition, MonsterModel, Position, 0f);
+            NewMonster.EventProgram = EventProgram;
+            if (FloorNumber == FloorSetup.BossFloorNumber && FloorSetup.GetActiveBossFloor().SwarmModelNumber == ModelNumber && MonsterModel != null)
+            {
+                NewMonster.BeeSwarm = new DungeonBeeSwarm(MonsterModel.NodeCount, DrawRandom);
+            }
+
+            NewMonster.HitValues = Player.HitValues;
+            // The monster takes its slot before its first program runs, as the Dark Genie's hands set their own element shares there.
+            ListMonster.Add(NewMonster);
+            NewMonster.Appear(MonsterContext);
+        }
+
+        public void DrawBeeSwarm(DungeonBeeSwarm Swarm, CharacterModel PosedModel, Matrix World)
+        {
+            if (BeeSheet == null)
+            {
+                BeeSheet = LoadBeeSheet();
+            }
+
+            Swarm.Draw(GraphicsDevice, Billboard, Camera.View, Camera.Projection, PosedModel, World, BeeSheet);
+        }
+
+        private Texture2D LoadBeeSheet()
+        {
+            string PicturePath = BrightSkyContent.GetCharacterPicturePath(DungeonBeeSwarm.PicturePackPath, DungeonBeeSwarm.PictureName);
+            if (!CheckFile(PicturePath))
+            {
+                return null;
+            }
+
+            FileStream PictureStream = new FileStream(PicturePath, FileMode.Open, FileAccess.Read);
+            Texture2D Picture = Texture2D.FromStream(GraphicsDevice, PictureStream);
+            PictureStream.Close();
+            Texture2D Sheet = DungeonBeeSwarm.CreateSheet(GraphicsDevice, Picture);
+            Picture.Dispose();
+            return Sheet;
+        }
+
+        public void SetupScriptBoss(int ModelNumber, bool Clears)
+        {
+            if (FloorNumber != FloorSetup.BossFloorNumber || !FloorSetup.GetActiveBossFloor().IsPlacedByScript || SceneMap != null)
+            {
+                return;
+            }
+
+            SetupMonster(ModelNumber, Vector3.Zero, Clears, DungeonMonster.NoEventProgram);
+        }
+
+        public void PlaceBox(Vector3 Position, DungeonBoxItem Item)
+        {
+            if (!Boxes.AddScriptBox(Position, Item))
+            {
+                AddScriptWarning("_SET_IBOX: every box of the floor is taken");
+            }
+        }
+
+        public bool HasAtla(int AtlaId)
+        {
+            return ListDungeonRecord[DungeonIndex].SetCollectedAtlaId.Contains(AtlaId);
+        }
+
+        public void PlaceAtla(Vector3 Position, int AtlaNumber)
+        {
+            if (Dungeon.GetAtla(AtlaNumber) == null)
+            {
+                AddScriptWarning("_SET_ATRA: no Atla " + AtlaNumber);
+                return;
+            }
+
+            if (!AtlaBalls.Add(Position, AtlaNumber))
+            {
+                AddScriptWarning("_SET_ATRA: every Atla of the floor is taken");
+            }
+        }
+
+        /// <summary>
+        /// A frame's place: the marker standing on it, else the switchable object of the map's models, such as the tram's cart.
+        /// </summary>
+        public Vector3 GetObjectPosition(string ObjectName)
+        {
+            DungeonMapMarker FoundMarker = FindMarkerFrame(ObjectName);
+            if (FoundMarker != null)
+            {
+                return FoundMarker.Position;
+            }
+
+            Matrix ObjectWorld;
+            if (Floor.GetObjectWorld(ObjectName, out ObjectWorld))
+            {
+                return ObjectWorld.Translation;
+            }
+
+            AddScriptWarning("_GET_OBJHDL_POS: no marker nor object stands on " + ObjectName);
+            return Vector3.Zero;
+        }
+
+        /// <summary>
+        /// A frame's turn about Y (atan2 of its matrix's third row), from its marker or its object.
+        /// </summary>
+        public float GetObjectTurn(string ObjectName)
+        {
+            DungeonMapMarker FoundMarker = FindMarkerFrame(ObjectName);
+            if (FoundMarker != null)
+            {
+                return FoundMarker.Direction;
+            }
+
+            Matrix ObjectWorld;
+            if (Floor.GetObjectWorld(ObjectName, out ObjectWorld))
+            {
+                return (float)Math.Atan2(ObjectWorld.M31, ObjectWorld.M33);
+            }
+
+            AddScriptWarning("_GET_OBJHDL_ROT: no marker nor object stands on " + ObjectName);
+            return 0f;
+        }
+
+        public void ShowExclamationMark()
+        {
+            IsTownMarkShown = true;
+        }
+
+        public int GetOldMapNumber()
+        {
+            return OldMapNumber;
+        }
+
+        public GeoramaGround GetGeorama()
+        {
+            if (TownFloor != null)
+            {
+                return TownFloor.Georama;
+            }
+
+            if (Floor == null)
+            {
+                return null;
+            }
+
+            return Floor.Georama;
+        }
+
+        public GeoramaVillagers GetVillagers()
+        {
+            return Villagers;
+        }
+
+        /// <summary>
+        /// _LOAD_VILLAGER (EdSelectVillager, EdInitVilager, EdInitVilagerPosition): the hour's villagers out, each with its character, placed
+        /// away from the player.
+        /// </summary>
+        public void LoadVillagers()
+        {
+            GeoramaGround Ground = GetGeorama();
+            if (Villagers == null || IsInInterior())
+            {
+                return;
+            }
+
+            if (Ground == null)
+            {
+                LoadFixedMapVillagers();
+                return;
+            }
+
+            TownPeriod = DungeonPartSet.GetTimePeriod(Floor.PartSet.Clock);
+            Villagers.Select(TownPeriod);
+            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            {
+                GeoramaVillagerInfo Info = Villagers.GetInfo(ActiveSlot.Villager);
+                if (Info != null)
+                {
+                    ActiveSlot.Character = LoadVillagerCharacter(Info.CharacterName);
+                }
+            }
+
+            Villagers.Place(Ground, Floor.ListSceneFunction, true, Player.Position);
+            StepVillagerCharacters();
+        }
+
+        /// <summary>
+        /// _LOAD_VILLAGER on a town map with no georama: the hour's villagers chosen and loaded, each at its own place on the map's parts.
+        /// </summary>
+        private void LoadFixedMapVillagers()
+        {
+            TownPeriod = DungeonPartSet.GetTimePeriod(Floor.PartSet.Clock);
+            Villagers.Select(TownPeriod);
+            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            {
+                GeoramaVillagerInfo Info = Villagers.GetInfo(ActiveSlot.Villager);
+                if (Info != null)
+                {
+                    ActiveSlot.Character = LoadVillagerCharacter(Info.CharacterName);
+                }
+            }
+
+            Villagers.PlaceOnFixedMap(Floor.ListSceneFunction, Floor.PartSet.ListGround);
+            StepVillagerCharacters();
+        }
+
+        /// <summary>
+        /// _LOAD_IN_VILLAGER and _LOAD_OUT_VILLAGER: the villager stands in the slot in its first motion, always shown (event_status 1, no
+        /// walk of its own).
+        /// </summary>
+        public void LoadVillager(int Slot, int Villager, string CharacterName, Vector3 Position, float Turn, bool IsTalkable)
+        {
+            if (Villagers == null || Slot < 0 || Slot >= GeoramaVillagers.SlotCount)
+            {
+                return;
+            }
+
+            GeoramaVillager ActiveSlot = Villagers.ArraySlot[Slot];
+            ActiveSlot.Clear();
+            ActiveSlot.Villager = Villager;
+            ActiveSlot.Character = LoadVillagerCharacter(CharacterName);
+            ActiveSlot.IsPlaced = true;
+            ActiveSlot.Walks = true;
+            ActiveSlot.IsTalkable = IsTalkable && Villagers.GetInfo(Villager) != null;
+            ActiveSlot.IsDrawEnabled = true;
+            ActiveSlot.IsSequenceEnabled = false;
+            ActiveSlot.Position = Position;
+            ActiveSlot.Turn = Turn;
+            ActiveSlot.HomePosition = Position;
+            ActiveSlot.HomeTurn = Turn;
+            ActiveSlot.Alpha = GeoramaVillager.FullAlpha;
+            ActiveSlot.IsNearCamera = true;
+            ActiveSlot.Motion = GeoramaVillager.StandMotion;
+            StepVillagerCharacters();
+        }
+
+        public int GetTalkVillager()
+        {
+            if (Villagers == null || TalkSlot == GeoramaVillagers.NoSlot)
+            {
+                return GeoramaVillager.NoVillager;
+            }
+
+            return Villagers.ArraySlot[TalkSlot].Villager;
+        }
+
+        public bool IsInInterior()
+        {
+            return SceneMap != null && SceneMap.IsInterior;
+        }
+
+        public float GetClockHour()
+        {
+            return DungeonPartSet.GetHour(GetTownClock());
+        }
+
+        public int GetTimePeriod()
+        {
+            return DungeonPartSet.GetTimePeriod(GetTownClock());
+        }
+
+        private float GetTownClock()
+        {
+            if (TownFloor != null)
+            {
+                return TownFloor.PartSet.Clock;
+            }
+
+            if (Floor == null)
+            {
+                return 0f;
+            }
+
+            return Floor.PartSet.Clock;
+        }
+
+        public void SetWorkFlag(int Index, int Value)
+        {
+            if (Index >= 0 && Index < WorkFlagCount)
+            {
+                ArrayWorkFlag[Index] = Value;
+            }
+        }
+
+        public void GetDungeonStatus(int Dungeon, out int EntryCount, out int DeepestFloor)
+        {
+            EntryCount = 0;
+            DeepestFloor = DungeonRecord.NotEntered;
+            if (Dungeon < 0 || Dungeon >= ListDungeonRecord.Count)
+            {
+                return;
+            }
+
+            DeepestFloor = ListDungeonRecord[Dungeon].FloorReached;
+            if (DeepestFloor != DungeonRecord.NotEntered)
+            {
+                EntryCount = 1;
+            }
+        }
+
+        public bool HasItemAnywhere(DungeonBoxItem Item)
+        {
+            if (HasItem(Item))
+            {
+                return true;
+            }
+
+            if (Item.Kind != DungeonBoxItem.BoxItemKinds.Item)
+            {
+                return false;
+            }
+
+            Item Definition = GetBoxItemDefinition(Item);
+            foreach (OwnedItem StoredItem in Storage.ArrayItem)
+            {
+                if (StoredItem != null && StoredItem.Definition == Definition)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public int GetObtainedPlotCount(int TownScriptNumber)
+        {
+            GeoramaGround Ground = GetGeorama();
+            if (Ground != null && Ground.Town.ScriptNumber == TownScriptNumber)
+            {
+                return Ground.GetObtainedPlotCount();
+            }
+
+            foreach (GeoramaTownSave ActiveSave in DicTownSave.Values)
+            {
+                if (ActiveSave.Town != null && ActiveSave.Town.ScriptNumber == TownScriptNumber)
+                {
+                    return ActiveSave.GetObtainedPlotCount();
+                }
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// _SSKILL_GET: skill_owned[character]; Toan's (0) lets his charge reach its last level, the Windmill Slash.
+        /// </summary>
+        public void GrantSkill(int Character)
+        {
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember.StartingWeapon.Owner == Character)
+                {
+                    ActiveMember.Player.HasChargeSkill = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// EdAddMaxItem: the bag grows (or shrinks) by Amount, kept within 0 and 100.
+        /// </summary>
+        public void AddPackCells(int Amount)
+        {
+            Pack.Size = Math.Max(0, Math.Min(ItemPack.MaximumSize, Pack.Size + Amount));
+        }
+
+        /// <summary>
+        /// TecGetMes: system message 50, '"Windmill Slash" mastered.'
+        /// </summary>
+        public void ShowSkillMessage(int Technique)
+        {
+            string Name = string.Empty;
+            if (Technique >= 0 && Technique < ArrayTechniqueName.Length)
+            {
+                Name = ArrayTechniqueName[Technique];
+            }
+
+            Message = "\"" + Name + "\" mastered.";
+            MessageTicksLeft = ScriptItemMessageTicks;
+            IsMessageKeyed = true;
+        }
+
+        /// <summary>
+        /// MaxUpMes: system message 51, "Allows you to carry N items."; a negative size is the bag's own.
+        /// </summary>
+        public void ShowPackSizeMessage(int Size)
+        {
+            if (Size < 0)
+            {
+                Size = Pack.Size;
+            }
+
+            Message = "Allows you to carry " + Size + " items.";
+            MessageTicksLeft = ScriptItemMessageTicks;
+            IsMessageKeyed = true;
+        }
+
+        public void StartDayBanner()
+        {
+            DayBanner.Start();
+        }
+
+        public void ClearDayBanner()
+        {
+            DayBanner.Clear();
+        }
+
+        public int GetDay()
+        {
+            return TownDay;
+        }
+
+        public int GetWorkFlag(int Index)
+        {
+            if (Index < 0 || Index >= WorkFlagCount)
+            {
+                return 0;
+            }
+
+            return ArrayWorkFlag[Index];
+        }
+
+        /// <summary>
+        /// EdLoadVillager: the villager's pack (chara/name.chr beside the town's map) from its info.cfg, with its model. Reported once missing.
+        /// </summary>
+        private DungeonEventCharacter LoadVillagerCharacter(string CharacterName)
+        {
+            DungeonSceneMap Town = SceneMap;
+            if (TownSceneMap != null)
+            {
+                Town = TownSceneMap;
+            }
+
+            // EdLoadVillager: the pack's info.cfg, else the cfg named after it (Dark Heaven Castle's Fairy King, c03p.chr's c03p.cfg).
+            string PackPath = Town.Folder + VillagerFolder + CharacterName + VillagerExtension;
+            DungeonEventModel Definition = Dungeon.GetEventModel(PackPath, MapNpcConfigName);
+            if (Definition == null)
+            {
+                Definition = Dungeon.GetEventModel(PackPath, CharacterName + VillagerConfigExtension);
+            }
+
+            if (Definition == null)
+            {
+                AddScriptWarning("No villager " + PackPath + " " + MapNpcConfigName);
+                return null;
+            }
+
+            DungeonEventCharacter NewCharacter = new DungeonEventCharacter(Definition, GetEventModel(Definition.PackPath, Definition.ModelName));
+            NewCharacter.IsShadowDrawn = false;
+            NewCharacter.SetMotion(GeoramaVillager.StandMotion, false, false);
+            return NewCharacter;
+        }
+
+        /// <summary>
+        /// The villagers' characters stand where their slots are, turned and fading as they are, in their motion, and step.
+        /// </summary>
+        private void StepVillagerCharacters()
+        {
+            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            {
+                DungeonEventCharacter ActiveCharacter = ActiveSlot.Character;
+                if (ActiveCharacter == null)
+                {
+                    continue;
+                }
+
+                ActiveCharacter.Position = ActiveSlot.Position;
+                ActiveCharacter.Rotation = new Vector3(0f, ActiveSlot.Turn, 0f);
+                ActiveCharacter.SetMotion(ActiveSlot.Motion, false, false);
+                ActiveCharacter.AmbientAlpha = ActiveSlot.Alpha;
+                ActiveCharacter.IsDrawn = ActiveSlot.IsDrawEnabled && ActiveSlot.IsDrawn;
+                ActiveCharacter.Step();
+            }
+        }
+
+        private void DrawVillagers()
+        {
+            if (Villagers == null)
+            {
+                return;
+            }
+
+            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            {
+                if (ActiveSlot.Character != null && ActiveSlot.Character.IsDrawn)
+                {
+                    ActiveSlot.Character.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+                }
+            }
+        }
+
+        /// <summary>
+        /// A walk tick of the villagers: EdMoveVillager in town, the house's own in an interior; then each shown villager keeps the player 7
+        /// out of it and his width more (the wall EdSetNPCCollision stands in front of it, which CheckWidth keeps him 5 from).
+        /// </summary>
+        private void UpdateVillagers()
+        {
+            if (Villagers == null)
+            {
+                return;
+            }
+
+            if (IsInInterior() || Floor.Georama == null)
+            {
+                // An interior's and a georama-less map's villagers stand where they were put.
+                Villagers.UpdateInterior();
+            }
+            else
+            {
+                Vector3 CameraDirection = Camera.Target - Camera.Position;
+                Villagers.Update(Player.Position, Camera.Position, CameraDirection, Floor.Georama, Floor.Collision);
+            }
+
+            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            {
+                if (!ActiveSlot.IsUsed || !ActiveSlot.IsPlaced || !ActiveSlot.IsDrawEnabled)
+                {
+                    continue;
+                }
+
+                Vector3 Away = Player.Position - ActiveSlot.Position;
+                Away.Y = 0f;
+                float Reach = GeoramaVillager.BodyWidth + DungeonCollision.WidthRadius;
+                float Distance = Away.Length();
+                if (Distance < Reach && Distance > 0f && Math.Abs(Player.Position.Y - ActiveSlot.Position.Y) <= GeoramaVillagers.PlayerBodyHeight)
+                {
+                    Player.Position += Away / Distance * (Reach - Distance);
+                }
+            }
+
+            StepVillagerCharacters();
+        }
+
+        /// <summary>
+        /// The talk start (ebattle's walk tick): near a villager the player can talk to, its talk event runs every tick when it has one (Jibubu's
+        /// program 11, which talks on OK itself); otherwise OK runs program 256, which sets the talk up.
+        /// </summary>
+        private void StartNearTalk(int PadBits)
+        {
+            if (Villagers == null)
+            {
+                return;
+            }
+
+            int Slot = Villagers.FindTalkTarget(Player.Position);
+            TalkTargetSlot = Slot;
+            if (Slot == GeoramaVillagers.NoSlot)
+            {
+                return;
+            }
+
+            GeoramaVillagerInfo Info = Villagers.GetInfo(Villagers.ArraySlot[Slot].Villager);
+            int Program = 0;
+            if (Info != null && Info.HasTalkEvent)
+            {
+                Program = Info.TalkEvent;
+            }
+            else if ((PadBits & TownPadConfirm) != 0)
+            {
+                Program = TalkProgram;
+            }
+
+            if (Program <= 0 || !EventScript.HasProgram(Program))
+            {
+                return;
+            }
+
+            TalkSlot = Slot;
+            StartTownProgram(Program, PadBits);
+        }
+
+        /// <summary>
+        /// Once a town or house program ends: its _FADEOUT_TO_EVENT program runs, or the talk it set up opens (_SET_RETURN_CODE(9)).
+        /// </summary>
+        private void AfterTownProgram()
+        {
+            if (SceneMap == null || !SceneMap.IsWalkable)
+            {
+                return;
+            }
+
+            if (EventScript.FadeOutEvent != DungeonEventScript.NoFadeOutEvent)
+            {
+                int FadeOutEvent = EventScript.FadeOutEvent;
+                EventScript.FadeOutEvent = DungeonEventScript.NoFadeOutEvent;
+                if (EventScript.HasProgram(FadeOutEvent))
+                {
+                    StartTownProgram(FadeOutEvent, 0);
+                }
+
+                return;
+            }
+
+            if (EventScript.ReturnCode == DungeonEventScript.TalkReturnCode && Villagers != null && TalkSlot != GeoramaVillagers.NoSlot)
+            {
+                GeoramaVillager Talker = Villagers.ArraySlot[TalkSlot];
+                int CameraView = 0;
+                if (Talker.Walks)
+                {
+                    CameraView = GameRandom.Next(GeoramaTalk.CameraViewCount);
+                }
+
+                Talk.Open(TalkSlot, Talker.Villager, CameraView, EventScript.ListTalkMessage, EventScript.TalkSelectKind, EventScript.TalkSelectMessage,
+                    EventScript);
+                Player.StartScene(Player.Position, Player.Facing);
+                EventPlayerSeconds = 0f;
+                Player.PoseScene(GeoramaVillager.StandMotion, EventPlayerSeconds);
+                return;
+            }
+
+            TalkSlot = GeoramaVillagers.NoSlot;
+        }
+
+        /// <summary>
+        /// A talk tick (TalkMode): the player and the villager turn to each other, the others fade out at once, the camera stands beside the two
+        /// in town; once the talk ends the player walks again.
+        /// </summary>
+        private void UpdateTalk(int PadBits)
+        {
+            GeoramaVillager Talker = Villagers.ArraySlot[Talk.Slot];
+            bool IsOpen = Talk.Update((PadBits & TownPadConfirm) != 0, (PadBits & TownPadCancel) != 0, (PadBits & TownPadUp) != 0,
+                (PadBits & TownPadDown) != 0, EventScript);
+            GeoramaGround Ground = GetGeorama();
+            if (Talk.IsHomeAsked)
+            {
+                Talk.IsHomeAsked = false;
+                if (Ground != null && Talk.Villager >= 0 && Talk.Villager < GeoramaGround.VillagerSaveCount)
+                {
+                    Ground.ArrayVillagerFlags[Talk.Villager] |= GeoramaGround.AskedHomeFlag;
+                }
+            }
+
+            Vector3 Look = Talker.Position - Player.Position;
+            float PlayerYaw = (float)Math.Atan2(Look.X, Look.Z);
+            Player.Facing = GeoramaEditor.StepAngle(Player.Facing, PlayerYaw, GeoramaTalk.TurnStep);
+            Talker.Turn = GeoramaEditor.StepAngle(Talker.Turn, MathHelper.WrapAngle(PlayerYaw + MathHelper.Pi), GeoramaTalk.TurnStep);
+            Talker.IsSequenceEnabled = false;
+            Talker.Motion = Talk.GetVillagerMotion();
+            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            {
+                ActiveSlot.AlphaStepOverride = GeoramaVillager.FullAlpha;
+                ActiveSlot.IsNearCamera = ActiveSlot == Talker;
+                if (ActiveSlot != Talker)
+                {
+                    ActiveSlot.PlayStep();
+                }
+
+                ActiveSlot.StepAlpha();
+            }
+
+            StepVillagerCharacters();
+            EventPlayerSeconds += TickSeconds;
+            Player.PoseScene(GeoramaVillager.StandMotion, EventPlayerSeconds);
+            if (!IsInInterior())
+            {
+                Vector3 Eye;
+                Vector3 LookAt;
+                Talk.GetCamera(Player.Position, Talker.Position, out Eye, out LookAt);
+                Camera.ShowScene(Eye, LookAt);
+            }
+            else
+            {
+                UpdateWalkCamera();
+            }
+
+            // GetScrPosFromChar: each one's point 0.85 of its body height up.
+            Vector3 PlayerScreen = ProjectToScreen(Player.Position + new Vector3(0f, BalloonPointHeight * Character.Height, 0f));
+            float TalkerHeight = 0f;
+            if (Talker.Character != null)
+            {
+                TalkerHeight = Talker.Character.Definition.BodyHeight;
+            }
+
+            Vector3 TalkerScreen = ProjectToScreen(Talker.Position + new Vector3(0f, BalloonPointHeight * TalkerHeight, 0f));
+            Talk.PlaceBubble(new Point((int)PlayerScreen.X, (int)PlayerScreen.Y), new Point((int)TalkerScreen.X, (int)TalkerScreen.Y));
+
+            if (!IsOpen)
+            {
+                Talker.Motion = GeoramaVillager.StandMotion;
+                Player.EndScene(Player.Position, Player.Facing);
+                if (!IsInInterior())
+                {
+                    Camera.Reset(Player.Position, Player.Facing);
+                }
+
+                if (Talk.ShopNumber != GeoramaTalk.NoShop)
+                {
+                    OpenShop(Talk.ShopNumber);
+                }
+                else if (Talk.EventNumber != GeoramaTalk.NoEvent && EventScript.HasProgram(Talk.EventNumber))
+                {
+                    StartTownProgram(Talk.EventNumber, 0);
+                }
+
+                TalkSlot = GeoramaVillagers.NoSlot;
+            }
+
+            Floor.Update();
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// The walking camera: an interior's fixed camera (its CAMERA record) looks at 17 over the player through the cfg's PROJECTION, a town's
+        /// follows him.
+        /// </summary>
+        private void UpdateWalkCamera()
+        {
+            if (Floor.HasFixedCamera)
+            {
+                float Projection = DungeonCamera.ProjectionScale;
+                if (Floor.PartSet.Projection != DungeonPartSet.NoProjection)
+                {
+                    Projection = Floor.PartSet.Projection;
+                }
+
+                Camera.ShowScene(Floor.FixedCameraEye, Player.Position + new Vector3(0f, InteriorCameraLift, 0f), 0f, Projection);
+                return;
+            }
+
+            Camera.Update(Player.Position, Player.Facing, GetStickX(), false, Vector3.Zero, Floor.CameraCollision);
+        }
+
+        /// <summary>
+        /// EditLoop's NowTime: the town clock goes on while the player walks, the lights with it; a new part of the day runs program 132, which
+        /// chooses the villagers again.
+        /// </summary>
+        private void StepTownClock()
+        {
+            if (IsInInterior() || Floor.Georama == null || Floor.PartSet.IsTimeStopped)
+            {
+                return;
+            }
+
+            float OldClock = Floor.PartSet.Clock;
+            float Clock = OldClock + TownClockStep * Options.TownTimeFactor;
+            if (OldClock < NewDayClock && Clock >= NewDayClock)
+            {
+                TownDay = Math.Min(TownDay + 1, DayLimit);
+            }
+
+            if (Clock >= TownClockLoop)
+            {
+                Clock -= TownClockLoop;
+            }
+
+            Floor.PartSet.Clock = Clock;
+            Floor.PartSet.ApplyClock();
+            int Period = DungeonPartSet.GetTimePeriod(Clock);
+            if (Period != TownPeriod)
+            {
+                TownPeriod = Period;
+                if (EventScript.HasProgram(PeriodProgram))
+                {
+                    StartTownProgram(PeriodProgram, 0);
+                }
+            }
+        }
+
+        /// <summary>
+        /// EdGetEvent and SearchMapJump on OK: in town, the door the player faces within 10 of runs its program with its place, turn and camera
+        /// (_GET_V_ARG), or opens on its interior; in a house, the way out (link 0) opens on the town.
+        /// </summary>
+        private bool OpenNearDoor(int PadBits)
+        {
+            bool IsInside = IsInInterior();
+            float Range = GeoramaDoor.TownFacingRange;
+            if (IsInside)
+            {
+                Range = GeoramaDoor.InteriorFacingRange;
+            }
+
+            foreach (GeoramaDoor NearDoor in Floor.ListDoor)
+            {
+                if (NearDoor.IsDungeonWay || !NearDoor.IsReached(Player.Position, Player.Facing, Range))
+                {
+                    continue;
+                }
+
+                if (IsInside)
+                {
+                    if (NearDoor.LinkNumber != 0)
+                    {
+                        continue;
+                    }
+
+                    StartDoorOut(NearDoor, DungeonEventScript.NoMapEvent);
+                    return true;
+                }
+
+                if (NearDoor.Program > GeoramaDoor.NoProgram && EventScript.HasProgram(NearDoor.Program))
+                {
+                    EventScript.ArrayVectorArgument[0] = NearDoor.Position;
+                    EventScript.ArrayVectorArgument[1] = new Vector3(0f, NearDoor.Turn, 0f);
+                    EventScript.ArrayVectorArgument[2] = NearDoor.CameraPosition;
+                    StartTownProgram(NearDoor.Program, PadBits);
+                    return true;
+                }
+
+                StartDoorIn(NearDoor, NearDoor.InteriorName, NearDoor.Plot, DungeonEventScript.NoMapEvent);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// GotoInterior: the screen fades out over 100; through a door the player stands on it in its motion, the camera at its extent looking at
+        /// him, its sound at 100. A script's way in (_GOTO_INTERIOR) has neither.
+        /// </summary>
+        private void StartDoorIn(GeoramaDoor Door, string InteriorName, int Plot, int StartEvent)
+        {
+            IsDoorRunning = true;
+            IsDoorEntering = true;
+            IsDoorFromScript = Door == null;
+            OpenedDoor = Door;
+            DoorTicksLeft = DoorInTicks;
+            DoorInterior = InteriorName;
+            DoorPlot = Plot;
+            DoorStartEvent = StartEvent;
+            DoorSoundKind = GeoramaDoor.NoSound;
+            DoorMotion = 0;
+            TownPlayerPosition = Player.Position;
+            TownPlayerFacing = Player.Facing;
+            Player.StartScene(Player.Position, Player.Facing);
+            if (Door != null)
+            {
+                DoorSoundKind = Door.SoundKind;
+                DoorMotion = GeoramaDoor.GetMotion(Door.SoundKind, false);
+                Player.StartScene(Door.Position, Door.Turn);
+                Camera.ShowScene(Door.CameraPosition, Door.Position + new Vector3(0f, DoorCameraLift, 0f));
+            }
+
+            EventPlayerSeconds = 0f;
+            Player.PoseScene(DoorMotion, EventPlayerSeconds);
+            EventScript.FadeOut(DoorFadeTicks);
+        }
+
+        /// <summary>
+        /// edit_in's way out: through the door the player stands at its side in its motion, its sound at 100; the count runs out over 140
+        /// behind a fade of 100. A script's way out (_GOTO_OUTSIDE) has neither, and names the town's program to run outside.
+        /// </summary>
+        private void StartDoorOut(GeoramaDoor Door, int Program)
+        {
+            IsDoorRunning = true;
+            IsDoorEntering = false;
+            IsDoorFromScript = Door == null;
+            OpenedDoor = Door;
+            DoorTicksLeft = DoorOutTicks;
+            OutsideProgram = Program;
+            DoorSoundKind = GeoramaDoor.NoSound;
+            DoorMotion = 0;
+            Player.StartScene(Player.Position, Player.Facing);
+            if (Door != null)
+            {
+                DoorSoundKind = Door.SoundKind;
+                DoorMotion = GeoramaDoor.GetMotion(Door.SoundKind, Door.Side == GeoramaDoor.SideA);
+                Player.StartScene(Door.StandPosition, Door.StandTurn);
+            }
+
+            EventPlayerSeconds = 0f;
+            Player.PoseScene(DoorMotion, EventPlayerSeconds);
+            EventScript.FadeOut(DoorFadeTicks);
+        }
+
+        /// <summary>
+        /// A door tick: the count goes down, the open sound plays at 100; in goes once below 150 with the fade over, out once below 0.
+        /// </summary>
+        private void UpdateDoor()
+        {
+            --DoorTicksLeft;
+            EventPlayerSeconds += TickSeconds;
+            Player.PoseScene(DoorMotion, EventPlayerSeconds);
+            if (DoorTicksLeft == DoorSoundTicks)
+            {
+                PlayDoorSound(GeoramaDoor.GetOpenSound(DoorSoundKind));
+            }
+
+            if (IsDoorEntering && DoorTicksLeft < DoorLoadTicks && EventScript.IsFadeOver())
+            {
+                EnterInterior();
+            }
+            else if (!IsDoorEntering && DoorTicksLeft < 0)
+            {
+                LeaveInterior();
+            }
+
+            Floor.Update();
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        private void PlayDoorSound(int Sound)
+        {
+            if (Sound != GeoramaDoor.NoSound)
+            {
+                Player.Sounds.Play(Sound);
+            }
+        }
+
+        /// <summary>
+        /// edit_in's start: the house's map for the part of the day (m, e or n), its script with the town's talk messages, its lights and
+        /// projection; the player on its door facing in, the close sound, the start event (128 unless given) and a fade in over 64.
+        /// </summary>
+        private void EnterInterior()
+        {
+            IsDoorRunning = false;
+            DungeonSceneMap InteriorMap = new DungeonSceneMap(SceneMap, DoorInterior, GetTimePeriod());
+            List<string> ListInteriorHidden = new List<string>();
+            GeoramaGround DoorGround = Floor.Georama;
+            if (DoorGround != null && DoorPlot >= 0 && DoorPlot < GeoramaMapInfo.PlotCount)
+            {
+                // EdInteriorJumpID: the link of the house's MAPJUMP that names this interior (0 when none does).
+                int DoorLink = 0;
+                foreach (DungeonMapJump ActiveMapJump in DoorGround.MapInfo.ArrayPlotMapJump[DoorPlot])
+                {
+                    if (ActiveMapJump.MapName == DoorInterior)
+                    {
+                        DoorLink = ActiveMapJump.LinkNumber;
+                    }
+                }
+
+                DoorGround.GetInteriorObjects(DoorPlot, DoorLink, InteriorMap.ListSwitchObjectName, ListInteriorHidden);
+            }
+            if (!CheckFile(BrightSkyContent.DataPath + InteriorMap.EventScriptPath + MonsterScript.FileExtension)
+                || !CheckFile(BrightSkyContent.DataPath + InteriorMap.ConfigPath))
+            {
+                Player.EndScene(TownPlayerPosition, TownPlayerFacing);
+                Camera.Reset(Player.Position, Player.Facing);
+                EventScript.FadeIn(DoorFadeInTicks);
+                return;
+            }
+
+            Floor.TownSounds.StopAll(Player.Sounds);
+            TownFloor = Floor;
+            TownSceneMap = SceneMap;
+            TownEventScript = EventScript;
+            SceneMap = InteriorMap;
+            EventScript = new DungeonEventScript(new MonsterScript(InteriorMap.EventScriptPath), Dungeon, this, GameRandom);
+            if (File.Exists(BrightSkyContent.DataPath + InteriorMap.TalkMessagePath))
+            {
+                EventScript.SetTalkMessages(File.ReadAllBytes(BrightSkyContent.DataPath + InteriorMap.TalkMessagePath));
+            }
+
+            EventScript.SetMainCharacterBase(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName);
+            Floor = new DungeonFloor(GraphicsDevice, Content, InteriorMap, DicFloorModelByPath, MapTextures);
+            foreach (string MissingModelPath in Floor.ListMissingModelPath)
+            {
+                ListLoadError.Add("Missing " + MissingModelPath);
+            }
+
+            foreach (string HiddenName in ListInteriorHidden)
+            {
+                Floor.SetObjectShown(HiddenName, false);
+            }
+
+            LoadMapNpcs();
+            if (Floor.PartSet.MusicNumber != DungeonPartSet.NoMusic)
+            {
+                PlayMusic(Floor.PartSet.MusicNumber);
+            }
+
+            // A house of a map with no georama (Yellow Drops' s2201) has no villagers of the town to put away.
+            if (Villagers != null)
+            {
+                Villagers.ClearSlots();
+            }
+
+            TalkSlot = GeoramaVillagers.NoSlot;
+            GeoramaDoor WayOut = GetInteriorWayOut();
+            Vector3 Arrival = Vector3.Zero;
+            float ArrivalFacing = 0f;
+            if (WayOut != null)
+            {
+                Arrival = WayOut.Position;
+                ArrivalFacing = MathHelper.WrapAngle(MathHelper.Pi + WayOut.Turn);
+            }
+
+            Player.EndScene(Arrival, ArrivalFacing);
+            Player.ResetMovePower();
+            Camera.Reset(Player.Position, Player.Facing);
+            UpdateWalkCamera();
+            TownWalkTicks = 0;
+            PlayDoorSound(GeoramaDoor.GetCloseSound(DoorSoundKind));
+            int StartEvent = DoorStartEvent;
+            if (StartEvent == DungeonEventScript.NoMapEvent)
+            {
+                StartEvent = TownStartProgram;
+            }
+
+            if (EventScript.HasProgram(StartEvent))
+            {
+                StartTownProgram(StartEvent, 0);
+            }
+
+            if (!EventScript.HasFade())
+            {
+                EventScript.FadeIn(DoorFadeInTicks);
+            }
+        }
+
+        /// <summary>
+        /// The house's door to the town (link 0), where the player arrives.
+        /// </summary>
+        private GeoramaDoor GetInteriorWayOut()
+        {
+            foreach (GeoramaDoor ActiveDoor in Floor.ListDoor)
+            {
+                if (ActiveDoor.LinkNumber == 0)
+                {
+                    return ActiveDoor;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Back in town (edit_in's end): the player at the house's door facing out, the camera at its extent following him, the town's music,
+        /// the close sound, a fade in over 64, the hour's villagers again, then the program _GOTO_OUTSIDE named.
+        /// </summary>
+        private void LeaveInterior()
+        {
+            IsDoorRunning = false;
+            string LeftInterior = SceneMap.InteriorName;
+            DisposeFloorSky();
+            Floor = TownFloor;
+            SceneMap = TownSceneMap;
+            EventScript = TownEventScript;
+            TownFloor = null;
+            TownSceneMap = null;
+            TownEventScript = null;
+            Camera.SetProjectionScale(DungeonCamera.ProjectionScale);
+            GeoramaDoor TownDoor = Floor.GetDoorTo(LeftInterior);
+            if (TownDoor != null)
+            {
+                Player.EndScene(TownDoor.Position, MathHelper.WrapAngle(TownDoor.Turn + MathHelper.Pi));
+                Vector3 ToEye = TownDoor.CameraPosition - TownDoor.Position;
+                Camera.Reset(Player.Position, Player.Facing, MathHelper.WrapAngle((float)Math.Atan2(ToEye.X, ToEye.Z) - Player.Facing));
+            }
+            else
+            {
+                Player.EndScene(TownPlayerPosition, TownPlayerFacing);
+                Camera.Reset(Player.Position, Player.Facing);
+            }
+
+            Player.ResetMovePower();
+            if (OutsideMusic != DungeonMusic.NoMusic)
+            {
+                PlayMusic(OutsideMusic);
+                OutsideMusic = DungeonMusic.NoMusic;
+            }
+            else if (Floor.PartSet.MusicNumber != DungeonPartSet.NoMusic)
+            {
+                PlayMusic(Floor.PartSet.MusicNumber);
+            }
+
+            if (!(IsDoorFromScript && LeftInterior == SilentExitInterior))
+            {
+                PlayDoorSound(GeoramaDoor.GetCloseSound(DoorSoundKind));
+            }
+
+            TownWalkTicks = 0;
+            TalkSlot = GeoramaVillagers.NoSlot;
+            LoadVillagers();
+            bool IsProgramStarted = false;
+            if (OutsideProgram >= 0 && EventScript.HasProgram(OutsideProgram))
+            {
+                int Program = OutsideProgram;
+                OutsideProgram = DungeonEventScript.NoMapEvent;
+                IsProgramStarted = true;
+                StartTownProgram(Program, 0);
+            }
+
+            // The town's script still holds the way in's fade out unless a program started since.
+            if (!IsProgramStarted || !EventScript.HasFade())
+            {
+                EventScript.FadeIn(DoorFadeInTicks);
+            }
+        }
+
+        /// <summary>
+        /// EditLoad as a town map opens: the town's save puts its parts, chips and villagers back on the empty ground. A town never seen starts
+        /// as a new game's (nothing found) or, with IsDeveloperTownStart, as the developer's layout. Then the wishes are checked and drawn.
+        /// </summary>
+        private void OpenTownGeorama(DungeonSceneMap TownMap)
+        {
+            GeoramaGround Ground = Floor.Georama;
+            bool IsNewTown = !DicTownSave.ContainsKey(Ground.Town.TownNumber);
+            GeoramaTownSave TownSave = GetTownSave(Ground.Town);
+            if (IsNewTown && IsDeveloperTownStart)
+            {
+                Ground.UnlockDeveloperParts();
+                if (File.Exists(BrightSkyContent.DataPath + TownMap.LayoutPath))
+                {
+                    Ground.LoadLayout(File.ReadAllBytes(BrightSkyContent.DataPath + TownMap.LayoutPath));
+                }
+                else
+                {
+                    ListLoadError.Add("Missing " + BrightSkyContent.DataPath + TownMap.LayoutPath);
+                }
+            }
+            else
+            {
+                TownSave.Restore(Ground);
+            }
+
+            Ground.StoryProgress = GetGameIntFlag(StoryIntFlag);
+            Ground.RequestCheck();
+            Floor.SyncGeorama(GraphicsDevice, Content);
+        }
+
+        /// <summary>
+        /// EditSave as the town map closes: what the player built stays for the next visit. Once the scene map is left its floor stays behind
+        /// until the next one loads, and is no longer kept (a loaded save may have replaced the town since).
+        /// </summary>
+        private void KeepTownGeorama()
+        {
+            if (SceneMap != null && GetGeorama() != null)
+            {
+                GetTownSave(GetGeorama().Town).Keep(GetGeorama());
+            }
+        }
+
+        /// <summary>
+        /// InitMenuMove(MENU_MOVE_WORLD_MAP) as the town menu opens: the furthest region's map (IsLoadMapNo), the map Toan stands on, and by place
+        /// whether it was visited (GetVisitInfo: the maps entered, the dungeons entered, Matataki always) and whether Bright Sky has its map.
+        /// </summary>
+        private void PrepareWorldMap()
+        {
+            if (IsGameCleared && SetVisitedMap.Contains(WorldMapCastleApproachMap))
+            {
+                SetVisitedMap.Add(WorldMapDemonShaftMap);
+            }
+
+            bool[] ArrayVisited = new bool[WorldMapPage.PlaceCount];
+            bool[] ArrayReachable = new bool[WorldMapPage.PlaceCount];
+            for (int P = 0; P < WorldMapPage.PlaceCount; ++P)
+            {
+                int Target = WorldMapPage.ArrayPlaceMap[P];
+                if (Target >= WorldMapDungeonMaps)
+                {
+                    int TargetDungeon = FindDungeonIndex(Target - WorldMapDungeonMaps);
+                    ArrayReachable[P] = TargetDungeon >= 0;
+                    ArrayVisited[P] = TargetDungeon >= 0 && ListDungeonRecord[TargetDungeon].FloorReached != DungeonRecord.NotEntered;
+                }
+                else
+                {
+                    int TargetDungeon;
+                    ArrayReachable[P] = FindWorldMapSceneMap(Target, out TargetDungeon) != null;
+                    ArrayVisited[P] = SetVisitedMap.Contains(Target) || Target == WorldMapMatatakiMap;
+                }
+            }
+
+            bool[] ArrayDungeonEntered = new bool[WorldMapPage.RegionCount];
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                int Number = ListDungeonSetup[D].Number;
+                if (Number >= 0 && Number < ArrayDungeonEntered.Length && ListDungeonRecord[D].FloorReached != DungeonRecord.NotEntered)
+                {
+                    ArrayDungeonEntered[Number] = true;
+                }
+            }
+
+            int Region = WorldMapPage.GetRegion(SetVisitedMap, ArrayDungeonEntered);
+            CharacterModel MapModel = GetOptionalModel(BrightSkyContent.GetPackedModelPath(WorldMapPage.GetPackPath(Region), WorldMapPage.GetModelMember(Region)));
+            MenuBar.PrepareWorldMap(MapModel, GetResumeMapNumber() - 1, ArrayVisited, ArrayReachable);
+        }
+
+        /// <summary>
+        /// The dungeon of that number (the game's, Divine Beast Cave 0), -1 when Bright Sky has none.
+        /// </summary>
+        private int FindDungeonIndex(int Number)
+        {
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                if (ListDungeonSetup[D].Number == Number)
+                {
+                    return D;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// The dungeon whose scene maps hold the map (counted from 1, as _MAP_JUMP gives it), and that scene map; -1 and null when none does.
+        /// </summary>
+        private int FindSceneMapDungeon(int MapNumber, out DungeonSceneMap FoundMap)
+        {
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                FoundMap = ListDungeonSetup[D].GetSceneMap(MapNumber);
+                if (FoundMap != null)
+                {
+                    return D;
+                }
+            }
+
+            FoundMap = null;
+            return -1;
+        }
+
+        /// <summary>
+        /// The walkable scene map of the game's map number among Bright Sky's dungeons, and its dungeon; null when there is none.
+        /// </summary>
+        private DungeonSceneMap FindWorldMapSceneMap(int MapNumber, out int DungeonOfMap)
+        {
+            DungeonOfMap = -1;
+            for (int D = 0; D < ListDungeonSetup.Count; ++D)
+            {
+                DungeonSceneMap FoundMap = ListDungeonSetup[D].GetSceneMap(MapNumber + 1);
+                if (FoundMap != null && FoundMap.IsWalkable)
+                {
+                    DungeonOfMap = D;
+                    return FoundMap;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// MapJump from the world map: a dungeon's place opens its entrance board on its floors (the game's dungeon entrance); a town's or a
+        /// field's opens its map with its own start (program 128), loading its dungeon first when it is another's.
+        /// </summary>
+        private void JumpFromWorldMap(int TargetMap)
+        {
+            if (TargetMap >= WorldMapDungeonMaps)
+            {
+                int TargetDungeon = FindDungeonIndex(TargetMap - WorldMapDungeonMaps);
+                if (TargetDungeon < 0)
+                {
+                    return;
+                }
+
+                ReturnToEntrance();
+                EntranceMenu.Open(TargetDungeon);
+                EntranceMenu.OpenFloors();
+                return;
+            }
+
+            int MapDungeon;
+            DungeonSceneMap TargetSceneMap = FindWorldMapSceneMap(TargetMap, out MapDungeon);
+            if (TargetSceneMap == null)
+            {
+                return;
+            }
+
+            OldMapNumber = GetShownMapNumber();
+            LeaveSceneMap();
+            if (MapDungeon != DungeonIndex || Dungeon == null)
+            {
+                if (!LoadDungeon(MapDungeon))
+                {
+                    return;
+                }
+            }
+
+            StartSceneMap(TargetSceneMap, DungeonEventScript.NoMapEvent);
+        }
+
+        /// <summary>
+        /// The 3D world map between the dimmed scene and the page's sprites (DrawWorldMap): the menu's light (96 from (0.3, 1, 0.3), ambient 80),
+        /// no fog, on a cleared depth, at the page's alpha.
+        /// </summary>
+        private void DrawWorldMap()
+        {
+            WorldMapPage Page = MenuBar.WorldMap;
+            DungeonLighting MapLighting = new DungeonLighting();
+            MapLighting.Ambient = new Vector3(80f, 80f, 80f);
+            MapLighting.SetLight(1, new Vector3(0.3f, 1f, 0.3f), new Vector3(96f, 96f, 96f));
+            Matrix MapWorld = Page.GetWorld();
+            GraphicsDevice.DepthStencilState = DepthStencilState.Default;
+            GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1f, 0);
+            Page.Model.SetLighting(MapLighting, MapLighting.Ambient, MapWorld);
+            Page.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, WorldMapPage.View, WorldMapPage.ProjectionMatrix, MapWorld,
+                Page.MapAlpha / (float)BrightSkyInterface.FullIntensity);
+        }
+
+        /// <summary>
+        /// The map a save resumes on: the town's, also from inside one of its houses.
+        /// </summary>
+        private int GetResumeMapNumber()
+        {
+            if (TownSceneMap != null)
+            {
+                return TownSceneMap.MapNumber;
+            }
+
+            if (SceneMap != null)
+            {
+                return SceneMap.MapNumber;
+            }
+
+            return 0;
+        }
+
+        private GeoramaTownSave GetTownSave(GeoramaTown Town)
+        {
+            GeoramaTownSave TownSave;
+            if (!DicTownSave.TryGetValue(Town.TownNumber, out TownSave))
+            {
+                TownSave = new GeoramaTownSave(Town);
+                DicTownSave.Add(Town.TownNumber, TownSave);
+            }
+            else if (TownSave.Town == null)
+            {
+                TownSave = TownSave.Adopt(Town);
+                DicTownSave[Town.TownNumber] = TownSave;
+            }
+
+            return TownSave;
+        }
+
+        /// <summary>
+        /// The save of a town Bright Sky does not have yet: it keeps the Atla given to it until the town comes.
+        /// </summary>
+        private GeoramaTownSave GetMissingTownSave(int TownNumber)
+        {
+            GeoramaTownSave TownSave;
+            if (!DicTownSave.TryGetValue(TownNumber, out TownSave))
+            {
+                TownSave = new GeoramaTownSave(TownNumber, null);
+                DicTownSave.Add(TownNumber, TownSave);
+            }
+
+            return TownSave;
+        }
+
+        /// <summary>
+        /// The save of the town whose script number is given (counted from 1), from the dungeon's scene maps; null when the dungeon has none.
+        /// </summary>
+        private GeoramaTownSave GetTownSaveByScriptNumber(int ScriptNumber)
+        {
+            foreach (DungeonSceneMap ActiveMap in FloorSetup.ListSceneMap)
+            {
+                if (ActiveMap.Town != null && ActiveMap.Town.ScriptNumber == ScriptNumber)
+                {
+                    return GetTownSave(ActiveMap.Town);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The town the dungeon's Atla go to (getAtraToSaveData's georama, the dungeon's own number): its scene maps' town; null when none.
+        /// </summary>
+        private GeoramaTownSave GetDungeonTownSave()
+        {
+            foreach (DungeonSceneMap ActiveMap in FloorSetup.ListSceneMap)
+            {
+                if (ActiveMap.Town != null)
+                {
+                    return GetTownSave(ActiveMap.Town);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// _SATRA_PARTS_GET and _SATRA_CHIP_GET: the town's part or chip, on its ground while the town is open, else in its save.
+        /// </summary>
+        public void GiveTownAtla(int TownScriptNumber, int AtlaId)
+        {
+            GeoramaGround Ground = GetGeorama();
+            if (Ground != null && Ground.Town.ScriptNumber == TownScriptNumber)
+            {
+                bool IsGiven;
+                if (AtlaId < DungeonAtla.FirstElement)
+                {
+                    IsGiven = GeoramaTownSave.GivePart(Ground.Town, Ground.ArrayPartState, AtlaId);
+                }
+                else
+                {
+                    IsGiven = GeoramaTownSave.GiveChip(Ground.ArrayChip, AtlaId - DungeonAtla.FirstElement);
+                }
+
+                if (IsGiven)
+                {
+                    ++Ground.Revision;
+                }
+
+                return;
+            }
+
+            GeoramaTownSave TownSave = GetTownSaveByScriptNumber(TownScriptNumber);
+            if (TownSave == null)
+            {
+                TownSave = GetMissingTownSave(TownScriptNumber - 1);
+            }
+
+            TownSave.GiveAtla(AtlaId);
+        }
+
+        /// <summary>
+        /// The town left: no house, door, talk nor villager remains.
+        /// </summary>
+        private void ClearTown()
+        {
+            KeepTownGeorama();
+            TownFloor = null;
+            TownSceneMap = null;
+            TownEventScript = null;
+            IsDoorRunning = false;
+            Talk.Close();
+            TalkSlot = GeoramaVillagers.NoSlot;
+            TalkTargetSlot = GeoramaVillagers.NoSlot;
+            Villagers = null;
+        }
+
+        private static byte[] ReadDataFile(string RelativePath)
+        {
+            if (!File.Exists(BrightSkyContent.DataPath + RelativePath))
+            {
+                return null;
+            }
+
+            return File.ReadAllBytes(BrightSkyContent.DataPath + RelativePath);
+        }
+
+        /// <summary>
+        /// The shop keys from the pad: the arrows, Cross (confirm), Circle (cancel), Triangle, Square, L1 and R1.
+        /// </summary>
+        private static int GetShopPadBits()
+        {
+            return ShopBoardMenu.GetPressedPadBits();
+        }
+
+        /// <summary>
+        /// EdSetShopNo then ShopNoInput: an item shop below 100, or a storage from 100, opens over the town with its keeper.
+        /// </summary>
+        private void OpenShop(int ShopNumber)
+        {
+            WeaponStock[] ArrayStock = new WeaponStock[ItemShop.CharacterCount];
+            OwnedWeapon[] ArrayEquipped = new OwnedWeapon[ItemShop.CharacterCount];
+            bool[] ArrayJoined = new bool[ItemShop.CharacterCount];
+            Weapon[] ArrayDefault = new Weapon[ItemShop.CharacterCount];
+            Weapon[] ArrayRepaired = new Weapon[ItemShop.CharacterCount];
+            for (int C = 0; C < ItemShop.CharacterCount; ++C)
+            {
+                ArrayStock[C] = GetWeaponStock(C);
+            }
+
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                if (ActiveMember == null)
+                {
+                    continue;
+                }
+
+                int Owner = ActiveMember.StartingWeapon.Owner;
+                if (Owner < 0 || Owner >= ItemShop.CharacterCount)
+                {
+                    continue;
+                }
+
+                ArrayJoined[Owner] = true;
+                ArrayDefault[Owner] = ActiveMember.BrokenWeapon;
+                ArrayRepaired[Owner] = ActiveMember.StartingWeapon;
+                if (ActiveMember.Player != null)
+                {
+                    ArrayEquipped[Owner] = ActiveMember.Player.Weapon;
+                }
+            }
+
+            if (ShopNumber >= ItemShopNumberLimit)
+            {
+                TownStorage.Open(ShopNumber, Storage, Pack, ArrayStock, ArrayEquipped, ArrayJoined, ArrayDefault, ArrayRepaired, Player, ArrayShopMenuMessage,
+                    ArrayShopKeeperMessage, LoadShopKeeper(StorageShop.GetKeeperPackPath(ShopNumber)));
+                ActiveShop = TownStorage;
+            }
+            else
+            {
+                TownShop.Open(ShopNumber, Dungeon.GetShop(ShopNumber), Pack, ArrayStock, ArrayEquipped, ArrayJoined, ArrayDefault, ArrayRepaired, Player,
+                    ArrayShopMenuMessage, ArrayShopKeeperMessage, LoadShopKeeper(ItemShop.GetKeeperPackPath(ShopNumber)));
+                ActiveShop = TownShop;
+            }
+
+            ShopPadBits = 0;
+        }
+
+        private DungeonEventCharacter LoadShopKeeper(string PackPath)
+        {
+            DungeonEventModel Definition = Dungeon.GetEventModel(PackPath, ItemShop.KeeperConfigName);
+            if (Definition == null)
+            {
+                AddScriptWarning("No shopkeeper " + PackPath + " " + ItemShop.KeeperConfigName);
+                return null;
+            }
+
+            DungeonEventCharacter NewCharacter = new DungeonEventCharacter(Definition, GetEventModel(Definition.PackPath, Definition.ModelName));
+            NewCharacter.IsShadowDrawn = false;
+            return NewCharacter;
+        }
+
+        /// <summary>
+        /// An edit menu tick (EditMenuLoop); once it ends the placement editor takes the part chosen on the board (NowSelectParts), goes to
+        /// moving parts, or goes on as it was. The town stands still behind it.
+        /// </summary>
+        private void UpdateEditMenu()
+        {
+            int Bits = ShopPadBits;
+            ShopPadBits = 0;
+            bool IsDone = EditMenu.Update(Bits, Bits != 0);
+            if (EditMenu.SaveBoard.IsWriteRequested)
+            {
+                bool IsSaved = SaveGame(EditMenu.SaveBoard.FileCursor);
+                EditMenu.SaveBoard.FinishSave(IsSaved, BrightSkySaveFile.ReadAll());
+            }
+
+            if (EditMenu.SoundToPlay >= 0)
+            {
+                Player.Sounds.Play(EditMenu.SoundToPlay);
+                EditMenu.SoundToPlay = -1;
+            }
+
+            if (IsDone)
+            {
+                if (EditMenu.Result == GeoramaEditMenu.MenuResults.Place)
+                {
+                    GeoramaEdit.SelectedPlot = EditMenu.ResultPlot;
+                    GeoramaEdit.Mode = GeoramaEditor.EditModes.Place;
+                }
+                else if (EditMenu.Result == GeoramaEditMenu.MenuResults.Move)
+                {
+                    GeoramaEdit.SelectedPlot = GeoramaEditor.NoPlot;
+                    GeoramaEdit.Mode = GeoramaEditor.EditModes.Move;
+                }
+
+                if (Floor.Georama != null && Floor.Georama.Revision != ShownGeoramaRevision)
+                {
+                    ShownGeoramaRevision = Floor.Georama.Revision;
+                    Floor.SyncGeorama(GraphicsDevice, Content);
+                }
+            }
+
+            Camera.ShowScene(GeoramaEdit.CameraEye, GeoramaEdit.CameraLookAt);
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// A shop tick: its keys, its sound, and back to the town once it has faded out.
+        /// </summary>
+        private void UpdateShop()
+        {
+            int Bits = ShopPadBits;
+            ShopPadBits = 0;
+            ActiveShop.Update(Bits);
+            int Sound = ActiveShop.TakeSound();
+            if (Sound >= 0)
+            {
+                Player.Sounds.Play(Sound);
+            }
+        }
+
+        /// <summary>
+        /// ShopPersonDraw: the keeper through the menu camera, under one parallel light of 96 from (0.3, 1, 0.3) and an ambient of 80.
+        /// </summary>
+        private void DrawShopKeeper()
+        {
+            DungeonEventCharacter Keeper = ActiveShop.Keeper.Character;
+            if (Keeper == null || ActiveShop.Keeper.DrawDelay < 4)
+            {
+                return;
+            }
+
+            DungeonLighting KeeperLighting = new DungeonLighting();
+            KeeperLighting.Ambient = new Vector3(80f, 80f, 80f);
+            KeeperLighting.SetLight(1, new Vector3(0.3f, 1f, 0.3f), new Vector3(96f, 96f, 96f));
+            GraphicsDevice.DepthStencilState = DepthStencilState.Default;
+            GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1f, 0);
+            Keeper.Draw(GraphicsDevice, LastGameTime, ModelEffect, ShopKeeper.GetView(), ShopKeeper.GetProjection(), KeeperLighting);
+        }
+
+        /// <summary>
+        /// Whether the villager marks show (draw_npc_cursor): only while Toan walks a georama town or house, no event, talk or door running.
+        /// </summary>
+        private bool IsVillagerMarkShown()
+        {
+            return Villagers != null && SceneMap != null && SceneMap.IsWalkable && !GeoramaEdit.IsOpen && !EventScript.IsRunning && !Talk.IsOpen
+                && !IsDoorRunning && GetGeorama() != null;
+        }
+
+        /// <summary>
+        /// Where a villager's marks stand: 2 above its body height.
+        /// </summary>
+        private static Vector3 GetVillagerMarkPosition(GeoramaVillager ActiveSlot)
+        {
+            return ActiveSlot.Position + new Vector3(0f, VillagerMarkLift + ActiveSlot.Character.Definition.BodyHeight, 0f);
+        }
+
+        /// <summary>
+        /// EdDrawSysCursor's marks: the villager Toan can talk to, drawn, gets cursor01; outside the houses, each villager too far to be drawn
+        /// (CheckDraw: no fade left) that is not the one he can talk to gets the rising cursor02.
+        /// </summary>
+        private void DrawVillagerMarks(DungeonLighting Lighting)
+        {
+            if (!IsVillagerMarkShown() || TalkMarkModel == null || FarMarkModel == null)
+            {
+                return;
+            }
+
+            bool IsInside = IsInInterior();
+            // A town map with no georama (Dark Heaven Castle's hall) marks every villager as Norune's would.
+            int TownNumber = GeoramaTown.NoruneTown;
+            if (GetGeorama() != null)
+            {
+                TownNumber = GetGeorama().Town.TownNumber;
+            }
+
+            for (int S = 0; S < Villagers.ArraySlot.Length; ++S)
+            {
+                GeoramaVillager ActiveSlot = Villagers.ArraySlot[S];
+                if (!ActiveSlot.IsUsed || !ActiveSlot.IsDrawEnabled || ActiveSlot.Character == null)
+                {
+                    continue;
+                }
+
+                Vector3 MarkPosition = GetVillagerMarkPosition(ActiveSlot);
+                bool IsDrawn = ActiveSlot.Alpha > 0f;
+                bool IsTarget = S == TalkTargetSlot;
+                if (!IsInside && !IsDrawn && !IsTarget)
+                {
+                    if (GeoramaVillagers.HasFarMark(TownNumber, ActiveSlot.Villager))
+                    {
+                        DrawVillagerMark(FarMarkModel, Lighting, Matrix.CreateScale(FarMarkScale) * Matrix.CreateTranslation(MarkPosition + new Vector3(0f, FarMarkBob, 0f)));
+                    }
+                }
+                else if (IsDrawn && IsTarget)
+                {
+                    DrawVillagerMark(TalkMarkModel, Lighting, Matrix.CreateTranslation(MarkPosition));
+                }
+            }
+        }
+
+        private void DrawVillagerMark(CharacterModel MarkModel, DungeonLighting Lighting, Matrix MarkWorld)
+        {
+            MarkModel.Pose(0, 0f, false);
+            MarkModel.SetLighting(Lighting, Lighting.Ambient, MarkWorld);
+            MarkModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, MarkWorld, 1f);
+            MarkModel.SetUnlit();
+        }
+
+        /// <summary>
+        /// The name of the villager Toan can talk to (MonsterNameMake, MonsterNamePosSet), 70 pixels over its mark, in the monsters' name frame.
+        /// </summary>
+        private void DrawVillagerName(CustomSpriteBatch g)
+        {
+            if (!IsVillagerMarkShown() || TalkTargetSlot == GeoramaVillagers.NoSlot || !Options.IsOn(BrightSkyOptions.Rows.Names))
+            {
+                return;
+            }
+
+            GeoramaVillager Target = Villagers.ArraySlot[TalkTargetSlot];
+            if (!Target.IsUsed || !Target.IsDrawEnabled || Target.Character == null || Target.Alpha <= 0f)
+            {
+                return;
+            }
+
+            // The villagers' names are the georama towns' (EdGetVillagerName); a map with none shows no name.
+            if (GetGeorama() == null)
+            {
+                return;
+            }
+
+            string Name = GetVillagerName(GeoramaVillagers.GetNameMessage(GetGeorama().Town.TownNumber, Target.Villager));
+            Vector3 NameScreen = ProjectToScreen(GetVillagerMarkPosition(Target));
+            if (Name.Length > 0 && NameScreen.Z < 1f)
+            {
+                DrawMonsterName(g, Name, (int)NameScreen.X, (int)NameScreen.Y - VillagerNameRise);
+            }
+        }
+
+        /// <summary>
+        /// A villager's name from the georama's system messages, its first line; the last one asked for is kept.
+        /// </summary>
+        private string GetVillagerName(int MessageNumber)
+        {
+            if (MessageNumber == VillagerNameMessage)
+            {
+                return VillagerName;
+            }
+
+            VillagerNameMessage = MessageNumber;
+            VillagerName = string.Empty;
+            if (ArrayNameMessage == null)
+            {
+                return VillagerName;
+            }
+
+            short[] ArrayCode = MonsterScript.ReadMessageCodes(ArrayNameMessage, 0, MessageNumber);
+            if (ArrayCode == null)
+            {
+                return VillagerName;
+            }
+
+            DungeonEventMessage NameMessage = new DungeonEventMessage(ArrayCode);
+            if (NameMessage.ListPage.Count > 0 && NameMessage.ListPage[0].Count > 0)
+            {
+                VillagerName = NameMessage.ListPage[0][0].Text;
+            }
+
+            return VillagerName;
+        }
+
+        /// <summary>
+        /// The floor's marker standing on the frame of that name, or null.
+        /// </summary>
+        private DungeonMapMarker FindMarkerFrame(string FrameName)
+        {
+            foreach (DungeonMapMarker ActiveMarker in Floor.ListMarker)
+            {
+                if (ActiveMarker.FrameName == FrameName)
+                {
+                    return ActiveMarker;
+                }
+            }
+
+            return null;
+        }
+
+        public void SelectCharacter(int CharacterNumber)
+        {
+            for (int M = 0; M < ArrayMember.Length; ++M)
+            {
+                if (ArrayMember[M].Character.Number != CharacterNumber || M == CurrentMember)
+                {
+                    continue;
+                }
+
+                ArrayMember[M].Player.TakeOver(Player);
+                SetCurrentMember(M);
+                Player.StartScene(Player.Position, Player.Facing);
+                return;
+            }
+        }
+
+        public string GetItemName(DungeonBoxItem Item)
+        {
+            switch (Item.Kind)
+            {
+                case DungeonBoxItem.BoxItemKinds.Weapon:
+                    return new Weapon(Item.Path).Name;
+
+                case DungeonBoxItem.BoxItemKinds.Attachment:
+                    return new Attachment(Item.Path).Name;
+
+                default:
+                    return GetBoxItemDefinition(Item).Name;
+            }
+        }
+
+        /// <summary>
+        /// A model asked for while the dungeon plays (a box's or a script's): a missing one is a warning, not a load error.
+        /// </summary>
+        private CharacterModel GetOptionalModel(string ModelPath)
+        {
+            CharacterModel LoadedModel;
+            if (DicModelByPath.TryGetValue(ModelPath, out LoadedModel))
+            {
+                return LoadedModel;
+            }
+
+            if (!File.Exists(ModelPath))
+            {
+                AddScriptWarning("Missing " + ModelPath);
+                return null;
+            }
+
+            LoadedModel = new CharacterModel(GraphicsDevice, Content, ModelPath);
+            DicModelByPath.Add(ModelPath, LoadedModel);
+            return LoadedModel;
+        }
+
+        /// <summary>
+        /// One tick of a box scene: the world and Toan are held, the scene steps and carries the camera. Its first OK after the models stopped
+        /// takes the item: Toan steps 10 in front of the box and faces it. A refused box closes again on OK.
+        /// </summary>
+        private void UpdateBoxScene(bool IsOkPressed)
+        {
+            if (BoxScene.Update(Player.Sounds))
+            {
+                ShowHeldMessage(GetAcquiredMessage(BoxScene.Box.Content));
+            }
+
+            if (BoxScene.HidesBoxes)
+            {
+                Player.PoseScene(BoxScene.GetPlayerMotion(), BoxScene.GetPlayerMotionSeconds());
+                Vector3 SceneEye;
+                Vector3 SceneLookAt;
+                if (BoxScene.GetCameraPass(out SceneEye, out SceneLookAt))
+                {
+                    Camera.ShowScene(SceneEye, SceneLookAt);
+                }
+            }
+
+            if (IsOkPressed && BoxScene.State == DungeonBoxScene.SceneStates.Opened)
+            {
+                DungeonTreasureBox OpenedBox = BoxScene.Box;
+                GiveBoxItem(OpenedBox.Content);
+                Player.EndScene(OpenedBox.Position + new Vector3(0f, 0f, DungeonBoxScene.StepAfterOpening), MathHelper.Pi);
+                BoxScene.Finish();
+                MessageTicksLeft = 0;
+            }
+            else if (IsOkPressed && BoxScene.State == DungeonBoxScene.SceneStates.Refused)
+            {
+                BoxScene.Box.LidAngle = 0f;
+                Player.EndScene(Player.Position, Player.Facing);
+                BoxScene.Finish();
+                MessageTicksLeft = 0;
+            }
+
+            Hud.Update(Player);
+            DungeonAmbience.Update(Player.Sounds, Floor.ListFire, Floor.ListWaterPosition, Camera.Position, Player.Position, false);
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// OK on an Atla's event (DNG_EVENT_ATRA). Toan takes it (SndSePlay(1), GAME_TASK_ATRA_GET_INIT): the ball goes, the town has the Atla
+        /// and the floor's slot is collected (getAtraToSaveData), and the scene starts with Toan at the ball. Another character is told it
+        /// cannot touch it (NotGetAtraMes, 0x5A ticks).
+        /// </summary>
+        private void TakeAtla(DungeonAtlaBall TakenBall)
+        {
+            int CurrentCharacter = GetCurrentCharacter();
+            if (CurrentCharacter != DungeonAtlaScene.ToanNumber)
+            {
+                ShowMessage(GetCharacterName(CurrentCharacter) + AtlaRefusalMessage, DungeonAtlaScene.RefusalTicks);
+                return;
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+            string AtlaName = string.Empty;
+            DungeonAtla TakenAtla = Dungeon.GetAtla(TakenBall.AtlaNumber);
+            if (TakenAtla != null)
+            {
+                AtlaName = TakenAtla.Name;
+            }
+
+            AtlaBalls.Remove(TakenBall);
+            ListDungeonRecord[DungeonIndex].CollectAtla(FloorNumber - 1, TakenBall.AtlaNumber);
+            GeoramaTownSave TownSave = GetDungeonTownSave();
+            if (TakenAtla != null && TownSave != null)
+            {
+                TownSave.GiveAtla(TakenAtla.Id);
+            }
+
+            AtlaScene.Start(TakenBall, AtlaName);
+            Player.StartScene(TakenBall.Position, 0f);
+            Player.PoseScene(AtlaScene.GetPlayerMotion(), AtlaScene.GetPlayerMotionSeconds());
+        }
+
+        /// <summary>
+        /// One tick of the Atla scene: the world is held, Toan plays his Atla motion and the effect carries the camera. Its message ("" acquired,
+        /// system message 40) stays until the board is up and OK or cancel fades the screen out; then Toan stands free at the ball's place,
+        /// turned around, as the screen fades in.
+        /// </summary>
+        private void UpdateAtlaScene(bool IsKeyPressed)
+        {
+            if (AtlaScene.Update(Player.Sounds, IsKeyPressed))
+            {
+                ShowHeldMessage("\"" + AtlaScene.AtlaName + "\" acquired.");
+            }
+
+            Player.PoseScene(AtlaScene.GetPlayerMotion(), AtlaScene.GetPlayerMotionSeconds());
+            Vector3 SceneEye;
+            Vector3 SceneLookAt;
+            if (AtlaScene.GetCameraPass(out SceneEye, out SceneLookAt))
+            {
+                Camera.ShowScene(SceneEye, SceneLookAt);
+            }
+
+            if (AtlaScene.IsFadedOut)
+            {
+                Vector3 EndPosition = AtlaScene.Ball.Position;
+                AtlaScene.Finish();
+                MessageTicksLeft = 0;
+                Player.EndScene(EndPosition, -MathHelper.Pi);
+            }
+
+            Hud.Update(Player);
+            DungeonAmbience.Update(Player.Sounds, Floor.ListFire, Floor.ListWaterPosition, Camera.Position, Player.Position, false);
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// CheckItemGet and CheckWeaponRot: the message of a box Toan cannot take from, or an empty string. The Map and the Magical Crystal
+        /// are always taken.
+        /// </summary>
+        private string GetBoxRefusal(DungeonBoxItem Content)
+        {
+            switch (Content.Kind)
+            {
+                case DungeonBoxItem.BoxItemKinds.Item:
+                    if (!Pack.CanTakeItem())
+                    {
+                        return "Bag is full. Can't carry any more.";
+                    }
+                    break;
+
+                case DungeonBoxItem.BoxItemKinds.Attachment:
+                    if (!Pack.CanTakeAttachment())
+                    {
+                        return "Attachment bag is full. Can't carry any more.";
+                    }
+                    break;
+
+                case DungeonBoxItem.BoxItemKinds.Weapon:
+                    int Owner = new Weapon(Content.Path).Owner;
+                    if (GetWeaponStock(Owner).IsFull)
+                    {
+                        return "It's " + GetCharacterName(Owner) + "'s weapon. Can't carry any more.";
+                    }
+                    break;
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// ItemGetMes: the item's name in quotes, then "acquired.".
+        /// </summary>
+        private string GetAcquiredMessage(DungeonBoxItem Content)
+        {
+            return "\"" + GetItemName(Content) + "\" acquired.";
+        }
+
+        /// <summary>
+        /// GetItem: an item goes into the bag, an attachment into the attachment bag, a weapon into its owner's stock. The Map and the Magical
+        /// Crystal only let the floor's map or crystal work.
+        /// </summary>
+        private void GiveBoxItem(DungeonBoxItem Content)
+        {
+            switch (Content.Kind)
+            {
+                case DungeonBoxItem.BoxItemKinds.Map:
+                    HasMap = true;
+                    break;
+
+                case DungeonBoxItem.BoxItemKinds.MagicalCrystal:
+                    HasMagicalCrystal = true;
+                    break;
+
+                case DungeonBoxItem.BoxItemKinds.Item:
+                    Pack.AddItem(OwnedItem.CreateFresh(GetBoxItemDefinition(Content), GameRandom));
+                    break;
+
+                case DungeonBoxItem.BoxItemKinds.Attachment:
+                    Pack.AddAttachment(new Attachment(Content.Path));
+                    break;
+
+                case DungeonBoxItem.BoxItemKinds.Weapon:
+                    Weapon BoxWeapon = new Weapon(Content.Path);
+                    GetOptionalModel(BrightSkyContent.GetHeldWeaponModelPath(BoxWeapon.ModelPath));
+                    GetWeaponStock(BoxWeapon.Owner).Add(new OwnedWeapon(BoxWeapon, false));
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The item the screen already knows by the name of the box's item, so that copies of it stack and sort with the others.
+        /// </summary>
+        private Item GetBoxItemDefinition(DungeonBoxItem Content)
+        {
+            Item LoadedItem = new Item(Content.Path);
+            Item KnownItem;
+            if (DicItemByName.TryGetValue(LoadedItem.Name, out KnownItem))
+            {
+                return KnownItem;
+            }
+
+            return LoadedItem;
+        }
+
+        /// <summary>
+        /// How a weapon rises from its box, by its owner's file: turned about X, then Y, then Z as the game's frames turn, shifted along its own X
+        /// and sized. A weapon of no party member rises as it is.
+        /// </summary>
+        private static void GetWeaponPose(PlayerCharacter Owner, out Matrix Rotation, out Vector3 Shift, out float Scale)
+        {
+            Rotation = Matrix.Identity;
+            Shift = Vector3.Zero;
+            Scale = 1f;
+            if (Owner == null)
+            {
+                return;
+            }
+
+            Rotation = Matrix.CreateRotationX(MathHelper.ToRadians(Owner.BoxWeaponTurnX)) * Matrix.CreateRotationY(MathHelper.ToRadians(Owner.BoxWeaponTurnY))
+                * Matrix.CreateRotationZ(MathHelper.ToRadians(Owner.BoxWeaponTurnZ));
+            Shift = new Vector3(Owner.BoxWeaponShift, 0f, 0f);
+            Scale = Owner.BoxWeaponScale;
+        }
+
+        /// <summary>
+        /// A message that stays until the scene showing it ends.
+        /// </summary>
+        private void ShowHeldMessage(string NewMessage)
+        {
+            Message = NewMessage;
+            MessageTicksLeft = int.MaxValue;
+            IsMessageKeyed = false;
+        }
+
+        /// <summary>
+        /// The cursor above every monster held asleep past the four nearest (DrawMonstorCursor, which the game skips while an event plays) and,
+        /// when Toan is not locked on, above the monster he would lock on to (setTargetCursor's cursorFrame).
+        /// </summary>
+        private void DrawMonsterCursors(DungeonLighting Lighting)
+        {
+            if (CursorModel == null)
+            {
+                return;
+            }
+
+            GraphicsDevice.SamplerStates[0] = SamplerState.PointWrap;
+            CursorModel.Pose(0, 0f, false);
+            foreach (DungeonMonster ActiveMonster in ListMonster)
+            {
+                if (ActiveMonster.IsViewHeld)
+                {
+                    DrawCursor(Lighting, ActiveMonster);
+                }
+            }
+
+            if (LockOn.Target != null && !LockOn.IsLocked && Player.State != DungeonPlayer.PlayerStates.Dead)
+            {
+                DrawCursor(Lighting, LockOn.Target);
+            }
+
+            CursorModel.SetUnlit();
+            GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
+        }
+
+        private void DrawCursor(DungeonLighting Lighting, DungeonMonster CursorMonster)
+        {
+            Matrix CursorWorld = Matrix.CreateTranslation(CursorMonster.Position + new Vector3(0f, CursorMonster.Definition.BodyHeight, 0f));
+            CursorModel.SetLighting(Lighting, Lighting.Ambient, CursorWorld);
+            CursorModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, CursorWorld, 1f);
+        }
+
+        /// <summary>
+        /// The "!" over Toan while he can open the box he stands at.
+        /// </summary>
+        private void DrawEventMarker(DungeonLighting Lighting)
+        {
+            if ((EventBox == null && EventAtla == null && EventMarker == null && !IsTownMarkShown) || EventMarkerModel == null || BoxScene.IsPlaying || AtlaScene.IsPlaying
+                || EventScript.IsRunning)
+            {
+                return;
+            }
+
+            float Lift = EventMarkerLift + EventMarkerBob * (float)Math.Sin(EventMarkerPhase - MathHelper.Pi) + Character.Height - EventMarkerHeightBase;
+            Matrix MarkerWorld = Matrix.CreateScale(EventMarkerScale) * Matrix.CreateTranslation(Player.Position + new Vector3(0f, Lift, 0f));
+            EventMarkerModel.Pose(0, 0f, false);
+            EventMarkerModel.SetLighting(Lighting, Lighting.Ambient, MarkerWorld);
+            EventMarkerModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, MarkerWorld, 1f);
+            EventMarkerModel.SetUnlit();
+        }
+
+        /// <summary>
+        /// How many copies of each weapon the party holds, for the large boxes' draw (GetNumHowManyItemsHave).
+        /// </summary>
+        private Dictionary<string, int> GetWeaponCounts()
+        {
+            Dictionary<string, int> DicWeaponCountByPath = new Dictionary<string, int>();
+            foreach (WeaponStock ActiveStock in DicWeaponStockByOwner.Values)
+            {
+                ActiveStock.CountWeapons(DicWeaponCountByPath);
+            }
+
+            return DicWeaponCountByPath;
+        }
+
+        /// <summary>
+        /// CheckViewLevel: which monsters are awake, the game's 4 nearest rule left off on the last floor.
+        /// </summary>
+        private void UpdateViewLevel()
+        {
+            ViewLevel.Update(Player.Position, ListMonster, FloorNumber == FloorSetup.BossFloorNumber);
+        }
+
+        /// <summary>
+        /// CMonstorUnit::SetKey: monsters that drop items hold the dungeon's keys, one each, in the order the dungeon lists them (three in the
+        /// forest, one elsewhere). A floor with no monster to hold one leaves its gate open.
+        /// </summary>
+        private void ChooseKeyHolders()
+        {
+            List<DungeonMonster> ListKeyHolderChoice = new List<DungeonMonster>();
+            foreach (DungeonMonster ActiveMonster in ListMonster)
+            {
+                if (ActiveMonster.Definition.DropsItems && ActiveMonster.Definition.Kind != Monster.MonsterKinds.NoLockOn)
+                {
+                    ListKeyHolderChoice.Add(ActiveMonster);
+                }
+            }
+
+            if (ListKeyHolderChoice.Count == 0)
+            {
+                HasGateKey = true;
+                return;
+            }
+
+            for (int K = 0; K < FloorSetup.ListGateKeyName.Count && ListKeyHolderChoice.Count > 0; ++K)
+            {
+                DungeonMonster KeyHolder = ListKeyHolderChoice[GameRandom.Next(ListKeyHolderChoice.Count)];
+                KeyHolder.HeldKeyName = FloorSetup.ListGateKeyName[K];
+                ListKeyHolderChoice.Remove(KeyHolder);
+            }
+        }
+
+        /// <summary>
+        /// The item Escape Powder is: the one whose special effect lets Toan leave the dungeon, or null when the content has none.
+        /// </summary>
+        private Item FindEscapePowder()
+        {
+            foreach (Item LoadedItem in DicItemByName.Values)
+            {
+                if (LoadedItem.SpecialEffect == Item.SpecialEffects.Escape)
+                {
+                    return LoadedItem;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// BtEscape_Init: the menu closed on Yes; the monsters, their shots and the effects hide (CMonUnitHyde, CEffectHyde), the messages
+        /// stop and Toan stands in his standing motion (step_disable) while the escape plays.
+        /// </summary>
+        private void StartEscape()
+        {
+            IsEscaping = true;
+            EscapeFrame = EscapeMotion.Start;
+            EscapeFade = 0f;
+            MessageTicksLeft = 0;
+            Player.EndScene(Player.Position, Player.Facing);
+            Player.Sounds.PlaySpecial(EscapeSoundSpecial);
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// BtEscape_Loop's ticks: the effect advances, the fade darkens by 128/120 a tick and the camera keeps following (autoCamTrial).
+        /// </summary>
+        private void UpdateEscape()
+        {
+            EscapeFrame = Math.Min(EscapeFrame + EscapeMotion.Speed, EscapeMotion.End);
+            EscapeFade = Math.Min(BrightSkyInterface.FullIntensity, EscapeFade + BrightSkyInterface.FullIntensity / EscapeFadeTicks);
+            Camera.Update(Player.Position, Player.Facing, 0f, false, Vector3.Zero, Floor.CameraCollision);
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        private void ShowMessage(string NewMessage)
+        {
+            ShowMessage(NewMessage, MessageTicks);
+        }
+
+        private void ShowMessage(string NewMessage, int Ticks)
+        {
+            Message = NewMessage;
+            MessageTicksLeft = Ticks;
+            IsMessageKeyed = false;
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            LastGameTime = gameTime;
+
+            if (ListLoadError.Count == 0 && EntranceMenu != null && EntranceMenu.IsOpen)
+            {
+                if (LoadBoard.IsOpen)
+                {
+                    UpdateLoadBoard();
+                }
+                else
+                {
+                    UpdateEntranceMenu();
+                }
+
+                return;
+            }
+
+            PlaySeconds += gameTime.ElapsedGameTime.TotalSeconds;
+            if (OptionPage != null && OptionPage.IsWritten)
+            {
+                OptionPage.IsWritten = false;
+                Options.Save();
+                ApplyOptions();
+            }
+
+            if (MenuBar != null && MenuBar.IsOpen)
+            {
+                MenuBar.Update();
+                if (MenuBar.SaveBoard.IsWriteRequested)
+                {
+                    bool IsSaved = SaveGame(MenuBar.SaveBoard.FileCursor);
+                    MenuBar.SaveBoard.FinishSave(IsSaved, BrightSkySaveFile.ReadAll());
+                }
+
+                if (MenuBar.IsLeavingInterior)
+                {
+                    MenuBar.IsLeavingInterior = false;
+                    StartDoorOut(null, DungeonEventScript.NoMapEvent);
+                }
+
+                if (MenuBar.IsJumping)
+                {
+                    MenuBar.IsJumping = false;
+                    JumpFromWorldMap(MenuBar.JumpMap);
+                }
+
+                if (MenuBar.IsChangingCharacter)
+                {
+                    MenuBar.IsChangingCharacter = false;
+                    ChangeCharacter(MenuBar.ChangedMember, false);
+                }
+
+                PlaySounds();
+                TickTimeLeft = 0;
+                CancelHeldSeconds = 0;
+                if (MenuBar.IsLeaving)
+                {
+                    StartEscape();
+                }
+
+                return;
+            }
+
+            if (IsEscaping)
+            {
+                RunTicks(gameTime, false);
+                if (EscapeFade >= BrightSkyInterface.FullIntensity)
+                {
+                    LeaveDungeon();
+                }
+
+                return;
+            }
+
+            if (IsExitFading)
+            {
+                EscapeFade = Math.Min(BrightSkyInterface.FullIntensity, EscapeFade + ExitFadeStep);
+                if (EscapeFade >= BrightSkyInterface.FullIntensity)
+                {
+                    LeaveDungeon();
+                }
+
+                return;
+            }
+
+            if (ChangeRing != null && ChangeRing.IsOpen)
+            {
+                UpdateChangeRing();
+                PlaySounds();
+                TickTimeLeft = 0;
+                CancelHeldSeconds = 0;
+                return;
+            }
+
+            if (ListLoadError.Count > 0 || Player == null)
+            {
+                if (InputHelper.InputCancelPressed())
+                {
+                    RemoveScreen(this);
+                }
+
+                return;
+            }
+
+            if (InputHelper.InputCancelHold())
+            {
+                CancelHeldSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+                if (CancelHeldSeconds >= ExitHoldSeconds)
+                {
+                    RemoveScreen(this);
+                    return;
+                }
+            }
+            else
+            {
+                CancelHeldSeconds = 0;
+            }
+
+            if (BoxScene.IsPlaying || AtlaScene.IsPlaying)
+            {
+                RunTicks(gameTime, InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed());
+                return;
+            }
+
+            if (EventScript.IsRunning)
+            {
+                EventPadDownBits |= GetEventPadDownBits();
+                RunTicks(gameTime, false);
+                return;
+            }
+
+            // A town has no fight: walking and building take their own buttons.
+            if (IsTownWalking())
+            {
+                if ((ActiveShop != null && ActiveShop.IsOpen) || (EditMenu != null && EditMenu.IsOpen))
+                {
+                    ShopPadBits |= GetShopPadBits();
+                }
+
+                TownPadBits |= GetTownPadBits();
+                RunTicks(gameTime, false);
+                return;
+            }
+
+            bool IsFirstPersonClosing = false;
+            if (Player.IsFirstPerson)
+            {
+                if (KeyboardHelper.KeyPressed(FirstPersonKey) || InputHelper.InputLButtonPressed() || InputHelper.InputCancelPressed())
+                {
+                    Player.LeaveFirstPerson();
+                    IsFirstPersonClosing = true;
+                }
+            }
+            else if (KeyboardHelper.KeyPressed(FirstPersonKey) && Player.CanEnterFirstPerson)
+            {
+                EnterFirstPerson();
+            }
+
+            bool IsThirdPerson = !Player.IsFirstPerson && !IsFirstPersonClosing;
+            if (IsThirdPerson && Player.State != DungeonPlayer.PlayerStates.Dead && InputHelper.InputCancelPressed())
+            {
+                if (LockOn.Toggle())
+                {
+                    Camera.FaceBehind(Player.Facing);
+                }
+                else if (LockOn.IsLocked)
+                {
+                    Player.Sounds.Play(DungeonSoundNumbers.LockOn);
+                }
+                else
+                {
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
+                }
+            }
+
+            if (LockOn.IsLocked && InputHelper.InputLButtonPressed() && !Player.HasAilment(DungeonPlayer.Ailments.Freeze))
+            {
+                LockOn.Shift(Player, ViewLevel.ListAwakeMonster);
+                Player.Sounds.Play(DungeonSoundNumbers.LockOn);
+            }
+
+            if (Player.State != DungeonPlayer.PlayerStates.Dead && Player.State != DungeonPlayer.PlayerStates.Aiming && Player.State != DungeonPlayer.PlayerStates.Throwing
+                && Player.State != DungeonPlayer.PlayerStates.Drinking && Player.State != DungeonPlayer.PlayerStates.Guarding && InputHelper.InputCommand2Pressed())
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                DungeonAmbience.Update(Player.Sounds, Floor.ListFire, Floor.ListWaterPosition, Camera.Position, Player.Position, true);
+                PlaySounds();
+                MenuBar.Open(Player, ListMonster.Count, ArrayMember, CurrentMember, LimitZone);
+                return;
+            }
+
+            if (KeyboardHelper.KeyPressed(QuickChangeKey) && IsThirdPerson && ArrayMember.Length >= 2 && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                OpenChangeRing(QuickChangeRing.RingModes.Change);
+                PlaySounds();
+                return;
+            }
+
+            if (InputHelper.InputSkipPressed())
+            {
+                SelectedQuickSlot = (SelectedQuickSlot + 1) % ItemPack.QuickSlotCount;
+                Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
+            }
+
+            if (Player.State == DungeonPlayer.PlayerStates.Dead)
+            {
+                UpdateFallenLeader();
+                if (ChangeRing.IsOpen)
+                {
+                    return;
+                }
+            }
+
+            if (InputHelper.InputCommand1Pressed())
+            {
+                if (Player.Weapon.CanLevelUp)
+                {
+                    Player.Weapon.LevelUp(GameRandom);
+                    Player.Sounds.PlaySpecial(DungeonSoundNumbers.WeaponLevelUpSpecial);
+                    ShowMessage(Player.Weapon.Name + " is now level " + Player.Weapon.Level + ".");
+                }
+                else
+                {
+                    UseQuickSlot();
+                }
+            }
+
+            RunTicks(gameTime, InputHelper.InputConfirmPressed());
+        }
+
+        /// <summary>
+        /// The game's ticks for the time that passed, at most four at once. A press counts on the first of them only.
+        /// </summary>
+        private void RunTicks(GameTime gameTime, bool IsAttackPressed)
+        {
+            TickTimeLeft += gameTime.ElapsedGameTime.TotalSeconds;
+            int TickCount = 0;
+
+            while (TickTimeLeft >= TickSeconds && TickCount < MaximumTicksPerUpdate)
+            {
+                TickTimeLeft -= TickSeconds;
+                UpdateTick(IsAttackPressed);
+                IsAttackPressed = false;
+                ++TickCount;
+            }
+
+            if (TickTimeLeft > TickSeconds)
+            {
+                TickTimeLeft = 0;
+            }
+        }
+
+        private void UpdateTick(bool IsAttackPressed)
+        {
+            SpinTime += TickSeconds;
+            EventMarkerPhase += EventMarkerPhaseStep;
+            if (EventScript != null)
+            {
+                EventScript.UpdateFade();
+            }
+
+            bool IsMessageWaiting = IsMessageKeyed && MessageTicksLeft == KeyedMessageWaitTicks
+                && (EventPadDownBits & DungeonEventScript.PadConfirm) == 0;
+            if (MessageTicksLeft > 0 && !IsMessageWaiting)
+            {
+                --MessageTicksLeft;
+            }
+
+            FloorTitle.Update();
+
+            // BtTexAnime.TexAnime(3) runs in every dungeon draw, events and scenes included: the map's water keeps flowing.
+            MapTextures.Step(GraphicsDevice);
+            DayBanner.Step();
+            Floor.StepFrameAnimations();
+            StepMapNpcs();
+            if (SceneMap != null)
+            {
+                StepTownMap();
+            }
+
+            if (IsEscaping)
+            {
+                UpdateEscape();
+                return;
+            }
+
+            if (BoxScene.IsPlaying)
+            {
+                UpdateBoxScene(IsAttackPressed);
+                return;
+            }
+
+            if (AtlaScene.IsPlaying)
+            {
+                UpdateAtlaScene(IsAttackPressed);
+                return;
+            }
+
+            AtlaScene.UpdateFade();
+
+            // A scene map whose program ended without a jump has nothing more to show: the party leaves the dungeon. On a town the player walks.
+            if (SceneMap != null && !EventScript.IsRunning)
+            {
+                if (SceneMap.IsWalkable)
+                {
+                    UpdateTownWalk();
+                    return;
+                }
+
+                ReturnToEntrance();
+                return;
+            }
+
+            if (EventScript.IsRunning)
+            {
+                UpdateBoxEvent();
+                return;
+            }
+
+            if (StartPendingFloorEvent())
+            {
+                return;
+            }
+
+            if (EventBlockTicks > 0)
+            {
+                --EventBlockTicks;
+            }
+
+            if (!Player.IsFirstPerson && InputHelper.InputLButtonHold() && !LockOn.IsLocked)
+            {
+                Camera.Turn(DungeonCamera.ButtonTurn);
+            }
+
+            if (!Player.IsFirstPerson && InputHelper.InputRButtonHold() && !LockOn.IsLocked)
+            {
+                Camera.Turn(-DungeonCamera.ButtonTurn);
+            }
+
+            Floor.Update();
+            FireEffect.Animation.Step();
+            FireEffect.Animation.StepRaster();
+            LockOn.Update(Player, ViewLevel.ListAwakeMonster);
+            if (LockOn.IsLost)
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
+            }
+
+            Player.IsLockedOn = LockOn.IsLocked;
+            if (LockOn.IsLocked)
+            {
+                Player.LockOnPosition = LockOn.Target.Position;
+            }
+
+            // The play loop's look_at: Xiao leans toward the locked-on monster outside the eye view.
+            Player.IsLookingAtTarget = LockOn.IsLocked && LockOn.Target != null && !Player.IsFirstPerson;
+            if (Player.IsLookingAtTarget)
+            {
+                Player.LookTarget = LockOn.Target.GetLockOnPosition();
+            }
+
+            // movechara: in healing water (in_water, from the last check) the character keeps a full gauge and does nothing else, and OK only
+            // says the water heals (system message 0x47, 90 ticks).
+            if (HealingWater.IsInWater)
+            {
+                Player.RestInWater();
+                if (IsAttackPressed)
+                {
+                    ShowMessage(DungeonHealingWater.WaterMessage, DungeonHealingWater.WaterMessageTicks);
+                    IsAttackPressed = false;
+                }
+            }
+
+            // movechara: a hovering character over a drop is only warned of a fall by OK (system message 0x50, 90 ticks), which neither
+            // fires nor opens anything.
+            if (IsAttackPressed && Player.IsOverDrop)
+            {
+                ShowMessage(FallWarning, FallWarningTicks);
+                IsAttackPressed = false;
+            }
+
+            // CheckEventFlag2: an awake monster that fell with a program of its own (_SET_MONSTOR_ID's sixth argument) starts it, Toan alive
+            // and free; before the program _CLEAN_MONSTOR_SCRIPT_NO set.
+            if (EventScript != null && Player.HP > 0 && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                foreach (DungeonMonster FallenMonster in ListMonster)
+                {
+                    if (FallenMonster.IsEventProgramPending && FallenMonster.IsAwake)
+                    {
+                        FallenMonster.IsEventProgramPending = false;
+                        StartProgramEvent(FallenMonster.EventProgram, DungeonEventScript.BoxActionMode, false);
+                        Player.Sounds.Step();
+                        PlaySounds();
+                        return;
+                    }
+                }
+            }
+
+            // The program _CLEAN_MONSTOR_SCRIPT_NO set runs once the floor's monsters are gone, Toan alive and free (GAME_TASK_PLAY).
+            if (EventScript != null && EventScript.ClearProgram != DungeonEventScript.NoProgram && ListMonster.Count == 0
+                && Player.State == DungeonPlayer.PlayerStates.Free)
+            {
+                int ClearProgram = EventScript.ClearProgram;
+                EventScript.ClearProgram = DungeonEventScript.NoProgram;
+                StartProgramEvent(ClearProgram, DungeonEventScript.BoxActionMode, false);
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            // DistTrapCircle: Toan within 5 of a waiting trap circle sets it off (Run_TrapCircle), and its kind's message shows 150 ticks.
+            DungeonTrapCircle SteppedCircle = TrapCircles.Trigger(Player.Position);
+            if (SteppedCircle != null)
+            {
+                DungeonTrapCircle.TrapCircleKinds CircleKind = DungeonTrapCircles.Run(SteppedCircle, Player, IsHoldingDefaultWeapon(), ListMonster, GameRandom);
+                ShowMessage(DungeonTrapCircles.GetMessage(CircleKind), DungeonTrapCircles.MessageTicks);
+            }
+
+            // GetActiveIvent: the "!" shows while Toan stands free in a box's event, and OK opens the box instead of swinging.
+            EventBox = Boxes.GetActiveBox(Player.Position);
+            if (EventBox != null && (Player.State != DungeonPlayer.PlayerStates.Free || Player.RecoilTicks > 0 || Player.IsFirstPerson))
+            {
+                EventBox = null;
+            }
+
+            if (EventBox != null && IsAttackPressed && EventBlockTicks <= 0)
+            {
+                if (EventBox.Mimic != null)
+                {
+                    // DNG_EVENT_MIMIC: the box goes away with no sound or scene, and the mimic comes out on its next step.
+                    Boxes.RemoveBox(EventBox);
+                    EventBox.Mimic.Reveal();
+                }
+                else if (EventBox.Kind == DungeonTreasureBox.BoxKinds.Large && EventBox.TrapNumber != DungeonTreasureBox.NoTrap)
+                {
+                    StartBoxEvent(EventBox);
+                }
+                else
+                {
+                    OpenBox(EventBox);
+                }
+
+                EventBox = null;
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            // DNG_EVENT_ATRA: Toan takes the ball; another character is told it cannot.
+            EventAtla = null;
+            if (EventBox == null && Player.State == DungeonPlayer.PlayerStates.Free && Player.RecoilTicks <= 0 && !Player.IsFirstPerson)
+            {
+                EventAtla = AtlaBalls.GetActiveBall(Player.Position);
+            }
+
+            if (EventAtla != null && IsAttackPressed && EventBlockTicks <= 0)
+            {
+                TakeAtla(EventAtla);
+                EventAtla = null;
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            if (EventBox == null && EventAtla == null && EventScript != null && UpdateMarkers(IsAttackPressed))
+            {
+                Player.Sounds.Step();
+                PlaySounds();
+                return;
+            }
+
+            UpdateFeather();
+            if (Player.IsFirstPerson)
+            {
+                bool CanAttack = Player.CanAttackInFirstPerson;
+                Player.IsGuardHeld = false;
+                Player.IsAttackHeld = CanAttack && InputHelper.InputConfirmHold();
+                Player.TurnEye(GetStickX(), GetStickUp());
+                Player.Update(Vector3.Zero, CanAttack && IsAttackPressed, Floor.Collision, PlayerModel, ViewLevel.ListAwakeMonster);
+                if (Player.RecoilTicks > 0 || (Player.State != DungeonPlayer.PlayerStates.Free && !IsAttackState(Player.State)))
+                {
+                    Player.LeaveFirstPerson();
+                }
+            }
+            else
+            {
+                Player.IsGuardHeld = InputHelper.InputRButtonHold() && !HealingWater.IsInWater;
+                Player.IsAttackHeld = InputHelper.InputConfirmHold();
+                Player.UpdateAim(GetStickDirection(), InputHelper.InputCommand1Hold());
+                Player.Update(GetStickDirection(), IsAttackPressed, Floor.Collision, PlayerModel, ViewLevel.ListAwakeMonster);
+            }
+
+            // HealingWater runs as the character walks or looks around (movechara), StepWaterLing and CHealEffect::Step every tick.
+            if (Player.State == DungeonPlayer.PlayerStates.Free || Player.IsFirstPerson)
+            {
+                HealingWater.UpdateHealing(Player, Floor);
+            }
+
+            HealingWater.Update();
+
+            // movechara raises the run dust at the character's feet outside the eye view; CRunFx steps every tick.
+            if (!Player.IsFirstPerson)
+            {
+                for (int D = 0; D < Player.DustPuffCount; ++D)
+                {
+                    RunDust.Start(Player.Position);
+                }
+            }
+
+            RunDust.Update();
+            UpdateChangeEffect();
+            if (Player.ReleaseWear > 0f)
+            {
+                WearWeapon(Player.ReleaseWear, 0);
+            }
+
+            FirePlayerShots();
+            UpdateChargeOrb();
+
+            if (Player.IsThrowReleased)
+            {
+                ReleaseThrow();
+            }
+
+            if (Player.IsDrinkFinished)
+            {
+                FinishDrinking();
+            }
+
+            // While Toan drinks, the game holds the monsters and the effects (CMonUnitHold, CEffectHold).
+            bool IsWorldHeld = Player.State == DungeonPlayer.PlayerStates.Drinking;
+
+            ReviveFromQuickSlot();
+            UpdatePlayerHit();
+            UpdateWeaponTrail();
+            PlayerHit ShakeHit = Player.GetShakeHit();
+            if (ShakeHit != null)
+            {
+                Camera.StartShake(ShakeHit.ShakeAmount, ShakeHit.ShakeDecay, ShakeHit.ShakeTicks);
+            }
+
+            UpdateViewLevel();
+            if (!IsWorldHeld)
+            {
+                UpdateShotHits();
+                UpdateThrownItems();
+
+                foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
+                {
+                    ActiveMonster.Update(MonsterContext);
+                    AddScriptWarnings(ActiveMonster);
+                }
+            }
+
+            for (int M = ListMonster.Count - 1; M >= 0; --M)
+            {
+                DungeonMonster ActiveMonster = ListMonster[M];
+                if (ActiveMonster.IsDead)
+                {
+                    RewardDefeat(ActiveMonster);
+                    ReleaseMonsterTextures(ActiveMonster);
+                    ListMonster.RemoveAt(M);
+                    ViewLevel.Remove(ActiveMonster);
+                }
+                else if (ActiveMonster.RequestedEvent == FloorSetup.GetActiveBossFloor().DefeatEvent)
+                {
+                    ClearDungeon(ActiveMonster);
+                    ReleaseMonsterTextures(ActiveMonster);
+                    ListMonster.RemoveAt(M);
+                    ViewLevel.Remove(ActiveMonster);
+                }
+            }
+
+            StepMonsterTextures();
+            TrapCircles.Step();
+            TrapCircles.StepTextures(Player.Position);
+
+            if (!IsWorldHeld)
+            {
+                foreach (DungeonShotEffect ShotEffect in DicShotEffectByNumber.Values)
+                {
+                    ShotEffect.Update(Player, Floor.Collision, ViewLevel.ListAwakeMonster, ListBlast, ListShotHit);
+                }
+
+                foreach (DungeonShotEffect PlayerShotEffect in ListPlayerShotEffect)
+                {
+                    PlayerShotEffect.Update(Player, Floor.Collision, ViewLevel.ListAwakeMonster, ListBlast, ListShotHit);
+                }
+
+                Pellets.Update(Floor.Collision, ViewLevel.ListAwakeMonster, ListShotHit);
+                FlameBar.Update(ListShotHit);
+
+                for (int B = ListBlast.Count - 1; B >= 0; --B)
+                {
+                    ListBlast[B].Update(Player, ViewLevel.ListAwakeMonster);
+                    if (!ListBlast[B].IsActive)
+                    {
+                        ListBlast.RemoveAt(B);
+                    }
+                }
+            }
+
+            Player.UpdateHitPointMarks();
+            Player.HitValues.Update();
+            foreach (string HitMessage in Player.ListMessage)
+            {
+                ShowMessage(HitMessage);
+            }
+
+            Player.ListMessage.Clear();
+            UpdateFall();
+            if (!IsWorldHeld)
+            {
+                UpdatePickUps();
+                UpdateStolenItems();
+            }
+
+            UpdateGate();
+            Vector3 LockTargetPosition = Vector3.Zero;
+            if (LockOn.IsLocked)
+            {
+                LockTargetPosition = LockOn.Target.Position;
+            }
+
+            if (Player.IsFirstPerson)
+            {
+                Camera.Update(Player.Position, Player.Facing, 0f, false, Vector3.Zero, Floor.CameraCollision);
+                Camera.ShowScene(Player.EyePosition, Player.EyePosition + Player.EyeDirection * FirstPersonLookReach);
+            }
+            else
+            {
+                Camera.Update(Player.Position, Player.Facing, GetStickX(), LockOn.IsLocked, LockTargetPosition, Floor.CameraCollision);
+            }
+
+            if (!IsWorldHeld)
+            {
+                Camera.StepShake(GameRandom);
+            }
+
+            Hud.Update(Player);
+            if (Floor.Layout != null)
+            {
+                MiniMap.Update(Floor.Layout, Player.Position);
+            }
+
+            DungeonAmbience.Update(Player.Sounds, Floor.ListFire, Floor.ListWaterPosition, Camera.Position, Player.Position, false);
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// A floor's music: the battle music starts over, silent, and the floors' music carries on, or starts when Toan enters the dungeon.
+        /// The boss floor plays the fight's music, which the dungeon script starts as the fight begins.
+        /// </summary>
+        private void StartFloorMusic(bool IsBossFloor)
+        {
+            Music.StartFloor();
+            if (IsBossFloor)
+            {
+                Music.Play(FloorSetup.GetActiveBossFloor().MusicSet);
+            }
+            else
+            {
+                Music.Play(FloorSetup.MusicSet);
+            }
+
+            if (MusicPlayer != null)
+            {
+                MusicPlayer.RestartBattleMusic();
+            }
+        }
+
+        /// <summary>
+        /// SetBattleStyle, once a tick: before the boss floor, the battle music follows the nearest monster (any monster on the floor but a mimic
+        /// still hidden in its box, by the straight distance to Toan). Then the music fades if it is fading and plays at its volumes.
+        /// </summary>
+        /// <summary>
+        /// EditLoop in ED_MODE_WALK: EdSetBgmVol, or SndBgmPlay(0) on a map whose clock stands. The music the map's script loaded (_LOAD_BGM),
+        /// else its BGM_NO, plays at full from 11 to 3 on the town's clock, fades out over the hour before 4 and is silent from 4 to 11; music
+        /// playing is turned down, or stopped once below 2 of its default volume.
+        /// </summary>
+        private void SetTownMusicVolume()
+        {
+            int LoadedMusic = EventScript.GetLoadedMusic();
+            if (LoadedMusic == DungeonMusic.NoMusic)
+            {
+                LoadedMusic = Floor.PartSet.MusicNumber;
+            }
+
+            float Level = 1f;
+            float Clock = Floor.PartSet.Clock;
+            if (!Floor.PartSet.IsTimeStopped)
+            {
+                if (DungeonSceneFunction.CheckTime(Clock, TownMusicSilentStart, TownMusicSilentEnd))
+                {
+                    Level = 0f;
+                }
+
+                if (Clock >= TownMusicFadeStart && Clock < TownMusicSilentStart)
+                {
+                    Level = TownMusicSilentStart - Clock;
+                }
+
+                if (Level * DefaultBgmVolume < MinimumBgmVolume)
+                {
+                    Level = 0f;
+                }
+            }
+
+            if (Music.MusicSet != DungeonMusic.NoMusic)
+            {
+                if (Level > 0f)
+                {
+                    Music.MusicVolume = Level;
+                }
+                else
+                {
+                    Music.Play(DungeonMusic.NoMusic);
+                }
+            }
+            else if (Level > 0f && LoadedMusic != DungeonMusic.NoMusic)
+            {
+                Music.Play(LoadedMusic);
+                Music.MusicVolume = Level;
+            }
+        }
+
+        private void UpdateMusic()
+        {
+            if (FloorNumber < FloorSetup.BossFloorNumber)
+            {
+                float NearestDistance = DungeonMusic.NoMonsterDistance;
+                foreach (DungeonMonster ActiveMonster in ListMonster)
+                {
+                    if (!ActiveMonster.IsHiddenInBox)
+                    {
+                        NearestDistance = Math.Min(NearestDistance, Vector3.Distance(Player.Position, ActiveMonster.Position));
+                    }
+                }
+
+                Music.UpdateBattle(NearestDistance);
+            }
+
+            Music.Update();
+            if (MusicPlayer != null)
+            {
+                MusicPlayer.Play(Music, FloorSetup.SoundSet);
+            }
+        }
+
+        /// <summary>
+        /// What the tick asked to hear, as heard from the camera. Without sound, the requests are dropped.
+        /// </summary>
+        private void PlaySounds()
+        {
+            if (SoundPlayer == null)
+            {
+                Player.Sounds.ClearRequests();
+                return;
+            }
+
+            SoundPlayer.PlayRequests(Player.Sounds, Camera.Position, Camera.GetGroundRight());
+        }
+
+        /// <summary>
+        /// The item in the selected quick-use slot, while Toan stands free: waters are drunk and food eaten when they would do something,
+        /// and an item to throw puts Toan in his aiming pose. A frozen Toan uses nothing.
+        /// </summary>
+        private void UseQuickSlot()
+        {
+            QuickSlot ActiveSlot = Pack.ArrayQuickSlot[SelectedQuickSlot];
+            if (ActiveSlot.IsEmpty || Player.State != DungeonPlayer.PlayerStates.Free || Player.HasAilment(DungeonPlayer.Ailments.Freeze))
+            {
+                return;
+            }
+
+            Item Definition = ActiveSlot.Definition;
+            switch (Definition.QuickUse)
+            {
+                case Item.QuickUses.Drink:
+                    if (!ItemUse.CanUseFromQuickSlot(Definition, Player))
+                    {
+                        return;
+                    }
+
+                    DrinkingItem = Definition;
+                    DrinkingSlot = SelectedQuickSlot;
+                    Player.StartDrinking();
+                    break;
+
+                case Item.QuickUses.Eat:
+                    if (!ItemUse.CanUseFromQuickSlot(Definition, Player))
+                    {
+                        return;
+                    }
+
+                    ItemUse.UseFromQuickSlot(Definition, Player);
+                    Pack.SpendQuickSlot(SelectedQuickSlot);
+                    ShowMessage(Definition.Name + " used.");
+                    Player.StartFlash(DungeonPlayer.RecoveryFlashTicks, DungeonPlayer.RecoveryFlashColor);
+                    Player.Sounds.Play(DungeonSoundNumbers.EffectChime);
+                    Player.Sounds.Play(DungeonSoundNumbers.CharacterRecover);
+                    break;
+
+                case Item.QuickUses.Throw:
+                    ThrowingItem = Definition;
+                    ThrowingSlot = SelectedQuickSlot;
+                    if (LockOn.IsLocked)
+                    {
+                        Player.StartThrowing();
+                    }
+                    else
+                    {
+                        Player.StartAiming();
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Dran's Feather (the game's Square held): while the use button is held, Toan stands free and is not locked on, and the selected
+        /// quick-use slot holds the feather, he runs faster and the feather loses a tick of its volume, moving or not. Worn out, it leaves its
+        /// slot with the game's message (0xB6).
+        /// </summary>
+        private void UpdateFeather()
+        {
+            Player.IsSpeedBoosted = false;
+            QuickSlot ActiveSlot = Pack.ArrayQuickSlot[SelectedQuickSlot];
+            if (!InputHelper.InputCommand1Hold() || LockOn.IsLocked || Player.State != DungeonPlayer.PlayerStates.Free
+                || Player.HasAilment(DungeonPlayer.Ailments.Freeze) || ActiveSlot.IsEmpty || ActiveSlot.Definition.QuickUse != Item.QuickUses.Feather)
+            {
+                return;
+            }
+
+            Player.IsSpeedBoosted = true;
+            string FeatherName = ActiveSlot.Definition.Name;
+            if (Pack.WearQuickSlot(SelectedQuickSlot))
+            {
+                ShowMessage("\"" + FeatherName + FeatherWornOutMessage);
+            }
+        }
+
+        /// <summary>
+        /// The drink takes effect as Toan's drinking motion ends, and one copy is spent from its slot then (usedActiveItem). Nothing happens
+        /// when the slot no longer holds the item.
+        /// </summary>
+        private void FinishDrinking()
+        {
+            QuickSlot ActiveSlot = Pack.ArrayQuickSlot[DrinkingSlot];
+            if (DrinkingItem == null || ActiveSlot.IsEmpty || ActiveSlot.Definition != DrinkingItem)
+            {
+                DrinkingItem = null;
+                return;
+            }
+
+            ItemUse.UseFromQuickSlot(DrinkingItem, Player);
+            Pack.SpendQuickSlot(DrinkingSlot);
+            ShowMessage(DrinkingItem.Name + " used.");
+            DrinkingItem = null;
+        }
+
+        /// <summary>
+        /// The item leaves Toan's hand toward the landing point he aimed at; one copy is spent from its slot then (SpendActiveItem).
+        /// Locked on, it flies straight at the monster's lock-on point, aimed 5 higher, at 4.5 a tick. Nothing is thrown when the slot no
+        /// longer holds the item.
+        /// </summary>
+        private void ReleaseThrow()
+        {
+            QuickSlot ActiveSlot = Pack.ArrayQuickSlot[ThrowingSlot];
+            if (ThrowingItem == null || ActiveSlot.IsEmpty || ActiveSlot.Definition != ThrowingItem)
+            {
+                ThrowingItem = null;
+                return;
+            }
+
+            Pack.SpendQuickSlot(ThrowingSlot);
+            Player.PoseModel(PlayerModel);
+            Vector3 HandPosition = Vector3.Transform(Vector3.Zero, PlayerModel.GetNodeMatrix(ItemHandFrame) * Player.World);
+            Vector3 Velocity = ThrownItem.GetLaunchVelocity(HandPosition, Player.AimPosition);
+            if (LockOn.IsLocked)
+            {
+                Velocity = LockOn.Target.GetLockOnPosition() - HandPosition;
+                Velocity.Y += LockedThrowLift;
+                if (Velocity.LengthSquared() > 0f)
+                {
+                    Velocity.Normalize();
+                }
+
+                Velocity *= LockedThrowSpeed;
+            }
+
+            ListThrownItem.Add(new ThrownItem(ThrowingItem, HandPosition, Velocity));
+            ThrowingItem = null;
+        }
+
+        /// <summary>
+        /// Thrown items fly and land, then the gem effects record their hits, then the hits thrown items left reach the monsters.
+        /// </summary>
+        private void UpdateThrownItems()
+        {
+            for (int T = ListThrownItem.Count - 1; T >= 0; --T)
+            {
+                ThrownItem ActiveItem = ListThrownItem[T];
+                if (ActiveItem.Update(Floor.Collision, ViewLevel.ListAwakeMonster))
+                {
+                    LandThrownItem(ActiveItem);
+                    ListThrownItem.RemoveAt(T);
+                }
+            }
+
+            for (int B = ListItemBurst.Count - 1; B >= 0; --B)
+            {
+                ListItemBurst[B].Update(ListItemHit);
+                if (!ListItemBurst[B].IsActive)
+                {
+                    ListItemBurst.RemoveAt(B);
+                }
+            }
+
+            for (int H = ListItemHit.Count - 1; H >= 0; --H)
+            {
+                ListItemHit[H].Update(ViewLevel.ListAwakeMonster);
+                if (!ListItemHit[H].IsActive)
+                {
+                    ListItemHit.RemoveAt(H);
+                }
+            }
+        }
+
+        /// <summary>
+        /// What the item does where it lands (CMainItemModel::Step): a blow with its ailment, the bomb's explosion, which reaches Toan too,
+        /// or the effect of its element.
+        /// </summary>
+        private void LandThrownItem(ThrownItem LandedItem)
+        {
+            Item Definition = LandedItem.Definition;
+
+            switch (Definition.ThrowEffect)
+            {
+                case Item.ThrowEffects.Blow:
+                    ListItemHit.Add(new ItemHit(LandedItem.Position, BlowRadius, Definition.ThrowDamage, BlowTicks, Definition.Uses & AilmentMask, false));
+                    break;
+
+                case Item.ThrowEffects.Blast:
+                    DungeonBlast.AddBlast(ListBlast, LandedItem.Position, ItemBlastScale, Definition.ThrowDamage, DungeonBlast.BothTargets, Player.Sounds);
+                    break;
+
+                case Item.ThrowEffects.Burst:
+                    if (ItemBurst.HasFreeSlot(ListItemBurst, Definition.Uses & ItemBurst.ElementMask))
+                    {
+                        ListItemBurst.Add(new ItemBurst(LandedItem.Position, Definition));
+                        int ElementSound = GetElementSound(Definition.Uses & ItemBurst.ElementMask);
+                        if (ElementSound >= 0)
+                        {
+                            Player.Sounds.Play(ElementSound);
+                        }
+
+                        Player.Sounds.Play(DungeonSoundNumbers.Explosion);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The sound of an element, 101 for fire to 105 for holy (the gems' item number less 0x3C), or -1 for none.
+        /// </summary>
+        private static int GetElementSound(Item.ItemUses Element)
+        {
+            switch (Element)
+            {
+                case Item.ItemUses.Fire:
+                    return DungeonSoundNumbers.FirstElement;
+
+                case Item.ItemUses.Ice:
+                    return DungeonSoundNumbers.FirstElement + 1;
+
+                case Item.ItemUses.Thunder:
+                    return DungeonSoundNumbers.FirstElement + 2;
+
+                case Item.ItemUses.Wind:
+                    return DungeonSoundNumbers.FirstElement + 3;
+
+                case Item.ItemUses.Holy:
+                    return DungeonSoundNumbers.HolyGem;
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Revival Powder in a quick-use slot brings Toan back with half his HP the moment he falls.
+        /// </summary>
+        private void ReviveFromQuickSlot()
+        {
+            if (Player.State != DungeonPlayer.PlayerStates.Dead)
+            {
+                return;
+            }
+
+            int RevivalSlot = Pack.FindQuickSlot(Item.SpecialEffects.Revive);
+            if (RevivalSlot < 0)
+            {
+                return;
+            }
+
+            string RevivalName = Pack.ArrayQuickSlot[RevivalSlot].Definition.Name;
+            Pack.SpendQuickSlot(RevivalSlot);
+            Player.Revive();
+            ShowMessage(RevivalName + " used.");
+        }
+
+        /// <summary>
+        /// The stick's left and right, -1 to 1, which swings the camera as Toan moves sideways.
+        /// </summary>
+        private static float GetStickX()
+        {
+            float StickX = 0f;
+            if (InputHelper.InputRightHold())
+            {
+                StickX += 1f;
+            }
+
+            if (InputHelper.InputLeftHold())
+            {
+                StickX -= 1f;
+            }
+
+            return StickX;
+        }
+
+        /// <summary>
+        /// The stick's up and down, 1 pushed up.
+        /// </summary>
+        private static float GetStickUp()
+        {
+            float StickUp = 0f;
+            if (InputHelper.InputUpHold())
+            {
+                StickUp += 1f;
+            }
+
+            if (InputHelper.InputDownHold())
+            {
+                StickUp -= 1f;
+            }
+
+            return StickUp;
+        }
+
+        /// <summary>
+        /// The eye camera opens (EyeCameraOn): the lock lets go and the character stops and hides.
+        /// </summary>
+        private void EnterFirstPerson()
+        {
+            LockOn.LockOff();
+            Player.EnterFirstPerson();
+        }
+
+        /// <summary>
+        /// The ranged attacks, which go on from the eye camera.
+        /// </summary>
+        private static bool IsAttackState(DungeonPlayer.PlayerStates State)
+        {
+            return State == DungeonPlayer.PlayerStates.Shooting || State == DungeonPlayer.PlayerStates.Casting || State == DungeonPlayer.PlayerStates.Firing;
+        }
+
+        private Vector3 GetStickDirection()
+        {
+            Vector3 Direction = Vector3.Zero;
+
+            if (InputHelper.InputUpHold())
+            {
+                Direction += Camera.GetGroundForward();
+            }
+
+            if (InputHelper.InputDownHold())
+            {
+                Direction -= Camera.GetGroundForward();
+            }
+
+            if (InputHelper.InputRightHold())
+            {
+                Direction += Camera.GetGroundRight();
+            }
+
+            if (InputHelper.InputLeftHold())
+            {
+                Direction -= Camera.GetGroundRight();
+            }
+
+            if (Direction.LengthSquared() > 0.0001f)
+            {
+                Direction.Normalize();
+            }
+
+            return Direction;
+        }
+
+        private Matrix GetHeldWeaponWorld()
+        {
+            return PlayerModel.GetNodeMatrix(WeaponFrame) * Player.World;
+        }
+
+        /// <summary>
+        /// _LOAD_CHARA(-1) loads the script's cfg on CharaMain itself, so the weapon EquipWeaponFrame referenced to its "weapon" frame stays
+        /// there: the model standing for the player holds the player's weapon while weapon_visible, lit like it. A town map's main character
+        /// (chara/c01d.chr, on the scene maps) carries no weapon.
+        /// </summary>
+        private void DrawStandInWeapon()
+        {
+            DungeonEventCharacter StandIn = EventScript.MainCharacter;
+            if (SceneMap != null || !EventScript.IsRunning || !EventScript.IsWeaponShown || StandIn == null || StandIn.Model == null || !StandIn.IsDrawn
+                || !StandIn.Model.HasNode(WeaponFrame))
+            {
+                return;
+            }
+
+            CharacterModel WeaponModel = GetHeldWeaponModel();
+            if (WeaponModel == null)
+            {
+                return;
+            }
+
+            StandIn.Pose();
+            Matrix WeaponWorld = StandIn.GetNodeWorld(WeaponFrame);
+            DungeonLighting FloorLighting = Floor.PartSet.Lighting;
+            WeaponModel.Pose(0, 0f, false);
+            WeaponModel.SetLighting(FloorLighting, FloorLighting.Ambient + StandIn.AmbientOffset, WeaponWorld);
+            WeaponModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, WeaponWorld, 1f);
+            WeaponModel.SetUnlit();
+        }
+
+        private CharacterModel GetHeldWeaponModel()
+        {
+            CharacterModel WeaponModel;
+            DicModelByPath.TryGetValue(BrightSkyContent.GetHeldWeaponModelPath(Player.Weapon.Definition.ModelPath), out WeaponModel);
+            return WeaponModel;
+        }
+
+        /// <summary>
+        /// While a combo or charge hit is live, the sphere at each of its frames of the weapon hurts every monster body it touches, once per swing.
+        /// </summary>
+        private void UpdatePlayerHit()
+        {
+            PlayerHit ActiveHit = Player.GetActiveHit();
+            CharacterModel WeaponModel = GetHeldWeaponModel();
+            if (ActiveHit == null || WeaponModel == null)
+            {
+                return;
+            }
+
+            Player.PoseModel(PlayerModel);
+            WeaponModel.Pose(0, 0f, false);
+            foreach (string HitFrame in ActiveHit.ListHitFrame)
+            {
+                Vector3 HitCenter = Vector3.Transform(Vector3.Zero, WeaponModel.GetNodeMatrix(HitFrame) * GetHeldWeaponWorld());
+                HitMonsters(ActiveHit, HitCenter);
+                HitMarkers(HitCenter, GetCurrentCharacter(), ActiveHit.AttackNumber);
+            }
+        }
+
+        /// <summary>
+        /// The weapon trail (CWeaponFx): a hit whose key window the motion stands in starts it over (ToanKey_Play, UngagaKey_Play), then it
+        /// steps once (motionDrive), both where the weapon's dcol0 and dcol1 stand this tick. It takes the colour of the weapon's element
+        /// (SetWeaponColor). A weapon without both frames leaves no trail and holds the old one still, as the game's CWeaponFx without root or tip.
+        /// </summary>
+        private void UpdateWeaponTrail()
+        {
+            WeaponTrail.SetElement(Player.Weapon.GetBestElement());
+            CharacterModel WeaponModel = GetHeldWeaponModel();
+            if (WeaponModel == null || !WeaponModel.HasNode(DungeonWeaponTrail.RootFrame) || !WeaponModel.HasNode(DungeonWeaponTrail.TipFrame))
+            {
+                return;
+            }
+
+            PlayerHit TrailHit = Player.GetTrailHit();
+            if (TrailHit == null && !WeaponTrail.LaysNextStep())
+            {
+                WeaponTrail.Step(Vector3.Zero, Vector3.Zero);
+                return;
+            }
+
+            Player.PoseModel(PlayerModel);
+            WeaponModel.Pose(0, 0f, false);
+            Matrix WeaponWorld = GetHeldWeaponWorld();
+            Vector3 Root = Vector3.Transform(Vector3.Zero, WeaponModel.GetNodeMatrix(DungeonWeaponTrail.RootFrame) * WeaponWorld);
+            Vector3 Tip = Vector3.Transform(Vector3.Zero, WeaponModel.GetNodeMatrix(DungeonWeaponTrail.TipFrame) * WeaponWorld);
+            if (TrailHit != null)
+            {
+                WeaponTrail.Start(TrailHit.TrailHoldTicks, TrailHit.TrailFade, TrailHit.TrailFadeOut, Root, Tip);
+            }
+
+            WeaponTrail.Step(Root, Tip);
+        }
+
+        /// <summary>
+        /// The sphere of a hit at one point hurts every monster body it touches that this swing has not hurt yet.
+        /// </summary>
+        private void HitMonsters(PlayerHit ActiveHit, Vector3 HitCenter)
+        {
+            foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
+            {
+                if (!ActiveMonster.CanBeHit(Player.SwingId))
+                {
+                    continue;
+                }
+
+                ActiveMonster.PoseModel();
+                MonsterSphere HitSphere = ActiveMonster.GetHitBodySphere(HitCenter, ActiveHit.Radius);
+                if (HitSphere == null)
+                {
+                    continue;
+                }
+
+                if (ActiveMonster.IsGuarding())
+                {
+                    ActiveMonster.ReceiveGuardedHit(Player.SwingId, Player.Position, ActiveHit.KnockbackSpeed, ActiveHit.KnockbackDecay);
+                    Player.Sounds.Play(DungeonSoundNumbers.HitBlocked);
+                    WearWeapon(GuardedWear, ActiveMonster.Definition.Hardness);
+                    continue;
+                }
+
+                HitMonster(ActiveMonster, ActiveHit, HitSphere);
+            }
+        }
+
+        /// <summary>
+        /// A swing's hit on a monster: the attack times the hit's multiplier, through the body sphere it reached. It pushes the monster away.
+        /// </summary>
+        private void HitMonster(DungeonMonster ActiveMonster, PlayerHit ActiveHit, MonsterSphere HitSphere)
+        {
+            ApplyWeaponHitFlags(ActiveMonster);
+            int HitId = Player.Character.Number * HitIdPerCharacter + ActiveHit.AttackNumber;
+            int HitDamage = Player.GetHitDamage(PlayerShotStep.DamageSources.Attack, ActiveHit.DamageMultiplier);
+            int Damage = GetWeaponDamage(ActiveMonster, HitDamage, HitSphere, Player.Character, Player.Position);
+            ActiveMonster.ReceiveHit(Damage, Player.Weapon.GetBestElement(), Player.SwingId, HitId, Player.Position, ActiveHit.KnockbackSpeed,
+                ActiveHit.KnockbackDecay);
+            WearWeapon(1f, ActiveMonster.Definition.Hardness);
+        }
+
+        /// <summary>
+        /// A shot's hit on a monster: the damage it carries, through the body sphere it reached, counted by the character that fired it. It
+        /// pushes nothing. It wears the weapon when its character's hits do (Toan, Goro and Ungaga); the others wore theirs when they fired.
+        /// </summary>
+        private void HitMonster(DungeonMonster ActiveMonster, DungeonShotHit ShotHit, MonsterSphere HitSphere)
+        {
+            ApplyWeaponHitFlags(ActiveMonster);
+            PlayerCharacter ShotCharacter = FindCharacter(ShotHit.Character);
+            if (ShotCharacter == null)
+            {
+                ShotCharacter = Player.Character;
+            }
+
+            int Damage = GetWeaponDamage(ActiveMonster, ShotHit.Damage, HitSphere, ShotCharacter, ShotHit.Position);
+            bool Flinches = FloorSetup.GetShotFlinches(FloorNumber, ShotHit.Flinches);
+            ActiveMonster.ReceiveShotHit(Damage, Player.Weapon.GetBestElement(), ShotHit.HitId, Flinches);
+            if (ShotCharacter.WearsWeaponOnHit)
+            {
+                WearWeapon(1f, ActiveMonster.Definition.Hardness);
+            }
+        }
+
+        /// <summary>
+        /// The range factor of a hit of a character that counts it (Xiao, Ruby, Osmond), Distance from the current character's feet.
+        /// </summary>
+        private static float GetRangeMultiplier(float Distance)
+        {
+            if (Distance <= CloseRange)
+            {
+                return CloseRangeMultiplier;
+            }
+
+            if (Distance >= FarRange)
+            {
+                float FarMultiplier = EmotionEngineFloat.Divide(EmotionEngineFloat.Subtract(FarRangeScale, EmotionEngineFloat.Subtract(Distance, FarRange)),
+                    FarRangeScale);
+                return Math.Max(FarRangeMinimum, FarMultiplier);
+            }
+
+            return 1f;
+        }
+
+        /// <summary>
+        /// CheckDmg's weapon flags (hit_attributes) for a hit of the player's weapon, swing or shot, before its damage: a Steal weapon takes the
+        /// monster's item one time in ten when Toan has room for it, which flies to him from 12 above the monster; then Poison and Stop.
+        /// </summary>
+        private void ApplyWeaponHitFlags(DungeonMonster ActiveMonster)
+        {
+            Weapon HitWeapon = Player.Weapon.Definition;
+            string StealItemName = ActiveMonster.StealItem;
+
+            if (HitWeapon.Steal && StealItemName.Length > 0 && GameRandom.Next(100) < StealChance && CanTakeStolenItem(StealItemName))
+            {
+                StolenItems.Add(ActiveMonster.Position + new Vector3(0f, StealLift, 0f), StealItemName);
+                ActiveMonster.LoseStealItem();
+            }
+
+            float StatusRoll = (float)GameRandom.NextDouble() * PercentScale;
+            float PoisonRoll = (float)GameRandom.NextDouble() * PercentScale;
+            float StopRoll = (float)GameRandom.NextDouble() * PercentScale;
+            ActiveMonster.ReceiveWeaponAilments(HitWeapon, StatusRoll, PoisonRoll, StopRoll);
+        }
+
+        /// <summary>
+        /// CheckItemGet: room in the bag for an item, or in the attachment bag for an attachment. Anything else is always taken.
+        /// </summary>
+        private bool CanTakeStolenItem(string ItemName)
+        {
+            if (DicItemByName.ContainsKey(ItemName))
+            {
+                return Pack.CanTakeItem();
+            }
+
+            if (FindAttachment(ItemName) != null)
+            {
+                return Pack.CanTakeAttachment();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The stolen items fly on; one that reached Toan is his while he stands (BtGetAttach_Init), with the item sound and its message.
+        /// </summary>
+        private void UpdateStolenItems()
+        {
+            StolenItems.Update(Player.Position);
+            if (Player.HP <= 0)
+            {
+                return;
+            }
+
+            string StolenItemName = StolenItems.TakeArrivedItem();
+            if (StolenItemName.Length == 0)
+            {
+                return;
+            }
+
+            Item StolenItem;
+            if (DicItemByName.TryGetValue(StolenItemName, out StolenItem))
+            {
+                Pack.AddItem(OwnedItem.CreateFresh(StolenItem, GameRandom));
+            }
+            else
+            {
+                Attachment StolenAttachment = FindAttachment(StolenItemName);
+                if (StolenAttachment != null)
+                {
+                    Pack.AddAttachment(StolenAttachment);
+                }
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.ItemGet);
+            ShowMessage("Got " + StolenItemName + ".");
+        }
+
+        /// <summary>
+        /// The stolen items in flight, spinning about X (StealItem.Draw).
+        /// </summary>
+        private void DrawStolenItems(DungeonLighting Lighting)
+        {
+            if (StolenItemModel == null)
+            {
+                return;
+            }
+
+            StolenItemModel.Pose(0, 0f, false);
+            for (int S = 0; S < DungeonStolenItems.MaximumItemCount; ++S)
+            {
+                if (StolenItems.ArrayState[S] == DungeonStolenItems.FlightStates.None)
+                {
+                    continue;
+                }
+
+                Matrix ItemWorld = Matrix.CreateRotationX(StolenItems.Spin) * Matrix.CreateTranslation(StolenItems.ArrayPosition[S]);
+                StolenItemModel.SetLighting(Lighting, Lighting.Ambient, ItemWorld);
+                StolenItemModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, ItemWorld, 1f);
+            }
+
+            StolenItemModel.SetUnlit();
+        }
+
+        /// <summary>
+        /// CheckDmg's second half for a hit of the player's weapon, swing or shot: the damage the hit carries through the body sphere it
+        /// reached, halved on an angry monster, counted by the character that dealt it: a range factor from the current character's
+        /// feet to HitPosition (Xiao, Ruby, Osmond), half the monster's defense (Ruby). A Drain weapon heals 1 for each 100 of the damage before it is rounded up, a Critical weapon may
+        /// take all the HP of a monster that can be locked on, and a hit with an element plays its sound for a character that plays them.
+        /// </summary>
+        private int GetWeaponDamage(DungeonMonster ActiveMonster, int HitDamage, MonsterSphere HitSphere, PlayerCharacter HitCharacter, Vector3 HitPosition)
+        {
+            OwnedWeapon Weapon = Player.Weapon;
+            float Multiplier = 1f;
+            if (ActiveMonster.IsAngry)
+            {
+                Multiplier = 0.5f;
+            }
+
+            float RangedDamage = HitDamage;
+            if (HitCharacter.UsesRangeFactor)
+            {
+                RangedDamage = EmotionEngineFloat.Multiply(RangedDamage, GetRangeMultiplier(Vector3.Distance(Player.Position, HitPosition)));
+            }
+
+            bool IsDefenseHalved = HitCharacter.HalvesDefense;
+            float DamageValue = Weapon.GetDamageValue(ActiveMonster.Definition, ActiveMonster.ArrayElementRate, RangedDamage, HitSphere.GetDamageRate(Weapon.Definition.Owner),
+                Multiplier, IsDefenseHalved);
+            int Damage = OwnedWeapon.RoundUpDamage(DamageValue);
+
+            if (Weapon.Definition.Drain && Player.HP > 0)
+            {
+                Player.HP = Math.Min(Player.MaximumHP, Player.HP + OwnedWeapon.GetDrainedHP(DamageValue));
+            }
+
+            if (Weapon.Definition.Critical && ActiveMonster.Definition.Kind != Monster.MonsterKinds.NoLockOn && GameRandom.Next(100) < CriticalChance)
+            {
+                Damage = ActiveMonster.HP;
+            }
+
+            int Element = Weapon.GetBestElement();
+            if (Damage > 0 && Element >= 0 && HitCharacter.PlaysElementSounds)
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.FirstElement + Element);
+            }
+
+            return Damage;
+        }
+
+        /// <summary>
+        /// The shots the character's attack fired this tick, from the step's frame or the character's feet, each carrying the hit damage of
+        /// its step. Letting go of the flame puts it out; the end of Ungaga's charge bursts his spirits still flying.
+        /// </summary>
+        private void FirePlayerShots()
+        {
+            if (Player.IsFlameCut)
+            {
+                FlameBar.PutOut();
+            }
+
+            if (Player.AreShotsEnded)
+            {
+                foreach (DungeonShotEffect PlayerShotEffect in ListPlayerShotEffect)
+                {
+                    PlayerShotEffect.EndShots(ListBlast, Player.Sounds);
+                }
+            }
+
+            int Character = Player.Character.Number;
+            foreach (PlayerShotStep ShotStep in Player.ListFiredShotStep)
+            {
+                Vector3 Start = GetShotStart(ShotStep.SourceFrame);
+                int Damage = Player.GetHitDamage(ShotStep.DamageSource, ShotStep.DamageMultiplier);
+                switch (ShotStep.ShotKind)
+                {
+                    case PlayerShotStep.ShotKinds.Pellet:
+                        FirePellets(ShotStep, Start, Damage, Character);
+                        break;
+
+                    case PlayerShotStep.ShotKinds.Flame:
+                        HoldFlame(ShotStep, Start, Damage, Character);
+                        break;
+
+                    default:
+                        FireShotEffect(ShotStep, Start, Damage, Character);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Locked on, a shot whose step aims (a stone, a bullet, Ruby's magic, Osmond's heavy shot) flies at the monster's lock-on point
+        /// (target_position).
+        /// </summary>
+        private bool IsAimingAtLockOn()
+        {
+            return LockOn.IsLocked && LockOn.Target != null;
+        }
+
+        /// <summary>
+        /// Pellets (Xiao's stones, Osmond's bullets): along the way the character faces, flat, or at the monster locked on when the step aims;
+        /// from the eye camera along the view, at the step's eye speed, from its feet when the step says so. Life, hit and look are the step's.
+        /// </summary>
+        private void FirePellets(PlayerShotStep ShotStep, Vector3 Start, int Damage, int Character)
+        {
+            Vector3 Direction = Player.Forward;
+            float Speed = ShotStep.Speed;
+            if (Player.IsFirstPerson)
+            {
+                Direction = Player.EyeDirection;
+                Start = GetEyeShotStart(ShotStep, Start);
+                if (ShotStep.EyeSpeed > 0f)
+                {
+                    Speed = ShotStep.EyeSpeed;
+                }
+            }
+            else if (ShotStep.IsAimedAtLockOn && IsAimingAtLockOn())
+            {
+                Direction = LockOn.Target.GetLockOnPosition() - Start;
+                if (Direction.LengthSquared() > 0.000001f)
+                {
+                    Direction.Normalize();
+                }
+            }
+
+            for (int S = 0; S < ShotStep.ShotCount; ++S)
+            {
+                DungeonPellet NewPellet = Pellets.GetFreePellet();
+                if (NewPellet == null)
+                {
+                    return;
+                }
+
+                NewPellet.IsActive = true;
+                NewPellet.Position = Start;
+                NewPellet.Velocity = Direction * Speed;
+                NewPellet.Damage = Damage;
+                NewPellet.Character = Character;
+                NewPellet.Flinches = ShotStep.Flinches;
+                NewPellet.TicksLeft = ShotStep.PelletLifeTicks;
+                NewPellet.HitRadius = ShotStep.PelletHitRadius;
+                NewPellet.HitTicks = ShotStep.PelletHitTicks;
+                NewPellet.HitsOnMap = ShotStep.PelletHitsMap;
+                NewPellet.HitId = GetShotHitId(ShotStep, Character);
+                NewPellet.Cell = -1;
+                NewPellet.SparkStep = null;
+                if (ShotStep.MapSparkTicks > 0)
+                {
+                    NewPellet.SparkStep = ShotStep;
+                }
+                if (ShotStep.IsPelletSeen)
+                {
+                    NewPellet.Cell = Math.Max(0, Player.Weapon.Definition.IconIndex + ShotStep.PelletCellFromWeaponIcon);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A flame (Osmond's): lit on its first tick, then held along the way the character faces, flat whatever it locks on, or from the eye
+        /// camera along the view.
+        /// </summary>
+        private void HoldFlame(PlayerShotStep ShotStep, Vector3 Start, int Damage, int Character)
+        {
+            Vector3 Direction = Player.Forward;
+            if (Player.IsFirstPerson)
+            {
+                Direction = Player.EyeDirection;
+                Start = GetEyeShotStart(ShotStep, Start);
+            }
+
+            if (Player.IsFlameLighting)
+            {
+                FlameBar.Light(Start, Direction);
+            }
+
+            FlameBar.Hold(Start, Direction, GameRandom);
+            FlameBar.Damage = Damage;
+            FlameBar.Element = Player.Weapon.GetBestElement();
+            FlameBar.Character = Character;
+            FlameBar.HitId = GetShotHitId(ShotStep, Character);
+            FlameBar.Flinches = ShotStep.Flinches;
+        }
+
+        /// <summary>
+        /// Where a shot leaves from in the eye camera: its frame, or the character's feet raised by the step's eye lift.
+        /// </summary>
+        private Vector3 GetEyeShotStart(PlayerShotStep ShotStep, Vector3 FrameStart)
+        {
+            if (ShotStep.EyeStartsAtFeet)
+            {
+                return Player.Position + new Vector3(0f, ShotStep.EyeLift, 0f);
+            }
+
+            return FrameStart;
+        }
+
+        /// <summary>
+        /// The weapon's best element as the shots count it: fire without one.
+        /// </summary>
+        private int GetShotElement()
+        {
+            int Element = Player.Weapon.GetBestElement();
+            if (Element < 0 || Element >= ElementFormCount)
+            {
+                return 0;
+            }
+
+            return Element;
+        }
+
+        /// <summary>
+        /// The hit id of a shot: the character's number x 10 plus the step's attack number, or the weapon's element for a step that counts it.
+        /// </summary>
+        private int GetShotHitId(PlayerShotStep ShotStep, int Character)
+        {
+            int AttackNumber = ShotStep.AttackNumber;
+            if (ShotStep.AttackNumberIsElement)
+            {
+                AttackNumber = GetShotElement();
+            }
+
+            return Character * HitIdPerCharacter + AttackNumber;
+        }
+
+        /// <summary>
+        /// The character's shot effect the step chooses (the first, the weapon's element, the weapon's shot), toward the way the character
+        /// faces (an effect of speed 0 stays where it starts), at the monster locked on when the step aims, or along the view from the eye
+        /// camera. It waits the step's hit interval between hits.
+        /// </summary>
+        private void FireShotEffect(PlayerShotStep ShotStep, Vector3 Start, int Damage, int Character)
+        {
+            if (ListPlayerShotEffect.Count == 0)
+            {
+                return;
+            }
+
+            int EffectIndex = GetShotEffectIndex(ShotStep.EffectChoice);
+            Vector3 Target = Start + Player.Forward;
+            if (Player.IsFirstPerson)
+            {
+                Start = GetEyeShotStart(ShotStep, Start);
+                Target = Start + Player.EyeDirection;
+            }
+            else if (ShotStep.IsAimedAtLockOn && IsAimingAtLockOn())
+            {
+                Target = LockOn.Target.GetLockOnPosition();
+            }
+
+            for (int S = 0; S < ShotStep.ShotCount; ++S)
+            {
+                DungeonShot FiredShot = ListPlayerShotEffect[EffectIndex].Fire(Start, Target, Damage, ShotStep.StartsInFlight);
+                if (FiredShot != null)
+                {
+                    FiredShot.HitWait = ShotStep.HitInterval;
+                    FiredShot.Character = Character;
+                    FiredShot.HitId = GetShotHitId(ShotStep, Character);
+                    FiredShot.Flinches = ShotStep.Flinches;
+                    if (S > 0 && ShotStep.RepeatJitter != DungeonShot.NoJitter)
+                    {
+                        FiredShot.Jitter = ShotStep.RepeatJitter;
+                        FiredShot.IsSilent = true;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Which of the character's shot effects a choice takes: the first, the weapon's element, or the weapon's own shot; the first when
+        /// the character has no such effect.
+        /// </summary>
+        private int GetShotEffectIndex(PlayerShotStep.EffectChoices EffectChoice)
+        {
+            int EffectIndex = 0;
+            switch (EffectChoice)
+            {
+                case PlayerShotStep.EffectChoices.Element:
+                    EffectIndex = GetShotElement();
+                    break;
+
+                case PlayerShotStep.EffectChoices.WeaponShot:
+                    EffectIndex = Player.Weapon.Definition.ShotIndex;
+                    break;
+            }
+
+            if (EffectIndex < 0 || EffectIndex >= ListPlayerShotEffect.Count)
+            {
+                EffectIndex = 0;
+            }
+
+            return EffectIndex;
+        }
+
+        /// <summary>
+        /// The effect a charge holds (Ruby's form, Set on her item frame with SetLoop(1) the tick her charge starts) is put out (OffEffect) once
+        /// the character no longer holds it. A charge started with every slot taken holds none.
+        /// </summary>
+        private void UpdateChargeOrb()
+        {
+            if (ChargeOrb != null && (!ChargeOrb.IsActive || ChargeOrb.LoopPhase == DungeonShot.NoLoop))
+            {
+                ChargeOrb = null;
+            }
+
+            if (ChargeOrb != null && !Player.HasChargeOrb)
+            {
+                ChargeOrb.IsActive = false;
+                ChargeOrb = null;
+            }
+
+            if (ChargeOrb == null && Player.IsChargeOrbLighting && Player.HasChargeOrb && ListPlayerShotEffect.Count > 0)
+            {
+                int EffectIndex = GetShotEffectIndex(Character.ChargeOrbEffectChoice);
+                ChargeOrb = ListPlayerShotEffect[EffectIndex].Hold(Character.ChargeOrbFrame, Character.ChargeOrbLoopPhase);
+            }
+        }
+
+        /// <summary>
+        /// Xiao's stones in flight, each its slingshot's cell of basefx01 (set3DCellModel, alpha 128). Osmond's bullets are never drawn, only
+        /// their sparks.
+        /// </summary>
+        private void DrawPellets()
+        {
+            DrawSparks();
+
+            Texture2D StoneSheet = Interface.StoneSheet;
+            if (StoneSheet == null)
+            {
+                return;
+            }
+
+            foreach (DungeonPellet ActivePellet in Pellets.ArrayPellet)
+            {
+                if (!ActivePellet.IsActive || ActivePellet.Cell < 0)
+                {
+                    continue;
+                }
+
+                Rectangle Source = new Rectangle((ActivePellet.Cell % StoneCellsPerRow) * StoneCellSize, (ActivePellet.Cell / StoneCellsPerRow) * StoneCellSize,
+                    StoneCellSize, StoneCellSize);
+                if (Source.Bottom > StoneSheet.Height)
+                {
+                    continue;
+                }
+
+                Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActivePellet.Position, StoneSize, StoneSheet, Source, true, 1f);
+            }
+        }
+
+        /// <summary>
+        /// The sparks where Osmond's bullets met the map (CHIT_MACHINGUN_EFFECT::Draw): the cell of their step's row of basefx00 their ticks
+        /// left reach, at their step's size, alpha 128.
+        /// </summary>
+        private void DrawSparks()
+        {
+            if (Interface.HitMarkSheet == null)
+            {
+                return;
+            }
+
+            foreach (DungeonSpark ActiveSpark in Pellets.ArraySpark)
+            {
+                if (!ActiveSpark.IsShown)
+                {
+                    continue;
+                }
+
+                int Texels = ActiveSpark.Look.MapSparkTexels;
+                Rectangle Source = new Rectangle(ActiveSpark.GetCell() * Texels, ActiveSpark.Look.MapSparkV, Texels, Texels);
+                Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveSpark.Position, ActiveSpark.Look.MapSparkSize, Interface.HitMarkSheet,
+                    Source, true, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Osmond's flame: each particle seen, its element's cell of c05w_h, as large as its size, as bright as its opacity over 128.
+        /// </summary>
+        private void DrawFlameBar()
+        {
+            Texture2D FlameSheet = Interface.FlameSheet;
+            if (FlameSheet == null)
+            {
+                return;
+            }
+
+            int Form = FlameBar.Element;
+            if (Form < 0 || Form >= ElementFormCount)
+            {
+                Form = ElementFormCount;
+            }
+
+            Point Cell = ArrayFlameCell[Form];
+            Rectangle Source = new Rectangle(Cell.X * FlameCellSize, Cell.Y * FlameCellSize, FlameCellSize, FlameCellSize);
+            for (int P = 0; P < DungeonFlameBar.ParticleCount; ++P)
+            {
+                if (FlameBar.ArrayIsShown[P])
+                {
+                    Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, FlameBar.ArrayPosition[P], FlameBar.ArraySize[P], FlameSheet, Source,
+                        true, FlameBar.ArrayOpacity[P] / SpriteAlphaScale);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Where a shot of the character leaves: a frame of its model or of its weapon, as posed now, or its feet without a frame.
+        /// </summary>
+        private Vector3 GetShotStart(string SourceFrame)
+        {
+            if (SourceFrame.Length == 0)
+            {
+                return Player.Position;
+            }
+
+            Matrix HandFrameWorld;
+            if (TryGetHandFrameWorld(SourceFrame, out HandFrameWorld))
+            {
+                return HandFrameWorld.Translation;
+            }
+
+            Player.PoseModel(PlayerModel);
+            if (PlayerModel.HasNode(SourceFrame))
+            {
+                return Vector3.Transform(Vector3.Zero, PlayerModel.GetNodeMatrix(SourceFrame) * Player.World);
+            }
+
+            CharacterModel WeaponModel = GetHeldWeaponModel();
+            if (WeaponModel != null && WeaponModel.HasNode(SourceFrame))
+            {
+                WeaponModel.Pose(0, 0f, false);
+                return Vector3.Transform(Vector3.Zero, WeaponModel.GetNodeMatrix(SourceFrame) * GetHeldWeaponWorld());
+            }
+
+            return Player.Position;
+        }
+
+        /// <summary>
+        /// Where a frame of the character's model is in the world, as GetShotStart finds it: the character's own place without that frame.
+        /// </summary>
+        private Matrix GetFrameWorld(string SourceFrame)
+        {
+            Matrix HandFrameWorld;
+            if (TryGetHandFrameWorld(SourceFrame, out HandFrameWorld))
+            {
+                return HandFrameWorld;
+            }
+
+            Player.PoseModel(PlayerModel);
+            if (PlayerModel.HasNode(SourceFrame))
+            {
+                return PlayerModel.GetNodeMatrix(SourceFrame) * Player.World;
+            }
+
+            return Player.World;
+        }
+
+        /// <summary>
+        /// In the eye camera a character acting by its hand finds a frame on its hand model, posed by the motion where the hand stands, then on
+        /// the weapon it holds in that hand (EquipWeaponFrame held out), posed by the same motion. False to look on the body.
+        /// </summary>
+        private bool TryGetHandFrameWorld(string SourceFrame, out Matrix FrameWorld)
+        {
+            FrameWorld = Matrix.Identity;
+            if (!Player.IsUsingHand || PlayerHandModel == null)
+            {
+                return false;
+            }
+
+            Matrix HandWorld = Player.HandWorld;
+            Player.PoseModel(PlayerHandModel);
+            if (PlayerHandModel.HasNode(SourceFrame))
+            {
+                FrameWorld = PlayerHandModel.GetNodeMatrix(SourceFrame) * HandWorld;
+                return true;
+            }
+
+            CharacterModel WeaponModel = GetHandWeaponModel();
+            if (WeaponModel != null && WeaponModel.HasNode(SourceFrame))
+            {
+                Player.PoseModel(WeaponModel);
+                FrameWorld = WeaponModel.GetNodeMatrix(SourceFrame) * GetHandWeaponWorld();
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The weapon the hand model holds in the eye camera, or null when the character keeps it on its body.
+        /// </summary>
+        private CharacterModel GetHandWeaponModel()
+        {
+            string HandWeaponFrame = Player.Character.HandWeaponFrame;
+            if (HandWeaponFrame.Length == 0 || !PlayerHandModel.HasNode(HandWeaponFrame))
+            {
+                return null;
+            }
+
+            return GetHeldWeaponModel();
+        }
+
+        /// <summary>
+        /// The weapon at the hand model's weapon frame, the hand posed as now.
+        /// </summary>
+        private Matrix GetHandWeaponWorld()
+        {
+            return PlayerHandModel.GetNodeMatrix(Player.Character.HandWeaponFrame) * Player.HandWorld;
+        }
+
+        /// <summary>
+        /// CharaHand.Draw in the eye camera: the hand of a character that shows it, then the weapon it holds (NowWeapon), both stepped through
+        /// the body's motion by their own keys and lit as the character.
+        /// </summary>
+        private void DrawHand(DungeonLighting FloorLighting, Vector3 Ambient, float Opacity)
+        {
+            if (!Player.IsUsingHand || !Player.Character.IsHandSeen || PlayerHandModel == null)
+            {
+                return;
+            }
+
+            Matrix HandWorld = Player.HandWorld;
+            Player.PoseModel(PlayerHandModel);
+            PlayerHandModel.SetLighting(FloorLighting, Ambient, HandWorld);
+            PlayerHandModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, HandWorld, Opacity);
+
+            CharacterModel WeaponModel = GetHandWeaponModel();
+            if (WeaponModel == null)
+            {
+                return;
+            }
+
+            Player.PoseModel(WeaponModel);
+            Matrix WeaponWorld = GetHandWeaponWorld();
+            WeaponModel.SetLighting(FloorLighting, Ambient, WeaponWorld);
+            WeaponModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, WeaponWorld, Opacity);
+            WeaponModel.SetUnlit();
+        }
+
+        /// <summary>
+        /// CheckDmg for the hits of the player's shots: each monster in turn takes the first hit one of its body spheres live at this key frame
+        /// reaches, which ends that hit. A guarding monster blocks a hit and leaves it to the others. A hit nobody took fades after two ticks.
+        /// A hit of a monster's shot is passed over: by its shooter, and by the others after a roll that may anger them (SE_POWER_UP), each tick
+        /// it reaches them. A hit of the party's still live then sets off the hit place it reaches (CheckCollisionDataHit), with its attack
+        /// number: Ruby's shot carries its element, which her doors compare with the one they wait for.
+        /// </summary>
+        private void UpdateShotHits()
+        {
+            foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
+            {
+                if (ListShotHit.Count == 0)
+                {
+                    break;
+                }
+
+                if (!ActiveMonster.CanBeHitByItem())
+                {
+                    continue;
+                }
+
+                ActiveMonster.PoseModel();
+                for (int H = 0; H < ListShotHit.Count; ++H)
+                {
+                    MonsterSphere HitSphere = ActiveMonster.GetHitBodySphere(ListShotHit[H].Position, ListShotHit[H].Radius);
+                    if (HitSphere == null)
+                    {
+                        continue;
+                    }
+
+                    DungeonMonster Shooter = ListShotHit[H].Shooter;
+                    if (Shooter != null)
+                    {
+                        if (Shooter != ActiveMonster && ActiveMonster.ReceiveMonsterShotHit(ListShotHit[H].HitFlags, (float)(100.0 * GameRandom.NextDouble())))
+                        {
+                            Player.Sounds.Play(DungeonSoundNumbers.PowerUp);
+                        }
+
+                        continue;
+                    }
+
+                    if (ActiveMonster.IsGuarding())
+                    {
+                        Player.Sounds.Play(DungeonSoundNumbers.HitBlocked);
+                        break;
+                    }
+
+                    HitMonster(ActiveMonster, ListShotHit[H], HitSphere);
+                    ListShotHit.RemoveAt(H);
+                    break;
+                }
+            }
+
+            foreach (DungeonShotHit ActiveHit in ListShotHit)
+            {
+                if (ActiveHit.Shooter == null)
+                {
+                    HitMarkers(ActiveHit.Position, ActiveHit.Character, ActiveHit.HitId % HitIdPerCharacter);
+                }
+            }
+
+            for (int H = ListShotHit.Count - 1; H >= 0; --H)
+            {
+                --ListShotHit[H].TicksLeft;
+                if (ListShotHit[H].TicksLeft <= 0)
+                {
+                    ListShotHit.RemoveAt(H);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A weapon worn to nothing breaks, unless Auto Repair Powder waits in a quick-use slot: it repairs the weapon fully instead.
+        /// </summary>
+        private void WearWeapon(float Amount, int Hardness)
+        {
+            if (!Player.Weapon.Wear(Amount, Hardness))
+            {
+                return;
+            }
+
+            int AutoRepairSlot = Pack.FindQuickSlot(Item.SpecialEffects.AutoRepairWeapon);
+            if (AutoRepairSlot >= 0)
+            {
+                string AutoRepairName = Pack.ArrayQuickSlot[AutoRepairSlot].Definition.Name;
+                Pack.SpendQuickSlot(AutoRepairSlot);
+                Player.Weapon.WHP = Player.Weapon.MaximumWHP;
+                Player.Sounds.Play(DungeonSoundNumbers.WeaponRepair);
+                ShowMessage(AutoRepairName + " used.");
+                return;
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.WeaponBreak);
+            ShowMessage(Player.Weapon.Name + " broke!");
+            OwnedWeapon BrokenCopy = new OwnedWeapon(BrokenWeapon, true);
+            GetWeaponStock(Player.Weapon.Definition.Owner).Replace(Player.Weapon, BrokenCopy);
+            Player.Weapon = BrokenCopy;
+        }
+
+        /// <summary>
+        /// Once a defeated monster's script has finished with it: the weapon that defeated it gains its ABS, or loses as much in a zone without
+        /// weapon change; a Thirst weapon gives back water, and the monster leaves its drop.
+        /// </summary>
+        private void RewardDefeat(DungeonMonster DefeatedMonster)
+        {
+            OwnedWeapon Weapon = Player.Weapon;
+
+            if (DefeatedMonster.IsKilledByWeapon)
+            {
+                int Abs = DefeatedMonster.Definition.Abs;
+                if (Weapon.Definition.AbsUp)
+                {
+                    Abs = (int)(Abs * AbsUpMultiplier);
+                }
+
+                if (LimitZone == DungeonLimitZone.LimitZones.NoWeaponChange)
+                {
+                    Weapon.LoseAbs(Abs);
+                }
+                else
+                {
+                    Weapon.GainAbs(Abs);
+                }
+
+                if (Weapon.Definition.Thirst)
+                {
+                    Player.Drink(ThirstKillWater);
+                }
+            }
+
+            ListDungeonRecord[DungeonIndex].AddKill(FloorNumber);
+            DungeonDrop.AddDrops(DefeatedMonster, Weapon, ListAttachment, OnlyUncreditedKillsDropAttachments, GameRandom, ListDrop);
+        }
+
+        /// <summary>
+        /// The boss asks for the dungeon script's defeat program instead of dying: the game plays its cutscene there and the dungeon is cleared.
+        /// Bright Sky has no cutscene, so the boss leaves at once. The fight's music fades out over 60 ticks and the floors' music comes back,
+        /// as the script's FADE_OUT(60) then LOAD_BGM(100) and PLAY_BGM(0) do (read from the event script, whose programs were not followed).
+        /// </summary>
+        private void ClearDungeon(DungeonMonster BossMonster)
+        {
+            IsDungeonCleared = true;
+            foreach (string DefeatHiddenName in FloorSetup.GetActiveBossFloor().ListDefeatHiddenObjectName)
+            {
+                Floor.SetObjectShown(DefeatHiddenName, false);
+            }
+
+            ShowMessage(BossMonster.Definition.Name + " is defeated. The dungeon is cleared.");
+
+            // The Ice Queen's defeat plays the dungeon script's program (510: her cutscene, then the church's scene on map 45).
+            if (FloorSetup.GetActiveBossFloor().IsDefeatProgramRun && EventScript.HasProgram(FloorSetup.GetActiveBossFloor().DefeatEvent))
+            {
+                StartProgramEvent(FloorSetup.GetActiveBossFloor().DefeatEvent, DungeonEventScript.BoxActionMode, false);
+            }
+            Music.FadeTo(FloorSetup.MusicSet, DefeatMusicFadeTicks);
+        }
+
+        /// <summary>
+        /// Script functions Bright Sky does not run and scripts the machine had to stop, listed once each on the HUD.
+        /// </summary>
+        private void AddScriptWarnings(DungeonMonster ActiveMonster)
+        {
+            foreach (int UnknownFunction in ActiveMonster.ListUnknownScriptFunction)
+            {
+                AddScriptWarning(ActiveMonster.Definition.ScriptPath + " calls external function " + UnknownFunction);
+            }
+
+            if (ActiveMonster.ScriptMachine.RuntimeError.Length > 0)
+            {
+                AddScriptWarning(ActiveMonster.Definition.ScriptPath + " stopped: " + ActiveMonster.ScriptMachine.RuntimeError);
+            }
+        }
+
+        private void AddScriptWarning(string Warning)
+        {
+            if (!ListScriptWarning.Contains(Warning))
+            {
+                ListScriptWarning.Add(Warning);
+            }
+        }
+
+        /// <summary>
+        /// CRandomItem::CheckPosition, then Step: a drop Toan steps on is taken when it has stopped rising and there is room for it. A refused drop
+        /// stays on the floor and says so once; it is not offered again until Toan has gone 8.5 away from it. Taken money hops before it goes.
+        /// </summary>
+        private void UpdatePickUps()
+        {
+            for (int D = ListDrop.Count - 1; D >= 0; --D)
+            {
+                DungeonDrop ActiveDrop = ListDrop[D];
+                if (ActiveDrop.State != DungeonDrop.DropStates.Waiting)
+                {
+                    continue;
+                }
+
+                float Distance = Vector3.Distance(ActiveDrop.Position + new Vector3(0f, DungeonDrop.PickUpHeight, 0f), Player.Position);
+                if (ActiveDrop == RefusedDrop && Distance >= DungeonDrop.RefusedDistance)
+                {
+                    RefusedDrop = null;
+                }
+
+                if (Distance > DungeonDrop.PickUpRadius || ActiveDrop == RefusedDrop)
+                {
+                    continue;
+                }
+
+                if (!PickUp(ActiveDrop))
+                {
+                    continue;
+                }
+
+                if (ActiveDrop.Kind == DungeonDrop.DropKinds.Money)
+                {
+                    ActiveDrop.State = DungeonDrop.DropStates.Taken;
+                }
+                else
+                {
+                    ListDrop.RemoveAt(D);
+                }
+            }
+
+            for (int D = ListDrop.Count - 1; D >= 0; --D)
+            {
+                DungeonDrop ActiveDrop = ListDrop[D];
+                if (ActiveDrop.Step())
+                {
+                    if (ActiveDrop.Kind == DungeonDrop.DropKinds.Money)
+                    {
+                        Player.Sounds.Play(DungeonSoundNumbers.DropMoneyLanded);
+                    }
+                    else
+                    {
+                        Player.Sounds.Play(DungeonSoundNumbers.DropItemLanded);
+                    }
+                }
+
+                if (ActiveDrop.IsGone)
+                {
+                    ListDrop.RemoveAt(D);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Items go into the pack and attachments into the attachment bag. A rare item can be an attachment; one that is neither is only announced.
+        /// </summary>
+        private bool PickUp(DungeonDrop ActiveDrop)
+        {
+            switch (ActiveDrop.Kind)
+            {
+                case DungeonDrop.DropKinds.Money:
+                    Player.Money += ActiveDrop.Money;
+                    Player.HitValues.Add(ActiveDrop.Position, ActiveDrop.Money, DungeonHitValue.HitValueKinds.Gold, false);
+                    break;
+
+                case DungeonDrop.DropKinds.Key:
+                    if (ActiveDrop.Name == FloorGateKeyName)
+                    {
+                        HasGateKey = true;
+                    }
+
+                    Player.Sounds.Play(DungeonSoundNumbers.GateKeyGet);
+                    ShowMessage("Got " + ActiveDrop.Name + ".");
+                    return true;
+
+                case DungeonDrop.DropKinds.Item:
+                    Item DroppedItem;
+                    if (DicItemByName.TryGetValue(ActiveDrop.ItemName, out DroppedItem))
+                    {
+                        if (!Pack.CanTakeItem())
+                        {
+                            RefuseDrop(ActiveDrop, "The bag is full.");
+                            return false;
+                        }
+
+                        Pack.AddItem(OwnedItem.CreateFresh(DroppedItem, GameRandom));
+                        break;
+                    }
+
+                    Attachment DroppedAttachment = FindAttachment(ActiveDrop.ItemName);
+                    if (DroppedAttachment != null)
+                    {
+                        return PickUpAttachment(ActiveDrop, DroppedAttachment);
+                    }
+                    break;
+
+                case DungeonDrop.DropKinds.Attachment:
+                    return PickUpAttachment(ActiveDrop, ActiveDrop.DroppedAttachment);
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.ItemGet);
+            ShowMessage("Got " + ActiveDrop.Name + ".");
+            return true;
+        }
+
+        private bool PickUpAttachment(DungeonDrop ActiveDrop, Attachment DroppedAttachment)
+        {
+            if (!Pack.CanTakeAttachment())
+            {
+                RefuseDrop(ActiveDrop, "The attachment bag is full.");
+                return false;
+            }
+
+            Pack.AddAttachment(DroppedAttachment);
+            Player.Sounds.Play(DungeonSoundNumbers.ItemGet);
+            ShowMessage("Got " + DroppedAttachment.Name + ".");
+            return true;
+        }
+
+        private void RefuseDrop(DungeonDrop ActiveDrop, string RefusalMessage)
+        {
+            if (ActiveDrop != RefusedDrop)
+            {
+                RefusedDrop = ActiveDrop;
+                ShowMessage(RefusalMessage);
+            }
+        }
+
+        private Attachment FindAttachment(string AttachmentName)
+        {
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                if (ActiveAttachment.Name == AttachmentName)
+                {
+                    return ActiveAttachment;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// On the boss floor, a player who falls too low is hurt and put back on the map, facing the way the floor starts.
+        /// The game fades out and plays a short scene first.
+        /// </summary>
+        private void UpdateFall()
+        {
+            DungeonBossFloor BossFloor = FloorSetup.GetActiveBossFloor();
+            if (!BossFloor.HasFallRule || FloorNumber != FloorSetup.BossFloorNumber || Player.Position.Y > BossFloor.FallHeight)
+            {
+                return;
+            }
+
+            Player.TakeDamage(BossFloor.FallDamage);
+            Player.StartFlash(DungeonPlayer.FallFlashTicks, DungeonPlayer.HurtFlashColor);
+            Player.Position = BossFloor.FallReturnPosition;
+            Player.Facing = 0f;
+            Player.ResetMovePower();
+            Camera.Reset(Player.Position, Player.Facing);
+        }
+
+        /// <summary>
+        /// With the key, stepping on the gate leads to a new floor. Without it, the gate only says it is locked.
+        /// </summary>
+        private void UpdateGate()
+        {
+            if (!Floor.HasGate)
+            {
+                return;
+            }
+
+            Vector3 GatePosition = Floor.GetGatePosition();
+            Vector2 Difference = new Vector2(GatePosition.X - Player.Position.X, GatePosition.Z - Player.Position.Z);
+
+            if (Difference.Length() > DungeonFloor.GateMarkerRadius)
+            {
+                IsGateMessageShown = false;
+                return;
+            }
+
+            if (HasGateKey)
+            {
+                ++FloorNumber;
+                StartFloor();
+            }
+            else if (!IsGateMessageShown)
+            {
+                IsGateMessageShown = true;
+                ShowMessage("The gate is locked. " + FloorGateKeyName + " opens it.");
+            }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            if (ListLoadError.Count > 0 || Player == null)
+            {
+                DrawLoadErrors(g);
+                return;
+            }
+
+            if (EntranceMenu.IsOpen)
+            {
+                g.End();
+                GraphicsDevice.Clear(Color.Black);
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                EntranceMenu.Draw(g);
+                LoadBoard.Draw(g);
+                return;
+            }
+
+            g.End();
+            if (Talk.IsOpen)
+            {
+                Talk.Bubble.Render(GraphicsDevice, Interface.BalloonPaperSheet);
+            }
+
+            if (ActiveShop != null && ActiveShop.IsOpen)
+            {
+                ActiveShop.RenderBubble(GraphicsDevice);
+            }
+
+            FireEffect.CreateFlame(GraphicsDevice);
+            HeatShimmer.BeginScene(GraphicsDevice);
+            // _DRAW_BACK: a scene can leave the map out and clear the screen with a colour of its own, as the white before the Ice Queen.
+            bool IsMapHidden = EventScript.IsRunning && EventScript.IsBackgroundHidden;
+            Color BackgroundColor = Floor.PartSet.BackgroundColor;
+            if (IsMapHidden && EventScript.HasBackgroundColor)
+            {
+                BackgroundColor = EventScript.BackgroundColor;
+            }
+
+            GraphicsDevice.Clear(BackgroundColor);
+            GraphicsDevice.BlendState = BlendState.AlphaBlend;
+            GraphicsDevice.DepthStencilState = DepthStencilState.Default;
+            GraphicsDevice.RasterizerState = RasterizerState.CullNone;
+            GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
+            // EdDrawSky: a town's sky around the camera, before the map.
+            if (Floor.Sky != null && !IsMapHidden)
+            {
+                Floor.Sky.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Matrix.Invert(Camera.View).Translation);
+                GraphicsDevice.RasterizerState = RasterizerState.CullNone;
+                GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
+            }
+
+            // DrawBGModel: the map's background models (the Moon Sea's sky, stars and land) around the camera, unfogged, before the map.
+            if (!IsMapHidden)
+            {
+                Floor.DrawBackground(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Matrix.Invert(Camera.View).Translation);
+                GraphicsDevice.RasterizerState = RasterizerState.CullNone;
+                GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
+            }
+
+            // The floor's FOG fogs its parts, the boxes, the event characters, the monsters, Toan and his weapon (fog_enable in TEIGIAnalyz,
+            // LoadChara2, the monster and NPC loads); the shots and the effects are loaded without it.
+            Floor.PartSet.ApplyFog(ModelEffect, true);
+            // DrawMapCalc around what the camera looks at: a script's camera, such as the tram's in its tunnel, takes the parts with it.
+            Vector3 MapViewCenter = Camera.Target;
+            if (EventScript.IsRunning && EventScript.HasCamera)
+            {
+                MapViewCenter = EventScript.CameraLookAt;
+            }
+
+            // An event's end lets every georama part be drawn again (clip_plane[3] = -1).
+            if (Floor.Georama != null && !EventScript.IsRunning)
+            {
+                Floor.Georama.ClipDistance = GeoramaGround.NoClip;
+            }
+
+            if (!IsMapHidden)
+            {
+                Floor.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, MapViewCenter);
+                Floor.DrawGeoramaWater(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, false);
+                // DrawWaterSurface: a town's water over its map and under its characters, showing the picture drawn so far.
+                if (Floor.ListWaterSurface.Count > 0)
+                {
+                    Matrix Eye = Matrix.Invert(Camera.View);
+                    Floor.DrawWater(GraphicsDevice, Camera.View, Camera.Projection, Eye.Translation, Eye.Forward, HeatShimmer.CopyScene(GraphicsDevice));
+                }
+
+                Floor.DrawGeoramaWater(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, true);
+
+                DrawGeorama();
+            }
+
+            if (BoxScene.HidesBoxes)
+            {
+                BoxScene.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Floor.PartSet.Lighting);
+            }
+            else
+            {
+                Boxes.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.Position);
+            }
+
+            // While an Atla is taken only its effect is drawn (DrawAtraBoll waits for atraGetStatus to clear).
+            if (AtlaScene.IsPlaying)
+            {
+                AtlaScene.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection);
+            }
+            else
+            {
+                AtlaBalls.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, AtlaBallModel, Floor.PartSet.Lighting, Player.Position);
+            }
+
+            TrapCircles.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.Position);
+
+            EventScript.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+            DrawMapNpcs();
+            DrawVillagers();
+            DrawStandInWeapon();
+            DrawShadows();
+
+            bool IsSceneHiding = IsSceneHidingMonsters;
+            foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
+            {
+                if (IsSceneHiding)
+                {
+                    break;
+                }
+
+                if (!IsMonsterInView(ActiveMonster))
+                {
+                    continue;
+                }
+
+                // Monsters of a kind share their model: each is lit with its own ambient light (PalletSet) and facing.
+                ActiveMonster.PoseModel();
+                if (ActiveMonster.BeeSwarm != null)
+                {
+                    DrawBeeSwarm(ActiveMonster.BeeSwarm, ActiveMonster.Model, ActiveMonster.World);
+                    continue;
+                }
+
+                ActiveMonster.Model.SetLighting(Floor.PartSet.Lighting, ActiveMonster.GetAmbient(Floor.PartSet.Lighting.Ambient), ActiveMonster.World);
+                if (ActiveMonster.Textures != null && ActiveMonster.Textures.DicTexture.Count > 0)
+                {
+                    ActiveMonster.Model.SetMaterialTextures(ActiveMonster.Textures.DicTexture);
+                }
+
+                ActiveMonster.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, ActiveMonster.World, ActiveMonster.Opacity);
+                ActiveMonster.Model.SetMaterialTextures(null);
+
+                // What it carries hangs from its root frame, so it is drawn where the monster stands, lit and faded as the monster.
+                foreach (DungeonMonsterAttachment ActiveAttachment in ActiveMonster.ListAttachment)
+                {
+                    ActiveMonster.PoseAttachment(ActiveAttachment);
+                    ActiveAttachment.Model.SetLighting(Floor.PartSet.Lighting, ActiveMonster.GetAmbient(Floor.PartSet.Lighting.Ambient), ActiveMonster.World);
+                    ActiveAttachment.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, ActiveMonster.World,
+                        ActiveMonster.Opacity);
+                }
+            }
+
+            if (!IsSceneHiding)
+            {
+                Floor.PartSet.ApplyFog(ModelEffect, false);
+                DrawShots();
+                Floor.PartSet.ApplyFog(ModelEffect, true);
+            }
+
+            Player.PoseModel(PlayerModel);
+            float PlayerOpacity = 1f;
+            if (Player.RecoilTicks > 0 && (Player.RecoilTicks / 4) % 2 == 0)
+            {
+                PlayerOpacity = 0.4f;
+            }
+
+            // The floor's lights fall on Toan and what he holds, with an ailment's or a flash's ambient colour (BtStatusErrColorSet, unitAmbientAnime).
+            DungeonLighting FloorLighting = GetDrawnLighting();
+            if (AtlaScene.IsPlaying)
+            {
+                FloorLighting = AtlaScene.GetPlayerLighting(FloorLighting, Player.Position);
+            }
+
+            Vector3 PlayerAmbient = Player.GetAmbient(FloorLighting.Ambient);
+            PlayerModel.SetLighting(FloorLighting, PlayerAmbient, Player.World);
+            bool IsPlayerStoodFor = (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap();
+            if (!Player.IsFirstPerson && !IsPlayerStoodFor)
+            {
+                PlayerModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.World, PlayerOpacity);
+            }
+
+            CharacterModel WeaponModel = GetHeldWeaponModel();
+            if (WeaponModel != null && !Player.IsFirstPerson && !IsPlayerStoodFor && (!EventScript.IsRunning || EventScript.IsWeaponShown) && SceneMap == null)
+            {
+                WeaponModel.Pose(0, 0f, false);
+                Matrix WeaponWorld = GetHeldWeaponWorld();
+                WeaponModel.SetLighting(FloorLighting, PlayerAmbient, WeaponWorld);
+                WeaponModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, WeaponWorld, PlayerOpacity);
+                WeaponModel.SetUnlit();
+            }
+
+            DrawHand(FloorLighting, PlayerAmbient, PlayerOpacity);
+            Floor.PartSet.ApplyFog(ModelEffect, false);
+
+            if (!IsSceneHiding)
+            {
+                DrawMonsterCursors(FloorLighting);
+            }
+
+            DrawEventMarker(FloorLighting);
+            DrawVillagerMarks(FloorLighting);
+            if (!IsSceneHiding)
+            {
+                DrawDrops();
+            }
+
+            if (!IsSceneHiding)
+            {
+                DrawStolenItems(FloorLighting);
+                DrawThrownItems();
+                DrawPellets();
+                DrawFlameBar();
+                TrailMesh.Draw(GraphicsDevice, Camera.View, Camera.Projection, WeaponTrail);
+            }
+
+            DrawEscapeEffect();
+            DrawChangeEffect();
+            DrawHealingWater();
+            DrawRunDust();
+
+            // The game draws its explosion sprite here; a marker half the blast's reach stands in for it.
+            foreach (DungeonBlast ActiveBlast in ListBlast)
+            {
+                Marker.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveBlast.Position, ActiveBlast.Radius * 0.5f, SpinTime * 4f, Color.OrangeRed);
+            }
+
+            if (Floor.HasGate)
+            {
+                Color GateColor = Color.DimGray;
+                if (HasGateKey)
+                {
+                    GateColor = Color.Gold;
+                }
+
+                Marker.Draw(GraphicsDevice, Camera.View, Camera.Projection, Floor.GetGatePosition() + new Vector3(0f, 12f, 0f), 6f, SpinTime, GateColor);
+            }
+
+            // The game reads the heat above the fires before it draws them (DrawRaster, then DrawFire). A fixed map has no cells for it.
+            if (Floor.Layout != null)
+            {
+                HeatShimmer.Draw(GraphicsDevice, DungeonHeatShimmer.GetShimmeringFires(Floor.ListFire, Player.Position, Camera.Position), Camera.View, Camera.Projection);
+            }
+
+            FireEffect.Draw(GraphicsDevice, Billboard, Camera.View, Camera.Projection, Floor.ListFire, Floor.Layout == null, Camera.Target);
+            DrawHitPointMarks();
+            MeasureLensFlare(IsMapHidden);
+            HeatShimmer.EndScene(GraphicsDevice);
+
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            if (MenuBar.IsOpen)
+            {
+                MenuBar.DrawBackground(g);
+                if (MenuBar.IsWorldMapShown)
+                {
+                    g.End();
+                    DrawWorldMap();
+                    g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                }
+
+                MenuBar.DrawFront(g);
+                return;
+            }
+
+            DrawLensFlare(g);
+            DrawDayBanner(g);
+            if (!BoxScene.IsPlaying && !EventScript.IsRunning && !IsEscaping)
+            {
+                DrawLockOn(g);
+            }
+
+            DrawVillagerName(g);
+
+            DrawHitValues(g);
+            if (SceneMap == null)
+            {
+                int ShownFloorNumber = FloorSetup.GetShownFloorNumber(FloorNumber);
+                FloorTitle.Draw(g, Interface, FloorTitleSheet, FloorSetup.ListTitlePiece, FloorSetup.GetTitleDigitShift(ShownFloorNumber), ShownFloorNumber,
+                    LimitZone != DungeonLimitZone.LimitZones.None, Floor.IsBackFloor);
+                DrawMiniMap(g);
+                Hud.Draw(g, Player, Pack, SelectedQuickSlot, FloorNumber, FloorNumber == FloorSetup.BossFloorNumber);
+            }
+            if (IsEscaping || IsExitFading)
+            {
+                Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetColor(0, 0, 0, (int)EscapeFade));
+                return;
+            }
+
+            DrawEventScreen(g);
+            DrawHudText(g);
+            EventScript.Window.Draw(g, Interface);
+            Talk.Draw(g, Interface);
+            if (EditMenu != null && EditMenu.IsOpen)
+            {
+                EditMenu.Draw(g);
+            }
+
+            if (ActiveShop != null && ActiveShop.IsOpen)
+            {
+                ActiveShop.Draw(g);
+                g.End();
+                DrawShopKeeper();
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                ActiveShop.DrawOver(g);
+            }
+            EventItemWindow.Draw(g);
+            ChangeRing.Draw(g);
+            ExitWindow.Draw(g);
+            if (AtlaScene.FadeLevel > 0f)
+            {
+                Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetColor(0, 0, 0, (int)AtlaScene.FadeLevel));
+            }
+        }
+
+        /// <summary>
+        /// EdDrawLensFlare after the effects: in its hours, the sun of a town's sky on the frame with nothing drawn in front of it.
+        /// </summary>
+        private void MeasureLensFlare(bool IsMapHidden)
+        {
+            IsLensFlareShown = false;
+            if (Floor.Sky == null || IsMapHidden || !DungeonLensFlare.IsShownAt(Floor.Sky.GetDrawClock()))
+            {
+                return;
+            }
+
+            Vector3 Light;
+            if (!Floor.Sky.GetFlarePosition(Matrix.Invert(Camera.View).Translation, out Light))
+            {
+                return;
+            }
+
+            LensFlare.Measure(GraphicsDevice, Camera.View, Camera.Projection, Light);
+            if (!DungeonLensFlare.GetScreenPlace(Light, Camera.View, Camera.Projection, out LensFlarePlace) || !DungeonLensFlare.IsOnFrame(LensFlarePlace))
+            {
+                return;
+            }
+
+            IsLensFlareShown = LensFlare.IsUnhidden;
+        }
+
+        /// <summary>
+        /// LensFlare's pictures and wash, under the event sprites and the HUD. Its picture is the town's "lensfler", loaded the first time.
+        /// </summary>
+        /// <summary>
+        /// DrawDay over the town, once _DRAW_DAY started it.
+        /// </summary>
+        private void DrawDayBanner(CustomSpriteBatch g)
+        {
+            if (!DayBanner.IsShown)
+            {
+                return;
+            }
+
+            if (DayBannerSheet == null)
+            {
+                List<string> ListSheetError = new List<string>();
+                DayBannerSheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonDayBanner.PictureName, ListSheetError);
+                foreach (string SheetError in ListSheetError)
+                {
+                    AddScriptWarning(SheetError);
+                }
+            }
+
+            DayBanner.Draw(g, Interface, DayBannerSheet, TownDay, GetTimePeriod());
+        }
+
+        private void DrawLensFlare(CustomSpriteBatch g)
+        {
+            if (!IsLensFlareShown)
+            {
+                return;
+            }
+
+            if (LensFlareSheet == null)
+            {
+                List<string> ListSheetError = new List<string>();
+                LensFlareSheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonLensFlare.PictureName, ListSheetError);
+                foreach (string SheetError in ListSheetError)
+                {
+                    AddScriptWarning(SheetError);
+                }
+            }
+
+            LensFlare.Draw(g, Interface, LensFlareSheet, LensFlarePlace, Floor.Sky.GetDrawClock());
+        }
+
+        /// <summary>
+        /// The event script's screen filter, its event battle (EBDraw) and its fade (EdFadeInOut), over the floor and the HUD.
+        /// </summary>
+        private void DrawEventScreen(CustomSpriteBatch g)
+        {
+            if (EventScript == null)
+            {
+                return;
+            }
+
+            if (EventScript.HasScreenFilter && EventScript.IsRunning)
+            {
+                Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight,
+                    BrightSkyInterface.GetColor(EventScript.FilterRed, EventScript.FilterGreen, EventScript.FilterBlue, EventScript.FilterAlpha));
+            }
+
+            DrawEventSprites(g);
+            EventScript.Battle.Draw(g, Interface, EventBattleButtonSheet, EventBattleWordSheet);
+            if (EventScript.FadeLevel > 0f)
+            {
+                Color FadeColor = BrightSkyInterface.GetColor(EventScript.FadeColor.R / 2, EventScript.FadeColor.G / 2, EventScript.FadeColor.B / 2, (int)EventScript.FadeLevel);
+                Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, FadeColor);
+            }
+        }
+
+        /// <summary>
+        /// EdEventSpriteDraw while the script runs: each sprite shown, in its order, the part of its sheet at its place and size, in its colours.
+        /// </summary>
+        private void DrawEventSprites(CustomSpriteBatch g)
+        {
+            if (!EventScript.IsRunning)
+            {
+                return;
+            }
+
+            // _DRAW_SPRITE's table comes after the script's own sprites.
+            List<DungeonEventSprite> ListDrawnSprite = new List<DungeonEventSprite>(EventScript.ArraySprite);
+            ListDrawnSprite.AddRange(EventScript.ListTableSprite);
+            foreach (DungeonEventSprite ActiveSprite in ListDrawnSprite)
+            {
+                if (!ActiveSprite.IsShown)
+                {
+                    continue;
+                }
+
+                Texture2D Sheet = GetEventSpriteSheet(ActiveSprite.SheetName);
+                if (Sheet == null)
+                {
+                    continue;
+                }
+
+                Rectangle ScreenRectangle = new Rectangle((int)ActiveSprite.X, (int)ActiveSprite.Y, ActiveSprite.GetDrawWidth(), ActiveSprite.GetDrawHeight());
+                Color SpriteColor = BrightSkyInterface.GetColor(ActiveSprite.Red, ActiveSprite.Green, ActiveSprite.Blue, ActiveSprite.Alpha);
+                Interface.DrawStretchedSprite(g, Sheet, ScreenRectangle, ActiveSprite.SourceX, ActiveSprite.SourceY, ActiveSprite.SourceWidth,
+                    ActiveSprite.SourceHeight, SpriteColor);
+            }
+        }
+
+        /// <summary>
+        /// The sheet of an event sprite, loaded once; a missing sheet is a warning and its sprites are not drawn.
+        /// </summary>
+        private Texture2D GetEventSpriteSheet(string SheetName)
+        {
+            Texture2D Sheet;
+            if (DicEventSpriteSheet.TryGetValue(SheetName, out Sheet))
+            {
+                return Sheet;
+            }
+
+            List<string> ListSheetError = new List<string>();
+            Sheet = Interface.GetCharacterSheet(GraphicsDevice, SheetName, ListSheetError);
+            DicEventSpriteSheet.Add(SheetName, Sheet);
+            foreach (string SheetError in ListSheetError)
+            {
+                AddScriptWarning(SheetError);
+            }
+
+            return Sheet;
+        }
+
+        /// <summary>
+        /// The mini map (infoMap) on a random floor: it shows once the HUD has slid into place (rogoY3 at 0x20) and hides while a treasure box
+        /// opens or an Atla is taken (SetMIniMapStatus of the box and Atla scenes).
+        /// </summary>
+        private void DrawMiniMap(CustomSpriteBatch g)
+        {
+            if (Floor.Layout == null || Hud.SlideY < DungeonHud.SlideRestY || BoxScene.IsPlaying || AtlaScene.IsPlaying || EventItemWindow.IsOpen)
+            {
+                return;
+            }
+
+            if (Options.Get(BrightSkyOptions.Rows.MapDensity) == BrightSkyOptions.MapHidden)
+            {
+                return;
+            }
+
+            MiniMap.Draw(g, MiniMapSheet, Interface.ItemPackSheet, Floor.Layout, Floor.PartSet.ListPartMapTile, Player.Position, Player.Facing, HasMap, HasMagicalCrystal,
+                Boxes.ListBox, AtlaBalls.ListBall, ListMonster, ListDrop);
+        }
+
+        /// <summary>
+        /// setTargetCursor's drawing. Locked on: the four corners of the cursor (d01e04) around the monster's lock-on point, 12 plus the cursor's
+        /// opening wide and 6 plus half of it high, with the monster's name and its life gauge under it (DrawTargetLife: 64 wide, red to orange
+        /// over dark blue in a light blue border). Not locked on, only the name shows here: the cursor model above the target is drawn with
+        /// the monsters (DrawMonsterCursors).
+        /// </summary>
+        private void DrawLockOn(CustomSpriteBatch g)
+        {
+            DungeonMonster Target = LockOn.Target;
+            if (Target == null || Player.State == DungeonPlayer.PlayerStates.Dead)
+            {
+                return;
+            }
+
+            Vector3 LockPosition = Target.GetLockOnPosition();
+            Vector3 NameScreen = ProjectToScreen(LockPosition + new Vector3(0f, LockNameLift, 0f));
+
+            if (LockOn.IsLocked)
+            {
+                float Width = (CursorWidth + LockOn.CursorCount) * Target.LockOnScaleX;
+                float Height = (CursorHeight + LockOn.CursorCount / 2f) * Target.LockOnScaleY;
+                DrawCursorCorners(g, LockPosition, Width, Height);
+
+                if (Target.Definition.Name.Length > 0 && Target.Definition.Kind != Monster.MonsterKinds.NoLockOn && NameScreen.Z < 1f)
+                {
+                    if (Options.IsOn(BrightSkyOptions.Rows.EnemyLife))
+                    {
+                        DrawLifeGauge(g, (int)NameScreen.X - LifeGaugeWidth / 2, (int)NameScreen.Y + LifeGaugeOffsetY, Target.HP, Target.Definition.MaximumHP);
+                    }
+                }
+            }
+
+            if (Target.Definition.Name.Length > 0 && NameScreen.Z < 1f && Options.IsOn(BrightSkyOptions.Rows.Names))
+            {
+                DrawMonsterName(g, Target.Definition.Name, (int)NameScreen.X, (int)NameScreen.Y);
+            }
+        }
+
+        /// <summary>
+        /// MonsterNamePosSet and MonsterNameDraw: the name starts half its letter count times 14 left of the point, on an even row, in its
+        /// stay frame. It is not drawn when it would start near the screen's edges or its frame would be 0xFB wide or more.
+        /// </summary>
+        private void DrawMonsterName(CustomSpriteBatch g, string Name, int X, int Y)
+        {
+            GaijiTextStyle Style = GaijiFont.NameStyle;
+            int TextX = X - Name.Length * MonsterNameLetterWidth / 2;
+            int TextY = Y + Y % 2;
+            int FrameWidth = Style.CharWidth * Name.Length + StayFrameExtraWidth;
+            if (TextX < 0x22 || TextX >= 0x26D || TextY < 0x1E || TextY >= 0x199 || FrameWidth >= 0xFB || FrameWidth < 10)
+            {
+                return;
+            }
+
+            Interface.DrawWindow(g, TextX - StayFrameTextX, TextY - StayFrameTextY, FrameWidth, Style.CharHeight + StayFrameExtraHeight, StayFrameAlpha);
+            Interface.DrawText(g, Name, TextX, TextY, Style, BrightSkyInterface.FullIntensity);
+        }
+
+        private void DrawCursorCorners(CustomSpriteBatch g, Vector3 Center, float Width, float Height)
+        {
+            Matrix CameraWorld = Matrix.Invert(Camera.View);
+            Vector3 CenterScreen = ProjectToScreen(Center);
+            if (CenterScreen.Z >= 1f)
+            {
+                return;
+            }
+
+            Vector3 RightScreen = ProjectToScreen(Center + CameraWorld.Right * (Width / 2f));
+            Vector3 UpScreen = ProjectToScreen(Center + CameraWorld.Up * (Height / 2f));
+            float HalfWidth = Math.Abs(RightScreen.X - CenterScreen.X);
+            float HalfHeight = Math.Abs(CenterScreen.Y - UpScreen.Y);
+            int Left = (int)(CenterScreen.X - HalfWidth);
+            int Top = (int)(CenterScreen.Y - HalfHeight);
+            int Right = (int)(CenterScreen.X + HalfWidth);
+            int Bottom = (int)(CenterScreen.Y + HalfHeight);
+
+            Interface.DrawSprite(g, Interface.CursorSheet, Left, Top, 0, 0x20, CursorCornerSize, CursorCornerSize);
+            Interface.DrawSprite(g, Interface.CursorSheet, Right, Top, 0, 0, CursorCornerSize, CursorCornerSize);
+            Interface.DrawSprite(g, Interface.CursorSheet, Left, Bottom, 0, 0x30, CursorCornerSize, CursorCornerSize);
+            Interface.DrawSprite(g, Interface.CursorSheet, Right, Bottom, 0, 0x10, CursorCornerSize, CursorCornerSize);
+        }
+
+        private void DrawLifeGauge(CustomSpriteBatch g, int X, int Y, int Life, int MaximumLife)
+        {
+            if (MaximumLife <= 0)
+            {
+                return;
+            }
+
+            int LifeWidth = (int)((float)LifeGaugeWidth / MaximumLife * Life);
+            Interface.FillBox(g, X - 1, Y - 1, LifeGaugeWidth + 2, LifeGaugeHeight + 2, BrightSkyInterface.GetColor(0x80, 0x9B, 0xFF, 0x80));
+            Interface.FillBox(g, X, Y, LifeGaugeWidth, LifeGaugeHeight, BrightSkyInterface.GetColor(0x00, 0x00, 0x20, 0x80));
+            Interface.DrawGradient(g, X, Y, LifeWidth, LifeGaugeHeight, BrightSkyInterface.GetColor(0xFF, 0x00, 0x00, 0x80), BrightSkyInterface.GetColor(0xFF, 0xB4, 0x00, 0x80));
+        }
+
+        /// <summary>
+        /// CHitValue::Draw: each number hops over its point projected on the screen, its digits 12 pixels apart leftward from the units, or the
+        /// mark of a hit that did nothing, 72 by 24 from the point rightward. A number that follows Toan hops over where he stands now.
+        /// </summary>
+        /// <summary>
+        /// CHitValue::Draw: the options may hide the monsters' damage (and the zeros) and the party's.
+        /// </summary>
+        private bool IsHitValueShown(DungeonHitValue.HitValueKinds Kind)
+        {
+            if (Kind == DungeonHitValue.HitValueKinds.Player)
+            {
+                return Options.IsOn(BrightSkyOptions.Rows.PlayerDamage);
+            }
+
+            if (Kind == DungeonHitValue.HitValueKinds.Monster || Kind == DungeonHitValue.HitValueKinds.Zero)
+            {
+                return Options.IsOn(BrightSkyOptions.Rows.EnemyDamage);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// ExitMenuOption's effects: the event windows' letter rate and the mini map's density; the other settings are read where they act
+        /// (the town's time step, the damage numbers, the enemy's life gauge, the names). Vibration, the sound's stereo, the clock display and the
+        /// town's soft focus are kept for the save but have nothing to drive in Bright Sky.
+        /// </summary>
+        private void ApplyOptions()
+        {
+            DungeonEventWindow.TextRate = Options.TextRate;
+            if (MiniMap != null)
+            {
+                MiniMap.Density = Options.Get(BrightSkyOptions.Rows.MapDensity);
+            }
+        }
+
+        private void DrawHitValues(CustomSpriteBatch g)
+        {
+            foreach (DungeonHitValue ActiveValue in Player.HitValues.ArrayHitValue)
+            {
+                if (!ActiveValue.IsActive || !IsHitValueShown(ActiveValue.Kind))
+                {
+                    continue;
+                }
+
+                Vector3 World = ActiveValue.Position;
+                if (ActiveValue.FollowsPlayer)
+                {
+                    World += Player.Position;
+                }
+
+                Vector3 Screen = ProjectToScreen(World);
+                if (Screen.Z >= 1f)
+                {
+                    continue;
+                }
+
+                Color ValueColor = BrightSkyInterface.GetAlpha((int)ActiveValue.Alpha);
+                int X = (int)Screen.X;
+                int Y = (int)(Screen.Y - DungeonHitValue.Lift);
+
+                if (ActiveValue.Kind == DungeonHitValue.HitValueKinds.Zero)
+                {
+                    Interface.DrawSprite(g, Interface.ItemPackSheet, X, Y - ActiveValue.GetBounce(0), DungeonHitValue.MarkU, DungeonHitValue.MarkV,
+                        DungeonHitValue.MarkWidth, DungeonHitValue.MarkHeight, ValueColor);
+                    continue;
+                }
+
+                for (int P = 0; P < DungeonHitValue.PlaceCount; ++P)
+                {
+                    int Digit = ActiveValue.ArrayDigit[P];
+                    if (Digit == DungeonHitValue.NoDigit)
+                    {
+                        continue;
+                    }
+
+                    Interface.DrawSprite(g, Interface.StayFrameSheet, X - P * DungeonHitValue.DigitWidth, Y - ActiveValue.GetBounce(P),
+                        Digit * DungeonHitValue.DigitWidth, ActiveValue.DigitV, DungeonHitValue.DigitWidth, DungeonHitValue.DigitHeight, ValueColor);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A point of the world on the 640 by 480 screen the interface draws on; Z at 1 or more is behind the camera.
+        /// </summary>
+        private Vector3 ProjectToScreen(Vector3 World)
+        {
+            Viewport InterfaceViewport = new Viewport(0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight);
+            return InterfaceViewport.Project(World, Camera.Projection, Camera.View, Matrix.Identity);
+        }
+
+        /// <summary>
+        /// CRandomItem::Draw: each drop within 200 of Toan as its cell of the dungeon's gatekey sheet, at full brightness (0x80).
+        /// </summary>
+        private void DrawDrops()
+        {
+            if (DropSheet == null)
+            {
+                return;
+            }
+
+            foreach (DungeonDrop ActiveDrop in ListDrop)
+            {
+                if (Vector3.Distance(ActiveDrop.Position, Player.Position) > DungeonDrop.DrawDistance)
+                {
+                    continue;
+                }
+
+                Attachment CellAttachment = ActiveDrop.DroppedAttachment;
+                if (ActiveDrop.Kind == DungeonDrop.DropKinds.Item)
+                {
+                    CellAttachment = FindAttachment(ActiveDrop.ItemName);
+                }
+
+                Rectangle Cell = DungeonDrop.GetCell(ActiveDrop.Kind, ActiveDrop.ItemName, CellAttachment);
+                Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveDrop.DrawPosition, DungeonDrop.DrawSize, DropSheet, Cell, true, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Markers stand in for the landing point Toan aims at and the items in flight; the gem effects show their own model.
+        /// </summary>
+        private void DrawThrownItems()
+        {
+            if (Player.State == DungeonPlayer.PlayerStates.Aiming)
+            {
+                Marker.Draw(GraphicsDevice, Camera.View, Camera.Projection, Player.AimPosition + new Vector3(0f, 1f, 0f), 2f, SpinTime * 3f, Color.White);
+            }
+
+            foreach (ThrownItem ActiveItem in ListThrownItem)
+            {
+                Marker.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveItem.Position, 1.5f, SpinTime * 6f, GetThrowColor(ActiveItem.Definition));
+            }
+
+            foreach (ItemBurst ActiveBurst in ListItemBurst)
+            {
+                DrawItemBurst(ActiveBurst);
+            }
+        }
+
+        /// <summary>
+        /// The change effect's frame, once a tick, until 0.3 before its last key.
+        /// </summary>
+        private void UpdateChangeEffect()
+        {
+            if (!IsChangeEffectShown)
+            {
+                return;
+            }
+
+            ChangeEffectFrame += ChangeEffectMotion.Speed;
+            if (ChangeEffectFrame >= ChangeEffectMotion.End - ChangeEffectEndMargin)
+            {
+                IsChangeEffectShown = false;
+            }
+        }
+
+        /// <summary>
+        /// NewChangeFx: ceffe_s.chr at the character's place and facing, unlit.
+        /// </summary>
+        private void DrawChangeEffect()
+        {
+            if (!IsChangeEffectShown)
+            {
+                return;
+            }
+
+            ChangeEffectModel.Pose(ChangeEffectMotionIndex, ChangeEffectMotion.GetSeconds(ChangeEffectFrame), false);
+            ChangeEffectModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.World, 1f);
+        }
+
+        /// <summary>
+        /// CRunEffect::Draw: each puff facing the camera, unlit, fading as it grows.
+        /// </summary>
+        private void DrawRunDust()
+        {
+            Texture2D DustSheet = Interface.FootDustSheet;
+            if (RunDust.IsSecondSheet)
+            {
+                DustSheet = Interface.FootDustSecondSheet;
+            }
+
+            if (DustSheet == null)
+            {
+                return;
+            }
+
+            for (int P = 0; P < DungeonRunDust.PuffCount; ++P)
+            {
+                int Life = RunDust.ArrayLife[P];
+                if (Life == 0)
+                {
+                    continue;
+                }
+
+                Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, RunDust.ArrayPosition[P], DungeonRunDust.GetWidth(Life), DungeonRunDust.GetHeight(Life),
+                    DustSheet, DungeonRunDust.Source, true, DungeonRunDust.GetBrightness(Life));
+            }
+        }
+
+        /// <summary>
+        /// Healing water: the splash where the character met the surface, the rings on it (DrawWaterLing, a level cell of d00e01 added at
+        /// 2.84 x its life over 128) and the sparkles around the character (CHealEffect::Draw, basefx00 at its alpha over 128).
+        /// </summary>
+        private void DrawHealingWater()
+        {
+            if (HealingWater.IsSplashing && WaterSplashModel != null)
+            {
+                WaterSplashModel.Pose(WaterSplashMotionIndex, DungeonHealingWater.SplashMotion.GetSeconds(HealingWater.SplashFrame), false);
+                WaterSplashModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Matrix.CreateTranslation(HealingWater.SplashPosition), 1f);
+            }
+
+            Texture2D RingSheet = Interface.WaterRingSheet;
+            if (RingSheet != null)
+            {
+                foreach (DungeonWaterRipple ActiveRipple in HealingWater.GetLiveRipples())
+                {
+                    Billboard.DrawLevel(GraphicsDevice, Camera.View, Camera.Projection, ActiveRipple.Center, ActiveRipple.Radius * 2f, RingSheet, WaterRingSource, true,
+                        DungeonHealingWater.GetRippleBrightness(ActiveRipple));
+                }
+            }
+
+            Texture2D SparkleSheet = Interface.HitMarkSheet;
+            DungeonHealEffect HealEffect = HealingWater.HealEffect;
+            if (SparkleSheet == null || !HealEffect.IsActive)
+            {
+                return;
+            }
+
+            for (int P = 0; P < DungeonHealEffect.ParticleCount; ++P)
+            {
+                if (HealEffect.IsShown(P))
+                {
+                    Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, Player.Position + HealEffect.ArrayOffset[P], HealEffect.ArraySize[P], SparkleSheet,
+                        DungeonHealEffect.Source, true, HealEffect.ArrayAlpha[P] / SparkleFullAlpha);
+                }
+            }
+        }
+
+        /// <summary>
+        /// EscapeEffect: escape.chr at Toan's place and facing, at the key frame its motion reached, unlit as the effects are.
+        /// </summary>
+        private void DrawEscapeEffect()
+        {
+            if (!IsEscaping || EscapeModel == null)
+            {
+                return;
+            }
+
+            EscapeModel.Pose(EscapeMotionIndex, EscapeMotion.GetSeconds(EscapeFrame), false);
+            EscapeModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.World, 1f);
+        }
+
+        /// <summary>
+        /// MasekiEffect's draw: the effect model of the burst's item at the key frame it reached, as shots are drawn.
+        /// </summary>
+        private void DrawItemBurst(ItemBurst ActiveBurst)
+        {
+            Item Definition = ActiveBurst.Definition;
+            if (!ActiveBurst.IsActive || Definition.ThrowModelPath.Length == 0 || Definition.ThrowMotionIndex == Item.NoThrowMotion)
+            {
+                return;
+            }
+
+            CharacterModel BurstModel = GetOptionalModel(BrightSkyContent.GetCharacterModelPath(Definition.ThrowModelPath));
+            if (BurstModel == null)
+            {
+                return;
+            }
+
+            Matrix BurstWorld = ActiveBurst.Rotation * Matrix.CreateTranslation(ActiveBurst.Position);
+            BurstModel.Pose(Definition.ThrowMotionIndex, Definition.ThrowMotion.GetSeconds(ActiveBurst.MotionFrame), false);
+            BurstModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, BurstWorld, 1f);
+        }
+
+        private static Color GetThrowColor(Item ThrownDefinition)
+        {
+            switch (ThrownDefinition.Uses & (ItemBurst.ElementMask | AilmentMask))
+            {
+                case Item.ItemUses.Fire:
+                    return Color.OrangeRed;
+
+                case Item.ItemUses.Ice:
+                case Item.ItemUses.Freeze:
+                    return Color.LightBlue;
+
+                case Item.ItemUses.Thunder:
+                    return Color.Yellow;
+
+                case Item.ItemUses.Wind:
+                    return Color.LightGreen;
+
+                case Item.ItemUses.Holy:
+                    return Color.LightYellow;
+
+                case Item.ItemUses.Poison:
+                    return Color.MediumPurple;
+
+                case Item.ItemUses.Goo:
+                    return Color.Pink;
+            }
+
+            if (ThrownDefinition.ThrowEffect == Item.ThrowEffects.Blast)
+            {
+                return Color.DarkSlateGray;
+            }
+
+            return Color.Gray;
+        }
+
+        /// <summary>
+        /// The marks blinking where hits reached Toan (CHitPointMark::Draw): 48 texels of basefx00 from (0, 0x20), 5 across, added to the picture.
+        /// </summary>
+        private void DrawHitPointMarks()
+        {
+            Rectangle Source = new Rectangle(HitPointMarkU, HitPointMarkV, HitPointMarkTexels, HitPointMarkTexels);
+
+            foreach (DungeonHitPointMark ActiveMark in Player.ArrayHitPointMark)
+            {
+                if (ActiveMark.IsShown)
+                {
+                    Billboard.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveMark.Position, DungeonHitPointMark.Size, Interface.HitMarkSheet, Source, true);
+                }
+            }
+        }
+
+        private void DrawShots()
+        {
+            foreach (DungeonShotEffect ShotEffect in DicShotEffectByNumber.Values)
+            {
+                DrawShotEffect(ShotEffect);
+            }
+
+            foreach (DungeonShotEffect PlayerShotEffect in ListPlayerShotEffect)
+            {
+                DrawShotEffect(PlayerShotEffect);
+            }
+        }
+
+        private void DrawShotEffect(DungeonShotEffect ShotEffect)
+        {
+            foreach (DungeonShot ActiveShot in ShotEffect.ArrayShot)
+            {
+                if (!ActiveShot.IsActive)
+                {
+                    continue;
+                }
+
+                MonsterMotion ShownMotion = ShotEffect.Definition.GetPhaseMotion(ActiveShot.Phase);
+                if (ShownMotion == null)
+                {
+                    continue;
+                }
+
+                Matrix ShotWorld = ActiveShot.World;
+                if (ActiveShot.ParentFrame.Length > 0)
+                {
+                    ShotWorld = Matrix.CreateRotationY(-MathHelper.PiOver2) * GetFrameWorld(ActiveShot.ParentFrame);
+                }
+
+                if (ActiveShot.Jitter != DungeonShot.NoJitter)
+                {
+                    ShotWorld.Translation += new Vector3(GetJitter(ActiveShot.Jitter), GetJitter(ActiveShot.Jitter), GetJitter(ActiveShot.Jitter));
+                }
+
+                ShotEffect.Model.Pose(ActiveShot.Motion, ShownMotion.GetSeconds(ActiveShot.MotionFrame), false);
+                ShotEffect.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, ShotWorld, 1f);
+            }
+        }
+
+        /// <summary>
+        /// CSHOT_EFFECT::Draw's offset of a shaking shot on one axis: 2 x rate x rand / 2^31 - rate.
+        /// </summary>
+        private float GetJitter(float Rate)
+        {
+            return 2f * Rate * (float)DrawRandom.NextDouble() - Rate;
+        }
+
+        private void DrawLoadErrors(CustomSpriteBatch g)
+        {
+            TextHelper.DrawText(g, "Bright Sky cannot start: run Dark Cloud Import in the Bright Sky editor first.", new Vector2(20, 20), Color.White);
+
+            for (int E = 0; E < ListLoadError.Count && E < 20; ++E)
+            {
+                TextHelper.DrawText(g, ListLoadError[E], new Vector2(20, 50 + E * 20), Color.LightGray);
+            }
+
+            TextHelper.DrawText(g, "Cancel to go back.", new Vector2(20, 470), Color.White);
+        }
+
+        /// <summary>
+        /// What the HUD pictures do not show: the gate key, the level-up prompt, script warnings and the message window.
+        /// </summary>
+        private void DrawHudText(CustomSpriteBatch g)
+        {
+            int ScreenWidth = BrightSkyInterface.ScreenWidth;
+            int ScreenHeight = BrightSkyInterface.ScreenHeight;
+
+            if (IsDungeonCleared)
+            {
+                //Not over the defeat scenes, such as the Ice Queen's on the church map.
+                if (SceneMap == null && !EventScript.IsRunning)
+                {
+                    TextHelper.DrawTextRightAligned(g, "Dungeon cleared", new Vector2(ScreenWidth - 16, 70), Color.Gold);
+                }
+            }
+            else if (HasGateKey)
+            {
+                TextHelper.DrawTextRightAligned(g, FloorGateKeyName, new Vector2(ScreenWidth - 16, 70), Color.Cyan);
+            }
+
+            int WarningY = 100;
+            foreach (string ScriptWarning in ListScriptWarning)
+            {
+                TextHelper.DrawText(g, ScriptWarning, new Vector2(ScreenWidth - 420, WarningY), Color.Orange);
+                WarningY += 20;
+            }
+
+            if (Player.Weapon.CanLevelUp)
+            {
+                TextHelper.DrawText(g, "ABS full: Command 1 to level up " + Player.Weapon.Name, new Vector2(176, ScreenHeight - 74), Color.Gold);
+            }
+
+            string ShownMessage = string.Empty;
+            if (Player.State == DungeonPlayer.PlayerStates.Dead && !CanAnotherMemberStandIn())
+            {
+                ShownMessage = Character.Name + " has fallen. Confirm to start again, Cancel to leave.";
+            }
+            else if (MessageTicksLeft > 0)
+            {
+                ShownMessage = Message;
+            }
+
+            if (ShownMessage.Length > 0)
+            {
+                DrawMessageWindow(g, ShownMessage);
+            }
+        }
+
+        /// <summary>
+        /// The game's message window at the bottom right of the screen, the dark rounded box behind the text.
+        /// </summary>
+        private void DrawMessageWindow(CustomSpriteBatch g, string ShownMessage)
+        {
+            GaijiTextStyle Style = GaijiFont.MessageStyle;
+            List<string> ListLine = Interface.Font.FitToWidth(ShownMessage, MessageWindowWidth - StayFrameExtraWidth, Style);
+            int WindowHeight = ListLine.Count * Style.CharHeight + StayFrameExtraHeight;
+            int WindowX = 16 + 0x260 - MessageWindowWidth;
+            int WindowY = 16 + 0x1A0 - WindowHeight;
+
+            Interface.DrawWindow(g, WindowX, WindowY, MessageWindowWidth, WindowHeight, StayFrameAlpha);
+            for (int L = 0; L < ListLine.Count; ++L)
+            {
+                Interface.DrawText(g, ListLine[L], WindowX + StayFrameTextX, WindowY + StayFrameTextY + L * Style.CharHeight, Style, BrightSkyInterface.FullIntensity);
+            }
+        }
+    }
+}

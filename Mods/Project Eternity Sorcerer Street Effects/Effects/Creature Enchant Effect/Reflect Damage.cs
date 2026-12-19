@@ -10,10 +10,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ReflectDamageEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Reflect Damage";
+        private const int AISummonScore = 10;
+        private const int AIHandKeepScore = 10;
 
         private AttackTypes[] _ArrayReflectType;
         private NumberTypes _SignOperator;
         private string _Value;
+        private bool _IncreasesExistingReflection;
 
         public ReflectDamageEffect()
             : base(Name, false)
@@ -41,6 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             _SignOperator = (NumberTypes)BR.ReadByte();
             _Value = BR.ReadString();
+            _IncreasesExistingReflection = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -52,6 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             BW.Write((byte)_SignOperator);
             BW.Write(_Value);
+            BW.Write(_IncreasesExistingReflection);
         }
 
         public override bool CanActivate()
@@ -59,11 +64,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ExpectedCreatureState.SummonScore += AISummonScore;
+            ExpectedCreatureState.HandKeepScore += AIHandKeepScore;
+            ++ExpectedCreatureState.DefenseAbilityCount;
+            return true;
+        }
+
         protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListReflectType.AddRange(_ArrayReflectType);
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ReflectSignOperator = _SignOperator;
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ReflectValue = Params.ActiveParser.Evaluate(_Value);
+            DamageReflection NewReflection = new DamageReflection(_ArrayReflectType, _SignOperator, Params.ActiveParser.Evaluate(_Value), _IncreasesExistingReflection);
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).AddReflection(NewReflection);
 
             return "Reflect " + _Value + "% Damage";
         }
@@ -75,6 +93,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEffect._ArrayReflectType = (AttackTypes[])_ArrayReflectType.Clone();
             NewEffect._SignOperator = _SignOperator;
             NewEffect._Value = _Value;
+            NewEffect._IncreasesExistingReflection = _IncreasesExistingReflection;
 
             return NewEffect;
         }
@@ -86,13 +105,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _ArrayReflectType = (AttackTypes[])NewEffect._ArrayReflectType.Clone();
             _SignOperator = NewEffect._SignOperator;
             _Value = NewEffect._Value;
+            _IncreasesExistingReflection = NewEffect._IncreasesExistingReflection;
         }
 
         #region Properties
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The attacks this creature reflects back to the attacker.")]
         public AttackTypes[] ReflectionTypes
         {
             get
@@ -105,9 +124,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("Relative reflects a percentage of the incoming damage. Absolute reflects a fixed amount.")]
+        [DefaultValue(NumberTypes.Relative)]
         public NumberTypes SignOperator
         {
             get
@@ -120,9 +139,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Effects")]
+        [Description("The amount reflected, as a percentage when the sign operator is Relative.")]
+        [DefaultValue("100")]
         public string Value
         {
             get
@@ -132,6 +151,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Value = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("Adds Value to a reflection the creature already has against the attack (a percentage of it when Relative). Without one, reflects Value.")]
+        [DefaultValue(false)]
+        public bool IncreasesExistingReflection
+        {
+            get
+            {
+                return _IncreasesExistingReflection;
+            }
+            set
+            {
+                _IncreasesExistingReflection = value;
             }
         }
 

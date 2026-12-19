@@ -64,6 +64,15 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
         }
 
+        public override void Unload()
+        {
+            if (Unit3D != null)
+            {
+                Unit3D.Unload();
+                Flag3D.Unload();
+            }
+        }
+
         public override void DoLoad(BinaryReader BR)
         {
             _SpritePath = BR.ReadString();

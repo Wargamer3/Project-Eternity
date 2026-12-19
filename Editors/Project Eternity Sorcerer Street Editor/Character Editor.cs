@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -34,6 +33,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             if (!File.Exists(FilePath))
             {
                 frmAIEditor = new AIEditor();
+                frmQuoteEditor = new CharacterQuotesEditor();
                 FileStream fs = File.Create(FilePath);
                 fs.Close();
                 SaveItem(FilePath, FilePath);
@@ -49,7 +49,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetCharacters }, "Sorcerer Street/Characters/", new string[] { ".pec" }, typeof(CharacterEditor), true, null, true),
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetShopSprites }, "Sorcerer Street/Shop Sprites/", new string[] { ".xnb" }, typeof(ProjectEternityImageViewer), false),
                 new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetMapSprites }, "Sorcerer Street/Map Sprites/", new string[] { ".xnb" }, typeof(ProjectEternityImageViewer), false),
-                new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetCharacterModels }, "Sorcerer Street/Models/Characters/", new string[] { ".xnb" }, typeof(ProjectEternityImageViewer), false, null, true),
+                new EditorInfo(new string[] { EditorHelper.GUIRootPathSorcererStreetCharacterModels }, "Sorcerer Street/Models/Characters/", new string[] { ".glb" }, typeof(ProjectEternityImageViewer), false, null, true),
             };
 
             return Info;
@@ -123,44 +123,27 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
 
             frmAIEditor.Save(BW);
         #region Quotes
-            if (frmQuoteEditor == null)
+            BW.Write(frmQuoteEditor.lsMapQuotes.Items.Count - 1);
+            for (int Q = 1; Q < frmQuoteEditor.lsMapQuotes.Items.Count; Q++)
             {
-                BW.Write(0);
-                BW.Write(0);
-                BW.Write(0);
+                BW.Write((string)frmQuoteEditor.lsMapQuotes.Items[Q]);
             }
-            else
+
+            BW.Write(frmQuoteEditor.lsVersusQuotes.Items.Count - 1);
+            for (int Q = 1; Q < frmQuoteEditor.lsVersusQuotes.Items.Count; Q++)
             {
-                BW.Write(frmQuoteEditor.lsMapQuotes.Items.Count - 1);
-                for (int Q = 1; Q < frmQuoteEditor.lsMapQuotes.Items.Count; Q++)
-                {
-                    BW.Write((string)frmQuoteEditor.lsMapQuotes.Items[Q]);
-                }
+                BW.Write((string)frmQuoteEditor.lsVersusQuotes.Items[Q]);
+            }
 
-                BW.Write(frmQuoteEditor.lsVersusQuotes.Items.Count - 1);
-                for (int Q = 1; Q < frmQuoteEditor.lsVersusQuotes.Items.Count; Q++)
-                {
-                    BW.Write((string)frmQuoteEditor.lsVersusQuotes.Items[Q]);
-                }
-
-                BW.Write((byte)frmQuoteEditor.lvBaseQuotes.Items.Count);
-                QuoteSet Quotes;
-                //Base quotes
-                for (int I = 0; I < frmQuoteEditor.lvBaseQuotes.Items.Count; I++)
-                {
-                    if (frmQuoteEditor == null)
-                    {
-                        BW.Write(0);
-                    }
-                    else
-                    {
-                        Quotes = (QuoteSet)frmQuoteEditor.lvBaseQuotes.Items[I].Tag;
-                        Quotes.Write(BW);
-                    }
-                }
+            BW.Write(Convert.ToByte(frmQuoteEditor.ListBaseQuoteSet.Count));
+            foreach (QuoteSet QuoteCategory in frmQuoteEditor.ListBaseQuoteSet)
+            {
+                QuoteCategory.Write(BW);
             }
 
         #endregion
+            BW.Write((float)frmDetailsEditor.txtBoardScale.Value);
+            BW.Write(frmDetailsEditor.txtPortraitAnimation.Text);
             FS.Close();
             BW.Close();
         }
@@ -181,6 +164,8 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             frmDetailsEditor.txtShopSprite.Text = LoadedCharacter.SpriteShopPath;
             frmDetailsEditor.txt3DModel.Text = LoadedCharacter.Model3DPath;
             frmDetailsEditor.txtTags.Text = LoadedCharacter.Tags;
+            frmDetailsEditor.txtBoardScale.Value = (decimal)LoadedCharacter.BoardScale;
+            frmDetailsEditor.txtPortraitAnimation.Text = LoadedCharacter.PortraitAnimationPath;
             for (int S = 0; S < LoadedCharacter.ArraySpell.Length; ++S)
             {
                 lsSpells.Items.Add(LoadedCharacter.ArraySpell[S]);
@@ -216,7 +201,7 @@ namespace ProjectEternity.Editors.SorcererStreetCharacterEditor
             //Base quotes
             for (int I = 0; I < LoadedCharacter.ArrayBaseQuoteSet.Length; I++)
             {
-                frmQuoteEditor.lvBaseQuotes.Items[I].Tag = LoadedCharacter.ArrayBaseQuoteSet[I];
+                frmQuoteEditor.ListBaseQuoteSet[I] = LoadedCharacter.ArrayBaseQuoteSet[I];
             }
         }
 

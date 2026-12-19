@@ -31,6 +31,10 @@
             this.components = new System.ComponentModel.Container();
             this.gbSkillChain = new System.Windows.Forms.GroupBox();
             this.tvSkills = new System.Windows.Forms.TreeView();
+            this.lblDescription = new System.Windows.Forms.Label();
+            this.txtDescription = new System.Windows.Forms.TextBox();
+            this.lblActivationChance = new System.Windows.Forms.Label();
+            this.txtActivationChance = new System.Windows.Forms.NumericUpDown();
             this.cmsSkillChain = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.tsmNewEffect = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmNewRequirement = new System.Windows.Forms.ToolStripMenuItem();
@@ -51,6 +55,7 @@
             this.cboRequirementType = new System.Windows.Forms.ComboBox();
             this.pgRequirement = new System.Windows.Forms.PropertyGrid();
             this.gbSkillChain.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtActivationChance)).BeginInit();
             this.cmsSkillChain.SuspendLayout();
             this.menuStrip1.SuspendLayout();
             this.gbEffects.SuspendLayout();
@@ -61,6 +66,10 @@
             // 
             this.gbSkillChain.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left)));
+            this.gbSkillChain.Controls.Add(this.txtActivationChance);
+            this.gbSkillChain.Controls.Add(this.lblActivationChance);
+            this.gbSkillChain.Controls.Add(this.txtDescription);
+            this.gbSkillChain.Controls.Add(this.lblDescription);
             this.gbSkillChain.Controls.Add(this.tvSkills);
             this.gbSkillChain.Location = new System.Drawing.Point(12, 27);
             this.gbSkillChain.Name = "gbSkillChain";
@@ -77,10 +86,57 @@
             this.tvSkills.ContextMenuStrip = this.cmsSkillChain;
             this.tvSkills.Location = new System.Drawing.Point(6, 19);
             this.tvSkills.Name = "tvSkills";
-            this.tvSkills.Size = new System.Drawing.Size(206, 315);
+            this.tvSkills.Size = new System.Drawing.Size(206, 244);
             this.tvSkills.TabIndex = 4;
             this.tvSkills.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this.tvSkills_AfterSelect);
-            // 
+            //
+            // lblDescription
+            //
+            this.lblDescription.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.lblDescription.AutoSize = true;
+            this.lblDescription.Location = new System.Drawing.Point(6, 296);
+            this.lblDescription.Name = "lblDescription";
+            this.lblDescription.Size = new System.Drawing.Size(60, 13);
+            this.lblDescription.TabIndex = 1;
+            this.lblDescription.Text = "Description";
+            //
+            // txtDescription
+            //
+            this.txtDescription.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtDescription.Enabled = false;
+            this.txtDescription.Location = new System.Drawing.Point(6, 312);
+            this.txtDescription.Name = "txtDescription";
+            this.txtDescription.Size = new System.Drawing.Size(206, 20);
+            this.txtDescription.TabIndex = 2;
+            this.txtDescription.TextChanged += new System.EventHandler(this.txtDescription_TextChanged);
+            //
+            // lblActivationChance
+            //
+            this.lblActivationChance.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.lblActivationChance.AutoSize = true;
+            this.lblActivationChance.Location = new System.Drawing.Point(6, 272);
+            this.lblActivationChance.Name = "lblActivationChance";
+            this.lblActivationChance.Size = new System.Drawing.Size(111, 13);
+            this.lblActivationChance.TabIndex = 5;
+            this.lblActivationChance.Text = "Activation chance (%)";
+            //
+            // txtActivationChance
+            //
+            this.txtActivationChance.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtActivationChance.Enabled = false;
+            this.txtActivationChance.Location = new System.Drawing.Point(132, 270);
+            this.txtActivationChance.Name = "txtActivationChance";
+            this.txtActivationChance.Size = new System.Drawing.Size(80, 20);
+            this.txtActivationChance.TabIndex = 6;
+            this.txtActivationChance.Value = new decimal(new int[] {
+            100,
+            0,
+            0,
+            0});
+            this.txtActivationChance.ValueChanged += new System.EventHandler(this.txtActivationChance_ValueChanged);
+            //
             // cmsSkillChain
             // 
             this.cmsSkillChain.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
@@ -293,7 +349,9 @@
             this.MainMenuStrip = this.menuStrip1;
             this.Name = "SkillChainEditor";
             this.Text = "Skill Chain Editor";
+            ((System.ComponentModel.ISupportInitialize)(this.txtActivationChance)).EndInit();
             this.gbSkillChain.ResumeLayout(false);
+            this.gbSkillChain.PerformLayout();
             this.cmsSkillChain.ResumeLayout(false);
             this.menuStrip1.ResumeLayout(false);
             this.menuStrip1.PerformLayout();
@@ -326,5 +384,9 @@
         private System.Windows.Forms.ListBox lstRequirements;
         private System.Windows.Forms.Button btnRemoveRequirement;
         private System.Windows.Forms.Button btnAddRequirement;
+        private System.Windows.Forms.Label lblDescription;
+        private System.Windows.Forms.TextBox txtDescription;
+        private System.Windows.Forms.Label lblActivationChance;
+        private System.Windows.Forms.NumericUpDown txtActivationChance;
     }
 }

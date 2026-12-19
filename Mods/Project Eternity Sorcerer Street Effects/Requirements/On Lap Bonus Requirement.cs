@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetOnLapBonusRequirement(SorcererStreetBattleParams Params)
-            : base("Sorcerer Street On Lap Bonus", Params)
+            : base(SorcererStreetMap.OnLapBonusRequirementName, Params)
         {
         }
 

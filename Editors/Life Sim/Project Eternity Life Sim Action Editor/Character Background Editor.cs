@@ -193,7 +193,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void lsUnlockables_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsUnlockables.SelectedItem != null)
             {
@@ -236,7 +238,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void cbUnlockableType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsUnlockables.SelectedItem != null)
             {
@@ -255,7 +259,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void lsUnlockRequirements_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsUnlockRequirements.SelectedItem != null)
             {
@@ -303,7 +309,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private void cbRequirementType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!AllowEvents)
+            {
                 return;
+            }
 
             if (lsUnlockRequirements.SelectedItem != null)
             {
@@ -324,7 +332,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
+            {
                 return;
+            }
 
             string Name;
             for (int I = 0; I < Items.Count; I++)

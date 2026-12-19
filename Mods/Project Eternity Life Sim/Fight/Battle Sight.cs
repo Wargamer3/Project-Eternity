@@ -3,39 +3,14 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    // What the controlled combatant sees in a fight: everyone around, whatever the way it faces, unless a wall stands between them.
     public static class BattleSight
     {
-        public const float HalfCone = 50f * 3.14159265f / 180f;
-
-        public static bool CanSee(Vector3 From, Vector3 Facing, Vector3 Target, IList<Point> Walls, float Tile)
+        public static bool CanSee(Vector3 From, Vector3 Target, IList<Point> Walls, float Tile)
         {
             if (Tile <= 0f)
             {
                 Tile = 32f;
-            }
-
-            Vector3 To = Target - From;
-            To.Z = 0f;
-            if (To.LengthSquared() < 0.01f)
-            {
-                return true;
-            }
-
-            Vector3 Direction = Vector3.Normalize(To);
-            Vector3 Face = Facing;
-            Face.Z = 0f;
-            if (Face.LengthSquared() < 0.01f)
-            {
-                Face = Vector3.UnitY;
-            }
-            else
-            {
-                Face.Normalize();
-            }
-
-            if (Vector3.Dot(Face, Direction) < (float)System.Math.Cos(HalfCone))
-            {
-                return false;
             }
 
             if (Walls == null)
@@ -64,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        public static void Apply(PlayerCharacter Viewer, IList<PlayerCharacter> Others, IList<Point> Walls, float Tile, Vector3 Facing)
+        public static void Apply(PlayerCharacter Viewer, IList<PlayerCharacter> Others, IList<Point> Walls, float Tile)
         {
             if (Viewer != null)
             {
@@ -84,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Other.Combat.HiddenFromBattle = Viewer == null || !CanSee(Viewer.Position, Facing, Other.Position, Walls, Tile);
+                Other.Combat.HiddenFromBattle = Viewer == null || !CanSee(Viewer.Position, Other.Position, Walls, Tile);
             }
         }
     }

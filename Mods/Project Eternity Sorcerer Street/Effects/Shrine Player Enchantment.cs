@@ -4,7 +4,6 @@ using static ProjectEternity.GameScreens.SorcererStreetScreen.SorcererStreetBatt
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Rules that the shrine enchantments leave to the turn: toll enchantments start counting on the next move and an even roll frees a prisoner.</summary>
     public static class ShrinePlayerEnchantment
     {
         public const string NextMoveLifetime = "Next Shrine Move";

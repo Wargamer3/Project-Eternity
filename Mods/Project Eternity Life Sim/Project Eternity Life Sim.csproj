@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <RootNamespace>ProjectEternity.GameScreens.LifeSimScreen</RootNamespace>
@@ -37,10 +37,195 @@
     <Compile Include="Action Panels\Action Panel Holder Life Sim.cs" />
     <Compile Include="Action Panels\Action Panel Life Sim.cs" />
     <Compile Include="Action Panels\Admin\Admin Menu.cs" />
+    <Compile Include="Action Panels\Admin\World Editor.cs" />
+    <Compile Include="Action Panels\Admin\Ground Outline.cs" />
+    <Compile Include="Action Panels\Admin\Logic Area Tool.cs" />
+    <Compile Include="Action Panels\Admin\Logic Graph.cs" />
+    <Compile Include="Action Panels\Admin\Logic Page.cs" />
+    <Compile Include="Action Panels\Admin\World Logic Edit.cs" />
+    <Compile Include="Action Panels\Admin\Piece Grab.cs" />
+    <Compile Include="Action Panels\Admin\Piece Placement.cs" />
+    <Compile Include="Action Panels\Admin\Prop Replacement.cs" />
+    <Compile Include="Action Panels\Admin\Remote Control Page.cs" />
+    <Compile Include="Action Panels\Admin\Terrain Brush Settings.cs" />
+    <Compile Include="Action Panels\Admin\Terrain Brush Stamp.cs" />
+    <Compile Include="Action Panels\Admin\Terrain Page.cs" />
+    <Compile Include="Action Panels\Admin\Saved NPC Playtest.cs" />
+    <Compile Include="Action Panels\Admin\Scene Playtest Batch.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Step Runner.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Timeline.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Copy.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Steps.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Editor.cs" />
+    <Compile Include="Action Panels\Admin\Scene Play Session.cs" />
+    <Compile Include="Action Panels\Admin\Effect Editor Launch.cs" />
+    <Compile Include="Action Panels\Admin\Scene Group.cs" />
+    <Compile Include="Action Panels\Admin\Scene Box Selection.cs" />
+    <Compile Include="Action Panels\Admin\Scene Hierarchy.cs" />
+    <Compile Include="Action Panels\Admin\Scene Hierarchy View.cs" />
+    <Compile Include="Action Panels\Admin\Asset Entry.cs" />
+    <Compile Include="Action Panels\Admin\Asset Page.cs" />
+    <Compile Include="Action Panels\Admin\Tag Folder Tile.cs" />
+    <Compile Include="Action Panels\Admin\Tag Folders.cs" />
+    <Compile Include="Action Panels\Admin\Catalog Link Lookup.cs" />
+    <Compile Include="Action Panels\Admin\Catalog Override Edit.cs" />
+    <Compile Include="Action Panels\Admin\Catalog Placement.cs" />
+    <Compile Include="Action Panels\Admin\Catalog Updates.cs" />
+    <Compile Include="Action Panels\Admin\Scene Visibility.cs" />
+    <Compile Include="Action Panels\Admin\Scene Route.cs" />
+    <Compile Include="Action Panels\Admin\Scene Route Diagnostics.cs" />
+    <Compile Include="Action Panels\Admin\Scene Transform Edit.cs" />
+    <Compile Include="Action Panels\Admin\Scene Transform Inspector.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Admin.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Editor.cs" />
+    <Compile Include="Action Panels\Admin\Editor Ring.cs" />
+    <Compile Include="Action Panels\Admin\Environment Page.cs" />
+    <Compile Include="Action Panels\Admin\Sea Color Editor.cs" />
+    <Compile Include="Action Panels\Admin\Sea Colors Edit.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Seed Editor.cs" />
+    <Compile Include="Action Panels\Admin\World Editor Controller.cs" />
+    <Compile Include="Action Panels\Admin\World Editor Input.cs" />
+    <Compile Include="Action Panels\Admin\World Editor Prompts.cs" />
+    <Compile Include="Action Panels\Admin\Character Placement Edit.cs" />
+    <Compile Include="Action Panels\Admin\Creature Pack Edit.cs" />
+    <Compile Include="Action Panels\Admin\Character Palette.cs" />
+    <Compile Include="Action Panels\Admin\Inventory Row Action.cs" />
+    <Compile Include="Action Panels\Admin\Resident Inspector.cs" />
+    <Compile Include="Action Panels\Admin\Scene Lots.cs" />
+    <Compile Include="Action Panels\Admin\Scene Mirror.cs" />
+    <Compile Include="Action Panels\Admin\Scene Pick Through.cs" />
+    <Compile Include="Action Panels\Admin\Scene Playtests.cs" />
+    <Compile Include="Action Panels\Admin\Weather Editor.cs" />
+    <Compile Include="World\Environment\World Weather.cs" />
+    <Compile Include="World\Logic\World Logic.cs" />
+    <Compile Include="World\Logic\World Area.cs" />
+    <Compile Include="World\Logic\World Area Name.cs" />
+    <Compile Include="World\Logic\Area Presence.cs" />
+    <Compile Include="World\Logic\World Event.cs" />
+    <Compile Include="World\Logic\Area Event.cs" />
+    <Compile Include="World\Logic\Hour Event.cs" />
+    <Compile Include="World\Logic\Door Event.cs" />
+    <Compile Include="World\Logic\Logic Door Change.cs" />
+    <Compile Include="World\Logic\Logic Door State.cs" />
+    <Compile Include="World\Logic\Logic Errand.cs" />
+    <Compile Include="World\Logic\Logic Test Record.cs" />
+    <Compile Include="World\Logic\Logic Trace Entry.cs" />
+    <Compile Include="World\Logic\World Condition.cs" />
+    <Compile Include="World\Logic\World Trigger.cs" />
+    <Compile Include="World\Logic\World Door Reference.cs" />
+    <Compile Include="World\Logic\World Person Reference.cs" />
+    <Compile Include="World\Logic\World Point Reference.cs" />
+    <Compile Include="Action Panels\Admin\Lot Edit.cs" />
+    <Compile Include="Action Panels\Admin\World Editor UI.cs" />
+    <Compile Include="Action Panels\Admin\World Edit History.cs" />
+    <Compile Include="Action Panels\Admin\World Terrain Stroke.cs" />
+    <Compile Include="Action Panels\Admin\Excavation Edit.cs" />
+    <Compile Include="Action Panels\Admin\Cavern Plan.cs" />
+    <Compile Include="Action Panels\Admin\Excavation Brush.cs" />
+    <Compile Include="Action Panels\Admin\Brush Shape Edit.cs" />
+    <Compile Include="Action Panels\Admin\Model Blocks.cs" />
+    <Compile Include="Action Panels\Admin\Model Face Drag.cs" />
+    <Compile Include="Action Panels\Admin\Architecture Placement Edit.cs" />
+    <Compile Include="Action Panels\Admin\World Move Handles.cs" />
+    <Compile Include="Action Panels\Admin\World Page.cs" />
     <Compile Include="Action Panels\Admin\Admin Place.cs" />
     <Compile Include="Action Panels\Admin\Admin Submenus.cs" />
     <Compile Include="Action Panels\Admin\Admin Terrain.cs" />
-    <Compile Include="Action Panels\Admin\Admin Water.cs" />
+    <Compile Include="Action Panels\Admin\Tree Brush.cs" />
+    <Compile Include="Action Panels\Admin\Tree Generator.cs" />
+    <Compile Include="Action Panels\Admin\Generation Preview.cs" />
+    <Compile Include="Action Panels\Admin\Interior Check.cs" />
+    <Compile Include="Action Panels\Admin\Interior Link.cs" />
+    <Compile Include="Action Panels\Admin\Interior People.cs" />
+    <Compile Include="Action Panels\Admin\Interior Person.cs" />
+    <Compile Include="Action Panels\Admin\Interior Room.cs" />
+    <Compile Include="Action Panels\Admin\Interior Storey.cs" />
+    <Compile Include="Action Panels\Admin\Interior Survey.cs" />
+    <Compile Include="Action Panels\Admin\Day Preview.cs" />
+    <Compile Include="Action Panels\Admin\Emitter Inspector.cs" />
+    <Compile Include="Action Panels\Admin\Performance Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Editor Escape.cs" />
+    <Compile Include="Action Panels\Admin\Editor Text Prompt.cs" />
+    <Compile Include="Action Panels\Admin\Screen Keyboard.cs" />
+    <Compile Include="Action Panels\Admin\Shortcut List.cs" />
+    <Compile Include="Action Panels\Admin\Editor Shortcuts.cs" />
+    <Compile Include="Action Panels\Admin\Editor Control Note.cs" />
+    <Compile Include="Action Panels\Admin\Editor Shortcut.cs" />
+    <Compile Include="Action Panels\Admin\Scene Diagnostics.cs" />
+    <Compile Include="Action Panels\Admin\Active Lod Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Light Probe Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Floor Height Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Headroom Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Walk Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Collision Overlay.cs" />
+    <Compile Include="Action Panels\Admin\Overlay Area.cs" />
+    <Compile Include="Action Panels\Admin\Overlay Sketch.cs" />
+    <Compile Include="Rendering\Drawn Piece Lods.cs" />
+    <Compile Include="Action Panels\Admin\Measure Ruler.cs" />
+    <Compile Include="Action Panels\Admin\Map Issue Filter.cs" />
+    <Compile Include="Action Panels\Admin\Asset Sharing.cs" />
+    <Compile Include="Action Panels\Admin\Building Dependencies.cs" />
+    <Compile Include="Action Panels\Admin\Building Package.cs" />
+    <Compile Include="Action Panels\Admin\Saved Group Rename.cs" />
+    <Compile Include="World\Persistence\World Snapshot.cs" />
+    <Compile Include="World\Persistence\World Checkpoint.cs" />
+    <Compile Include="World\Persistence\World Checkpoint Preview.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Pace.cs" />
+    <Compile Include="Action Panels\Admin\Piece Users.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Spawn.cs" />
+    <Compile Include="Action Panels\Admin\Piece Shape Edit.cs" />
+    <Compile Include="Action Panels\Admin\Paint Preset.cs" />
+    <Compile Include="Action Panels\Admin\Material Variants.cs" />
+    <Compile Include="Action Panels\Admin\Material Inspector.cs" />
+    <Compile Include="Building Mode\Placed Piece Lists.cs" />
+    <Compile Include="Action Panels\Admin\Scene Snap Points.cs" />
+    <Compile Include="Action Panels\Admin\Scene Selection Filter.cs" />
+    <Compile Include="Action Panels\Admin\Scene Selection Set.cs" />
+    <Compile Include="Action Panels\Admin\Scene Selection Sets.cs" />
+    <Compile Include="Action Panels\Admin\Scene Selection Measure.cs" />
+    <Compile Include="Action Panels\Admin\Door Frame Leaves.cs" />
+    <Compile Include="Action Panels\Admin\Mounted Props.cs" />
+    <Compile Include="Action Panels\Admin\Lot Entrance Follow.cs" />
+    <Compile Include="Action Panels\Admin\Editor Panel Layout.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Floor Tools.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Floor Check.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Issue.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Chest Presence Edit.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Occupant Presence Edit.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Chest Values Edit.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Occupant Values Edit.cs" />
+    <Compile Include="Action Panels\Admin\Dungeon Occupant Move Edit.cs" />
+    <Compile Include="Action Panels\Admin\Render Cost Tally.cs" />
+    <Compile Include="Action Panels\Admin\Lamp Color Preset.cs" />
+    <Compile Include="Action Panels\Admin\Map Issue.cs" />
+    <Compile Include="Action Panels\Admin\Piece Emitter Edit.cs" />
+    <Compile Include="Action Panels\Admin\Map Validation.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Period.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Stamp.cs" />
+    <Compile Include="Action Panels\Admin\Playtest Staleness.cs" />
+    <Compile Include="Action Panels\Admin\Structure Signature.cs" />
+    <Compile Include="Action Panels\Admin\Structure Stamp.cs" />
+    <Compile Include="Action Panels\Admin\Room Role Edit.cs" />
+    <Compile Include="Action Panels\Admin\Town Schedule Edit.cs" />
+    <Compile Include="Action Panels\Admin\Region Building.cs" />
+    <Compile Include="Action Panels\Admin\Region Edits.cs" />
+    <Compile Include="Action Panels\Admin\Region Merge.cs" />
+    <Compile Include="Action Panels\Admin\Region Regeneration.cs" />
+    <Compile Include="Action Panels\Admin\Route Clip.cs" />
+    <Compile Include="Action Panels\Admin\Tree Exclusion Zone.cs" />
+    <Compile Include="Action Panels\Admin\Tree Filters.cs" />
+    <Compile Include="Action Panels\Admin\Water Brush.cs" />
+    <Compile Include="Action Panels\Admin\Water Profile.cs" />
+    <Compile Include="Action Panels\Admin\Path Brush.cs" />
+    <Compile Include="Action Panels\Admin\Path Readout.cs" />
+    <Compile Include="Action Panels\Admin\Road Edit.cs" />
+    <Compile Include="Action Panels\Admin\Saved Road.cs" />
+    <Compile Include="Action Panels\Admin\Road Brush.cs" />
+    <Compile Include="Action Panels\Admin\Road Profile.cs" />
+    <Compile Include="Action Panels\Admin\Water Picker.cs" />
+    <Compile Include="Action Panels\Admin\Water Edit.cs" />
+    <Compile Include="Action Panels\Admin\River Bed Edit.cs" />
+    <Compile Include="Action Panels\Admin\World Edit Group.cs" />
     <Compile Include="Action Panels\Admin\Building Zone.cs" />
     <Compile Include="Action Panels\Admin\Edit Character\Edit Character Inventory.cs" />
     <Compile Include="Action Panels\Admin\Edit Character\Edit Character.cs" />
@@ -52,16 +237,18 @@
     <Compile Include="Action Panels\Build Menu.cs" />
     <Compile Include="Action Panels\Cities Menu.cs" />
     <Compile Include="Action Panels\Free Cam.cs" />
+    <Compile Include="Action Panels\Interact Capability.cs" />
     <Compile Include="Action Panels\Interact Menu.cs" />
     <Compile Include="Action Panels\Inventory\View Character Actions.cs" />
     <Compile Include="Action Panels\Inventory\View Character Biography.cs" />
     <Compile Include="Action Panels\Inventory\View Character Feats.cs" />
+    <Compile Include="Action Panels\Inventory\View Character Spells.cs" />
+    <Compile Include="Action Panels\Inventory\Prepare Spell Choice.cs" />
     <Compile Include="Action Panels\Inventory\View Character Inventory.cs" />
     <Compile Include="Action Panels\Inventory\View Character Proficiencies.cs" />
     <Compile Include="Action Panels\Inventory\View Character.cs" />
     <Compile Include="Action Panels\Join Party.cs" />
     <Compile Include="Action Panels\Life Cursor Dungeon.cs" />
-    <Compile Include="Action Panels\Dungeon Spells.cs" />
     <Compile Include="Action Panels\Life Cursor Interaction.cs" />
     <Compile Include="Action Panels\Life Cursor UI.cs" />
     <Compile Include="Action Panels\Life Cursor World.cs" />
@@ -69,23 +256,71 @@
     <Compile Include="Action Panels\LifeSimFreeCamera.cs" />
     <Compile Include="Action Panels\Practice Menu.cs" />
     <Compile Include="Action Panels\Overworld Encounter.cs" />
+    <Compile Include="Action Panels\Encounter Choice Card.cs" />
+    <Compile Include="Action Panels\Encounter Log Text.cs" />
+    <Compile Include="Action Panels\Encounter Resource Bar.cs" />
+    <Compile Include="Action Panels\Encounter Pointer.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Real Time.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Orders.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Order Menu.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Order Target.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Order Place.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Order Capability.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Spectator.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Strike Target.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Sustain.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Sustain Target.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Dismiss.cs" />
+    <Compile Include="Action Panels\Encounter Spell Zone Outlines.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Capability.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Minion Act.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Defensive Roll.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Decision.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Fly.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Free Stance.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Turn End Condition.cs" />
+    <Compile Include="Action Panels\Overworld Encounter Area Step.cs" />
+    <Compile Include="Action Panels\Overworld Movement Contest.cs" />
     <Compile Include="Action Panels\Third Person Control Character.cs" />
     <Compile Include="Action Panels\Top Down Control Character.cs" />
-    <Compile Include="Action Panels\View Character Logs.cs" />
+    <Compile Include="Action Panels\View Logs.cs" />
+    <Compile Include="Runtime\Ground Path.cs" />
+    <Compile Include="Runtime\Ground Ring.cs" />
+    <Compile Include="Action Panels\Fight Log Line.cs" />
+    <Compile Include="Action Panels\Fight Log Segment.cs" />
     <Compile Include="Runtime\Action Log.cs" />
     <Compile Include="Character\Character Components\Automated Action.cs" />
     <Compile Include="Character\Character Components\Character Heritage.cs" />
     <Compile Include="Character\Character Components\Proficiency.cs" />
-    <Compile Include="Character\Character Components\Trait Effect.cs" />
+    <Compile Include="Character\Level Up Choice.cs" />
     <Compile Include="Character\QuoteSet.cs" />
     <Compile Include="Character\QuoteSetMap.cs" />
     <Compile Include="Character\QuoteSetVersus.cs" />
     <Compile Include="Character\Unlocks\Unlockable.cs" />
     <Compile Include="Actions\Action Effect.cs" />
+    <Compile Include="Actions\Encounter Flight Rule.cs" />
+    <Compile Include="Actions\Encounter Maneuver.cs" />
+    <Compile Include="Actions\Encounter Step.cs" />
+    <Compile Include="Actions\Encounter Wall Run.cs" />
+    <Compile Include="Actions\Spell Resistance Bypass.cs" />
+    <Compile Include="Actions\Step Allowance.cs" />
+    <Compile Include="Actions\Strike Augmentation.cs" />
+    <Compile Include="Actions\Unarmed Strike Pair.cs" />
+    <Compile Include="Actions\Combat Stance.cs" />
+    <Compile Include="Actions\Encounter Jump.cs" />
     <Compile Include="Actions\AI Behavior.cs" />
     <Compile Include="Character\Unlocks\UnlockRequirementEvaluator.cs" />
     <Compile Include="Runtime\Map\Battle Map Methods.cs" />
     <Compile Include="Actions\Character Capability.cs" />
+    <Compile Include="Audio\Ambience Audio.cs" />
+    <Compile Include="Audio\Ambience Listener.cs" />
+    <Compile Include="Audio\Ambience Loop.cs" />
+    <Compile Include="Audio\Ambience Sound Cache.cs" />
+    <Compile Include="Audio\Listener Shelter.cs" />
+    <Compile Include="Audio\Rain Ambience.cs" />
+    <Compile Include="Audio\Sound Emitter Ambience.cs" />
+    <Compile Include="Audio\Sound Emitter Reach.cs" />
+    <Compile Include="Audio\Sound Emitter Voice.cs" />
     <Compile Include="Character\Character Components\Character Class.cs" />
     <Compile Include="Character\Character Components\Deity Category.cs" />
     <Compile Include="Character\Character Components\Domain.cs" />
@@ -96,16 +331,26 @@
     <Compile Include="Character\Character Components\Language.cs" />
     <Compile Include="Character\Character Components\Character Background.cs" />
     <Compile Include="Character\Character Components\Skill.cs" />
+    <Compile Include="Character\Character Components\Affliction.cs" />
+    <Compile Include="Character\Character Components\Affliction Condition.cs" />
+    <Compile Include="Character\Character Components\Affliction Damage.cs" />
+    <Compile Include="Character\Character Components\Affliction Stage.cs" />
     <Compile Include="Character\Character Components\Condition.cs" />
     <Compile Include="Character\Character Components\Character Ancestry.cs" />
     <Compile Include="Character\Character Components\Weapon.cs" />
     <Compile Include="Character\Character Components\Trait.cs" />
+    <Compile Include="Character\Character Components\Feat.cs" />
+    <Compile Include="Character\Character Components\Spell.cs" />
+    <Compile Include="Character\Character Components\Staff Spell.cs" />
+    <Compile Include="Character\Character Components\Item Light.cs" />
     <Compile Include="House Interactions\TV\ScreenPowerAction.cs" />
     <Compile Include="House Interactions\SleepInBedAction.cs" />
     <Compile Include="House Interactions\TV\WatchShowAction.cs" />
     <Compile Include="House Interactions\Life Interaction.cs" />
-    <Compile Include="House Interactions\Furniture Interactions.cs" />
-    <Compile Include="House Interactions\Social Interactions.cs" />
+    <Compile Include="House Interactions\Sit Interaction.cs" />
+    <Compile Include="House Interactions\Secretary Desk Interaction.cs" />
+    <Compile Include="House Interactions\Tavern Drinks.cs" />
+    <Compile Include="House Interactions\Social Step.cs" />
     <Compile Include="Layers\Map 2D Drawable.cs" />
     <Compile Include="Character\AI Objective.cs" />
     <Compile Include="Character\Personality.cs" />
@@ -119,40 +364,69 @@
     <Compile Include="Building Mode\Placed Box Draw Models.cs" />
     <Compile Include="Building Mode\Water.cs" />
     <Compile Include="Building Mode\Water Geometry.cs" />
+    <Compile Include="Building Mode\River Course.cs" />
     <Compile Include="Building Mode\Water Interaction.cs" />
     <Compile Include="Building Mode\Water Mesh.cs" />
+    <Compile Include="Building Mode\Water Shore Sheet.cs" />
     <Compile Include="Building Mode\Water Draw.cs" />
     <Compile Include="Building Mode\Build Plan.cs" />
+    <Compile Include="Building Mode\Rock Mount.cs" />
+    <Compile Include="Building Mode\Hanging Chains.cs" />
+    <Compile Include="Building Mode\Noticeboard Notes.cs" />
     <Compile Include="Building Mode\Build Catalog.cs" />
+    <Compile Include="Building Mode\Built Ladder.cs" />
+    <Compile Include="Building Mode\Built Door.cs" />
     <Compile Include="Building Mode\Furniture Use.cs" />
     <Compile Include="Building Mode\Furniture Privacy.cs" />
     <Compile Include="Building Mode\Wall Plan.cs" />
     <Compile Include="Building Mode\Wall Catalog.cs" />
+    <Compile Include="Building Mode\Model Socket.cs" />
+    <Compile Include="Building Mode\Model Sockets.cs" />
     <Compile Include="Runtime\Input\Map Cursor.cs" />
     <Compile Include="Runtime\Play Session.cs" />
+    <Compile Include="Runtime\Remote Control Server.cs" />
+    <Compile Include="Runtime\Remote Screenshot.cs" />
+    <Compile Include="Runtime\Remote Encounter Commands.cs" />
+    <Compile Include="Runtime\Remote Inspect Commands.cs" />
+    <Compile Include="Runtime\Remote Inventory Commands.cs" />
+    <Compile Include="Runtime\Remote Order Commands.cs" />
+    <Compile Include="Runtime\Remote Place Commands.cs" />
+    <Compile Include="Runtime\Remote Query.cs" />
+    <Compile Include="Runtime\Remote Trace Commands.cs" />
     <Compile Include="House Interactions\Life Order.cs" />
     <Compile Include="Pathfinding\Character Journey.cs" />
     <Compile Include="Pathfinding\Door Yield.cs" />
     <Compile Include="Fight\Battle Sight.cs" />
     <Compile Include="Fight\Combat Relations.cs" />
-    <Compile Include="Fight\Combat Spell Utility.cs" />
+    <Compile Include="Fight\Combat Push.cs" />
+    <Compile Include="Fight\Combat Fall.cs" />
+    <Compile Include="Fight\Encounter Weapon.cs" />
+    <Compile Include="Fight\Movement Contest.cs" />
     <Compile Include="Fight\Overworld Encounter.cs" />
     <Compile Include="Fight\Combat Behavior.cs" />
     <Compile Include="Dungeon\Dungeon AI.cs" />
-    <Compile Include="Dungeon\Dungeon Spell Position.cs" />
     <Compile Include="Character\AI\Character AI.cs" />
     <Compile Include="Character\Body Springs.cs" />
     <Compile Include="Character\Foot Plant.cs" />
     <Compile Include="Character\Footprint Soles.cs" />
     <Compile Include="Character\Ground Body Contacts.cs" />
     <Compile Include="Character\Third Person Rig.cs" />
+    <Compile Include="Character\Bestiary\Bestiary Entry.cs" />
+    <Compile Include="Character\Bestiary\Bestiary Strike.cs" />
     <Compile Include="Character\Player Character.cs" />
+    <Compile Include="Character\Speech\Speech Bubble.cs" />
+    <Compile Include="Character\Speech\Speech Bubbles.cs" />
     <Compile Include="Character\AI\Character AI Selection.cs" />
     <Compile Include="Character\AI\Character Orders.cs" />
     <Compile Include="Character\Movement\Character Navigation.cs" />
+    <Compile Include="Character\Inventory\Gear Catalog.cs" />
+    <Compile Include="Character\Inventory\Inventory Editing.cs" />
     <Compile Include="Character\Inventory\Player Character Inventory.cs" />
     <Compile Include="Character\Movement\Character Movement.cs" />
+    <Compile Include="Character\Movement\Wind Push.cs" />
     <Compile Include="Character\Movement\Parkour Motion.cs" />
+    <Compile Include="Character\Movement\Dash Motion.cs" />
+    <Compile Include="Character\Movement\Flight Motion.cs" />
     <Compile Include="Character\Movement\Swim Motion.cs" />
     <Compile Include="Character\Animation\Parkour Hand Plant.cs" />
     <Compile Include="Character\Animation\Seat Motion.cs" />
@@ -164,26 +438,108 @@
     <Compile Include="Character\Animation\Ground Start Stop Motion.cs" />
     <Compile Include="Character\Animation\Weapon Locomotion.cs" />
     <Compile Include="Character\Animation\Armed Traversal.cs" />
-    <Compile Include="Character\Animation\Fence Vault Pose.cs" />
+    <Compile Include="Character\Animation\Parkour Contact Pose.cs" />
     <Compile Include="Character\Animation\Ground Turn Motion.cs" />
     <Compile Include="Character\Animation\Wall Brace Motion.cs" />
+    <Compile Include="Character\Animation\Wall Run Motion.cs" />
     <Compile Include="Character\Animation\Jump Motion.cs" />
     <Compile Include="Character\Animation\Parkour Ledge Feet.cs" />
+    <Compile Include="Character\Animation\Arrow Flight.cs" />
     <Compile Include="Character\Animation\Character Animation.cs" />
+    <Compile Include="Character\Animation\Character Body Load.cs" />
     <Compile Include="Rendering\Model Lighting.cs" />
     <Compile Include="Rendering\Life Sim Model.cs" />
+    <Compile Include="Rendering\Dungeon Light Volume.cs" />
+    <Compile Include="Rendering\House Light Atlas.cs" />
+    <Compile Include="Rendering\Structure Light Baker.cs" />
+    <Compile Include="Rendering\Baked Lamp.cs" />
+    <Compile Include="Rendering\Baked Lamp Buffer.cs" />
+    <Compile Include="Rendering\Light Volume Fill.cs" />
+    <Compile Include="Rendering\Light Volume Tracer.cs" />
+    <Compile Include="Rendering\Lightmap Bvh.cs" />
+    <Compile Include="Rendering\Lightmap Texel Vertex.cs" />
+    <Compile Include="Rendering\Lightmap Path Tracer.cs" />
+    <Compile Include="Rendering\Lightmap Baker.cs" />
+    <Compile Include="Rendering\Lightmap Mesh Loader.cs" />
+    <Compile Include="Rendering\Lightmap Surroundings.cs" />
+    <Compile Include="Rendering\Lightmap Texel Baker.cs" />
+    <Compile Include="Rendering\Lightmap Triangles.cs" />
+    <Compile Include="Rendering\Lightmap Textures.cs" />
+    <Compile Include="Rendering\Baked Lightmap.cs" />
+    <Compile Include="Rendering\Structure Lightmap Textures.cs" />
+    <Compile Include="Rendering\Dungeon Lightmap Piece.cs" />
+    <Compile Include="Rendering\Light Trace Settings.cs" />
+    <Compile Include="World\Persistence\Lighting File.cs" />
+    <Compile Include="World\Persistence\World Save Journal.cs" />
+    <Compile Include="Action Panels\Admin\Admin Bake Lighting.cs" />
+    <Compile Include="Rendering\World\Foliage Exposure Bake.cs" />
+    <Compile Include="Rendering\World\Foliage Exposure Transfer.cs" />
+    <Compile Include="Rendering\Dungeon Light Baker.cs" />
+    <Compile Include="Rendering\Baked Light Parameters.cs" />
+    <Compile Include="World\Structures\Structure Light Bake.cs" />
+    <Compile Include="Building Mode\Dungeon Draw Pass.cs" />
+    <Compile Include="Rendering\Life Sim Pass Timings.cs" />
     <Compile Include="Rendering\Life Sim Render Resources.cs" />
     <Compile Include="Rendering\World\Vegetation Weather.cs" />
     <Compile Include="Rendering\World\Forest Model Batches.cs" />
+    <Compile Include="Rendering\World\Treeline Cover.cs" />
+    <Compile Include="Rendering\World\Underground View.cs" />
     <Compile Include="Rendering\World\Life Sim Forest Model.cs" />
     <Compile Include="Rendering\World\Forest Lod.cs" />
-    <Compile Include="Rendering\World\Foliage Occlusion.cs" />
+    <Compile Include="Rendering\World\Forest Wind.cs" />
+    <Compile Include="Rendering\World\Facing Leaf Vertex.cs" />
+    <Compile Include="Rendering\World\Facing Leaf Card.cs" />
+    <Compile Include="Rendering\World\Facing Leaf Levels.cs" />
     <Compile Include="Rendering\World\Foliage Impostor.cs" />
+    <Compile Include="Rendering\World\Foliage Impostor Part.cs" />
     <Compile Include="Character\Rendering\Player Character Rendering.cs" />
-    <Compile Include="Character\Inventory\Inventory Container.cs" />
     <Compile Include="Character\Knowledge\Knowledge Container.cs" />
+    <Compile Include="Character\Character Active Spells.cs" />
     <Compile Include="Character\Character Combat.cs" />
-    <Compile Include="Cutscenes\Cutscene Script Holder.cs" />
+    <Compile Include="Arena\Arena Ability.cs" />
+    <Compile Include="Arena\Arena Class.cs" />
+    <Compile Include="Arena\Arena Class Ability.cs" />
+    <Compile Include="Arena\Arena Creature.cs" />
+    <Compile Include="Arena\Arena Deployable.cs" />
+    <Compile Include="Arena\Arena Deployments.cs" />
+    <Compile Include="Arena\Arena Fight.cs" />
+    <Compile Include="Arena\Arena Fighter.cs" />
+    <Compile Include="Arena\Arena Swing Arc.cs" />
+    <Compile Include="Arena\Arena Weapon.cs" />
+    <Compile Include="Arena\Arena Ground.cs" />
+    <Compile Include="Arena\Arena Hud.cs" />
+    <Compile Include="Arena\Arena Match.cs" />
+    <Compile Include="Arena\Arena Outpost.cs" />
+    <Compile Include="Arena\Arena Placed Deployable.cs" />
+    <Compile Include="Arena\Arena Session.cs" />
+    <Compile Include="Arena\Arena Team.cs" />
+    <Compile Include="Character\Real Time Action.cs" />
+    <Compile Include="Fight\Real Time Combat.cs" />
+    <Compile Include="Fight\Combat Tactics.cs" />
+    <Compile Include="Fight\Combat Order.cs" />
+    <Compile Include="Character\Character Save.cs" />
+    <Compile Include="Character\Focus Pool.cs" />
+    <Compile Include="Character\Innate Spell Uses.cs" />
+    <Compile Include="Character\Known Spell.cs" />
+    <Compile Include="Character\Known Spells.cs" />
+    <Compile Include="Character\Studied Spell.cs" />
+    <Compile Include="Character\Studied Spells.cs" />
+    <Compile Include="Character\Spell Study.cs" />
+    <Compile Include="Character\Failed Spell Study.cs" />
+    <Compile Include="Character\Prepared Spell Slot.cs" />
+    <Compile Include="Character\Prepared Spells.cs" />
+    <Compile Include="Character\Spell Slot Pool.cs" />
+    <Compile Include="Character\Companion.cs" />
+    <Compile Include="Character\Companions.cs" />
+    <Compile Include="Character\Uncommanded Actions.cs" />
+    <Compile Include="Character\Character Size.cs" />
+    <Compile Include="Character\Natural Attack.cs" />
+    <Compile Include="Character\Master Statistic.cs" />
+    <Compile Include="Character\Master Statistics.cs" />
+    <Compile Include="Character\Spellcasting Source.cs" />
+    <Compile Include="Character\Weapon Training.cs" />
+    <Compile Include="Cutscenes\Life Sim Cutscene Script Holder.cs" />
+    <Compile Include="Cutscenes\World Cutscene Script.cs" />
     <Compile Include="Effects\Life Sim Battle Requirement.cs" />
     <Compile Include="Effects\Life Sim Effect.cs" />
     <Compile Include="Effects\Life Sim Automatic Skill Target.cs" />
@@ -198,6 +554,9 @@
     <Compile Include="Dungeon\Dungeon Objects.cs" />
     <Compile Include="Dungeon\Dungeon Snapshot.cs" />
     <Compile Include="Dungeon\Dungeon Run.cs" />
+    <Compile Include="Dungeon\Dungeon Entrances.cs" />
+    <Compile Include="Dungeon\Dungeon Sconces.cs" />
+    <Compile Include="Dungeon\Dungeon Light Bake.cs" />
     <Compile Include="Dungeon\Dungeon Party.cs" />
     <Compile Include="Dungeon\Dungeon View.cs" />
     <Compile Include="Dungeon\Dungeon Dress.cs" />
@@ -208,17 +567,23 @@
     <Compile Include="Household\Work Gathering.cs" />
     <Compile Include="Household\Work Economy.cs" />
     <Compile Include="Runtime\Game Manager.cs" />
+    <Compile Include="Runtime\First Update Methods.cs" />
     <Compile Include="Runtime\Life Sim Load.cs" />
+    <Compile Include="Runtime\Options\Picture Options.cs" />
+    <Compile Include="Rendering\World\Forest Triangle Budget.cs" />
+    <Compile Include="Runtime\Options\Life Sim Option Menu.cs" />
+    <Compile Include="Runtime\Launch Keyboard.cs" />
+    <Compile Include="Runtime\Life Sim Launch.cs" />
     <Compile Include="Runtime\Game Manager Rendering.cs" />
     <Compile Include="Runtime\Game Manager Chunk Streaming.cs" />
     <Compile Include="Runtime\Game Manager Players.cs" />
-    <Compile Include="Fight\Salamander Field.cs" />
     <Compile Include="Runtime\Input\Local Seats.cs" />
     <Compile Include="Runtime\Input\Gamepad Input.cs" />
     <Compile Include="World\Chunks\Chunk Layout.cs" />
     <Compile Include="World\Persistence\World Slot.cs" />
     <Compile Include="World\Chunks\Chunk File.cs" />
     <Compile Include="World\Terrain\Height Field.cs" />
+    <Compile Include="World\Terrain\Terrain Dug Cell.cs" />
     <Compile Include="World\Terrain\Terrain Excavation.cs" />
     <Compile Include="World\Terrain\Terrain Digging.cs" />
     <Compile Include="Rendering\World\Height Draw.cs" />
@@ -227,33 +592,105 @@
     <Compile Include="Rendering\World\Ground Footprints.cs" />
     <Compile Include="Rendering\World\Sky Draw.cs" />
     <Compile Include="Rendering\World\Horizon Sheet.cs" />
+    <Compile Include="Rendering\World\Far Ground.cs" />
     <Compile Include="Rendering\World\Island Map.cs" />
     <Compile Include="Rendering\World\Road Ribbon.cs" />
+    <Compile Include="Rendering\World\Road Surface Mesh.cs" />
+    <Compile Include="Rendering\World\Road Tile.cs" />
+    <Compile Include="Rendering\World\Road Vertex.cs" />
     <Compile Include="Rendering\World\Town Mass.cs" />
+    <Compile Include="Rendering\World\Town Draw Counts.cs" />
+    <Compile Include="Rendering\World\Town Merged Vertex.cs" />
+    <Compile Include="Rendering\World\Town Texture.cs" />
+    <Compile Include="Rendering\World\Town Texture Array.cs" />
     <Compile Include="Rendering\World\Forest Canopy.cs" />
+    <Compile Include="Rendering\World\Forest Tree Pool.cs" />
+    <Compile Include="Rendering\World\Forest Tree Set.cs" />
+    <Compile Include="Rendering\World\Forest Crown Frame.cs" />
+    <Compile Include="Rendering\World\Forest Level Counts.cs" />
+    <Compile Include="Rendering\World\Forest Roof.cs" />
     <Compile Include="Character\Movement\Ride Bike.cs" />
     <Compile Include="Rendering\World\Scene Shade.cs" />
     <Compile Include="Character\Rendering\Character Shadow.cs" />
     <Compile Include="Rendering\World\Occlusion.cs" />
     <Compile Include="Rendering\World\Ground Light.cs" />
+    <Compile Include="World\Environment\Sky Air.cs" />
+    <Compile Include="Rendering\Piece Lod Counts.cs" />
+    <Compile Include="Rendering\Render Cost Frame.cs" />
+    <Compile Include="Rendering\Render Cost Group.cs" />
+    <Compile Include="Rendering\World\Chimney Smoke.cs" />
+    <Compile Include="Rendering\World\Tavern Effects.cs" />
     <Compile Include="World\Chunks\World Stream.cs" />
+    <Compile Include="World\Terrain\Forest Clearance.cs" />
     <Compile Include="World\Terrain\Forest Scatter.cs" />
+    <Compile Include="World\Terrain\Forest Trunk Collision.cs" />
     <Compile Include="Rendering\World\Landmark Draw.cs" />
     <Compile Include="World\Terrain\Mesh Chunk.cs" />
     <Compile Include="Rendering\World\Forest Draw.cs" />
     <Compile Include="Rendering\World\Voxel Gi.cs" />
+    <Compile Include="Rendering\World\World Burst.cs" />
+    <Compile Include="Rendering\World\World Bursts.cs" />
+    <Compile Include="Rendering\World\World Decal.cs" />
+    <Compile Include="Rendering\World\World Decals.cs" />
     <Compile Include="Rendering\World\Grass Draw.cs" />
-    <EmbeddedResource Include="Shaders\ForestCull.cso">
-      <LogicalName>ForestCull.cso</LogicalName>
+    <Compile Include="Rendering\World\Ground Map.cs" />
+    <Compile Include="Rendering\World\Ground Map Atlas.cs" />
+    <Compile Include="Rendering\World\Ground Map Baker.cs" />
+    <Compile Include="Rendering\World\Ground Map Mesh Colors.cs" />
+    <Compile Include="Rendering\World\Ground Map Scene.cs" />
+    <Compile Include="Rendering\World\Ground Map Textures.cs" />
+    <Compile Include="Rendering\World\Ground Maps.cs" />
+    <Compile Include="Rendering\World\Meadow Blades.cs" />
+    <EmbeddedResource Include="Shaders\ForestCountLevels.cso">
+      <LogicalName>ForestCountLevels.cso</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="Shaders\ForestPublish.cso">
-      <LogicalName>ForestPublish.cso</LogicalName>
+    <EmbeddedResource Include="Shaders\ForestStartLevels.cso">
+      <LogicalName>ForestStartLevels.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\ForestPublishLevels.cso">
+      <LogicalName>ForestPublishLevels.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\SceneDepthCopy.cso">
+      <LogicalName>SceneDepthCopy.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\SceneDepthCopySamples.cso">
+      <LogicalName>SceneDepthCopySamples.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\ForestArguments.cso">
+      <LogicalName>ForestArguments.cso</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Shaders\VoxelClear.cso">
       <LogicalName>VoxelClear.cso</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Shaders\VoxelSplat.cso">
       <LogicalName>VoxelSplat.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\FoliageExposure.cso">
+      <LogicalName>FoliageExposure.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightTraceGrid.cso">
+      <LogicalName>LightTraceGrid.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightTraceDirect.cso">
+      <LogicalName>LightTraceDirect.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightTraceBounce.cso">
+      <LogicalName>LightTraceBounce.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightTraceGather.cso">
+      <LogicalName>LightTraceGather.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightVolume.cso">
+      <LogicalName>LightVolume.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightmapTrace.cso">
+      <LogicalName>LightmapTrace.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightmapDenoise.cso">
+      <LogicalName>LightmapDenoise.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\LightmapDilate.cso">
+      <LogicalName>LightmapDilate.cso</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="Shaders\VoxelGather.cso">
       <LogicalName>VoxelGather.cso</LogicalName>
@@ -264,11 +701,43 @@
     <Compile Include="World\Generation\World Generate Water Bodies.cs" />
     <Compile Include="World\Generation\World Generate Rivers.cs" />
     <Compile Include="World\Generation\World Generate Settlements.cs" />
+    <Compile Include="World\Generation\Road Crossing.cs" />
+    <Compile Include="World\Generation\Town Road Network.cs" />
+    <Compile Include="World\Generation\Tavern Layout.cs" />
+    <Compile Include="World\Generation\Church Layout.cs" />
+    <Compile Include="World\Generation\Demonic Chapel Layout.cs" />
+    <Compile Include="World\Generation\Farmstead Layout.cs" />
+    <Compile Include="World\Generation\Granary Layout.cs" />
+    <Compile Include="World\Generation\Cottage Layout.cs" />
+    <Compile Include="World\Generation\Abandoned House Layout.cs" />
+    <Compile Include="World\Generation\Slate House Layout.cs" />
+    <Compile Include="World\Generation\Village Props.cs" />
+    <Compile Include="World\Generation\Generated Wild Piece.cs" />
+    <Compile Include="World\Generation\Generation Settings.cs" />
+    <Compile Include="World\Generation\Village Regions.cs" />
+    <Compile Include="World\Generation\Village Hall Layout.cs" />
+    <Compile Include="World\Generation\Apothecary Layout.cs" />
+    <Compile Include="World\Generation\Bakery Layout.cs" />
+    <Compile Include="World\Generation\Covered Market Layout.cs" />
+    <Compile Include="World\Generation\Washhouse Layout.cs" />
+    <Compile Include="World\Generation\Demonic Cottage Layout.cs" />
+    <Compile Include="World\Generation\Demonic Workshop.cs" />
+    <Compile Include="World\Generation\Potter Shop Layout.cs" />
+    <Compile Include="World\Generation\Village Dock.cs" />
+    <Compile Include="World\Generation\Dockside Warehouse Layout.cs" />
+    <Compile Include="World\Generation\Smithy Layout.cs" />
+    <Compile Include="World\Generation\Sawmill Layout.cs" />
+    <Compile Include="World\Generation\Bell Tower Layout.cs" />
+    <Compile Include="World\Generation\Inn Layout.cs" />
+    <Compile Include="World\Generation\Brewhouse Layout.cs" />
+    <Compile Include="World\Generation\Stable Layout.cs" />
+    <Compile Include="World\Generation\Stone Gatehouse Layout.cs" />
     <Compile Include="World\Generation\Simplex Noise.cs" />
     <Compile Include="World\Generation\Town Graph.cs" />
     <Compile Include="World\Generation\Png Writer.cs" />
     <Compile Include="World\Settlements\Town Book.cs" />
     <Compile Include="World\Settlements\Town Life.cs" />
+    <Compile Include="World\Settlements\Tavern Life.cs" />
     <Compile Include="Building Mode\Building Zone.cs" />
     <Compile Include="Building Mode\Building Zones.cs" />
     <Compile Include="Building Mode\Building Zone Draw.cs" />
@@ -277,10 +746,15 @@
     <Compile Include="Character\UI\Needs Bar.cs" />
     <Compile Include="World\Generation\Noise.cs" />
     <Compile Include="World\Environment\World Clock.cs" />
+    <Compile Include="World\Environment\Celestial Bodies.cs" />
     <Compile Include="World\Environment\Weather.cs" />
     <Compile Include="World\Terrain\Climate.cs" />
+    <Compile Include="World\Terrain\Rock Cover.cs" />
     <Compile Include="World\Terrain\Snow Cover.cs" />
     <Compile Include="Rendering\Weather\Snow Draw.cs" />
+    <Compile Include="Rendering\Weather\Precipitation Vertex.cs" />
+    <Compile Include="Rendering\Weather\Precipitation Shelter.cs" />
+    <Compile Include="Rendering\Weather\Precipitation Particles.cs" />
     <Compile Include="World\Terrain\Surface.cs" />
     <Compile Include="World\Chunks\Chunk Surface Query.cs" />
     <Compile Include="World\Chunks\Chunk Solid Query.cs" />
@@ -288,8 +762,13 @@
     <Compile Include="World\Structures\Structure World.cs" />
     <Compile Include="World\Structures\Structure.cs" />
     <Compile Include="World\Structures\Piece Group.cs" />
+    <Compile Include="World\Settlements\Work Schedule.cs" />
+    <Compile Include="World\Structures\Room Role Mark.cs" />
     <Compile Include="World\Structures\Structure File.cs" />
     <Compile Include="World\Water\Ocean.cs" />
+    <Compile Include="World\Water\Sea Colors.cs" />
+    <Compile Include="World\Water\Ocean Reach.cs" />
+    <Compile Include="World\Water\Ocean Reach Chunk.cs" />
     <Compile Include="Rendering\Water\Ocean Spectrum.cs" />
     <Compile Include="Rendering\Water\Water Reflection.cs" />
     <Compile Include="Rendering\Weather\Weather Draw.cs" />
@@ -322,34 +801,93 @@
     <Compile Include="Pathfinding\Passage.cs" />
     <Compile Include="Character\AI\Life Plan.cs" />
     <Compile Include="Character\AI\Life Plan Actions.cs" />
-    <Compile Include="Character\AI\Default AI.cs" />
-    <Compile Include="Outpost Game Mode\Match Facts.cs" />
-    <Compile Include="Outpost Game Mode\Outpost.cs" />
-    <Compile Include="Outpost Game Mode\HatchEggAction.cs" />
-    <Compile Include="Outpost Game Mode\HatchEggStep.cs" />
-    <Compile Include="Outpost Game Mode\KillCreatureAction.cs" />
-    <Compile Include="Outpost Game Mode\KillCreatureStep.cs" />
-    <Compile Include="Outpost Game Mode\PlaceDeployableStep.cs" />
-    <Compile Include="Outpost Game Mode\PlaceFireWallAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceJumpPadAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceMineAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceRadarAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceSpeedStripAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceSpikeTrapAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceSupplyDepotAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceTurretAction.cs" />
-    <Compile Include="Outpost Game Mode\PlaceWallAction.cs" />
     <Compile Include="Fight\Fight.cs" />
     <Compile Include="Fight\Practice Fight.cs" />
+    <Compile Include="Fight\Fight AI Decision Record.cs" />
+    <Compile Include="Fight\Fight Record.cs" />
+    <Compile Include="Fight\Combat Log Line.cs" />
+    <Compile Include="Fight\Combat Log Part.cs" />
+    <Compile Include="Fight\Fight Record Entry.cs" />
     <Compile Include="Fight\Skirmish.cs" />
     <Compile Include="Fight\Strike.cs" />
+    <Compile Include="Fight\Strike Context.cs" />
+    <Compile Include="Fight\Encounter Sequence.cs" />
+    <Compile Include="Fight\Encounter Strike.cs" />
+    <Compile Include="Fight\Defensive Save.cs" />
+    <Compile Include="Fight\Encounter Shield Shard Damage.cs" />
+    <Compile Include="Fight\Encounter Defense Reaction Offer.cs" />
+    <Compile Include="Fight\Encounter Spell Attack.cs" />
+    <Compile Include="Fight\Encounter Spell Save.cs" />
+    <Compile Include="Fight\Encounter Spell Area Saves.cs" />
+    <Compile Include="Fight\Encounter Strike Rolls.cs" />
+    <Compile Include="Fight\Encounter Strike Damage.cs" />
+    <Compile Include="Fight\Encounter Combined Strikes.cs" />
+    <Compile Include="Fight\Encounter Strike Pair.cs" />
+    <Compile Include="Fight\Encounter Strike Pair Contacts.cs" />
+    <Compile Include="Fight\Encounter Jump Strike Landing.cs" />
+    <Compile Include="Fight\Encounter Reaction Strike.cs" />
+    <Compile Include="Fight\Encounter Miss Reaction.cs" />
+    <Compile Include="Fight\Encounter Movement Reactions.cs" />
+    <Compile Include="Fight\Encounter Movement Step Start.cs" />
+    <Compile Include="Fight\Encounter Flight Start.cs" />
+    <Compile Include="Fight\Encounter Maneuver Start.cs" />
+    <Compile Include="Fight\Defensive Roll Reaction.cs" />
+    <Compile Include="Fight\Targeted Attack Reaction.cs" />
+    <Compile Include="Fight\Encounter Paired Movement.cs" />
+    <Compile Include="Fight\Unarmed Strike Pair Playback.cs" />
+    <Compile Include="Fight\Encounter Activity.cs" />
+    <Compile Include="Fight\Encounter Jump Step.cs" />
+    <Compile Include="Fight\Encounter Wall Run Step.cs" />
+    <Compile Include="Fight\Encounter Surface Stride.cs" />
+    <Compile Include="Fight\Encounter Flight.cs" />
+    <Compile Include="Fight\Area Damage Step.cs" />
+    <Compile Include="Fight\Spell Damage Area.cs" />
+    <Compile Include="Fight\Ranged Cover.cs" />
+    <Compile Include="World\Chunks\Traversal Surfaces.cs" />
+    <Compile Include="Fight\Stride Budget.cs" />
     <Compile Include="Fight\Activities.cs" />
+    <Compile Include="Fight\Active Affliction.cs" />
+    <Compile Include="Fight\Active Spell.cs" />
+    <Compile Include="Fight\Spell Zone.cs" />
+    <Compile Include="Fight\Spell Zone Placement.cs" />
+    <Compile Include="Fight\Combat Frame.cs" />
+    <Compile Include="Fight\Spell Fall.cs" />
+    <Compile Include="Fight\Fall Arrest.cs" />
+    <Compile Include="Fight\Active Spell Modifier.cs" />
+    <Compile Include="Fight\Active Spell Resistance.cs" />
+    <Compile Include="Fight\Active Spell Save Modifier.cs" />
+    <Compile Include="Fight\Castable Spell.cs" />
     <Compile Include="Fight\Spellcast.cs" />
+    <Compile Include="Fight\Counteract Rules.cs" />
+    <Compile Include="Fight\Spell Teleport.cs" />
+    <Compile Include="Fight\Spell Summon.cs" />
+    <Compile Include="Fight\Spell Light.cs" />
+    <Compile Include="Fight\Spell Detection.cs" />
+    <Compile Include="Fight\Spell Affliction Grant.cs" />
+    <Compile Include="Fight\Spell Forced Movement.cs" />
+    <Compile Include="Fight\Spell Healing Harm.cs" />
+    <Compile Include="Fight\Spell Healing Roll.cs" />
+    <Compile Include="Fight\Strike Contact.cs" />
+    <Compile Include="Fight\Spell User Temporary Hit Points Grant.cs" />
+    <Compile Include="Fight\Spell Movement Stop Rule.cs" />
+    <Compile Include="Fight\Spell Outcome Rules.cs" />
+    <Compile Include="Fight\Condition Rules.cs" />
+    <Compile Include="Fight\Spell Item Light.cs" />
+    <Compile Include="Fight\Encounter Light Source.cs" />
+    <Compile Include="Fight\Creature Vision.cs" />
+    <Compile Include="Fight\Encounter Light.cs" />
+    <Compile Include="Fight\Encounter Sight.cs" />
+    <Compile Include="Fight\Spell Travel.cs" />
+    <Compile Include="World\World Travel.cs" />
+    <Compile Include="Fight\Battle Form.cs" />
+    <Compile Include="Fight\Battle Form Attack.cs" />
+    <Compile Include="Character\Character Battle Form.cs" />
+    <Compile Include="Fight\Counteract Target.cs" />
+    <Compile Include="Fight\Spell Counteract.cs" />
     <Compile Include="Fight\Battle Condition.cs" />
     <Compile Include="Fight\Fight Roll.cs" />
     <Compile Include="Fight\Strike Roll.cs" />
     <Compile Include="Fight\Practice Math.cs" />
-    <Compile Include="Fight\Spell Loadout.cs" />
     <Compile Include="Fight\Character Combat Loadout.cs" />
     <Compile Include="Dungeon\Dungeon Combat Presentation.cs" />
     <Compile Include="Character\Rendering\Weapon Visual.cs" />
@@ -360,11 +898,15 @@
     <Compile Include="Character\Rendering\Herb Harvest.cs" />
     <Compile Include="Character\Rendering\Mining Tool.cs" />
     <Compile Include="Character\Rendering\Woodcutting Tool.cs" />
+    <Compile Include="Character\Character Afflictions.cs" />
+    <Compile Include="Character\Character World Rounds.cs" />
     <Compile Include="Character\Health Recovery.cs" />
     <Compile Include="Dungeon\Dungeon Defeat.cs" />
     <Compile Include="World\Chunks\Chunk Streaming.cs" />
     <Compile Include="Pathfinding\Local Path Query.cs" />
     <Compile Include="Physics\Physic.cs" />
+    <Compile Include="Runtime\Players\Fight Camera.cs" />
+    <Compile Include="Runtime\Players\Health Bars.cs" />
     <Compile Include="Runtime\Players\PlayerOverseer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Utilities\Params.cs" />
@@ -382,9 +924,10 @@
     <LifeSimEffect Include="Shaders\*.fx">
       <RuntimeName>$([System.String]::Copy('%(Filename)').Replace(' ', ''))</RuntimeName>
     </LifeSimEffect>
+    <LifeSimEffectInclude Include="Shaders\*.fxh" />
   </ItemGroup>
   <Target Name="CompileLifeSimEffects" BeforeTargets="CopyFilesToOutputDirectory"
-          Condition="Exists('$(LifeSimEffectCompiler)')" Inputs="@(LifeSimEffect);$(LifeSimEffectCompiler)"
+          Condition="Exists('$(LifeSimEffectCompiler)')" Inputs="@(LifeSimEffect);@(LifeSimEffectInclude);$(LifeSimEffectCompiler)"
           Outputs="@(LifeSimEffect->'$(LifeSimShaderOutput)\%(RuntimeName).mgfx')">
     <MakeDir Directories="$(LifeSimShaderOutput)" />
     <Exec Command="dotnet &quot;$(LifeSimEffectCompiler)&quot; &quot;%(LifeSimEffect.FullPath)&quot; &quot;$(LifeSimShaderOutput)\%(LifeSimEffect.RuntimeName).mgfx&quot; /Profile:DirectX_11" />
@@ -394,23 +937,47 @@
   </Target>
   <ItemGroup>
     <LifeSimAnimation Include="..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Animations\**\*.fbx" />
+    <LifeSimAnimationTimeline Include="..\..\Project Eternity\Project EternityContent\Animations\Life Sim\**\*.pea" />
+    <LifeSimAnimationTexture Include="..\..\Project Eternity\Project EternityContent\Animations\Life Sim\Textures\Tavern Chimney Smoke.png" />
+    <LifeSimAnimationTexture Include="..\..\Project Eternity\Project EternityContent\Animations\Life Sim\Textures\Hearthvale Chimney Smoke.png" />
     <LifeSimWeaponContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Weapons\**\*.pew" />
+    <LifeSimArmorContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Armors\**\*.pea" />
+    <LifeSimShieldContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Shields\**\*.pes" />
+    <LifeSimCapabilityContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Capabilities\**\*.pecap" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Items\Pathfinder 2e\**\*.pei" ContentFolder="Items" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Character Backgrounds\Pathfinder 2e\**\*.peb" ContentFolder="Character Backgrounds" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Ancestries\Pathfinder 2e\**\*.pea" ContentFolder="Ancestries" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Heritages\Pathfinder 2e\**\*.peh" ContentFolder="Heritages" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Classes\Pathfinder 2e\**\*.pec" ContentFolder="Classes" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Conditions\Pathfinder 2e\**\*.pec" ContentFolder="Conditions" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Traits\Pathfinder 2e\**\*.pet" ContentFolder="Traits" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Languages\Pathfinder 2e\**\*.pel" ContentFolder="Languages" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Skills\Pathfinder 2e\**\*.pes" ContentFolder="Skills" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Deities\Pathfinder 2e\**\*.ped" ContentFolder="Deities" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Deity Categories\Pathfinder 2e\**\*.pedc" ContentFolder="Deity Categories" />
+    <LifeSimPlaceholderContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Domains\Pathfinder 2e\**\*.ped" ContentFolder="Domains" />
+    <LifeSimProficiencyContent Include="..\..\Project Eternity\Project EternityContent\Life Sim\Proficiencies\**\*.pep" />
     <LifeSimModel Include="..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\**\*.glb" />
-    <LifeSimWeaponGrip Include="..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Weapons\*.grip.json" />
     <LifeSimCharacterProp Include="..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Props\*.glb" />
     <LifeSimCharacterModel Include="..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\*.glb" />
-    <LifeSimCharacterPhysics Include="..\..\Project Eternity\Project EternityContent\Life Sim\Characters\Models\*.physics.json" />
+    <LifeSimCharacterDefinition Include="..\..\Project Eternity\Project EternityContent\Life Sim\Characters\*.pec" />
     <LifeSimFurniture Include="..\..\Project Eternity\Project EternityContent\Life Sim\Assets\Models\Build Mode\**\*.fbx" />
   </ItemGroup>
   <Target Name="DeployLifeSimAnimations" AfterTargets="Build">
     <Copy SourceFiles="@(LifeSimWeaponContent)" DestinationFiles="@(LifeSimWeaponContent->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Weapons\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimArmorContent)" DestinationFiles="@(LifeSimArmorContent->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Armors\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimShieldContent)" DestinationFiles="@(LifeSimShieldContent->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Shields\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimCapabilityContent)" DestinationFiles="@(LifeSimCapabilityContent->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Capabilities\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimPlaceholderContent)" DestinationFiles="@(LifeSimPlaceholderContent->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\%(ContentFolder)\Pathfinder 2e\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimProficiencyContent)" DestinationFiles="@(LifeSimProficiencyContent->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Proficiencies\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LifeSimModel)" DestinationFiles="@(LifeSimModel->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Assets\Models\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(LifeSimWeaponGrip)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Assets\Models\Weapons" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LifeSimCharacterProp)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Characters\Props" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LifeSimFurniture)" DestinationFiles="@(LifeSimFurniture->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Assets\Models\Build Mode\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LifeSimAnimation)" DestinationFiles="@(LifeSimAnimation->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Characters\Animations\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimAnimationTexture)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Animations\Life Sim\Textures" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimAnimationTimeline)" DestinationFiles="@(LifeSimAnimationTimeline->'$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Animations\Life Sim\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LifeSimCharacterModel)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Characters\Models" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(LifeSimCharacterPhysics)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Characters\Models" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LifeSimCharacterDefinition)" DestinationFolder="$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Life Sim\Characters" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup>
     <LifeSimTestWorld Include="..\..\Project Eternity\Project EternityContent\Life Sim\Worlds\Test Map\**\*" />

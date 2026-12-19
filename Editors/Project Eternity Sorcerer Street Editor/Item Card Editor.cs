@@ -67,6 +67,22 @@ namespace ProjectEternity.Editors.CardEditor
 
             BW.Write(txtSkill.Text);
             BW.Write(txtAttackAnimation.Text);
+            if (chkInvaderDeathVoiceOnly.Checked)
+            {
+                BW.Write(BattleCardDeathAnimation.VoiceOnlyAnimationPath);
+            }
+            else
+            {
+                BW.Write(txtInvaderDeathAnimation.Text);
+            }
+            if (chkDefenderDeathVoiceOnly.Checked)
+            {
+                BW.Write(BattleCardDeathAnimation.VoiceOnlyAnimationPath);
+            }
+            else
+            {
+                BW.Write(txtDefenderDeathAnimation.Text);
+            }
 
             if (string.IsNullOrEmpty(txtSpell.Text))
             {
@@ -107,6 +123,18 @@ namespace ProjectEternity.Editors.CardEditor
             txtDescription.Text = LoadedCard.Description;
             txtSkill.Text = LoadedCard.SkillChainName;
             txtAttackAnimation.Text = LoadedCard.ItemActivationAnimationPath;
+            txtInvaderDeathAnimation.Text = string.Empty;
+            chkInvaderDeathVoiceOnly.Checked = LoadedCard.InvaderDeathAnimationPath == BattleCardDeathAnimation.VoiceOnlyAnimationPath;
+            if (!chkInvaderDeathVoiceOnly.Checked)
+            {
+                txtInvaderDeathAnimation.Text = LoadedCard.InvaderDeathAnimationPath;
+            }
+            txtDefenderDeathAnimation.Text = string.Empty;
+            chkDefenderDeathVoiceOnly.Checked = LoadedCard.DefenderDeathAnimationPath == BattleCardDeathAnimation.VoiceOnlyAnimationPath;
+            if (!chkDefenderDeathVoiceOnly.Checked)
+            {
+                txtDefenderDeathAnimation.Text = LoadedCard.DefenderDeathAnimationPath;
+            }
 
             txtMagicCost.Value = LoadedCard.MagicCost;
             cboRarity.SelectedIndex = (int)LoadedCard.Rarity;
@@ -145,6 +173,34 @@ namespace ProjectEternity.Editors.CardEditor
         {
             ItemSelectionChoice = ItemSelectionChoices.SpellAnimation;
             ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations));
+        }
+
+        private void chkDeathVoiceOnly_CheckedChanged(object sender, EventArgs e)
+        {
+            txtInvaderDeathAnimation.Enabled = !chkInvaderDeathVoiceOnly.Checked;
+            btnSetInvaderDeathAnimation.Enabled = !chkInvaderDeathVoiceOnly.Checked;
+            txtDefenderDeathAnimation.Enabled = !chkDefenderDeathVoiceOnly.Checked;
+            btnSetDefenderDeathAnimation.Enabled = !chkDefenderDeathVoiceOnly.Checked;
+        }
+
+        private void btnSetInvaderDeathAnimation_Click(object sender, EventArgs e)
+        {
+            List<string> ListAnimationFile = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations);
+            if (ListAnimationFile != null && ListAnimationFile.Count > 0 && ListAnimationFile[0] != null)
+            {
+                string AnimationFile = ListAnimationFile[0];
+                txtInvaderDeathAnimation.Text = AnimationFile.Substring(19, AnimationFile.Length - 23);
+            }
+        }
+
+        private void btnSetDefenderDeathAnimation_Click(object sender, EventArgs e)
+        {
+            List<string> ListAnimationFile = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathAnimations);
+            if (ListAnimationFile != null && ListAnimationFile.Count > 0 && ListAnimationFile[0] != null)
+            {
+                string AnimationFile = ListAnimationFile[0];
+                txtDefenderDeathAnimation.Text = AnimationFile.Substring(19, AnimationFile.Length - 23);
+            }
         }
 
         protected void ListMenuItemsSelected(List<string> Items)

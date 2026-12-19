@@ -5,160 +5,6 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public class ActionPanelPlaceBox : ActionPanelLifeSimPlayer
-    {
-        readonly BoxKind Kind;
-        readonly string Interaction;
-        readonly bool Upright;
-        readonly string Label;
-
-        public ActionPanelPlaceBox(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, BoxKind Kind, string Interaction, bool Upright, string Label)
-            : base("PlaceBox", Owner, MapManager, ListActionMenuChoice, true)
-        {
-            this.Kind = Kind;
-            this.Interaction = Interaction;
-            this.Upright = Upright;
-            this.Label = Label;
-        }
-
-        public override void OnSelect()
-        {
-            MapInfo Here = Owner.Cursor.CurrentMapInfo;
-            float Tile = 32f;
-            LifeSimMap Map = null;
-            if (Here != null && Here.MapMapContainer != null)
-            {
-                Map = Here.MapMapContainer.ActiveMap as LifeSimMap;
-            }
-
-            if (Map != null && Map.TileSize.X > 0)
-            {
-                Tile = Map.TileSize.X;
-            }
-
-            if (Here != null)
-            {
-                Vector3 Ground = CursorGround.From(Owner.Cursor.LocalPosition);
-                if (!BuildingZones.Allows(Here, Ground.X, Ground.Y))
-                {
-                    RemoveFromPanelList(this);
-                    return;
-                }
-
-                MapInfo.PieceSelection Selection = Here.SelectPieces(Ground);
-                FurnitureItem Box = BoxPlace.Place(Selection.Furniture, Selection.Point, Tile, Kind, Interaction, Upright);
-                BoxPlace.Keep(Selection, Box);
-                Vector3 LocalPosition = ChunkOrigin.PieceToChunk(Here, Box, Box.Position);
-                BuildingZone Zone = BuildingZones.At(Here, LocalPosition.X, LocalPosition.Y);
-                if (Zone != null)
-                {
-                    LifeKnowledge.SharePlacedFurniture(Zone, Here, Box, Owner.Session);
-                }
-            }
-
-            RemoveFromPanelList(this);
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-        }
-
-        protected override void OnCancelPanel()
-        {
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override ActionPanel Copy()
-        {
-            return new ActionPanelPlaceBox(Owner, MapManager, ListActionMenuChoice, Kind, Interaction, Upright, Label);
-        }
-
-        public override string ToString()
-        {
-            return Label;
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-        }
-    }
-
-    public class ActionPanelPlaceWall : ActionPanelLifeSimPlayer
-    {
-        public ActionPanelPlaceWall(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
-            : base("PlaceWall", Owner, MapManager, ListActionMenuChoice, true)
-        {
-        }
-
-        public override void OnSelect()
-        {
-            MapInfo Here = Owner.Cursor.CurrentMapInfo;
-            LifeSimMap Map;
-            if (Here == null || Here.MapMapContainer == null)
-            {
-                Map = null;
-            }
-            else
-            {
-                Map = Here.MapMapContainer.ActiveMap as LifeSimMap;
-            }
-            if (Map != null && Map.TileSize.X > 0 && Here != null)
-            {
-                Vector3 Ground = CursorGround.From(Owner.Cursor.LocalPosition);
-                if (!BuildingZones.Allows(Here, Ground.X, Ground.Y))
-                {
-                    RemoveFromPanelList(this);
-                    return;
-                }
-
-                int X;
-                int Y;
-                BoxPlace.Cell(CursorGround.From(Owner.Cursor.LocalPosition), Map.TileSize.X, out X, out Y);
-                BoxPlace.PlaceWall(Map, X, Y);
-                BoxPlace.Keep(Here, BoxPlace.Wall(Map.TileSize.X, X, Y));
-            }
-
-            RemoveFromPanelList(this);
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-        }
-
-        protected override void OnCancelPanel()
-        {
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override ActionPanel Copy()
-        {
-            return new ActionPanelPlaceWall(Owner, MapManager, ListActionMenuChoice);
-        }
-
-        public override string ToString()
-        {
-            return "Wall";
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-        }
-    }
-
     public class ActionPanelAssignCharacter : ActionPanelLifeSimPlayer
     {
         public ActionPanelAssignCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
@@ -245,10 +91,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Vector3 Ground = CursorGround.From(Owner.Cursor.LocalPosition);
             bool Removed = false;
-            if (Here != null && WaterPlace.RemoveAt(Here.Water, Ground))
-            {
-                Removed = true;
-            }
 
             MapInfo.PieceSelection Selection;
             if (Here == null)
@@ -272,18 +114,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Vector3 LocalPosition = ChunkOrigin.PieceToChunk(Here, Furniture, Furniture.Position);
                 BuildingZone Zone = BuildingZones.At(Here, LocalPosition.X, LocalPosition.Y);
-                PlayerCharacter SelectedActor;
+                PlayerCharacter SelectedCharacter;
 
                 if (Owner.Session == null)
                 {
-                    SelectedActor = null;
+                    SelectedCharacter = null;
                 }
                 else
                 {
-                    SelectedActor = Owner.Session.Controlled;
+                    SelectedCharacter = Owner.Session.Controlled;
                 }
 
-                LifeKnowledge.ShareRemovedFurniture(Zone, Here, Furniture, LocalPosition, Owner.Session, SelectedActor);
+                LifeKnowledge.ShareRemovedFurniture(Zone, Here, Furniture, LocalPosition, Owner.Session, SelectedCharacter);
                 BoxPlace.Drop(Here, Furniture);
                 Removed = true;
             }

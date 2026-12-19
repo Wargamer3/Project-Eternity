@@ -48,9 +48,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Screen.MatchLayerTarget(Layer, Viewport, true);
                 GameScreen.GraphicsDevice.SetRenderTarget(Layer.renderTarget);
                 GameScreen.GraphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Transparent, 1, 0);
-                if (Screen.AnimationItem != null)
+                if (Screen.PresentedCard != null)
                 {
-                    Screen.AnimationItem.DrawItemMarkers(Layer, BatchScale);
+                    Screen.PresentedCard.DrawCardMarkers(Layer, BatchScale);
                 }
 
                 DrawCardMarkers(g, Layer);
@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int M = 0; M < Layer.ListActiveMarker.Count; M++)
             {
                 MarkerTimeline Marker = Layer.ListActiveMarker[M];
-                if (Marker.MarkerType != BattleAnimationItem.ItemMarkerType && Marker.Sprite != null)
+                if (Marker.MarkerType != PresentedCard.PresentedCardMarkerType && Marker.Sprite != null)
                 {
                     ListMarker.Add(Marker);
                 }

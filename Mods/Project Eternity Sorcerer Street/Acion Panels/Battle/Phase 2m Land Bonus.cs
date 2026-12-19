@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Gives the defender the land bonus of a creature that benefits from any land, after the invader's modifiers. The defender's modifiers follow.</summary>
     public sealed class ActionPanelBattleLandBonusPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleLandBonusPhase";

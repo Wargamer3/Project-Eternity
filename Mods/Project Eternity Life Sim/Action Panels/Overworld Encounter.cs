@@ -7,6 +7,7 @@ using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
+using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -24,7 +25,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected bool IsCurrent()
         {
-            return Encounter != null && Encounter.Fight.Active == Character && Character.CurrentHP > 0 && Encounter.HasHostilePair();
+            return Encounter != null && Encounter.Fight.Acting == Character && Character.CurrentHP > 0 && Encounter.HasHostilePair();
+        }
+
+        // The ground point under the cursor, in the frame of the acting character's chunk, whichever chunk the cursor points in.
+        protected Vector3 GetCursorGroundForCharacter()
+        {
+            return CombatFrame.PointForCreature(Character, CursorGround.From(Owner.Cursor.LocalPosition), Owner.Cursor.CurrentMapInfo);
+        }
+
+        // The surface point picked, in the frame of the acting character's chunk.
+        protected Vector3 GetHitPointForCharacter(ChunkSurfaceHit Hit)
+        {
+            return CombatFrame.PointForCreature(Character, CursorGround.From(Hit.LocalPosition), Hit.Chunk);
+        }
+
+        // Shows the cursor on a point given in the frame of the acting character's chunk.
+        protected void PlaceCursorForCharacter(Vector3 Point)
+        {
+            Owner.Cursor.Place(CombatFrame.FrameOf(Character), CursorGround.From(Point));
         }
 
         protected override void OnCancelPanel()
@@ -33,25 +52,250 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    internal sealed class ActionPanelOverworldEncounterTemporaryHitPoints : OverworldEncounterPanel
+    {
+        private readonly TemporaryHitPointOffer Offer;
+
+        internal ActionPanelOverworldEncounterTemporaryHitPoints(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels,
+            OverworldEncounter Encounter, PlayerCharacter Character)
+            : base("OverworldEncounterTemporaryHitPoints", Owner, MapManager, Panels, Encounter, Character)
+        {
+            Offer = Encounter.GetTemporaryHitPointOffer();
+        }
+
+        public override void OnSelect()
+        {
+            ActionMenuCursor = 0;
+        }
+
+        public override void DoUpdate(GameTime GameTime)
+        {
+            if (Offer != Encounter.GetTemporaryHitPointOffer())
+            {
+                RemoveFromPanelList(this);
+            }
+            else if (Owner.CancelPressed())
+            {
+                Encounter.ChooseTemporaryHitPoints(Character, false);
+                RemoveFromPanelList(this);
+            }
+            else if (ActiveInputManager.InputUpPressed() || ActiveInputManager.InputDownPressed())
+            {
+                ActionMenuCursor = 1 - ActionMenuCursor;
+                MapManager.sndSelection.Play();
+            }
+            else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
+            {
+                Encounter.ChooseTemporaryHitPoints(Character, ActionMenuCursor == 1);
+                RemoveFromPanelList(this);
+            }
+            Owner.EndKeys();
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            string Current = "Keep " + Character.Combat.TempHP + " temporary HP";
+            if (Character.Combat.TemporaryHitPointsExpireAtTurnStart)
+            {
+                Current += " until your next turn";
+            }
+            string Offered = "Take " + Offer.Amount + " temporary HP";
+            if (Offer.ExpiresAtTurnStart)
+            {
+                Offered += " until your next turn";
+            }
+            Color CurrentColor = Color.White;
+            Color OfferedColor = Color.White;
+            if (ActionMenuCursor == 0)
+            {
+                CurrentColor = Color.Yellow;
+            }
+            else
+            {
+                OfferedColor = Color.Yellow;
+            }
+            TextHelper.DrawText(g, Offer.Source + "    Choose your temporary HP", new Vector2(40, 48), Color.LightGray);
+            TextHelper.DrawText(g, Current, new Vector2(40, 76), CurrentColor);
+            TextHelper.DrawText(g, Offered, new Vector2(40, 100), OfferedColor);
+        }
+
+        public override void DoRead(ByteReader BR)
+        {
+        }
+
+        public override void DoWrite(ByteWriter BW)
+        {
+        }
+
+        protected override ActionPanel Copy()
+        {
+            return new ActionPanelOverworldEncounterTemporaryHitPoints(Owner, MapManager, ListActionMenuChoice, Encounter, Character);
+        }
+    }
+
     public class ActionPanelOverworldEncounter : OverworldEncounterPanel
     {
+        const int LogHeight = 480;
+
+        private PlayerCharacter PointedHostile;
+        // What the bottom of the menu says about each choice, written when the choice is added.
+        private readonly Dictionary<ActionPanel, EncounterChoiceCard> DicCardByChoice;
+
         public ActionPanelOverworldEncounter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
             : base("OverworldEncounter", Owner, MapManager, Panels, Encounter, Character)
         {
+            DicCardByChoice = new Dictionary<ActionPanel, EncounterChoiceCard>();
         }
 
         public override void OnSelect()
         {
             ListNextChoice.Clear();
-            AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.Strike));
-            AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.Stride));
-            if (Character.Combat.CombatSpellLoadout.Count > 0)
+            DicCardByChoice.Clear();
+            if (Character.Combat.ChoosingQuickenedActionLoss)
             {
-                AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.CastSpell));
+                AddOption(EncounterOption.KeepRegularAction, null);
+                AddOption(EncounterOption.KeepQuickenedAction, null);
+                ActionMenuCursor = 0;
+                return;
+            }
+            bool AllowsStrikes = Encounter.Fight.AllowsStrikeAction(Character);
+            bool AllowsOtherActions = Encounter.Fight.AllowsOtherAction(Character);
+            if (Character.Combat.HasStrikeAction() && AllowsStrikes)
+            {
+                AddOption(EncounterOption.Strike, null);
+                if (Encounter.HasNonlethalStrike(Character))
+                {
+                    AddOption(EncounterOption.LethalStrike, null);
+                }
+            }
+            CombatStance Stance = Character.Combat.GetActiveStance();
+            Weapon Equipped = Character.Combat.CurrentWeapon();
+            // A battle form's attacks are the only ones the character can Strike with: its first one is the Strike, the others are listed.
+            if (Character.Combat.HasStrikeAction() && AllowsStrikes && Character.BattleForm.HasForm())
+            {
+                List<Weapon> ListFormWeapon = Character.BattleForm.GetWeapons();
+                for (int W = 1; W < ListFormWeapon.Count; W++)
+                {
+                    AddOption(EncounterOption.StanceStrike, ListFormWeapon[W]);
+                }
             }
 
-            AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.RaiseShield));
-            AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.EndTurn));
+            if (Character.Combat.HasStrikeAction() && AllowsStrikes && Stance != null && Stance.ListComponent != null && !Character.BattleForm.HasForm())
+            {
+                Weapon DefaultAttack = Stance.GetStrikeWeapon(Character);
+                foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
+                {
+                    if (StanceWeapon != DefaultAttack)
+                    {
+                        AddOption(EncounterOption.StanceStrike, StanceWeapon);
+                        if (OverworldEncounter.IsNonlethalAttack(Character, StanceWeapon))
+                        {
+                            AddOption(EncounterOption.LethalStanceStrike, StanceWeapon);
+                        }
+                    }
+                }
+            }
+            if (Character.Combat.HasStrikeAction() && AllowsStrikes && Stance != null && !Stance.RestrictsStrikes && Equipped != null && Equipped != Stance.GetStrikeWeapon(Character)
+                && !Character.BattleForm.HasForm())
+            {
+                AddOption(EncounterOption.EquippedStrike, null);
+                if (OverworldEncounter.IsNonlethalAttack(Character, Equipped))
+                {
+                    AddOption(EncounterOption.LethalEquippedStrike, null);
+                }
+            }
+            AddCapabilityChoices(Encounter.GetCapabilitiesInEncounter(Character));
+            if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Character.Combat.GetActiveStance() != null)
+            {
+                AddOption(EncounterOption.DismissStance, null);
+            }
+            if (Encounter.CanUseStride(Character))
+            {
+                AddOption(EncounterOption.Stride, null);
+            }
+            if (Encounter.CanFly(Character))
+            {
+                AddOption(EncounterOption.Fly, null);
+            }
+            foreach (ActiveSpell DismissibleSpell in Character.ActiveSpells.GetDismissibleSpells())
+            {
+                if (Encounter.CanDismissSpell(Character, DismissibleSpell))
+                {
+                    ActionPanelOverworldEncounterDismiss DismissChoice = new ActionPanelOverworldEncounterDismiss(Owner, MapManager, ListActionMenuChoice, Encounter, Character, DismissibleSpell);
+                    AddDescribedChoice(DismissChoice, DismissChoice.CreateCard());
+                }
+            }
+
+            foreach (ActiveSpell SustainableSpell in Character.ActiveSpells.GetSustainableSpells())
+            {
+                if (Encounter.CanSustainSpell(Character, SustainableSpell))
+                {
+                    ActionPanelOverworldEncounterSustain SustainChoice = new ActionPanelOverworldEncounterSustain(Owner, MapManager, ListActionMenuChoice, Encounter, Character, SustainableSpell);
+                    AddDescribedChoice(SustainChoice, SustainChoice.CreateCard());
+                }
+            }
+
+            if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Character.Combat.HasShield)
+            {
+                AddOption(EncounterOption.RaiseShield, null);
+            }
+            if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Encounter.NeedsReload(Character, Character.Combat.CurrentWeapon()))
+            {
+                AddOption(EncounterOption.Reload, null);
+            }
+            if (Encounter.HasCriticalSpecialization(Character))
+            {
+                AddOption(EncounterOption.CriticalSpecialization, null);
+            }
+            if (Character.Combat.HasStrikeFortune())
+            {
+                AddOption(EncounterOption.StrikeFortune, null);
+            }
+            PlayerCharacter UncommandedMinion = Encounter.GetUncommandedMinion(Character);
+            if (UncommandedMinion != null)
+            {
+                AddDescribedChoice(new ActionPanelOverworldEncounterMinionAct(Owner, MapManager, ListActionMenuChoice, Encounter, Character, this, UncommandedMinion),
+                    EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, UncommandedMinion.Name + " acts on its own now, without being commanded. You cannot command it this turn."));
+            }
+            // A minion cannot control other creatures.
+            if (Character.Combat.Owner == null)
+            {
+                AddDescribedChoice(new ActionPanelOverworldEncounterOrders(Owner, MapManager, ListActionMenuChoice, Encounter, Character),
+                    EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Give orders to the allies who fight beside you."));
+            }
+            AddOption(EncounterOption.EndTurn, null);
+            AddDescribedChoice(new ActionPanelViewLogs(Owner, MapManager, ListActionMenuChoice, Character, Encounter.Fight.Record, null, ActionPanelViewLogs.LogViews.Results),
+                EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Read every roll and result of this fight so far."));
+            ActionMenuCursor = System.Math.Min(ActionMenuCursor, ListNextChoice.Count - 1);
+        }
+
+        private void AddOption(EncounterOption Option, Weapon StanceWeapon)
+        {
+            ActionPanelOverworldEncounterOption Choice = new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, null, StanceWeapon);
+            AddDescribedChoice(Choice, Choice.CreateCard());
+        }
+
+        private void AddDescribedChoice(ActionPanel Choice, EncounterChoiceCard Card)
+        {
+            AddChoiceToCurrentPanel(Choice);
+            DicCardByChoice[Choice] = Card;
+        }
+
+        private void AddCapabilityChoices(List<CharacterCapability> ListCapability)
+        {
+            foreach (CharacterCapability ActiveCapability in ListCapability)
+            {
+                ActiveCapability.Init(Character.SharedMapContex);
+                foreach (ActionEffect ActiveEffect in ActiveCapability.ListActionEffect)
+                {
+                    if (ActiveEffect.CanActivate(ActiveCapability))
+                    {
+                        ActionPanelOverworldEncounterCapability Choice = new ActionPanelOverworldEncounterCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, this,
+                            ActiveCapability, ActiveEffect);
+                        AddDescribedChoice(Choice, Choice.CreateCard());
+                    }
+                }
+            }
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -64,7 +308,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.Session.WatchFight(Character);
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
+            AddRanges(Encounter, Character, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
+            PointedHostile = null;
+            if (Character.Combat.HasStrikeAction() && !Character.Combat.ChoosingQuickenedActionLoss)
+            {
+                PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner.Camera);
+            }
+
+            if (PointedHostile != null && MouseHelper.InputLeftButtonPressed())
+            {
+                // Clicking a hostile strikes it with the basic Strike, as the Strike line of the menu does.
+                Encounter.TryStrike(Character, PointedHostile, false);
+                MapManager.sndConfirm.Play();
+                OnSelect();
+            }
+            else if (NavigateThroughNextChoices(MapManager.sndSelection))
             {
             }
             else if (ConfirmNextChoices(MapManager.sndConfirm))
@@ -89,30 +347,119 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            TextHelper.DrawText(g, Character.Name + "    Actions " + Character.Combat.ActionsLeft + "    " + Encounter.Fight.LastResult, new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(g, "Up/Down choose    Enter confirm", new Vector2(40, 76), Color.LightGray);
+            EncounterLogText.Draw(g, Encounter.Fight, 80, LogHeight);
+            string Prompt = "Click an enemy to Strike it, or Up/Down and Enter.    Strike, Stride and Raise Shield use 1 action. The turn ends when none are left.";
+            if (Character.Combat.ChoosingQuickenedActionLoss)
+            {
+                Prompt = "You lost actions. Choose which type of action to keep.";
+            }
+            TextHelper.DrawText(g, Prompt, new Vector2(40, 76), Color.LightGray);
             DrawNextChoice(g);
+            EncounterChoiceCard HighlightedCard;
+            if (ActionMenuCursor >= 0 && ActionMenuCursor < ListNextChoice.Count && DicCardByChoice.TryGetValue(ListNextChoice[ActionMenuCursor], out HighlightedCard))
+            {
+                HighlightedCard.Draw(g, ListNextChoice[ActionMenuCursor].ToString());
+            }
+            EncounterResourceBar.Draw(g, Character);
+            if (PointedHostile != null && Owner.Camera != null)
+            {
+                DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
+            }
+        }
+
+        // The absolute point under the combatant's feet. WorldMatrix holds the chunk-local position during updates and the rendered body only while drawing, so it is not read here.
+        public static Vector3 GetRingCenter(PlayerCharacter Character)
+        {
+            return ChunkOrigin.ModelWorld(Character.Position, ChunkOrigin.Shift(Character.SharedMapContex.CurrentMapInfo));
+        }
+
+        // Rings on the ground around the combatant: where its Strike reaches, and how far a Stride takes it.
+        public static void AddRanges(OverworldEncounter Encounter, PlayerCharacter Character, NavMapGameManager MapManager, Weapon Attack)
+        {
+            Vector3 Feet = GetRingCenter(Character);
+            if (Character.Combat.ActionsLeft > 0 && Encounter.CanUseStride(Character))
+            {
+                MapManager.AddGroundRing(Feet, PracticeMath.ToUnits(PracticeMath.LandSpeedFeet(Character)), 2f, new Color(120, 190, 255, 150));
+            }
+            if (Attack != null && Character.Combat.ActionsLeft > 0)
+            {
+                MapManager.AddGroundRing(Feet, Encounter.GetStrikeRange(Character, Attack), 3f, new Color(255, 80, 60, 200));
+            }
+        }
+
+        // A column under the hostile the mouse points at and, beside the mouse, what a click does to it.
+        public static void DrawPointedHostile(CustomSpriteBatch g, OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target, Camera3D Camera, NavMapGameManager MapManager,
+            Weapon Attack)
+        {
+            MapManager.DrawCursorColumn(g, Camera, WorldAnchor.Absolute(Target.WorldMatrix.Translation));
+            float DistanceFeet = CombatFrame.Distance(Character, Target) / PracticeMath.ToUnits(1f);
+            string Line = "Strike " + Encounter.GetTurnName(Target) + "    " + Target.CurrentHP + "/" + Target.MaxHP + " HP    " + DistanceFeet.ToString("0.0") + " ft";
+            Color LineColor = Color.Yellow;
+            if (!Encounter.IsStrikeTarget(Character, Target, Attack))
+            {
+                Line = Encounter.GetTurnName(Target) + " is out of reach (" + DistanceFeet.ToString("0.0") + " ft). Stride closer first.";
+                LineColor = Color.OrangeRed;
+            }
+
+            MouseState Now = Mouse.GetState();
+            TextHelper.DrawText(g, Line, new Vector2(Now.X + 18, Now.Y + 18), LineColor);
         }
     }
 
-    public enum EncounterOption { Strike, Stride, CastSpell, RaiseShield, EndTurn, }
+    public enum EncounterOption
+    {
+        Strike, Stride, RaiseShield, EndTurn, LethalStrike, CriticalSpecialization, StrikeFortune,
+        DismissStance, EquippedStrike, LethalEquippedStrike, Fly, FreeStance, KeepRegularAction, KeepQuickenedAction,
+        StanceStrike, LethalStanceStrike, Reload
+    }
 
     public class ActionPanelOverworldEncounterOption : OverworldEncounterPanel
     {
         private readonly EncounterOption Option;
+        private readonly CharacterCapability Capability;
+        private readonly Weapon StanceWeapon;
 
         public ActionPanelOverworldEncounterOption(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            EncounterOption Option)
+            EncounterOption Option, CharacterCapability Capability = null)
+            : this(Owner, MapManager, Panels, Encounter, Character, Option, Capability, null)
+        {
+        }
+
+        public ActionPanelOverworldEncounterOption(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
+            EncounterOption Option, CharacterCapability Capability, Weapon StanceWeapon)
             : base("OverworldEncounterOption", Owner, MapManager, Panels, Encounter, Character)
         {
             this.Option = Option;
+            this.Capability = Capability;
+            this.StanceWeapon = StanceWeapon;
         }
 
         public override void OnSelect()
         {
+            if (Option == EncounterOption.FreeStance)
+            {
+                bool Chosen = Encounter.ChooseFreeStance(Character, Capability);
+                RemoveFromPanelList(this);
+                if (!Chosen && ListActionMenuChoice.HasMainPanel)
+                {
+                    ListActionMenuChoice.Last().OnSelect();
+                }
+                return;
+            }
             if (!IsCurrent())
             {
                 RemoveFromPanelList(this);
+                return;
+            }
+
+            if (Option == EncounterOption.KeepRegularAction || Option == EncounterOption.KeepQuickenedAction)
+            {
+                Encounter.ChooseQuickenedActionToKeep(Character, Option == EncounterOption.KeepQuickenedAction);
+                RemoveFromPanelList(this);
+                if (ListActionMenuChoice.HasMainPanel)
+                {
+                    ListActionMenuChoice.Last().OnSelect();
+                }
                 return;
             }
 
@@ -123,20 +470,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Option == EncounterOption.CastSpell)
+            if (Option == EncounterOption.Fly)
             {
-                AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellList(Owner, MapManager, ListActionMenuChoice, Encounter, Character));
+                AddToPanelListAndSelect(new ActionPanelOverworldEncounterFly(Owner, MapManager, ListActionMenuChoice, Encounter, Character));
                 RemoveFromPanelList(this);
                 return;
             }
 
-            if (Option == EncounterOption.Strike)
+            if (Option == EncounterOption.DismissStance)
             {
-                Encounter.TryStrike(Character);
+                Encounter.DismissStance(Character);
+                RemoveFromPanelList(this);
+                if (ListActionMenuChoice.HasMainPanel)
+                {
+                    ListActionMenuChoice.Last().OnSelect();
+                }
+                return;
             }
-            else if (Option == EncounterOption.RaiseShield)
+
+            if (Option == EncounterOption.Strike || Option == EncounterOption.LethalStrike || Option == EncounterOption.EquippedStrike || Option == EncounterOption.LethalEquippedStrike
+                || Option == EncounterOption.StanceStrike || Option == EncounterOption.LethalStanceStrike)
+            {
+                AddToPanelListAndSelect(new ActionPanelOverworldEncounterStrikeTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, StanceWeapon));
+                RemoveFromPanelList(this);
+                return;
+            }
+
+            if (Option == EncounterOption.RaiseShield)
             {
                 Encounter.TryRaiseShield(Character);
+            }
+            else if (Option == EncounterOption.Reload)
+            {
+                Encounter.ReloadWeapon(Character);
+            }
+            else if (Option == EncounterOption.CriticalSpecialization)
+            {
+                Character.Combat.UseCriticalSpecialization = !Character.Combat.UseCriticalSpecialization;
+            }
+            else if (Option == EncounterOption.StrikeFortune)
+            {
+                Character.Combat.UseStrikeFortune = !Character.Combat.UseStrikeFortune;
             }
             else
             {
@@ -160,26 +534,157 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option);
+            return new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, Capability, StanceWeapon);
+        }
+
+        // What the option costs and does, for the bottom of the turn menu.
+        public EncounterChoiceCard CreateCard()
+        {
+            const string LethalText = "Strike to kill with a weapon that usually knocks out instead. The attack takes a circumstance penalty.";
+            switch (Option)
+            {
+                case EncounterOption.LethalStrike:
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, OverworldEncounter.GetEncounterStrikeWeapon(Character), LethalText);
+
+                case EncounterOption.EquippedStrike:
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, Character.Combat.CurrentWeapon(), "Strike with the weapon in your hands instead of the attack your stance gives.");
+
+                case EncounterOption.LethalEquippedStrike:
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, Character.Combat.CurrentWeapon(), LethalText);
+
+                case EncounterOption.StanceStrike:
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, StanceWeapon, "Strike with an attack your stance gives.");
+
+                case EncounterOption.LethalStanceStrike:
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, StanceWeapon, LethalText);
+
+                case EncounterOption.Stride:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1,
+                        "Move up to your Speed of " + PracticeMath.LandSpeedFeet(Character) + " ft. Enemies whose reach you move through may react.");
+
+                case EncounterOption.Fly:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Fly up to your fly Speed of " + OverworldEncounter.GetFlySpeedFeet(Character) + " ft.");
+
+                case EncounterOption.RaiseShield:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Raise your shield: its bonus adds to your AC until the start of your next turn.");
+
+                case EncounterOption.Reload:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Load " + Character.Combat.CurrentWeapon().Name + " so it can be used again.");
+
+                case EncounterOption.DismissStance:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Leave your current stance and the attacks it gives.");
+
+                case EncounterOption.CriticalSpecialization:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "When on, your critical hits also apply your weapon's critical specialization effect.");
+
+                case EncounterOption.StrikeFortune:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "When on, a low die roll on the first Strike of your turn is raised.");
+
+                case EncounterOption.EndTurn:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "End your turn. Actions you have not used are lost.");
+
+                case EncounterOption.KeepRegularAction:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "You lost actions: keep a regular action, which any action can use.");
+
+                case EncounterOption.KeepQuickenedAction:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "You lost actions: keep the quickened action, which only its own uses accept.");
+
+                case EncounterOption.FreeStance:
+                    if (Capability == null)
+                    {
+                        return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Enter no stance.");
+                    }
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, Capability.Description);
+
+                default:
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, OverworldEncounter.GetEncounterStrikeWeapon(Character),
+                        "Attack a creature within reach. Clicking an enemy does the same.");
+            }
         }
 
         public override string ToString()
         {
             switch (Option)
             {
+                case EncounterOption.StanceStrike:
+                    return StanceWeapon.Name + " Strike";
+
+                case EncounterOption.LethalStanceStrike:
+                    return "Lethal " + StanceWeapon.Name + " Strike";
+
+                case EncounterOption.LethalStrike:
+                    CombatStance Stance = Character.Combat.GetActiveStance();
+                    if (Stance != null)
+                    {
+                        Weapon CurrentAttack = Stance.GetStrikeWeapon(Character);
+                        if (CurrentAttack != null)
+                        {
+                            return "Lethal " + CurrentAttack.Name + " Strike";
+                        }
+                    }
+                    return "Lethal Strike";
+
+                case EncounterOption.FreeStance:
+                    if (Capability == null)
+                    {
+                        return "Decline";
+                    }
+                    return Capability.Name;
+
+                case EncounterOption.EquippedStrike:
+                    return "Equipped Weapon Strike";
+
+                case EncounterOption.LethalEquippedStrike:
+                    return "Lethal Equipped Weapon Strike";
+
+                case EncounterOption.DismissStance:
+                    return "Dismiss Stance";
+
                 case EncounterOption.Stride:
                     return "Stride";
 
-                case EncounterOption.CastSpell:
-                    return "Cast Spell";
+                case EncounterOption.KeepRegularAction:
+                    return "Keep a regular action";
+
+                case EncounterOption.KeepQuickenedAction:
+                    return "Keep the quickened action";
+
+                case EncounterOption.Fly:
+                    return "Fly (" + OverworldEncounter.GetFlySpeedFeet(Character) + " ft.)";
 
                 case EncounterOption.RaiseShield:
                     return "Raise Shield";
 
+                case EncounterOption.Reload:
+                    return "Reload " + Character.Combat.CurrentWeapon().Name;
+
                 case EncounterOption.EndTurn:
                     return "End Turn";
 
+                case EncounterOption.CriticalSpecialization:
+                    if (Character.Combat.UseCriticalSpecialization)
+                    {
+                        return "Critical Specialization On";
+                    }
+                    return "Critical Specialization Off";
+
+                case EncounterOption.StrikeFortune:
+                    if (Character.Combat.UseStrikeFortune)
+                    {
+                        return "Strike Fortune On";
+                    }
+                    return "Strike Fortune Off";
+
                 default:
+                    CombatStance CurrentStance = Character.Combat.GetActiveStance();
+                    if (CurrentStance != null)
+                    {
+                        Weapon CurrentAttack = CurrentStance.GetStrikeWeapon(Character);
+                        if (CurrentAttack != null)
+                        {
+                            return CurrentAttack.Name + " Strike";
+                        }
+                    }
                     return "Strike";
             }
         }
@@ -189,173 +694,64 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class ActionPanelOverworldEncounterSpellList : OverworldEncounterPanel
+    public sealed class ActionPanelOverworldEncounterWeapon : OverworldEncounterPanel
     {
-        public ActionPanelOverworldEncounterSpellList(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
-            : base("OverworldEncounterSpellList", Owner, MapManager, Panels, Encounter, Character)
+        private readonly CharacterCapability Capability;
+        private readonly EncounterWeaponAction ActionRules;
+        private List<EncounterWeaponTarget> ListTarget;
+
+        public ActionPanelOverworldEncounterWeapon(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
+            PlayerCharacter Character, CharacterCapability Capability, EncounterWeaponAction ActionRules)
+            : base("OverworldEncounterWeapon", Owner, MapManager, Panels, Encounter, Character)
         {
+            this.Capability = Capability;
+            this.ActionRules = ActionRules;
+            ListTarget = new List<EncounterWeaponTarget>();
         }
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
-            foreach (SpellCard ActiveCard in Character.Combat.CombatSpellLoadout)
-            {
-                AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterSpellTargets(Owner, MapManager, ListActionMenuChoice, Encounter, Character, ActiveCard));
-            }
+            ListTarget = Encounter.GetWeaponActionTargets(Character, Capability, ActionRules);
+            ActionMenuCursor = Math.Max(0, Math.Min(ActionMenuCursor, ListTarget.Count - 1));
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!IsCurrent())
+            if (!IsCurrent() || ListTarget.Count == 0 || Owner.CancelPressed())
             {
-                RemoveFromPanelList(this);
-                Owner.EndKeys();
-                return;
+                CloseChoice();
             }
-
-            Owner.Session.WatchFight(Character);
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
+            else if (ActiveInputManager.InputUpPressed() && ActionMenuCursor > 0)
             {
+                ActionMenuCursor--;
+                MapManager.sndSelection.Play();
             }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
+            else if (ActiveInputManager.InputDownPressed() && ActionMenuCursor + 1 < ListTarget.Count)
             {
+                ActionMenuCursor++;
+                MapManager.sndSelection.Play();
             }
-
+            else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
+            {
+                if (Encounter.UseWeaponAction(Character, Capability, ActionRules, ListTarget[ActionMenuCursor]))
+                {
+                    CloseChoice();
+                }
+                else
+                {
+                    OnSelect();
+                }
+            }
             Owner.EndKeys();
         }
 
-        public override void DoRead(ByteReader BR)
+        private void CloseChoice()
         {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override ActionPanel Copy()
-        {
-            return new ActionPanelOverworldEncounterSpellList(Owner, MapManager, ListActionMenuChoice, Encounter, Character);
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            TextHelper.DrawText(g, Character.Name + "    Choose a spell", new Vector2(40, 48), Color.LightGray);
-            DrawNextChoice(g);
-        }
-    }
-
-    public class ActionPanelOverworldEncounterSpellTargets : OverworldEncounterPanel
-    {
-        private readonly SpellCard Card;
-
-        public ActionPanelOverworldEncounterSpellTargets(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            SpellCard Card)
-            : base("OverworldEncounterSpellTargets", Owner, MapManager, Panels, Encounter, Character)
-        {
-            this.Card = Card;
-        }
-
-        public override void OnSelect()
-        {
-            ListNextChoice.Clear();
-            List<PlayerCharacter> ListTargetOptions = OverworldSpellPresentation.TargetOptions(Character, Card, Encounter.Fight.Bodies, Encounter.Fight.Relations);
-            if (ListTargetOptions.Count == 0)
-            {
-                AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterSpellTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Card, null, false));
-                return;
-            }
-
-            foreach (PlayerCharacter ActiveTarget in ListTargetOptions)
-            {
-                AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterSpellTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Card, ActiveTarget));
-            }
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (!IsCurrent())
-            {
-                RemoveFromPanelList(this);
-                Owner.EndKeys();
-                return;
-            }
-
-            Owner.Session.WatchFight(Character);
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-
-            Owner.EndKeys();
-        }
-
-        public override void DoRead(ByteReader BR)
-        {
-        }
-
-        public override void DoWrite(ByteWriter BW)
-        {
-        }
-
-        protected override ActionPanel Copy()
-        {
-            return new ActionPanelOverworldEncounterSpellTargets(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Card);
-        }
-
-        public override string ToString()
-        {
-            return OverworldSpellPresentation.ChoiceLabel(Character, Card);
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            TextHelper.DrawText(g, Card.Name + "    " + OverworldSpellPresentation.CostAndResources(Character, Card), new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(g, OverworldSpellPresentation.EffectSummary(Character, Card), new Vector2(40, 76), Color.LightGray);
-            DrawNextChoice(g);
-        }
-    }
-
-    public class ActionPanelOverworldEncounterSpellTarget : OverworldEncounterPanel
-    {
-        private readonly SpellCard Card;
-        private readonly PlayerCharacter Target;
-        private readonly bool CanCast;
-
-        public ActionPanelOverworldEncounterSpellTarget(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            SpellCard Card, PlayerCharacter Target)
-            : this(Owner, MapManager, Panels, Encounter, Character, Card, Target, true)
-        {
-        }
-
-        public ActionPanelOverworldEncounterSpellTarget(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            SpellCard Card, PlayerCharacter Target, bool CanCast)
-            : base("OverworldEncounterSpellTarget", Owner, MapManager, Panels, Encounter, Character)
-        {
-            this.Card = Card;
-            this.Target = Target;
-            this.CanCast = CanCast;
-            IsEnabled = CanCast;
-        }
-
-        public override void OnSelect()
-        {
-            if (!CanCast)
-            {
-                Encounter.Fight.LastResult = "No valid targets in range.";
-            }
-            else if (IsCurrent())
-            {
-                Encounter.TryCastSpell(Character, Card, Target);
-            }
-
             RemoveFromPanelList(this);
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
+            if (IsCurrent() && ListActionMenuChoice.HasMainPanel)
+            {
+                ListActionMenuChoice.Last().OnSelect();
+            }
         }
 
         public override void DoRead(ByteReader BR)
@@ -368,428 +764,102 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterSpellTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Card, Target, CanCast);
-        }
-
-        public override string ToString()
-        {
-            if (CanCast)
-            {
-                return OverworldSpellPresentation.TargetLabel(Character, Card, Target, Encounter.Fight.Relations);
-            }
-            else
-            {
-                return "No valid targets in range";
-            }
+            return new ActionPanelOverworldEncounterWeapon(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Capability, ActionRules);
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
-        }
-    }
-
-    public static class OverworldSpellPresentation
-    {
-        public static string ChoiceLabel(PlayerCharacter Character, SpellCard Card)
-        {
-            if (Character == null)
+            TextHelper.DrawText(g, Capability.Name + " (" + Capability.ActionCost + ")   Choose a weapon", new Vector2(40, 48), Color.LightGray);
+            for (int T = 0; T < ListTarget.Count; T++)
             {
-                throw new ArgumentNullException(nameof(Character));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            string SpellRank;
-            if (Card.Cantrip)
-            {
-                SpellRank = "Cantrip";
-            }
-            else
-            {
-                SpellRank = "Rank " + Card.BaseRank;
-            }
-            return Card.Name + " (" + SpellRank + ", " + CostAndResources(Character, Card) + ")";
-        }
-
-        public static string CostAndResources(PlayerCharacter Character, SpellCard Card)
-        {
-            if (Character == null)
-            {
-                throw new ArgumentNullException(nameof(Character));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            float RangeFeet = EffectiveRangeFeet(Card, ProbeSpell(Character, Card));
-            string Range;
-            if (RangeFeet <= 0f)
-            {
-                Range = "no range limit";
-            }
-            else
-            {
-                Range = RangeFeet.ToString("0.#", CultureInfo.InvariantCulture) + " ft";
-            }
-            string Slot;
-            if (Card.Cantrip)
-            {
-                Slot = "no slot";
-            }
-            else
-            {
-                Slot = "rank " + Card.BaseRank + " slots " + RemainingSlots(Character, Card);
-            }
-            string CostAdjustment;
-
-            if (Card.Actions == 1)
-            {
-                CostAdjustment = " action";
-            }
-            else
-            {
-                CostAdjustment = " actions";
-            }
-
-            string Cost = Card.Actions + (CostAdjustment);
-            string Availability;
-            if (Character.Combat.ActionsLeft < Card.Actions)
-            {
-                Availability = ", not enough actions";
-            }
-            else
-            {
-                Availability = string.Empty;
-            }
-            if (!Card.Cantrip && RemainingSlots(Character, Card) <= 0)
-            {
-                Availability += ", no slots left";
-            }
-
-            return Cost + ", " + Range + ", " + Slot + Availability;
-        }
-
-        public static string EffectSummary(PlayerCharacter Character, SpellCard Card)
-        {
-            if (Character == null)
-            {
-                throw new ArgumentNullException(nameof(Character));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            if (Card.Spell == null)
-            {
-                return "Spell details unavailable.";
-            }
-
-            if (!string.IsNullOrWhiteSpace(Card.Spell.Description))
-            {
-                return Card.Spell.Description.Trim();
-            }
-
-            StrikeRoll Probe = ProbeSpell(Character, Card);
-
-            List<string> ListDetails = new List<string>();
-            if (Probe.IsSpellAttack)
-            {
-                ListDetails.Add("spell attack");
-            }
-
-            if (!string.IsNullOrEmpty(Probe.Save))
-            {
-                string SaveTypePrefix;
-
-                if (Probe.Basic || FightRoll.HasBasic(Probe))
+                Color ChoiceColor = Color.LightGray;
+                if (T == ActionMenuCursor)
                 {
-                    SaveTypePrefix = "basic ";
+                    ChoiceColor = Color.Yellow;
                 }
-                else
-                {
-                    SaveTypePrefix = string.Empty;
-                }
-
-                ListDetails.Add((SaveTypePrefix) + Probe.Save + " save");
-                if (Probe.AreaFeet > 0f)
-                {
-                    ListDetails.Add(Probe.AreaFeet.ToString("0.#", CultureInfo.InvariantCulture) + " ft area radius");
-                }
-            }
-
-            foreach (DamagePacket ActivePacket in Probe.Packets)
-            {
-                if (ActivePacket.When == "Hit" || ActivePacket.When == "Persistent")
-                {
-                    string Damage = ActivePacket.Count + "d" + ActivePacket.Faces;
-                    if (ActivePacket.Flat != 0)
-                    {
-                        string DamageAdjustment;
-
-                        if (ActivePacket.Flat > 0)
-                        {
-                            DamageAdjustment = "+" + ActivePacket.Flat;
-                        }
-                        else
-                        {
-                            DamageAdjustment = ActivePacket.Flat.ToString();
-                        }
-
-                        Damage += DamageAdjustment;
-                    }
-
-                    if (ActivePacket.When == "Persistent")
-                    {
-                        Damage += " persistent";
-                    }
-
-                    ListDetails.Add(Damage + " " + ActivePacket.Type);
-                }
-            }
-
-            if (Probe.HealAmount > 0)
-            {
-                string DamageTimingSuffix;
-
-                if (Probe.TemporaryHeal)
-                {
-                    DamageTimingSuffix = "grant ";
-                }
-                else
-                {
-                    DamageTimingSuffix = "heal ";
-                }
-
-                ListDetails.Add((DamageTimingSuffix) + Probe.HealAmount + " HP");
-            }
-
-            foreach (RollCondition ActiveCondition in Probe.Conditions)
-            {
-                ListDetails.Add(ActiveCondition.Name + " " + ActiveCondition.Value + " on " + ActiveCondition.When);
-            }
-
-            if (Probe.GrantArmor > 0)
-            {
-                ListDetails.Add("grant +" + Probe.GrantArmor + " armor");
-            }
-
-            if (Probe.GrantResistance > 0)
-            {
-                ListDetails.Add("grant " + Probe.ResistanceType + " resistance " + Probe.GrantResistance);
-            }
-
-            if (Probe.GrantImages > 0)
-            {
-                ListDetails.Add("grant " + Probe.GrantImages + " images");
-            }
-
-            if (Probe.GrantHardness > 0)
-            {
-                ListDetails.Add("grant hardness " + Probe.GrantHardness);
-            }
-
-            if (Probe.IsZone)
-            {
-                ListDetails.Add("create " + Probe.ZoneFeet.ToString("0.#", CultureInfo.InvariantCulture) + " ft zone");
-            }
-
-            if (!string.IsNullOrEmpty(Probe.SummonEntry))
-            {
-                ListDetails.Add("summon " + Probe.SummonEntry);
-            }
-
-            if (ListDetails.Count == 0)
-            {
-                return "No effect details available.";
-            }
-            else
-            {
-                return string.Join("; ", ListDetails);
-            }
-        }
-
-        public static List<PlayerCharacter> TargetOptions(PlayerCharacter Character, SpellCard Card, IEnumerable<PlayerCharacter> Bodies, CombatRelations Relations)
-        {
-            if (Character == null)
-            {
-                throw new ArgumentNullException(nameof(Character));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            if (Bodies == null)
-            {
-                throw new ArgumentNullException(nameof(Bodies));
-            }
-
-            return OverworldSpellTargeting.TargetOptions(Character, Card, Bodies, Relations);
-        }
-
-        public static string TargetLabel(PlayerCharacter Character, SpellCard Card, PlayerCharacter Target, CombatRelations Relations)
-        {
-            if (Character == null)
-            {
-                throw new ArgumentNullException(nameof(Character));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            if (Target == null)
-            {
-                StrikeRoll Probe = ProbeSpell(Character, Card);
-                if (Probe.IsZone)
-                {
-                    return "Caster location";
-                }
-                else
-                {
-                    return "Self / no target";
-                }
-            }
-
-            string Relationship;
-            if (Target == Character)
-            {
-                Relationship = "Self";
-            }
-            else
- if (Relations != null && Relations.IsHostile(Character, Target))
-                {
-                    Relationship = "Hostile";
-                }
-                else
- if (Relations != null && Relations.IsAllied(Character, Target))
-                    {
-                        Relationship = "Ally";
-                    }
-                    else
-                    {
-                        Relationship = "Neutral";
-                    }
-            float DistanceFeet = Vector3.Distance(Character.Position, Target.Position) / PracticeMath.ToUnits(1f);
-            return Target.Name + " (" + Relationship + ", HP " + Target.CurrentHP + "/" + Target.MaxHP + ", " + DistanceFeet.ToString("0.#", CultureInfo.InvariantCulture) + " ft)";
-        }
-
-        private static StrikeRoll ProbeSpell(PlayerCharacter Character, SpellCard Card)
-        {
-            StrikeRoll Probe = new StrikeRoll();
-            Probe.Who = Character;
-            if (Card.Cantrip)
-            {
-                Probe.SpellRank = PracticeMath.CantripRank(Character.Level);
-            }
-            else
-            {
-                Probe.SpellRank = Card.BaseRank;
-            }
-            Probe.Trigger = "Cast";
-            List<Trait> ListSelectedTraits;
-
-            if (Card.Spell == null)
-            {
-                ListSelectedTraits = null;
-            }
-            else
-            {
-                ListSelectedTraits = new List<Trait>
-                {
-                    Card.Spell
-                };
-            }
-
-            FightRoll.RunTraits(ListSelectedTraits, Probe);
-            return Probe;
-        }
-
-        private static float EffectiveRangeFeet(SpellCard Card, StrikeRoll Probe)
-        {
-            float Range = Card.RangeFeet;
-            if (Probe.IsSpellAttack)
-            {
-                float SpellAttackRange;
-                if (Probe.RangeFeet <= 0f)
-                {
-                    SpellAttackRange = 30f;
-                }
-                else
-                {
-                    SpellAttackRange = Probe.RangeFeet;
-                }
-                if (Range <= 0f || SpellAttackRange < Range)
-                {
-                    Range = SpellAttackRange;
-                }
-            }
-
-            return Range;
-        }
-
-        private static int RemainingSlots(PlayerCharacter Character, SpellCard Card)
-        {
-            if (Card.BaseRank >= 0 && Card.BaseRank < Character.Combat.Slots.Length)
-            {
-                return Character.Combat.Slots[Card.BaseRank];
-            }
-            else
-            {
-                return 0;
+                TextHelper.DrawText(g, ListTarget[T].ToString(), new Vector2(40, 72 + T * 24), ChoiceColor);
             }
         }
     }
 
-    public class ActionPanelOverworldEncounterStride : OverworldEncounterPanel
+    public sealed class ActionPanelOverworldEncounterDisplacement : OverworldEncounterPanel
     {
         private bool HasDestination;
 
-        public ActionPanelOverworldEncounterStride(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
-            : base("OverworldEncounterStride", Owner, MapManager, Panels, Encounter, Character)
+        public ActionPanelOverworldEncounterDisplacement(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
+            : base("OverworldEncounterDisplacement", Owner, MapManager, Panels, Encounter, Character)
         {
         }
 
         public override void OnSelect()
         {
-            Encounter.Fight.LastResult = "Choose a destination for Stride.";
+            Owner.Session.WatchFight(Encounter.DisplacementChooser());
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!IsCurrent())
+            if (!IsCurrent() || !Encounter.HasDisplacementChoice() || Owner.CancelPressed())
             {
-                RemoveFromPanelList(this);
+                CloseChoice();
                 Owner.EndKeys();
                 return;
             }
 
-            Owner.Session.WatchFight(Character);
-            if (PointCursor())
+            if (Encounter.GetCombatPushPrompt() != null)
+            {
+                if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
+                {
+                    Encounter.ConfirmCombatPush(Character, RandomHelper.Next(20) + 1);
+                    CloseChoice();
+                }
+                Owner.EndKeys();
+                return;
+            }
+
+            bool Following = Encounter.IsFollowingDisplacement();
+            if (!Following && PointCursor())
             {
                 HasDestination = true;
             }
-
-            if (Owner.KeyPressed(Keys.Escape) || ActiveInputManager.InputCancelPressed())
+            if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
-                RemoveFromPanelList(this);
+                if (Following)
+                {
+                    if (Encounter.FollowCombatDisplacement(Character))
+                    {
+                        CloseChoice();
+                    }
+                    else
+                    {
+                        Encounter.Fight.LastResult = "The follow-up Stride is blocked.";
+                    }
+                }
+                else if (HasDestination)
+                {
+                    if (Encounter.UseCombatDisplacement(CursorGround.From(Owner.Cursor.LocalPosition), Owner.Cursor.CurrentMapInfo))
+                    {
+                        if (!Encounter.IsFollowingDisplacement())
+                        {
+                            CloseChoice();
+                        }
+                    }
+                    else
+                    {
+                        Encounter.Fight.LastResult = "Choose a clear destination for the movement.";
+                    }
+                }
             }
-            else if (HasDestination && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()) && Owner.Cursor.CurrentMapInfo == Encounter.Area)
-            {
-                Encounter.TryStride(Character, CursorGround.From(Owner.Cursor.LocalPosition));
-                RemoveFromPanelList(this);
-            }
-
             Owner.EndKeys();
+        }
+
+        private void CloseChoice()
+        {
+            Encounter.ClearDisplacementChoice();
+            RemoveFromPanelList(this);
+            if (IsCurrent() && ListActionMenuChoice.HasMainPanel)
+            {
+                ListActionMenuChoice.Last().OnSelect();
+            }
         }
 
         public override void DoRead(ByteReader BR)
@@ -802,18 +872,293 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterStride(Owner, MapManager, ListActionMenuChoice, Encounter, Character);
+            return new ActionPanelOverworldEncounterDisplacement(Owner, MapManager, ListActionMenuChoice, Encounter, Character);
         }
 
         public override string ToString()
         {
-            return "Choose Stride destination";
+            string PushPrompt = Encounter.GetCombatPushPrompt();
+            if (PushPrompt != null)
+            {
+                return PushPrompt;
+            }
+            if (Encounter.IsFollowingDisplacement())
+            {
+                return "Confirm to Stride after the target, or cancel.";
+            }
+            if (Encounter.IsChoosingPushDistance())
+            {
+                return "Aim along the push to choose the distance.";
+            }
+            if (Encounter.IsChoosingDirectedDisplacement())
+            {
+                return "Aim away from the thrower to choose a landing direction and distance.";
+            }
+            return Encounter.DisplacementChooser().Name + " chooses a destination, or cancels.";
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
             TextHelper.DrawText(g, Encounter.Fight.LastResult, new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(g, "Point at a destination. Enter confirms; Escape returns.", new Vector2(40, 76), Color.LightGray);
+            TextHelper.DrawText(g, ToString(), new Vector2(40, 70), Color.LightGray);
+        }
+    }
+
+    public class ActionPanelOverworldEncounterStride : OverworldEncounterPanel
+    {
+        const int LogHeight = 480;
+
+        private readonly CharacterCapability MovementCapability;
+        private readonly bool UsesGrantedStride;
+        private readonly EncounterWallRun WallRunRules;
+        private readonly bool UsesWallRun;
+        private bool HasDestination;
+        private Vector3 DestinationNormal;
+        // The walk a click starts, in the area's local space, planned again when the pointed destination or the combatant moves.
+        private readonly List<Vector3> ListPathPoint;
+        private bool HasPlannedPath;
+        private Vector3 PlannedDestination;
+        private Vector3 PlannedStart;
+        private float PathUnits;
+        private float ReachUnits;
+
+        public ActionPanelOverworldEncounterStride(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
+            CharacterCapability MovementCapability = null, bool UsesGrantedStride = false, EncounterWallRun WallRunRules = null)
+            : base("OverworldEncounterStride", Owner, MapManager, Panels, Encounter, Character)
+        {
+            this.MovementCapability = MovementCapability;
+            this.UsesGrantedStride = UsesGrantedStride;
+            this.WallRunRules = WallRunRules;
+            UsesWallRun = WallRunRules != null;
+            ListPathPoint = new List<Vector3>();
+        }
+
+        public override void OnSelect()
+        {
+            Encounter.Fight.LastResult = "Choose a destination for Stride.";
+            if (UsesGrantedStride)
+            {
+                Encounter.Fight.LastResult = "Choose a destination within " + Character.Combat.GrantedStrideFeet + " feet.";
+            }
+            if (UsesWallRun)
+            {
+                Encounter.Fight.LastResult = "Choose a wall or ground destination within your Speed.";
+            }
+        }
+
+        protected override bool PickPointerTarget(Ray Ray, float Distance, int? ConstructionFloor, bool Solids, out ChunkSurfaceHit Hit)
+        {
+            if (UsesWallRun || Character.Combat.TemporaryStrideSupport)
+            {
+                return TraversalSurfaces.Pick(MapManager.UpdatedMaps, Ray, Distance, UsesWallRun && Character.Combat.TemporaryStrideSupport, out Hit);
+            }
+            return base.PickPointerTarget(Ray, Distance, ConstructionFloor, Solids, out Hit);
+        }
+
+        public override void DoUpdate(GameTime gameTime)
+        {
+            if (!IsCurrent())
+            {
+                RemoveFromPanelList(this);
+                Owner.EndKeys();
+                return;
+            }
+
+            Owner.Session.WatchFight(Character);
+            int StrideFeet = PracticeMath.LandSpeedFeet(Character);
+            if (UsesGrantedStride)
+            {
+                StrideFeet = Character.Combat.GrantedStrideFeet;
+            }
+            MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), PracticeMath.ToUnits(StrideFeet), 2f, new Color(120, 190, 255, 150));
+            if (UsesWallRun)
+            {
+                if (ReadPointerTarget(null, true, out ChunkSurfaceHit Hit))
+                {
+                    Owner.Cursor.Place(Hit.Chunk, Hit.LocalPosition);
+                    DestinationNormal = CursorGround.From(Hit.Normal);
+                    HasDestination = true;
+                }
+            }
+            else if (PointCursor())
+            {
+                HasDestination = true;
+            }
+
+            HasPlannedPath = HasPlannedPath && HasDestination && !UsesWallRun;
+            if (HasDestination && !UsesWallRun)
+            {
+                ShowStridePath();
+            }
+
+            if (Owner.CancelPressed())
+            {
+                RemoveFromPanelList(this);
+                if (UsesGrantedStride)
+                {
+                    Character.Combat.GrantedStrideFeet = 0;
+                    if (ListActionMenuChoice.HasMainPanel)
+                    {
+                        ListActionMenuChoice.Last().OnSelect();
+                    }
+                }
+            }
+            else if (HasDestination && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed() || MouseHelper.InputLeftButtonPressed()))
+            {
+                Vector3 Destination = GetCursorGroundForCharacter();
+                if (UsesGrantedStride)
+                {
+                    if (Encounter.UseGrantedStride(Character, Destination))
+                    {
+                        RemoveFromPanelList(this);
+                        if (ListActionMenuChoice.HasMainPanel)
+                        {
+                            ListActionMenuChoice.Last().OnSelect();
+                        }
+                    }
+                }
+                else if (UsesWallRun)
+                {
+                    if (Encounter.UseWallRun(Character, MovementCapability, WallRunRules, Destination, DestinationNormal))
+                    {
+                        RemoveFromPanelList(this);
+                    }
+                }
+                else
+                {
+                    Encounter.TryStride(Character, Destination);
+                    RemoveFromPanelList(this);
+                }
+            }
+
+            Owner.EndKeys();
+        }
+
+        // Plans the walk to the pointed destination when it changed, then lays it on the ground: blue as far as the Stride goes, orange past it.
+        private void ShowStridePath()
+        {
+            Vector3 Destination = GetCursorGroundForCharacter();
+            if (!HasPlannedPath || Vector3.DistanceSquared(Destination, PlannedDestination) > 1f || Vector3.DistanceSquared(Character.Position, PlannedStart) > 1f)
+            {
+                ReachUnits = Encounter.PlanStridePreview(Character, Destination, UsesGrantedStride, ListPathPoint);
+                PathUnits = 0f;
+                for (int P = 1; P < ListPathPoint.Count; P++)
+                {
+                    PathUnits += Vector3.Distance(ListPathPoint[P - 1], ListPathPoint[P]);
+                }
+
+                PlannedDestination = Destination;
+                PlannedStart = Character.Position;
+                HasPlannedPath = true;
+            }
+
+            Vector3 Shift = ChunkOrigin.Shift(CombatFrame.FrameOf(Character));
+            List<Vector3> ListReached = new List<Vector3>();
+            List<Vector3> ListBeyond = new List<Vector3>();
+            float Walked = 0f;
+            for (int P = 0; P < ListPathPoint.Count; P++)
+            {
+                if (P > 0)
+                {
+                    float Length = Vector3.Distance(ListPathPoint[P - 1], ListPathPoint[P]);
+                    if (Walked < ReachUnits && Walked + Length > ReachUnits)
+                    {
+                        Vector3 StopPoint = ChunkOrigin.ModelWorld(Vector3.Lerp(ListPathPoint[P - 1], ListPathPoint[P], (ReachUnits - Walked) / Length), Shift);
+                        ListReached.Add(StopPoint);
+                        ListBeyond.Add(StopPoint);
+                    }
+
+                    Walked += Length;
+                }
+
+                Vector3 PathPoint = ChunkOrigin.ModelWorld(ListPathPoint[P], Shift);
+                if (Walked <= ReachUnits + .01f)
+                {
+                    ListReached.Add(PathPoint);
+                }
+                else
+                {
+                    if (ListBeyond.Count == 0 && ListReached.Count > 0)
+                    {
+                        ListBeyond.Add(ListReached[ListReached.Count - 1]);
+                    }
+
+                    ListBeyond.Add(PathPoint);
+                }
+            }
+
+            MapManager.AddGroundPath(ListReached, 3f, new Color(120, 190, 255, 230));
+            MapManager.AddGroundPath(ListBeyond, 3f, new Color(255, 110, 60, 230));
+        }
+
+        // Beside the mouse: how far the walk to the pointed destination goes, and where the Stride stops when its Speed runs out first.
+        private void DrawPathDistance(CustomSpriteBatch g)
+        {
+            string DistanceText;
+            Color DistanceColor = Color.White;
+            if (UsesWallRun)
+            {
+                float DistanceFeet = Vector3.Distance(Character.Position, CursorGround.From(Owner.Cursor.LocalPosition)) / PracticeMath.ToUnits(1f);
+                DistanceText = Math.Round(DistanceFeet) + " ft, Speed " + PracticeMath.LandSpeedFeet(Character) + " ft";
+                if (DistanceFeet > PracticeMath.LandSpeedFeet(Character))
+                {
+                    DistanceColor = Color.OrangeRed;
+                }
+            }
+            else if (!HasPlannedPath)
+            {
+                return;
+            }
+            else if (ListPathPoint.Count < 2)
+            {
+                DistanceText = "No path";
+                DistanceColor = Color.OrangeRed;
+            }
+            else
+            {
+                DistanceText = Math.Round(PathUnits / PracticeMath.ToUnits(1f)) + " ft";
+                if (PathUnits > ReachUnits + 1f)
+                {
+                    DistanceText += " (Stride stops at " + Math.Round(ReachUnits / PracticeMath.ToUnits(1f)) + " ft)";
+                    DistanceColor = Color.OrangeRed;
+                }
+            }
+
+            MouseState Now = Mouse.GetState();
+            TextHelper.DrawText(g, DistanceText, new Vector2(Now.X + 18, Now.Y + 18), DistanceColor);
+        }
+
+        public override void DoRead(ByteReader BR)
+        {
+        }
+
+        public override void DoWrite(ByteWriter BW)
+        {
+        }
+
+        protected override ActionPanel Copy()
+        {
+            return new ActionPanelOverworldEncounterStride(Owner, MapManager, ListActionMenuChoice, Encounter, Character, MovementCapability, UsesGrantedStride, WallRunRules);
+        }
+
+        public override string ToString()
+        {
+            if (UsesGrantedStride)
+            {
+                return "Free Stride (" + Character.Combat.GrantedStrideFeet + " ft.)";
+            }
+            return "Choose Stride destination";
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            TextHelper.DrawText(g, "Point the mouse at the ground. Click or Enter moves there. Screen edges, middle drag or WASD pan; right drag turns; wheel zooms. Escape or right click returns.", new Vector2(40, 48), Color.LightGray);
+            if (HasDestination && Owner.Camera != null)
+            {
+                MapManager.DrawCursorColumn(g, Owner.Camera, Owner.Cursor.WorldPosition);
+                DrawPathDistance(g);
+            }
+            EncounterLogText.Draw(g, Encounter.Fight, 80, LogHeight);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
@@ -8,98 +8,219 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 {
     public partial class ProjectEternitySorcererStreetTerrainsEditor : Form
     {
-        private SorcererStreetTerrainHolder TerrainHolder;
-
-        private bool AllowEvent;
+        private readonly SorcererStreetTerrainHolder TerrainHolder;
+        private bool UpdatingTerrainFields;
 
         public ProjectEternitySorcererStreetTerrainsEditor()
         {
             InitializeComponent();
-
-            AllowEvent = true;
-
             TerrainHolder = new SorcererStreetTerrainHolder();
         }
 
-        private void ProjectEternityConquestTerrainsAndMoveTypesEditor_Load(object sender, EventArgs e)
+        private void ProjectEternitySorcererStreetTerrainsEditor_Load(object sender, EventArgs e)
         {
             TerrainHolder.LoadData();
-
-            for (int i = 0; i < TerrainHolder.ListTerrainType.Count; ++i)
+            foreach (string TerrainType in TerrainHolder.ListTerrainType)
             {
-                lsMoveTypes.Items.Add(TerrainHolder.ListTerrainType[i]);
-            }
-        }
-
-        private void Save()
-        {
-            FileStream FS = new FileStream("Content/Sorcerer Street Terrains.bin", FileMode.Create);
-            BinaryWriter BW = new BinaryWriter(FS, Encoding.Unicode);
-
-            BW.Write(TerrainHolder.ListTerrainType.Count);
-            foreach (string ActiveMoveType in TerrainHolder.ListTerrainType)
-            {
-                BW.Write(ActiveMoveType);
+                lsMoveTypes.Items.Add(TerrainType);
             }
 
-            BW.Flush();
-            BW.Close();
-            FS.Close();
+            if (lsMoveTypes.Items.Count != 0)
+            {
+                lsMoveTypes.SelectedIndex = 0;
+            }
+            else
+            {
+                ShowSelectedTerrainType();
+            }
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
         {
-            Save();
+            Validate();
+            using FileStream FS = File.Create(SorcererStreetTerrainHolder.DataPath);
+            using BinaryWriter BW = new BinaryWriter(FS, Encoding.Unicode);
+            TerrainHolder.Write(BW);
         }
-
-        #region Move Types
 
         private void lsMoveTypes_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (lsMoveTypes.SelectedIndex < 0)
+            if (!UpdatingTerrainFields)
             {
-                return;
+                ShowSelectedTerrainType();
             }
-
-            txtMoveTypeName.Text = lsMoveTypes.Items[lsMoveTypes.SelectedIndex].ToString();
         }
 
-        #endregion
-
-        private void txtMoveTypeName_TextChanged(object sender, EventArgs e)
+        private void ShowSelectedTerrainType()
         {
-            if (lsMoveTypes.SelectedIndex < 0)
+            UpdatingTerrainFields = true;
+            int TerrainTypeIndex = lsMoveTypes.SelectedIndex;
+            gbTerrainChange.Enabled = TerrainTypeIndex >= 0;
+            gbTileModels.Enabled = TerrainTypeIndex >= 0;
+            lsTileModels.Items.Clear();
+            if (TerrainTypeIndex < 0)
+            {
+                txtMoveTypeName.Clear();
+                txtChangeAnimation.Clear();
+                txtChangeSound.Clear();
+            }
+            else
+            {
+                string TerrainType = TerrainHolder.ListTerrainType[TerrainTypeIndex];
+                txtMoveTypeName.Text = TerrainType;
+                SorcererStreetTerrainHolder.TerrainChangeCue Cue = TerrainHolder.GetTerrainChangeCue(TerrainType);
+                if (Cue == null)
+                {
+                    txtChangeAnimation.Clear();
+                    txtChangeSound.Clear();
+                }
+                else
+                {
+                    txtChangeAnimation.Text = Cue.AnimationPath;
+                    txtChangeSound.Text = Cue.SoundPath;
+                }
+
+                foreach (string TileModelPath in TerrainHolder.GetTileModelPaths(TerrainType))
+                {
+                    lsTileModels.Items.Add(TileModelPath);
+                }
+            }
+            UpdatingTerrainFields = false;
+        }
+
+        private void txtMoveTypeName_Validated(object sender, EventArgs e)
+        {
+            int TerrainTypeIndex = lsMoveTypes.SelectedIndex;
+            if (TerrainTypeIndex < 0 || UpdatingTerrainFields)
             {
                 return;
             }
 
-            lsMoveTypes.Items[lsMoveTypes.SelectedIndex] = txtMoveTypeName.Text;
-            TerrainHolder.ListTerrainType[lsMoveTypes.SelectedIndex] = txtMoveTypeName.Text;
+            string NewTerrainType = txtMoveTypeName.Text.Trim();
+            int ExistingTerrainTypeIndex = TerrainHolder.ListTerrainType.IndexOf(NewTerrainType);
+            if (NewTerrainType.Length == 0 || ExistingTerrainTypeIndex >= 0 && ExistingTerrainTypeIndex != TerrainTypeIndex)
+            {
+                txtMoveTypeName.Text = TerrainHolder.ListTerrainType[TerrainTypeIndex];
+                return;
+            }
+
+            UpdatingTerrainFields = true;
+            TerrainHolder.RenameTerrainType(TerrainTypeIndex, NewTerrainType);
+            lsMoveTypes.Items[TerrainTypeIndex] = NewTerrainType;
+            UpdatingTerrainFields = false;
         }
 
         private void btnAddNewMoveType_Click(object sender, EventArgs e)
         {
-            TerrainHolder.ListTerrainType.Add("New Move Type");
-            lsMoveTypes.Items.Add("New Move Type");
+            string TerrainType = "New Terrain Type";
+            int TerrainNumber = 2;
+            while (TerrainHolder.ListTerrainType.Contains(TerrainType))
+            {
+                TerrainType = "New Terrain Type " + TerrainNumber;
+                TerrainNumber++;
+            }
+
+            TerrainHolder.ListTerrainType.Add(TerrainType);
+            lsMoveTypes.Items.Add(TerrainType);
+            lsMoveTypes.SelectedIndex = lsMoveTypes.Items.Count - 1;
         }
 
         private void btnDeleteMoveType_Click(object sender, EventArgs e)
         {
-            if (lsMoveTypes.SelectedIndex < 0)
+            int TerrainTypeIndex = lsMoveTypes.SelectedIndex;
+            if (TerrainTypeIndex < 0)
             {
                 return;
             }
 
-            int CurrentIndex = lsMoveTypes.SelectedIndex;
-            TerrainHolder.ListTerrainType.RemoveAt(CurrentIndex);
-            lsMoveTypes.Items.RemoveAt(CurrentIndex);
+            TerrainHolder.RemoveTerrainType(TerrainTypeIndex);
+            lsMoveTypes.Items.RemoveAt(TerrainTypeIndex);
+            lsMoveTypes.SelectedIndex = Math.Min(TerrainTypeIndex, lsMoveTypes.Items.Count - 1);
+        }
 
-            if (CurrentIndex >= lsMoveTypes.Items.Count)
+        private void btnBrowseChangeAnimation_Click(object sender, EventArgs e)
+        {
+            string AnimationPath = BrowseContentAsset("Animation (*.pea)|*.pea");
+            if (AnimationPath != null)
             {
-                CurrentIndex = lsMoveTypes.Items.Count - 1;
+                txtChangeAnimation.Text = AnimationPath;
+                SaveSelectedCue();
+            }
+        }
+
+        private void btnBrowseChangeSound_Click(object sender, EventArgs e)
+        {
+            string SoundPath = BrowseContentAsset("Audio (*.wav;*.mp3;*.ogg)|*.wav;*.mp3;*.ogg");
+            if (SoundPath != null)
+            {
+                txtChangeSound.Text = SoundPath;
+                SaveSelectedCue();
+            }
+        }
+
+        private void btnClearChangeAnimation_Click(object sender, EventArgs e)
+        {
+            txtChangeAnimation.Clear();
+            SaveSelectedCue();
+        }
+
+        private void btnClearChangeSound_Click(object sender, EventArgs e)
+        {
+            txtChangeSound.Clear();
+            SaveSelectedCue();
+        }
+
+        private void btnAddTileModel_Click(object sender, EventArgs e)
+        {
+            string TileModelPath = BrowseContentAsset("Model (*.glb)|*.glb");
+            if (TileModelPath != null)
+            {
+                string TerrainType = TerrainHolder.ListTerrainType[lsMoveTypes.SelectedIndex];
+                TerrainHolder.GetTileModelPaths(TerrainType).Add(TileModelPath);
+                lsTileModels.Items.Add(TileModelPath);
+            }
+        }
+
+        private void btnRemoveTileModel_Click(object sender, EventArgs e)
+        {
+            int TileModelIndex = lsTileModels.SelectedIndex;
+            if (TileModelIndex < 0)
+            {
+                return;
             }
 
-            lsMoveTypes.SelectedIndex = CurrentIndex;
+            string TerrainType = TerrainHolder.ListTerrainType[lsMoveTypes.SelectedIndex];
+            TerrainHolder.GetTileModelPaths(TerrainType).RemoveAt(TileModelIndex);
+            lsTileModels.Items.RemoveAt(TileModelIndex);
+        }
+
+        private void SaveSelectedCue()
+        {
+            string TerrainType = TerrainHolder.ListTerrainType[lsMoveTypes.SelectedIndex];
+            TerrainHolder.SetTerrainChangeCue(TerrainType, txtChangeAnimation.Text, txtChangeSound.Text);
+        }
+
+        private string BrowseContentAsset(string Filter)
+        {
+            string ContentRoot = Path.GetFullPath("Content");
+            using OpenFileDialog Dialog = new OpenFileDialog
+            {
+                Filter = Filter,
+                InitialDirectory = ContentRoot,
+            };
+            if (Dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return null;
+            }
+
+            string AssetPath = Path.GetRelativePath(ContentRoot, Dialog.FileName);
+            if (Path.IsPathRooted(AssetPath) || AssetPath == ".." || AssetPath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                MessageBox.Show(this, "Choose an asset inside the game's Content folder.", "Terrain Editor", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return null;
+            }
+
+            return AssetPath.Replace(Path.DirectorySeparatorChar, '/');
         }
     }
 }

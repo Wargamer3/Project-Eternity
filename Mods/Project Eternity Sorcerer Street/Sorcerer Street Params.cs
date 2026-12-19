@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public new SorcererStreetMap Map;
 
         public static readonly ConcurrentDictionary<string, SorcererStreetBattleParams> DicParams = new ConcurrentDictionary<string, SorcererStreetBattleParams>();
-        public AISpellPreview AISpellPreview { get; set; }
+        public AIEffectPreview AIEffectPreview { get; set; }
 
         public SorcererStreetBattleParams()
             : base()
@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GlobalContext.Reset();
             GlobalPlayerContext.Reset();
             GlobalSpellContext = null;
-            AISpellPreview = null;
+            AIEffectPreview = null;
         }
 
         public void ReplaceSelfCreature(CreatureCard TransformationCreature, bool IsTemporary)
@@ -70,7 +70,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ReplaceBattleCreature(GlobalContext.SelfCreature, TransformationCreature, IsTemporary);
         }
 
-        /// <summary>A battle the AI rehearses, or one played in the battle tester, has no board: its dead creatures have nowhere to be removed from.</summary>
         public void RemoveDeadBattleCreaturesFromBoard()
         {
             if (Map != null)
@@ -86,13 +85,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ReplaceBattleCreature(BattleCreatureInfo Combatant, CreatureCard Template, bool IsTemporary)
         {
+            CreatureCard ReplacementCreature = (CreatureCard)Template.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
+            ReplacementCreature.GamePiece.SetPosition(Combatant.Creature.GamePiece.Position);
+            if (Combatant.FinalHP <= 0)
+            {
+                ReplaceDefeatedBattleCreature(Combatant, ReplacementCreature);
+                return;
+            }
+
             bool IsInvader = Combatant == GlobalContext.InvaderCreature;
             CreatureCard OriginalCreature = Combatant.Creature;
             CreatureCard StationedCreature = Combatant.OriginalCreature;
-            CreatureCard ReplacementCreature = (CreatureCard)Template.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
-            ReplacementCreature.GamePiece.SetPosition(OriginalCreature.GamePiece.Position);
             ReplacementCreature.Enchant = OriginalCreature.Enchant;
-            // A creature transformed a second time keeps the first card it had.
             if (IsTemporary && !Combatant.TemporarilyTransformed)
             {
                 Combatant.OriginalCreature = OriginalCreature;
@@ -110,6 +114,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 BattleTerritory.DefendingCreature = ReplacementCreature;
             }
+        }
+
+        private void ReplaceDefeatedBattleCreature(BattleCreatureInfo DefeatedCreature, CreatureCard ReplacementCreature)
+        {
+            CreatureCard OriginalCreature = DefeatedCreature.Creature;
+            Player CreatureOwner = DefeatedCreature.Owner;
+            TerrainSorcererStreet StationTerritory = null;
+            if (DefeatedCreature == GlobalContext.DefenderCreature)
+            {
+                StationTerritory = GlobalContext.BattleTerritory;
+            }
+            else if (Map.ActiveSpellInvasion != null)
+            {
+                StationTerritory = Map.ActiveSpellInvasion.Source;
+            }
+
+            if (StationTerritory != null && ((StationTerritory.DefendingCreature != null && StationTerritory.DefendingCreature != OriginalCreature)
+                || (StationTerritory.PlayerOwner != null && StationTerritory.PlayerOwner != CreatureOwner)))
+            {
+                return;
+            }
+
+            ReplacementCreature.ClearAbilities();
+            ReplacementCreature.InitBattleBonuses();
+            if (StationTerritory != null)
+            {
+                if (StationTerritory.DefendingCreature == OriginalCreature)
+                {
+                    Map.KillCreature(StationTerritory);
+                }
+
+                Map.PlaceSpellCreature(StationTerritory, CreatureOwner, ReplacementCreature);
+            }
+
+            DefeatedCreature.Creature = ReplacementCreature;
+            DefeatedCreature.LandHP = 0;
+            DefeatedCreature.BonusHP = 0;
+            DefeatedCreature.BonusST = 0;
+            DefeatedCreature.TemporarilyTransformed = false;
+            DefeatedCreature.OriginalCreature = null;
         }
 
         private SorcererStreetEffectCatalog GetEffectCatalog()

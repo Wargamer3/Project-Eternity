@@ -18,6 +18,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.PlayerIndex = PlayerIndex;
         }
 
+        public static ActionPanelSorcererStreet CreateArrival(SorcererStreetMap Map)
+        {
+            Map.HasPendingArrival = false;
+            ActionPanelSpellLanding Landing = new ActionPanelSpellLanding(Map, Map.ActivePlayerIndex);
+            if (Map.PendingArrivalAnimationPath.Length > 0 && Map.Content != null && !Map.IsServer)
+            {
+                return new ActionPanelShrineEventAnimation(Map, Map.ActivePlayerIndex, Map.PendingArrivalAnimationPath, Landing);
+            }
+
+            return Landing;
+        }
+
         public override void OnSelect()
         {
         }

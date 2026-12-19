@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private double AITimer;
         private bool Confirmed;
 
-        public ActionPanelAllPlayersSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, int ActivePlayerIndex, bool AllowSelf)
+        public ActionPanelAllPlayersSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, int ActivePlayerIndex)
             : base("All Players Spell Confirm", Map, true, SpellContext)
         {
             this.EnchantToAdd = EnchantToAdd;
@@ -130,7 +130,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelViewMap(Map);
+            return new ActionPanelAllPlayersSpellConfirm(Map, SpellContext, EnchantToAdd, ActivePlayerIndex);
         }
 
         public override void Draw(CustomSpriteBatch g)

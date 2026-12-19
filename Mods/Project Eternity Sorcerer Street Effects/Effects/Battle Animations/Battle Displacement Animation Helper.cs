@@ -2,9 +2,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public static class BattleDisplacementAnimationHelper
     {
-        private const string DisplacementMessage = "Blown away";
-
-        // Shows the displaced creature's card leaving the battle screen. Each side has its own animation file, so playback never mirrors it.
         public static void QueueCreatureDisplacementAnimation(SorcererStreetBattleContext Context, BattleCreatureInfo DisplacedCreature, string LeftAnimationPath, string RightAnimationPath)
         {
             string AnimationPath = LeftAnimationPath;
@@ -13,12 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AnimationPath = RightAnimationPath;
             }
 
-            if (string.IsNullOrEmpty(AnimationPath))
-            {
-                return;
-            }
-
-            Context.AbilityPlayback.QueueAnimation(new BattleAbilityAnimation(DisplacedCreature, AnimationPath, DisplacedCreature.Creature, null, false, -1, true, DisplacementMessage));
+            Context.AbilityPlayback.QueueAnimation(new CreatureDisplacementAnimation(DisplacedCreature, AnimationPath));
         }
     }
 }

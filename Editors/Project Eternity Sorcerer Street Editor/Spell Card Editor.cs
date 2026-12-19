@@ -26,7 +26,7 @@ namespace ProjectEternity.Editors.CardEditor
             FilePath = null;
 
             cboRarity.SelectedIndex = 0;
-            pgPresentation.SelectedObject = new SpellPresentation();
+            pgPresentation.SelectedObject = new SpellAnimationSettings();
         }
 
         public SpellCardEditor(string FilePath, object[] Params)
@@ -57,7 +57,7 @@ namespace ProjectEternity.Editors.CardEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
-            SpellPresentation Presentation = null;
+            SpellAnimationSettings AnimationSettings = null;
             if (cbPresentation.Checked)
             {
                 if (string.IsNullOrWhiteSpace(txtSkill.Text))
@@ -65,9 +65,9 @@ namespace ProjectEternity.Editors.CardEditor
                     throw new InvalidDataException("A presentation requires a spell skill.");
                 }
 
-                Presentation = (SpellPresentation)pgPresentation.SelectedObject;
-                Presentation.Visual = txtActivationAnimation.Text;
-                Presentation.ResolveAssets();
+                AnimationSettings = (SpellAnimationSettings)pgPresentation.SelectedObject;
+                AnimationSettings.Visual = txtActivationAnimation.Text;
+                AnimationSettings.ResolveAssets();
             }
 
             //Create the Part file.
@@ -99,7 +99,7 @@ namespace ProjectEternity.Editors.CardEditor
                 BW.Write(AdditionalSpellAnimations[S]);
             }
 
-            SpellCard.WritePresentation(BW, Presentation);
+            SpellAnimationSettings.WriteCardData(BW, AnimationSettings);
             FS.Close();
             BW.Close();
         }
@@ -135,8 +135,14 @@ namespace ProjectEternity.Editors.CardEditor
                 txtSkill.Text = LoadedCard.ListSpellName[0];
                 txtActivationAnimation.Text = LoadedCard.ListSpellActivationAnimationPath[0];
             }
-            cbPresentation.Checked = LoadedCard.Presentation != null;
-            pgPresentation.SelectedObject = LoadedCard.Presentation ?? new SpellPresentation();
+            cbPresentation.Checked = LoadedCard.AnimationSettings != null;
+            SpellAnimationSettings AnimationSettings = LoadedCard.AnimationSettings;
+            if (AnimationSettings == null)
+            {
+                AnimationSettings = new SpellAnimationSettings();
+            }
+
+            pgPresentation.SelectedObject = AnimationSettings;
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
@@ -161,7 +167,7 @@ namespace ProjectEternity.Editors.CardEditor
         {
             if (cbPresentation.Checked)
             {
-                string Asset = BrowsePresentationAsset("Visual effects|*.pefx;*.glb");
+                string Asset = BrowsePresentationAsset("Spell effects (*.pea;*.glb)|*.pea;*.glb");
                 if (Asset != null)
                 {
                     txtActivationAnimation.Text = Asset;
@@ -182,8 +188,13 @@ namespace ProjectEternity.Editors.CardEditor
 
         private void btnBrowsePresentationAudio_Click(object sender, EventArgs e)
         {
-            string Property = pgPresentation.SelectedGridItem?.PropertyDescriptor?.Name;
-            if (Property != nameof(SpellPresentation.Announcement) && Property != nameof(SpellPresentation.Sound))
+            GridItem SelectedProperty = pgPresentation.SelectedGridItem;
+            string Property = null;
+            if (SelectedProperty != null && SelectedProperty.PropertyDescriptor != null)
+            {
+                Property = SelectedProperty.PropertyDescriptor.Name;
+            }
+            if (Property != nameof(SpellAnimationSettings.Announcement) && Property != nameof(SpellAnimationSettings.Sound))
             {
                 MessageBox.Show(this, "Select Announcement or Sound in the presentation properties first.", "Spell presentation", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -195,14 +206,14 @@ namespace ProjectEternity.Editors.CardEditor
                 return;
             }
 
-            SpellPresentation Presentation = (SpellPresentation)pgPresentation.SelectedObject;
-            if (Property == nameof(SpellPresentation.Announcement))
+            SpellAnimationSettings AnimationSettings = (SpellAnimationSettings)pgPresentation.SelectedObject;
+            if (Property == nameof(SpellAnimationSettings.Announcement))
             {
-                Presentation.Announcement = Asset;
+                AnimationSettings.Announcement = Asset;
             }
             else
             {
-                Presentation.Sound = Asset;
+                AnimationSettings.Sound = Asset;
             }
 
             pgPresentation.Refresh();

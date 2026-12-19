@@ -6,7 +6,7 @@ using ProjectEternity.Core.Item;
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     // Destroys a single card at random from hand of target creature's owner at Battle End
-    public sealed class EnchantBulimiaEffect : SorcererStreetCreatureEffect
+    public sealed class EnchantBulimiaEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Bulimia";
 
@@ -37,10 +37,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override bool PreviewCreatureForAI()
+        public override bool PreviewForAI()
         {
-            AIExpectedCreatureState ExpectedCreatureState = Params.AISpellPreview.ExpectedCreatureState;
-            long CardValue = SpellBoardValue.GetExpectedDrawValue(ExpectedCreatureState.Territory.PlayerOwner.ListCardInHand);
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            long CardValue = SpellBoardValue.GetExpectedDrawValue(ExpectedCreatureState.Owner.ListCardInHand);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, -Math.Min(CardValue, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, 20, 0)));
             return true;
         }

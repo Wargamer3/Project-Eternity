@@ -72,6 +72,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public class TerrainSorcererStreet : Terrain
     {
+        public const string NotAssigned = "Not Assigned";
         public const string Castle = "Castle";
         public const string FireElement = "Fire";
         public const string WaterElement = "Water";
@@ -150,7 +151,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Type == NeutralElement || Type == FireElement || Type == WaterElement || Type == EarthElement || Type == AirElement || Type == MultiElement || Type == MorphElement;
         }
 
-        /// <summary>A morph land takes the element of the creature placed on it.</summary>
         public static string GetMorphLandElement(CreatureCard ArrivingCreature)
         {
             CreatureCard.ElementalAffinity[] ArrayCreatureAffinity = ArrivingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;

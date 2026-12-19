@@ -30,7 +30,7 @@ namespace ProjectEternity.Core.Graphics
 
             Transform.Right = Transform.Right / Scale.X;
             Transform.Up = Transform.Up / Scale.Y;
-            Transform.Backward = Transform.Backward / Scale.Y;
+            Transform.Backward = Transform.Backward / Scale.Z;
 
             this.Transform = Transform;
 

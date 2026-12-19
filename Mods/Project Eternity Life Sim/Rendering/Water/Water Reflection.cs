@@ -39,11 +39,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Reset()
         {
-            foreach (Capture Item in Captures.Values)
+            foreach (Capture ReflectionCapture in Captures.Values)
             {
-                if (Item.Texture != null)
+                if (ReflectionCapture.Texture != null)
                 {
-                    Item.Texture.Dispose();
+                    ReflectionCapture.Texture.Dispose();
                 }
             }
         
@@ -83,13 +83,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Eye = Matrix.Invert(View).Translation;
             float Level = Ocean.Level, Best = float.MaxValue;
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
-            foreach (MapInfo Info in Maps)
+            foreach (MapInfo VisibleChunk in Maps)
             {
                 HeightField Ground;
 
-                if (Info != null)
+                if (VisibleChunk != null)
                 {
-                    Ground = Info.Heights;
+                    Ground = VisibleChunk.Heights;
                 }
                 else
                 {
@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
         
-                Vector3 Origin = ChunkOrigin.Near(Info);
+                Vector3 Origin = ChunkOrigin.Near(VisibleChunk);
                 float Width = (Ground.SamplesX - 1) * Ground.Spacing;
                 float Length = (Ground.SamplesZ - 1) * Ground.Spacing;
                 if (Ground.MinimumHeight < Ocean.Level && Sight.Intersects(new BoundingBox(Origin + new Vector3(0, Ocean.Level - 64, 0), Origin + new Vector3(Width, Ocean.Level + 64, Length))))
@@ -113,12 +113,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
         
-                if (Info.Water == null)
+                if (VisibleChunk.Water == null)
                 {
                     continue;
                 }
         
-                foreach (WaterVolume Water in Info.Water)
+                foreach (WaterVolume Water in VisibleChunk.Water)
                 {
                     if (Water == null)
                     {
@@ -214,19 +214,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
                 Nearby.Clear();
-                foreach (MapInfo Info in Maps)
+                foreach (MapInfo VisibleChunk in Maps)
                 {
-                    if ((Info == null || Info.Heights == null))
+                    if ((VisibleChunk == null || VisibleChunk.Heights == null))
                     {
                         continue;
                     }
         
-                    Vector3 Origin = ChunkOrigin.Near(Info);
-                    float X = MathHelper.Clamp(Eye.X, Origin.X, Origin.X + (Info.Heights.SamplesX - 1) * Info.Heights.Spacing);
-                    float Z = MathHelper.Clamp(Eye.Z, Origin.Z, Origin.Z + (Info.Heights.SamplesZ - 1) * Info.Heights.Spacing);
+                    Vector3 Origin = ChunkOrigin.Near(VisibleChunk);
+                    float X = MathHelper.Clamp(Eye.X, Origin.X, Origin.X + (VisibleChunk.Heights.SamplesX - 1) * VisibleChunk.Heights.Spacing);
+                    float Z = MathHelper.Clamp(Eye.Z, Origin.Z, Origin.Z + (VisibleChunk.Heights.SamplesZ - 1) * VisibleChunk.Heights.Spacing);
                     if (Vector2.DistanceSquared(new Vector2(Eye.X, Eye.Z), new Vector2(X, Z)) <= Reach * Reach)
                     {
-                        Nearby.Add(Info);
+                        Nearby.Add(VisibleChunk);
                     }
                 }
         
@@ -250,7 +250,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Active = null;
                 Trace.WriteLine("Water reflection: " + Error);
-                ProjectEternity.GameScreens.PictureOptions.RenderDiagnostic = "Water reflection: " + Error.Message;
+                PictureOptions.RenderDiagnostic = "Water reflection: " + Error.Message;
             }
             finally
             {

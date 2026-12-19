@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SceneListFont = Content.Load<SpriteFont>("Fonts/Arial30");
         }
 
-        public override void Update(GameTime GameTime)
+        public override void Update(GameTime gameTime)
         {
             if (InputHelper.InputCancelPressed())
             {
@@ -97,7 +97,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private CinematicPlayback Playback;
         private SpriteFont SignalFont;
         private SpriteFont LoadingFont;
-        // The screen shows Loading for a frame, then loads every scene it plays before the first frame of the cinematic.
         private bool LoadingShown;
         private bool PreviousConfirmHeld;
 
@@ -159,7 +158,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Playback.PlayFrom(0);
         }
 
-        public override void Update(GameTime GameTime)
+        public override void Update(GameTime gameTime)
         {
             if (Playback == null)
             {
@@ -173,7 +172,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (InputHelper.InputCancelPressed())
             {
-                // Cancel skips the video that is playing; without one it ends the scene.
                 if (Playback.IsPlayingVideo)
                 {
                     Playback.SkipVideo();
@@ -195,7 +193,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            Playback.Update(GameTime.ElapsedGameTime.TotalSeconds, ConfirmPressed, ConfirmHeld);
+            Playback.Update(gameTime.ElapsedGameTime.TotalSeconds, ConfirmPressed, ConfirmHeld);
             if (Playback.Finished)
             {
                 FinishScene();

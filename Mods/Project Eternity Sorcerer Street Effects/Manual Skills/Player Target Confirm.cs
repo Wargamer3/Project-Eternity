@@ -2,7 +2,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Asks the spell user to confirm the player a spell is cast on. Yes goes on to pay and cast.</summary>
     public sealed class ActionPanelPlayerTargetConfirm : ActionPanelSpellChoice
     {
         private readonly SorcererStreetPlayerTargetType PlayerTargetType;

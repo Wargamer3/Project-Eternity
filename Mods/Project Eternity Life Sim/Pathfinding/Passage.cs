@@ -110,21 +110,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            foreach (WorldMarker Marker in Chunk.ListMarker)
+            foreach (WorldMarker PassageMarker in Chunk.ListMarker)
             {
-                if (Marker.Link == null)
+                if (PassageMarker.Link == null)
                 {
                     continue;
                 }
 
-                if (Marker.Kind != WorldMarkerKind.Door && Marker.Kind != WorldMarkerKind.Window)
+                if (PassageMarker.Kind != WorldMarkerKind.Door && PassageMarker.Kind != WorldMarkerKind.Window)
                 {
                     continue;
                 }
 
-                if (Marker.Link.Joins(Hop.FromChunk, Hop.ToChunk))
+                if (PassageMarker.Link.Joins(Hop.FromChunk, Hop.ToChunk))
                 {
-                    return Marker;
+                    return PassageMarker;
                 }
             }
 
@@ -212,9 +212,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                foreach (PathSegment Segment in Path.Segments)
+                foreach (PathSegment TravelSegment in Path.Segments)
                 {
-                    if (Segment.Kind == Traversal.Run)
+                    if (TravelSegment.Kind == Traversal.Run)
                     {
                         return true;
                     }

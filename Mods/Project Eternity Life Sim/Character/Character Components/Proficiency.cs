@@ -77,13 +77,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class Proficiency
     {
         public enum ProficiencyRanks { None, Trained, Expert, Master, Legendary }
+        public enum ProficiencyCategories { Skill, Lore, Weapon, Armor, Save, Perception, ClassDC, Spell }
 
         public string Name;
         public string Description;
         public byte BaseValue;
         public string DiceText;
         public DiceRoll DiceRoll;
+        // What the proficiency measures. The rules that pick "a skill of your choice" read the Skill and Lore categories.
+        public ProficiencyCategories Category = ProficiencyCategories.Skill;
 
+        public const byte KeyAttributeStatSource = 7;
+        public bool UsesKeyAttribute;
         public List<PlayerCharacter.CharacterStats> ListStatModifier;
 
         public List<CharacterCapability> ListBaseAction;
@@ -134,7 +139,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListStatModifier = new List<PlayerCharacter.CharacterStats>(ListStatModifierCount);
             for (int S = 0; S < ListStatModifierCount; ++S)
             {
-                ListStatModifier.Add((PlayerCharacter.CharacterStats)BR.ReadByte());
+                byte StatSource = BR.ReadByte();
+                if (StatSource == KeyAttributeStatSource)
+                {
+                    UsesKeyAttribute = true;
+                }
+                else if (Enum.TryParse(StatSource.ToString(), out PlayerCharacter.CharacterStats Attribute))
+                {
+                    ListStatModifier.Add(Attribute);
+                }
             }
 
             byte ListBaseActionCount = BR.ReadByte();
@@ -177,6 +190,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListLegendaryActionRelativePath.Add(BR.ReadString());
             }
 
+            Category = (ProficiencyCategories)BR.ReadByte();
+
             BR.Close();
             FS.Close();
         }
@@ -210,6 +225,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void ComputeStatBonuses(PlayerCharacter Owner)
         {
+            if (Owner.MasterStatistics.HasMasterStatistic(LinkedProficiencyRelativePath))
+            {
+                StatBonus = Owner.MasterStatistics.GetMasterStatisticValue(LinkedProficiencyRelativePath) - LinkedProficiency.BaseValue;
+                return;
+            }
+
             StatBonus = 0;
 
             if (ProficiencyRank > Proficiency.ProficiencyRanks.None)
@@ -235,36 +256,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         break;
                 }
 
-                if (LinkedProficiency != null && LinkedProficiency.ListStatModifier != null)
+                if (LinkedProficiency != null && LinkedProficiency.UsesKeyAttribute)
+                {
+                    StatBonus += Owner.GetAttributeModifier(Owner.KeyAttribute);
+                }
+                else if (LinkedProficiency != null && LinkedProficiency.ListStatModifier != null)
                 {
                     foreach (PlayerCharacter.CharacterStats ActiveStat in LinkedProficiency.ListStatModifier)
                     {
-                        switch (ActiveStat)
-                        {
-                            case PlayerCharacter.CharacterStats.STR:
-                                StatBonus += Owner.STR;
-                                break;
-
-                            case PlayerCharacter.CharacterStats.DEX:
-                                StatBonus += Owner.DEX;
-                                break;
-
-                            case PlayerCharacter.CharacterStats.CON:
-                                StatBonus += Owner.CON;
-                                break;
-
-                            case PlayerCharacter.CharacterStats.INT:
-                                StatBonus += Owner.INT;
-                                break;
-
-                            case PlayerCharacter.CharacterStats.WIS:
-                                StatBonus += Owner.WIS;
-                                break;
-
-                            case PlayerCharacter.CharacterStats.CHA:
-                                StatBonus += Owner.CHA;
-                                break;
-                        }
+                        StatBonus += Owner.GetAttributeModifier(ActiveStat);
                     }
                 }
             }
@@ -273,6 +273,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetValue()
         {
             return LinkedProficiency.BaseValue + StatBonus;
+        }
+
+        public int GetValue(PlayerCharacter Character)
+        {
+            int Value = GetValue() + Character.GetProficiencyItemBonus(LinkedProficiencyRelativePath);
+            if ((LinkedProficiency.UsesKeyAttribute && Character.KeyAttribute == PlayerCharacter.CharacterStats.DEX) ||
+                (!LinkedProficiency.UsesKeyAttribute && LinkedProficiency.ListStatModifier.Contains(PlayerCharacter.CharacterStats.DEX)))
+            {
+                Value -= Character.Combat.StatusPenalty("DEX");
+            }
+            return Value;
         }
 
         public int Roll()

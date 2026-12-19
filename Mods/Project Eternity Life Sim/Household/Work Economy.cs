@@ -694,9 +694,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Writer.AppendInt32(Reserved);
             if (Home != null)
             {
-                foreach (KeyValuePair<string, int> Item in Home.Reserved)
+                foreach (KeyValuePair<string, int> ReservedStack in Home.Reserved)
                 {
-                    string Key2 = Item.Key;
+                    string Key2 = ReservedStack.Key;
 
                     string KeyOrDefault;
 
@@ -710,7 +710,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Writer.AppendString(KeyOrDefault);
-                    Writer.AppendInt32(Item.Value);
+                    Writer.AppendInt32(ReservedStack.Value);
                 }
             }
 
@@ -911,9 +911,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Writer.AppendInt32(Pouch);
             if (Home != null)
             {
-                foreach (KeyValuePair<string, int> Item in Home.Pouch)
+                foreach (KeyValuePair<string, int> PouchStack in Home.Pouch)
                 {
-                    string Key3 = Item.Key;
+                    string Key3 = PouchStack.Key;
 
                     string KeyOrDefault2;
 
@@ -927,7 +927,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Writer.AppendString(KeyOrDefault2);
-                    Writer.AppendInt32(Item.Value);
+                    Writer.AppendInt32(PouchStack.Value);
                 }
             }
         }

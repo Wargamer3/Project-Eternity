@@ -152,11 +152,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (O % 2 == 0)
                     {
-                        Spawn.Model = "Bad Guy 1.glb";
+                        Spawn.Model = "Jester.glb";
                     }
                     else
                     {
-                        Spawn.Model = "Bad Guy 2.glb";
+                        Spawn.Model = "Goth Coco.glb";
                     }
                 }
 

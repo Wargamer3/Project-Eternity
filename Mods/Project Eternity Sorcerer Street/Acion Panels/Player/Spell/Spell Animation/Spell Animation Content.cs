@@ -13,7 +13,6 @@ using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Shares the spell visual, sounds, targets and board camera between the phases of a cast.</summary>
     public sealed class SpellAnimationContent
     {
         public const double DeathDuration = 29.0 / 60;
@@ -21,7 +20,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SorcererStreetMap Map;
 
         public readonly Player SpellUser;
-        // The spell's effect animation follows this creature's piece. Without one, it is drawn at EffectPosition.
         private readonly CreatureCard EffectCreature;
         private readonly Vector3 EffectPosition;
         public readonly SpellAnimationSettings ActiveSpellAnimationSettings;
@@ -242,7 +240,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // Return Count when the remaining targets need no HP panel.
         public int GetNextCreatureHPChangeIndex(int FirstCreatureIndex)
         {
             for (int C = FirstCreatureIndex; C < ListCreatureResult.Count; ++C)

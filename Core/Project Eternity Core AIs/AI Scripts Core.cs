@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Globalization;
 using System.ComponentModel;
 #if !WINDOWS_UAP
 using System.Drawing.Design;
@@ -152,7 +153,7 @@ namespace ProjectEternity.Core.AI
             public override void OnCalled(GameTime gameTime, out List<object> Result)
             {
                 bool IsCompleted = false;
-                Result = null;
+                Result = new List<object>();
 
                 EventToUse.UpdateStep(gameTime);
 
@@ -583,7 +584,7 @@ namespace ProjectEternity.Core.AI
                 double Result;
                 _DefaultValue = BR.ReadString();
 
-                if (double.TryParse(DefaultValue, out Result))
+                if (double.TryParse(DefaultValue, NumberStyles.Float, CultureInfo.InvariantCulture, out Result))
                 {
                     VariableValue = Result;
                 }
@@ -758,7 +759,7 @@ namespace ProjectEternity.Core.AI
                 double OriginalValue = (double)ArrayReferences[0].ReferencedScript.GetContent();
                 double Difference = _MaxValue - _MinValue;
 
-                OriginalValue = OriginalValue - _MinValue + RandomHelper.Random.NextDouble() * Difference;
+                OriginalValue = OriginalValue - _MinValue + RandomHelper.NextDouble() * Difference;
                 ExecuteFollowingScripts(0, gameTime, OriginalValue, out IsCompleted, out Result);
                 IsCompleted = true;
             }
@@ -829,7 +830,7 @@ namespace ProjectEternity.Core.AI
                 {
                     double Difference = _MaxValue - _MinValue;
 
-                    double NewValue = _MinValue + RandomHelper.Random.NextDouble() * Difference;
+                    double NewValue = _MinValue + RandomHelper.NextDouble() * Difference;
                     ExecuteFollowingScripts(0, gameTime, NewValue, out IsCompleted, out Result);
                 }
                 else

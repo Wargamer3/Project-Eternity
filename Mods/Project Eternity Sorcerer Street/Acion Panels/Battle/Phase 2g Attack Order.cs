@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Abilities that make a creature attack first or last. The invader's play first, then the defender's, then the order is fixed.</summary>
     public sealed class ActionPanelBattleAttackOrderPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleAttackOrderPhase";

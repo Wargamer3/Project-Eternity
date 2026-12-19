@@ -59,6 +59,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         {
         }
 
+        public override void Unload()
+        {
+            if (Unit3D != null)
+            {
+                Unit3D.Unload();
+            }
+        }
+
         public override void DoLoad(BinaryReader BR)
         {
             _MapPath = BR.ReadString();
@@ -89,10 +97,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             NewMap.ListGameScreen = Map.ListGameScreen;
 
             NewMap.Load();
+            //The map knows it is a platform before Init, so a map type can skip starting a game of its own.
+            Platform.SetMap(NewMap, Map);
             NewMap.Init();
             NewMap.TogglePreview(true);
             NewMap.IsEditor = Map.IsEditor;
-            Platform.SetMap(NewMap, Map);
             Platform.Position = Position;
             PlatformMap = NewMap;
         }

@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Opens the preparation: the chosen items are paid for and revealed, then the protection abilities play.</summary>
     public sealed class ActionPanelBattlePreparationPhase : ActionPanelBattle
     {
         private const string PanelName = "BattlePreparationPhase";

@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Asks the spell user to confirm the creature to move. Yes goes on to pay and cast. No goes back to the choice of the creature to move.</summary>
     public sealed class ActionPanelCreatureMovementConfirm : ActionPanelSpellChoice
     {
         private readonly SorcererStreetCreatureMovementTarget MovementTarget;

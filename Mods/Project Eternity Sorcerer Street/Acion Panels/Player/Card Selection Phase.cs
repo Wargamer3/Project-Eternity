@@ -71,24 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        protected virtual void ChooseCardForAI()
-        {
-            PlayerAICardToUseIndex = -1;
-            List<Card> ListCardToUseInHand = GetAICardChoices();
-            FinaliseCardSelection(ListCardToUseInHand);
-        }
-
-        protected virtual void FinaliseCardSelection(List<Card> ListCardToUseInHand)
-        {
-            if (ListCardToUseInHand.Count > 0)
-            {
-                PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.IndexOf(ListCardToUseInHand[RandomHelper.Next(ListCardToUseInHand.Count)]);
-            }
-            else
-            {
-                PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.Count;
-            }
-        }
+        protected abstract void ChooseCardForAI();
 
         public override void DoUpdate(GameTime gameTime)
         {
@@ -237,46 +220,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
             }
-        }
-
-        protected List<Card> GetAICardChoices(List<Card> ListEvaluatedCard = null)
-        {
-            List<Card> ListCardToUseInHand = new List<Card>();
-            bool AIWantToUseCard = false;
-            if (CardType == SpellCard.SpellCardType)
-            {
-                AIWantToUseCard = PlayerAIParameter.SpellCardsImportance >= RandomHelper.Next(10);
-            }
-            else if (CardType == CreatureCard.CreatureCardType)
-            {
-                AIWantToUseCard = PlayerAIParameter.CreatureCardsImportance >= RandomHelper.Next(10);
-            }
-
-            if (AIWantToUseCard)
-            {
-                for (int C = 0; C < ActivePlayer.ListCardInHand.Count; ++C)
-                {
-                    Card HandCard = ActivePlayer.ListCardInHand[C];
-                    if (IsRejectedCard(HandCard) || (ListEvaluatedCard != null && ListEvaluatedCard.Contains(HandCard)))
-                    {
-                        continue;
-                    }
-
-                    if (HandCard.CardType == CardType && CanUseCard(C))
-                    {
-                        int Price = HandCard.MagicCost;
-                        if (CardType == SpellCard.SpellCardType)
-                        {
-                            Price = ActivePlayer.GetFinalCardCost(HandCard, Map);
-                        }
-                        if (PlayerAIParameter.IsWillingToPurchase(ActivePlayer.Gold, Price))
-                        {
-                            ListCardToUseInHand.Add(HandCard);
-                        }
-                    }
-                }
-            }
-            return ListCardToUseInHand;
         }
 
         private bool CanUseCard(int CardIndex)
@@ -463,7 +406,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void DrawIntro(CustomSpriteBatch g)
         {
-            // Keep the hand in its selection slots during the transition.
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
                 Color CardColor = Color.White;
@@ -483,7 +425,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void DrawOutro(CustomSpriteBatch g)
         {
-            // Keep the hand in its selection slots during the transition.
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
                 Color CardColor = Color.White;

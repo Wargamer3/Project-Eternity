@@ -26,7 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ActiveInputManager.InputLeftPressed())
             {
-                AddToPanelListAndSelect(new ActionPanelViewCharacterFeats(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
+                RemoveFromPanelList(this);
+                AddToPanelListAndSelect(new ActionPanelViewCharacterSpells(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
             }
         }
 
@@ -58,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListAppearance = new List<string>();
             if (ActiveCharacter.Ancestry != null)
             {
-                ListAppearance.Add(ActiveCharacter.Ancestry.Size.ToString());
+                ListAppearance.Add(ActiveCharacter.CreatureSize.GetSize().ToString());
             }
 
             List<string> ListBackstory = new List<string>();

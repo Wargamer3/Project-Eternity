@@ -62,13 +62,15 @@ The launcher renders the actual screen stack, maps controller input to the exist
 
 ## FMOD
 
-Official FMOD Engine 2.03.15 C# bindings and the x64 UWP native library are under `External/FMOD 2.03 UWP`, with their license. The managed wrapper is `External/FMOD 2.03 Core/SoundSystem.cs`; its assembly is named `Project Eternity Audio.dll` to avoid colliding with native `fmod.dll`.
+The PC and Xbox builds share FMOD Engine 2.03.15. The official C# bindings, the managed wrapper `SoundSystem.cs` and the license are under `External/FMOD`, with the native libraries in `External/FMOD/Windows x64` and `External/FMOD/UWP x64`. The wrapper's assembly is named `Project Eternity Audio.dll` to avoid colliding with native `fmod.dll`.
 
 To replace the SDK files, download **FMOD Engine 2.03.15 Universal Windows Platform** from [FMOD downloads](https://www.fmod.com/download), then run:
 
 ```powershell
 & '.\Project Eternity Xbox\Import-FmodUwp.ps1' -SdkPath 'C:\path\to\FMOD UWP SDK'
 ```
+
+The PC library comes from **FMOD Engine 2.03.15 Windows**: copy its `api/core/lib/x64/fmod.dll` to `External/FMOD/Windows x64`.
 
 The project has no signing key. Visual Studio remote deployment uses the paired console. Manual Device Portal installation needs an appropriately signed development package and its dependencies; do not commit a private signing key.
 

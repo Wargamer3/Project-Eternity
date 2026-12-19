@@ -1,11 +1,54 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Xna.Framework;
 using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public enum GroundKind { None = 0, Grid = 1, Heightmap = 2, Mesh = 3, Cubes = 4, }
+
+    internal sealed class CameraBookmark
+    {
+        internal readonly string Name;
+        internal readonly Vector3 Focus;
+        internal readonly float Yaw;
+        internal readonly float Pitch;
+        internal readonly float Distance;
+        internal readonly int Floor;
+        internal readonly bool CutFloors;
+
+        internal CameraBookmark(string Name, Vector3 Focus, float Yaw, float Pitch, float Distance, int Floor, bool CutFloors)
+        {
+            this.Name = Name;
+            this.Focus = Focus;
+            this.Yaw = Yaw;
+            this.Pitch = Pitch;
+            this.Distance = Distance;
+            this.Floor = Floor;
+            this.CutFloors = CutFloors;
+        }
+
+        internal static CameraBookmark Read(BinaryReader Reader)
+        {
+            string Name = Reader.ReadString();
+            Vector3 Focus = new Vector3(Reader.ReadSingle(), Reader.ReadSingle(), Reader.ReadSingle());
+            return new CameraBookmark(Name, Focus, Reader.ReadSingle(), Reader.ReadSingle(), Reader.ReadSingle(), Reader.ReadInt32(), Reader.ReadBoolean());
+        }
+
+        internal void Write(BinaryWriter Writer)
+        {
+            Writer.Write(Name);
+            Writer.Write(Focus.X);
+            Writer.Write(Focus.Y);
+            Writer.Write(Focus.Z);
+            Writer.Write(Yaw);
+            Writer.Write(Pitch);
+            Writer.Write(Distance);
+            Writer.Write(Floor);
+            Writer.Write(CutFloors);
+        }
+    }
 
     public class WorldSlot
     {
@@ -14,7 +57,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float DefaultGroundRadius = 800f;
         public const float DefaultLandmarkReach = 2400f;
         public const float TileMeters = 8f;
-        public const int Format = 6;
+        // Format 18 stores the hour, day and weather each saved playtest runs in. Format 19 adds the world logic, format 20 the sea and sky looks,
+        // format 21 the world's weather forecast, format 22 the sea's own colors in place of its look.
+        public const int Format = 22;
+        internal readonly List<CatalogPlacement> CatalogPlacements;
+        internal readonly List<SavedNpcPlaytest> Playtests = new List<SavedNpcPlaytest>();
+        internal readonly List<CameraBookmark> ListBookmarks;
+        // The asset browser's favorites, and the assets placed last, most recent first.
+        internal readonly List<string> ListFavoriteAssets;
+        internal readonly List<string> ListRecentAssets;
+        internal readonly DungeonEntrances Entrances;
+        internal readonly WorldWeather Weather;
+        public readonly WorldLogic Logic;
+
+        private readonly Dictionary<long, List<DroppedWeapon>> DicDroppedWeaponsByChunk;
+        internal readonly HashSet<MapInfo> SetEditedChunk;
+        internal bool LotsNeedSave;
+        internal bool RoadsNeedSave;
+        // A Catalog link changed without a piece edit, such as an override or a variant switch. The links are saved in world.bin.
+        internal bool CatalogLinksNeedSave;
+        // The logic areas or graph changed in the editor. They are saved in world.bin.
+        public bool LogicNeedsSave;
+        // The sea or sky look changed in the editor. They are saved in world.bin.
+        internal bool LooksNeedSave;
+        // The weather revision written last, so a zone, forecast or global weather edit shows as unsaved.
+        internal int SavedWeatherRevision;
+        // Set when reading the world found a save that stopped partway and put the files of the save before it back.
+        internal bool RestoredInterruptedSave;
+
+        internal string Title = string.Empty;
+        internal string CharacterKey = string.Empty;
+        // The open sea's and the daytime sky's colors. Worlds saved before format 20 keep the sea and sky they were drawn with. Worlds
+        // saved before format 22 start the sea from the look they saved.
+        internal readonly SeaColors Sea;
+        internal SkyLooks SkyLook = SkyLooks.Temperate;
+
+        internal string StorageName
+        {
+            get
+            {
+                return Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Folder)));
+            }
+        }
+
+        internal string DisplayName
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Title))
+                {
+                    return StorageName;
+                }
+                return Title;
+            }
+        }
 
         public int Index;
         public string Folder;
@@ -34,6 +130,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ChunkMaxX = -1;
         public int ChunkMaxZ = -1;
 
+        public WorldSlot()
+        {
+            DicDroppedWeaponsByChunk = new Dictionary<long, List<DroppedWeapon>>();
+            ListBookmarks = new List<CameraBookmark>();
+            ListFavoriteAssets = new List<string>();
+            ListRecentAssets = new List<string>();
+            CatalogPlacements = new List<CatalogPlacement>();
+            Weather = new WorldWeather();
+            Logic = new WorldLogic();
+            Entrances = new DungeonEntrances();
+            SetEditedChunk = new HashSet<MapInfo>();
+            Sea = new SeaColors(SeaLooks.Northern);
+        }
+
         public string ChunkFolder
         {
             get
@@ -47,6 +157,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             get
             {
                 return Path.Combine(Folder, "Structures");
+            }
+        }
+
+        // Traced light bakes. Deleting it loses nothing but the time to trace them again.
+        public string LightingFolder
+        {
+            get
+            {
+                return Path.Combine(Folder, "Lighting");
+            }
+        }
+
+        // The files a save in progress replaces, as they were before it. WorldSaveJournal keeps and restores them.
+        public string LastGoodFolder
+        {
+            get
+            {
+                return Path.Combine(Folder, "Last Good");
             }
         }
 
@@ -119,6 +247,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return X >= ChunkMinX && Z >= ChunkMinZ && X <= ChunkMaxX && Z <= ChunkMaxZ;
         }
 
+        // Terrain, structures stored in chunks, lots or roads edited since the last save, which WorldStream.SaveWorld writes and clears.
+        internal bool HasUnsavedEdits()
+        {
+            return SetEditedChunk.Count > 0 || LotsNeedSave || RoadsNeedSave || CatalogLinksNeedSave || LogicNeedsSave || LooksNeedSave || Weather.ZoneRevision != SavedWeatherRevision;
+        }
+
         public string ChunkPath(int X, int Z)
         {
             return Path.Combine(ChunkFolder, X.ToString() + "_" + Z.ToString() + ".bin");
@@ -126,6 +260,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static string WorldsRoot()
         {
+            if (ScenePlaySession.InPreview)
+            {
+                return Path.Combine(ScenePlaySession.ChildRoot, "Worlds");
+            }
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Life Sim", "Worlds");
         }
 
@@ -148,9 +286,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Read(Latest);
             }
 
-            WorldSlot Created = new WorldSlot();
-            Created.Index = 1;
-            Created.Folder = Path.Combine(WorldsRoot(), "Save 1", "Overworld");
+            WorldSlot Created = CreateGenerated();
             Created.ChunkMaxX = 0;
             Created.ChunkMaxZ = 0;
             Directory.CreateDirectory(Created.ChunkFolder);
@@ -200,10 +336,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Max(1, LatestIndex() + 1);
         }
 
+        // Reserve a fresh save directory before generating. Only a completed world publishes world.bin.
+        internal static WorldSlot CreateGenerated()
+        {
+            string Root = WorldsRoot();
+            string Reservation = Path.Combine(Root, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Reservation);
+            int Index = NextIndex();
+            try
+            {
+                while (true)
+                {
+                    string Destination = Path.Combine(Root, "Save " + Index);
+                    try
+                    {
+                        Directory.Move(Reservation, Destination);
+                        return CreateEmpty(Index);
+                    }
+                    catch (IOException) when (Directory.Exists(Reservation) && Directory.Exists(Destination))
+                    {
+                        Index++;
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(Reservation))
+                {
+                    Directory.Delete(Reservation);
+                }
+            }
+        }
+
         public static WorldSlot CreateEmpty(int Index)
         {
             WorldSlot Slot = new WorldSlot();
             Slot.Index = Index;
+            Slot.CharacterKey = "world:" + Guid.NewGuid().ToString("N");
             Slot.Folder = Path.Combine(WorldsRoot(), "Save " + Index.ToString(), "Overworld");
             Directory.CreateDirectory(Slot.ChunkFolder);
             return Slot;
@@ -218,8 +387,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static WorldSlot ReadFolder(string Folder)
         {
+            return ReadFolder(Folder, true);
+        }
+
+        internal static WorldSlot ReadFolder(string Folder, bool Upgrade)
+        {
+            return ReadFolder(Folder, Upgrade, false);
+        }
+
+        internal static WorldSlot ReadFolder(string Folder, bool Upgrade, bool HeaderOnly)
+        {
             WorldSlot Slot = new WorldSlot();
             Slot.Folder = Folder;
+            if (!HeaderOnly)
+            {
+                Slot.RestoredInterruptedSave = WorldSaveJournal.RestoreInterruptedSave(Slot);
+            }
+            string WorldName = Slot.StorageName;
+            if (WorldName.StartsWith("Save ", StringComparison.OrdinalIgnoreCase))
+            {
+                int.TryParse(WorldName.Substring(5), out Slot.Index);
+            }
+            bool MigrateWorld;
             string PathName = Path.Combine(Slot.Folder, "world.bin");
             using (FileStream Stream = new FileStream(PathName, FileMode.Open, FileAccess.Read))
             {
@@ -233,9 +422,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                     int Version = BR.ReadInt32();
-                    if (Version != 5 && Version != Format)
+                    MigrateWorld = Version >= 7 && Version < Format;
+                    if (!MigrateWorld && Version != Format)
                     {
-                        throw new InvalidDataException(PathName + " is world format " + Version + "; this build reads formats 5 and " + Format + ".");
+                        throw new InvalidDataException(PathName + " is world format " + Version + "; this build reads format " + Format + ".");
                     }
         
         
@@ -253,14 +443,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Slot.ChunkMinZ = BR.ReadInt32();
                     Slot.ChunkMaxX = BR.ReadInt32();
                     Slot.ChunkMaxZ = BR.ReadInt32();
-                    if (Version >= 6)
-                    {
-                        Slot.ElevationScale = BR.ReadSingle();
-                    }
+                    Slot.ElevationScale = BR.ReadSingle();
         
                     if (!float.IsFinite(Slot.ElevationScale) || Slot.ElevationScale < 1f)
                     {
                         throw new InvalidDataException(PathName + " has an invalid terrain elevation scale.");
+                    }
+                    if (Version >= 10)
+                    {
+                        Slot.Title = BR.ReadString();
+                        Slot.CharacterKey = BR.ReadString();
+                    }
+                    if (HeaderOnly)
+                    {
+                        return Slot;
+                    }
+                    Slot.ReadDroppedWeapons(BR);
+                    if (Version >= 8)
+                    {
+                        Slot.Weather.Read(BR, Version >= 21);
+                    }
+                    if (Version >= 9)
+                    {
+                        Slot.Entrances.Read(BR);
+                    }
+                    if (Version >= 11)
+                    {
+                        int Count = BR.ReadInt32();
+                        for (int B = 0; B < Count; B++)
+                        {
+                            Slot.ListBookmarks.Add(CameraBookmark.Read(BR));
+                        }
+                    }
+                    if (Version >= 12)
+                    {
+                        int Count = BR.ReadInt32();
+                        for (int I = 0; I < Count; I++)
+                        {
+                            Slot.Playtests.Add(SavedNpcPlaytest.Read(BR, Version));
+                        }
+                    }
+                    if (Version >= 16)
+                    {
+                        int Count = BR.ReadInt32();
+                        if (Count < 0 || Count > (BR.BaseStream.Length - BR.BaseStream.Position) / 41)
+                        {
+                            throw new InvalidDataException("Invalid Catalog placement count.");
+                        }
+                        for (int P = 0; P < Count; P++)
+                        {
+                            Slot.CatalogPlacements.Add(CatalogPlacement.Read(BR, Version));
+                        }
+                    }
+                    if (Version >= 17)
+                    {
+                        ReadNames(BR, Slot.ListFavoriteAssets);
+                        ReadNames(BR, Slot.ListRecentAssets);
+                    }
+                    if (Version >= 19)
+                    {
+                        Slot.Logic.Read(BR);
+                    }
+                    if (Version >= 22)
+                    {
+                        Slot.Sea.Read(BR);
+                        Slot.SkyLook = (SkyLooks)BR.ReadByte();
+                    }
+                    else if (Version >= 20)
+                    {
+                        Slot.Sea.SetPreset((SeaLooks)BR.ReadByte());
+                        Slot.SkyLook = (SkyLooks)BR.ReadByte();
                     }
                 }
             }
@@ -278,15 +530,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
+            if (MigrateWorld && Upgrade)
+            {
+                Slot.Write();
+            }
             return Slot;
+        }
+
+        static void ReadNames(BinaryReader BR, List<string> ListNames)
+        {
+            int Count = BR.ReadInt32();
+            for (int N = 0; N < Count; N++)
+            {
+                ListNames.Add(BR.ReadString());
+            }
+        }
+
+        static void WriteNames(BinaryWriter BW, List<string> ListNames)
+        {
+            BW.Write(ListNames.Count);
+            foreach (string SavedName in ListNames)
+            {
+                BW.Write(SavedName);
+            }
         }
 
         public void Write()
         {
+            WriteTo(Folder);
+        }
+
+        internal void WriteTo(string Folder)
+        {
             Directory.CreateDirectory(Folder);
             string PathName = Path.Combine(Folder, "world.bin");
-            using (FileStream Stream = new FileStream(PathName, FileMode.Create, FileAccess.Write))
+            string TemporaryPath = PathName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
+                using (FileStream Stream = new FileStream(TemporaryPath, FileMode.CreateNew, FileAccess.Write))
                 using (BinaryWriter BW = new BinaryWriter(Stream))
                 {
                     BW.Write((byte)'L');
@@ -309,6 +590,108 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BW.Write(ChunkMaxX);
                     BW.Write(ChunkMaxZ);
                     BW.Write(ElevationScale);
+                    BW.Write(Title);
+                    BW.Write(CharacterKey);
+                    WriteDroppedWeapons(BW);
+                    Weather.Save(BW);
+                    Entrances.Write(BW, false);
+                    BW.Write(ListBookmarks.Count);
+                    foreach (CameraBookmark SavedView in ListBookmarks)
+                    {
+                        SavedView.Write(BW);
+                    }
+                    BW.Write(Playtests.Count);
+                    foreach (SavedNpcPlaytest Test in Playtests)
+                    {
+                        Test.Write(BW);
+                    }
+                    BW.Write(CatalogPlacements.Count);
+                    foreach (CatalogPlacement Placement in CatalogPlacements)
+                    {
+                        Placement.Write(BW);
+                    }
+                    WriteNames(BW, ListFavoriteAssets);
+                    WriteNames(BW, ListRecentAssets);
+                    Logic.Write(BW);
+                    Sea.Write(BW);
+                    BW.Write((byte)SkyLook);
+                    BW.Flush();
+                    Stream.Flush(true);
+                }
+                File.Move(TemporaryPath, PathName, true);
+            }
+            finally
+            {
+                if (File.Exists(TemporaryPath))
+                {
+                    try
+                    {
+                        File.Delete(TemporaryPath);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+        }
+
+        internal void LoadDroppedWeapons(MapInfo Chunk)
+        {
+            if (DicDroppedWeaponsByChunk.TryGetValue(WorldStream.Key(Chunk.ChunkX, Chunk.ChunkZ), out List<DroppedWeapon> ListSavedWeapon))
+            {
+                foreach (DroppedWeapon SavedWeapon in ListSavedWeapon)
+                {
+                    Chunk.ListDroppedWeapon.Add(new DroppedWeapon(SavedWeapon.Weapon, SavedWeapon.Position));
+                }
+            }
+        }
+
+        internal void UpdateDroppedWeapons(MapInfo Chunk)
+        {
+            long ChunkKey = WorldStream.Key(Chunk.ChunkX, Chunk.ChunkZ);
+            if (Chunk.ListDroppedWeapon.Count == 0)
+            {
+                DicDroppedWeaponsByChunk.Remove(ChunkKey);
+            }
+            else
+            {
+                DicDroppedWeaponsByChunk[ChunkKey] = new List<DroppedWeapon>(Chunk.ListDroppedWeapon);
+            }
+        }
+
+        private void ReadDroppedWeapons(BinaryReader BR)
+        {
+            int ChunkCount = BR.ReadInt32();
+            for (int C = 0; C < ChunkCount; C++)
+            {
+                long ChunkKey = BR.ReadInt64();
+                int WeaponCount = BR.ReadInt32();
+                List<DroppedWeapon> ListSavedWeapon = new List<DroppedWeapon>();
+                for (int W = 0; W < WeaponCount; W++)
+                {
+                    Vector3 Position = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
+                    ListSavedWeapon.Add(new DroppedWeapon(CharacterSave.ReadWeapon(BR, null), Position));
+                }
+                DicDroppedWeaponsByChunk.Add(ChunkKey, ListSavedWeapon);
+            }
+        }
+
+        private void WriteDroppedWeapons(BinaryWriter BW)
+        {
+            BW.Write(DicDroppedWeaponsByChunk.Count);
+            foreach (KeyValuePair<long, List<DroppedWeapon>> SavedChunk in DicDroppedWeaponsByChunk)
+            {
+                BW.Write(SavedChunk.Key);
+                BW.Write(SavedChunk.Value.Count);
+                foreach (DroppedWeapon SavedWeapon in SavedChunk.Value)
+                {
+                    BW.Write(SavedWeapon.Position.X);
+                    BW.Write(SavedWeapon.Position.Y);
+                    BW.Write(SavedWeapon.Position.Z);
+                    CharacterSave.WriteWeapon(BW, SavedWeapon.Weapon);
                 }
             }
         }
@@ -330,6 +713,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class ForestRecipe
     {
+        // A missing model suppresses a generated tree at the same local coordinates.
+        internal readonly Dictionary<Vector2, ScatterSpot> TreeEdits = new Dictionary<Vector2, ScatterSpot>();
+        internal bool CanopyChanged;
         public string SetName = string.Empty;
         public int Seed;
         public float Density;

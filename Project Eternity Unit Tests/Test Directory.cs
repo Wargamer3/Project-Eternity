@@ -28,6 +28,7 @@ namespace ProjectEternity.UnitTests
 
             Directory.SetCurrentDirectory(GameBin);
             GameScreens.SorcererStreetScreen.Card.Init();
+            GameScreens.LifeSimScreen.LifeSimCharacterParams.Init();
         }
     }
 }

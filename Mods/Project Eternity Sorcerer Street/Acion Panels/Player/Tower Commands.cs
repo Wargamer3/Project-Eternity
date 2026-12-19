@@ -51,9 +51,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CheckpointIntro = new CheckpointAnimation(Map, "Fort Checkpoint");
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        public override void DoUpdate(GameTime gameTime)
         {
-            CheckpointIntro.Update(GameTime);
+            CheckpointIntro.Update(gameTime);
             bool Confirmed = InputHelper.InputConfirmPressed();
             if (!CheckpointAnnounced && (CheckpointIntro.Seconds >= 20d / 60 || Confirmed))
             {

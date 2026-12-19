@@ -98,7 +98,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
         
-            if (Owner.Movement.CurrentPose != Pose.Stand || Owner.Movement.Jumping.Phase != JumpPhases.Grounded || Owner.Movement.Sneak.Active || Owner.Movement.Swimming.Active || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active
+            if (Owner.Movement.CurrentPose != Pose.Stand || Owner.Movement.Jumping.Phase != JumpPhases.Grounded || Owner.Movement.Sneak.Active || Owner.Movement.Swimming.Active
+                || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active
                 || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem || Owner.Combat.Incapacitated || Owner.Movement.OnBike && !Owner.Movement.DungeonPose || Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive)
             {
                 return false;
@@ -232,7 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Advance(Owner, Velocity, Wish, Found, Point, Normal, Seconds);
         }
 
-        static bool GridContact(DungeonFloor Floor, Vector3 Origin, Vector3 Direction, out Vector3 Point, out Vector3 Normal)
+        internal static bool GridContact(DungeonFloor Floor, Vector3 Origin, Vector3 Direction, out Vector3 Point, out Vector3 Normal)
         {
             Point = Vector3.Zero;
             Normal = Vector3.Zero;
@@ -449,9 +450,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Elbow = ListNodes[Arm.Lower].ModelMatrix.Translation;
             Vector3 Guide = ElbowGuide(Shoulder, Elbow, Target, new Vector3(Outward * .8f, -.85f, -.15f), Weight);
             PlaceChain(Armature, ListNodes, Arm, Target, Guide, HandPose, HandSwing);
-            foreach (Finger Finger in Support.ListFingers)
+            foreach (Finger SupportFinger in Support.ListFingers)
             {
-                Armature.SetLocalMatrix(ListNodes[Finger.Node].Name, SeatMotion.Blend(ListNodes[Finger.Node].LocalMatrix, Finger.Rest, Weight));
+                Armature.SetLocalMatrix(ListNodes[SupportFinger.Node].Name, SeatMotion.Blend(ListNodes[SupportFinger.Node].LocalMatrix, SupportFinger.Rest, Weight));
             }
         
             Weapon Held = Owner.Combat.CurrentWeapon();
@@ -565,9 +566,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSaved.Clear();
             ListHands.Clear();
             ListLegs.Clear();
-            foreach (NodeInstance Node in ListNodes)
+            foreach (NodeInstance PoseNode in ListNodes)
             {
-                ListSaved.Add(Node.LocalMatrix);
+                ListSaved.Add(PoseNode.LocalMatrix);
             }
         
             Armature.SetPoseTransforms();

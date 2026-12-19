@@ -282,30 +282,15 @@ namespace ProjectEternity.Editors.CharacterEditor
                 for (int Q = 1; Q < frmQuoteEditor.lsVersusQuotes.Items.Count; Q++)
                     BW.Write((string)frmQuoteEditor.lsVersusQuotes.Items[Q]);
             }
-            Character.QuoteSet Quotes;
-            //Base quotes
-            for (int I = 0; I < 6; I++)
+            for (int Q = 0; Q < 6; Q++)
             {
                 if (frmQuoteEditor == null)
                 {
-                    BW.Write(0);
-                    BW.Write(0);
-                    BW.Write(string.Empty);
+                    new Character.QuoteSet().Write(BW);
                 }
                 else
                 {
-                    Quotes = (Character.QuoteSet)frmQuoteEditor.lvBaseQuotes.Items[I].Tag;
-
-                    BW.Write(Quotes.ListQuote.Count);
-                    for (int Q = 0; Q < Quotes.ListQuote.Count; Q++)
-                        BW.Write(Quotes.ListQuote[Q]);
-
-                    //Versus quotes.
-                    BW.Write(Quotes.ListQuoteVersus.Count);
-                    for (int Q = 0; Q < Quotes.ListQuoteVersus.Count; Q++)
-                        BW.Write(Quotes.ListQuoteVersus[Q]);
-
-                    BW.Write(Quotes.PortraitPath);
+                    frmQuoteEditor.ListBaseQuoteSet[Q].Write(BW);
                 }
             }
 
@@ -329,20 +314,9 @@ namespace ProjectEternity.Editors.CharacterEditor
                 {
                     if (!string.IsNullOrEmpty((string)frmQuoteEditor.dgvQuoteSets.Rows[R].Cells[0].EditedFormattedValue))
                     {
-                        Quotes = (Character.QuoteSet)frmQuoteEditor.dgvQuoteSets.Rows[R].Tag;
-
-                        BW.Write((string)frmQuoteEditor.dgvQuoteSets.Rows[R].Cells[0].EditedFormattedValue);
-
-                        BW.Write(Quotes.ListQuote.Count);
-                        for (int Q = 0; Q < Quotes.ListQuote.Count; Q++)
-                            BW.Write(Quotes.ListQuote[Q]);
-
-                        //Versus quotes.
-                        BW.Write(Quotes.ListQuoteVersus.Count);
-                        for (int Q = 0; Q < Quotes.ListQuoteVersus.Count; Q++)
-                            BW.Write(Quotes.ListQuoteVersus[Q]);
-
-                        BW.Write(Quotes.PortraitPath);
+                        DataGridViewRow AttackRow = frmQuoteEditor.dgvQuoteSets.Rows[R];
+                        BW.Write(Convert.ToString(AttackRow.Cells[0].EditedFormattedValue));
+                        frmQuoteEditor.GetAttackQuotes(AttackRow).Write(BW);
                     }
                 }
             }
@@ -513,14 +487,14 @@ namespace ProjectEternity.Editors.CharacterEditor
 
             //Base quotes
             for (int I = 0; I < 6; I++)
-                frmQuoteEditor.lvBaseQuotes.Items[I].Tag = LoadedCharacter.ArrayBaseQuoteSet[I];
+                frmQuoteEditor.ListBaseQuoteSet[I] = LoadedCharacter.ArrayBaseQuoteSet[I];
 
             //Attack quotes
             for (int i = 0; i < LoadedCharacter.DicAttackQuoteSet.Count; i++)
             {
                 KeyValuePair<string, Character.QuoteSet> NewQuoteSet = LoadedCharacter.DicAttackQuoteSet.ElementAt(i);
                 frmQuoteEditor.dgvQuoteSets.Rows.Add(NewQuoteSet.Key);
-                frmQuoteEditor.dgvQuoteSets.Rows[i].Tag = NewQuoteSet.Value;
+                frmQuoteEditor.DicAttackQuoteSetByRow[frmQuoteEditor.dgvQuoteSets.Rows[i]] = NewQuoteSet.Value;
             }
         }
 

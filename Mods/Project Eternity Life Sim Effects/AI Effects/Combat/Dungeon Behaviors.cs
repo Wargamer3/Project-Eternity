@@ -2,33 +2,41 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public sealed class DungeonSpellPositionBehavior : DungeonSpellPositionBehaviorBase
+    public sealed class DungeonMeleeBehavior : DungeonBehavior
     {
-        public override AIBehavior Copy()
+        public DungeonMeleeBehavior()
+            : base("Fight", "Dungeon Melee")
         {
-            DungeonSpellPositionBehavior Clone = new DungeonSpellPositionBehavior();
-            CopyTo(Clone);
-            return Clone;
         }
-    }
 
-    public sealed class DungeonSpellBehavior : DungeonSpellBehaviorBase
-    {
-        public override AIBehavior Copy()
-        {
-            DungeonSpellBehavior Clone = new DungeonSpellBehavior();
-            CopyTo(Clone);
-            return Clone;
-        }
-    }
-
-    public sealed class DungeonMeleeBehavior : DungeonMeleeBehaviorBase
-    {
         public override AIBehavior Copy()
         {
             DungeonMeleeBehavior Clone = new DungeonMeleeBehavior();
             CopyTo(Clone);
             return Clone;
+        }
+
+        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
+        {
+            if (Params != null && Params.Owner != null && Params.Owner.DungeonMind != null && Params.Owner.DungeonMind.CanFight)
+            {
+                EligibilityWeight = 40;
+            }
+            else
+            {
+                EligibilityWeight = 0;
+            }
+        }
+
+        public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
+        {
+            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
+            if (Params != null && Params.Owner != null && Params.Owner.DungeonMind != null)
+            {
+                ListSteps.Add(new DungeonFightStep(Params.Owner));
+            }
+
+            return ListSteps;
         }
     }
 

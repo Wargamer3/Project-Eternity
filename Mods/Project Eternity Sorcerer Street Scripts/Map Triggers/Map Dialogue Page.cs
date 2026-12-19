@@ -1,18 +1,22 @@
 using System.IO;
 using System.ComponentModel;
+using ProjectEternity.Core.Scene;
 using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>One page of a map script's dialogue: its text, the speaker's portrait animation and an optional voice.</summary>
     public sealed class MapDialoguePage
     {
+        private SceneDialoguePage.SpeakerSources _SpeakerSource;
+        private string _SpeakerName;
         private string _Text;
         private string _PortraitAnimationPath;
         private string _VoicePath;
 
         public MapDialoguePage()
         {
+            _SpeakerSource = SceneDialoguePage.SpeakerSources.FixedName;
+            _SpeakerName = string.Empty;
             _Text = string.Empty;
             _PortraitAnimationPath = string.Empty;
             _VoicePath = string.Empty;
@@ -20,6 +24,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public MapDialoguePage(BinaryReader BR)
         {
+            _SpeakerSource = (SceneDialoguePage.SpeakerSources)BR.ReadByte();
+            _SpeakerName = BR.ReadString();
             _Text = BR.ReadString();
             _PortraitAnimationPath = BR.ReadString();
             _VoicePath = BR.ReadString();
@@ -27,17 +33,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Write(BinaryWriter BW)
         {
+            BW.Write((byte)_SpeakerSource);
+            BW.Write(_SpeakerName);
             BW.Write(_Text);
             BW.Write(_PortraitAnimationPath);
             BW.Write(_VoicePath);
         }
 
-        public CharacterQuote GetQuote()
+        public DialogPhasePage GetDialogPhasePage(SorcererStreetMap DialogueMap)
         {
             CharacterQuote PageQuote = new CharacterQuote(_Text);
             PageQuote.AnimationPath = _PortraitAnimationPath;
             PageQuote.VoicePath = _VoicePath;
-            return PageQuote;
+            if (_SpeakerSource == SceneDialoguePage.SpeakerSources.StoryPlayer)
+            {
+                Player StoryPlayer = DialogueMap.GetStoryPlayer();
+                string CharacterPortraitAnimationPath = StoryPlayer.Inventory.Character.Character.PortraitAnimationPath;
+                if (CharacterPortraitAnimationPath.Length > 0)
+                {
+                    PageQuote.AnimationPath = CharacterPortraitAnimationPath;
+                }
+
+                return new DialogPhasePage(StoryPlayer.Name, PageQuote);
+            }
+
+            return new DialogPhasePage(_SpeakerName, PageQuote);
         }
 
         public override string ToString()
@@ -46,6 +66,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         #region Properties
+
+        [Category("Page")]
+        [Description("Who says the page: the name below, or the story player, whose name and character portrait are shown instead when the character has a dialogue portrait.")]
+        [DefaultValue(SceneDialoguePage.SpeakerSources.FixedName)]
+        public SceneDialoguePage.SpeakerSources SpeakerSource
+        {
+            get
+            {
+                return _SpeakerSource;
+            }
+            set
+            {
+                _SpeakerSource = value;
+            }
+        }
+
+        [Category("Page")]
+        [Description("Name shown above the text of the page when the speaker source is a fixed name.")]
+        [DefaultValue("")]
+        public string SpeakerName
+        {
+            get
+            {
+                return _SpeakerName;
+            }
+            set
+            {
+                _SpeakerName = value;
+            }
+        }
 
         [Category("Page")]
         [Description("Text of the page. The dialogue box wraps it to its width.")]

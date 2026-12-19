@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.ComponentModel;
 using System.Collections.Generic;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.AnimationScreen
 {
@@ -73,6 +74,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public abstract void Remove(int Key);
 
         public virtual void OnAnimationEditorLoad(AnimationClass ActiveAnimation)
+        {
+        }
+
+        /// <summary>
+        /// Loads the files the track draws or plays, so the frame that first shows it reads nothing. ReleaseResources frees them.
+        /// </summary>
+        public virtual void LoadResources(GraphicsDevice Graphics)
         {
         }
 

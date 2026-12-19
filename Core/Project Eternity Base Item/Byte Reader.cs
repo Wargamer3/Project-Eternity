@@ -57,110 +57,78 @@ namespace ProjectEternity.Core.Online
 
         public int ReadInt32()
         {
-            byte[] ArrayData = Read4Bytes();
-
-            fixed (byte* DataPointer = &ArrayData[0])
-            {
-                int* Int32Pointer = (int*)DataPointer;
-                return *Int32Pointer;
-            }
+            int Value;
+            Read4Bytes((byte*)&Value);
+            return Value;
         }
 
         public long ReadInt64()
         {
-            byte[] ArrayData = Read8Bytes();
-
-            fixed (byte* DataPointer = &ArrayData[0])
-            {
-                long* LongPointer = (long*)DataPointer;
-                return *LongPointer;
-            }
+            long Value;
+            Read8Bytes((byte*)&Value);
+            return Value;
         }
 
         public uint ReadUInt32()
         {
-            byte[] ArrayData = Read4Bytes();
-
-            fixed (byte* DataPointer = &ArrayData[0])
-            {
-                uint* UInt32Pointer = (uint*)DataPointer;
-                return *UInt32Pointer;
-            }
+            uint Value;
+            Read4Bytes((byte*)&Value);
+            return Value;
         }
 
         public ulong ReadUInt64()
         {
-            byte[] ArrayData = Read8Bytes();
-
-            fixed (byte* DataPointer = &ArrayData[0])
-            {
-                ulong* ULongPointer = (ulong*)DataPointer;
-                return *ULongPointer;
-            }
+            ulong Value;
+            Read8Bytes((byte*)&Value);
+            return Value;
         }
 
         public float ReadFloat()
         {
-            byte[] ArrayData = Read4Bytes();
-
-            fixed (byte* DataPointer = &ArrayData[0])
-            {
-                float* FloatPointer = (float*)DataPointer;
-                return *FloatPointer;
-            }
+            float Value;
+            Read4Bytes((byte*)&Value);
+            return Value;
         }
 
         public double ReadDouble()
         {
-            byte[] ArrayData = Read8Bytes();
-
-            fixed (byte* DataPointer = &ArrayData[0])
-            {
-                double* FloatPointer = (double*)DataPointer;
-                return *FloatPointer;
-            }
+            double Value;
+            Read8Bytes((byte*)&Value);
+            return Value;
         }
 
-        private byte[] Read4Bytes()
+        private void Read4Bytes(byte* DataPointer)
         {
-            byte[] ArrayData = new byte[4];
-            ArrayData[0] = ReadBuffer[ReadBufferPos];
-            ArrayData[1] = ReadBuffer[ReadBufferPos + 1];
-            ArrayData[2] = ReadBuffer[ReadBufferPos + 2];
-            ArrayData[3] = ReadBuffer[ReadBufferPos + 3];
-
-            if (BitConverter.IsLittleEndian)
+            for (int B = 0; B < 4; ++B)
             {
-                Array.Reverse(ArrayData);
+                if (BitConverter.IsLittleEndian)
+                {
+                    DataPointer[B] = ReadBuffer[ReadBufferPos + 3 - B];
+                }
+                else
+                {
+                    DataPointer[B] = ReadBuffer[ReadBufferPos + B];
+                }
             }
-
 
             ReadBufferPos += 4;
-
-            return ArrayData;
         }
 
-        private byte[] Read8Bytes()
+        private void Read8Bytes(byte* DataPointer)
         {
-            byte[] ArrayData = new byte[8];
-            ArrayData[0] = ReadBuffer[ReadBufferPos];
-            ArrayData[1] = ReadBuffer[ReadBufferPos + 1];
-            ArrayData[2] = ReadBuffer[ReadBufferPos + 2];
-            ArrayData[3] = ReadBuffer[ReadBufferPos + 3];
-            ArrayData[4] = ReadBuffer[ReadBufferPos + 4];
-            ArrayData[5] = ReadBuffer[ReadBufferPos + 5];
-            ArrayData[6] = ReadBuffer[ReadBufferPos + 6];
-            ArrayData[7] = ReadBuffer[ReadBufferPos + 7];
-
-            if (BitConverter.IsLittleEndian)
+            for (int B = 0; B < 8; ++B)
             {
-                Array.Reverse(ArrayData);
+                if (BitConverter.IsLittleEndian)
+                {
+                    DataPointer[B] = ReadBuffer[ReadBufferPos + 7 - B];
+                }
+                else
+                {
+                    DataPointer[B] = ReadBuffer[ReadBufferPos + B];
+                }
             }
 
-
             ReadBufferPos += 8;
-
-            return ArrayData;
         }
 
         public string ReadString()

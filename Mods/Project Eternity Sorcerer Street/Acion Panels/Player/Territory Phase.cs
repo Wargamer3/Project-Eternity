@@ -24,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly TerrainSorcererStreet ImmediateTerritory;
 
         private double AnimationTime;
+        private readonly TextWrapCache ChoiceHelpWrap;
 
         public ActionPanelTerritoryMenuPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
+            ChoiceHelpWrap = new TextWrapCache();
         }
 
         public ActionPanelTerritoryMenuPhase(SorcererStreetMap Map, int ActivePlayerIndex, bool AllTerritory, TerrainSorcererStreet ImmediateTerritory = null)
@@ -36,6 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.AllTerritory = AllTerritory;
             this.ImmediateTerritory = ImmediateTerritory;
+            ChoiceHelpWrap = new TextWrapCache();
 
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             PlayerAIParameter = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
@@ -87,194 +90,185 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListAccessibleTerritory = new List<TerrainSorcererStreet> { ImmediateTerritory };
             }
 
-            TerrainSorcererStreet BestTerritory = null;
-            int BestUpgradeLevel = 0;
-            int BestUpgradePrice = 0;
-            long BestUpgradeGain = 0;
-
-            foreach (TerrainSorcererStreet UpgradeTerritory in ListAccessibleTerritory)
+            AITerritoryCommands Decision = new AITerritoryCommands(Map, ActivePlayerIndex, ListAccessibleTerritory);
+            int LevelUpWeight = PlayerAIParameter.GetTerritoryCommandWeight(PlayerAIParameter.LandLevelUpCommand);
+            if (LevelUpWeight > 0 && !ActionPanelTerrainLevelUpCommands.CanUpgradeForAI(Decision))
             {
-                if (!ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, UpgradeTerritory))
-                {
-                    continue;
-                }
-
-                for (int L = UpgradeTerritory.LandLevel + 1; L <= 5; L++)
-                {
-                    int UpgradePrice = ActionPanelTerrainLevelUpCommands.GetFinalUpgradePrice(UpgradeTerritory, L);
-                    if (!PlayerAIParameter.IsWillingToPurchase(ActivePlayer.Gold, UpgradePrice))
-                    {
-                        continue;
-                    }
-
-                    long UpgradeGain = GetUpgradeGain(Map, UpgradeTerritory, L, UpgradePrice);
-                    if (UpgradeGain > BestUpgradeGain || (UpgradeGain > 0 && UpgradeGain == BestUpgradeGain && UpgradePrice < BestUpgradePrice))
-                    {
-                        BestTerritory = UpgradeTerritory;
-                        BestUpgradeLevel = L;
-                        BestUpgradePrice = UpgradePrice;
-                        BestUpgradeGain = UpgradeGain;
-                    }
-                }
+                LevelUpWeight = 0;
             }
 
-            TerrainSorcererStreet TerrainToChange = null;
-            string BestElement = "";
-            long BestChangeGain = BestUpgradeGain;
-            foreach (TerrainSorcererStreet ElementChangeTerritory in ListAccessibleTerritory)
+            int TerrainChangeWeight = PlayerAIParameter.GetTerritoryCommandWeight(PlayerAIParameter.TerrainChangeCommand);
+            if (TerrainChangeWeight > 0 && !ActionPanelTerrainChange.CanChangeTerrainForAI(Decision))
             {
-                string Element = ActionPanelTerrainChange.GetBestElementForAI(Map, ActivePlayer, ElementChangeTerritory, out long Gain);
-                if (Gain > BestChangeGain)
-                {
-                    BestChangeGain = Gain;
-                    BestElement = Element;
-                    TerrainToChange = ElementChangeTerritory;
-                }
+                TerrainChangeWeight = 0;
             }
 
-            if (TerrainToChange != null)
+            int MovementWeight = PlayerAIParameter.GetTerritoryCommandWeight(PlayerAIParameter.CreatureMovement);
+            if (MovementWeight > 0 && !ActionPanelCreatureMovement.CanMoveCreatureForAI(Decision))
             {
-                if (Choose != null)
-                {
-                    Choose.SetAITerrainChange(TerrainToChange, BestElement);
-                }
-                else if (ImmediateActions != null)
-                {
-                    ImmediateActions.SetAITerrainChange(BestElement);
-                }
-                return true;
+                MovementWeight = 0;
             }
 
-            if (BestTerritory != null)
+            int ExchangeWeight = PlayerAIParameter.GetTerritoryCommandWeight(PlayerAIParameter.CreatureExchangeCommand);
+            if (ExchangeWeight > 0 && (Choose == null || !ActionPanelCreatureExchange.CanExchangeCreatureForAI(Decision)))
             {
-                if (Choose != null)
-                {
-                    Choose.SetAITerritoryLevelUp(BestTerritory, BestUpgradeLevel);
-                }
-                else if (ImmediateActions != null)
-                {
-                    ImmediateActions.SetAITerritoryLevelUp(BestUpgradeLevel);
-                }
-                return true;
+                ExchangeWeight = 0;
             }
 
-            TerrainSorcererStreet MoveSource = null;
-            TerrainSorcererStreet MoveDestination = null;
-            double BestMoveValue = 0;
-            foreach (TerrainSorcererStreet SourceTerritory in ListAccessibleTerritory)
+            int AbilityWeight = PlayerAIParameter.GetTerritoryCommandWeight(PlayerAIParameter.CreatureAbility);
+            if (AbilityWeight > 0 && !ActionPanelUseTerritoryAbility.CanUseTerritoryAbilityForAI(Decision))
             {
-                foreach (TerrainSorcererStreet DestinationTerritory in ActionPanelCreatureMovement.GetTerritoryCreatureDestinations(Map, ActivePlayer, SourceTerritory))
-                {
-                    double MoveValue = ActionPanelCreatureMovement.GetMoveValue(Map, ActivePlayerIndex, SourceTerritory, DestinationTerritory);
-                    if (MoveValue > BestMoveValue)
-                    {
-                        BestMoveValue = MoveValue;
-                        MoveSource = SourceTerritory;
-                        MoveDestination = DestinationTerritory;
-                    }
-                }
+                AbilityWeight = 0;
             }
 
-            if (MoveSource != null)
-            {
-                if (Choose != null)
-                {
-                    Choose.SetAICreatureMovement(MoveSource, MoveDestination);
-                }
-                else if (ImmediateActions != null)
-                {
-                    ImmediateActions.SetAICreatureMovement(MoveDestination);
-                }
-                return true;
-            }
-
-            if (ImmediateTerritory == null && ChooseExchangeForAI(ListAccessibleTerritory, Choose))
-            {
-                return true;
-            }
-
-            TerrainSorcererStreet BestAbilitySource = null;
-            TerrainSorcererStreet BestAbilityTarget = null;
-            long BestAbilityValue = 0;
-            AISpellForecast Forecast = new AISpellForecast(Map, ActivePlayer, ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter.GetGoldReserve());
-            foreach (TerrainSorcererStreet AbilitySourceTerritory in ListAccessibleTerritory)
-            {
-                TerrainSorcererStreet AbilityTargetTerritory = Forecast.GetTerritoryAbilityTargetForAI(AbilitySourceTerritory, out long AbilityValue);
-                if (AbilityValue > BestAbilityValue)
-                {
-                    BestAbilityValue = AbilityValue;
-                    BestAbilitySource = AbilitySourceTerritory;
-                    BestAbilityTarget = AbilityTargetTerritory;
-                }
-            }
-
-            if (BestAbilitySource != null)
-            {
-                if (Choose != null)
-                {
-                    Choose.SetAITerritoryAbility(BestAbilitySource, BestAbilityTarget);
-                }
-                else if (ImmediateActions != null)
-                {
-                    ImmediateActions.SetAITerritoryAbility(BestAbilityTarget);
-                }
-                return true;
-            }
-            return false;
-        }
-
-        private bool ChooseExchangeForAI(List<TerrainSorcererStreet> ListAccessibleTerritory, ActionPanelChooseTerritory Choose)
-        {
-            TerrainSorcererStreet ExchangeTerritory = null;
-            CreatureCard BestReplacement = null;
-            double BestExchangeValue = 0;
-            foreach (TerrainSorcererStreet ExchangeSourceTerritory in ListAccessibleTerritory)
-            {
-                foreach (CreatureCard ReplacementCreature in ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ExchangeSourceTerritory))
-                {
-                    int Price = ActivePlayer.GetFinalCardCost(ReplacementCreature, Map);
-                    if (!PlayerAIParameter.IsWillingToPurchase(ActivePlayer.Gold, Price))
-                    {
-                        continue;
-                    }
-
-                    double ExchangeValue = ActionPanelCreatureExchange.GetExchangeValue(Map, ActivePlayer, ExchangeSourceTerritory, ReplacementCreature);
-                    if (ExchangeValue > BestExchangeValue)
-                    {
-                        ExchangeTerritory = ExchangeSourceTerritory;
-                        BestReplacement = ReplacementCreature;
-                        BestExchangeValue = ExchangeValue;
-                    }
-                }
-            }
-
-            if (ExchangeTerritory == null || Choose == null)
+            int TotalWeight = LevelUpWeight + TerrainChangeWeight + MovementWeight + ExchangeWeight + AbilityWeight;
+            if (TotalWeight == 0)
             {
                 return false;
             }
-            Choose.SetAICreatureExchange(ExchangeTerritory, BestReplacement);
+
+            int CommandRoll = RandomHelper.Next(TotalWeight);
+            if (CommandRoll < LevelUpWeight)
+            {
+                return ChooseUpgradeForAI(Decision, Choose, ImmediateActions);
+            }
+
+            CommandRoll -= LevelUpWeight;
+            if (CommandRoll < TerrainChangeWeight)
+            {
+                return ChooseTerrainChangeForAI(Decision, Choose, ImmediateActions);
+            }
+
+            CommandRoll -= TerrainChangeWeight;
+            if (CommandRoll < MovementWeight)
+            {
+                return ChooseCreatureMovementForAI(Decision, Choose, ImmediateActions);
+            }
+
+            CommandRoll -= MovementWeight;
+            if (CommandRoll < ExchangeWeight)
+            {
+                return ChooseCreatureExchangeForAI(Decision, Choose);
+            }
+
+            return ChooseTerritoryAbilityForAI(Decision, Choose, ImmediateActions);
+        }
+
+        private bool ChooseUpgradeForAI(AITerritoryCommands Decision, ActionPanelChooseTerritory Choose, ActionPanelTerritoryActions ImmediateActions)
+        {
+            if (!PlayerAIParameter.IsWillingToUseTerritoryCommand(PlayerAIParameter.LandLevelUpCommand))
+            {
+                return false;
+            }
+
+            TerrainSorcererStreet UpgradeTerritory = ActionPanelTerrainLevelUpCommands.GetUpgradeForAI(Decision, out int UpgradeLevel);
+            if (UpgradeTerritory == null)
+            {
+                return false;
+            }
+
+            if (Choose != null)
+            {
+                Choose.SetAITerritoryLevelUp(UpgradeTerritory, UpgradeLevel);
+            }
+            else
+            {
+                ImmediateActions.SetAITerritoryLevelUp(UpgradeLevel);
+            }
+
             return true;
         }
 
-        public static long GetUpgradeGain(SorcererStreetMap Map, TerrainSorcererStreet Territory, int UpgradeLevel, int UpgradePrice)
+        private bool ChooseTerrainChangeForAI(AITerritoryCommands Decision, ActionPanelChooseTerritory Choose, ActionPanelTerritoryActions ImmediateActions)
         {
-            int ChainLevel = Map.GetTerrainChainLevel(Territory);
-            int CurrentLandValue = Territory.CalculateValue(ChainLevel);
-            int LandValue = Territory.CalculateValue(ChainLevel, UpgradeLevel);
-            int CurrentToll = GetUpgradeToll(Territory, ChainLevel, Territory.LandLevel);
-            int Toll = GetUpgradeToll(Territory, ChainLevel, UpgradeLevel);
-            return Convert.ToInt64(LandValue) - CurrentLandValue + Toll - CurrentToll - UpgradePrice;
-        }
-
-        private static int GetUpgradeToll(TerrainSorcererStreet Territory, int ChainLevel, int LandLevel)
-        {
-            if (Territory.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TollLimit)
+            if (!PlayerAIParameter.IsWillingToUseTerritoryCommand(PlayerAIParameter.TerrainChangeCommand))
             {
-                return 0;
+                return false;
             }
 
-            int Toll = Territory.CalculateToll(ChainLevel, LandLevel, Territory.DefendingCreature);
-            return ActionPanelPayTollPhase.ApplyTollModifiers(Territory, Toll);
+            TerrainSorcererStreet ChangedTerritory = ActionPanelTerrainChange.GetTerrainChangeForAI(Decision, out string NewElement);
+            if (ChangedTerritory == null)
+            {
+                return false;
+            }
+
+            if (Choose != null)
+            {
+                Choose.SetAITerrainChange(ChangedTerritory, NewElement);
+            }
+            else
+            {
+                ImmediateActions.SetAITerrainChange(NewElement);
+            }
+
+            return true;
+        }
+
+        private bool ChooseCreatureMovementForAI(AITerritoryCommands Decision, ActionPanelChooseTerritory Choose, ActionPanelTerritoryActions ImmediateActions)
+        {
+            if (!PlayerAIParameter.IsWillingToUseTerritoryCommand(PlayerAIParameter.CreatureMovement))
+            {
+                return false;
+            }
+
+            TerrainSorcererStreet MoveSource = ActionPanelCreatureMovement.GetMovementForAI(Decision, out TerrainSorcererStreet MoveDestination);
+            if (MoveSource == null)
+            {
+                return false;
+            }
+
+            if (Choose != null)
+            {
+                Choose.SetAICreatureMovement(MoveSource, MoveDestination);
+            }
+            else
+            {
+                ImmediateActions.SetAICreatureMovement(MoveDestination);
+            }
+
+            return true;
+        }
+
+        private bool ChooseCreatureExchangeForAI(AITerritoryCommands Decision, ActionPanelChooseTerritory Choose)
+        {
+            if (!PlayerAIParameter.IsWillingToUseTerritoryCommand(PlayerAIParameter.CreatureExchangeCommand))
+            {
+                return false;
+            }
+
+            TerrainSorcererStreet ExchangeTerritory = ActionPanelCreatureExchange.GetExchangeForAI(Decision, out CreatureCard Replacement);
+            if (ExchangeTerritory == null)
+            {
+                return false;
+            }
+
+            Choose.SetAICreatureExchange(ExchangeTerritory, Replacement);
+            return true;
+        }
+
+        private bool ChooseTerritoryAbilityForAI(AITerritoryCommands Decision, ActionPanelChooseTerritory Choose, ActionPanelTerritoryActions ImmediateActions)
+        {
+            if (!PlayerAIParameter.IsWillingToUseTerritoryCommand(PlayerAIParameter.CreatureAbility))
+            {
+                return false;
+            }
+
+            TerrainSorcererStreet AbilitySource = ActionPanelUseTerritoryAbility.GetTerritoryAbilityForAI(Decision, out TerrainSorcererStreet AbilityTarget);
+            if (AbilitySource == null)
+            {
+                return false;
+            }
+
+            if (Choose != null)
+            {
+                Choose.SetAITerritoryAbility(AbilitySource, AbilityTarget);
+            }
+            else
+            {
+                ImmediateActions.SetAITerritoryAbility(AbilityTarget);
+            }
+
+            return true;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -423,7 +417,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int TextWidth = BoxWidth - 60;
 
             MenuHelper.DrawNamedBox(g, "Command", new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
-            TextHelper.DrawTextMultiline(g, Map.fntMenuText, TextHelper.FitToWidth(Map.fntMenuText, ListNextChoice[ActionMenuCursor].ToString(), TextWidth), TextHelper.TextAligns.Left, InfoBoxX + BoxWidth / 2, InfoBoxY + 5, TextWidth, SorcererStreetMap.TextColor);
+            TextHelper.DrawTextMultiline(g, Map.fntMenuText, ChoiceHelpWrap.WrapToWidth(Map.fntMenuText, ListNextChoice[ActionMenuCursor].ToString(), TextWidth), TextHelper.TextAligns.Left, InfoBoxX + BoxWidth / 2, InfoBoxY + 5, TextWidth, SorcererStreetMap.TextColor);
         }
 
         private static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTime, float ExtraAnimationScale)

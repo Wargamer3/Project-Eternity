@@ -4,59 +4,6 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public class SleepInBedInteraction : LifeInteraction
-    {
-        public override string Name => "SleepInBedAction";
-
-        public override void Offer(InteractionContext Context, List<InteractionChoice> Choices)
-        {
-            FurnitureItem Box;
-            if (Context == null)
-            {
-                Box = null;
-            }
-            else
-            {
-                Box = Context.Target as FurnitureItem;
-            }
-            if (Context == null || Box == null || Context.Other != null || !FurnitureUse.IsBed(Box))
-            {
-                return;
-            }
-
-            PlayerCharacter Who = Context.Actor;
-            MapInfo Map = Context.Area;
-            Choices.Add(new InteractionChoice { Label = "Sleep", Order = 10, Run = () => SleepInBedInteraction.QueueSleep(Who, Box, Map) });
-            Choices.Add(new InteractionChoice { Label = "Sleep until healed", Order = 11, Run = () => SleepInBedInteraction.QueueSleep(Who, Box, Map, true) });
-        }
-
-        public static void QueueSleep(PlayerCharacter Character, FurnitureItem Furniture, MapInfo Map, bool UntilHealed = false)
-        {
-            string FurnitureName;
-
-            if (Furniture == null)
-            {
-                FurnitureName = "";
-            }
-            else
-            {
-                FurnitureName = Furniture.Interaction;
-            }
-
-            CatalogItem Card = BuildCatalog.Find(FurnitureName);
-            int Comfort;
-            if (Card == null)
-            {
-                Comfort = 0;
-            }
-            else
-            {
-                Comfort = Card.Comfort;
-            }
-            FurnitureUse.QueueUse(Character, Furniture, Map, "Sleep", new SleepInBedAction(Character, Comfort, UntilHealed));
-        }
-    }
-
     public class SleepInBedAction : LifeSimStep
     {
         bool EnteredBed;
@@ -81,7 +28,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.UntilHealed = UntilHealed;
         }
 
-        internal override string RestingClip()
+        internal override void PrepareClips()
+        {
+            Owner.Movement.BedRest.PrepareClips(Owner.Animation.BodyModel);
+        }
+
+        internal override string HeldClip()
         {
             if (EnteredBed && Owner.Movement.BedRest.Progress < 1f)
             {
@@ -177,6 +129,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
             Resting.Sleep(Owner.Life, Comfort, Owner.SimHour, null);
+            ConditionRules.RecoverFromNightRest(Owner);
+            Owner.Combat.PrepareSpellSlots();
             Owner.DayAttackBonus = Owner.Life.AttackNow(Owner.SimHour);
             Owner.DayCraftBonus = Owner.Life.CraftNow(Owner.SimHour);
         }

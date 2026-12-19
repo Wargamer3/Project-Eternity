@@ -115,23 +115,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<FurnitureItem> LooseFurniture;
         internal readonly List<LifeSimStep> PrivateFurnitureUsers;
         public readonly List<BuildingItem> LooseBuildings;
+        internal readonly List<DroppedWeapon> ListDroppedWeapon;
         public readonly List<GatherNode> ResourceNodes;
         public List<BuildingZone> Zones;
         public readonly List<WaterVolume> Water;
         public WaterTracks Tracks;
+        internal int EditorPropViews;
         public int ChunkX;
         public int ChunkZ;
         public GroundKind Kind;
         public bool HeaderReady;
         public bool BodyReady;
+        internal long GroundBodyOffset;
+        internal int StoredChunkFormat;
+        internal bool HasStoredExcavation;
+        internal long PreparationStarted;
         public HeightField Heights;
         public string GridPath = string.Empty;
         public string MeshPath = string.Empty;
         public List<MeshBand> Bands;
         public int ActiveBand = -1;
+        internal WorldSlot TerrainSlot;
         public ForestRecipe Forest;
         public List<LandmarkHeader> Landmarks;
         public List<ScatterSpot> Scatter;
+        internal TreelineCover Treeline;
         public readonly List<PlayerCharacter> People;
         public bool ViewReady;
         public Vector3[] MeshVertices;
@@ -161,6 +169,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListMarker = new List<WorldMarker>();
             LooseFurniture = new List<FurnitureItem>();
             LooseBuildings = new List<BuildingItem>();
+            ListDroppedWeapon = new List<DroppedWeapon>();
             ResourceNodes = new List<GatherNode>();
             Zones = new List<BuildingZone>();
             Water = new List<WaterVolume>();
@@ -189,6 +198,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Structures = Live.Structures;
                 Lots = Live.Lots;
             }
+        }
+
+        internal bool DropHeldWeapon(PlayerCharacter Holder, Weapon HeldWeapon)
+        {
+            if (Holder.SharedMapContex.CurrentMapInfo != this || !Holder.Combat.IsHoldingWeapon(HeldWeapon))
+            {
+                return false;
+            }
+            AddDroppedWeapon(HeldWeapon, Holder.Position);
+            Holder.Combat.RemoveHeldWeapon(HeldWeapon);
+            return true;
+        }
+
+        internal void AddDroppedWeapon(Weapon Weapon, Vector3 Position)
+        {
+            ListDroppedWeapon.Add(new DroppedWeapon(Weapon, Position));
+            WorldStream.UpdateDroppedWeapons(this);
+        }
+
+        internal bool CanPickUpDroppedWeapon(PlayerCharacter Character, DroppedWeapon Drop)
+        {
+            if (!ListDroppedWeapon.Contains(Drop) || Character.Combat.IsRestrained())
+            {
+                return false;
+            }
+            int Hands = 1;
+            if (Drop.Weapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                Hands = 2;
+            }
+            return Character.Combat.GetFreeHandCount() >= Hands && Character.Inventory.CanCarryAdditionalWeapon(Drop.Weapon);
+        }
+
+        internal bool PickUpDroppedWeapon(PlayerCharacter Character, DroppedWeapon Drop)
+        {
+            if (!CanPickUpDroppedWeapon(Character, Drop))
+            {
+                return false;
+            }
+            ListDroppedWeapon.Remove(Drop);
+            WorldStream.UpdateDroppedWeapons(this);
+            Character.Combat.PickUpHeldWeapon(Drop.Weapon);
+            return true;
         }
 
         public PieceSelection SelectPieces(Vector3 LocalPosition)

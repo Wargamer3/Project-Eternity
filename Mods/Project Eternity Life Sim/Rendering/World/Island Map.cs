@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int Fallback = 256;
 
         static Texture2D Picture;
+        static Texture2D RoadOverlay;
+        static Vector2[][] ArrayMappedRoutes;
         static string Loaded;
         static float OriginX;
         static float OriginZ;
@@ -132,27 +134,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            DrawRoadOverlay(g, Map);
             Frame(g, Pixel, Map);
-            Vector2[][] ArrayRoads = RoadRibbon.Routes;
-            for (int R = 0; R < ArrayRoads.Length; R++)
-            {
-                Vector2[] ArrayLine = ArrayRoads[R];
-                if (ArrayLine == null)
-                {
-                    continue;
-                }
-
-                for (int L = 1; L < ArrayLine.Length; L++)
-                {
-                    Vector2 From = Place(ArrayLine[L - 1].X, ArrayLine[L - 1].Y, OriginX, OriginZ, SpanX, SpanZ, Map);
-                    Vector2 To = Place(ArrayLine[L].X, ArrayLine[L].Y, OriginX, OriginZ, SpanX, SpanZ, Map);
-                    if (Clip(ref From, ref To, Map))
-                    {
-                        g.DrawLine(Pixel, From, To, new Color(92, 72, 42), 2);
-                    }
-                }
-            }
-
             float RiderX;
             float RiderZ;
             bool Riding = Here(Who, out RiderX, out RiderZ);
@@ -234,6 +217,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TextHelper.DrawText(g, Called, Text, Color.White);
+        }
+
+        static void DrawRoadOverlay(CustomSpriteBatch g, Rectangle Map)
+        {
+            Vector2[][] ArrayRoutes = RoadRibbon.Routes;
+            if (ArrayRoutes.Length == 0)
+            {
+                return;
+            }
+            if (ArrayMappedRoutes != ArrayRoutes || RoadOverlay == null || RoadOverlay.IsDisposed || RoadOverlay.GraphicsDevice != g.GraphicsDevice
+                || RoadOverlay.Width != Map.Width || RoadOverlay.Height != Map.Height)
+            {
+                if (RoadOverlay != null)
+                {
+                    RoadOverlay.Dispose();
+                }
+                Rectangle Sheet = new Rectangle(0, 0, Map.Width, Map.Height);
+                Vector2[][] ArrayLines = new Vector2[ArrayRoutes.Length][];
+                for (int R = 0; R < ArrayRoutes.Length; R++)
+                {
+                    Vector2[] ArrayLine = ArrayRoutes[R];
+                    ArrayLines[R] = new Vector2[ArrayLine.Length];
+                    for (int P = 0; P < ArrayLine.Length; P++)
+                    {
+                        ArrayLines[R][P] = Place(ArrayLine[P].X, ArrayLine[P].Y, OriginX, OriginZ, SpanX, SpanZ, Sheet);
+                    }
+                }
+                RoadSurfaceMesh Roads = RoadSurfaceMesh.FromRoutes(ArrayLines, 1f);
+                RoadOverlay = new Texture2D(g.GraphicsDevice, Map.Width, Map.Height);
+                RoadOverlay.SetData(Roads.Pixels(Map.Width, Map.Height, new Color(92, 72, 42)));
+                ArrayMappedRoutes = ArrayRoutes;
+            }
+            g.Draw(RoadOverlay, Map, Color.White);
         }
 
         static void Ensure(GraphicsDevice Device, WorldSlot Slot)

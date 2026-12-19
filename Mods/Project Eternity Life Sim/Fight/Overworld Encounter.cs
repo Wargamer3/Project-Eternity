@@ -1,253 +1,228 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public static class OverworldSpellTargeting
+    /// <summary>A yes or no question put to a character during a fight, with its answer once it is given.</summary>
+    public sealed class EncounterDecision
     {
-        private enum TargetIntent { None, Hostile, Allied, }
+        public readonly PlayerCharacter Character;
+        public readonly string Prompt;
+        public readonly string AcceptLabel;
+        public readonly string DeclineLabel;
+        public bool Answered;
+        public bool Accepted;
 
-        public static List<PlayerCharacter> TargetOptions(PlayerCharacter Caster, SpellCard Card, IEnumerable<PlayerCharacter> Bodies, CombatRelations Relations)
+        public EncounterDecision(PlayerCharacter Character, string Prompt, string AcceptLabel, string DeclineLabel)
         {
-            if (Caster == null)
-            {
-                throw new ArgumentNullException(nameof(Caster));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            if (Bodies == null)
-            {
-                throw new ArgumentNullException(nameof(Bodies));
-            }
-
-            StrikeRoll Probe = ProbeSpell(Caster, Card);
-            TargetIntent Intent = IntentOf(Probe, Card);
-            if (Intent == TargetIntent.None)
-            {
-                return new List<PlayerCharacter> { null };
-            }
-
-            float RangeFeet = EffectiveRangeFeet(Card, Probe);
-            List<PlayerCharacter> ListOptions = new List<PlayerCharacter>();
-            foreach (PlayerCharacter ActiveBody in Bodies)
-            {
-                if (ActiveBody == null || (ActiveBody.CurrentHP <= 0 && !CanTargetAtZeroHP(ActiveBody, Probe)))
-                {
-                    continue;
-                }
-
-                bool ValidRelationship;
-                if (Intent == TargetIntent.Hostile)
-                {
-                    ValidRelationship = Relations != null && Relations.IsHostile(Caster, ActiveBody);
-                }
-                else
-                {
-                    ValidRelationship = ActiveBody == Caster || (Relations != null && Relations.IsAlliedForSupport(Caster, ActiveBody));
-                }
-                if (!ValidRelationship)
-                {
-                    continue;
-                }
-
-                float Distance = Vector3.Distance(Caster.Position, ActiveBody.Position);
-                if (RangeFeet > 0f && Distance > PracticeMath.ToUnits(RangeFeet))
-                {
-                    continue;
-                }
-
-                ListOptions.Add(ActiveBody);
-            }
-
-            return ListOptions;
+            this.Character = Character;
+            this.Prompt = Prompt;
+            this.AcceptLabel = AcceptLabel;
+            this.DeclineLabel = DeclineLabel;
         }
 
-        public static bool IsValidRelationship(PlayerCharacter Caster, SpellCard Card, PlayerCharacter Target, CombatRelations Relations)
+        public void Answer(bool Accept)
         {
-            if (Caster == null)
-            {
-                throw new ArgumentNullException(nameof(Caster));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            return IsValidRelationship(Caster, Card, Target, Relations, ProbeSpell(Caster, Card));
+            Answered = true;
+            Accepted = Accept;
         }
+    }
 
-        internal static bool CanTargetAtZeroHP(PlayerCharacter Target, StrikeRoll Probe)
+    internal sealed class TemporaryHitPointOffer
+    {
+        internal readonly PlayerCharacter Recipient;
+        internal readonly int Amount;
+        internal readonly string Source;
+        internal readonly bool ExpiresAtTurnStart;
+
+        internal TemporaryHitPointOffer(PlayerCharacter Recipient, int Amount, string Source, bool ExpiresAtTurnStart)
         {
-            if (Target == null || Probe == null || Target.Combat.Dead || Target.CurrentHP > 0)
-            {
-                return false;
-            }
-
-            return (Probe.HealAmount > 0 && (Target.Combat.KnockedOut || Target.Combat.Dying)) || (Probe.ClearDying && Target.Combat.Dying);
-        }
-
-        internal static bool IsValidRelationship(PlayerCharacter Caster, SpellCard Card, PlayerCharacter Target, CombatRelations Relations, StrikeRoll Probe)
-        {
-            if (Caster == null)
-            {
-                throw new ArgumentNullException(nameof(Caster));
-            }
-
-            if (Card == null)
-            {
-                throw new ArgumentNullException(nameof(Card));
-            }
-
-            if (Probe == null)
-            {
-                throw new ArgumentNullException(nameof(Probe));
-            }
-
-            return IsValidRelationship(Caster, Card, Target, Probe, Relations != null && Target != null && Relations.IsHostile(Caster, Target), Target == Caster || Relations != null && Target != null
-                && Relations.IsAlliedForSupport(Caster, Target));
-        }
-
-        internal static bool IsValidRelationship(PlayerCharacter Caster, SpellCard Card, PlayerCharacter Target, StrikeRoll Probe, bool IsHostile, bool IsAllied)
-        {
-            TargetIntent Intent = IntentOf(Probe, Card);
-            if (Intent == TargetIntent.None)
-            {
-                return Target == null;
-            }
-
-            if (Target == null)
-            {
-                return false;
-            }
-
-            if (Intent == TargetIntent.Hostile)
-            {
-                return IsHostile;
-            }
-
-            return IsAllied;
-        }
-
-        private static TargetIntent IntentOf(StrikeRoll Probe, SpellCard Card)
-        {
-            if (Probe.IsSpellAttack || !string.IsNullOrEmpty(Probe.Save) || Probe.Automatic)
-            {
-                return TargetIntent.Hostile;
-            }
-
-            foreach (DamagePacket ActivePacket in Probe.Packets)
-            {
-                if (ActivePacket.When != "Break")
-                {
-                    return TargetIntent.Hostile;
-                }
-            }
-
-            foreach (RollCondition ActiveCondition in Probe.Conditions)
-            {
-                if (BattleCondition.Harms(ActiveCondition))
-                {
-                    return TargetIntent.Hostile;
-                }
-            }
-
-            if (Probe.HealAmount > 0 || Probe.ClearDying || !string.IsNullOrEmpty(Probe.RecoverPersistent) || Probe.GrantArmor > 0 || Probe.GrantHardness > 0 || Probe.GrantItem > 0
-                || Probe.GrantImages > 0 || Probe.GrantResistance > 0 || Probe.NextDamage > 0)
-            {
-                return TargetIntent.Allied;
-            }
-
-            foreach (RollCondition ActiveCondition in Probe.Conditions)
-            {
-                BattleCondition.Ensure(ActiveCondition);
-                if (ActiveCondition.Help)
-                {
-                    return TargetIntent.Allied;
-                }
-            }
-
-            if (Card.RangeFeet > 0f)
-            {
-                return TargetIntent.Hostile;
-            }
-
-            return TargetIntent.None;
-        }
-
-        private static StrikeRoll ProbeSpell(PlayerCharacter Caster, SpellCard Card)
-        {
-            StrikeRoll Probe = new StrikeRoll();
-            Probe.Who = Caster;
-            if (Card.Cantrip)
-            {
-                Probe.SpellRank = PracticeMath.CantripRank(Caster.Level);
-            }
-            else
-            {
-                Probe.SpellRank = Card.BaseRank;
-            }
-            Probe.Trigger = "Cast";
-            List<Trait> ListSelectedTraits;
-
-            if (Card.Spell == null)
-            {
-                ListSelectedTraits = null;
-            }
-            else
-            {
-                ListSelectedTraits = new List<Trait>
-                {
-                    Card.Spell
-                };
-            }
-
-            FightRoll.RunTraits(ListSelectedTraits, Probe);
-            return Probe;
-        }
-
-        private static float EffectiveRangeFeet(SpellCard Card, StrikeRoll Probe)
-        {
-            float RangeFeet = Card.RangeFeet;
-            if (Probe.IsSpellAttack)
-            {
-                float SpellAttackRange;
-                if (Probe.RangeFeet <= 0f)
-                {
-                    SpellAttackRange = 30f;
-                }
-                else
-                {
-                    SpellAttackRange = Probe.RangeFeet;
-                }
-                if (RangeFeet <= 0f || SpellAttackRange < RangeFeet)
-                {
-                    RangeFeet = SpellAttackRange;
-                }
-            }
-
-            return RangeFeet;
+            this.Recipient = Recipient;
+            this.Amount = Amount;
+            this.Source = Source;
+            this.ExpiresAtTurnStart = ExpiresAtTurnStart;
         }
     }
 
     public sealed class OverworldEncounter
     {
-        private readonly Dictionary<PlayerCharacter, AIObjective> ObjectivesByCharacter;
-        private bool Ended;
+        private enum DisplacementModes { WithinReach, StraightPush, DirectedPush, ForcedPush, ChosenPush }
 
-        public readonly MapInfo Area;
-        public readonly Skirmish Fight;
-
-        public OverworldEncounter(MapInfo Area, IList<PlayerCharacter> Participants, CombatRelations Relations)
+        private sealed class DisplacementChoice
         {
-            ObjectivesByCharacter = new Dictionary<PlayerCharacter, AIObjective>();
+            public readonly PlayerCharacter Chooser;
+            public readonly PlayerCharacter MovedCharacter;
+            public readonly float Distance;
+            public readonly float Reach;
+            public readonly Vector3 PushDirection;
+            public readonly float PushStep;
+            public readonly CombatPushRule PushRule;
+            public readonly DisplacementModes Mode;
+            public readonly bool AllowsThroughChooser;
+            public readonly CombatPushConfirmation Confirmation;
+
+            public DisplacementChoice(PlayerCharacter Chooser, PlayerCharacter MovedCharacter, CombatPushConfirmation Confirmation)
+            {
+                this.Chooser = Chooser;
+                this.MovedCharacter = MovedCharacter;
+                this.Confirmation = Confirmation;
+            }
+
+            public DisplacementChoice(PlayerCharacter Chooser, PlayerCharacter MovedCharacter, float Distance, float Reach,
+                Vector3 PushDirection, float PushStep, CombatPushRule PushRule, DisplacementModes Mode, bool AllowsThroughChooser = false)
+            {
+                this.Chooser = Chooser;
+                this.MovedCharacter = MovedCharacter;
+                this.Distance = Distance;
+                this.Reach = Reach;
+                this.PushDirection = PushDirection;
+                this.PushStep = PushStep;
+                this.PushRule = PushRule;
+                this.Mode = Mode;
+                this.AllowsThroughChooser = AllowsThroughChooser;
+            }
+        }
+
+        private sealed class MovementReactionState
+        {
+            public readonly PlayerCharacter Mover;
+            public readonly HashSet<PlayerCharacter> Reacted;
+            public readonly HashSet<PlayerCharacter> Contested;
+            // The contests the hostile combatants oppose to the move, as it starts.
+            public readonly List<MovementContest> ListContest;
+            public readonly bool ProvokesReactions;
+            public MapInfo Frame;
+            public Vector3 PreviousPosition;
+            public Vector3 Departure;
+            public float DistanceSinceDeparture;
+            public bool LeftStartingSpace;
+
+            // The stretch walked since the last check, and the reactions offered for the space the mover is leaving along it.
+            public Vector3 StretchStart;
+            public Vector3 StretchEnd;
+            public EncounterMovementReactions SpaceReactions;
+
+            public MovementReactionState(PlayerCharacter Mover, bool ProvokesReactions, List<MovementContest> ListContest)
+            {
+                this.Mover = Mover;
+                Reacted = new HashSet<PlayerCharacter>();
+                Contested = new HashSet<PlayerCharacter>();
+                this.ListContest = ListContest;
+                this.ProvokesReactions = ProvokesReactions;
+                Frame = Mover.SharedMapContex.CurrentMapInfo;
+                PreviousPosition = Mover.Position;
+                Departure = Mover.Position;
+            }
+        }
+
+        // Each new turn is announced this long before its combatant acts, so everyone sees who takes it.
+        public const double TurnAnnouncementSeconds = 1d;
+        // In real time, what counts in turns, such as cooldowns and conditions, counts once per this many seconds.
+        public const double RealTimeRoundSeconds = 6d;
+        // How far into another creature's space a move may end, for a walk that stops within a unit of its goal.
+        private const float SpaceTolerance = 1f;
+        // A creature diagonal to a Medium attacker stands this much farther than the reach of a 5-foot square, and a walk ends within a unit of its goal.
+        private const float DiagonalReachFeet = 2.2f;
+
+        private readonly Dictionary<PlayerCharacter, AIObjective> DicCombatObjectiveByCharacter;
+        // The summoned creatures to banish once no loop goes through the combatants.
+        private readonly List<PlayerCharacter> ListPendingBanishment;
+        // Set by the encounter manager while a local player has a character in the fight: only they see the announcement, so only then do turns wait for it.
+        public bool AnnouncesTurns;
+        private PlayerCharacter _AnnouncedCombatant;
+        private int AnnouncedRound;
+        private double TurnAnnouncementSecondsLeft;
+        public PlayerCharacter AnnouncedCombatant { get { return _AnnouncedCombatant; } }
+        public bool AnnouncingTurn { get { return TurnAnnouncementSecondsLeft > 0d; } }
+        private readonly List<UnarmedStrikePairPlayback> ListStrikePlayback;
+        private readonly List<EncounterWeaponFlight> ListWeaponFlight;
+        private readonly List<PlayerCharacter> ListInitiativeStanceChooser;
+        private readonly Queue<AreaDamageStepChoice> PendingAreaDamage;
+        private readonly Queue<DefensiveRollChoice> PendingDefensiveRoll;
+        private readonly List<EncounterSequence> ListActiveSequence;
+        // The swings of the Strikes waiting to reach their targets, counted down each frame.
+        private readonly List<StrikeContact> ListStrikeContact;
+        private EncounterPairedMovement PairedMovement;
+        private EncounterDecision PendingEncounterDecision;
+        private readonly Queue<TemporaryHitPointOffer> PendingTemporaryHitPoints;
+        private int InitiativeStanceIndex;
+        private PlayerCharacter StartTurnStanceChooser;
+        private PlayerCharacter TurnEndConditionChooser;
+        internal readonly List<CharacterCapability> ListSharedCapability;
+        private bool Ended;
+        internal bool HasEnded => Ended;
+        private UnarmedStrikePairPlayback ActiveStrikePair;
+        private DisplacementChoice PendingDisplacement;
+        private EncounterJumpStep ActiveJump;
+        private EncounterSurfaceStride ActiveSurfaceStride;
+        private AirEndpoint HeldAirEndpoint;
+        private Vector3 FollowDisplacement;
+        private EncounterActivity ActiveActivity;
+        private readonly Dictionary<PlayerCharacter, MovementReactionState> DicMovementReactionByMover;
+        // The last walk each combatant began in real time, which its next decisions may revise while it lasts.
+        private readonly Dictionary<PlayerCharacter, FollowPath> DicRealTimeWalkByWalker;
+        // The combatant whose walk stopped for the decision being taken, if any.
+        private PlayerCharacter RevisingWalker;
+        private MovementContestChoice PendingMovementContest;
+
+        public readonly Skirmish Fight;
+        // In real time every combatant acts at once, without initiative turns, and the AI plays each of them.
+        public readonly bool RealTime;
+        private double RealTimeRoundElapsed;
+        // In real time, the player stopped the fight to give orders: nothing in the world moves until it resumes.
+        private bool PausedForOrders;
+        // In real time, the actions each decision starts with: those the combatant had as the current round started.
+        private readonly Dictionary<PlayerCharacter, int> DicActionsPerDecisionByCombatant;
+
+        private sealed class AirEndpoint
+        {
+            internal readonly PlayerCharacter Character;
+            internal readonly EncounterWallRun Rules;
+            internal readonly Vector3 Position;
+            // The chunk whose frame Position is in.
+            internal readonly MapInfo Frame;
+            internal readonly int ActionsAtEndpoint;
+            internal bool UsedFreeAction;
+
+            internal AirEndpoint(PlayerCharacter Character, EncounterWallRun Rules)
+            {
+                this.Character = Character;
+                this.Rules = Rules;
+                Position = Character.Position;
+                Frame = CombatFrame.FrameOf(Character);
+                ActionsAtEndpoint = Character.Combat.EncounterActionsLeft;
+            }
+        }
+
+        public OverworldEncounter(IList<PlayerCharacter> Participants, CombatRelations Relations, bool RealTime)
+        {
+            DicCombatObjectiveByCharacter = new Dictionary<PlayerCharacter, AIObjective>();
+            ListPendingBanishment = new List<PlayerCharacter>();
+            DicMovementReactionByMover = new Dictionary<PlayerCharacter, MovementReactionState>();
+            DicRealTimeWalkByWalker = new Dictionary<PlayerCharacter, FollowPath>();
+            DicActionsPerDecisionByCombatant = new Dictionary<PlayerCharacter, int>();
+            ListStrikePlayback = new List<UnarmedStrikePairPlayback>();
+            ListWeaponFlight = new List<EncounterWeaponFlight>();
+            ListInitiativeStanceChooser = new List<PlayerCharacter>();
+            PendingAreaDamage = new Queue<AreaDamageStepChoice>();
+            PendingDefensiveRoll = new Queue<DefensiveRollChoice>();
+            ListActiveSequence = new List<EncounterSequence>();
+            ListStrikeContact = new List<StrikeContact>();
+            PendingTemporaryHitPoints = new Queue<TemporaryHitPointOffer>();
+            ListSharedCapability = new List<CharacterCapability>();
+            const string SharedCapabilityFolder = "Content/Life Sim/Capabilities/Encounter Actions";
+            if (Directory.Exists(SharedCapabilityFolder))
+            {
+                LifeSimCharacterParams.Init();
+                foreach (string ActivePath in Directory.EnumerateFiles(SharedCapabilityFolder, "*.pecap"))
+                {
+                    ListSharedCapability.Add(new CharacterCapability("Encounter Actions/" + Path.GetFileNameWithoutExtension(ActivePath), null));
+                }
+            }
             if (Participants == null)
             {
                 throw new ArgumentNullException(nameof(Participants));
@@ -262,42 +237,349 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            this.Area = Area;
+            this.RealTime = RealTime;
             Fight = new Skirmish(Relations);
-            int[] ArrayRolls = new int[Participants.Count];
-            for (int P = 0; P < Participants.Count; P++)
+            List<PlayerCharacter> ListCombatant = new List<PlayerCharacter>(Participants);
+            AddMinionsOfCombatants(ListCombatant);
+            int[] ArrayRolls = new int[ListCombatant.Count];
+            for (int P = 0; P < ListCombatant.Count; P++)
             {
-                PlayerCharacter ActiveCharacter = Participants[P];
+                PlayerCharacter ActiveCharacter = ListCombatant[P];
                 Fight.Add(ActiveCharacter);
-                if (ActiveCharacter.AI.AIProfile == null)
+                if (!ActiveCharacter.AI.HasAnyBehavior())
                 {
-                    DefaultAI.ApplyDefaults(ActiveCharacter);
+                    ActiveCharacter.AI.InitAI();
                 }
 
                 AIObjective Objective = new AIObjective { GoalName = "Fight", IsFight = true, HasFixedPlan = true };
                 ActiveCharacter.Combat.CombatEncounter = this;
+                ActiveCharacter.Combat.EnteredStanceThisTurn = false;
+                ActiveCharacter.Combat.EnteredStanceAtInitiative = false;
+                ActiveCharacter.Combat.Fall.Reset(ActiveCharacter, ActiveCharacter.Position.Z);
+                ActiveCharacter.Animation.PrepareCombatClips();
+                ActiveCharacter.Combat.Focus.InterruptRefocus(ActiveCharacter);
                 ActiveCharacter.AI.TurnBased = true;
                 ActiveCharacter.Orders.PushShortTerm(Objective);
-                ObjectivesByCharacter.Add(ActiveCharacter, Objective);
+                DicCombatObjectiveByCharacter.Add(ActiveCharacter, Objective);
                 ArrayRolls[P] = RandomHelper.Next(20) + 1;
             }
 
-            Fight.Begin(ArrayRolls);
-            for (int O = 0; O < Fight.Order.Count; O++)
+            Fight.RollInitiative(ArrayRolls);
+            if (!Fight.IsComplete)
             {
-                PlayerCharacter Candidate = Fight.Order[O];
-                if (Candidate != null && !Candidate.AI.AIControlled && Candidate.SharedMapContex != null && Candidate.SharedMapContex.User != null && Candidate.SharedMapContex.User.Session != null
-                    && Candidate.SharedMapContex.User.ActionHolder != null && Candidate.CurrentHP > 0)
+                foreach (PlayerCharacter Combatant in Fight.Order)
                 {
-                    Fight.OfferOpening(Candidate);
-                    break;
+                    if (Combatant.Combat.InitiativeStanceChoice)
+                    {
+                        ListInitiativeStanceChooser.Add(Combatant);
+                    }
+                }
+                ContinueInitiative();
+            }
+        }
+
+        // The minions of the combatants that stand in a chunk where a combatant stands, such as an animal companion beside its master, fight on their master's side.
+        private static void AddMinionsOfCombatants(List<PlayerCharacter> ListCombatant)
+        {
+            List<MapInfo> ListCombatChunk = new List<MapInfo>();
+            foreach (PlayerCharacter ActiveCombatant in ListCombatant)
+            {
+                MapInfo CombatantChunk = CombatFrame.FrameOf(ActiveCombatant);
+                if (CombatantChunk != null && CombatantChunk.People != null && !ListCombatChunk.Contains(CombatantChunk))
+                {
+                    ListCombatChunk.Add(CombatantChunk);
+                }
+            }
+
+            foreach (MapInfo CombatChunk in ListCombatChunk)
+            {
+                foreach (PlayerCharacter NearbyCharacter in CombatChunk.People)
+                {
+                    if (NearbyCharacter.Combat.Owner != null && ListCombatant.Contains(NearbyCharacter.Combat.Owner) && !ListCombatant.Contains(NearbyCharacter)
+                        && NearbyCharacter.Combat.CombatEncounter == null && NearbyCharacter.CurrentHP > 0)
+                    {
+                        ListCombatant.Add(NearbyCharacter);
+                    }
                 }
             }
         }
 
+        // The commanded minion hands the turn back to its master; anyone else ends its turn.
+        private void EndActingTurn()
+        {
+            if (Fight.CommandedMinion != null)
+            {
+                Fight.ReleaseMinion();
+            }
+            else
+            {
+                Fight.EndTurn();
+            }
+        }
+
+        internal PlayerCharacter GetInitiativeStanceChooser()
+        {
+            if (!Ended && InitiativeStanceIndex < ListInitiativeStanceChooser.Count)
+            {
+                return ListInitiativeStanceChooser[InitiativeStanceIndex];
+            }
+            return null;
+        }
+
+        internal PlayerCharacter GetFreeStanceChooser()
+        {
+            PlayerCharacter InitiativeChooser = GetInitiativeStanceChooser();
+            if (InitiativeChooser != null)
+            {
+                return InitiativeChooser;
+            }
+            if (!Ended && StartTurnStanceChooser == Fight.Active)
+            {
+                return StartTurnStanceChooser;
+            }
+            return null;
+        }
+
+        internal void OfferStartTurnStance(PlayerCharacter Character)
+        {
+            StartTurnStanceChooser = null;
+            if (Ended || Character != Fight.Active || !Character.Combat.StartTurnStanceChoice || Character.Combat.EnteredStanceThisTurn || Character.Combat.ChoosingQuickenedActionLoss)
+            {
+                return;
+            }
+
+            StartTurnStanceChooser = Character;
+            List<CharacterCapability> ListStance = GetFreeStances(Character);
+            if (ListStance.Count == 0 || GetManualUser(Character) == null)
+            {
+                StartTurnStanceChooser = null;
+                if (ListStance.Count > 0)
+                {
+                    EnterFreeStance(Character, ChooseStanceAI(Character, ListStance), false);
+                }
+            }
+        }
+
+        // The player who answers the choices of the character. Null when the AI answers them, as it does for every combatant in real time.
+        internal static PlayerOverseer GetManualUser(PlayerCharacter Character)
+        {
+            // A minion is played by whoever plays its master.
+            if (Character != null && Character.Combat.Owner != null)
+            {
+                return GetManualUser(Character.Combat.Owner);
+            }
+
+            // A condition such as fleeing or confused takes the character's turns, even a player's.
+            if (Character == null || Character.AI.AIControlled || Character.SharedMapContex == null || ConditionRules.GetForcedBehaviorName(Character).Length > 0)
+            {
+                return null;
+            }
+            if (Character.Combat.CombatEncounter != null && Character.Combat.CombatEncounter.RealTime)
+            {
+                return null;
+            }
+            PlayerOverseer User = Character.SharedMapContex.User;
+            if (User != null && User.Session != null && User.ActionHolder != null)
+            {
+                return User;
+            }
+            return null;
+        }
+
+        internal void ChooseQuickenedActionToKeep(PlayerCharacter Character, bool KeepQuickened)
+        {
+            if (!Ended && Character == Fight.Active && Character.CurrentHP > 0 && Character.Combat.ChoosingQuickenedActionLoss)
+            {
+                Character.Combat.ChooseActionToKeep(KeepQuickened);
+                OfferStartTurnStance(Character);
+            }
+        }
+
+        internal List<CharacterCapability> GetFreeStances(PlayerCharacter Character)
+        {
+            List<CharacterCapability> ListStance = new List<CharacterCapability>();
+            if (Character == null || Character != GetFreeStanceChooser() || Character.Combat.Incapacitated || Character.Combat.PreventsActions()
+                || Character.Combat.WaitsForActionRecovery() || Character.Combat.EnteredStanceThisTurn)
+            {
+                return ListStance;
+            }
+            bool DuringInitiative = Character == GetInitiativeStanceChooser();
+            if ((DuringInitiative && !Character.Combat.InitiativeStanceChoice) || (!DuringInitiative && !Character.Combat.StartTurnStanceChoice))
+            {
+                return ListStance;
+            }
+
+            return GetEnterableStances(Character, true);
+        }
+
+        /// <summary>
+        /// The stances the character can enter now, among its own capabilities, the shared ones and those of the weapon in hand.
+        /// A stance that is a spell needs its slot or Focus Point only when entering it spends one.
+        /// </summary>
+        public List<CharacterCapability> GetEnterableStances(PlayerCharacter Character, bool SpendsFocusPoint)
+        {
+            List<CharacterCapability> ListStance = new List<CharacterCapability>();
+            foreach (CharacterCapability AvailableCapability in Character.GetEncounterCapabilities())
+            {
+                if (CanEnterStance(Character, Character.Combat.GetKnownStance(AvailableCapability), SpendsFocusPoint))
+                {
+                    ListStance.Add(AvailableCapability);
+                }
+            }
+
+            return ListStance;
+        }
+
+        internal bool ChooseFreeStance(PlayerCharacter Character, CharacterCapability Stance)
+        {
+            if (Character == null || Character != GetFreeStanceChooser() || !HasHostilePair())
+            {
+                return false;
+            }
+            bool DuringInitiative = Character == GetInitiativeStanceChooser();
+            if (Stance != null)
+            {
+                if (!GetFreeStances(Character).Contains(Stance))
+                {
+                    Fight.LastResult = "That stance is no longer available.";
+                    return false;
+                }
+                EnterFreeStance(Character, Stance, DuringInitiative);
+            }
+            if (DuringInitiative)
+            {
+                InitiativeStanceIndex++;
+                ContinueInitiative();
+            }
+            else
+            {
+                StartTurnStanceChooser = null;
+            }
+            return true;
+        }
+
+        private void ContinueInitiative()
+        {
+            if (PendingTemporaryHitPoints.Count > 0)
+            {
+                return;
+            }
+            while (InitiativeStanceIndex < ListInitiativeStanceChooser.Count)
+            {
+                PlayerCharacter Character = ListInitiativeStanceChooser[InitiativeStanceIndex];
+                List<CharacterCapability> ListStance = GetFreeStances(Character);
+                if (ListStance.Count > 0)
+                {
+                    if (GetManualUser(Character) != null)
+                    {
+                        return;
+                    }
+                    EnterFreeStance(Character, ChooseStanceAI(Character, ListStance), true);
+                }
+                InitiativeStanceIndex++;
+            }
+
+            if (RealTime)
+            {
+                Fight.StartRealTime();
+                RecordActionsPerDecision();
+                return;
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Order)
+            {
+                if (Combatant.CurrentHP > 0 && GetManualUser(Combatant) != null)
+                {
+                    Fight.StartFirstTurn(Combatant);
+                    return;
+                }
+            }
+            Fight.StartFirstTurn(null);
+        }
+
+        /// <summary>
+        /// The stance whose attack reaches the nearest hostile, or else the first stance.
+        /// </summary>
+        public CharacterCapability ChooseStanceAI(PlayerCharacter Character, List<CharacterCapability> ListStance)
+        {
+            PlayerCharacter Target = Fight.NearestHostile(Character);
+            foreach (CharacterCapability StanceCapability in ListStance)
+            {
+                Weapon Attack = Character.Combat.GetKnownStance(StanceCapability).GetStrikeWeapon(Character);
+                if (IsStrikeTarget(Character, Target, Attack))
+                {
+                    return StanceCapability;
+                }
+            }
+            return ListStance[0];
+        }
+
+        private void EnterFreeStance(PlayerCharacter Character, CharacterCapability Stance, bool DuringInitiative)
+        {
+            EnterStance(Character, Stance, 0, true);
+            Character.Combat.EnteredStanceAtInitiative = DuringInitiative;
+        }
+
+        // Starts the announcement when another combatant, or the same one in a new round, takes the turn, then counts it down.
+        void UpdateTurnAnnouncement(double ElapsedSeconds)
+        {
+            PlayerCharacter Active = Fight.Active;
+            if (Ended || Active == null)
+            {
+                TurnAnnouncementSecondsLeft = 0d;
+                return;
+            }
+
+            if (Active != _AnnouncedCombatant || Fight.Round != AnnouncedRound)
+            {
+                _AnnouncedCombatant = Active;
+                AnnouncedRound = Fight.Round;
+                TurnAnnouncementSecondsLeft = 0d;
+                if (AnnouncesTurns)
+                {
+                    TurnAnnouncementSecondsLeft = TurnAnnouncementSeconds;
+                }
+                return;
+            }
+
+            TurnAnnouncementSecondsLeft = Math.Max(0d, TurnAnnouncementSecondsLeft - ElapsedSeconds);
+        }
+
+        // A combatant whose name others in the fight share gets its rank among them, such as Goblin Warrior 2.
+        public string GetTurnName(PlayerCharacter Combatant)
+        {
+            int SameNameCount = 0;
+            int Rank = 0;
+            foreach (PlayerCharacter FightBody in Fight.Bodies)
+            {
+                if (FightBody.Name != Combatant.Name)
+                {
+                    continue;
+                }
+
+                SameNameCount++;
+                if (FightBody == Combatant)
+                {
+                    Rank = SameNameCount;
+                }
+            }
+
+            if (SameNameCount > 1)
+            {
+                return Combatant.Name + " " + Rank;
+            }
+
+            return Combatant.Name;
+        }
+
         public bool HasHostilePair()
         {
-            if (Fight.Active == null)
+            if (PendingDefensiveRoll.Count > 0 || ListActiveSequence.Count > 0 || ActiveStrikePair != null || PendingAreaDamage.Count > 0)
+            {
+                return true;
+            }
+
+            if (Ended || !Fight.HasBegun || Fight.IsComplete)
             {
                 return false;
             }
@@ -318,15 +600,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True while a combatant still swings, flinches, waits for a blow to reach it or falls, so the fight ends once its last blow has shown.
+        public bool IsShowingLastBlows()
+        {
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant.Animation.IsShowingCombatMotion())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public bool IsMoving(PlayerCharacter Character)
         {
-            return Character != null && ObjectivesByCharacter.TryGetValue(Character, out AIObjective Objective) && Objective.ListRemainingStep.Count > 0
-                && Objective.ListRemainingStep[0] is FollowPath;
+            return Character != null && DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective) && Objective.ListRemainingStep.Count > 0
+                && (Objective.ListRemainingStep[0] is FollowPath || Objective.ListRemainingStep[0] is EncounterJumpStep || Objective.ListRemainingStep[0] is EncounterWallRunStep
+                || Objective.ListRemainingStep[0] is EncounterSurfaceStride || Objective.ListRemainingStep[0] is EncounterFlyStep);
         }
 
         internal AIObjective ObjectiveFor(PlayerCharacter Character)
         {
-            if (ObjectivesByCharacter.TryGetValue(Character, out AIObjective Objective))
+            if (DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective))
             {
                 return Objective;
             }
@@ -336,38 +633,2370 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private bool CanAct(PlayerCharacter Character)
+        public bool CanAct(PlayerCharacter Character)
         {
-            return !Ended && Character != null && Character.Combat.CombatEncounter == this && Character == Fight.Active && Character.CurrentHP > 0 && !IsMoving(Character)
-                && Character.Orders.TopObjective() == ObjectiveFor(Character);
+            return !Ended && PendingDefensiveRoll.Count == 0 && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0
+                && PendingMovementContest == null && Character != null && Character.Combat.CombatEncounter == this && Character == Fight.Acting
+                && StartTurnStanceChooser == null && TurnEndConditionChooser == null && Character.CurrentHP > 0 && !IsMoving(Character)
+                && Character.Orders.TopObjective() == ObjectiveFor(Character) && !Character.Combat.PreventsActions() && !Character.Combat.WaitsForActionRecovery()
+                && !Character.Combat.ChoosingQuickenedActionLoss && PendingTemporaryHitPoints.Count == 0;
         }
 
         public bool TryStride(PlayerCharacter Character, Vector3 Destination)
         {
-            if (!CanAct(Character) || Character.Combat.ActionsLeft < 1 || Character.SharedMapContex == null || Character.SharedMapContex.CurrentMapInfo != Area)
+            if (!CanUseStride(Character))
             {
                 Fight.LastResult = "Cannot stride now.";
                 return false;
             }
-
-            List<AutomatedAction> ListSteps = LifePlan.GoTo(Character, Area, Destination);
-            ListSteps = WithinStride(Character, ListSteps, Area, PracticeMath.StrideUnits(Character));
-            if (ListSteps.Count == 0)
+            if (RealTime)
             {
-                Fight.LastResult = "Destination is outside this Stride.";
+                return WalkInRealTime(Character, Destination);
+            }
+
+            return UseStride(Character, Destination, 1, Character.Combat.CanSpendQuickenedStride(1));
+        }
+
+        // In real time a combatant walks without spending an action.
+        public bool CanUseStride(PlayerCharacter Character)
+        {
+            if (RealTime)
+            {
+                return CanAct(Character) && CanStride(Character);
+            }
+
+            return CanAct(Character) && CanStride(Character) && (Character.Combat.ActionsLeft > 0 || Character.Combat.CanSpendQuickenedStride(1)) && Fight.AllowsMoveAction(Character);
+        }
+
+        // In real time a combatant walks the whole way to its destination: no action is spent and no Speed cuts the walk.
+        // A walk revised by a decision taken on the way goes on as the same move: its watchers do not react to a new start.
+        private bool WalkInRealTime(PlayerCharacter Character, Vector3 Destination)
+        {
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            if (BeginSurfaceStride(Character, Destination, 0, float.MaxValue, new StrideBudget(Here, float.MaxValue, false, Character.Position, Fight.GetSpellZones())))
+            {
+                return true;
+            }
+
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, false);
+            List<PathSegment> ListSegment = WithinStride(Path, new StrideBudget(Here, float.MaxValue, false, Character.Position, Fight.GetSpellZones()));
+            KeepOutOfOtherSpaces(Character, ListSegment);
+            if (ListSegment.Count == 0)
+            {
+                Fight.LastResult = "Destination is out of reach.";
                 return false;
             }
 
-            AIObjective Objective = ObjectivesByCharacter[Character];
-            Objective.ListRemainingStep = ListSteps;
-            Character.Orders.ListCurrentAIObjectiveStep = ListSteps;
-            ListSteps[0].OnStarted();
-            Character.Combat.ActionsLeft--;
-            Fight.LastResult = Character.Name + " strides.";
+            FollowPath Walk = new FollowPath(Character, ListSegment, Here);
+            bool IsRevision = IsRevisingRealTimeWalk(Character);
+            DicRealTimeWalkByWalker[Character] = Walk;
+            if (IsRevision)
+            {
+                StartMovementStep(Character, Walk);
+                return true;
+            }
+
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" walks."));
+            Fight.StartSequence(new EncounterMovementStepStart(this, Character, Walk, true), Character);
             return true;
         }
 
-        public bool TryStrike(PlayerCharacter Character)
+        private bool IsRevisingRealTimeWalk(PlayerCharacter Character)
+        {
+            return Character == RevisingWalker;
+        }
+
+        // Whether the combatant is on a stretch of ground of its own real-time walk, where a decision may turn it elsewhere.
+        // A leap, a climb or a ladder goes on to its end.
+        private bool IsRevisableRealTimeWalk(PlayerCharacter Combatant, AIObjective Objective)
+        {
+            FollowPath Walk;
+            if (!DicRealTimeWalkByWalker.TryGetValue(Combatant, out Walk) || Objective.ListRemainingStep.Count == 0 || Objective.ListRemainingStep[0] != Walk
+                || Walk.SegmentIndex >= Walk.Segments.Count)
+            {
+                return false;
+            }
+
+            Traversal Kind = Walk.Segments[Walk.SegmentIndex].Kind;
+            return Kind == Traversal.Walk || Kind == Traversal.Run;
+        }
+
+        // Stops the walk for a decision and keeps its watchers, so that a new walk goes on as the same move.
+        private void StopRealTimeWalkForDecision(PlayerCharacter Combatant, AIObjective Objective)
+        {
+            DicRealTimeWalkByWalker[Combatant].OnCancel();
+            Objective.ListRemainingStep.Clear();
+            RevisingWalker = Combatant;
+        }
+
+        private bool CanStride(PlayerCharacter Character)
+        {
+            return !IsHoldingAirEndpoint(Character) && !IsHoldingFlight(Character) && !Character.Combat.Prone && !Character.Combat.Immobilized;
+        }
+
+        private bool UseStride(PlayerCharacter Character, Vector3 Destination, int Cost, bool UsesQuickenedAction = false)
+        {
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            if (BeginSurfaceStride(Character, Destination, Cost, PracticeMath.StrideUnits(Character), new StrideBudget(Character, Here, Fight.GetSpellZones()), UsesQuickenedAction))
+            {
+                return true;
+            }
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, false);
+            List<PathSegment> ListSegment = WithinStride(Path, new StrideBudget(Character, Here, Fight.GetSpellZones()));
+            if (ListSegment.Count == 0)
+            {
+                Fight.LastResult = "No path leads to that destination.";
+                return false;
+            }
+
+            KeepOutOfOtherSpaces(Character, ListSegment);
+            if (ListSegment.Count == 0)
+            {
+                Fight.LastResult = "Another creature takes that space.";
+                return false;
+            }
+
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Stride").AddText("."));
+            BeginGroundMovement(Character, ListSegment, Cost, true, UsesQuickenedAction);
+            return true;
+        }
+
+        // Fills ListPathPoint with the ground path a Stride to Destination follows, in the frame of the mover's chunk, and returns the length of it the Stride covers.
+        // It plans as UseStride, UseGrantedStride and a real-time walk do, so a panel shows the walk a click starts. A surface stride is not previewed.
+        public float PlanStridePreview(PlayerCharacter Character, Vector3 Destination, bool UsesGrantedStride, List<Vector3> ListPathPoint)
+        {
+            ListPathPoint.Clear();
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            StrideBudget Budget;
+            if (UsesGrantedStride)
+            {
+                int Feet = Math.Min(Character.Combat.GrantedStrideFeet, PracticeMath.LandSpeedFeet(Character));
+                Budget = new StrideBudget(Here, PracticeMath.ToUnits(Feet), false, Character.Position, Fight.GetSpellZones());
+            }
+            else if (RealTime)
+            {
+                Budget = new StrideBudget(Here, float.MaxValue, false, Character.Position, Fight.GetSpellZones());
+            }
+            else
+            {
+                Budget = new StrideBudget(Character, Here, Fight.GetSpellZones());
+            }
+
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, false);
+            foreach (PathSegment ActiveSegment in Path.Segments)
+            {
+                if (ActiveSegment.Polyline == null || ActiveSegment.Polyline.Count < 2)
+                {
+                    break;
+                }
+
+                foreach (Vector3 PathPoint in ActiveSegment.Polyline)
+                {
+                    if (ListPathPoint.Count == 0 || Vector3.DistanceSquared(ListPathPoint[ListPathPoint.Count - 1], PathPoint) > .0001f)
+                    {
+                        ListPathPoint.Add(PathPoint);
+                    }
+                }
+            }
+
+            float ReachUnits = 0f;
+            List<PathSegment> ListReachedSegment = WithinStride(Path, Budget);
+            KeepOutOfOtherSpaces(Character, ListReachedSegment);
+            foreach (PathSegment ReachedSegment in ListReachedSegment)
+            {
+                for (int P = 1; P < ReachedSegment.Polyline.Count; P++)
+                {
+                    ReachUnits += Vector3.Distance(ReachedSegment.Polyline[P - 1], ReachedSegment.Polyline[P]);
+                }
+            }
+
+            return ReachUnits;
+        }
+
+        internal bool UseGrantedStride(PlayerCharacter Character, Vector3 Destination)
+        {
+            int Feet = Math.Min(Character.Combat.GrantedStrideFeet, PracticeMath.LandSpeedFeet(Character));
+            if (!CanAct(Character) || IsHoldingAirEndpoint(Character) || Character.Combat.Prone || Character.Combat.Immobilized || Feet <= 0)
+            {
+                return false;
+            }
+
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            float Distance = PracticeMath.ToUnits(Feet);
+            if (BeginSurfaceStride(Character, Destination, 0, Distance, new StrideBudget(Here, Distance, false, Character.Position, Fight.GetSpellZones())))
+            {
+                Character.Combat.GrantedStrideFeet = 0;
+                return true;
+            }
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, false);
+            StrideBudget Budget = new StrideBudget(Here, PracticeMath.ToUnits(Feet), false, Character.Position, Fight.GetSpellZones());
+            List<PathSegment> ListSegment = WithinStride(Path, Budget);
+            KeepOutOfOtherSpaces(Character, ListSegment);
+            if (ListSegment.Count == 0)
+            {
+                Fight.LastResult = "Choose a reachable destination.";
+                return false;
+            }
+
+            Character.Combat.GrantedStrideFeet = 0;
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Stride").AddText("."));
+            BeginGroundMovement(Character, ListSegment, 0, true);
+            return true;
+        }
+
+        public List<PlayerCharacter> GetManeuverTargets(PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, int Cost)
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft < Cost || !Maneuver.NeedsTarget || !Maneuver.CanUse(Character))
+            {
+                return ListTarget;
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (IsManeuverTarget(Character, Combatant, Maneuver))
+                {
+                    ListTarget.Add(Combatant);
+                }
+            }
+
+            return ListTarget;
+        }
+
+        public bool UseManeuver(PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, PlayerCharacter Target, int Cost)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft < Cost)
+            {
+                Fight.LastResult = "Cannot use this maneuver now.";
+                return false;
+            }
+            if (!Maneuver.CanUse(Character) || (Maneuver.NeedsTarget && !IsManeuverTarget(Character, Target, Maneuver)))
+            {
+                Fight.LastResult = "Cannot use this maneuver on this target.";
+                return false;
+            }
+
+            Character.Combat.SpendEncounterActions(Cost);
+            if (Cost == 0 && IsHoldingAirEndpoint(Character))
+            {
+                HeldAirEndpoint.UsedFreeAction = true;
+            }
+            ClearDisplacementChoice();
+            // A condition such as deafened asks a flat check before an action with some traits: a failure loses the action.
+            if (FightRoll.FailsTraitFlatCheck(Fight, Character, Capability.ListTraitsRelativePath))
+            {
+                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(Capability.Name).AddText(": ").AddCondition("flat check failed").AddText("."));
+                return true;
+            }
+
+            int ActivityAttackCount = GetActivityAttackCount(Character);
+            CountActivityAction(Character);
+            Fight.StartSequence(new EncounterManeuverStart(this, Character, Maneuver, Target, ActivityAttackCount), Character);
+            return true;
+        }
+
+        public List<EncounterWeaponTarget> GetWeaponActionTargets(PlayerCharacter Character, CharacterCapability Capability, EncounterWeaponAction ActionRules)
+        {
+            List<EncounterWeaponTarget> ListTarget = new List<EncounterWeaponTarget>();
+            if (ActiveActivity != null || !CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft < Capability.ActionCost)
+            {
+                return ListTarget;
+            }
+
+            if (!ActionRules.CanUse(Fight, Character))
+            {
+                return ListTarget;
+            }
+
+            switch (ActionRules.Target)
+            {
+                case EncounterWeaponAction.Targets.Own:
+                    AddHeldWeaponTargets(ListTarget, Character, Character, ActionRules);
+                    break;
+
+                case EncounterWeaponAction.Targets.Held:
+                    foreach (PlayerCharacter Combatant in Fight.Bodies)
+                    {
+                        if (Combatant != Character && Combatant.CurrentHP > 0)
+                        {
+                            AddHeldWeaponTargets(ListTarget, Character, Combatant, ActionRules);
+                        }
+                    }
+                    break;
+
+                case EncounterWeaponAction.Targets.Ground:
+                    // A dropped weapon lies in the chunk it fell in, which may be beside the character's, within a hand's reach.
+                    float HandReach = PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet);
+                    foreach (MapInfo DropChunk in ChunkCross.ChunksNear(CombatFrame.FrameOf(Character), Character.Position, HandReach))
+                    {
+                        foreach (DroppedWeapon Drop in DropChunk.ListDroppedWeapon)
+                        {
+                            EncounterWeaponTarget Selection = new EncounterWeaponTarget(null, Drop.Weapon, Drop, DropChunk);
+                            if (DropChunk.CanPickUpDroppedWeapon(Character, Drop) && ActionRules.CanSelect(Fight, Character, Selection))
+                            {
+                                ListTarget.Add(Selection);
+                            }
+                        }
+                    }
+                    break;
+            }
+            return ListTarget;
+        }
+
+        private void AddHeldWeaponTargets(List<EncounterWeaponTarget> ListTarget, PlayerCharacter Character, PlayerCharacter Holder, EncounterWeaponAction ActionRules)
+        {
+            AddHeldWeaponTarget(ListTarget, Character, Holder, Holder.Combat.Weapon, ActionRules);
+            if (Holder.Combat.OtherWeapon != Holder.Combat.Weapon)
+            {
+                AddHeldWeaponTarget(ListTarget, Character, Holder, Holder.Combat.OtherWeapon, ActionRules);
+            }
+        }
+
+        private void AddHeldWeaponTarget(List<EncounterWeaponTarget> ListTarget, PlayerCharacter Character, PlayerCharacter Holder, Weapon HeldWeapon, EncounterWeaponAction ActionRules)
+        {
+            if (Holder.Combat.IsHoldingWeapon(HeldWeapon))
+            {
+                EncounterWeaponTarget Selection = new EncounterWeaponTarget(Holder, HeldWeapon, null, null);
+                if (ActionRules.CanSelect(Fight, Character, Selection))
+                {
+                    ListTarget.Add(Selection);
+                }
+            }
+        }
+
+        public bool UseWeaponAction(PlayerCharacter Character, CharacterCapability Capability, EncounterWeaponAction ActionRules, EncounterWeaponTarget Selection)
+        {
+            if (Selection == null)
+            {
+                return false;
+            }
+            foreach (EncounterWeaponTarget AvailableTarget in GetWeaponActionTargets(Character, Capability, ActionRules))
+            {
+                if (AvailableTarget.Weapon == Selection.Weapon && AvailableTarget.Holder == Selection.Holder && AvailableTarget.Drop == Selection.Drop)
+                {
+                    Character.Combat.SpendEncounterActions(Capability.ActionCost);
+                    ActionRules.Apply(this, Character, AvailableTarget);
+                    return true;
+                }
+            }
+            Fight.LastResult = "That weapon is no longer available for " + Capability.Name + ".";
+            return false;
+        }
+
+        public bool DropHeldWeapon(PlayerCharacter Holder, Weapon HeldWeapon)
+        {
+            return CombatFrame.FrameOf(Holder).DropHeldWeapon(Holder, HeldWeapon);
+        }
+
+        public bool PickUpDroppedWeapon(PlayerCharacter Character, EncounterWeaponTarget Selection)
+        {
+            return Selection.DropChunk.PickUpDroppedWeapon(Character, Selection.Drop);
+        }
+
+        /// <summary>
+        /// True when the character can begin an activity made of several basic actions, such as Mixed Maneuver or Winding Flow.
+        /// </summary>
+        public bool CanStartActivity(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            return ActiveActivity == null && CanAct(Character) && !HasDisplacementChoice() && HasEncounterCapability(Character, Capability)
+                && Character.Combat.ActionsLeft >= Capability.ActionCost;
+        }
+
+        /// <summary>
+        /// Begins an activity. Nothing is spent yet: the first basic action used as part of it pays the cost of the activity.
+        /// </summary>
+        public EncounterActivity StartActivity(PlayerCharacter Character, CharacterCapability Capability, bool DefersAttackPenalty)
+        {
+            ActiveActivity = new EncounterActivity(Character, Capability, Fight.Round, DefersAttackPenalty, Character.Combat.StrikesThisTurn);
+
+            return ActiveActivity;
+        }
+
+        public void EndActivity(EncounterActivity Activity)
+        {
+            if (ActiveActivity == Activity)
+            {
+                ActiveActivity = null;
+            }
+        }
+
+        /// <summary>
+        /// Ends the activity in progress when the panel that was running it is gone.
+        /// </summary>
+        public void EndInterruptedActivity()
+        {
+            ActiveActivity = null;
+        }
+
+        /// <summary>
+        /// What using a capability costs the character now. During an activity, the first basic action pays the cost of the activity and the following ones are free.
+        /// </summary>
+        public int GetActionCost(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            if (ActiveActivity == null || ActiveActivity.Character != Character)
+            {
+                return Character.Combat.GetDiscountedActionCost(Capability);
+            }
+
+            return GetActivityActionCost(ActiveActivity);
+        }
+
+        private static int GetActivityActionCost(EncounterActivity Activity)
+        {
+            if (Activity.UsedActionCount > 0)
+            {
+                return 0;
+            }
+
+            return Activity.Capability.ActionCost;
+        }
+
+        private void CountActivityAction(PlayerCharacter Character)
+        {
+            if (ActiveActivity != null && ActiveActivity.Character == Character)
+            {
+                ActiveActivity.UsedActionCount++;
+            }
+        }
+
+        /// <summary>
+        /// The attack count every attack of an activity that defers the multiple attack penalty rolls with, or -1 outside such an activity.
+        /// </summary>
+        private int GetActivityAttackCount(PlayerCharacter Character)
+        {
+            if (ActiveActivity != null && ActiveActivity.Character == Character && ActiveActivity.DefersAttackPenalty)
+            {
+                return ActiveActivity.StartingAttackCount;
+            }
+
+            return -1;
+        }
+
+        public bool CanUseActivityStride(PlayerCharacter Character, EncounterActivity Activity)
+        {
+            return ActiveActivity == Activity && CanAct(Character) && CanStride(Character) && PracticeMath.StrideUnits(Character) > 0f
+                && Character.Combat.ActionsLeft >= GetActivityActionCost(Activity);
+        }
+
+        /// <summary>
+        /// A Stride taken as one of the basic actions of an activity.
+        /// </summary>
+        public bool UseActivityStride(PlayerCharacter Character, EncounterActivity Activity, Vector3 Destination)
+        {
+            if (!CanUseActivityStride(Character, Activity))
+            {
+                Fight.LastResult = "Cannot stride now.";
+                return false;
+            }
+            if (!UseStride(Character, Destination, GetActivityActionCost(Activity)))
+            {
+                return false;
+            }
+
+            Activity.UsedActionCount++;
+            return true;
+        }
+
+        /// <summary>
+        /// A Strike made as one of the basic actions of an activity.
+        /// </summary>
+        public bool UseActivityStrike(PlayerCharacter Character, EncounterActivity Activity, string StrikeName, Weapon Attack, PlayerCharacter Target, bool UseLethalDamage)
+        {
+            if (ActiveActivity != Activity || !CanAct(Character) || Character.Combat.ActionsLeft < GetActivityActionCost(Activity)
+                || Character.Combat.IsRestrained() || !IsStrikeTarget(Character, Target, Attack))
+            {
+                Fight.LastResult = "Cannot Strike this target now.";
+                return false;
+            }
+
+            Character.Combat.SpendEncounterActions(GetActivityActionCost(Activity));
+            Activity.UsedActionCount++;
+            Character.Combat.ActivityAttackCount = GetActivityAttackCount(Character);
+            Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, RandomHelper.Next(20) + 1, StrikeName, null, UseLethalDamage, true);
+            Character.Combat.ActivityAttackCount = -1;
+            return true;
+        }
+
+        /// <summary>
+        /// The basic action every combatant has at this path, or null when there is none.
+        /// </summary>
+        public CharacterCapability GetSharedCapability(string RelativePath)
+        {
+            foreach (CharacterCapability SharedCapability in ListSharedCapability)
+            {
+                if (SharedCapability.RelativePath == RelativePath)
+                {
+                    return SharedCapability;
+                }
+            }
+
+            return null;
+        }
+
+        public void PushCombatant(PlayerCharacter Character, PlayerCharacter Target, int Steps, float StepDistance, bool ChooseDistance, CombatPushRule PushRule = null)
+        {
+            OfferCombatPush(Character, Target, Steps, StepDistance, ChooseDistance, PushRule, DisplacementModes.StraightPush);
+        }
+
+        public void PushCombatantAway(PlayerCharacter Character, PlayerCharacter Target, int Steps, float StepDistance)
+        {
+            OfferCombatPush(Character, Target, Steps, StepDistance, false, null, DisplacementModes.ForcedPush);
+        }
+
+        public void OfferCombatPushConfirmation(PlayerCharacter Character, PlayerCharacter Target, CombatPushConfirmation Confirmation)
+        {
+            if (GetManualUser(Character) == null)
+            {
+                Confirmation.Confirm(this, Character, Target, RandomHelper.Next(20) + 1);
+            }
+            else
+            {
+                PendingDisplacement = new DisplacementChoice(Character, Target, Confirmation);
+            }
+        }
+
+        internal string GetCombatPushPrompt()
+        {
+            if (PendingDisplacement != null && PendingDisplacement.Confirmation != null)
+            {
+                return PendingDisplacement.Confirmation.Prompt;
+            }
+            return null;
+        }
+
+        internal void ConfirmCombatPush(PlayerCharacter Character, int Natural)
+        {
+            DisplacementChoice Choice = PendingDisplacement;
+            if (Choice == null || Choice.Chooser != Character || Choice.Confirmation == null)
+            {
+                return;
+            }
+
+            ClearDisplacementChoice();
+            if (Character.CurrentHP > 0 && Choice.MovedCharacter.CurrentHP > 0 && Fight.Bodies.Contains(Choice.MovedCharacter))
+            {
+                Choice.Confirmation.Confirm(this, Character, Choice.MovedCharacter, Natural);
+            }
+        }
+
+        // A spell or an effect moves the creature in steps of 5 feet along the direction. A player taking the turn chooses how far, up to the steps,
+        // when ChooseDistance is set and no other displacement waits for a choice; otherwise the creature moves the whole distance.
+        public void ForceCombatantMovement(PlayerCharacter Character, PlayerCharacter Target, Vector3 Direction, int Steps, bool ChooseDistance, CombatPushRule PushRule)
+        {
+            Direction.Z = 0f;
+            if (Steps <= 0 || Direction.LengthSquared() < .001f)
+            {
+                return;
+            }
+
+            Direction.Normalize();
+            float StepDistance = PracticeMath.ToUnits(5f);
+            if (ChooseDistance && PendingDisplacement == null && Fight.Acting == Character && GetManualUser(Character) != null)
+            {
+                PendingDisplacement = new DisplacementChoice(Character, Target, Steps * StepDistance, 0f, Direction, StepDistance, PushRule, DisplacementModes.ChosenPush);
+                return;
+            }
+
+            FinishCombatPush(Character, Target, Steps, StepDistance, Direction, PushRule, DisplacementModes.ForcedPush);
+        }
+
+        public void OfferDirectedCombatPush(PlayerCharacter Character, PlayerCharacter Target, int Steps, float StepDistance, CombatPushRule PushRule)
+        {
+            OfferCombatPush(Character, Target, Steps, StepDistance, true, PushRule, DisplacementModes.DirectedPush);
+        }
+
+        private void OfferCombatPush(PlayerCharacter Character, PlayerCharacter Target, int Steps, float StepDistance, bool ChooseDistance, CombatPushRule PushRule, DisplacementModes Mode)
+        {
+            Vector3 Direction = CombatFrame.PositionSeenBy(Character, Target) - Character.Position;
+            Direction.Z = 0f;
+            if (Direction.LengthSquared() < .001f)
+            {
+                return;
+            }
+
+            Direction.Normalize();
+            if (ChooseDistance && GetManualUser(Character) != null)
+            {
+                PendingDisplacement = new DisplacementChoice(Character, Target, Steps * StepDistance, 0f, Direction, StepDistance, PushRule, Mode);
+                return;
+            }
+
+            FinishCombatPush(Character, Target, Steps, StepDistance, Direction, PushRule, Mode);
+        }
+
+        private void FinishCombatPush(PlayerCharacter Character, PlayerCharacter Target, int Steps, float StepDistance,
+            Vector3 Direction, CombatPushRule PushRule, DisplacementModes Mode)
+        {
+            CombatPushResult Result = ApplyCombatPush(Target, Steps, StepDistance, Direction);
+            if (Mode == DisplacementModes.StraightPush && Result.MovedSteps > 0 && GetManualUser(Character) != null && !Character.Combat.Prone && !Character.Combat.Immobilized)
+            {
+                FollowDisplacement = Direction * (StepDistance * Result.MovedSteps);
+            }
+            if (PushRule != null)
+            {
+                PushRule.ApplyPushResult(Fight, Result);
+            }
+        }
+
+        private CombatPushResult ApplyCombatPush(PlayerCharacter Target, int Steps, float StepDistance, Vector3 Direction)
+        {
+            Vector3 Landing = Target.Position;
+            PlayerCharacter BlockingCombatant = null;
+            bool HitSolid = false;
+            int MovedSteps = 0;
+            List<BoxVolume> ListSolid = new List<BoxVolume>();
+            if (!Target.Movement.PhysicsDriven)
+            {
+                StructureWorld.SolidsAround(CombatFrame.FrameOf(Target), Steps * StepDistance, ListSolid);
+            }
+
+            for (int S = 1; S <= Steps; S++)
+            {
+                Vector3 Next = Target.Position + Direction * (StepDistance * S);
+                if (Target.Movement.PhysicsDriven)
+                {
+                    Target.Movement.Physics.GetJumpGround(Target, Next, out Next);
+                    ParkourHit Hit = Target.Movement.Physics.GetTraversalHit(Target, Landing, Next);
+                    BlockingCombatant = GetPushBlockingCombatant(Target, Landing, Next, out float CombatantHit);
+                    if (BlockingCombatant != null && (!Hit.Hit || CombatantHit <= Hit.Fraction))
+                    {
+                        break;
+                    }
+                    if (Hit.Hit && Hit.Fraction < .999f)
+                    {
+                        BlockingCombatant = Target.Movement.Physics.GetCollidingCharacter(Hit.Collider);
+                        HitSolid = BlockingCombatant == null && (Hit.Overlap || Math.Abs(Hit.Normal.Y) < .6f);
+                        break;
+                    }
+                    BlockingCombatant = null;
+                }
+                else
+                {
+                    Vector3 GroundProbe = Next;
+                    GroundProbe.Z = Landing.Z;
+                    BlockingCombatant = GetGridPushBlocker(Target, Landing, GroundProbe, ListSolid, out HitSolid);
+                    if (BlockingCombatant != null || HitSolid || !GetDirectDisplacementLanding(Target, Target.Position, Next, out Next))
+                    {
+                        break;
+                    }
+                }
+
+                Landing = Next;
+                MovedSteps++;
+            }
+
+            if (MovedSteps > 0)
+            {
+                MoveDisplacedCombatant(Target, Landing);
+            }
+            return new CombatPushResult(Target, Steps, MovedSteps, BlockingCombatant, HitSolid);
+        }
+
+        private PlayerCharacter GetGridPushBlocker(PlayerCharacter Target, Vector3 From, Vector3 To, List<BoxVolume> ListSolid, out bool HitSolid)
+        {
+            PlayerCharacter BlockingCombatant = GetPushBlockingCombatant(Target, From, To, out float FirstHit);
+            HitSolid = false;
+            From.Z += .1f;
+            To.Z += .1f;
+            foreach (BoxVolume Solid in ListSolid)
+            {
+                BoxVolume Expanded = Solid;
+                Expanded.Width += 2f * PhysicsManager.CharacterRadius;
+                Expanded.Length += 2f * PhysicsManager.CharacterRadius;
+                Expanded.Position.Z -= PhysicsManager.CharacterLength;
+                Expanded.Height += PhysicsManager.CharacterLength;
+                if (Expanded.Hits(From, Vector3.Lerp(From, To, FirstHit)))
+                {
+                    HitSolid = true;
+                    return null;
+                }
+            }
+            return BlockingCombatant;
+        }
+
+        private PlayerCharacter GetPushBlockingCombatant(PlayerCharacter Target, Vector3 From, Vector3 To, out float FirstHit)
+        {
+            PlayerCharacter BlockingCombatant = null;
+            FirstHit = 1f;
+            Vector2 Travel = new Vector2(To.X - From.X, To.Y - From.Y);
+            float DistanceSquared = Travel.LengthSquared();
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant == Target)
+                {
+                    continue;
+                }
+                // A pushed creature stops at the edge of another creature's space.
+                float Clearance = GetAdjacentDistanceUnits(Target, Combatant) - SpaceTolerance;
+                Vector3 CombatantPosition = CombatFrame.PositionSeenBy(Target, Combatant);
+                Vector2 Offset = new Vector2(CombatantPosition.X - From.X, CombatantPosition.Y - From.Y);
+                float Along = Vector2.Dot(Travel, Offset);
+                float Separation = Offset.LengthSquared() - Clearance * Clearance;
+                float Discriminant = Along * Along - DistanceSquared * Separation;
+                if (Along <= 0f || Discriminant <= 0f)
+                {
+                    continue;
+                }
+                float Hit = Math.Max(0f, (Along - (float)Math.Sqrt(Discriminant)) / DistanceSquared);
+                float Height = MathHelper.Lerp(From.Z, To.Z, Hit);
+                if (Hit < FirstHit && Math.Abs(CombatantPosition.Z - Height) < PhysicsManager.CharacterLength)
+                {
+                    FirstHit = Hit;
+                    BlockingCombatant = Combatant;
+                }
+            }
+            return BlockingCombatant;
+        }
+
+        public void OfferCombatDisplacement(PlayerCharacter Chooser, PlayerCharacter Target, float Distance, float Reach, bool AllowsThroughChooser = false)
+        {
+            PendingDisplacement = new DisplacementChoice(Chooser, Target, Distance, Reach, Vector3.Zero, 0f, null, DisplacementModes.WithinReach, AllowsThroughChooser);
+            if (GetManualUser(Chooser) == null)
+            {
+                ChooseCombatDisplacementAI();
+                ClearDisplacementChoice();
+            }
+        }
+
+        private void ChooseCombatDisplacementAI()
+        {
+            DisplacementChoice Choice = PendingDisplacement;
+            Vector3 Offset = Choice.MovedCharacter.Position - CombatFrame.PositionSeenBy(Choice.MovedCharacter, Choice.Chooser);
+            Offset.Z = 0f;
+            if (Offset.LengthSquared() < .001f)
+            {
+                return;
+            }
+
+            Vector3 Position = Choice.MovedCharacter.Position;
+            float Angle = Math.Min(MathHelper.PiOver2, Choice.Distance / Offset.Length());
+            Vector3 Left = Vector3.Transform(Offset, Matrix.CreateRotationZ(Angle));
+            MapInfo MovedFrame = CombatFrame.FrameOf(Choice.MovedCharacter);
+            if (!UseCombatDisplacement(Position + Left - Offset, MovedFrame))
+            {
+                Vector3 Right = Vector3.Transform(Offset, Matrix.CreateRotationZ(-Angle));
+                UseCombatDisplacement(Position + Right - Offset, MovedFrame);
+            }
+        }
+
+        public PlayerCharacter DisplacementChooser()
+        {
+            if (PendingDisplacement != null)
+            {
+                return PendingDisplacement.Chooser;
+            }
+            return Fight.Acting;
+        }
+
+        public bool HasDisplacementChoice()
+        {
+            return PendingDisplacement != null || FollowDisplacement != Vector3.Zero;
+        }
+
+        internal bool IsFollowingDisplacement()
+        {
+            return FollowDisplacement != Vector3.Zero;
+        }
+
+        internal bool IsChoosingPushDistance()
+        {
+            return PendingDisplacement != null && (PendingDisplacement.Mode == DisplacementModes.StraightPush || PendingDisplacement.Mode == DisplacementModes.ChosenPush);
+        }
+
+        internal bool IsChoosingDirectedDisplacement()
+        {
+            return PendingDisplacement != null && PendingDisplacement.Mode == DisplacementModes.DirectedPush;
+        }
+
+        internal void ClearDisplacementChoice()
+        {
+            PendingDisplacement = null;
+            FollowDisplacement = Vector3.Zero;
+        }
+
+        // The destination is in the frame of the chunk given, such as the chunk the cursor points in.
+        internal bool UseCombatDisplacement(Vector3 ChosenDestination, MapInfo DestinationFrame)
+        {
+            DisplacementChoice Choice = PendingDisplacement;
+            if (Choice == null || Choice.Confirmation != null || Choice.Chooser.CurrentHP <= 0 || Choice.MovedCharacter.CurrentHP <= 0)
+            {
+                return false;
+            }
+
+            Vector3 Destination = CombatFrame.PointForCreature(Choice.MovedCharacter, ChosenDestination, DestinationFrame);
+            if (Choice.Mode != DisplacementModes.WithinReach)
+            {
+                Vector3 Offset = Destination - Choice.MovedCharacter.Position;
+                Offset.Z = 0f;
+                Vector3 Direction = Choice.PushDirection;
+                float Distance = Vector3.Dot(Offset, Direction);
+                if (Choice.Mode == DisplacementModes.DirectedPush)
+                {
+                    if (Distance < -.01f)
+                    {
+                        return false;
+                    }
+                    Distance = Offset.Length();
+                    if (Distance > 0f)
+                    {
+                        Direction = Offset / Distance;
+                    }
+                }
+                if (Distance < Choice.PushStep * .5f)
+                {
+                    return false;
+                }
+                int Steps = Convert.ToInt32(Math.Floor(Math.Min(Choice.Distance, Distance) / Choice.PushStep + .5f));
+                PendingDisplacement = null;
+                FinishCombatPush(Choice.Chooser, Choice.MovedCharacter, Steps, Choice.PushStep, Direction, Choice.PushRule, Choice.Mode);
+                return true;
+            }
+            if (Vector2.DistanceSquared(new Vector2(Choice.MovedCharacter.Position.X, Choice.MovedCharacter.Position.Y), new Vector2(Destination.X, Destination.Y))
+                > Choice.Distance * Choice.Distance + .01f)
+            {
+                return false;
+            }
+            PlayerCharacter PassThrough = null;
+            if (Choice.AllowsThroughChooser)
+            {
+                PassThrough = Choice.Chooser;
+            }
+            if (!CanDisplaceCombatant(Choice.MovedCharacter, Destination, false, out Vector3 Landing, PassThrough))
+            {
+                return false;
+            }
+            if (CombatFrame.Distance(Choice.Chooser, Choice.MovedCharacter) > Choice.Reach + .01f
+                || Vector3.Distance(CombatFrame.PositionSeenBy(Choice.MovedCharacter, Choice.Chooser), Landing) > Choice.Reach + .01f)
+            {
+                return false;
+            }
+
+            MoveDisplacedCombatant(Choice.MovedCharacter, Landing);
+            ClearDisplacementChoice();
+            Fight.Report(new CombatLogLine().AddCombatant(Choice.Chooser).AddText(" moves ").AddCombatant(Choice.MovedCharacter).AddText("."));
+            return true;
+        }
+
+        internal bool FollowCombatDisplacement(PlayerCharacter Character)
+        {
+            if (!CanAct(Character) || !IsFollowingDisplacement() || Character.Combat.Prone || Character.Combat.Immobilized)
+            {
+                return false;
+            }
+
+            Vector3 Destination = Character.Position + FollowDisplacement;
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            if (BeginSurfaceStride(Character, Destination, 0, PracticeMath.StrideUnits(Character), new StrideBudget(Character, Here, Fight.GetSpellZones())))
+            {
+                ClearDisplacementChoice();
+                return true;
+            }
+            if (!CanDisplaceCombatant(Character, Destination, false, out Vector3 Landing))
+            {
+                return false;
+            }
+            FollowPath Path = Character.Navigation.PlanPath(Here, Landing, false);
+            List<PathSegment> ListSegment = GetStepPath(Path, Landing, new StrideBudget(Here, PracticeMath.StrideUnits(Character), false, Character.Position, Fight.GetSpellZones()));
+            if (ListSegment.Count == 0)
+            {
+                return false;
+            }
+
+            ClearDisplacementChoice();
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Stride").AddText("."));
+            BeginGroundMovement(Character, ListSegment, 0, true);
+            return true;
+        }
+
+        private bool CanDisplaceCombatant(PlayerCharacter Character, Vector3 Destination, bool CanFall, out Vector3 Landing, PlayerCharacter PassThrough = null)
+        {
+            Vector3 Start = Character.Position;
+            Landing = Destination;
+            if (Character.Movement.PhysicsDriven)
+            {
+                bool HasGround = Character.Movement.Physics.GetJumpGround(Character, Landing, out Landing);
+                if ((!HasGround && !CanFall) || !Character.Movement.Physics.IsTraversalStepClear(Character, Start, Landing, PassThrough))
+                {
+                    return false;
+                }
+            }
+            else if (!GetDirectDisplacementLanding(Character, Start, Destination, out Landing))
+            {
+                return false;
+            }
+
+            Vector2 Segment = new Vector2(Landing.X - Start.X, Landing.Y - Start.Y);
+            float LengthSquared = Segment.LengthSquared();
+            if (LengthSquared < 1f)
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant == Character)
+                {
+                    continue;
+                }
+                Vector3 CombatantPosition = CombatFrame.PositionSeenBy(Character, Combatant);
+                Vector2 Offset = new Vector2(CombatantPosition.X - Start.X, CombatantPosition.Y - Start.Y);
+                float Fraction = 1f;
+                if (Combatant != PassThrough)
+                {
+                    Fraction = MathHelper.Clamp(Vector2.Dot(Offset, Segment) / LengthSquared, 0f, 1f);
+                }
+                float Height = MathHelper.Lerp(Start.Z, Landing.Z, Fraction);
+                float Clearance = GetAdjacentDistanceUnits(Character, Combatant) - SpaceTolerance;
+                if (Math.Abs(CombatantPosition.Z - Height) < PhysicsManager.CharacterLength
+                    && (Offset - Segment * Fraction).LengthSquared() < Clearance * Clearance
+                    && (Fraction > 0f || (Offset - Segment).LengthSquared() < Clearance * Clearance))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool GetDirectDisplacementLanding(PlayerCharacter Character, Vector3 Start, Vector3 Destination, out Vector3 Landing)
+        {
+            Landing = Start;
+            Vector2 Displacement = new Vector2(Destination.X - Start.X, Destination.Y - Start.Y);
+            if (Displacement.LengthSquared() < 1f)
+            {
+                return false;
+            }
+            Vector2 Direction = Vector2.Normalize(Displacement);
+            float Distance = 0f;
+            FollowPath Path = Character.Navigation.PlanPath(CombatFrame.FrameOf(Character), Destination, false);
+            foreach (PathSegment ActiveSegment in Path.Segments)
+            {
+                if (ActiveSegment.Kind != Traversal.Walk && ActiveSegment.Kind != Traversal.Run)
+                {
+                    return false;
+                }
+                foreach (Vector3 PathPoint in ActiveSegment.Polyline)
+                {
+                    Vector2 Offset = new Vector2(PathPoint.X - Start.X, PathPoint.Y - Start.Y);
+                    float Projection = Vector2.Dot(Offset, Direction);
+                    if (Projection < Distance - 1f || (Offset - Direction * Projection).LengthSquared() > 1f)
+                    {
+                        return false;
+                    }
+                    Distance = Projection;
+                    Landing = PathPoint;
+                }
+            }
+            return GroundController.IsAtGroundDestination(Landing, Destination, 1f);
+        }
+
+        private void MoveDisplacedCombatant(PlayerCharacter Character, Vector3 Landing)
+        {
+            ReleaseGrapplesFrom(Character);
+            FinishAirEndpoint(Character, true);
+            if (Character.Combat.Flight != null)
+            {
+                Character.Combat.Flight.Release(Character);
+            }
+            if (Character.Movement.PhysicsDriven && Landing.Z < Character.Position.Z)
+            {
+                Character.Combat.Fall.BeginDrop(Character, Character.Position.Z);
+            }
+            Character.Movement.SetPosition(Landing);
+            Character.WorldMatrix = Character.RotationMatrix * Matrix.CreateTranslation(Landing);
+        }
+
+        public bool IsManeuverTarget(PlayerCharacter Character, PlayerCharacter Target, EncounterManeuver Maneuver)
+        {
+            return Target != null && (Maneuver.CanTargetSelf || Target != Character) && Target.CurrentHP > 0 && Fight.Bodies.Contains(Target)
+                && (Maneuver.CanTargetNonHostile || (Fight.Relations.IsHostile(Character, Target) && !ConditionRules.ForbidsHostileActionAgainst(Character, Target)))
+                && Maneuver.CanTarget(Fight, Character, Target);
+        }
+
+        public bool UseStep(PlayerCharacter Character, CharacterCapability Capability, EncounterStep Step, Vector3 Destination, int Cost)
+        {
+            // A Step uses the extra action of a quickened condition that allows Steps first.
+            bool UsesQuickenedAction = Cost == 1 && Character.Combat.CanSpendQuickenedCapability(Capability);
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft + Convert.ToInt32(UsesQuickenedAction) < Cost)
+            {
+                Fight.LastResult = "Cannot Step now.";
+                return false;
+            }
+            if (!CanStepHere(Character, Step))
+            {
+                Fight.LastResult = "Choose a Step on solid ground.";
+                return false;
+            }
+
+            int Feet = Step.GetDistance(Character);
+            if (Feet <= 0)
+            {
+                Fight.LastResult = "Your current land Speed is too low to Step.";
+                return false;
+            }
+
+            List<PathSegment> ListStep = PlanStep(Character, Step, Destination, Feet);
+            if (ListStep.Count == 0)
+            {
+                return false;
+            }
+
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Step").AddText("."));
+            BeginGroundMovement(Character, ListStep, Cost, false, UsesQuickenedAction);
+            CountActivityAction(Character);
+            return true;
+        }
+
+        private bool CanStepHere(PlayerCharacter Character, EncounterStep Step)
+        {
+            return Step != null && !Character.Combat.Prone && !Character.Combat.Immobilized && Character.Movement.IsGroundedForCombat();
+        }
+
+        private List<PathSegment> PlanStep(PlayerCharacter Character, EncounterStep Step, Vector3 Destination, int Feet)
+        {
+            if (GroundController.IsAtGroundDestination(Character.Position, Destination, 1f))
+            {
+                Fight.LastResult = "Choose a different destination.";
+                return new List<PathSegment>();
+            }
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            FollowPath Path = Character.Navigation.PlanPath(Here, Destination, false);
+            StrideBudget Budget = new StrideBudget(Here, PracticeMath.ToUnits(Feet), Step.RequiresClearTerrain, Character.Position, Fight.GetSpellZones());
+            List<PathSegment> ListStep = GetStepPath(Path, Destination, Budget);
+            if (ListStep.Count == 0)
+            {
+                Fight.LastResult = "Choose a clear destination within " + Feet + " feet.";
+            }
+            return ListStep;
+        }
+
+        internal bool OfferDefensiveRoll(DefensiveRollChoice Choice)
+        {
+            if (Ended || GetManualUser(Choice.Defender) == null)
+            {
+                return false;
+            }
+            PendingDefensiveRoll.Enqueue(Choice);
+            return true;
+        }
+
+        internal DefensiveRollChoice GetDefensiveRollChoice()
+        {
+            if (!Ended && PendingDefensiveRoll.Count > 0)
+            {
+                return PendingDefensiveRoll.Peek();
+            }
+            return null;
+        }
+
+        internal void ChooseDefensiveRoll(DefensiveRollChoice Choice, bool UseReaction)
+        {
+            if (GetDefensiveRollChoice() == Choice)
+            {
+                PendingDefensiveRoll.Dequeue();
+                Fight.CompleteDefensiveRoll(Choice, UseReaction);
+            }
+        }
+
+        /// <summary>Keeps a sequence that has to wait. The encounter plays its stages again every frame until it is complete.</summary>
+        public void AddActiveSequence(EncounterSequence WaitingSequence)
+        {
+            ListActiveSequence.Add(WaitingSequence);
+        }
+
+        // The swings go on; a swing that reached its target lets its Strike deal its damage.
+        private void AdvanceStrikeContacts(double Seconds)
+        {
+            for (int C = ListStrikeContact.Count - 1; C >= 0; C--)
+            {
+                ListStrikeContact[C].SecondsLeft -= Seconds;
+                if (ListStrikeContact[C].IsReached())
+                {
+                    ListStrikeContact.RemoveAt(C);
+                }
+            }
+        }
+
+        private void ContinueActiveSequences()
+        {
+            // Played again while a pass completes something: a sequence that waits for another one goes on in the same frame, whatever their order.
+            bool CompletedSequence = true;
+            while (CompletedSequence)
+            {
+                CompletedSequence = false;
+                int S = 0;
+                while (S < ListActiveSequence.Count)
+                {
+                    EncounterSequence WaitingSequence = ListActiveSequence[S];
+                    WaitingSequence.PlayStages();
+                    if (WaitingSequence.IsComplete)
+                    {
+                        ListActiveSequence.RemoveAt(S);
+                        CompletedSequence = true;
+                    }
+                    else
+                    {
+                        S++;
+                    }
+                }
+            }
+        }
+
+        public bool CanBeginPairedMovement(PlayerCharacter Mover, PlayerCharacter Partner, Vector3 Offset)
+        {
+            return !Ended && (PairedMovement == null || PairedMovement.IsComplete) && Mover.Combat.CombatEncounter == this && Partner.Combat.CombatEncounter == this
+                && EncounterPairedMovement.HasClearPath(Mover, Partner, Offset);
+        }
+
+        public EncounterPairedMovement BeginPairedMovement(PlayerCharacter Mover, PlayerCharacter Partner, Vector3 Offset)
+        {
+            if (!CanBeginPairedMovement(Mover, Partner, Offset))
+            {
+                return null;
+            }
+            ReleasePairedMovementSupport(Mover);
+            ReleasePairedMovementSupport(Partner);
+            PairedMovement = new EncounterPairedMovement(Mover, Partner);
+            return PairedMovement;
+        }
+
+        private void ReleasePairedMovementSupport(PlayerCharacter Character)
+        {
+            if (IsHoldingAirEndpoint(Character))
+            {
+                HeldAirEndpoint = null;
+                Character.Movement.WallRun.Reset();
+            }
+            if (Character.Combat.Flight != null)
+            {
+                Character.Combat.Flight.Release(Character);
+            }
+        }
+
+        internal bool HoldPairedMovementForPhysics(PlayerCharacter Character, PhysicsManager Physics)
+        {
+            return PairedMovement != null && PairedMovement.HoldForPhysics(Character, Physics);
+        }
+
+        /// <summary>
+        /// Puts a yes or no question to the character. The question comes back answered when nobody has to choose: a character without a player accepts.
+        /// </summary>
+        public EncounterDecision AskEncounterDecision(PlayerCharacter Character, string Prompt, string AcceptLabel, string DeclineLabel)
+        {
+            EncounterDecision Decision = new EncounterDecision(Character, Prompt, AcceptLabel, DeclineLabel);
+            if (Ended || Character.CurrentHP <= 0)
+            {
+                Decision.Answer(false);
+            }
+            else if (GetManualUser(Character) == null)
+            {
+                Decision.Answer(true);
+            }
+            else
+            {
+                PendingEncounterDecision = Decision;
+            }
+
+            return Decision;
+        }
+
+        internal EncounterDecision GetEncounterDecision()
+        {
+            return PendingEncounterDecision;
+        }
+
+        internal void CompleteEncounterDecision(EncounterDecision Decision, bool Accept)
+        {
+            if (Decision != null && PendingEncounterDecision == Decision)
+            {
+                PendingEncounterDecision = null;
+                Decision.Answer(Accept && !Ended && Decision.Character.CurrentHP > 0);
+            }
+        }
+
+        internal bool OfferAreaDamageStep(AreaSaveImpact Impact, SpellDamageArea DamageArea)
+        {
+            PlayerCharacter Target = Impact.Target;
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            foreach (BaseAutomaticSkill TraitSkill in Target.GetTraitSkills())
+            {
+                AreaDamageStepChoice Choice = new AreaDamageStepChoice(TraitSkill, Impact, DamageArea);
+                Params.BattleContext.Self = Target;
+                Params.BattleContext.Opponent = Impact.SpellUser;
+                Params.BattleContext.Roll = Impact.Roll;
+                Params.BattleContext.Fight = Fight;
+                Params.AreaDamageContext.OfferedStep = Choice;
+                if (!TraitSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.BeforeAreaDamageRequirementName))
+                {
+                    continue;
+                }
+
+                TraitSkill.AddSkillEffectsToTarget(LifeSimRequirement.BeforeAreaDamageRequirementName);
+                if (Choice.Step != null && CanTakeAreaDamageStep(Choice))
+                {
+                    PendingAreaDamage.Enqueue(Choice);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        internal AreaDamageStepChoice GetAreaDamageStep()
+        {
+            if (!Ended && PendingAreaDamage.Count > 0)
+            {
+                return PendingAreaDamage.Peek();
+            }
+            return null;
+        }
+
+        private bool CanTakeAreaDamageStep(AreaDamageStepChoice Choice)
+        {
+            PlayerCharacter Target = Choice.Impact.Target;
+            return !Ended && Target.Combat.CombatEncounter == this && Target.GetTraitSkills().Contains(Choice.ReactionSkill)
+                && Fight.HasReaction(Target, Choice.ReactionName) && !IsMoving(Target) && CanStepHere(Target, Choice.Step) && Choice.Step.GetDistance(Target) > 0;
+        }
+
+        internal bool ChooseAreaDamageStep(PlayerCharacter Character, Vector3 Destination)
+        {
+            AreaDamageStepChoice Choice = GetAreaDamageStep();
+            if (Choice == null || Choice.Impact.Target != Character || Choice.Stepping || !CanTakeAreaDamageStep(Choice))
+            {
+                return false;
+            }
+            List<PathSegment> ListStep = PlanStep(Character, Choice.Step, Destination, Choice.Step.GetDistance(Character));
+            if (ListStep.Count == 0 || !Fight.SpendReaction(Character, Choice.ReactionName))
+            {
+                return false;
+            }
+            Choice.Stepping = true;
+            BeginGroundMovement(Character, ListStep, 0, false);
+            return true;
+        }
+
+        internal void DeclineAreaDamageStep(PlayerCharacter Character)
+        {
+            AreaDamageStepChoice Choice = GetAreaDamageStep();
+            if (Choice != null && Choice.Impact.Target == Character && !Choice.Stepping)
+            {
+                CompleteAreaDamageStep();
+            }
+        }
+
+        private void UpdateAreaDamageStep(GameTime Time)
+        {
+            AreaDamageStepChoice Choice = PendingAreaDamage.Peek();
+            PlayerCharacter Target = Choice.Impact.Target;
+            if (Choice.Stepping)
+            {
+                AIObjective Objective = ObjectiveFor(Target);
+                if (IsMoving(Target) && Target.Orders.TopObjective() == Objective)
+                {
+                    if (MovementWasInterrupted(Target))
+                    {
+                        return;
+                    }
+                    Target.Orders.AdvanceObjectiveSteps(Objective, Time);
+                    if (MovementWasInterrupted(Target) || IsMoving(Target))
+                    {
+                        return;
+                    }
+                }
+                else if (IsMoving(Target))
+                {
+                    CancelPlan(Target);
+                }
+                if (PendingMovementContest == null && !MovementWasInterrupted(Target))
+                {
+                    DicMovementReactionByMover.Remove(Target);
+                    CompleteAreaDamageStep();
+                }
+                return;
+            }
+            if (CanTakeAreaDamageStep(Choice))
+            {
+                if (GetManualUser(Target) != null || ChooseAIAreaDamageStep(Choice))
+                {
+                    return;
+                }
+            }
+            CompleteAreaDamageStep();
+        }
+
+        private bool ChooseAIAreaDamageStep(AreaDamageStepChoice Choice)
+        {
+            PlayerCharacter Target = Choice.Impact.Target;
+            if (GetManualUser(Target) != null)
+            {
+                return false;
+            }
+            Vector3 Destination = Target.Position + Choice.DamageArea.GetExitDirection(Target) * PracticeMath.ToUnits(Choice.Step.GetDistance(Target));
+            return ChooseAreaDamageStep(Target, Destination);
+        }
+
+        private void CompleteAreaDamageStep()
+        {
+            AreaDamageStepChoice Choice = PendingAreaDamage.Dequeue();
+            int Resistance = 0;
+            if (Choice.Stepping)
+            {
+                PlayerCharacter Target = Choice.Impact.Target;
+                bool LeftArea = !Choice.DamageArea.Contains(Target);
+                Resistance = Choice.GetResistance(LeftArea);
+            }
+            Fight.Spells.CompleteAreaSave(Choice.Impact, Resistance);
+            if (Choice.Stepping)
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddAction(Choice.ReactionName).AddText(" grants resistance ").AddNumber(Resistance).AddText("."));
+            }
+        }
+
+        private void BeginGroundMovement(PlayerCharacter Character, List<PathSegment> ListSegment, int Cost, bool ProvokesMovementReactions, bool UsesQuickenedAction = false)
+        {
+            Character.Combat.SpendEncounterActions(Cost, UsesQuickenedAction);
+            FollowPath Movement = new FollowPath(Character, ListSegment, CombatFrame.FrameOf(Character));
+            Fight.StartSequence(new EncounterMovementStepStart(this, Character, Movement, ProvokesMovementReactions), Character);
+        }
+
+        /// <summary>Makes the movement the character's current step and starts it.</summary>
+        public void StartMovementStep(PlayerCharacter Character, AutomatedAction Movement)
+        {
+            AIObjective Objective = DicCombatObjectiveByCharacter[Character];
+            Objective.ListRemainingStep = new List<AutomatedAction> { Movement };
+            Character.Orders.ListCurrentAIObjectiveStep = Objective.ListRemainingStep;
+            ReleaseGrapplesFrom(Character);
+            Movement.OnStarted();
+        }
+
+        private bool BeginSurfaceStride(PlayerCharacter Character, Vector3 Destination, int Cost, float Distance, StrideBudget Budget, bool UsesQuickenedAction = false)
+        {
+            if (!Character.Combat.TemporaryStrideSupport || !Character.Movement.PhysicsDriven || !Character.Movement.IsGroundedForCombat())
+            {
+                return false;
+            }
+            EncounterSurfaceStride Step = EncounterSurfaceStride.GetRoute(Character, CombatFrame.FrameOf(Character), Destination, Distance, Budget);
+            if (Step == null)
+            {
+                return false;
+            }
+            Character.Combat.SpendEncounterActions(Cost, UsesQuickenedAction);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Stride").AddText("."));
+            // Set before the reactions to the move: it only counts once the stride is the character's current step.
+            ActiveSurfaceStride = Step;
+            Fight.StartSequence(new EncounterMovementStepStart(this, Character, Step, true), Character);
+            return true;
+        }
+
+        internal bool HoldSurfaceStrideForPhysics(PlayerCharacter Character, PhysicsManager Physics)
+        {
+            return IsSurfaceStriding(Character) && ActiveSurfaceStride.HoldForPhysics(Physics);
+        }
+
+        internal bool IsSurfaceStriding(PlayerCharacter Character)
+        {
+            return ActiveSurfaceStride != null && DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective)
+                && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == ActiveSurfaceStride;
+        }
+
+        public bool CanSustainSpell(PlayerCharacter Character, ActiveSpell SustainedSpell)
+        {
+            return CanAct(Character) && Character.Combat.ActionsLeft > 0 && SustainedSpell.CanSustain();
+        }
+
+        // The creatures a spell whose Sustain chooses its target can act on: those it can target from where its user stands.
+        public List<PlayerCharacter> GetSustainTargets(PlayerCharacter Character, ActiveSpell SustainedSpell)
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            if (!CanSustainSpell(Character, SustainedSpell))
+            {
+                return ListTarget;
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant != Character && Combatant.CurrentHP > 0 && SustainedSpell.SourceCastableSpell.CanTarget(Fight, Combatant, 1))
+                {
+                    ListTarget.Add(Combatant);
+                }
+            }
+
+            return ListTarget;
+        }
+
+        public bool CanDismissSpell(PlayerCharacter Character, ActiveSpell DismissedSpell)
+        {
+            return CanAct(Character) && Character.Combat.ActionsLeft > 0 && DismissedSpell.CanBeDismissed;
+        }
+
+        // Spends an action to Dismiss one of the spells the character cast: it ends for every creature it affects.
+        public void DismissSpell(PlayerCharacter Character, ActiveSpell DismissedSpell)
+        {
+            if (!CanDismissSpell(Character, DismissedSpell))
+            {
+                return;
+            }
+
+            Character.Combat.SpendEncounterActions(1);
+            Character.ActiveSpells.EndSpell(DismissedSpell);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" dismissed ").AddAction(DismissedSpell.CastSpell.Name).AddText("."));
+        }
+
+        // The bestiary creature appears in a free space beside the spell user within the range, as its minion on its side, and uses its 2 actions at once.
+        // It joins the encounter without a place in the initiative order, as a minion acts on its master's turns.
+        public void SummonCreature(PlayerCharacter SpellUser, BestiaryEntry Creature, ActiveSpell SummoningSpell, int RangeFeet)
+        {
+            Vector3 SummonPosition;
+            if (!Fight.Spells.GetSummonPosition(SpellUser, RangeFeet, out SummonPosition))
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddText("There is no free space for ").AddAction(Creature.Name).AddText("."));
+                return;
+            }
+
+            // The creature appears in the spell user's chunk, in whose frame its space was found.
+            NavMapGameManager Manager = SpellUser.SharedMapContex.RootMapContainer;
+            MapInfo SpellUserFrame = CombatFrame.FrameOf(SpellUser);
+            PlayerCharacter Summoned = new PlayerCharacter(Creature, Manager.Content, Manager, SpellUserFrame);
+            SpellUserFrame.Adopt(Summoned);
+            Summoned.Movement.SetPosition(SummonPosition);
+            Summoned.Movement.Body.CanJump = true;
+            Summoned.Movement.Body.CanWallRun = true;
+            Summoned.AI.SeedBelief();
+            Summoned.Init();
+            Summoned.ActiveSpells.SummoningSpell = SummoningSpell;
+            SummoningSpell.ListSummoned.Add(Summoned);
+            Fight.Spells.SummonCreature(SpellUser, Summoned, SummonPosition);
+            if (!Summoned.AI.HasAnyBehavior())
+            {
+                Summoned.AI.InitAI();
+            }
+
+            AIObjective Objective = new AIObjective { GoalName = "Fight", IsFight = true, HasFixedPlan = true };
+            Summoned.Combat.CombatEncounter = this;
+            Summoned.Combat.Fall.Reset(Summoned, Summoned.Position.Z);
+            Summoned.Animation.PrepareCombatClips();
+            Summoned.AI.TurnBased = true;
+            Summoned.Orders.PushShortTerm(Objective);
+            DicCombatObjectiveByCharacter.Add(Summoned, Objective);
+            if (Fight.CanCommandMinion(Summoned))
+            {
+                Fight.CommandMinion(Summoned, 2);
+            }
+        }
+
+        // The summoned creature leaves the field once nothing is going on with it: the encounter, the world and its physics let it go.
+        public void Banish(PlayerCharacter Summoned)
+        {
+            if (!ListPendingBanishment.Contains(Summoned))
+            {
+                ListPendingBanishment.Add(Summoned);
+            }
+        }
+
+        // A summoned creature reduced to 0 Hit Points ends its spell, and the creatures whose spell ended leave the field.
+        private void ProcessBanishments()
+        {
+            foreach (PlayerCharacter Body in new List<PlayerCharacter>(Fight.Bodies))
+            {
+                ActiveSpell SummoningSpell = Body.ActiveSpells.SummoningSpell;
+                if (SummoningSpell != null && Body.CurrentHP <= 0)
+                {
+                    SummoningSpell.SpellUser.ActiveSpells.EndSpell(SummoningSpell);
+                }
+            }
+
+            foreach (PlayerCharacter Summoned in ListPendingBanishment)
+            {
+                AIObjective Objective;
+                if (DicCombatObjectiveByCharacter.TryGetValue(Summoned, out Objective))
+                {
+                    Summoned.Orders.EndCombatObjective(Objective);
+                    DicCombatObjectiveByCharacter.Remove(Summoned);
+                }
+
+                Fight.Remove(Summoned);
+                Summoned.Combat.CombatEncounter = null;
+                Summoned.ActiveSpells.SummoningSpell = null;
+                if (Summoned.Movement.ResidentChunk != null)
+                {
+                    Summoned.Movement.ResidentChunk.Drop(Summoned);
+                }
+
+                if (Summoned.Movement.BodyPhysics != null)
+                {
+                    Summoned.Movement.BodyPhysics.Release(Summoned);
+                }
+
+                Fight.Report(new CombatLogLine().AddCombatant(Summoned).AddText(" is banished."));
+            }
+
+            ListPendingBanishment.Clear();
+        }
+
+        // Spends an action to Sustain one of the spells the character cast. The skills of the spell that act when it is Sustained act again on the creatures it affects.
+        public void SustainSpell(PlayerCharacter Character, ActiveSpell SustainedSpell)
+        {
+            SustainSpell(Character, SustainedSpell, null);
+        }
+
+        // A spell whose Sustain chooses its target acts on that creature, which it must be able to target. A spell with a number of Sustains ends after the last.
+        public void SustainSpell(PlayerCharacter Character, ActiveSpell SustainedSpell, PlayerCharacter SustainTarget)
+        {
+            if (!CanSustainSpell(Character, SustainedSpell) || (SustainedSpell.SustainChoosesTarget && !GetSustainTargets(Character, SustainedSpell).Contains(SustainTarget)))
+            {
+                return;
+            }
+
+            Character.Combat.SpendEncounterActions(1);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" " + SustainedSpell.Sustain()));
+            if (SustainedSpell.SustainChoosesTarget)
+            {
+                SustainedSpell.SourceCastableSpell.RepeatOnSustainAt(Fight, SustainedSpell, SustainTarget);
+            }
+            else if (SustainedSpell.RepeatsOnSustain)
+            {
+                SustainedSpell.SourceCastableSpell.RepeatOnSustain(Fight, SustainedSpell);
+            }
+
+            if (SustainedSpell.MaxSustains > 0 && SustainedSpell.SustainCount >= SustainedSpell.MaxSustains)
+            {
+                Character.ActiveSpells.EndSpell(SustainedSpell);
+            }
+
+            // Sustaining a summon spell commands its creature, which uses its 2 actions.
+            foreach (PlayerCharacter Summoned in SustainedSpell.ListSummoned)
+            {
+                if (Fight.CanCommandMinion(Summoned))
+                {
+                    Fight.CommandMinion(Summoned, 2);
+                    break;
+                }
+            }
+        }
+
+        internal bool CanFly(PlayerCharacter Character)
+        {
+            return CanAct(Character) && Character.Combat.ActionsLeft >= 1 && Fight.AllowsMoveAction(Character) && Character.Movement.PhysicsDriven && !Character.Combat.Prone
+                && !Character.Combat.Immobilized && GetFlySpeedFeet(Character) > 0;
+        }
+
+        public static int GetFlySpeedFeet(PlayerCharacter Character)
+        {
+            EncounterFlight Flight = Character.Combat.Flight;
+            if (Flight == null)
+            {
+                return 0;
+            }
+            return Flight.Rule.GetSpeedFeet(Character);
+        }
+
+        internal bool UseFly(PlayerCharacter Character, Vector3 Destination)
+        {
+            if (!CanFly(Character) || !HasFlightPath(Character, Destination))
+            {
+                Fight.LastResult = "Choose a clear flight path within your fly Speed.";
+                return false;
+            }
+            Character.Combat.SpendEncounterActions(1);
+            FinishAirEndpoint(Character, true);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Fly").AddText("."));
+            Fight.StartSequence(new EncounterFlightStart(this, Character, Destination), Character);
+            return true;
+        }
+
+        /// <summary>Starts the flight of a Fly action once the reactions to it are over, when its path is still clear.</summary>
+        public void StartFlightStep(PlayerCharacter Character, Vector3 Destination)
+        {
+            if (!HasFlightPath(Character, Destination))
+            {
+                return;
+            }
+
+            EncounterFlyStep Movement = new EncounterFlyStep(Character, CombatFrame.FrameOf(Character), Destination, Character.Combat.Flight);
+            Character.Combat.Flight.UsedFlyAction = true;
+            StartMovementStep(Character, Movement);
+        }
+
+        private static bool HasFlightPath(PlayerCharacter Character, Vector3 Destination)
+        {
+            Vector3 Direction = Destination - Character.Position;
+            float Distance = Direction.Length();
+            if (Distance <= .01f)
+            {
+                return IsHoldingFlight(Character);
+            }
+            EncounterFlightRule Rule = Character.Combat.Flight.Rule;
+            if (Rule.GetFlightDistanceCost(Direction) > PracticeMath.ToUnits(GetFlySpeedFeet(Character)) + .01f)
+            {
+                return false;
+            }
+            if (Rule.PassableThicknessFeet > 0f)
+            {
+                return Character.Movement.Physics.GetTraversalPointThroughSolids(Character, Destination, Rule.PassableThicknessFeet, 1f, out _);
+            }
+            return Character.Movement.Physics.IsTraversalStepClear(Character, Character.Position, Destination);
+        }
+
+        public static bool IsHoldingFlight(PlayerCharacter Character)
+        {
+            return Character.Combat.Flight != null && Character.Combat.Flight.Holding;
+        }
+
+        internal bool HoldFlightForPhysics(PlayerCharacter Character, PhysicsManager Physics)
+        {
+            EncounterFlight Flight = Character.Combat.Flight;
+            if (Flight == null)
+            {
+                return false;
+            }
+            return Flight.HoldForPhysics(Character, Physics);
+        }
+
+        // The spells that last on the character end with the encounter, and its flights with them.
+        internal static void EndActiveSpells(PlayerCharacter Character)
+        {
+            Character.Combat.EndFlights();
+            Character.ActiveSpells.Clear();
+        }
+
+        /// <summary>
+        /// Starts watching a move for the combatants that can react to it or contest it.
+        /// OpeningReactions gets the reactions offered as the move action starts, not played yet, or null when the move provokes none.
+        /// </summary>
+        public void WatchMovement(PlayerCharacter Mover, bool ProvokesReactions, out EncounterMovementReactions OpeningReactions)
+        {
+            Mover.Combat.TookMoveAction = true;
+            DicMovementReactionByMover.Remove(Mover);
+            OpeningReactions = null;
+            bool HasReactingCombatant = false;
+            List<MovementContest> ListContest = new List<MovementContest>();
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (!Fight.Relations.IsHostile(Combatant, Mover))
+                {
+                    continue;
+                }
+
+                if (ProvokesReactions && Combatant.HasTraitSkillForMoment(LifeSimRequirement.OpponentMovementRequirementName))
+                {
+                    HasReactingCombatant = true;
+                }
+
+                MovementContest OpposedContest = CreateMovementContest(Combatant, Mover);
+                if (OpposedContest != null)
+                {
+                    ListContest.Add(OpposedContest);
+                }
+            }
+
+            if (HasReactingCombatant || ListContest.Count > 0)
+            {
+                MovementReactionState State = new MovementReactionState(Mover, ProvokesReactions, ListContest);
+                DicMovementReactionByMover.Add(Mover, State);
+                if (ProvokesReactions)
+                {
+                    OpeningReactions = new EncounterMovementReactions(this, Mover, State.Reacted, true);
+                }
+            }
+        }
+
+        // The contest the skills of the protector oppose to the move of the mover. Null when they oppose none.
+        private MovementContest CreateMovementContest(PlayerCharacter Protector, PlayerCharacter Mover)
+        {
+            if (!Protector.Combat.CanContestMovement())
+            {
+                return null;
+            }
+
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimMovementContestContext ContestContext = Params.MovementContestContext;
+            foreach (BaseAutomaticSkill TraitSkill in Protector.GetTraitSkills())
+            {
+                Params.BattleContext.Self = Protector;
+                Params.BattleContext.Opponent = Mover;
+                Params.BattleContext.Roll = null;
+                Params.BattleContext.Fight = Fight;
+                ContestContext.Reach = 0f;
+                ContestContext.Difficulty = 0;
+                ContestContext.ListCheck.Clear();
+                if (!TraitSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.OpponentMovesAwayRequirementName))
+                {
+                    continue;
+                }
+
+                TraitSkill.AddSkillEffectsToTarget(LifeSimRequirement.OpponentMovesAwayRequirementName);
+                if (ContestContext.Reach > 0f && ContestContext.Difficulty > 0)
+                {
+                    return new MovementContest(Protector, TraitSkill.Description, ContestContext.Reach, ContestContext.Difficulty, ContestContext.ListCheck);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Stops watching a move that a reaction interrupted before it started.</summary>
+        public void StopWatchingMovement(PlayerCharacter Mover)
+        {
+            DicMovementReactionByMover.Remove(Mover);
+        }
+
+        // True while the move cannot go on: a reaction or a contest is waiting for an answer, or one of them stopped the move.
+        private bool MovementWasInterrupted(PlayerCharacter Mover)
+        {
+            if (!DicMovementReactionByMover.TryGetValue(Mover, out MovementReactionState State))
+            {
+                return false;
+            }
+
+            if (State.SpaceReactions == null)
+            {
+                Vector3 CurrentPosition = Mover.Position;
+                MapInfo CurrentFrame = Mover.SharedMapContex.CurrentMapInfo;
+                if (CurrentFrame != null && State.Frame != null && CurrentFrame != State.Frame)
+                {
+                    State.PreviousPosition = ChunkOrigin.Rebase(State.PreviousPosition, State.Frame, CurrentFrame);
+                    State.Departure = ChunkOrigin.Rebase(State.Departure, State.Frame, CurrentFrame);
+                }
+
+                State.Frame = CurrentFrame;
+                if (OfferMovementContest(State, State.PreviousPosition, CurrentPosition))
+                {
+                    return true;
+                }
+
+                if (!State.ProvokesReactions)
+                {
+                    State.PreviousPosition = CurrentPosition;
+                    return false;
+                }
+
+                State.StretchStart = State.PreviousPosition;
+                State.StretchEnd = CurrentPosition;
+            }
+
+            return OfferReactionsToLeftSpaces(State);
+        }
+
+        // Offers the reactions of every 5-foot space the mover left along the stretch. True while a reaction waits for an answer, or when one stopped the move.
+        private bool OfferReactionsToLeftSpaces(MovementReactionState State)
+        {
+            PlayerCharacter Mover = State.Mover;
+            float Space = PracticeMath.ToUnits(5f);
+            float Distance = Vector3.Distance(State.StretchStart, State.StretchEnd);
+            while (State.SpaceReactions != null || (Distance > 0f && State.DistanceSinceDeparture + Distance >= Space))
+            {
+                if (State.SpaceReactions == null && State.LeftStartingSpace)
+                {
+                    Mover.Position = State.Departure;
+                    State.SpaceReactions = new EncounterMovementReactions(this, Mover, State.Reacted, false);
+                    Fight.StartSequence(State.SpaceReactions, Mover);
+                    if (!State.SpaceReactions.IsComplete)
+                    {
+                        SetContestPosition(Mover, State.Departure);
+                    }
+                }
+
+                if (State.SpaceReactions != null)
+                {
+                    if (!State.SpaceReactions.IsComplete)
+                    {
+                        return true;
+                    }
+
+                    bool Interrupted = State.SpaceReactions.MovementInterrupted;
+                    State.SpaceReactions = null;
+                    if (Interrupted)
+                    {
+                        Mover.Movement.SetPosition(State.Departure);
+                        Mover.WorldMatrix = Mover.RotationMatrix * Matrix.CreateTranslation(State.Departure);
+                        DicMovementReactionByMover.Remove(Mover);
+                        CancelPlan(Mover);
+                        if (IsHoldingFlight(Mover))
+                        {
+                            Mover.Combat.Flight.SetPosition(Mover, false);
+                        }
+
+                        return true;
+                    }
+
+                    SetContestPosition(Mover, State.StretchEnd);
+                }
+
+                State.StretchStart = Vector3.Lerp(State.StretchStart, State.StretchEnd, (Space - State.DistanceSinceDeparture) / Distance);
+                Distance = Vector3.Distance(State.StretchStart, State.StretchEnd);
+                State.Departure = State.StretchStart;
+                State.DistanceSinceDeparture = 0f;
+                State.LeftStartingSpace = true;
+            }
+
+            State.DistanceSinceDeparture += Distance;
+            State.PreviousPosition = State.StretchEnd;
+            return false;
+        }
+
+        private bool OfferMovementContest(MovementReactionState State, Vector3 From, Vector3 To)
+        {
+            Vector3 Travel = To - From;
+            float TravelSquared = Travel.LengthSquared();
+            if (TravelSquared < .0001f)
+            {
+                return false;
+            }
+
+            foreach (MovementContest OpposedContest in State.ListContest)
+            {
+                PlayerCharacter Protector = OpposedContest.Protector;
+                if (State.Contested.Contains(Protector) || !Fight.Relations.IsHostile(Protector, State.Mover) || !Protector.Combat.CanContestMovement())
+                {
+                    continue;
+                }
+
+                float Reach = OpposedContest.Reach;
+                Vector3 ProtectorPosition = CombatFrame.PositionIn(Protector, State.Frame);
+                float Fraction = MathHelper.Clamp(Vector3.Dot(ProtectorPosition - From, Travel) / TravelSquared, 0f, 1f);
+                Vector3 Stop = Vector3.Lerp(From, To, Fraction);
+                float Nearest = Vector3.DistanceSquared(Stop, ProtectorPosition);
+                if (Nearest > Reach * Reach || Vector3.DistanceSquared(To, ProtectorPosition) <= Nearest + .001f)
+                {
+                    continue;
+                }
+
+                State.Contested.Add(Protector);
+                MovementContestChoice Choice = new MovementContestChoice(OpposedContest, State.Mover, Stop, To);
+                Choice.ChoosingCheck = GetManualUser(Protector) == null;
+                PendingMovementContest = Choice;
+                if (!Choice.ChoosingCheck || GetManualUser(Choice.Mover) != null)
+                {
+                    SetContestPosition(Choice.Mover, Stop);
+                    return true;
+                }
+                if (!ApplyMovementCheck(Choice, GetMovementCheckAI(Choice), RandomHelper.Next(20) + 1))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal MovementContestChoice GetMovementContestChoice()
+        {
+            return PendingMovementContest;
+        }
+
+        internal PlayerCharacter GetMovementContestChooser()
+        {
+            MovementContestChoice Choice = PendingMovementContest;
+            if (Choice == null)
+            {
+                return null;
+            }
+            if (Choice.ChoosingCheck)
+            {
+                return Choice.Mover;
+            }
+            return Choice.Protector;
+        }
+
+        internal void ChooseMovementContest(PlayerCharacter Character, bool Contest)
+        {
+            MovementContestChoice Choice = PendingMovementContest;
+            if (Choice == null || Choice.ChoosingCheck || Choice.Protector != Character)
+            {
+                return;
+            }
+            if (!Contest)
+            {
+                PendingMovementContest = null;
+                SetContestPosition(Choice.Mover, Choice.Resume);
+                return;
+            }
+
+            Choice.ChoosingCheck = true;
+            if (GetManualUser(Choice.Mover) == null)
+            {
+                ApplyMovementCheck(Choice, GetMovementCheckAI(Choice), RandomHelper.Next(20) + 1);
+            }
+        }
+
+        internal void ChooseMovementCheck(PlayerCharacter Character, int Index)
+        {
+            MovementContestChoice Choice = PendingMovementContest;
+            if (Choice == null || !Choice.ChoosingCheck || Choice.Mover != Character)
+            {
+                return;
+            }
+
+            List<MovementContestCheck> ListCheck = Choice.Contest.ListCheck;
+            if (Index >= 0 && Index < ListCheck.Count)
+            {
+                ApplyMovementCheck(Choice, ListCheck[Index], RandomHelper.Next(20) + 1);
+            }
+        }
+
+        private static MovementContestCheck GetMovementCheckAI(MovementContestChoice Choice)
+        {
+            MovementContestCheck BestCheck = null;
+            foreach (MovementContestCheck Check in Choice.Contest.ListCheck)
+            {
+                if (BestCheck == null || Check.Bonus - Check.Penalty > BestCheck.Bonus - BestCheck.Penalty)
+                {
+                    BestCheck = Check;
+                }
+            }
+            return BestCheck;
+        }
+
+        private bool ApplyMovementCheck(MovementContestChoice Choice, MovementContestCheck Check, int Natural)
+        {
+            int DC = Choice.Contest.Difficulty;
+            if (!Check.IsSave)
+            {
+                return ApplyMovementCheckDegree(Choice, Check, DC, PracticeMath.Degree(Natural, Check.Bonus, Check.Penalty, DC));
+            }
+
+            DefensiveSave Save = Fight.RollDefensiveSave(Choice.Protector, Choice.Mover, Check.Name, Natural, Check.Bonus, Check.Penalty, DC, 0);
+            if (Save.HasResult())
+            {
+                return ApplyMovementCheckDegree(Choice, Check, DC, Save.GetResult().Degree);
+            }
+
+            // The mover waits where it was stopped while it chooses its reroll. The check is applied once the save has its result.
+            Choice.PendingSaveCheck = Check;
+            Choice.PendingSave = Save;
+            SetContestPosition(Choice.Mover, Choice.Stop);
+            return false;
+        }
+
+        private void ApplyPendingMovementCheck()
+        {
+            MovementContestChoice Choice = PendingMovementContest;
+            if (Choice != null && Choice.PendingSave != null && Choice.PendingSave.HasResult())
+            {
+                ApplyMovementCheckDegree(Choice, Choice.PendingSaveCheck, Choice.PendingSave.DC, Choice.PendingSave.GetResult().Degree);
+            }
+        }
+
+        private bool ApplyMovementCheckDegree(MovementContestChoice Choice, MovementContestCheck Check, int DC, StrikeDegree Degree)
+        {
+            PendingMovementContest = null;
+            Fight.Report(new CombatLogLine().AddCombatant(Choice.Mover).AddText(" rolled ").AddAction(Check.Name).AddText(" against ").AddAction(Choice.Contest.Name).AddText(" (DC ").AddNumber(DC).AddText("): ").AddDegree(Degree).AddText("."));
+            if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
+            {
+                SetContestPosition(Choice.Mover, Choice.Resume);
+                return true;
+            }
+
+            SetContestPosition(Choice.Mover, Choice.Stop);
+            DicMovementReactionByMover.Remove(Choice.Mover);
+            CancelPlan(Choice.Mover);
+            if (IsHoldingFlight(Choice.Mover))
+            {
+                Choice.Mover.Combat.Flight.SetPosition(Choice.Mover, false);
+            }
+            Fight.ReportOutcome(new CombatLogLine().AddText("Movement stops for this action."));
+            return false;
+        }
+
+        private static void SetContestPosition(PlayerCharacter Character, Vector3 Position)
+        {
+            if (Character.Position != Position)
+            {
+                Character.Movement.SetPosition(Position);
+                Character.WorldMatrix = Character.RotationMatrix * Matrix.CreateTranslation(Position);
+            }
+        }
+
+        private void ReleaseGrapplesFrom(PlayerCharacter Grappler)
+        {
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                Combatant.Combat.ReleaseGrapple(Grappler);
+            }
+        }
+
+        private static List<PathSegment> GetStepPath(FollowPath Path, Vector3 Destination, StrideBudget Budget)
+        {
+            List<PathSegment> ListStep = new List<PathSegment>();
+            foreach (PathSegment ActiveSegment in Path.Segments)
+            {
+                if ((ActiveSegment.Kind != Traversal.Walk && ActiveSegment.Kind != Traversal.Run) || ActiveSegment.Polyline.Count < 2)
+                {
+                    ListStep.Clear();
+                    return ListStep;
+                }
+
+                for (int P = 1; P < ActiveSegment.Polyline.Count; P++)
+                {
+                    Vector3 From = ActiveSegment.Polyline[P - 1];
+                    Vector3 To = ActiveSegment.Polyline[P];
+                    if (Budget.Advance(From, To, true) < Vector3.Distance(From, To) - .001f)
+                    {
+                        ListStep.Clear();
+                        return ListStep;
+                    }
+                }
+
+                PathSegment Walk = new PathSegment();
+                Walk.Kind = Traversal.Walk;
+                Walk.RequiredPose = Pose.Stand;
+                Walk.Surface = ActiveSegment.Surface;
+                Walk.Polyline.AddRange(ActiveSegment.Polyline);
+                ListStep.Add(Walk);
+            }
+
+            if (ListStep.Count > 0)
+            {
+                List<Vector3> ListPoint = ListStep[ListStep.Count - 1].Polyline;
+                if (!GroundController.IsAtGroundDestination(ListPoint[ListPoint.Count - 1], Destination, 1f) || !Budget.CanEndStep(Destination))
+                {
+                    ListStep.Clear();
+                }
+            }
+            return ListStep;
+        }
+
+        /// <summary>
+        /// A jump with no Strike at its end passes a null <paramref name="JumpStrike"/>, and a jump with ordinary falling rules a null <paramref name="LandingProtection"/>.
+        /// </summary>
+        public bool UseJump(PlayerCharacter Character, CharacterCapability Capability, EncounterJump Jump, Vector3 RunUpTarget, Vector3 Target,
+            EncounterJumpStrike JumpStrike, bool ChooseStrike, JumpLandingProtection LandingProtection)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || !CanPayForJump(Character, Capability))
+            {
+                Fight.LastResult = "Cannot use this jump now.";
+                return false;
+            }
+
+            if (!Character.Movement.PhysicsDriven || Character.Combat.Prone || Character.Combat.Immobilized)
+            {
+                Fight.LastResult = "Choose a jump from solid ground.";
+                return false;
+            }
+            if (!Character.Movement.Physics.GetJumpGround(Character, Character.Position, out Vector3 Ground) || Math.Abs(Ground.Z - Character.Position.Z) > 2f)
+            {
+                Fight.LastResult = "Choose a jump from solid ground.";
+                return false;
+            }
+
+            FollowPath RunUp = null;
+            float RunUpUnits = 0f;
+            if (Jump.HasRunUp && !GroundController.IsAtGroundDestination(Character.Position, RunUpTarget, 1f))
+            {
+                MapInfo Here = CombatFrame.FrameOf(Character);
+                RunUp = Character.Navigation.PlanPath(Here, RunUpTarget, false);
+                if (!GetGroundApproachDistance(RunUp, RunUpTarget, Target, Jump.FollowsRunUp, new StrideBudget(Character, Here, Fight.GetSpellZones()), out RunUpUnits))
+                {
+                    Fight.LastResult = "Choose a clear run-up within your Stride.";
+                    return false;
+                }
+            }
+
+            float RunUpFeet = RunUpUnits / PracticeMath.ToUnits(1f);
+            EncounterJumpStep Step = new EncounterJumpStep(Character, this, Capability.Name, Jump, RunUp, RunUpFeet, Target, JumpStrike, ChooseStrike, LandingProtection);
+            if (!Jump.HasRunUp && !Step.CheckStandingLanding())
+            {
+                Fight.LastResult = "Choose a clear landing within reach.";
+                return false;
+            }
+
+            Character.Combat.SpendEncounterActions(Capability.ActionCost, Character.Combat.CanSpendQuickenedCapability(Capability));
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(Capability.Name).AddText("."));
+            // Set before the reactions to the move: it only counts once the jump is the character's current step.
+            ActiveJump = Step;
+            Fight.StartSequence(new EncounterMovementStepStart(this, Character, Step, true), Character);
+            return true;
+        }
+
+        public static bool CanPayForJump(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            return Character.Combat.ActionsLeft + Convert.ToInt32(Character.Combat.CanSpendQuickenedCapability(Capability)) >= Capability.ActionCost;
+        }
+
+        public EncounterJumpStep GetActiveJump(PlayerCharacter Character)
+        {
+            if (DicCombatObjectiveByCharacter.TryGetValue(Character, out AIObjective Objective) && Objective.ListRemainingStep.Count > 0 && Objective.ListRemainingStep[0] == ActiveJump)
+            {
+                return ActiveJump;
+            }
+            return null;
+        }
+
+        public bool UseWallRun(PlayerCharacter Character, CharacterCapability Capability, EncounterWallRun Rules, Vector3 Destination, Vector3 Normal)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || Character.Combat.ActionsLeft < Capability.ActionCost
+                || !Character.Movement.PhysicsDriven || Character.Combat.Prone || Character.Combat.Immobilized || !Character.Movement.IsGroundedForCombat())
+            {
+                Fight.LastResult = "Start this movement on the ground.";
+                return false;
+            }
+            MapInfo Here = CombatFrame.FrameOf(Character);
+            StrideBudget Budget = new StrideBudget(Character, Here, Fight.GetSpellZones());
+            if (Normal.Z > .6f)
+            {
+                if (BeginSurfaceStride(Character, Destination, Capability.ActionCost, PracticeMath.StrideUnits(Character), new StrideBudget(Character, Here, Fight.GetSpellZones())))
+                {
+                    return true;
+                }
+                FollowPath Path = Character.Navigation.PlanPath(Here, Destination, false);
+                List<PathSegment> ListSegment = GetStepPath(Path, Destination, Budget);
+                if (ListSegment.Count == 0)
+                {
+                    Fight.LastResult = "Choose a destination within your Speed.";
+                    return false;
+                }
+                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(Capability.Name).AddText("."));
+                BeginGroundMovement(Character, ListSegment, Capability.ActionCost, true);
+                return true;
+            }
+            if (Math.Abs(Normal.Z) >= .25f || Normal.LengthSquared() < .01f)
+            {
+                Fight.LastResult = "Choose a wall or ground destination.";
+                return false;
+            }
+            Normal = Vector3.Normalize(new Vector3(Normal.X, Normal.Y, 0f));
+            PhysicsManager Physics = Character.Movement.Physics;
+            Vector3 End = Destination + Normal * (PhysicsManager.CharacterRadius + PhysicsManager.CharacterMargin + 1f);
+            Vector3 Start = Character.Position + Normal * Vector3.Dot(End - Character.Position, Normal);
+            if (!Physics.GetJumpGround(Character, Start, out Start) || !Physics.HasTraversalWall(Character, Start, Normal))
+            {
+                Start = new Vector3(End.X, End.Y, Character.Position.Z);
+                if (!Physics.GetJumpGround(Character, Start, out Start) || !Physics.HasTraversalWall(Character, Start, Normal))
+                {
+                    Fight.LastResult = "Choose a wall that connects to the ground.";
+                    return false;
+                }
+            }
+            FollowPath Approach = null;
+            if (!GroundController.IsAtGroundDestination(Character.Position, Start, 1f))
+            {
+                Approach = Character.Navigation.PlanPath(Here, Start, false);
+                if (!GetGroundApproachDistance(Approach, Start, End, false, Budget, out _))
+                {
+                    Fight.LastResult = "Choose a reachable approach to the wall.";
+                    return false;
+                }
+            }
+            float WallDistance = Vector3.Distance(Start, End);
+            if (End.Z < Start.Z || WallDistance <= 1f || Budget.Advance(Start, End, false) < WallDistance
+                || !Physics.HasTraversalWall(Character, End, Normal) || !Physics.IsTraversalStepClear(Character, Start, End))
+            {
+                Fight.LastResult = "Choose a clear route within your Speed.";
+                return false;
+            }
+            Character.Combat.SpendEncounterActions(Capability.ActionCost);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(Capability.Name).AddText("."));
+            EncounterWallRunStep Step = new EncounterWallRunStep(Character, this, Capability.Name, Rules, Approach, Start, End, Normal);
+            Fight.StartSequence(new EncounterMovementStepStart(this, Character, Step, true), Character);
+            return true;
+        }
+
+        internal void HoldAirEndpoint(PlayerCharacter Character, EncounterWallRun Rules)
+        {
+            HeldAirEndpoint = new AirEndpoint(Character, Rules);
+        }
+
+        private bool IsHoldingAirEndpoint(PlayerCharacter Character)
+        {
+            return HeldAirEndpoint != null && HeldAirEndpoint.Character == Character;
+        }
+
+        internal void HoldAirEndpointForPhysics(PlayerCharacter Character, PhysicsManager Physics)
+        {
+            if (IsHoldingAirEndpoint(Character))
+            {
+                Vector3 Endpoint = CombatFrame.PointForCreature(Character, HeldAirEndpoint.Position, HeldAirEndpoint.Frame);
+                if (Character.CurrentHP <= 0 || Vector3.DistanceSquared(Character.Position, Endpoint) > 1f)
+                {
+                    FinishAirEndpoint(Character, true);
+                    return;
+                }
+                Physics.MoveTraversalBody(Character, Endpoint);
+            }
+        }
+
+        internal void FinishAirEndpoint(PlayerCharacter Character, bool TurnEnded)
+        {
+            if (!IsHoldingAirEndpoint(Character) || HeldAirEndpoint.Rules.HoldsEndpoint(HeldAirEndpoint.ActionsAtEndpoint, Character.Combat.EncounterActionsLeft,
+                HeldAirEndpoint.UsedFreeAction, TurnEnded))
+            {
+                return;
+            }
+            HeldAirEndpoint = null;
+            Character.Movement.WallRun.Reset();
+        }
+
+        private static bool GetGroundApproachDistance(FollowPath RunUp, Vector3 RunUpTarget, Vector3 Target, bool FollowsRunUp, StrideBudget Budget, out float Distance)
+        {
+            Distance = 0f;
+            Vector3 End = Vector3.Zero;
+            Vector3 Direction = Vector3.Zero;
+            foreach (PathSegment ActiveSegment in RunUp.Segments)
+            {
+                if ((ActiveSegment.Kind != Traversal.Walk && ActiveSegment.Kind != Traversal.Run) || ActiveSegment.Polyline.Count < 2)
+                {
+                    return false;
+                }
+                for (int P = 1; P < ActiveSegment.Polyline.Count; P++)
+                {
+                    Vector3 From = ActiveSegment.Polyline[P - 1];
+                    Vector3 To = ActiveSegment.Polyline[P];
+                    float Length = Vector3.Distance(From, To);
+                    if (Budget.Advance(From, To, true) < Length - .001f)
+                    {
+                        return false;
+                    }
+                    Distance += Length;
+                }
+                End = ActiveSegment.Polyline[ActiveSegment.Polyline.Count - 1];
+                Direction = End - ActiveSegment.Polyline[ActiveSegment.Polyline.Count - 2];
+            }
+
+            if (Distance <= 0f || !GroundController.IsAtGroundDestination(End, RunUpTarget, 2f))
+            {
+                return false;
+            }
+            if (!FollowsRunUp)
+            {
+                return true;
+            }
+            Vector2 Approach = new Vector2(Direction.X, Direction.Y);
+            Vector2 Departure = new Vector2(Target.X - End.X, Target.Y - End.Y);
+            return Departure.LengthSquared() > 1f && Approach.LengthSquared() > .001f && Vector2.Dot(Vector2.Normalize(Approach), Vector2.Normalize(Departure)) >= .9659f;
+        }
+
+        /// <summary>
+        /// The weapons the character can throw now through the throw stance of the capability: those in hand and those already in flight.
+        /// </summary>
+        public List<Weapon> GetThrownStrikeWeapons(PlayerCharacter Character, CharacterCapability Capability, ReturningThrowStance Stance)
+        {
+            List<Weapon> ListWeapon = new List<Weapon>();
+            if (!CanUseThrownStrike(Character, Capability))
+            {
+                return ListWeapon;
+            }
+
+            Weapon HeldWeapon = Character.Combat.Weapon;
+            if (Character.Combat.IsHoldingWeapon(HeldWeapon) && Stance.GetRangeFeet(HeldWeapon) > 0f)
+            {
+                ListWeapon.Add(HeldWeapon);
+            }
+            Weapon OffhandWeapon = Character.Combat.OtherWeapon;
+            if (OffhandWeapon != HeldWeapon && Character.Combat.IsHoldingWeapon(OffhandWeapon) && Stance.GetRangeFeet(OffhandWeapon) > 0f)
+            {
+                ListWeapon.Add(OffhandWeapon);
+            }
+            foreach (EncounterWeaponFlight ActiveFlight in ListWeaponFlight)
+            {
+                if (ActiveFlight.Thrower == Character && Stance.GetRangeFeet(ActiveFlight.Weapon) > 0f)
+                {
+                    ListWeapon.Add(ActiveFlight.Weapon);
+                }
+            }
+            return ListWeapon;
+        }
+
+        /// <summary>
+        /// True when the character is in the throw stance of the capability and has an action to throw with.
+        /// </summary>
+        private bool CanUseThrownStrike(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            return CanAct(Character) && HasEncounterCapability(Character, Capability) && Character.Combat.ActionsLeft >= 1 && !Character.Combat.IsRestrained()
+                && Character.Combat.IsInStance(Capability.RelativePath);
+        }
+
+        private EncounterWeaponFlight GetThrownStrikeFlight(PlayerCharacter Character, CharacterCapability Capability, ReturningThrowStance Stance, Weapon Weapon)
+        {
+            if (Weapon == null || !CanUseThrownStrike(Character, Capability))
+            {
+                return null;
+            }
+
+            float RangeFeet = Stance.GetRangeFeet(Weapon);
+            if (RangeFeet <= 0f)
+            {
+                return null;
+            }
+
+            foreach (EncounterWeaponFlight ActiveFlight in ListWeaponFlight)
+            {
+                if (ActiveFlight.Thrower == Character && ActiveFlight.Weapon == Weapon)
+                {
+                    return ActiveFlight;
+                }
+            }
+            if (Character.Combat.IsHoldingWeapon(Weapon))
+            {
+                return new EncounterWeaponFlight(Character, Weapon, RangeFeet);
+            }
+            return null;
+        }
+
+        public bool CanTargetWithThrownStrike(EncounterWeaponFlight Flight, PlayerCharacter Target)
+        {
+            if (Target == null || !Fight.Bodies.Contains(Target) || Target.CurrentHP <= 0 || !Fight.Relations.IsHostile(Flight.Thrower, Target))
+            {
+                return false;
+            }
+
+            return Vector3.Distance(Flight.Origin, CombatFrame.PositionIn(Target, Flight.OriginFrame)) <= PracticeMath.MaximumRangeUnits(Flight.RangeFeet, Flight.Thrower.Combat.FarShot)
+                && !RangedCover.Measure(Flight.Thrower, Target, Flight.Origin, Flight.OriginFrame, Flight.OriginCreature).Blocked;
+        }
+
+        public List<PlayerCharacter> GetThrownStrikeTargets(PlayerCharacter Character, CharacterCapability Capability, ReturningThrowStance Stance, Weapon Weapon)
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            EncounterWeaponFlight Flight = GetThrownStrikeFlight(Character, Capability, Stance, Weapon);
+            if (Flight != null)
+            {
+                foreach (PlayerCharacter ActiveTarget in Fight.Bodies)
+                {
+                    if (CanTargetWithThrownStrike(Flight, ActiveTarget))
+                    {
+                        ListTarget.Add(ActiveTarget);
+                    }
+                }
+            }
+            return ListTarget;
+        }
+
+        public bool UseThrownStrike(PlayerCharacter Character, CharacterCapability Capability, ReturningThrowStance Stance, Weapon Weapon, PlayerCharacter Target,
+            bool UseLethalDamage)
+        {
+            EncounterWeaponFlight Flight = GetThrownStrikeFlight(Character, Capability, Stance, Weapon);
+            if (Flight == null || !CanTargetWithThrownStrike(Flight, Target))
+            {
+                Fight.LastResult = "Choose a hostile target within the weapon's thrown range and line of effect.";
+                return false;
+            }
+
+            return Fight.Strikes.MakeThrownStrike(Flight, Target, RandomHelper.Next(20) + 1, UseLethalDamage);
+        }
+
+        internal void CommitThrownStrike(EncounterWeaponFlight Flight, PlayerCharacter Target)
+        {
+            if (!ListWeaponFlight.Contains(Flight))
+            {
+                Flight.Thrower.Combat.ReleaseThrownWeapon(Flight.Weapon);
+                ListWeaponFlight.Add(Flight);
+            }
+            Flight.Origin = Target.Position;
+            Flight.OriginFrame = CombatFrame.FrameOf(Target);
+            Flight.OriginCreature = Target;
+        }
+
+        internal void FinishThrownWeapons(PlayerCharacter Character)
+        {
+            for (int W = ListWeaponFlight.Count - 1; W >= 0; W--)
+            {
+                EncounterWeaponFlight Flight = ListWeaponFlight[W];
+                if (Flight.Thrower == Character)
+                {
+                    ListWeaponFlight.RemoveAt(W);
+                    Flight.Finish();
+                }
+            }
+        }
+
+        public bool TryStrike(PlayerCharacter Character, bool UseLethalDamage = false)
         {
             if (Character == null)
             {
@@ -375,12 +3004,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return TryStrike(Character, Fight.NearestHostile(Character));
+            return TryStrike(Character, Fight.NearestHostile(Character), UseLethalDamage);
         }
 
-        public bool TryStrike(PlayerCharacter Character, PlayerCharacter Target)
+        public bool TryStrike(PlayerCharacter Character, PlayerCharacter Target, bool UseLethalDamage = false)
         {
-            if (!CanAct(Character) || Character.Combat.ActionsLeft < 1)
+            return MakeEncounterStrike(Character, Target, UseLethalDamage, false);
+        }
+
+        public bool StrikeWithWeapon(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
+        {
+            return MakeEncounterStrike(Character, Target, false, false, Attack);
+        }
+
+        public bool UseEquippedStrike(PlayerCharacter Character, PlayerCharacter Target, bool UseLethalDamage)
+        {
+            return MakeEncounterStrike(Character, Target, UseLethalDamage, true);
+        }
+
+        // A Strike with one of the attacks of the character's stance, or of its battle form.
+        public bool UseStanceStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, bool UseLethalDamage)
+        {
+            if (Character.BattleForm.IsFormWeapon(Attack))
+            {
+                return MakeEncounterStrike(Character, Target, UseLethalDamage, false, Attack);
+            }
+
+            foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
+            {
+                if (Attack == StanceWeapon)
+                {
+                    return MakeEncounterStrike(Character, Target, UseLethalDamage, false, Attack);
+                }
+            }
+            return false;
+        }
+
+        private bool MakeEncounterStrike(PlayerCharacter Character, PlayerCharacter Target, bool UseLethalDamage, bool UseEquippedWeapon, Weapon ChosenAttack = null)
+        {
+            if (CanAct(Character) && !Character.Combat.HasStrikeAction())
+            {
+                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" has no action left this turn."));
+                return false;
+            }
+            if (!CanAct(Character) || !Fight.AllowsStrikeAction(Character))
             {
                 Fight.LastResult = "Cannot Strike now.";
                 return false;
@@ -392,21 +3059,751 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            Weapon Attack = Character.Combat.CurrentWeapon();
+            Weapon Attack = ChosenAttack;
+            if (Attack == null)
+            {
+                if (UseEquippedWeapon)
+                {
+                    Attack = Character.Combat.CurrentWeapon();
+                }
+                else
+                {
+                    Attack = GetEncounterStrikeWeapon(Character);
+                }
+            }
             if (Attack == null)
             {
                 Fight.LastResult = "No weapon equipped.";
                 return false;
             }
 
-            int ActionsBefore = Character.Combat.ActionsLeft;
-            Fight.Strikes.Make(Character, Target, Attack, RandomHelper.Next(20) + 1, 0);
-            return Character.Combat.ActionsLeft < ActionsBefore;
+            return MakeSwungStrike(Character, Target, Attack, 1, "", UseLethalDamage);
+        }
+
+        // The Strike is rolled now and the attacker turns to the target and swings; its damage lands, and the target flinches or falls, when the swing reaches it.
+        // In real time the others don't wait for a swing, so the damage lands at once. False when the Strike wasn't made.
+        private bool MakeSwungStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, int ActionCost, string Activity, bool UseLethalDamage)
+        {
+            int ActionsBefore = Character.Combat.EncounterActionsLeft;
+            float ContactSeconds = Character.Animation.GetWeaponStrikeContactSeconds(Attack, Target);
+            if (RealTime)
+            {
+                ContactSeconds = 0f;
+            }
+
+            StrikeContact Contact = new StrikeContact(ContactSeconds);
+            ListStrikeContact.Add(Contact);
+            Target.Animation.HoldReactions(ContactSeconds);
+            Fight.Strikes.MakeWithContact(Character, Target, Attack, RandomHelper.Next(20) + 1, ActionCost, Activity, UseLethalDamage, Contact);
+            if (Character.Combat.EncounterActionsLeft >= ActionsBefore)
+            {
+                ListStrikeContact.Remove(Contact);
+                Target.Animation.HoldReactions(0f);
+                return false;
+            }
+
+            FaceStrikeTarget(Character, Target);
+            // A Strike that waits on a reaction has no degree yet; its arrow flies to the target.
+            bool HitsTarget = Fight.LastDegree == null || Fight.LastDegree == StrikeDegree.Success || Fight.LastDegree == StrikeDegree.CriticalSuccess;
+            Character.Animation.PlayWeaponStrike(Attack, Target, HitsTarget);
+            return true;
+        }
+
+        // The attacker turns to the target it strikes.
+        public static void FaceStrikeTarget(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            Vector3 Direction = CombatFrame.PositionSeenBy(Character, Target) - Character.Position;
+            if (Direction.X * Direction.X + Direction.Y * Direction.Y <= 0.0001f)
+            {
+                return;
+            }
+
+            Character.RotationMatrix = Matrix.CreateRotationY(MathF.Atan2(Direction.X, Direction.Y));
+        }
+
+        public static bool CanUseStrikePair(PlayerCharacter Character, int ActionCost, UnarmedStrikePair Pair)
+        {
+            return Pair != null && Pair.Attack != null && Character.Combat.AllowsStrike(Pair.Attack) && Character.Combat.ActionsLeft >= ActionCost
+                && (!Pair.Flourish || !Character.Combat.FlourishUsed);
+        }
+
+        /// <summary>
+        /// The melee weapon in hand that can replace the unarmed Strikes of the pair, or null.
+        /// </summary>
+        public static Weapon GetEquippedMeleeStrikePairWeapon(PlayerCharacter Character, UnarmedStrikePair BasePair)
+        {
+            if (!BasePair.AllowsEquippedWeapon)
+            {
+                return null;
+            }
+
+            return Character.Combat.GetEquippedMeleeStrikeSubstitution();
+        }
+
+        /// <summary>
+        /// The pair the character strikes with now. The equipped melee weapon replaces the unarmed attack unless the base pair is asked for, then the attack of the active stance does.
+        /// Null when the active stance only gives a ranged attack the pair cannot use.
+        /// </summary>
+        public static UnarmedStrikePair GetStrikePair(PlayerCharacter Character, UnarmedStrikePair BasePair, bool UseBasePair)
+        {
+            if (!UseBasePair)
+            {
+                Weapon Equipped = GetEquippedMeleeStrikePairWeapon(Character, BasePair);
+                if (Equipped != null)
+                {
+                    return new UnarmedStrikePair(Equipped, BasePair.Flourish, BasePair.AllowsEquippedWeapon, string.Empty, string.Empty);
+                }
+            }
+
+            CombatStance Stance = Character.Combat.GetActiveStance();
+            if (Stance == null)
+            {
+                return BasePair;
+            }
+
+            Weapon StanceAttack = Stance.GetStrikeWeapon(Character);
+            if (StanceAttack == null)
+            {
+                return BasePair;
+            }
+
+            if (StanceAttack.WeaponType == Weapon.WeaponTypes.Range)
+            {
+                if ((!BasePair.AllowsEquippedWeapon && StanceAttack.WeaponCategory != Weapon.WeaponCategories.Unarmed) || StanceAttack.Reload != 0)
+                {
+                    return null;
+                }
+
+                return new UnarmedStrikePair(StanceAttack, BasePair.Flourish, BasePair.AllowsEquippedWeapon, string.Empty, string.Empty);
+            }
+
+            return new UnarmedStrikePair(StanceAttack, BasePair.Flourish, BasePair.AllowsEquippedWeapon, BasePair.AnimationClip, BasePair.AnimationTimelinePath);
+        }
+
+        public bool UseStance(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || !CanEnterStance(Character, Capability))
+            {
+                Fight.LastResult = "Cannot use this action now.";
+                return false;
+            }
+
+            EnterStance(Character, Capability, Character.Combat.GetDiscountedActionCost(Capability), true);
+            return true;
+        }
+
+        /// <summary>
+        /// True when the character can now enter a stance through another capability, which pays its own cost in place of the cost of the stance.
+        /// </summary>
+        public bool CanPayForStance(PlayerCharacter Character, CharacterCapability PayingCapability)
+        {
+            return CanAct(Character) && HasEncounterCapability(Character, PayingCapability) && !Character.Combat.EnteredStanceThisTurn
+                && Character.Combat.ActionsLeft >= PayingCapability.ActionCost;
+        }
+
+        /// <summary>
+        /// Enters a stance through another capability, such as Qi Center: that capability pays its own cost and a stance cast as a focus spell spends no Focus Point.
+        /// </summary>
+        public bool UseStanceWithoutFocusPoint(PlayerCharacter Character, CharacterCapability PayingCapability, CharacterCapability StanceCapability)
+        {
+            if (!CanPayForStance(Character, PayingCapability) || !GetEnterableStances(Character, false).Contains(StanceCapability))
+            {
+                Fight.LastResult = "That stance is no longer available.";
+                return false;
+            }
+
+            if (PayingCapability.ActionCost == 0 && IsHoldingAirEndpoint(Character))
+            {
+                HeldAirEndpoint.UsedFreeAction = true;
+            }
+
+            EnterStance(Character, StanceCapability, PayingCapability.ActionCost, false);
+            return true;
+        }
+
+        private void EnterStance(PlayerCharacter Character, CharacterCapability Capability, int Cost, bool SpendsFocusPoint)
+        {
+            CombatStance Stance = Character.Combat.GetKnownStance(Capability);
+            if (Stance.StanceSpell == null)
+            {
+                Character.Combat.SpendEncounterActions(Cost);
+            }
+            else
+            {
+                if (!Stance.StanceSpell.CastWithoutRoll(Fight, Cost, SpendsFocusPoint))
+                {
+                    Character.Combat.EnteredStanceThisTurn = true;
+                    Fight.Report(new CombatLogLine().AddCombatant(Character).AddText("'s ").AddAction(Capability.Name).AddText(" is disrupted."));
+                    ActivateStanceUseSkills(Character, Capability);
+                    return;
+                }
+            }
+            Character.Combat.EnterStance(Stance, Capability.RelativePath);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" enters ").AddAction(Capability.Name).AddText("."));
+            ActivateStanceUseSkills(Character, Capability);
+        }
+
+        private void ActivateStanceUseSkills(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in Character.GetTraitSkills())
+            {
+                BattleContext.Self = Character;
+                BattleContext.Opponent = null;
+                BattleContext.Roll = null;
+                BattleContext.Fight = Fight;
+                BattleContext.UsedCapability = Capability;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStanceUseRequirementName);
+            }
+        }
+
+        internal void OfferTemporaryHitPoints(PlayerCharacter Recipient, int Amount, string Source, bool ExpiresAtTurnStart)
+        {
+            PendingTemporaryHitPoints.Enqueue(new TemporaryHitPointOffer(Recipient, Amount, Source, ExpiresAtTurnStart));
+        }
+
+        internal TemporaryHitPointOffer GetTemporaryHitPointOffer()
+        {
+            if (!Ended && PendingTemporaryHitPoints.Count > 0)
+            {
+                return PendingTemporaryHitPoints.Peek();
+            }
+            return null;
+        }
+
+        internal void ChooseTemporaryHitPoints(PlayerCharacter Recipient, bool AcceptOffer)
+        {
+            TemporaryHitPointOffer Offer = GetTemporaryHitPointOffer();
+            if (Offer == null || Offer.Recipient != Recipient)
+            {
+                return;
+            }
+            if (AcceptOffer)
+            {
+                Recipient.Combat.SetTemporaryHitPoints(Offer.Amount, Offer.ExpiresAtTurnStart);
+            }
+            PendingTemporaryHitPoints.Dequeue();
+            if (Fight.Active == null && !Fight.IsComplete)
+            {
+                ContinueInitiative();
+            }
+        }
+
+        public static bool CanEnterStance(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            CombatStance Stance = Character.Combat.GetKnownStance(Capability);
+
+            return Stance != null && !Character.Combat.EnteredStanceThisTurn && Character.Combat.ActionsLeft >= Character.Combat.GetDiscountedActionCost(Capability)
+                && CanEnterStance(Character, Stance, true);
+        }
+
+        private static bool CanEnterStance(PlayerCharacter Character, CombatStance Stance, bool SpendsFocusPoint)
+        {
+            return Stance != null && Character.Combat.GetActiveStance() != Stance && Stance.CanMaintain(Character)
+                && (Stance.StanceSpell == null || Stance.StanceSpell.CanCast(SpendsFocusPoint));
+        }
+
+        public bool DismissStance(PlayerCharacter Character)
+        {
+            if (!CanAct(Character) || Character.Combat.ActionsLeft < 1 || Character.Combat.GetActiveStance() == null || !Fight.AllowsOtherAction(Character))
+            {
+                Fight.LastResult = "Cannot dismiss a stance now.";
+                return false;
+            }
+
+            Character.Combat.SpendEncounterActions(1);
+            Character.Combat.EndStance();
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" dismisses their stance."));
+            return true;
+        }
+
+        /// <summary>
+        /// One Strike with the unarmed attack of a capability, for the cost of the capability.
+        /// </summary>
+        public bool UseUnarmedStrike(PlayerCharacter Character, CharacterCapability Capability, Weapon Attack, PlayerCharacter Target, bool UseLethalDamage)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || Capability.ActionCost == 0 || Character.Combat.ActionsLeft < Capability.ActionCost)
+            {
+                Fight.LastResult = "Cannot use this action now.";
+                return false;
+            }
+
+            if (!IsStrikeTarget(Character, Target, Attack))
+            {
+                Fight.LastResult = "Choose a hostile target within unarmed reach.";
+                return false;
+            }
+
+            return MakeSwungStrike(Character, Target, Attack, Capability.ActionCost, Capability.Name, UseLethalDamage);
+        }
+
+        /// <summary>
+        /// The capabilities the character can use in the encounter: its own, then the shared ones and those of its weapon it does not already have.
+        /// </summary>
+        public List<CharacterCapability> GetCapabilitiesInEncounter(PlayerCharacter Character)
+        {
+            List<CharacterCapability> ListCharacterCapability = new List<CharacterCapability>(Character.GetEncounterCapabilities());
+            List<CharacterCapability> ListCapability = new List<CharacterCapability>();
+            foreach (CharacterCapability OwnCapability in ListCharacterCapability)
+            {
+                if (OwnCapability != null)
+                {
+                    ListCapability.Add(OwnCapability);
+                }
+            }
+
+            AddCapabilitiesNotKnown(ListCapability, ListSharedCapability, ListCharacterCapability);
+            Weapon Equipped = Character.Combat.CurrentWeapon();
+            if (Equipped != null && Equipped.ArrayCapability != null)
+            {
+                AddCapabilitiesNotKnown(ListCapability, Equipped.ArrayCapability, ListCharacterCapability);
+            }
+
+            // Each carried item gives its own capabilities, such as every scroll casting the spell it holds.
+            Character.Inventory.CopyCarriedItemCapabilities(ListCapability);
+            for (int C = ListCapability.Count - 1; C >= 0; C--)
+            {
+                if (!Fight.AllowsCapabilityAction(Character, ListCapability[C]))
+                {
+                    ListCapability.RemoveAt(C);
+                }
+            }
+
+            return ListCapability;
+        }
+
+        // A minion of the master that the master can command now, while the master is not in the middle of an action, or null.
+        public PlayerCharacter GetCommandableMinion(PlayerCharacter Master)
+        {
+            if (!CanAct(Master) || ActiveActivity != null && ActiveActivity.Character == Master)
+            {
+                return null;
+            }
+
+            return Fight.GetCommandableMinion(Master);
+        }
+
+        // The master spends the actions of its command and gives the minion the hand, with the actions the command grants.
+        public bool CommandMinion(PlayerCharacter Master, CharacterCapability Command, int MinionActions)
+        {
+            int ActionCost = Master.Combat.GetDiscountedActionCost(Command);
+            PlayerCharacter Minion = GetCommandableMinion(Master);
+            if (Minion == null || Master.Combat.ActionsLeft < ActionCost)
+            {
+                Fight.LastResult = "No minion to command now.";
+                return false;
+            }
+
+            Master.Combat.SpendEncounterActions(ActionCost);
+            Fight.Report(new CombatLogLine().AddCombatant(Master).AddText(" used ").AddAction(Command.Name).AddText(" on ").AddCombatant(Minion).AddText("."));
+            Fight.CommandMinion(Minion, MinionActions);
+            return true;
+        }
+
+        // A minion of the master that would act now on its own, such as a mature animal companion, while the master is not in the middle of an action, or null.
+        public PlayerCharacter GetUncommandedMinion(PlayerCharacter Master)
+        {
+            if (!CanAct(Master) || ActiveActivity != null && ActiveActivity.Character == Master)
+            {
+                return null;
+            }
+
+            return Fight.GetUncommandedMinion(Master);
+        }
+
+        // The minion takes the hand without being commanded; its master can no longer command it on this turn.
+        public bool LetMinionAct(PlayerCharacter Master)
+        {
+            PlayerCharacter Minion = GetUncommandedMinion(Master);
+            if (Minion == null)
+            {
+                Fight.LastResult = "No minion can act on its own now.";
+                return false;
+            }
+
+            Fight.Report(new CombatLogLine().AddCombatant(Minion).AddText(" acts on its own."));
+            Fight.LetMinionActUncommanded(Minion);
+            return true;
+        }
+
+        private static void AddCapabilitiesNotKnown(List<CharacterCapability> ListCapability, IEnumerable<CharacterCapability> ListAddedCapability, List<CharacterCapability> ListCharacterCapability)
+        {
+            foreach (CharacterCapability AddedCapability in ListAddedCapability)
+            {
+                if (AddedCapability != null && !IsKnownCapability(AddedCapability, ListCharacterCapability))
+                {
+                    ListCapability.Add(AddedCapability);
+                }
+            }
+        }
+
+        // Whether the character already has the capability, or one loaded from the same file.
+        private static bool IsKnownCapability(CharacterCapability Capability, List<CharacterCapability> ListCharacterCapability)
+        {
+            foreach (CharacterCapability KnownCapability in ListCharacterCapability)
+            {
+                if (KnownCapability == Capability || (KnownCapability != null && Capability.RelativePath.Length > 0 && KnownCapability.RelativePath == Capability.RelativePath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasEncounterCapability(PlayerCharacter Character, CharacterCapability Capability)
+        {
+            if (Capability == null)
+            {
+                return false;
+            }
+
+            if (ListSharedCapability.Contains(Capability))
+            {
+                return true;
+            }
+
+            foreach (CharacterCapability ActiveCapability in Character.GetEncounterCapabilities())
+            {
+                if (ActiveCapability == Capability)
+                {
+                    return true;
+                }
+            }
+
+            if (Capability.SourceItem != null && Character.Inventory.CarriesItem(Capability.SourceItem))
+            {
+                return true;
+            }
+
+            Weapon Equipped = Character.Combat.CurrentWeapon();
+            return Equipped != null && Equipped.ArrayCapability != null && Array.IndexOf(Equipped.ArrayCapability, Capability) >= 0;
+        }
+
+        /// <summary>
+        /// Two Strikes with the pair, each against its own target, for the cost of the capability.
+        /// </summary>
+        public bool UseStrikePair(PlayerCharacter Character, CharacterCapability Capability, UnarmedStrikePair Pair, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget,
+            bool FirstLethal, bool SecondLethal)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || !CanUseStrikePair(Character, Capability.ActionCost, Pair))
+            {
+                Fight.LastResult = "Cannot use this action now.";
+                return false;
+            }
+
+            if (!IsStrikeTarget(Character, FirstTarget, Pair.Attack) || !IsStrikeTarget(Character, SecondTarget, Pair.Attack))
+            {
+                Fight.LastResult = "Choose a hostile target within range.";
+                return false;
+            }
+
+            return BeginStrikePair(Character, FirstTarget, SecondTarget, Capability, Pair, Capability.ActionCost, FirstLethal, SecondLethal, null, null, Capability.RelativePath, null);
+        }
+
+        /// <summary>
+        /// One Strike that delivers a spell, for the cost given, with the extra damage type chosen for it. The Strike spends the slot or Focus Point of the spell.
+        /// </summary>
+        public bool UseSpellStrike(PlayerCharacter Character, CharacterCapability Capability, CastableSpell StrikeSpell, Weapon Attack, int ActionCost, PlayerCharacter Target,
+            bool UseLethalDamage, string DamageType)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || !StrikeSpell.CanCast() || Character.Combat.ActionsLeft < ActionCost)
+            {
+                Fight.LastResult = "Cannot use this action now.";
+                return false;
+            }
+
+            if (!IsStrikeTarget(Character, Target, Attack))
+            {
+                Fight.LastResult = "Choose a hostile target within range.";
+                return false;
+            }
+
+            LifeSimSpellCastContext SpellCastContext = StrikeSpell.Prepare(StrikeSpell.GetCastRank(), ActionCost, Target);
+            StrikeAugmentation Augmentation = CastableSpell.CreateStrikeAugmentation(SpellCastContext, DamageType);
+            return Fight.Strikes.MakeSpellStrike(Character, Target, Attack, RandomHelper.Next(20) + 1, ActionCost, Capability.Name, UseLethalDamage, Augmentation, StrikeSpell);
+        }
+
+        /// <summary>
+        /// Two Strikes with the pair that deliver a spell, for the cost given, each with the extra damage type chosen for it. The pair spends the slot or Focus Point of the spell.
+        /// The rules attached to the Strike pair at the path apply.
+        /// </summary>
+        public bool UseSpellStrikePair(PlayerCharacter Character, CharacterCapability Capability, CastableSpell StrikeSpell, UnarmedStrikePair Pair, int ActionCost,
+            string StrikePairPath, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget, bool FirstLethal, bool SecondLethal, string FirstDamageType, string SecondDamageType)
+        {
+            if (!CanAct(Character) || !HasEncounterCapability(Character, Capability) || !StrikeSpell.CanCast() || !CanUseStrikePair(Character, ActionCost, Pair))
+            {
+                Fight.LastResult = "Cannot use this action now.";
+                return false;
+            }
+
+            if (!IsStrikeTarget(Character, FirstTarget, Pair.Attack) || !IsStrikeTarget(Character, SecondTarget, Pair.Attack))
+            {
+                Fight.LastResult = "Choose a hostile target within range.";
+                return false;
+            }
+
+            LifeSimSpellCastContext SpellCastContext = StrikeSpell.Prepare(StrikeSpell.GetCastRank(), ActionCost, FirstTarget);
+            StrikeAugmentation FirstAugmentation = CastableSpell.CreateStrikeAugmentation(SpellCastContext, FirstDamageType);
+            StrikeAugmentation SecondAugmentation = CastableSpell.CreateStrikeAugmentation(SpellCastContext, SecondDamageType);
+            return BeginStrikePair(Character, FirstTarget, SecondTarget, Capability, Pair, ActionCost, FirstLethal, SecondLethal, FirstAugmentation, SecondAugmentation, StrikePairPath,
+                StrikeSpell);
+        }
+
+        /// <summary>
+        /// Begins both Strikes of the pair. A pair that delivers a spell carries the spell's augmentations and spends the spell's slot or Focus Point; StrikeSpell is null otherwise.
+        /// </summary>
+        private bool BeginStrikePair(PlayerCharacter Character, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget, CharacterCapability Capability, UnarmedStrikePair Pair,
+            int ActionCost, bool FirstLethal, bool SecondLethal, StrikeAugmentation FirstAugmentation, StrikeAugmentation SecondAugmentation, string StrikePairPath,
+            CastableSpell StrikeSpell)
+        {
+            UnarmedStrikePairPlayback Playback = null;
+            if (Character.Animation.BodyModel != null && (!string.IsNullOrEmpty(Pair.AnimationClip) || !string.IsNullOrEmpty(Pair.AnimationTimelinePath)))
+            {
+                Playback = UnarmedStrikePairPlayback.Prepare(Character, FirstTarget, SecondTarget, Pair);
+                if (Playback == null)
+                {
+                    Fight.LastResult = "Cannot use " + Capability.Name + ". Check its animation clip and two Strike Contact markers.";
+                    return false;
+                }
+            }
+
+            int FirstNatural = RandomHelper.Next(20) + 1;
+            int SecondNatural = RandomHelper.Next(20) + 1;
+            EncounterStrikePair Strikes;
+            if (StrikeSpell == null)
+            {
+                Strikes = Fight.Actions.BeginUnarmedStrikePair(Character, FirstTarget, SecondTarget, Pair, Capability.Name, ActionCost,
+                    FirstNatural, SecondNatural, 0, 0, FirstLethal, SecondLethal, StrikePairPath);
+            }
+            else
+            {
+                Strikes = Fight.Actions.BeginAugmentedStrikePair(Character, FirstTarget, SecondTarget, Pair, Capability.Name, ActionCost, FirstNatural, SecondNatural, 0, 0,
+                    FirstLethal, SecondLethal, FirstAugmentation, SecondAugmentation, StrikePairPath, StrikeSpell.CastSpell.ListTraitsRelativePath);
+            }
+            if (Strikes == null)
+            {
+                return false;
+            }
+            if (StrikeSpell != null)
+            {
+                StrikeSpell.SpendCastResource(StrikeSpell.GetCastRank());
+            }
+
+            if (Playback == null)
+            {
+                Fight.StartSequence(new EncounterStrikePairContacts(Strikes, FirstTarget, SecondTarget), Character);
+            }
+            else
+            {
+                Playback.Begin(Strikes);
+                ActiveStrikePair = Playback;
+                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(Capability.Name).AddText("."));
+            }
+
+            return true;
+        }
+
+        public bool IsStrikeTarget(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
+        {
+            if (Target == null || Attack == null || !Character.Combat.AllowsStrike(Attack) || !Fight.Bodies.Contains(Target) || Target.CurrentHP <= 0)
+            {
+                return false;
+            }
+            return Fight.Relations.IsHostile(Character, Target) && !ConditionRules.ForbidsHostileActionAgainst(Character, Target)
+                && CombatFrame.Distance(Character, Target) <= GetStrikeReachUnits(Character, Target, Attack)
+                && (Attack.WeaponType != Weapon.WeaponTypes.Range || !Fight.GetRangedCover(Character, Target).Blocked);
+        }
+
+        // The farthest the target's center can be for the Strike. A melee reach counts from the edge of the attacker's space to the edge of the target's,
+        // which a creature larger than Medium extends, and it takes in the creatures diagonal to the attacker.
+        public float GetStrikeReachUnits(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
+        {
+            float Range = GetStrikeRange(Character, Attack);
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
+            {
+                return Range;
+            }
+
+            float MediumRadius = PracticeMath.ToUnits(2.5f);
+            float LargerSpace = Math.Max(0f, Character.CreatureSize.GetSpaceRadiusUnits() - MediumRadius) + Math.Max(0f, Target.CreatureSize.GetSpaceRadiusUnits() - MediumRadius);
+            return Range + LargerSpace + PracticeMath.ToUnits(DiagonalReachFeet);
+        }
+
+        public float GetStrikeRange(PlayerCharacter Character, Weapon Attack)
+        {
+            float RangeFeet = Attack.FarRange / PracticeMath.FeetToMeters;
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
+            {
+                Attack.EnsureTraits();
+                if (Attack.MaximumStrikeRangeFeet > 0f)
+                {
+                    return PracticeMath.ToUnits(Attack.MaximumStrikeRangeFeet) + .01f;
+                }
+                return Fight.GetRangeIncrement(Character, Attack) * 6f;
+            }
+            // The margin keeps a target exactly at the reach within it despite rounding, as for a ranged weapon.
+            return PracticeMath.ToUnits(RangeFeet + Character.Combat.ReachBonusFeet) + .01f;
+        }
+
+        /// <summary>
+        /// The weapon of a basic Strike: the attack of the active stance, the weapon in hand, then the unarmed attack of the character.
+        /// </summary>
+        // The first attack of the character's battle form, otherwise the strike of its stance, its weapon or its unarmed attack.
+        public static Weapon GetEncounterStrikeWeapon(PlayerCharacter Character)
+        {
+            if (Character.BattleForm.HasForm())
+            {
+                return Character.Combat.CurrentWeapon();
+            }
+
+            CombatStance Stance = Character.Combat.GetActiveStance();
+            if (Stance != null)
+            {
+                Weapon StanceAttack = Stance.GetStrikeWeapon(Character);
+                if (StanceAttack != null)
+                {
+                    return StanceAttack;
+                }
+            }
+
+            Weapon Attack = Character.Combat.CurrentWeapon();
+            if (Attack != null)
+            {
+                return Attack;
+            }
+
+            return Character.Combat.UnarmedAttack;
+        }
+
+        /// <summary>
+        /// The weapon the AI strikes the target with now, or null when none reaches it. The attack of a stance, a form or the bare hands is used as it is.
+        /// Among the weapons in hand, a melee weapon that reaches comes first, then a ranged weapon within its first range increment.
+        /// </summary>
+        public Weapon GetAIStrikeWeapon(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            List<Weapon> ListHeldWeapon = FightRoll.WeaponsOf(Character);
+            Weapon EncounterWeapon = GetEncounterStrikeWeapon(Character);
+            if (!ListHeldWeapon.Contains(EncounterWeapon))
+            {
+                if (IsStrikeTarget(Character, Target, EncounterWeapon))
+                {
+                    return EncounterWeapon;
+                }
+
+                return null;
+            }
+
+            foreach (Weapon HeldWeapon in ListHeldWeapon)
+            {
+                if (HeldWeapon.WeaponType != Weapon.WeaponTypes.Range && IsStrikeTarget(Character, Target, HeldWeapon))
+                {
+                    return HeldWeapon;
+                }
+            }
+
+            foreach (Weapon HeldWeapon in ListHeldWeapon)
+            {
+                if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Range && IsStrikeTarget(Character, Target, HeldWeapon)
+                    && CombatFrame.Distance(Character, Target) <= Fight.GetRangeIncrement(Character, HeldWeapon))
+                {
+                    return HeldWeapon;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The weapon the AI moves into position for when nothing reaches its target: the weapon in hand with the best attack bonus, a ranged weapon on a tie
+        /// because it strikes from farther. The attack of a stance, a form or the bare hands is used as it is.
+        /// </summary>
+        public static Weapon GetAIApproachWeapon(PlayerCharacter Character)
+        {
+            List<Weapon> ListHeldWeapon = FightRoll.WeaponsOf(Character);
+            Weapon EncounterWeapon = GetEncounterStrikeWeapon(Character);
+            if (!ListHeldWeapon.Contains(EncounterWeapon))
+            {
+                return EncounterWeapon;
+            }
+
+            Weapon ApproachWeapon = EncounterWeapon;
+            int BestAttackBonus = PracticeMath.AttackBonus(Character, EncounterWeapon);
+            foreach (Weapon HeldWeapon in ListHeldWeapon)
+            {
+                int HeldAttackBonus = PracticeMath.AttackBonus(Character, HeldWeapon);
+                if (HeldAttackBonus > BestAttackBonus || (HeldAttackBonus == BestAttackBonus && HeldWeapon.WeaponType == Weapon.WeaponTypes.Range))
+                {
+                    ApproachWeapon = HeldWeapon;
+                    BestAttackBonus = HeldAttackBonus;
+                }
+            }
+
+            return ApproachWeapon;
+        }
+
+        internal bool HasNonlethalStrike(PlayerCharacter Character)
+        {
+            return IsNonlethalAttack(Character, GetEncounterStrikeWeapon(Character));
+        }
+
+        internal bool HasCriticalSpecialization(PlayerCharacter Character)
+        {
+            return HasCriticalSpecialization(Character, GetEncounterStrikeWeapon(Character)) || HasCriticalSpecialization(Character, Character.Combat.UnarmedAttack);
+        }
+
+        private static bool HasCriticalSpecialization(PlayerCharacter Character, Weapon Attack)
+        {
+            if (Attack == null || Character.ActiveSpells.ForcesLethalStrikes())
+            {
+                return false;
+            }
+
+            Attack.EnsureTraits();
+            StrikeRoll Roll = PracticeMath.Prepare(Character, Attack, 0, 0, false, 0f);
+            FightRoll.RunTraits(Attack.ListTraits, Roll);
+            FightRoll.RunTraits(Character.Combat.ListCombatTrait, Roll);
+            FightRoll.RunFeats(Character.ListFeat, Roll);
+            FightRoll.RunTraits(Character.Class.ListTraits, Roll);
+            return Roll.CriticalSpecializationAvailable;
+        }
+
+        public static bool IsNonlethalAttack(PlayerCharacter Character, Weapon Attack)
+        {
+            if (Attack == null)
+            {
+                return false;
+            }
+
+            Attack.EnsureTraits();
+            StrikeRoll Roll = PracticeMath.Prepare(Character, Attack, 0, 0, false, 0f);
+            FightRoll.RunTraits(Attack.ListTraits, Roll);
+            return Roll.NonlethalStrike;
+        }
+
+        // A crossbow or another weapon with Reload must be loaded again after each shot.
+        public bool NeedsReload(PlayerCharacter Character, Weapon RangedWeapon)
+        {
+            return RangedWeapon != null && RangedWeapon.Reload > 0 && !Character.Combat.Loaded;
+        }
+
+        public bool ReloadWeapon(PlayerCharacter Character)
+        {
+            Weapon HeldWeapon = Character.Combat.CurrentWeapon();
+            if (!NeedsReload(Character, HeldWeapon) || !CanAct(Character) || Character.Combat.ActionsLeft < 1 || !Fight.AllowsOtherAction(Character))
+            {
+                Fight.LastResult = "Cannot reload now.";
+                return false;
+            }
+
+            Fight.Actions.Reload(Character);
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" reloads the ").AddAction(HeldWeapon.Name).AddText("."));
+            return true;
         }
 
         public bool TryRaiseShield(PlayerCharacter Character)
         {
-            if (!CanAct(Character) || Character.Combat.ActionsLeft < 1)
+            if (!CanAct(Character) || Character.Combat.ActionsLeft < 1 || !Fight.AllowsOtherAction(Character))
             {
                 Fight.LastResult = "Cannot Raise a Shield now.";
                 return false;
@@ -417,322 +3814,600 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Character.Combat.ActionsLeft < Before;
         }
 
-        public bool TryCastSpell(PlayerCharacter Character, SpellCard Card, PlayerCharacter Target)
+        internal PlayerCharacter GetTurnEndConditionChooser()
         {
-            if (!CanAct(Character) || Card == null || !Character.Combat.CombatSpellLoadout.Contains(Card) || Card.Spell == null)
+            if (!Ended && TurnEndConditionChooser == Fight.Active)
             {
-                Fight.LastResult = "Cannot cast that spell now.";
-                return false;
+                return TurnEndConditionChooser;
+            }
+            return null;
+        }
+
+        // The conditions the skills of the character let it end as its turn ends. OfferName is the name of the first skill that offers one, empty when none does.
+        internal List<ActiveCondition> GetTurnEndConditions(PlayerCharacter Character, out string OfferName)
+        {
+            List<ActiveCondition> ListCondition = new List<ActiveCondition>();
+            OfferName = string.Empty;
+            if (Character.CurrentHP <= 0 || Character.Combat.PreventsActions() || Character.Combat.WaitsForActionRecovery())
+            {
+                return ListCondition;
             }
 
-            StrikeRoll TargetProbe;
-            if (Target == null)
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            List<ActiveCondition> ListEndableCondition = Params.TurnEndContext.ListEndableCondition;
+            ListEndableCondition.Clear();
+            foreach (BaseAutomaticSkill TraitSkill in Character.GetTraitSkills())
             {
-                TargetProbe = null;
-            }
-            else
-            {
-                int SelectedSpellRank;
-
-                if (Card.Cantrip)
+                Params.BattleContext.Self = Character;
+                Params.BattleContext.Opponent = null;
+                Params.BattleContext.Roll = null;
+                Params.BattleContext.Fight = Fight;
+                if (!TraitSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.TurnEndRequirementName))
                 {
-                    SelectedSpellRank = PracticeMath.CantripRank(Character.Level);
+                    continue;
                 }
-                else
+
+                TraitSkill.AddSkillEffectsToTarget(LifeSimRequirement.TurnEndRequirementName);
+                if (OfferName.Length == 0 && ListEndableCondition.Count > 0)
                 {
-                    SelectedSpellRank = Card.BaseRank;
+                    OfferName = TraitSkill.Description;
                 }
-
-                TargetProbe = ProbeSpell(Character, Card, SelectedSpellRank, Target);
             }
-            if (Target != null && (!Fight.Bodies.Contains(Target) || (Target.CurrentHP <= 0 && !OverworldSpellTargeting.CanTargetAtZeroHP(Target, TargetProbe))))
+
+            foreach (ActiveCondition EndableCondition in ListEndableCondition)
             {
-                Fight.LastResult = "Invalid spell target.";
+                if (EndableCondition.PersistentDamage == null && !ListCondition.Contains(EndableCondition))
+                {
+                    ListCondition.Add(EndableCondition);
+                }
+            }
+
+            return ListCondition;
+        }
+
+        private static ActiveCondition ChooseTurnEndConditionAI(List<ActiveCondition> ListCondition)
+        {
+            ActiveCondition SelectedCondition = ListCondition[0];
+            foreach (ActiveCondition EndableCondition in ListCondition)
+            {
+                int Priority = GetTurnEndConditionPriorityAI(EndableCondition);
+                int SelectedPriority = GetTurnEndConditionPriorityAI(SelectedCondition);
+                if (Priority > SelectedPriority || (Priority == SelectedPriority && (EndableCondition.Actions > SelectedCondition.Actions
+                    || EndableCondition.Speed > SelectedCondition.Speed)))
+                {
+                    SelectedCondition = EndableCondition;
+                }
+            }
+
+            return SelectedCondition;
+        }
+
+        // The AI first ends what costs it actions, then what keeps it in place, then what slows its Speed.
+        private static int GetTurnEndConditionPriorityAI(ActiveCondition EndableCondition)
+        {
+            if (EndableCondition.Name == "Slowed" && EndableCondition.Actions > 0)
+            {
+                return 3;
+            }
+
+            if (BattleCondition.Listed(EndableCondition.Flag, "Immobilized"))
+            {
+                return 2;
+            }
+
+            return 1;
+        }
+
+        internal bool OfferTurnEndCondition(PlayerCharacter Character)
+        {
+            if (TurnEndConditionChooser != null)
+            {
+                return true;
+            }
+            if (!HasHostilePair())
+            {
                 return false;
             }
 
-            bool ValidRelationship;
-            if (Target == null)
+            List<ActiveCondition> ListCondition = GetTurnEndConditions(Character, out string OfferName);
+            if (ListCondition.Count == 0)
             {
-                ValidRelationship = OverworldSpellTargeting.IsValidRelationship(Character, Card, Target, Fight.Relations);
-            }
-            else
-            {
-                ValidRelationship = OverworldSpellTargeting.IsValidRelationship(Character, Card, Target, Fight.Relations, TargetProbe);
-            }
-            if (!ValidRelationship)
-            {
-                Fight.LastResult = "Invalid spell target.";
                 return false;
             }
-
-            if (Character.Combat.ActionsLeft < Card.Actions)
+            if (GetManualUser(Character) != null)
             {
-                Fight.LastResult = "No actions left.";
+                TurnEndConditionChooser = Character;
+                return true;
+            }
+
+            Character.Combat.EndCondition(ChooseTurnEndConditionAI(ListCondition));
+            return false;
+        }
+
+        internal bool ChooseTurnEndCondition(PlayerCharacter Character, ActiveCondition SelectedCondition)
+        {
+            if (Character == null || Character != GetTurnEndConditionChooser())
+            {
                 return false;
             }
-
-            int SpellRank;
-            if (Card.Cantrip)
+            if (SelectedCondition != null)
             {
-                SpellRank = PracticeMath.CantripRank(Character.Level);
-            }
-            else
-            {
-                SpellRank = Card.BaseRank;
-            }
-            if (!Card.Cantrip && (SpellRank < 0 || SpellRank >= Character.Combat.Slots.Length || Character.Combat.Slots[SpellRank] <= 0))
-            {
-                Fight.LastResult = "No slot.";
-                return false;
+                if (!GetTurnEndConditions(Character, out string OfferName).Contains(SelectedCondition))
+                {
+                    Fight.LastResult = "That condition is no longer available.";
+                    return false;
+                }
+                Character.Combat.EndCondition(SelectedCondition);
+                Character.Logs.AddLog(Character.Name + " ends " + SelectedCondition.Name + ".");
             }
 
-            int ActionsBefore = Character.Combat.ActionsLeft;
-            int SlotsBefore;
-            if (Card.Cantrip)
-            {
-                SlotsBefore = 0;
-            }
-            else
-            {
-                SlotsBefore = Character.Combat.Slots[SpellRank];
-            }
-            Fight.Spells.Cast(Character, Card, Target, RandomHelper.Next(20) + 1, Card.BaseRank, 6);
-            return Character.Combat.ActionsLeft < ActionsBefore && (Card.Cantrip || Character.Combat.Slots[SpellRank] < SlotsBefore);
+            TurnEndConditionChooser = null;
+            Fight.CompleteTurn();
+            return true;
         }
 
         public void EndTurn(PlayerCharacter Character)
         {
-            if (!Ended && Character == Fight.Active && !IsMoving(Character))
+            // In real time there is no turn to end: a combatant whose action failed decides again.
+            if (RealTime)
             {
-                Fight.EndTurn();
+                return;
+            }
+
+            if (!Ended && PendingDefensiveRoll.Count == 0 && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0
+                && PendingTemporaryHitPoints.Count == 0 && PendingMovementContest == null
+                && StartTurnStanceChooser == null && TurnEndConditionChooser == null && Character == Fight.Acting && !IsMoving(Character) && !Character.Combat.ChoosingQuickenedActionLoss)
+            {
+                ClearDisplacementChoice();
+                ActiveActivity = null;
+                EndActingTurn();
             }
         }
 
         public void Update(GameTime gameTime)
         {
-            PlayerCharacter Active = Fight.Active;
+            if (!RealTime)
+            {
+                UpdateTurnAnnouncement(gameTime.ElapsedGameTime.TotalSeconds);
+            }
+            if (PairedMovement != null)
+            {
+                PairedMovement.Update(gameTime);
+                if (PairedMovement.IsComplete)
+                {
+                    PairedMovement = null;
+                }
+            }
+            ProcessBanishments();
+            Fight.UpdateSpellZones();
+            AdvanceStrikeContacts(gameTime.ElapsedGameTime.TotalSeconds);
+            ContinueActiveSequences();
+            ApplyPendingMovementCheck();
+            DefensiveRollChoice DefensiveRoll = GetDefensiveRollChoice();
+            if (DefensiveRoll != null)
+            {
+                if (DefensiveRoll.Defender.CurrentHP <= 0 || GetManualUser(DefensiveRoll.Defender) == null)
+                {
+                    ChooseDefensiveRoll(DefensiveRoll, DefensiveRoll.Defender.CurrentHP > 0);
+                }
+                return;
+            }
+            EncounterDecision Decision = GetEncounterDecision();
+            if (Decision != null)
+            {
+                if (Decision.Character.CurrentHP <= 0 || GetManualUser(Decision.Character) == null)
+                {
+                    CompleteEncounterDecision(Decision, Decision.Character.CurrentHP > 0);
+                }
+                return;
+            }
+            if (ListActiveSequence.Count > 0)
+            {
+                return;
+            }
+
+            TemporaryHitPointOffer TemporaryHitPoints = GetTemporaryHitPointOffer();
+            if (TemporaryHitPoints != null)
+            {
+                if (TemporaryHitPoints.Recipient.Combat.TempHP <= 0)
+                {
+                    ChooseTemporaryHitPoints(TemporaryHitPoints.Recipient, true);
+                }
+                else if (GetManualUser(TemporaryHitPoints.Recipient) == null)
+                {
+                    Skirmish.KeepBestTemporaryHitPoints(TemporaryHitPoints.Recipient, TemporaryHitPoints.Amount, TemporaryHitPoints.ExpiresAtTurnStart);
+                    ChooseTemporaryHitPoints(TemporaryHitPoints.Recipient, false);
+                }
+                return;
+            }
+            if (PendingMovementContest != null)
+            {
+                PlayerCharacter Chooser = GetMovementContestChooser();
+                if (GetManualUser(Chooser) == null)
+                {
+                    if (PendingMovementContest.ChoosingCheck)
+                    {
+                        ApplyMovementCheck(PendingMovementContest, GetMovementCheckAI(PendingMovementContest), RandomHelper.Next(20) + 1);
+                    }
+                    else
+                    {
+                        ChooseMovementContest(Chooser, true);
+                    }
+                }
+                else
+                {
+                    SetContestPosition(PendingMovementContest.Mover, PendingMovementContest.Stop);
+                }
+                return;
+            }
+            if (!Ended && PendingAreaDamage.Count > 0)
+            {
+                UpdateAreaDamageStep(gameTime);
+                return;
+            }
+            if (GetInitiativeStanceChooser() != null)
+            {
+                ContinueInitiative();
+                return;
+            }
+            if (TurnEndConditionChooser != null)
+            {
+                if (GetManualUser(TurnEndConditionChooser) == null || GetTurnEndConditions(TurnEndConditionChooser, out string OfferName).Count == 0)
+                {
+                    ChooseTurnEndCondition(TurnEndConditionChooser, null);
+                }
+                return;
+            }
+            if (StartTurnStanceChooser != null)
+            {
+                if (GetManualUser(StartTurnStanceChooser) != null && GetFreeStances(StartTurnStanceChooser).Count > 0)
+                {
+                    return;
+                }
+                StartTurnStanceChooser = null;
+            }
+            for (int S = ListStrikePlayback.Count - 1; S >= 0; S--)
+            {
+                if (!ListStrikePlayback[S].UpdateSoundTail(gameTime))
+                {
+                    ListStrikePlayback.RemoveAt(S);
+                }
+            }
+
+            if (ActiveStrikePair != null)
+            {
+                if (ActiveStrikePair.Update(gameTime))
+                {
+                    ListStrikePlayback.Add(ActiveStrikePair);
+                    ActiveStrikePair = null;
+                    FinishAirEndpoint(Fight.Acting, false);
+                }
+
+                return;
+            }
+
+            if (RealTime)
+            {
+                UpdateRealTime(gameTime);
+                return;
+            }
+
+            PlayerCharacter Active = Fight.Acting;
+            if (ActiveActivity != null && (ActiveActivity.Character != Active || Active.CurrentHP <= 0 || ActiveActivity.Round != Fight.Round))
+            {
+                ActiveActivity = null;
+            }
             if (Ended || Active == null)
             {
                 return;
             }
 
-            if (Active.CurrentHP <= 0)
+            if (AnnouncingTurn)
             {
-                CancelPlan(Active);
-                Fight.EndTurn();
                 return;
             }
 
-            AIObjective Objective = ObjectivesByCharacter[Active];
+            // The turn goes on once the active combatant's swing has finished.
+            if (Active.Animation.CombatMotionPlaying)
+            {
+                return;
+            }
+
+            if (Active.CurrentHP <= 0 || Active.Combat.PreventsActions())
+            {
+                CancelPlan(Active);
+                EndTurn(Active);
+                return;
+            }
+
+            AIObjective Objective = DicCombatObjectiveByCharacter[Active];
             if (Active.Orders.TopObjective() != Objective)
             {
                 CancelPlan(Active);
-                Fight.EndTurn();
+                EndActingTurn();
                 return;
             }
 
+            if (MovementWasInterrupted(Active))
+            {
+                return;
+            }
             if (IsMoving(Active))
             {
                 Active.Orders.AdvanceObjectiveSteps(Objective, gameTime);
+                if (!MovementWasInterrupted(Active) && !IsMoving(Active))
+                {
+                    DicMovementReactionByMover.Remove(Active);
+                }
                 return;
             }
+            DicMovementReactionByMover.Remove(Active);
 
-            if (!Active.AI.AIControlled && Active.SharedMapContex != null && Active.SharedMapContex.User != null && Active.SharedMapContex.User.Session != null
-                && Active.SharedMapContex.User.ActionHolder != null)
+            if ((ActiveActivity != null && ActiveActivity.UsedActionCount > 0) || (IsHoldingAirEndpoint(Active) && HasDisplacementChoice()))
             {
                 return;
             }
+            FinishAirEndpoint(Active, false);
 
-            if (Active.Combat.ActionsLeft <= 0)
+            // A player's turn waits for its choices, and ends on its own once no action is left, as an AI turn does.
+            if (GetManualUser(Active) != null)
             {
-                Fight.EndTurn();
+                if (Active.Combat.ActionsLeft <= 0 && !Active.Combat.QuickenedActionLeft && !Active.Combat.ChoosingQuickenedActionLoss && PendingDefensiveRoll.Count == 0
+                    && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0 && PendingTemporaryHitPoints.Count == 0 && PendingMovementContest == null)
+                {
+                    EndActingTurn();
+                }
+                return;
+            }
+
+            if (Active.Combat.ChoosingQuickenedActionLoss)
+            {
+                ChooseQuickenedActionToKeep(Active, false);
+            }
+
+            if (Active.Combat.ActionsLeft <= 0 && !Active.Combat.CanSpendQuickenedStride(1) && !Active.Combat.CanSpendQuickenedStrike())
+            {
+                EndActingTurn();
                 return;
             }
 
             AIBehavior Chosen = Active.AISelection.PickAICombatBehavior();
+            FightAIDecisionRecord DecisionRecord = RecordAIDecision(Active);
             if (Chosen == null)
             {
-                Fight.LastResult = Active.Name + " has no eligible combat behavior.";
-                Fight.EndTurn();
+                // The fight log says what players see; the reason stays in the combatant's own log.
+                Active.Logs.AddLog("No eligible combat behavior: the turn ends with " + Active.Combat.ActionsLeft + " actions left.");
+                Fight.Report(new CombatLogLine().AddCombatant(Active).AddText(" ends its turn."));
+                EndActingTurn();
                 return;
             }
 
             Objective.ChosenBehavior = Chosen;
             Objective.ListRemainingStep = Chosen.GetAIExecutionPlan(Active.SharedMapContex.RootMapContainer);
             Active.Orders.ListCurrentAIObjectiveStep = Objective.ListRemainingStep;
+            RecordAIPlan(DecisionRecord, Objective.ListRemainingStep);
             if (Objective.ListRemainingStep.Count == 0)
             {
                 Active.Logs.AddLog("Could not plan selected combat behavior " + Chosen.BehaviorName + ".");
-                Fight.EndTurn();
+                EndActingTurn();
                 return;
             }
 
             Objective.ListRemainingStep[0].OnStarted();
             Active.Orders.AdvanceObjectiveSteps(Objective, gameTime);
-            if (Active == Fight.Active && Active.Combat.ActionsLeft <= 0 && !IsMoving(Active))
+            if (PendingDefensiveRoll.Count == 0 && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0
+                && Active == Fight.Acting && Active.Combat.ActionsLeft <= 0
+                && !Active.Combat.CanSpendQuickenedStride(1) && !Active.Combat.CanSpendQuickenedStrike() && !IsMoving(Active))
             {
-                Fight.EndTurn();
+                EndActingTurn();
             }
         }
 
-        private bool TryChooseAICombatSpell(PlayerCharacter Caster, PlayerCharacter NearestHostile, bool WeaponInRange, float WeaponRangeFeet, out SpellCard ChosenSpell,
-            out PlayerCharacter ChosenTarget)
+        // The combat decision the combatant's AI just made goes in the fight record.
+        private FightAIDecisionRecord RecordAIDecision(PlayerCharacter Decider)
         {
-            ChosenSpell = null;
-            ChosenTarget = null;
-            float BestValue = 0f;
-            CombatTaste Taste = FightStand.TasteOf(Caster);
-            CombatSpellUtility Utility = new CombatSpellUtility(Fight);
-
-            foreach (SpellCard ActiveCard in Caster.Combat.CombatSpellLoadout)
-            {
-                if (ActiveCard == null || ActiveCard.Spell == null || Caster.Combat.ActionsLeft < ActiveCard.Actions)
-                {
-                    continue;
-                }
-
-                int SpellRank;
-                if (ActiveCard.Cantrip)
-                {
-                    SpellRank = PracticeMath.CantripRank(Caster.Level);
-                }
-                else
-                {
-                    SpellRank = ActiveCard.BaseRank;
-                }
-                if (!ActiveCard.Cantrip && (SpellRank < 0 || SpellRank >= Caster.Combat.Slots.Length || Caster.Combat.Slots[SpellRank] <= 0))
-                {
-                    continue;
-                }
-
-                foreach (PlayerCharacter ActiveTarget in Fight.Bodies)
-                {
-                    if (ActiveTarget == null)
-                    {
-                        continue;
-                    }
-
-                    bool Hostile = Fight.Relations.IsHostile(Caster, ActiveTarget);
-                    bool Allied = !Hostile && (ActiveTarget == Caster || Fight.Relations.IsAlliedForSupport(Caster, ActiveTarget));
-                    StrikeRoll Probe = ProbeSpell(Caster, ActiveCard, SpellRank, ActiveTarget);
-                    if (ActiveTarget.CurrentHP <= 0 && !OverworldSpellTargeting.CanTargetAtZeroHP(ActiveTarget, Probe))
-                    {
-                        continue;
-                    }
-
-                    if (!Hostile && !Allied)
-                    {
-                        continue;
-                    }
-
-                    if (!OverworldSpellTargeting.IsValidRelationship(Caster, ActiveCard, ActiveTarget, Fight.Relations, Probe))
-                    {
-                        continue;
-                    }
-
-                    float Value = Utility.ScoreSpellTarget(Caster, ActiveCard, ActiveTarget, Probe, Hostile, Taste, WeaponRangeFeet);
-                    if (Value <= 0f)
-                    {
-                        continue;
-                    }
-
-                    float StrikeOpportunity;
-                    if (WeaponInRange)
-                    {
-                        StrikeOpportunity = CombatSpellUtility.StrikeValueForActions(Caster, NearestHostile, ActiveCard.Actions);
-                    }
-                    else
-                    {
-                        StrikeOpportunity = 0f;
-                    }
-                    float RequiredValueAdjustment;
-
-                    if (ActiveCard.Cantrip)
-                    {
-                        RequiredValueAdjustment = 0.25f;
-                    }
-                    else
-                    {
-                        RequiredValueAdjustment = 2f;
-                    }
-
-                    float RequiredValue = StrikeOpportunity + (RequiredValueAdjustment);
-                    if (Value > RequiredValue && Value > BestValue)
-                    {
-                        BestValue = Value;
-                        ChosenSpell = ActiveCard;
-                        ChosenTarget = ActiveTarget;
-                    }
-                }
-            }
-
-            return ChosenSpell != null;
+            FightAIDecisionRecord DecisionRecord = new FightAIDecisionRecord(Fight.Round, Decider, Decider.AISelection.LastAIDecision);
+            Fight.Record.ListAIDecision.Add(DecisionRecord);
+            return DecisionRecord;
         }
 
-        public List<AutomatedAction> PlanAction(PlayerCharacter Character, OverworldCombatAction Action)
+        private static void RecordAIPlan(FightAIDecisionRecord DecisionRecord, List<AutomatedAction> ListPlannedStep)
         {
-            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
-            if (!CanAct(Character) || Character.Combat.ActionsLeft <= 0)
+            foreach (AutomatedAction PlannedStep in ListPlannedStep)
             {
-                return ListSteps;
+                DecisionRecord.ListPlannedStep.Add(PlannedStep.ActionName);
             }
-
-            PlayerCharacter Target = Fight.NearestHostile(Character);
-            FightStand.WeaponBand(Character, out float Near, out float Far);
-            float RangeFeet = Far / PracticeMath.FeetToMeters;
-            bool InRange = Target != null && Character.Combat.CurrentWeapon() != null && Vector3.Distance(Character.Position, Target.Position) <= PracticeMath.ToUnits(RangeFeet);
-            SpellCard Spell = null;
-            Vector3 Destination = Vector3.Zero;
-            switch (Action)
-            {
-                case OverworldCombatAction.Strike:
-                    if (!InRange)
-                    {
-                        return ListSteps;
-                    }
-
-                    break;
-
-                case OverworldCombatAction.CastSpell:
-                    if (!TryChooseAICombatSpell(Character, Target, InRange && Character.AISelection.HasEligibleCombatStrike(), RangeFeet, out Spell, out Target))
-                    {
-                        return ListSteps;
-                    }
-
-                    break;
-
-                case OverworldCombatAction.Stride:
-                    if (Target == null || InRange)
-                    {
-                        return ListSteps;
-                    }
-
-                    Destination = FightStand.Choose(Character, Target.Position);
-                    break;
-
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(Action));
-            }
-
-            ListSteps.Add(new OverworldCombatStep(Character, this, Action, Target, Spell, Destination));
-            return ListSteps;
         }
 
-        private static StrikeRoll ProbeSpell(PlayerCharacter Caster, SpellCard Card, int SpellRank, PlayerCharacter Target)
+        public void PauseForOrders()
         {
-            StrikeRoll Probe = new StrikeRoll();
-            Probe.Who = Caster;
-            Probe.SpellRank = SpellRank;
-            Probe.Trigger = "Cast";
-            Probe.TargetTrait = Target.Combat.CreatureTrait;
-            FightRoll.RunTraits(new List<Trait> { Card.Spell }, Probe);
-            if (Probe.PerAction > 0)
+            if (RealTime && !Ended)
             {
-                Probe.AutomaticCount *= Card.Actions;
+                PausedForOrders = true;
+            }
+        }
+
+        public void ResumeFromOrders()
+        {
+            PausedForOrders = false;
+        }
+
+        public bool IsPausedForOrders()
+        {
+            return PausedForOrders;
+        }
+
+        // Every combatant acts in the same frame. A combatant whose action started a resolution, such as a reaction or a save, holds the others until it is over.
+        private void UpdateRealTime(GameTime gameTime)
+        {
+            if (Ended || Fight.IsComplete)
+            {
+                return;
             }
 
-            return Probe;
+            RealTimeRoundElapsed += gameTime.ElapsedGameTime.TotalSeconds;
+            if (RealTimeRoundElapsed >= RealTimeRoundSeconds)
+            {
+                RealTimeRoundElapsed -= RealTimeRoundSeconds;
+                Fight.AdvanceRealTimeRound();
+                RecordActionsPerDecision();
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Order)
+            {
+                if (Fight.IsComplete || HasPendingResolution())
+                {
+                    return;
+                }
+
+                Fight.SetActing(Combatant);
+                UpdateRealTimeCombatant(Combatant, gameTime);
+            }
+        }
+
+        private void UpdateRealTimeCombatant(PlayerCharacter Combatant, GameTime gameTime)
+        {
+            RevisingWalker = null;
+            double Seconds = gameTime.ElapsedGameTime.TotalSeconds;
+            bool DecisionDue = Combatant.RealTimeAction.AdvanceDecisionClock(Seconds);
+            Combatant.RealTimeAction.AdvanceAction(Seconds);
+            AIObjective Objective = DicCombatObjectiveByCharacter[Combatant];
+            if (Combatant.CurrentHP <= 0 || Combatant.Combat.PreventsActions() || Combatant.Orders.TopObjective() != Objective)
+            {
+                if (Objective.ListRemainingStep.Count > 0)
+                {
+                    CancelPlan(Combatant);
+                }
+                FinishRealTimeAction(Combatant);
+                return;
+            }
+
+            if (MovementWasInterrupted(Combatant))
+            {
+                return;
+            }
+            if (IsMoving(Combatant))
+            {
+                if (!DecisionDue || !IsRevisableRealTimeWalk(Combatant, Objective) || IsMovementHeldByAnother(Combatant))
+                {
+                    Combatant.Orders.AdvanceObjectiveSteps(Objective, gameTime);
+                    if (!MovementWasInterrupted(Combatant) && !IsMoving(Combatant))
+                    {
+                        DicMovementReactionByMover.Remove(Combatant);
+                    }
+                    return;
+                }
+
+                StopRealTimeWalkForDecision(Combatant, Objective);
+            }
+            else
+            {
+                DicMovementReactionByMover.Remove(Combatant);
+            }
+
+            if ((ActiveActivity != null && ActiveActivity.Character == Combatant && ActiveActivity.UsedActionCount > 0) || (IsHoldingAirEndpoint(Combatant) && HasDisplacementChoice()))
+            {
+                return;
+            }
+            FinishAirEndpoint(Combatant, false);
+
+            // The action goes on until the combatant's swing has finished.
+            if (Combatant.Animation.CombatMotionPlaying)
+            {
+                return;
+            }
+
+            FinishRealTimeAction(Combatant);
+            DecideInRealTime(Combatant, Objective, DecisionDue, gameTime);
+            RevisingWalker = null;
+            if (!IsMoving(Combatant))
+            {
+                DicMovementReactionByMover.Remove(Combatant);
+            }
+        }
+
+        private void DecideInRealTime(PlayerCharacter Combatant, AIObjective Objective, bool DecisionDue, GameTime gameTime)
+        {
+            if (!DecisionDue || !Combatant.RealTimeAction.IsFree() || IsMovementHeldByAnother(Combatant))
+            {
+                return;
+            }
+
+            Combatant.Combat.ActionsLeft = DicActionsPerDecisionByCombatant[Combatant];
+            if (Combatant.Combat.ActionsLeft <= 0 && !Combatant.Combat.CanSpendQuickenedStride(1))
+            {
+                return;
+            }
+
+            AIBehavior Chosen = Combatant.AISelection.PickAICombatBehavior();
+            FightAIDecisionRecord DecisionRecord = RecordAIDecision(Combatant);
+            if (Chosen == null)
+            {
+                return;
+            }
+
+            Objective.ChosenBehavior = Chosen;
+            Objective.ListRemainingStep = Chosen.GetAIExecutionPlan(Combatant.SharedMapContex.RootMapContainer);
+            Combatant.Orders.ListCurrentAIObjectiveStep = Objective.ListRemainingStep;
+            RecordAIPlan(DecisionRecord, Objective.ListRemainingStep);
+            if (Objective.ListRemainingStep.Count == 0)
+            {
+                Combatant.Logs.AddLog("Could not plan selected combat behavior " + Chosen.BehaviorName + ".");
+                return;
+            }
+
+            Combatant.RealTimeAction.BeginAction();
+            Objective.ListRemainingStep[0].OnStarted();
+            Combatant.Orders.AdvanceObjectiveSteps(Objective, gameTime);
+        }
+
+        // The combatant's action is over. It recovers for the fallback length of each action it spent, less the time the action already took.
+        private void FinishRealTimeAction(PlayerCharacter Combatant)
+        {
+            if (!Combatant.RealTimeAction.IsActing())
+            {
+                return;
+            }
+
+            int SpentActions = Math.Max(0, DicActionsPerDecisionByCombatant[Combatant] - Combatant.Combat.ActionsLeft);
+            Combatant.RealTimeAction.FinishAction(SpentActions * CharacterRealTimeAction.FallbackActionSeconds);
+            if (ActiveActivity != null && ActiveActivity.Character == Combatant)
+            {
+                ActiveActivity = null;
+            }
+        }
+
+        private void RecordActionsPerDecision()
+        {
+            foreach (PlayerCharacter Combatant in Fight.Order)
+            {
+                DicActionsPerDecisionByCombatant[Combatant] = Combatant.Combat.ActionsLeft;
+            }
+        }
+
+        private bool HasPendingResolution()
+        {
+            return PendingDefensiveRoll.Count > 0 || GetEncounterDecision() != null || ListActiveSequence.Count > 0 || PendingTemporaryHitPoints.Count > 0
+                || PendingMovementContest != null || PendingAreaDamage.Count > 0 || ActiveStrikePair != null;
+        }
+
+        // A jump, a surface stride, a held air endpoint, a paired movement and an activity hold one combatant at a time: in real time, the others wait to decide.
+        private bool IsMovementHeldByAnother(PlayerCharacter Combatant)
+        {
+            if (PairedMovement != null || (HeldAirEndpoint != null && HeldAirEndpoint.Character != Combatant) || (ActiveActivity != null && ActiveActivity.Character != Combatant))
+            {
+                return true;
+            }
+
+            foreach (PlayerCharacter OtherCombatant in Fight.Order)
+            {
+                if (OtherCombatant != Combatant && (GetActiveJump(OtherCombatant) != null || IsSurfaceStriding(OtherCombatant)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void End()
@@ -743,109 +4418,325 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Ended = true;
-            foreach (KeyValuePair<PlayerCharacter, AIObjective> ActiveObjective in ObjectivesByCharacter)
+            PausedForOrders = false;
+            if (PairedMovement != null)
             {
-                CancelPlan(ActiveObjective.Key);
-                ActiveObjective.Key.Orders.EndCombatObjective(ActiveObjective.Value);
+                PairedMovement.Release();
+                PairedMovement = null;
             }
+            CompleteEncounterDecision(PendingEncounterDecision, false);
+            while (PendingDefensiveRoll.Count > 0)
+            {
+                Fight.CompleteDefensiveRoll(PendingDefensiveRoll.Dequeue(), false);
+            }
+            ContinueActiveSequences();
+            ApplyPendingMovementCheck();
+            List<MovementReactionState> ListMovementReaction = new List<MovementReactionState>(DicMovementReactionByMover.Values);
+            foreach (MovementReactionState WatchedMovement in ListMovementReaction)
+            {
+                if (WatchedMovement.SpaceReactions != null)
+                {
+                    MovementWasInterrupted(WatchedMovement.Mover);
+                }
+            }
+
+            PendingTemporaryHitPoints.Clear();
+            StartTurnStanceChooser = null;
+            TurnEndConditionChooser = null;
+            ClearDisplacementChoice();
+            PendingMovementContest = null;
+            while (PendingAreaDamage.Count > 0)
+            {
+                CompleteAreaDamageStep();
+            }
+            ActiveActivity = null;
+            if (HeldAirEndpoint != null)
+            {
+                FinishAirEndpoint(HeldAirEndpoint.Character, true);
+            }
+            if (ActiveStrikePair != null)
+            {
+                ActiveStrikePair.Cancel();
+                ActiveStrikePair = null;
+            }
+
+            foreach (UnarmedStrikePairPlayback StrikePlayback in ListStrikePlayback)
+            {
+                StrikePlayback.StopSounds();
+            }
+            ListStrikePlayback.Clear();
+            Fight.ClearSourceEndConditions();
+
+            foreach (KeyValuePair<PlayerCharacter, AIObjective> CombatObjectiveEntry in DicCombatObjectiveByCharacter)
+            {
+                FinishThrownWeapons(CombatObjectiveEntry.Key);
+                CombatObjectiveEntry.Key.Combat.EndStance();
+                CombatObjectiveEntry.Key.Combat.Tactics.Reset();
+                CancelPlan(CombatObjectiveEntry.Key);
+                EndActiveSpells(CombatObjectiveEntry.Key);
+                CombatObjectiveEntry.Key.Orders.EndCombatObjective(CombatObjectiveEntry.Value);
+            }
+
+            ProcessBanishments();
         }
 
         private void CancelPlan(PlayerCharacter Character)
         {
-            AIObjective Objective = ObjectivesByCharacter[Character];
+            AIObjective Objective = DicCombatObjectiveByCharacter[Character];
             foreach (AutomatedAction ActiveStep in Objective.ListRemainingStep)
             {
                 ActiveStep.OnCancel();
+                if (ActiveStep == ActiveJump)
+                {
+                    ActiveJump = null;
+                }
+                if (ActiveStep == ActiveSurfaceStride)
+                {
+                    ActiveSurfaceStride = null;
+                }
             }
 
             Objective.ListRemainingStep.Clear();
         }
 
-        private static List<AutomatedAction> WithinStride(PlayerCharacter Character, List<AutomatedAction> Steps, MapInfo Area, float MaximumDistance)
+        // Two creatures side by side stand as far apart as the radii of their spaces add up to, as 5 feet for two Medium creatures.
+        // True when the target is within the range: a range counts from space to space, as between two Medium creatures, so a creature adjacent to a larger or a
+        // smaller one is within 5 feet of it. A half-foot margin covers the height of uneven ground between them.
+        public static bool IsWithinRange(PlayerCharacter From, PlayerCharacter Target, float RangeFeet)
         {
-            List<AutomatedAction> ListResult = new List<AutomatedAction>();
-            float Remaining = MaximumDistance;
-            foreach (AutomatedAction ActiveStep in Steps)
+            float Reach = PracticeMath.ToUnits(RangeFeet) + GetAdjacentDistanceUnits(From, Target) - PracticeMath.ToUnits(5f) + PracticeMath.ToUnits(.5f);
+            return CombatFrame.Distance(From, Target) <= Reach;
+        }
+
+        public static float GetAdjacentDistanceUnits(PlayerCharacter First, PlayerCharacter Second)
+        {
+            return First.CreatureSize.GetSpaceRadiusUnits() + Second.CreatureSize.GetSpaceRadiusUnits();
+        }
+
+        // True when the point lies in the space of a combatant other than the mover, alive or not yet dead: a move doesn't end there.
+        // Finds where a creature growing to the size stands, as one turned into a Large tree: its bigger space keeps the space it has and grows to any side,
+        // so its center stays or moves toward one corner. False when another creature takes every such space.
+        public bool FindRoomForSize(PlayerCharacter Creature, CharacterAncestry.CharacterSizes Size, out Vector3 GrownPosition)
+        {
+            float Growth = Math.Max(0f, CharacterSize.GetSpaceRadiusUnits(Size) - Creature.CreatureSize.GetSpaceRadiusUnits());
+            GrownPosition = Creature.Position;
+            if (IsRoomForSize(Creature, Size, GrownPosition))
             {
-                FollowPath Path = ActiveStep as FollowPath;
-                if (Path == null)
+                return true;
+            }
+
+            for (int X = -1; X <= 1; X += 2)
+            {
+                for (int Y = -1; Y <= 1; Y += 2)
+                {
+                    GrownPosition = Creature.Position + new Vector3(X * Growth, Y * Growth, 0f);
+                    if (IsRoomForSize(Creature, Size, GrownPosition))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            GrownPosition = Creature.Position;
+            return false;
+        }
+
+        private bool IsRoomForSize(PlayerCharacter Creature, CharacterAncestry.CharacterSizes Size, Vector3 Center)
+        {
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant == Creature || Combatant.Combat.Dead)
                 {
                     continue;
                 }
 
-                List<PathSegment> ListSegments = new List<PathSegment>();
-                foreach (PathSegment ActiveSegment in Path.Segments)
+                Vector3 CombatantPosition = CombatFrame.PositionSeenBy(Creature, Combatant);
+                float DeltaX = CombatantPosition.X - Center.X;
+                float DeltaY = CombatantPosition.Y - Center.Y;
+                float Adjacent = CharacterSize.GetSpaceRadiusUnits(Size) + Combatant.CreatureSize.GetSpaceRadiusUnits() - SpaceTolerance;
+                if (DeltaX * DeltaX + DeltaY * DeltaY < Adjacent * Adjacent)
                 {
-                    if (Remaining <= 0.001f || ActiveSegment.Polyline == null || ActiveSegment.Polyline.Count < 2)
-                    {
-                        break;
-                    }
+                    return false;
+                }
+            }
 
-                    PathSegment Clipped = new PathSegment();
-                    Clipped.Kind = ActiveSegment.Kind;
-                    Clipped.RequiredPose = ActiveSegment.RequiredPose;
-                    Clipped.Surface = ActiveSegment.Surface;
-                    Clipped.Polyline.Add(ActiveSegment.Polyline[0]);
-                    for (int P = 1; P < ActiveSegment.Polyline.Count; P++)
-                    {
-                        Vector3 From = Clipped.Polyline[Clipped.Polyline.Count - 1];
-                        Vector3 To = ActiveSegment.Polyline[P];
-                        Vector3 Delta = To - From;
-                        float Distance = Delta.Length();
-                        if (Distance <= Remaining)
-                        {
-                            Clipped.Polyline.Add(To);
-                            Remaining -= Distance;
-                            continue;
-                        }
+            return true;
+        }
 
-                        if (ActiveSegment.Kind == Traversal.Walk && Distance > 0.001f)
-                        {
-                            Clipped.Polyline.Add(From + Delta * (Remaining / Distance));
-                            Remaining = 0f;
-                        }
-
-                        break;
-                    }
-
-                    if (Clipped.Polyline.Count > 1)
-                    {
-                        ListSegments.Add(Clipped);
-                    }
+        public bool IsInOtherSpace(PlayerCharacter Mover, Vector3 Point)
+        {
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant == Mover || Combatant.Combat.Dead)
+                {
+                    continue;
                 }
 
-                if (ListSegments.Count > 0)
+                Vector3 CombatantPosition = CombatFrame.PositionSeenBy(Mover, Combatant);
+                float DeltaX = CombatantPosition.X - Point.X;
+                float DeltaY = CombatantPosition.Y - Point.Y;
+                float Adjacent = GetAdjacentDistanceUnits(Mover, Combatant) - SpaceTolerance;
+                if (DeltaX * DeltaX + DeltaY * DeltaY < Adjacent * Adjacent)
                 {
-                    ListResult.Add(new FollowPath(Character, ListSegments, Area));
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A move doesn't end in another creature's space: the end of its walk goes back along the path until it is clear. A leap or a climb that would end there
+        // is left out. The list is empty when no part of the walk ends clear.
+        private void KeepOutOfOtherSpaces(PlayerCharacter Mover, List<PathSegment> ListSegment)
+        {
+            float Step = PracticeMath.ToUnits(1f);
+            while (ListSegment.Count > 0)
+            {
+                PathSegment LastSegment = ListSegment[ListSegment.Count - 1];
+                List<Vector3> ListPoint = LastSegment.Polyline;
+                Vector3 End = ListPoint[ListPoint.Count - 1];
+                if (!IsInOtherSpace(Mover, End))
+                {
+                    return;
                 }
 
-                if (Remaining <= 0.001f)
+                bool Ground = LastSegment.Kind == Traversal.Walk || LastSegment.Kind == Traversal.Run;
+                Vector3 Previous = ListPoint[ListPoint.Count - 2];
+                float Length = Vector3.Distance(Previous, End);
+                if (Ground && Length > Step)
+                {
+                    ListPoint[ListPoint.Count - 1] = Vector3.Lerp(End, Previous, Step / Length);
+                }
+                else if (Ground && ListPoint.Count > 2)
+                {
+                    ListPoint.RemoveAt(ListPoint.Count - 1);
+                }
+                else
+                {
+                    ListSegment.RemoveAt(ListSegment.Count - 1);
+                }
+            }
+        }
+
+        private static List<PathSegment> WithinStride(FollowPath Path, StrideBudget Budget)
+        {
+            List<PathSegment> ListSegment = new List<PathSegment>();
+            foreach (PathSegment ActiveSegment in Path.Segments)
+            {
+                if (ActiveSegment.Polyline == null || ActiveSegment.Polyline.Count < 2)
                 {
                     break;
                 }
-            }
 
-            if (PracticeMath.PathLength(ListResult) > 0.001f)
-            {
-                return ListResult;
+                bool Ground = ActiveSegment.Kind == Traversal.Walk || ActiveSegment.Kind == Traversal.Run;
+                PathSegment Clipped = new PathSegment();
+                Clipped.Kind = ActiveSegment.Kind;
+                Clipped.RequiredPose = ActiveSegment.RequiredPose;
+                Clipped.Surface = ActiveSegment.Surface;
+                Clipped.Polyline.Add(ActiveSegment.Polyline[0]);
+                for (int P = 1; P < ActiveSegment.Polyline.Count; P++)
+                {
+                    Vector3 From = ActiveSegment.Polyline[P - 1];
+                    Vector3 To = ActiveSegment.Polyline[P];
+                    float Length = Vector3.Distance(From, To);
+                    if (Length <= .001f)
+                    {
+                        continue;
+                    }
+
+                    float Allowed = Budget.Advance(From, To, Ground);
+                    if (Allowed < Length - .001f)
+                    {
+                        if (Allowed > .001f)
+                        {
+                            Clipped.Polyline.Add(Vector3.Lerp(From, To, Allowed / Length));
+                        }
+                        if (Clipped.Polyline.Count > 1)
+                        {
+                            ListSegment.Add(Clipped);
+                        }
+                        return ListSegment;
+                    }
+
+                    Clipped.Polyline.Add(To);
+                }
+
+                if (Clipped.Polyline.Count > 1)
+                {
+                    ListSegment.Add(Clipped);
+                }
             }
-            else
-            {
-                return new List<AutomatedAction>();
-            }
+            return ListSegment;
         }
     }
 
+    [FirstUpdateMethods(nameof(Update), nameof(TryStart))]
     public sealed class OverworldEncounterManager
     {
+        private enum Prompts { Turn, FreeStance, AreaDamageStep, MovementContest, TurnEndCondition, TemporaryHitPoints, DefensiveRoll, EncounterDecision }
+
         public readonly CombatRelations Relations;
         public OverworldEncounter Current;
+        // The encounters that start from now on play in real time instead of in turns.
+        public bool RealTimeEncounters;
+        // Local players who watch the current encounter without a combatant, such as after Remote Control started one.
+        public readonly List<PlayerOverseer> ListSpectator;
+        // Every fight of the session, oldest first, kept in memory so its log can be read after it ends.
+        public readonly List<FightRecord> ListFightRecord;
 
         public OverworldEncounterManager()
         {
             Relations = new CombatRelations();
+            ListSpectator = new List<PlayerOverseer>();
+            ListFightRecord = new List<FightRecord>();
         }
 
+        // The encounter becomes the current one and its record joins the fights of the session.
+        public void StartEncounter(OverworldEncounter Encounter)
+        {
+            Current = Encounter;
+            Encounter.Fight.Record.Number = ListFightRecord.Count + 1;
+            ListFightRecord.Add(Encounter.Fight.Record);
+        }
+
+
+        // A local player whose controlled or assigned character fights in the current encounter.
+        private bool HasLocalCombatant(NavMapGameManager MapManager)
+        {
+            foreach (PlayerOverseer LocalPlayer in MapManager.ListLocalPlayer)
+            {
+                if (GetLocalCombatant(LocalPlayer) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The controlled character of the player in the current encounter, or else the first of its assigned ones there. Null when none of them fights.
+        private PlayerCharacter GetLocalCombatant(PlayerOverseer LocalPlayer)
+        {
+            if (LocalPlayer == null || LocalPlayer.Session == null)
+            {
+                return null;
+            }
+
+            if (LocalPlayer.Session.Controlled != null && Current.Fight.Bodies.Contains(LocalPlayer.Session.Controlled))
+            {
+                return LocalPlayer.Session.Controlled;
+            }
+
+            foreach (PlayerCharacter AssignedCharacter in LocalPlayer.Session.Assigned)
+            {
+                if (Current.Fight.Bodies.Contains(AssignedCharacter))
+                {
+                    return AssignedCharacter;
+                }
+            }
+
+            return null;
+        }
 
         public void Update(NavMapGameManager MapManager, IEnumerable<MapInfo> Areas, GameTime gameTime)
         {
@@ -853,19 +4744,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (!Current.HasHostilePair())
                 {
+                    // A Strike's damage lands when its swing reaches the target; the fight waits for the last swings to end and the fallen to finish falling.
+                    if (Current.IsShowingLastBlows())
+                    {
+                        return;
+                    }
+
                     End(MapManager);
                 }
                 else
                 {
+                    Current.AnnouncesTurns = HasLocalCombatant(MapManager);
                     Current.Update(gameTime);
-                    UpdatePlayerPanels(MapManager);
+                    EncounterSpellZoneOutlines.Add(Current.Fight, MapManager);
+                    if (Current.RealTime)
+                    {
+                        UpdateRealTimePanels(MapManager);
+                    }
+                    else
+                    {
+                        UpdatePlayerPanels(MapManager);
+                    }
+                    UpdateSpectatorPanels(MapManager);
                     return;
                 }
             }
 
-            foreach (MapInfo ActiveArea in Areas)
+            List<MapInfo> ListSimulatedChunk = new List<MapInfo>(Areas);
+            foreach (MapInfo ActiveArea in ListSimulatedChunk)
             {
-                if (TryStart(ActiveArea))
+                if (TryStart(ActiveArea, ListSimulatedChunk))
                 {
                     UpdatePlayerPanels(MapManager);
                     return;
@@ -873,7 +4781,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public bool TryStart(MapInfo Area)
+        // Starts an encounter when someone in the chunk sees a hostile character, in this chunk or in another one.
+        public bool TryStart(MapInfo Area, List<MapInfo> ListSimulatedChunk)
         {
             if (Current != null || Area == null || Area.People == null)
             {
@@ -885,15 +4794,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = 0; P < Area.People.Count && Observer == null; P++)
             {
                 PlayerCharacter ActiveCharacter = Area.People[P];
-                if (ActiveCharacter == null || ActiveCharacter.SharedMapContex == null || ActiveCharacter.SharedMapContex.CurrentMapInfo != Area || ActiveCharacter.Combat.HiddenFromBattle
-                    || ActiveCharacter.Combat.InPractice || ActiveCharacter.DungeonMind != null || ActiveCharacter.CurrentHP <= 0 || ActiveCharacter.AI.Belief == null)
+                if (!CanJoinEncounter(ActiveCharacter, Area) || ActiveCharacter.AI.Belief == null)
                 {
                     continue;
                 }
 
                 foreach (PlayerCharacter ActiveSeenCharacter in ActiveCharacter.AI.Belief.ListVisibleCharacter)
                 {
-                    if (ActiveSeenCharacter != null && ActiveSeenCharacter.SharedMapContex != null && ActiveSeenCharacter.SharedMapContex.CurrentMapInfo == Area
+                    if (ActiveSeenCharacter != null && ActiveSeenCharacter.SharedMapContex != null && ListSimulatedChunk.Contains(ActiveSeenCharacter.SharedMapContex.CurrentMapInfo)
                         && !ActiveSeenCharacter.Combat.HiddenFromBattle && !ActiveSeenCharacter.Combat.InPractice && ActiveSeenCharacter.DungeonMind == null
                         && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter))
                     {
@@ -909,7 +4817,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            List<PlayerCharacter> ListParticipants = ParticipantsVisibleTo(Area, Observer, Target);
+            List<PlayerCharacter> ListParticipants = ParticipantsVisibleTo(ListSimulatedChunk, Observer, Target);
             if (ListParticipants.Count < 2)
             {
                 return false;
@@ -930,11 +4838,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            Current = new OverworldEncounter(Area, ListParticipants, Relations);
+            StartEncounter(new OverworldEncounter(ListParticipants, Relations, RealTimeEncounters));
             return true;
         }
 
-        private List<PlayerCharacter> ParticipantsVisibleTo(MapInfo Area, PlayerCharacter Observer, PlayerCharacter Target)
+        // A living character filed in the chunk that can take part in a fight of the world, rather than a practice or a dungeon.
+        private static bool CanJoinEncounter(PlayerCharacter Character, MapInfo Chunk)
+        {
+            return Character != null && Character.SharedMapContex != null && Character.SharedMapContex.CurrentMapInfo == Chunk && !Character.Combat.HiddenFromBattle
+                && !Character.Combat.InPractice && Character.DungeonMind == null && Character.CurrentHP > 0;
+        }
+
+        // The observer, its target, and everyone in the simulated chunks that a participant sees and is hostile or allied to, until no one else joins.
+        private List<PlayerCharacter> ParticipantsVisibleTo(List<MapInfo> ListSimulatedChunk, PlayerCharacter Observer, PlayerCharacter Target)
         {
             List<PlayerCharacter> ListParticipants = new List<PlayerCharacter>();
             ListParticipants.Add(Observer);
@@ -947,23 +4863,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             do
             {
                 Added = false;
-                foreach (PlayerCharacter ActiveCandidate in Area.People)
+                foreach (MapInfo SimulatedChunk in ListSimulatedChunk)
                 {
-                    if (ActiveCandidate == null || ListParticipants.Contains(ActiveCandidate) || ActiveCandidate.Combat.HiddenFromBattle || ActiveCandidate.Combat.InPractice || ActiveCandidate.CurrentHP <= 0
-                        || ActiveCandidate.DungeonMind != null)
+                    if (SimulatedChunk == null || SimulatedChunk.People == null)
                     {
                         continue;
                     }
 
-                    foreach (PlayerCharacter ActiveParticipant in ListParticipants)
+                    foreach (PlayerCharacter NearbyCharacter in SimulatedChunk.People)
                     {
-                        bool Visible = ActiveParticipant.AI.Belief != null && ActiveParticipant.AI.Belief.ListVisibleCharacter.Contains(ActiveCandidate);
-                        bool Related = Relations.IsHostile(ActiveParticipant, ActiveCandidate) || Relations.IsAllied(ActiveParticipant, ActiveCandidate);
-                        if (Visible && Related)
+                        if (!CanJoinEncounter(NearbyCharacter, SimulatedChunk) || ListParticipants.Contains(NearbyCharacter))
                         {
-                            ListParticipants.Add(ActiveCandidate);
-                            Added = true;
-                            break;
+                            continue;
+                        }
+
+                        foreach (PlayerCharacter ActiveParticipant in ListParticipants)
+                        {
+                            bool Visible = ActiveParticipant.AI.Belief != null && ActiveParticipant.AI.Belief.ListVisibleCharacter.Contains(NearbyCharacter);
+                            bool Related = Relations.IsHostile(ActiveParticipant, NearbyCharacter) || Relations.IsAllied(ActiveParticipant, NearbyCharacter);
+                            if (Visible && Related)
+                            {
+                                ListParticipants.Add(NearbyCharacter);
+                                Added = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -975,28 +4898,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void UpdatePlayerPanels(NavMapGameManager MapManager)
         {
-            PlayerCharacter Active;
-            if (Current == null)
+            PlayerCharacter Active = null;
+            Prompts Prompt = Prompts.Turn;
+            if (Current != null)
             {
-                Active = null;
+                AreaDamageStepChoice Reaction = Current.GetAreaDamageStep();
+                DefensiveRollChoice DefensiveRoll = Current.GetDefensiveRollChoice();
+                EncounterDecision Decision = Current.GetEncounterDecision();
+                TemporaryHitPointOffer TemporaryHitPoints = Current.GetTemporaryHitPointOffer();
+                Active = Current.GetMovementContestChooser();
+                if (DefensiveRoll != null)
+                {
+                    Active = DefensiveRoll.Defender;
+                    Prompt = Prompts.DefensiveRoll;
+                }
+                else if (Decision != null)
+                {
+                    Active = Decision.Character;
+                    Prompt = Prompts.EncounterDecision;
+                }
+                else if (TemporaryHitPoints != null)
+                {
+                    Active = TemporaryHitPoints.Recipient;
+                    Prompt = Prompts.TemporaryHitPoints;
+                }
+                else if (Active != null)
+                {
+                    Prompt = Prompts.MovementContest;
+                }
+                else if (Reaction != null)
+                {
+                    Prompt = Prompts.AreaDamageStep;
+                    Active = Reaction.Impact.Target;
+                }
+                else if (Current.GetTurnEndConditionChooser() != null)
+                {
+                    Active = Current.GetTurnEndConditionChooser();
+                    Prompt = Prompts.TurnEndCondition;
+                }
+                else
+                {
+                    Active = Current.GetFreeStanceChooser();
+                    if (Active != null)
+                    {
+                        Prompt = Prompts.FreeStance;
+                    }
+                    else
+                    {
+                        Active = Current.Fight.Acting;
+                    }
+                }
             }
-            else
-            {
-                Active = Current.Fight.Active;
-            }
-            PlayerOverseer ActiveUser;
-            if (Active == null || Active.AI.AIControlled || Active.SharedMapContex == null)
-            {
-                ActiveUser = null;
-            }
-            else
-            {
-                ActiveUser = Active.SharedMapContex.User;
-            }
-            if (ActiveUser != null && (ActiveUser.Session == null || ActiveUser.ActionHolder == null))
-            {
-                ActiveUser = null;
-            }
+            PlayerOverseer ActiveUser = OverworldEncounter.GetManualUser(Active);
 
             foreach (PlayerOverseer ActivePlayer in MapManager.ListLocalPlayer)
             {
@@ -1005,13 +4958,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                RemoveStalePanels(ActivePlayer, ActiveUser, Active);
+                RemoveStalePanels(ActivePlayer, ActiveUser, Active, Prompt);
+                if (Prompt == Prompts.MovementContest && ActivePlayer != ActiveUser)
+                {
+                    if (ActivePlayer.ActionHolder.HasMainPanel && ActivePlayer.ActionHolder.Last() is OverworldEncounterPanel)
+                    {
+                        EnsureMovementContestPanel(MapManager, ActivePlayer, Active);
+                    }
+                    continue;
+                }
                 if (ActivePlayer != ActiveUser || Active == null)
                 {
                     continue;
                 }
 
                 ActivePlayer.Session.WatchFight(Active);
+                if (Prompt == Prompts.MovementContest)
+                {
+                    EnsureMovementContestPanel(MapManager, ActivePlayer, Active);
+                    continue;
+                }
                 bool HasPanel = false;
                 foreach (ActionPanel ActivePanel in ActivePlayer.ActionHolder.GetActionPanels())
                 {
@@ -1023,30 +4989,192 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
+                // The new turn's announcement plays before its choices open.
+                if (!HasPanel && (Prompt == Prompts.Turn || Prompt == Prompts.FreeStance) && Current.AnnouncingTurn)
+                {
+                    continue;
+                }
+
                 if (!HasPanel)
                 {
-                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounter(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active));
+                    OverworldEncounterPanel Panel;
+                    if (Prompt == Prompts.FreeStance)
+                    {
+                        Panel = new ActionPanelOverworldEncounterFreeStance(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    else if (Prompt == Prompts.TurnEndCondition)
+                    {
+                        Panel = new ActionPanelOverworldEncounterTurnEndCondition(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    else if (Prompt == Prompts.AreaDamageStep)
+                    {
+                        Panel = new ActionPanelOverworldEncounterAreaStep(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    else if (Prompt == Prompts.DefensiveRoll)
+                    {
+                        Panel = new ActionPanelOverworldEncounterDefensiveRoll(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    else if (Prompt == Prompts.EncounterDecision)
+                    {
+                        Panel = new ActionPanelOverworldEncounterDecision(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    else if (Prompt == Prompts.TemporaryHitPoints)
+                    {
+                        Panel = new ActionPanelOverworldEncounterTemporaryHitPoints(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    else
+                    {
+                        // No panel of the turn is left, for example after a prompt: an activity that was in progress lost its panel and cannot go on.
+                        Current.EndInterruptedActivity();
+                        Panel = new ActionPanelOverworldEncounter(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active);
+                    }
+                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(Panel);
+                }
+
+                // A spell that lets the player taking the turn choose how far it moves a creature opens that choice over the turn's panel.
+                if (Prompt == Prompts.Turn && Current.IsChoosingPushDistance() && Current.DisplacementChooser() == Active && !HasDisplacementPanel(ActivePlayer))
+                {
+                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterDisplacement(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active));
                 }
             }
         }
 
-        private void RemoveStalePanels(PlayerOverseer User, PlayerOverseer ActiveUser, PlayerCharacter Active)
+        private static bool HasDisplacementPanel(PlayerOverseer User)
+        {
+            foreach (ActionPanel ActivePanel in User.ActionHolder.GetActionPanels())
+            {
+                if (ActivePanel is ActionPanelOverworldEncounterDisplacement)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // In real time no choice waits for a player: each local player with a combatant in the fight follows it in the real-time view.
+        private void UpdateRealTimePanels(NavMapGameManager MapManager)
+        {
+            foreach (PlayerOverseer ActivePlayer in MapManager.ListLocalPlayer)
+            {
+                PlayerCharacter LocalCombatant = GetLocalCombatant(ActivePlayer);
+                if (LocalCombatant == null || ActivePlayer.ActionHolder == null)
+                {
+                    continue;
+                }
+
+                ActivePlayer.Session.WatchFight(LocalCombatant);
+                bool HasPanel = false;
+                foreach (ActionPanel ActivePanel in ActivePlayer.ActionHolder.GetActionPanels())
+                {
+                    if (ActivePanel is ActionPanelOverworldEncounterRealTime)
+                    {
+                        HasPanel = true;
+                        break;
+                    }
+                }
+
+                if (!HasPanel)
+                {
+                    ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterRealTime(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, LocalCombatant));
+                }
+            }
+        }
+
+        private void UpdateSpectatorPanels(NavMapGameManager MapManager)
+        {
+            foreach (PlayerOverseer Spectator in ListSpectator)
+            {
+                if (Spectator.ActionHolder == null)
+                {
+                    continue;
+                }
+
+                // End removes every spectator panel, so one still shown belongs to the current encounter.
+                bool HasPanel = false;
+                foreach (ActionPanel ActivePanel in Spectator.ActionHolder.GetActionPanels())
+                {
+                    if (ActivePanel is ActionPanelOverworldEncounterSpectator)
+                    {
+                        HasPanel = true;
+                        break;
+                    }
+                }
+
+                if (!HasPanel)
+                {
+                    Spectator.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpectator(Spectator, MapManager, Spectator.ActionHolder, Current));
+                }
+            }
+        }
+
+        private void RemoveSpectatorPanels()
+        {
+            foreach (PlayerOverseer Spectator in ListSpectator)
+            {
+                if (Spectator.ActionHolder == null)
+                {
+                    continue;
+                }
+
+                List<ActionPanel> ListPanels = Spectator.ActionHolder.GetActionPanels();
+                for (int P = ListPanels.Count - 1; P >= 0; P--)
+                {
+                    if (ListPanels[P] is ActionPanelOverworldEncounterSpectator)
+                    {
+                        Spectator.ActionHolder.Remove(ListPanels[P]);
+                    }
+                }
+            }
+
+            ListSpectator.Clear();
+        }
+
+        private void EnsureMovementContestPanel(NavMapGameManager MapManager, PlayerOverseer User, PlayerCharacter Chooser)
+        {
+            if (!User.ActionHolder.HasMainPanel || !(User.ActionHolder.Last() is ActionPanelOverworldMovementContest))
+            {
+                User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldMovementContest(User, MapManager, User.ActionHolder, Current, Chooser));
+            }
+        }
+
+        private void RemoveStalePanels(PlayerOverseer User, PlayerOverseer ActiveUser, PlayerCharacter Active, Prompts Prompt)
         {
             List<ActionPanel> ListPanels = User.ActionHolder.GetActionPanels();
             for (int P = ListPanels.Count - 1; P >= 0; P--)
             {
                 OverworldEncounterPanel EncounterPanel = ListPanels[P] as OverworldEncounterPanel;
-                if (EncounterPanel != null && (User != ActiveUser || EncounterPanel.Encounter != Current || EncounterPanel.Character != Active))
+                bool IsFreeStancePanel = EncounterPanel is ActionPanelOverworldEncounterFreeStance;
+                bool IsTurnEndConditionPanel = EncounterPanel is ActionPanelOverworldEncounterTurnEndCondition;
+                bool IsAreaStepPanel = EncounterPanel is ActionPanelOverworldEncounterAreaStep;
+                bool IsContestPanel = EncounterPanel is ActionPanelOverworldMovementContest;
+                bool IsTemporaryHitPointsPanel = EncounterPanel is ActionPanelOverworldEncounterTemporaryHitPoints;
+                bool IsDefensiveRollPanel = EncounterPanel is ActionPanelOverworldEncounterDefensiveRoll;
+                bool IsEncounterDecisionPanel = EncounterPanel is ActionPanelOverworldEncounterDecision;
+                if (EncounterPanel != null && EncounterPanel.Encounter == Current && Prompt == Prompts.MovementContest)
+                {
+                    if (IsContestPanel && EncounterPanel.Character != Active)
+                    {
+                        User.ActionHolder.Remove(ListPanels[P]);
+                    }
+                    continue;
+                }
+                if (EncounterPanel != null && (User != ActiveUser || EncounterPanel.Encounter != Current || EncounterPanel.Character != Active
+                    || IsFreeStancePanel != (Prompt == Prompts.FreeStance) || IsAreaStepPanel != (Prompt == Prompts.AreaDamageStep)
+                    || IsTurnEndConditionPanel != (Prompt == Prompts.TurnEndCondition) || IsTemporaryHitPointsPanel != (Prompt == Prompts.TemporaryHitPoints)
+                    || IsDefensiveRollPanel != (Prompt == Prompts.DefensiveRoll) || IsEncounterDecisionPanel != (Prompt == Prompts.EncounterDecision) || IsContestPanel))
                 {
                     User.ActionHolder.Remove(ListPanels[P]);
                 }
             }
         }
 
-        private void End(NavMapGameManager MapManager)
+        public void End(NavMapGameManager MapManager)
         {
             Current.End();
+            Current.Fight.Record.Ended = true;
             Current = null;
+            RemoveSpectatorPanels();
             foreach (PlayerOverseer ActivePlayer in MapManager.ListLocalPlayer)
             {
                 if (ActivePlayer == null)
@@ -1054,7 +5182,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                RemoveStalePanels(ActivePlayer, null, null);
+                RemoveStalePanels(ActivePlayer, null, null, Prompts.Turn);
                 if (ActivePlayer.Session != null && ActivePlayer.Session.Fighting)
                 {
                     ActivePlayer.Session.WatchFight(ActivePlayer.Session.Controlled);

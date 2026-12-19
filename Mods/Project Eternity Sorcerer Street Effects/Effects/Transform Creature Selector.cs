@@ -8,7 +8,6 @@ using ProjectEternity.Core.Editor;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>Editor menu for the transformation creature: a creature card or one of the special choices of TransformCreatureEffect.</summary>
     public class TransformCreatureSelector : UITypeEditor
     {
         public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -22,7 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (EditorService != null)
             {
                 List<string> ListSpecialChoice = new List<string>() { TransformCreatureEffect.Random, TransformCreatureEffect.RandomDifferent, TransformCreatureEffect.MatchingDefensive,
-                    TransformCreatureEffect.RandomDragon, TransformCreatureEffect.Opponent, TransformCreatureEffect.HighestMHPCreature };
+                    TransformCreatureEffect.Opponent };
 
                 List<string> ListSelectedItem = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathSorcererStreetCardsCreatures, "Select a creature", false, ListSpecialChoice.ToArray());
                 if (ListSelectedItem != null)

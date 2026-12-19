@@ -74,6 +74,10 @@ namespace ProjectEternity.Editors.SkillChainEditor
         {
             gbRequirements.Enabled = true;
             gbEffects.Enabled = true;
+            txtDescription.Enabled = true;
+            txtDescription.Text = ActiveSkill.Description;
+            txtActivationChance.Enabled = true;
+            txtActivationChance.Value = ActiveSkill.ListSkillLevel[0].ListActivation[0].ActivationPercentage;
             lstRequirements.Items.Clear();
             lstEffects.Items.Clear();
 
@@ -207,6 +211,38 @@ namespace ProjectEternity.Editors.SkillChainEditor
             else
             {
                 CreateTree(NewSkill, tvSkills.Nodes);
+            }
+        }
+
+        private void txtDescription_TextChanged(object sender, EventArgs e)
+        {
+            TreeNode RootNode = tvSkills.SelectedNode;
+            if (RootNode != null && AllowEvent)
+            {
+                BaseAutomaticSkill RootSkill = RootNode.Tag as BaseAutomaticSkill;
+                while (RootSkill == null)
+                {
+                    RootNode = RootNode.Parent;
+                    RootSkill = RootNode.Tag as BaseAutomaticSkill;
+                }
+
+                RootSkill.Description = txtDescription.Text;
+            }
+        }
+
+        private void txtActivationChance_ValueChanged(object sender, EventArgs e)
+        {
+            TreeNode RootNode = tvSkills.SelectedNode;
+            if (RootNode != null && AllowEvent)
+            {
+                BaseAutomaticSkill RootSkill = RootNode.Tag as BaseAutomaticSkill;
+                while (RootSkill == null)
+                {
+                    RootNode = RootNode.Parent;
+                    RootSkill = RootNode.Tag as BaseAutomaticSkill;
+                }
+
+                RootSkill.ListSkillLevel[0].ListActivation[0].ActivationPercentage = Convert.ToByte(txtActivationChance.Value);
             }
         }
 

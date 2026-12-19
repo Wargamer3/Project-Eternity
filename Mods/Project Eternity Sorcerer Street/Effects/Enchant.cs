@@ -17,7 +17,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Player SourcePlayer;
         public Texture2D sprIcon;
         public UnitMap3D Unit3DSprite;
-        public AnimatedModel Unit3DModel;
 
         public Enchant(BaseAutomaticSkill Skill)
         {
@@ -90,12 +89,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                // The player the spell's effects act on, as the cast left it.
                 Player EffectPlayer = Map.GlobalPlayerContext.ActivePlayer;
                 int EffectPlayerIndex = Map.GlobalPlayerContext.ActivePlayerIndex;
                 for (int E = Spell.ListEffect.Count - 1; E >= 0; --E)
                 {
-                    // An effect may have played the abilities of another creature, which aimed the context at it.
                     Map.GlobalPlayerContext.SetPlayer(EffectPlayerIndex, EffectPlayer);
                     Context.SetMapEffectTarget(Map, null, PlayerIndex, Terrain, null, PlayerIndex);
                     Context.SpellContext = SpellContext;
@@ -107,7 +104,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static void ActivateEnchantOnCreature(SorcererStreetMap Map, SorcererStreetBattleContext GlobalContext, ManualSkill Spell, int PlayerIndex, CreatureCard SelfCreature,
             SpellActivationContext SpellContext = null)
         {
-            // The player the spell's effects act on, as the cast left it.
             Player EffectPlayer = Map.GlobalPlayerContext.ActivePlayer;
             int EffectPlayerIndex = Map.GlobalPlayerContext.ActivePlayerIndex;
             TerrainSorcererStreet CreatureTerritory = Map.GetTerrain(SelfCreature.GamePiece.Position);
@@ -119,7 +115,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 for (int E = Spell.ListEffect.Count - 1; E >= 0; --E)
                 {
-                    // An effect may have played the abilities of another creature, which aimed the context at it.
                     Map.GlobalPlayerContext.SetPlayer(EffectPlayerIndex, EffectPlayer);
                     GlobalContext.SetMapEffectTarget(Map, SelfCreature, PlayerIndex, CreatureTerritory, SelfCreature, PlayerIndex);
                     GlobalContext.SpellContext = SpellContext;
@@ -205,7 +200,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             for (int E = Spell.ListEffect.Count - 1; E >= 0; --E)
             {
-                // An effect may have played the abilities of another creature, which aimed the context at it.
                 Map.GlobalPlayerContext.SetPlayer(PlayerIndex, ActivePlayer);
                 GlobalContext.SetMapEffectTarget(Map, SelfCreature, PlayerIndex, TargetTerritory, SelfCreature, PlayerIndex);
                 GlobalContext.SpellContext = SpellContext;
@@ -228,7 +222,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        /// <summary>A new player enchantment counts its turns on its owner's turns, from its full duration.</summary>
         public static void StartPlayerEnchantLifetimes(Player EnchantedPlayer, int PlayerIndex)
         {
             foreach (BaseSkillActivation Activation in EnchantedPlayer.Enchant.Skill.CurrentSkillLevel.ListActivation)
@@ -285,6 +278,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.SelfCreature = CreatureToRefresh;
             Context.OpponentCreature = CreatureToRefresh;
             Context.EffectActivationPhase = EffectActivationPhases.None;
+            CreatureToRefresh.Creature.ClearOnLoadAbilities();
             Context.SkillActivation.ActivateSkill(CreatureToRefresh.Creature.GetAvailableActivation("Sorcerer Street On Load"));
             CreatureToRefresh.Creature.ClearAbilities();
             Context.EffectActivationPhase = EffectActivationPhases.Enchant;

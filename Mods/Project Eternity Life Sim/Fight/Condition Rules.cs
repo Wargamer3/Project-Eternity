@@ -1,0 +1,743 @@
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The rules the content of a creature's conditions gives beyond penalties: the capabilities they forbid, the flat checks before some actions,
+    // the behavior that takes the creature's turns, how a hostile action, a night's rest, an Interact action or the end of another condition ends them,
+    // the Hit Points drained, the weaknesses they give, the hostile actions and penalties against the creature that gave them, and the dying value at which the creature dies.
+    public static class ConditionRules
+    {
+        // The flags of conditions that change how the creature can arrest a fall: against the DC of the effect that gave the condition, not at all, or with doubled damage.
+        public const string FallArrestAgainstSourceFlag = "FallArrestAgainstSource";
+        public const string NoFallArrestFlag = "NoFallArrest";
+        public const string DoubledFallDamageFlag = "DoubledFallDamage";
+        // An action spent at recovering from the condition succeeds without a roll, as stuffed sickness that goes away when the creature tries.
+        public const string AutomaticActionRecoveryFlag = "AutomaticActionRecovery";
+        // The creature becomes sickened, at the condition's value, each time it damages the creature that gave the condition, as a patron's warning.
+        public const string SickenedOnDamagingSourceFlag = "SickenedOnDamagingSource";
+
+        private static readonly PlayerCharacter.CharacterStats[] ArrayAttribute = { PlayerCharacter.CharacterStats.STR, PlayerCharacter.CharacterStats.DEX, PlayerCharacter.CharacterStats.CON,
+            PlayerCharacter.CharacterStats.INT, PlayerCharacter.CharacterStats.WIS, PlayerCharacter.CharacterStats.CHA };
+
+        public static bool DisablesCapability(PlayerCharacter Creature, CharacterCapability Capability)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesCapability(Capability))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when one of the creature's conditions forbids actions with one of the traits, such as the manipulate trait of a version of a spell.
+        public static bool DisablesActionTraits(PlayerCharacter Creature, List<string> ListActionTrait)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesTraits(ListActionTrait))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The DC of the flat check the creature attempts before an action with one of the traits, such as an auditory action while deafened. 0 when none applies.
+        public static int GetTraitFlatCheck(PlayerCharacter Creature, List<string> ListActionTrait)
+        {
+            int HighestDifficulty = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null)
+                {
+                    HighestDifficulty = Math.Max(HighestDifficulty, HeldCondition.Asset.GetTraitFlatCheck(ListActionTrait));
+                }
+            }
+
+            return HighestDifficulty;
+        }
+
+        // The combat behavior that takes the creature's turns, such as fleeing. Empty when none does.
+        public static string GetForcedBehaviorName(PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.ForcedBehaviorName.Length > 0)
+                {
+                    return HeldCondition.Asset.ForcedBehaviorName;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        // The condition that forces the behavior, whose source a fleeing creature runs from. Null when no condition forces one.
+        public static ActiveCondition GetForcingCondition(PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.ForcedBehaviorName.Length > 0)
+                {
+                    return HeldCondition;
+                }
+            }
+
+            return null;
+        }
+
+        // True when a condition such as confused leaves the creature without allies.
+        public static bool HasNoAllies(PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.HasNoAllies)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The weakness the creature's conditions give it to the damage type: the highest value of a condition weak to it, such as a spell's weakness to fire. 0 for none.
+        public static int GetWeakness(PlayerCharacter Creature, string Type)
+        {
+            int HighestWeakness = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Value > HighestWeakness && FightRoll.TypeListed(HeldCondition.WeaknessTypes, Type))
+                {
+                    HighestWeakness = HeldCondition.Value;
+                }
+            }
+
+            return HighestWeakness;
+        }
+
+        // The circumstance penalty to the creature's roll against the target that its conditions give only against the creature that gave them, such as
+        // a -1 penalty to attack rolls against the spell user.
+        public static int GetCircumstancePenaltyAgainst(PlayerCharacter Creature, PlayerCharacter Target, string Roll)
+        {
+            int Worst = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.PenaltiesAgainstSourceOnly && HeldCondition.OriginCreature == Target && BattleCondition.Listed(HeldCondition.Circumstance, Roll))
+                {
+                    int Amount = HeldCondition.CircumstanceValue;
+                    if (Amount <= 0)
+                    {
+                        Amount = HeldCondition.Value;
+                    }
+
+                    Worst = Math.Max(Worst, Amount);
+                }
+            }
+
+            return Worst;
+        }
+
+        // The attribute with the highest modifier the creature takes when an effect works from it, such as a curse that denies it. On a tie, the creature decides:
+        // it keeps the key attributes of its class and takes the first other one, in the order of the attributes.
+        public static PlayerCharacter.CharacterStats GetHighestAttributeChoice(PlayerCharacter Creature)
+        {
+            int HighestModifier = int.MinValue;
+            foreach (PlayerCharacter.CharacterStats ComparedAttribute in ArrayAttribute)
+            {
+                HighestModifier = Math.Max(HighestModifier, Creature.GetAttributeModifier(ComparedAttribute));
+            }
+
+            PlayerCharacter.CharacterStats ChosenAttribute = PlayerCharacter.CharacterStats.Free;
+            foreach (PlayerCharacter.CharacterStats TiedAttribute in ArrayAttribute)
+            {
+                if (Creature.GetAttributeModifier(TiedAttribute) < HighestModifier)
+                {
+                    continue;
+                }
+
+                if (Creature.Class == null || !Creature.Class.ListKeyAttribute.Contains(TiedAttribute))
+                {
+                    return TiedAttribute;
+                }
+
+                if (ChosenAttribute == PlayerCharacter.CharacterStats.Free)
+                {
+                    ChosenAttribute = TiedAttribute;
+                }
+            }
+
+            return ChosenAttribute;
+        }
+
+        // The worst status penalty to the roll, such as an attack, that the creature's conditions give only against the target, the creature that gave them.
+        public static int GetStatusPenaltyAgainst(PlayerCharacter Creature, PlayerCharacter Target, string Roll)
+        {
+            int Worst = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.PenaltiesAgainstSourceOnly && HeldCondition.StatusPenaltyTraitPaths.Length == 0 && HeldCondition.OriginCreature == Target
+                    && BattleCondition.Listed(HeldCondition.Status, Roll))
+                {
+                    Worst = Math.Max(Worst, HeldCondition.GetStatusPenalty());
+                }
+            }
+
+            return Worst;
+        }
+
+        // The creature that damaged the target becomes sickened, at the condition's value, for each of its conditions that warns it against harming the target.
+        public static void SickenOnDamagingSource(PlayerCharacter Creature, PlayerCharacter Target)
+        {
+            List<ActiveCondition> ListWarning = new List<ActiveCondition>();
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.OriginCreature == Target && BattleCondition.Listed(HeldCondition.Flag, SickenedOnDamagingSourceFlag))
+                {
+                    ListWarning.Add(HeldCondition);
+                }
+            }
+
+            foreach (ActiveCondition WarningCondition in ListWarning)
+            {
+                RollCondition Sickness = new RollCondition();
+                Sickness.Name = "Sickened";
+                Sickness.Value = WarningCondition.Value;
+                Sickness.When = "Always";
+                Sickness.SourceDifficulty = WarningCondition.SourceDifficulty;
+                BattleCondition.Ensure(Sickness);
+                Creature.Combat.TakeCondition(Sickness, Target);
+            }
+        }
+
+        // The modifier of the creature to the check an Interact action at ending a condition needs.
+        public static int GetInteractionCheckModifier(PlayerCharacter Creature, string Skill)
+        {
+            if (Skill == "Acrobatics")
+            {
+                return Creature.Combat.GetAcrobaticsModifier();
+            }
+
+            return Creature.Combat.GetAthleticsModifier();
+        }
+
+        // True when the creature holds a quickened condition that gives it an extra action at the start of its turn, such as haste's.
+        public static bool HasQuickenedCondition(PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.QuickenedActions.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when one of the creature's quickened conditions lets its extra action be used for the action: Strike, Stride, or the path of a capability.
+        // Several quickened conditions allow every action any of them lists.
+        public static bool AllowsQuickenedAction(PlayerCharacter Creature, string ActionName)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                foreach (string AllowedAction in HeldCondition.QuickenedActions.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (string.Equals(AllowedAction, ActionName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // The worst status penalty to the save that the creature's conditions give only against the effect: those against the creature that imposed them, and those
+        // against effects with one of their traits, such as the spell user's emotion effects. The other status penalties are in the creature's save modifier.
+        public static int GetSaveStatusPenaltyAgainst(PlayerCharacter Creature, PlayerCharacter EffectSource, string Save, IReadOnlyList<string> ListEffectTraitPath)
+        {
+            int Worst = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (!HeldCondition.PenaltiesAgainstSourceOnly && HeldCondition.StatusPenaltyTraitPaths.Length == 0)
+                {
+                    continue;
+                }
+
+                bool CountsForSave = BattleCondition.Listed(HeldCondition.Status, Save) || BattleCondition.Listed(HeldCondition.Status, "Save");
+                bool CountsForSource = !HeldCondition.PenaltiesAgainstSourceOnly || HeldCondition.OriginCreature == EffectSource;
+                if (CountsForSave && CountsForSource && HasPenaltyTrait(HeldCondition, ListEffectTraitPath))
+                {
+                    Worst = Math.Max(Worst, HeldCondition.GetStatusPenalty());
+                }
+            }
+
+            return Worst;
+        }
+
+        private static bool HasPenaltyTrait(ActiveCondition HeldCondition, IReadOnlyList<string> ListEffectTraitPath)
+        {
+            if (HeldCondition.StatusPenaltyTraitPaths.Length == 0)
+            {
+                return true;
+            }
+
+            foreach (string PenaltyTraitPath in HeldCondition.StatusPenaltyTraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                foreach (string EffectTraitPath in ListEffectTraitPath)
+                {
+                    if (string.Equals(PenaltyTraitPath, EffectTraitPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // True when a condition keeps the creature from hostile actions against the target, the creature that gave it.
+        public static bool ForbidsHostileActionAgainst(PlayerCharacter Creature, PlayerCharacter Target)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.NoHostileActionsAgainstSource && HeldCondition.OriginCreature == Target)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The first condition an Interact action works at ending, such as a spell's blindness. Null when none.
+        public static ActiveCondition GetInteractEndableCondition(PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.InteractionsToEnd > 0)
+                {
+                    return HeldCondition;
+                }
+            }
+
+            return null;
+        }
+
+        // At the end of the creature's turn, or each round of the world outside an encounter, it attempts the save of each condition that has one: a success ends it,
+        // or takes a round off one whose rounds go down, which a critical success ends.
+        public static void AttemptRecoverySaves(PlayerCharacter Creature, Skirmish Fight)
+        {
+            bool SpeedChanged = false;
+            for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition HeldCondition = Creature.Combat.Conditions[C];
+                if (HeldCondition.RecoverySave.Length == 0 || (Fight != null && HeldCondition.RecoveryAtSourceTurnStart && IsInFight(Fight, HeldCondition.OriginCreature)))
+                {
+                    continue;
+                }
+
+                if (RollRecoverySave(Creature, HeldCondition, Fight))
+                {
+                    SpeedChanged |= HeldCondition.Speed > 0;
+                    Creature.Combat.Conditions.RemoveAt(C);
+                }
+            }
+
+            if (SpeedChanged)
+            {
+                Creature.Combat.RefreshSpeed();
+            }
+        }
+
+        // At the start of the turn of the creature that imposed them, the creatures with a condition saved against then, such as a hex, attempt their save.
+        public static void AttemptSourceTurnRecoverySaves(PlayerCharacter SourcePlayer, Skirmish Fight)
+        {
+            foreach (PlayerCharacter Bearer in Fight.Bodies)
+            {
+                bool SpeedChanged = false;
+                for (int C = Bearer.Combat.Conditions.Count - 1; C >= 0; C--)
+                {
+                    ActiveCondition HeldCondition = Bearer.Combat.Conditions[C];
+                    if (HeldCondition.RecoverySave.Length > 0 && HeldCondition.RecoveryAtSourceTurnStart && HeldCondition.OriginCreature == SourcePlayer
+                        && RollRecoverySave(Bearer, HeldCondition, Fight))
+                    {
+                        SpeedChanged |= HeldCondition.Speed > 0;
+                        Bearer.Combat.Conditions.RemoveAt(C);
+                    }
+                }
+
+                if (SpeedChanged)
+                {
+                    Bearer.Combat.RefreshSpeed();
+                }
+            }
+        }
+
+        private static bool IsInFight(Skirmish Fight, PlayerCharacter Combatant)
+        {
+            return Combatant != null && Combatant.CurrentHP > 0 && Fight.Bodies.Contains(Combatant);
+        }
+
+        // Rolls the save against the condition and reports it. True when the condition ends; a success that takes a round off it lowers its rounds.
+        private static bool RollRecoverySave(PlayerCharacter Creature, ActiveCondition HeldCondition, Skirmish Fight)
+        {
+            int Modifier = Creature.Combat.GetSaveModifier(HeldCondition.RecoverySave, 0);
+            StrikeDegree Degree = Creature.Combat.GetSaveResult(HeldCondition.RecoverySave, RandomHelper.Next(20) + 1, Modifier, 0, HeldCondition.RecoveryDifficulty).Degree;
+            if (HeldCondition.RecoveryIncapacitationRank > 0 && Creature.Level > HeldCondition.RecoveryIncapacitationRank * 2)
+            {
+                Degree = PracticeMath.Improve(Degree);
+            }
+
+            bool Ends = Degree == StrikeDegree.CriticalSuccess || (Degree == StrikeDegree.Success && (!HeldCondition.RecoveryReducesRounds || HeldCondition.Rounds <= 1));
+            CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Creature).AddText(" rolled ").AddAction(HeldCondition.RecoverySave).AddText(" against ")
+                .AddCondition(HeldCondition.Name).AddText(": ").AddDegree(Degree);
+            if (Ends)
+            {
+                SaveLine.AddText(", it ends.");
+            }
+            else if (Degree == StrikeDegree.Success)
+            {
+                HeldCondition.Rounds--;
+                SaveLine.AddText(", ").AddNumber(HeldCondition.Rounds).AddText(" rounds left.");
+            }
+            else
+            {
+                SaveLine.AddText(".");
+            }
+
+            if (Fight != null)
+            {
+                Fight.ReportOutcome(SaveLine);
+            }
+            else
+            {
+                Creature.Logs.AddLog(SaveLine.GetPlainText());
+            }
+
+            return Ends;
+        }
+
+        // A spell anchored to a condition, such as a curse that turns a creature into a tree while it stays rooted, affects a creature only while the creature holds that
+        // condition from it. Its battle form starts once the creature gets the condition, if the creature has room for the form's size, and the spell ends for the creature
+        // once the condition does. EndsUnanchored, at the end of the creature's turn, also releases a creature that never got the condition, as one that saved.
+        public static void FollowSpellAnchors(PlayerCharacter Creature, bool EndsUnanchored)
+        {
+            if (!Creature.ActiveSpells.HasAnchoredSpell())
+            {
+                return;
+            }
+
+            foreach (ActiveSpell AnchoredSpell in Creature.ActiveSpells.GetAffectingSpells())
+            {
+                if (AnchoredSpell.AnchorCondition.Length == 0)
+                {
+                    continue;
+                }
+
+                bool HoldsAnchor = FindSpellCondition(Creature, AnchoredSpell) != null;
+                bool WasAnchored = AnchoredSpell.ListAnchored.Contains(Creature);
+                if (HoldsAnchor && !WasAnchored)
+                {
+                    AnchoredSpell.ListAnchored.Add(Creature);
+                    StartAnchoredForm(Creature, AnchoredSpell);
+                }
+                else if (!HoldsAnchor && (WasAnchored || EndsUnanchored))
+                {
+                    AnchoredSpell.ListAnchored.Remove(Creature);
+                    AnchoredSpell.SpellUser.ActiveSpells.EndForCreature(AnchoredSpell, Creature);
+                }
+            }
+        }
+
+        // The creature takes the spell's battle form. A form too big for the room around the creature fails, and the spell ends for the creature.
+        private static void StartAnchoredForm(PlayerCharacter Creature, ActiveSpell AnchoredSpell)
+        {
+            if (AnchoredSpell.Form == null)
+            {
+                return;
+            }
+
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (AnchoredSpell.Form.HasSize && Encounter != null)
+            {
+                Vector3 GrownPosition;
+                if (!Encounter.FindRoomForSize(Creature, AnchoredSpell.Form.Size, out GrownPosition))
+                {
+                    Creature.Combat.Conditions.Remove(FindSpellCondition(Creature, AnchoredSpell));
+                    AnchoredSpell.ListAnchored.Remove(Creature);
+                    AnchoredSpell.SpellUser.ActiveSpells.EndForCreature(AnchoredSpell, Creature);
+                    Encounter.Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" has no room to take the form of ").AddAction(AnchoredSpell.CastSpell.Name).AddText("."));
+                    return;
+                }
+
+                Creature.Movement.SetPosition(GrownPosition);
+            }
+
+            Creature.BattleForm.Start(AnchoredSpell);
+        }
+
+        private static ActiveCondition FindSpellCondition(PlayerCharacter Creature, ActiveSpell OriginSpell)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.OriginSpell == OriginSpell && string.Equals(HeldCondition.Name, OriginSpell.AnchorCondition, StringComparison.OrdinalIgnoreCase))
+                {
+                    return HeldCondition;
+                }
+            }
+
+            return null;
+        }
+
+        // How the creature can arrest a fall it takes now: DC 15, unless one of its conditions sets the DC to that of its effect, forbids the arrest or doubles the damage.
+        public static FallArrest GetFallArrest(PlayerCharacter Creature)
+        {
+            int Difficulty = FallArrest.DefaultDifficulty;
+            bool CanArrest = true;
+            int DamageMultiplier = 1;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (BattleCondition.Listed(HeldCondition.Flag, FallArrestAgainstSourceFlag) && HeldCondition.SourceDifficulty > 0)
+                {
+                    Difficulty = Math.Max(Difficulty, HeldCondition.SourceDifficulty);
+                }
+
+                if (BattleCondition.Listed(HeldCondition.Flag, NoFallArrestFlag))
+                {
+                    CanArrest = false;
+                }
+
+                if (BattleCondition.Listed(HeldCondition.Flag, DoubledFallDamageFlag))
+                {
+                    DamageMultiplier = 2;
+                }
+            }
+
+            return new FallArrest(Difficulty, CanArrest, DamageMultiplier);
+        }
+
+        // The value below which the condition can't go: the floor a spell keeps on it, which may hold only while its origin creature sees the bearer.
+        public static int GetFloor(PlayerCharacter Bearer, ActiveCondition HeldCondition)
+        {
+            if (HeldCondition.FloorNeedsSourceSight && !SeesCreature(HeldCondition.OriginCreature, Bearer))
+            {
+                return 0;
+            }
+
+            return HeldCondition.Floor;
+        }
+
+        // True when the observer sees the creature: nothing solid stands between them and the creature isn't hidden from it. A concealed creature is still seen.
+        public static bool SeesCreature(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            if (Observer == null || Observer.CurrentHP <= 0)
+            {
+                return false;
+            }
+
+            if (!RangedCover.HasClearSight(Observer, CombatFrame.PositionSeenBy(Observer, Creature)))
+            {
+                return false;
+            }
+
+            OverworldEncounter Encounter = Observer.Combat.CombatEncounter;
+            return Encounter == null || EncounterSight.GetFlatCheckDifficulty(Encounter.Fight, Observer, Creature, false) < EncounterSight.HiddenDifficulty;
+        }
+
+        // The first condition of the creature it can spend an action on to recover from, as retching from sickened: one whose content gives a save for it,
+        // that came from an effect of known DC and not from an affliction's stage, and whose value is above its floor. Null for none.
+        public static ActiveCondition GetActionRecoverableCondition(PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.ActionRecoverySave.Length > 0 && HeldCondition.SourceDifficulty > 0 && HeldCondition.SourceAffliction == null
+                    && HeldCondition.Value > GetFloor(Creature, HeldCondition))
+                {
+                    return HeldCondition;
+                }
+            }
+
+            return null;
+        }
+
+        // The creature attempts the save of the condition against the DC of its effect: a success lowers the condition by 1 and a critical success by 2, never below its
+        // floor, and the condition ends at 0.
+        public static void AttemptActionRecoverySave(PlayerCharacter Creature, ActiveCondition HeldCondition, Skirmish Fight, int Natural)
+        {
+            string Save = HeldCondition.Asset.ActionRecoverySave;
+            int Modifier = Creature.Combat.GetSaveModifier(Save, 0);
+            StrikeDegree Degree = Creature.Combat.GetSaveResult(Save, Natural, Modifier, 0, HeldCondition.SourceDifficulty).Degree;
+            if (BattleCondition.Listed(HeldCondition.Flag, AutomaticActionRecoveryFlag))
+            {
+                Degree = StrikeDegree.Success;
+            }
+            CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Creature).AddText(" rolled ").AddAction(Save).AddText(" to recover from ").AddCondition(HeldCondition.Name)
+                .AddText(": ").AddDegree(Degree);
+            int Lowered = 0;
+            if (Degree == StrikeDegree.CriticalSuccess)
+            {
+                Lowered = 2;
+            }
+            else if (Degree == StrikeDegree.Success)
+            {
+                Lowered = 1;
+            }
+
+            int Value = Math.Max(GetFloor(Creature, HeldCondition), HeldCondition.Value - Lowered);
+            if (Value <= 0)
+            {
+                Creature.Combat.EndCondition(HeldCondition);
+                SaveLine.AddText(", it ends.");
+            }
+            else
+            {
+                HeldCondition.Value = Value;
+                SaveLine.AddText(", ").AddCondition(HeldCondition.Name).AddText(" ").AddNumber(Value).AddText(".");
+            }
+
+            Fight.ReportOutcome(SaveLine);
+        }
+
+        // The conditions that last as long as another condition end once the creature no longer has it, and so does persistent damage that lasts with one.
+        public static void EndConditionsWithoutAnchor(PlayerCharacter Creature)
+        {
+            for (int P = Creature.Combat.Persistent.Count - 1; P >= 0; P--)
+            {
+                string AnchorName = Creature.Combat.Persistent[P].LastsWithCondition;
+                if (AnchorName.Length > 0 && Creature.Combat.FindCondition(AnchorName) == null)
+                {
+                    Creature.Combat.RemovePersistentDamageAt(P);
+                }
+            }
+
+            bool SpeedChanged = false;
+            for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition LinkedCondition = Creature.Combat.Conditions[C];
+                if (LinkedCondition.LastsWithCondition.Length > 0 && Creature.Combat.FindCondition(LinkedCondition.LastsWithCondition) == null)
+                {
+                    SpeedChanged |= LinkedCondition.Speed > 0;
+                    Creature.Combat.Conditions.RemoveAt(C);
+                }
+            }
+
+            if (SpeedChanged)
+            {
+                Creature.Combat.RefreshSpeed();
+            }
+        }
+
+        // How much lower than 4 the dying value at which the creature dies is: its doomed value.
+        public static int GetDyingThresholdReduction(PlayerCharacter Creature)
+        {
+            int Reduction = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.ReducesDyingThreshold)
+                {
+                    Reduction = Math.Max(Reduction, HeldCondition.Value);
+                }
+            }
+
+            return Reduction;
+        }
+
+        // A hostile action used against the creature ends its conditions that last until then, such as fascinated.
+        public static void EndOnHostileAction(PlayerCharacter Creature)
+        {
+            bool SpeedChanged = false;
+            for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition HeldCondition = Creature.Combat.Conditions[C];
+                if (HeldCondition.Asset != null && HeldCondition.Asset.EndsOnHostileAction)
+                {
+                    SpeedChanged |= HeldCondition.Speed > 0;
+                    Creature.Combat.Conditions.RemoveAt(C);
+                }
+            }
+
+            if (SpeedChanged)
+            {
+                Creature.Combat.RefreshSpeed();
+            }
+        }
+
+        // A full night's rest: each condition whose content says so loses 1 value, ending at 0, or ends. Drained gives back the maximum Hit Points it took.
+        public static void RecoverFromNightRest(PlayerCharacter Creature)
+        {
+            bool SpeedChanged = false;
+            for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                ActiveCondition RestedCondition = Creature.Combat.Conditions[C];
+                if (RestedCondition.Asset == null || RestedCondition.Asset.RestRecovery == Condition.RestRecoveries.None)
+                {
+                    continue;
+                }
+
+                if (RestedCondition.Asset.RestRecovery == Condition.RestRecoveries.DecreaseByOne && RestedCondition.Value > 1)
+                {
+                    RestedCondition.Value--;
+                    continue;
+                }
+
+                SpeedChanged |= RestedCondition.Speed > 0;
+                Creature.Combat.Conditions.RemoveAt(C);
+            }
+
+            if (SpeedChanged)
+            {
+                Creature.Combat.RefreshSpeed();
+            }
+
+            RefreshDrainedHitPoints(Creature);
+        }
+
+        // The creature loses the Hit Points its draining conditions take, its level (at least 1) times their value, and its maximum Hit Points are as much lower.
+        // When the conditions lessen or end, its maximum Hit Points come back, but not the Hit Points it lost.
+        public static void RefreshDrainedHitPoints(PlayerCharacter Creature)
+        {
+            int DrainedHitPoints = GetDrainedHitPoints(Creature);
+            int Change = DrainedHitPoints - Creature.Combat.DrainedHitPoints;
+            if (Change == 0)
+            {
+                return;
+            }
+
+            Creature.Combat.DrainedHitPoints = DrainedHitPoints;
+            Creature.MaxHP -= Change;
+            if (Change > 0)
+            {
+                FightRoll.ApplyHurt(Creature, Change, false);
+            }
+        }
+
+        // A loaded character's draining conditions lower its maximum Hit Points again; the Hit Points they took are already gone from the saved ones.
+        public static void RestoreDrainedHitPoints(PlayerCharacter Creature)
+        {
+            int DrainedHitPoints = GetDrainedHitPoints(Creature);
+            Creature.MaxHP -= DrainedHitPoints - Creature.Combat.DrainedHitPoints;
+            Creature.Combat.DrainedHitPoints = DrainedHitPoints;
+        }
+
+        private static int GetDrainedHitPoints(PlayerCharacter Creature)
+        {
+            int DrainedHitPoints = 0;
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.Asset != null && HeldCondition.Asset.HitPointsLostPerLevel > 0)
+                {
+                    DrainedHitPoints = Math.Max(DrainedHitPoints, HeldCondition.Asset.HitPointsLostPerLevel * HeldCondition.Value * Math.Max(1, Creature.Level));
+                }
+            }
+
+            return DrainedHitPoints;
+        }
+    }
+}

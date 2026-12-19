@@ -5,8 +5,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>A spell cast on two creatures: the spell user picks a player, then a first creature, then a second creature of that player.
-    /// The first creature belongs either to that player or to the spell user.</summary>
     public sealed class SorcererStreetCreaturePairTarget : ManualSkillActivationSorcererStreet
     {
         public enum PlayerTargets { Self, Any, Enemy }
@@ -88,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI(ManualSkill Spell)
         {
             SpellActivationContext SpellContext = Params.GlobalSpellContext;
-            AISpellPreview Preview = Params.AISpellPreview;
+            AIEffectPreview Preview = Params.AIEffectPreview;
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (Player TargetPlayer in GetTargetPlayers(Spell, SpellContext))
             {
@@ -99,7 +97,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        // Every player the spell has a pair of creatures for.
         public List<Player> GetTargetPlayers(ManualSkill Spell, SpellActivationContext SpellContext)
         {
             List<Player> ListTargetPlayer = new List<Player>();
@@ -114,7 +111,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListTargetPlayer;
         }
 
-        // Every pair of creatures the spell can be cast on for TargetPlayer. Each pair is the spell context aimed at its two territories.
         public List<SpellActivationContext> GetCreaturePairs(ManualSkill Spell, SpellActivationContext SpellContext, Player TargetPlayer)
         {
             Player OwnerOfFirstCreature = TargetPlayer;
@@ -142,7 +138,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListCreaturePair;
         }
 
-        // Several pairs share the same first territory: each first territory is listed once.
         public List<TerrainSorcererStreet> GetFirstTerritories(List<SpellActivationContext> ListCreaturePair)
         {
             List<TerrainSorcererStreet> ListFirstTerritory = new List<TerrainSorcererStreet>();
@@ -157,7 +152,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListFirstTerritory;
         }
 
-        // Whether the spell can be cast on the player and the two territories TargetSpellContext aims at.
         public bool CanCastOnCreaturePair(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
@@ -185,8 +179,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 OwnerOfFirstCreature = SpellUser;
 
-                // The spell is then applied on the target player. A creature on the board can protect every player from single flash spells.
-                // A spell that removes enchantments gets through.
                 if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
                 {
                     return false;
@@ -207,7 +199,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 
-        // The player confirmed the pair: the discards are chosen first when the spell costs any.
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;

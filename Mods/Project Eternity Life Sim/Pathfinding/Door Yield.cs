@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    [FirstUpdateMethods(nameof(Consider))]
     public static class DoorYield
     {
         public const float DoorRadius = 12f;

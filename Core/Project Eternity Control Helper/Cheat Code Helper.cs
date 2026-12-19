@@ -22,10 +22,13 @@ namespace ProjectEternity.Core.ControlHelper
         {
             TimeSinceLastInput += gameTime.ElapsedGameTime.Milliseconds;
 
-            if (KeyboardHelper.PlayerState.GetPressedKeys().Length > 0)
+            foreach (Keys PressedKey in KeyboardHelper.PlayerState.GetPressedKeys())
             {
-                ListInput.AddRange(KeyboardHelper.PlayerState.GetPressedKeys());
-                TimeSinceLastInput = 0;
+                if (KeyboardHelper.PlayerStateLast.IsKeyUp(PressedKey))
+                {
+                    ListInput.Add(PressedKey);
+                    TimeSinceLastInput = 0;
+                }
             }
             if (TimeSinceLastInput > 1000)
             {

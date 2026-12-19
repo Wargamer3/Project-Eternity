@@ -7,6 +7,8 @@ namespace ProjectEternity.Core.ControlHelper
     {
         public static MouseState MouseStateCurrent;
         public static MouseState MouseStateLast;
+        // Whether the game window has the focus. The mouse position is still read when it does not, so position-driven behavior such as edge panning checks this first.
+        public static bool WindowActive = true;
 
         public static bool InputLeftButtonHold()
         {
@@ -109,10 +111,12 @@ namespace ProjectEternity.Core.ControlHelper
             return MouseStateCurrent.X < 0 || MouseStateCurrent.X > Constants.Width || MouseStateCurrent.Y < 0 || MouseStateCurrent.Y > Constants.Height;
         }
 
+        /// <summary>
+        /// Uses up the clicks of this frame. A button still held afterwards counts as held, not as a new click, so the screen opened by the click does not receive it again.
+        /// </summary>
         internal static void ResetState()
         {
-            MouseStateCurrent = new MouseState();
-            MouseStateLast = new MouseState();
+            MouseStateLast = MouseStateCurrent;
         }
     }
 }

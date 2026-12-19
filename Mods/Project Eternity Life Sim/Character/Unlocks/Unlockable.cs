@@ -62,10 +62,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void Init(LifeSimCharacterParams Params, object Parent)
+        public void Init(LifeSimCharacterParams Params, List<StatsToAsign> ListStatBoost, Dictionary<string, ProficiencyLink> DicProficiency)
         {
-            ItemToUnlock.Params = Params;
-            ItemToUnlock.Parent = Parent;
+            ItemToUnlock.Init(Params, ListStatBoost, DicProficiency);
             foreach (UnlockRequirementEvaluator ActiveRequirement in ListUnlockRequirement)
             {
                 ActiveRequirement.Init(Params);
@@ -82,7 +81,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public string UnlcokableTypeName;
         public LifeSimCharacterParams Params;
-        public object Parent;
+        protected List<StatsToAsign> ListSourceStatBoost;
+        protected Dictionary<string, ProficiencyLink> DicSourceProficiency;
 
         protected UnlcokableItemType(string UnlcokableTypeName)
         {
@@ -104,9 +104,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DoWrite(BW);
         }
 
-        public void Init(LifeSimCharacterParams Params)
+        internal void Init(LifeSimCharacterParams Params, List<StatsToAsign> ListStatBoost, Dictionary<string, ProficiencyLink> DicProficiency)
         {
             this.Params = Params;
+            ListSourceStatBoost = ListStatBoost;
+            DicSourceProficiency = DicProficiency;
         }
 
         public override string ToString()

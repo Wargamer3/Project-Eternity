@@ -11,10 +11,6 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// Adds a computer player to a chapter: their character, their book and their team.
-    /// Linked to Game Start, the player is placed like the others, before the first turn.
-    /// </summary>
     public sealed class AddPlayerTrigger : BattleTrigger
     {
         private readonly SorcererStreetMap ChapterMap;
@@ -79,7 +75,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChapterMap.UpdatePlayersRank();
         }
 
-        /// <summary>The card list holds one path per copy. The book holds each card once with its copy count.</summary>
         private CardBook CreateBook()
         {
             SorcererStreetBattleParams Params = ChapterMap.SorcererStreetParams;

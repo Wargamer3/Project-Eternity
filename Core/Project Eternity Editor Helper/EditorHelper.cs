@@ -50,6 +50,8 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathAIs = "AIs";
         public const string GUIRootPathVehicles = "Vehicles";
         public const string GUIRootPathVehicleSprites = "Vehicles/Sprites";
+        public const string GUIRootPathRacingVehicles = "Vehicles/Racing Vehicles";
+        public const string GUIRootPathRacingCrafts = "Vehicles/Racing Crafts";
         public const string GUIRootPathSpells = "Spells";
         public const string GUIRootPathTripleThunderCombos = "Triple Thunder/Combos";
         public const string GUIRootPathTripleThunderWeapons = "Triple Thunder/Weapons";
@@ -76,6 +78,7 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathAdventureRessources = "Maps/Adventure Ressources";
         public const string GUIRootPathConquestMaps = "Maps/Conquest";
         public const string GUIRootPathRacingMaps = "Maps/Racing Maps";
+        public const string GUIRootPathRacingScenery = "Maps/Racing Scenery";
         public const string GUIRootPathSorcererStreetMaps = "Maps/Sorcerer Street Maps";
         public const string GUIRootPathTripleThunderMaps = "Maps/Triple Thunder Maps";
         public const string GUIRootPathLifeSimMaps = "Maps/Life Sim";
@@ -113,10 +116,14 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathSorcererStreetMapSprites = "SorcererStreet/Map Sprites";
         public const string GUIRootPathSorcererStreetCharacterModels = "SorcererStreet/Models/Characters";
         public const string GUIRootPathSorcererStreetSpells = "SorcererStreet/Spells";
-        public const string GUIRootPathSorcererStreetEffects = "SorcererStreet/Effects";
+        public const string GUIRootPathSorcererStreetShrines = "SorcererStreet/Shrines";
+        public const string GUIRootPathSorcererStreetShrineEvents = "SorcererStreet/Shrine Events";
         public const string GUIRootPathLifeSimCharacters = "LifeSim/Characters";
         public const string GUIRootPathLifeSimTraits = "LifeSim/Traits";
+        public const string GUIRootPathLifeSimFeats = "LifeSim/Feats";
+        public const string GUIRootPathLifeSimSpells = "LifeSim/Spells";
         public const string GUIRootPathLifeSimConditions = "LifeSim/Conditions";
+        public const string GUIRootPathLifeSimAfflictions = "LifeSim/Afflictions";
         public const string GUIRootPathLifeSimProficiencies = "LifeSim/Proficiencies";
         public const string GUIRootPathLifeSimLanguages = "LifeSim/Languages";
         public const string GUIRootPathLifeSimAncestries = "LifeSim/Ancestries";
@@ -127,6 +134,10 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathLifeSimCharacterDomains= "LifeSim/Domains";
         public const string GUIRootPathLifeSimCharacterHeritages = "LifeSim/Heritages";
         public const string GUIRootPathLifeSimWeapons = "LifeSim/Weapons";
+        public const string GUIRootPathLifeSimArenaWeapons = "LifeSim/Arena Weapons";
+        public const string GUIRootPathLifeSimArenaCreatures = "LifeSim/Arena Creatures";
+        public const string GUIRootPathLifeSimArenaClasses = "LifeSim/Arena Classes";
+        public const string GUIRootPathLifeSimArenaDeployables = "LifeSim/Arena Deployables";
         public const string GUIRootPathLifeSimArmors = "LifeSim/Armors";
         public const string GUIRootPathLifeSimShields = "LifeSim/Shields";
         public const string GUIRootPathLifeSimItems = "LifeSim/Items";
@@ -139,6 +150,12 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathLifeSimMapSprites = "LifeSim/Map Sprites";
         public const string GUIRootPathLifeSimCharacterModels = "LifeSim/Models/Characters";
         public const string GUIRootPathLifeSimCombatRelations = "LifeSim/Combat Relations";
+        public const string GUIRootPathLifeSimBestiary = "LifeSim/Bestiary";
+        public const string GUIRootPathBrightSkyWeapons = "Bright Sky/Weapons";
+        public const string GUIRootPathBrightSkyAttachments = "Bright Sky/Attachments";
+        public const string GUIRootPathBrightSkyItems = "Bright Sky/Items";
+        public const string GUIRootPathBrightSkyMonsters = "Bright Sky/Monsters";
+        public const string GUIRootPathBrightSkyCharacters = "Bright Sky/Characters";
 
         protected static ItemSelector ItemSelectorMenu;
         public static GetItems GetItemsByRoot;

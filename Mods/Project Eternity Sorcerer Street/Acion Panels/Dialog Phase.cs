@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -10,48 +11,46 @@ using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>
-    /// A dialogue box over the board: a character's quote, or the pages a map script gives to a speaker who may not be a player.
-    /// Each page shows its text with its portrait animation and voice.
-    /// </summary>
     public class ActionPanelDialogPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "DialogPhase";
         private const double AIRevealTime = 40d / 60d;
         private const double AICloseTime = 80d / 60d;
+        private const int RevealFramesPerCharacter = 2;
 
-        private string SpeakerName;
-        // The player whose board model stands in for a page without a portrait. A speaker who is not a player has none.
         private Player Speaker;
-        private List<CharacterQuote> ListPage;
-        // A character's quote closes by itself on a computer player's turn. A map script's dialogue waits for the human player.
+        private Player Opponent;
+        private List<DialogPhasePage> ListPage;
         private bool ClosesOnComputerTurn;
         private int PageIndex;
+        private List<QuotePlayback> ListLoadedPortrait;
         private QuotePlayback PlayingQuote;
-        private DynamicText Text;
+        private string ShownText;
         private double ElapsedSeconds;
         private bool QuoteRevealed;
+        private double RevealFrames;
+        private double ConfirmWaitFrames;
 
         public ActionPanelDialogPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
-            SpeakerName = string.Empty;
-            ListPage = new List<CharacterQuote>();
+            ShownText = string.Empty;
+            ListPage = new List<DialogPhasePage>();
+            ListLoadedPortrait = new List<QuotePlayback>();
         }
 
-        private ActionPanelDialogPhase(SorcererStreetMap Map, Player Speaker, CharacterQuote SelectedQuote)
+        private ActionPanelDialogPhase(SorcererStreetMap Map, Player Speaker, Player Opponent, CharacterQuote SelectedQuote)
             : this(Map)
         {
             this.Speaker = Speaker;
-            SpeakerName = Speaker.Inventory.Character.Character.Name;
-            ListPage.Add(SelectedQuote);
+            this.Opponent = Opponent;
+            ListPage.Add(new DialogPhasePage(Speaker.Inventory.Character.Character.Name, SelectedQuote));
             ClosesOnComputerTurn = true;
         }
 
-        public ActionPanelDialogPhase(SorcererStreetMap Map, string SpeakerName, List<CharacterQuote> ListPage)
+        public ActionPanelDialogPhase(SorcererStreetMap Map, List<DialogPhasePage> ListPage)
             : this(Map)
         {
-            this.SpeakerName = SpeakerName;
             this.ListPage.AddRange(ListPage);
         }
 
@@ -89,31 +88,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (MapQuoteIndex > 0 && MapQuoteIndex < Quotes.ListMapQuote.Count)
             {
-                ActionPanelDialogPhase MapDialog = GetQuotePanel(Map, Speaker, Quotes.ListMapQuote[MapQuoteIndex], OpponentQuoteIndex);
+                ActionPanelDialogPhase MapDialog = GetQuotePanel(Map, Speaker, Opponent, Quotes.ListMapQuote[MapQuoteIndex], OpponentQuoteIndex);
                 if (MapDialog != null)
                 {
                     return MapDialog;
                 }
             }
 
-            return GetQuotePanel(Map, Speaker, Quotes.ListMapQuote[0], OpponentQuoteIndex);
+            return GetQuotePanel(Map, Speaker, Opponent, Quotes.ListMapQuote[0], OpponentQuoteIndex);
         }
 
-        private static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, QuoteSetMap MapQuotes, int OpponentQuoteIndex)
+        private static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, Player Opponent, QuoteSetMap MapQuotes, int OpponentQuoteIndex)
         {
             if (OpponentQuoteIndex > 0 && OpponentQuoteIndex < MapQuotes.ListQuoteVersus.Count)
             {
-                ActionPanelDialogPhase OpponentDialog = GetQuotePanel(Map, Speaker, MapQuotes.ListQuoteVersus[OpponentQuoteIndex]);
+                ActionPanelDialogPhase OpponentDialog = GetQuotePanel(Map, Speaker, Opponent, MapQuotes.ListQuoteVersus[OpponentQuoteIndex]);
                 if (OpponentDialog != null)
                 {
                     return OpponentDialog;
                 }
             }
 
-            return GetQuotePanel(Map, Speaker, MapQuotes.ListQuoteVersus[0]);
+            return GetQuotePanel(Map, Speaker, Opponent, MapQuotes.ListQuoteVersus[0]);
         }
 
-        private static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, QuoteSetVersus OpponentQuotes)
+        private static ActionPanelDialogPhase GetQuotePanel(SorcererStreetMap Map, Player Speaker, Player Opponent, QuoteSetVersus OpponentQuotes)
         {
             List<int> ListQuoteIndex = new List<int>();
             for (int Q = 0; Q < OpponentQuotes.ListQuote.Count; Q++)
@@ -135,46 +134,113 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 QuoteIndex = ListQuoteIndex[RandomHelper.Next(ListQuoteIndex.Count)];
             }
 
-            return new ActionPanelDialogPhase(Map, Speaker, OpponentQuotes.ListQuote[QuoteIndex]);
+            return new ActionPanelDialogPhase(Map, Speaker, Opponent, OpponentQuotes.ListQuote[QuoteIndex]);
         }
 
         public override void OnSelect()
         {
-            Text = new DynamicText();
-            Text.TextMaxWidthInPixel = 740;
-            Text.LineHeight = Map.fntDefaultText.LineSpacing;
-            Text.ListProcessor.Add(new RegularTextProcessor(Text, Map.fntDefaultText));
-            IconProcessor IconParser = new IconProcessor(Text);
-            Text.ListProcessor.Add(IconParser);
-            Text.ListProcessor.Add(new PlayerNameProcessor(Text, Map.fntDefaultText, Map));
-            Text.SetDefaultProcessor(new DefaultTextProcessor(Text, Map.fntDefaultText));
-            Text.Load(Map.Content);
-            if (Map.Symbols != null)
-            {
-                Card.PreloadIcons(IconParser, Map.Symbols);
-            }
             ShowPage(0);
         }
 
         private void ShowPage(int NewPageIndex)
         {
             PageIndex = NewPageIndex;
-            CharacterQuote ActivePage = ListPage[PageIndex];
-            Text.ParseText(ActivePage.Text);
-            PlayingQuote = new QuotePlayback(Map.Content, ActivePage.PortraitPath, ActivePage.VoicePath, ActivePage.AnimationPath);
+            CharacterQuote ActivePage = ListPage[PageIndex].Quote;
+            ShownText = GetShownText(ActivePage.Text);
+            if (PlayingQuote != null)
+            {
+                PlayingQuote.StopSounds();
+            }
+
+            PlayingQuote = GetPagePortrait(ActivePage);
+            PlayingQuote.PlayVoice(ActivePage.VoicePath);
             ElapsedSeconds = 0;
             QuoteRevealed = false;
+            RevealFrames = 0;
+            ConfirmWaitFrames = 0;
         }
 
-        public override void DoUpdate(GameTime GameTime)
+        private QuotePlayback GetPagePortrait(CharacterQuote ActivePage)
         {
-            Text.Update(GameTime);
-            PlayingQuote.Update(GameTime);
-            ElapsedSeconds += GameTime.ElapsedGameTime.TotalSeconds;
+            foreach (QuotePlayback LoadedPortrait in ListLoadedPortrait)
+            {
+                if (LoadedPortrait.SourcePortraitPath == ActivePage.PortraitPath && LoadedPortrait.SourceAnimationPath == ActivePage.AnimationPath)
+                {
+                    LoadedPortrait.Restart();
+                    return LoadedPortrait;
+                }
+            }
+
+            QuotePlayback NewPortrait = new QuotePlayback(Map.Content, ActivePage.PortraitPath, ActivePage.AnimationPath, Map.DicDialogueTimelineByType);
+            ListLoadedPortrait.Add(NewPortrait);
+            return NewPortrait;
+        }
+
+        private string GetShownText(string QuoteText)
+        {
+            Player NamedSelf = Speaker;
+            if (NamedSelf == null)
+            {
+                NamedSelf = Map.GetStoryPlayer();
+            }
+
+            string QuoteTextWithNames = QuoteText.Replace("{{Player:Self}}", NamedSelf.Name);
+            if (Opponent != null)
+            {
+                QuoteTextWithNames = QuoteTextWithNames.Replace("{{Player:Opponent}}", Opponent.Name);
+            }
+
+            if (Speaker != null)
+            {
+                foreach (Player Teammate in Map.ListPlayer)
+                {
+                    if (Teammate != Speaker && Teammate.TeamIndex == Speaker.TeamIndex)
+                    {
+                        QuoteTextWithNames = QuoteTextWithNames.Replace("{{Player:Ally}}", Teammate.Name);
+                        break;
+                    }
+                }
+
+                BattleCreatureInfo InvaderCreature = Map.GlobalSorcererStreetBattleContext.InvaderCreature;
+                BattleCreatureInfo DefenderCreature = Map.GlobalSorcererStreetBattleContext.DefenderCreature;
+                if (InvaderCreature != null && DefenderCreature != null && InvaderCreature.Creature != null && DefenderCreature.Creature != null)
+                {
+                    if (InvaderCreature.Owner == Speaker)
+                    {
+                        QuoteTextWithNames = QuoteTextWithNames.Replace("{{Creature:Self}}", InvaderCreature.Creature.Name).Replace("{{Creature:Opponent}}", DefenderCreature.Creature.Name);
+                    }
+                    else if (DefenderCreature.Owner == Speaker)
+                    {
+                        QuoteTextWithNames = QuoteTextWithNames.Replace("{{Creature:Self}}", DefenderCreature.Creature.Name).Replace("{{Creature:Opponent}}", InvaderCreature.Creature.Name);
+                    }
+                }
+            }
+
+            return QuoteTextWithNames;
+        }
+
+        public override void DoUpdate(GameTime gameTime)
+        {
+            PlayingQuote.Update(gameTime);
+            ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+            if (QuoteRevealed)
+            {
+                ConfirmWaitFrames += gameTime.ElapsedGameTime.TotalSeconds * Timeline.FramesPerSeconds;
+            }
+            else
+            {
+                RevealFrames += gameTime.ElapsedGameTime.TotalSeconds * Timeline.FramesPerSeconds;
+                QuoteRevealed = RevealFrames >= ShownText.Length * RevealFramesPerCharacter;
+            }
+
             bool ComputerTurn = !Map.ListPlayer[Map.ActivePlayerIndex].IsPlayerControlled;
             if (ClosesOnComputerTurn && ComputerTurn)
             {
-                QuoteRevealed = ElapsedSeconds >= AIRevealTime;
+                if (ElapsedSeconds >= AIRevealTime)
+                {
+                    QuoteRevealed = true;
+                }
+
                 if (ElapsedSeconds >= AICloseTime && !PlayingQuote.IsPlaying)
                 {
                     CloseActivePage();
@@ -196,7 +262,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        // On a computer player's turn, the local player reads and confirms a map script's dialogue.
         private bool GetConfirmPressed(bool ComputerTurn)
         {
             if (ComputerTurn)
@@ -207,16 +272,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ActiveInputManager.InputConfirmPressed();
         }
 
-        // Shows the next page, or closes the dialogue after its last page.
         private void CloseActivePage()
         {
-            PlayingQuote.Unload();
             if (PageIndex + 1 < ListPage.Count)
             {
                 ShowPage(PageIndex + 1);
                 return;
             }
 
+            foreach (QuotePlayback LoadedPortrait in ListLoadedPortrait)
+            {
+                LoadedPortrait.Unload();
+            }
+
+            ListLoadedPortrait.Clear();
             RemoveFromPanelList(this);
         }
 
@@ -228,31 +297,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Speaker = Map.ListPlayer[SpeakerIndex];
             }
 
-            SpeakerName = BR.ReadString();
+            int OpponentIndex = BR.ReadInt32();
+            if (OpponentIndex >= 0)
+            {
+                Opponent = Map.ListPlayer[OpponentIndex];
+            }
+
             ClosesOnComputerTurn = BR.ReadBoolean();
+
             int PageCount = BR.ReadInt32();
             for (int P = 0; P < PageCount; ++P)
             {
-                CharacterQuote NewPage = new CharacterQuote(BR.ReadString());
-                NewPage.PortraitPath = BR.ReadString();
-                NewPage.VoicePath = BR.ReadString();
-                NewPage.AnimationPath = BR.ReadString();
-                ListPage.Add(NewPage);
+                string PageSpeakerName = BR.ReadString();
+                CharacterQuote NewQuote = new CharacterQuote(BR.ReadString());
+                NewQuote.PortraitPath = BR.ReadString();
+                NewQuote.VoicePath = BR.ReadString();
+                NewQuote.AnimationPath = BR.ReadString();
+                ListPage.Add(new DialogPhasePage(PageSpeakerName, NewQuote));
             }
         }
 
         public override void DoWrite(ByteWriter BW)
         {
             BW.AppendInt32(Map.ListPlayer.IndexOf(Speaker));
-            BW.AppendString(SpeakerName);
+            BW.AppendInt32(Map.ListPlayer.IndexOf(Opponent));
             BW.AppendBoolean(ClosesOnComputerTurn);
+
             BW.AppendInt32(ListPage.Count);
-            foreach (CharacterQuote ActivePage in ListPage)
+            foreach (DialogPhasePage SentPage in ListPage)
             {
-                BW.AppendString(ActivePage.Text);
-                BW.AppendString(ActivePage.PortraitPath);
-                BW.AppendString(ActivePage.VoicePath);
-                BW.AppendString(ActivePage.AnimationPath);
+                BW.AppendString(SentPage.SpeakerName);
+                BW.AppendString(SentPage.Quote.Text);
+                BW.AppendString(SentPage.Quote.PortraitPath);
+                BW.AppendString(SentPage.Quote.VoicePath);
+                BW.AppendString(SentPage.Quote.AnimationPath);
             }
         }
 
@@ -263,21 +341,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float Scale = 1.4f;
-            int TextboxWidth = 700;
-            g.Draw(Map.sprPortraitStart, new Vector2(0, (int)(Constants.Height - Map.sprPortraitStart.Height * Scale)), null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 1f);
-            g.Draw(Map.sprPortraitMiddle, new Rectangle((int)(Map.sprPortraitStart.Width * Scale - Scale), (int)(Constants.Height - Map.sprPortraitMiddle.Height * Scale), (int)(TextboxWidth * Scale), (int)(Map.sprPortraitMiddle.Height * Scale)), null, Color.White, 0f, Vector2.Zero,
-                SpriteEffects.None, 1f);
-            g.Draw(Map.sprPortraitEnd, new Vector2((Map.sprPortraitStart.Width + TextboxWidth) * Scale - 3 * Scale, (int)(Constants.Height - Map.sprPortraitEnd.Height * Scale)), null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 1f);
-            g.DrawString(Map.fntFinlanderFont, SpeakerName, new Vector2(370 * Scale, Constants.Height - 230 * Scale), Color.White);
+            Vector2 Scale = new Vector2(Constants.Width / 1280f, Constants.Height / 720f);
+            int VisibleCharacterCount = ShownText.Length;
+            if (!QuoteRevealed)
+            {
+                VisibleCharacterCount = Convert.ToInt32(Math.Min(ShownText.Length, Math.Floor(RevealFrames / RevealFramesPerCharacter)));
+            }
+
+            Map.DialogBox.Draw(g, Vector2.Zero, Scale, ListPage[PageIndex].SpeakerName, ShownText, VisibleCharacterCount, Color.White, 1f);
             if (QuoteRevealed)
             {
-                Text.Draw(g, new Vector2(350 * Scale, Constants.Height - 170 * Scale));
+                Map.DialogBox.DrawConfirmCursor(g, Vector2.Zero, Scale, ConfirmWaitFrames, Color.White, 1f);
             }
 
             if (PlayingQuote.HasPortrait)
             {
-                PlayingQuote.DrawPortrait(g, new Rectangle(24, Constants.Height - 264, 228, 256), SpriteEffects.None);
+                PlayingQuote.DrawPortrait(g, new Rectangle(0, 0, Constants.Width, Constants.Height), SpriteEffects.None);
                 return;
             }
 
@@ -290,7 +369,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Begin();
 
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 300, -300);
-            // DirectX 11 leaves UseHalfPixelOffset off. The XNA -0.5 shift samples each tile on a texel edge.
             if (g.GraphicsDevice.UseHalfPixelOffset)
             {
                 Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
@@ -303,14 +381,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActiveGltf != null)
             {
                 SorcererStreetGltf.Draw(ActiveGltf, SorcererStreetGltf.Portrait(7f, 150, 2000), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.CreateScale(1f, 1f, -1f));
-            }
-            else
-            {
-                AnimatedModelTransparent ActiveModel = Speaker.GamePiece.Unit3DModel;
-                if (ActiveModel != null)
-                {
-                    ActiveModel.Draw3D(g.GraphicsDevice, Matrix.CreateRotationZ(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(180)) * Matrix.CreateScale(7f) * Matrix.CreateTranslation(150, 2000, 0), Projection, Matrix.Identity);
-                }
             }
             g.End();
             g.Begin();

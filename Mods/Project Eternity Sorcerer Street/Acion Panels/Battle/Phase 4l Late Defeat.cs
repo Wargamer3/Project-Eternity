@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The last abilities of a defeated creature, once every reward has been given. The creature that attacked first goes first. The death of the defeated cards follows.</summary>
     public sealed class ActionPanelBattleLateDefeatPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleLateDefeatPhase";

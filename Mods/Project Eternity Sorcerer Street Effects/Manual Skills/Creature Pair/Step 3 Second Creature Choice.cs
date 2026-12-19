@@ -3,7 +3,6 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The spell user picks the second creature of a two-creature spell, among the pairs that start with the first creature. The confirmation comes next.</summary>
     public sealed class ActionPanelCreaturePairSecondCreatureChoice : ActionPanelSpellChoice
     {
         private readonly SorcererStreetCreaturePairTarget CreaturePairTarget;
@@ -18,7 +17,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ListCreaturePair = ListCreaturePair;
         }
 
-        // The AI goes to the second creature its forecast chose.
         protected override int GetPreferredChoiceIndex()
         {
             SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;

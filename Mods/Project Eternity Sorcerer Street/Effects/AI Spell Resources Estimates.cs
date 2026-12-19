@@ -56,7 +56,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return new SorcererStreetFormulaParser(Params, SpellContext, SpellUserGold, TargetGold, SpellUserHandSizeReduction);
         }
 
-        /// <summary>Adds a gold-equivalent value to the score for the caster's team.</summary>
         public void AddBoardGoldEstimate(long EstimatedBoardGoldValue)
         {
             EstimatedGoldValue += EstimatedBoardGoldValue;

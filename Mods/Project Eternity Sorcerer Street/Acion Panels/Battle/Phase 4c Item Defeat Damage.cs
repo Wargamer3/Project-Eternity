@@ -4,7 +4,6 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    /// <summary>The damage a defeated creature deals back, before the regeneration. The creature that attacked first goes first. The regeneration follows.</summary>
     public sealed class ActionPanelBattleItemDefeatDamagePhase : ActionPanelBattle
     {
         private const string PanelName = "BattleItemDefeatDamagePhase";

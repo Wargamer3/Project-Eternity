@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using SharpGLTF.Runtime;
 using SharpGLTF.Schema2;
@@ -13,6 +13,12 @@ namespace ProjectEternity.Core.Graphics
 
         public readonly ModelRoot Root;
         public readonly Scene SourceScene;
+        internal readonly Dictionary<int, GltfAuthoredLod> DicAuthoredLods;
+        // The authored LOD groups by the name of their full-detail node, so a model finds a drawable's group without going through all of them.
+        public readonly Dictionary<string, List<GltfAuthoredLod>> DicAuthoredLodsByNodeName;
+        // The scene pose of each authored LOD group's full-detail node, for drawables whose node name and mesh are shared by several groups.
+        // Node.WorldMatrix looks for each parent among all the nodes, so the poses come from one walk down the tree.
+        public readonly Dictionary<int, System.Numerics.Matrix4x4> DicWorldMatrixByAuthoredLodNode;
         public readonly List<string> ListAnimationName;
         public readonly float[] ArrayAnimationDuration;
         public readonly bool[] ArrayUvOnlyAnimation;
@@ -30,11 +36,40 @@ namespace ProjectEternity.Core.Graphics
         public GltfSceneData(string FilePath, GltfModelImportOptions Options)
             : this(LoadModel(FilePath, Options))
         {
+            if (Options.UseAuthoredLods)
+            {
+                GltfAuthoredLod.Read(FilePath, Root, SourceScene, DicAuthoredLods);
+            }
+            foreach (GltfAuthoredLod Detail in DicAuthoredLods.Values)
+            {
+                string NodeName = Root.LogicalNodes[Detail.ArrayNodes[0]].Name;
+                if (NodeName == null)
+                {
+                    NodeName = string.Empty;
+                }
+                List<GltfAuthoredLod> ListSameName;
+                if (!DicAuthoredLodsByNodeName.TryGetValue(NodeName, out ListSameName))
+                {
+                    ListSameName = new List<GltfAuthoredLod>();
+                    DicAuthoredLodsByNodeName.Add(NodeName, ListSameName);
+                }
+                ListSameName.Add(Detail);
+            }
+            if (DicAuthoredLods.Count > 0)
+            {
+                foreach (Node RootNode in SourceScene.VisualChildren)
+                {
+                    AddAuthoredLodWorldMatrices(RootNode, System.Numerics.Matrix4x4.Identity);
+                }
+            }
         }
 
         public GltfSceneData(ModelRoot Root)
         {
             this.Root = Root;
+            DicAuthoredLods = new Dictionary<int, GltfAuthoredLod>();
+            DicAuthoredLodsByNodeName = new Dictionary<string, List<GltfAuthoredLod>>();
+            DicWorldMatrixByAuthoredLodNode = new Dictionary<int, System.Numerics.Matrix4x4>();
             DicMaterial = new Dictionary<Material, GltfMaterialData>();
             DicMesh = new Dictionary<MeshPrimitive, GltfMeshData>();
             DefaultMaterial = new GltfMaterialData(null);
@@ -107,11 +142,48 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
+        private void AddAuthoredLodWorldMatrices(Node SourceNode, System.Numerics.Matrix4x4 ParentWorld)
+        {
+            System.Numerics.Matrix4x4 World = SourceNode.LocalMatrix * ParentWorld;
+            if (DicAuthoredLods.ContainsKey(SourceNode.LogicalIndex))
+            {
+                DicWorldMatrixByAuthoredLodNode.Add(SourceNode.LogicalIndex, World);
+            }
+            foreach (Node ChildNode in SourceNode.VisualChildren)
+            {
+                AddAuthoredLodWorldMatrices(ChildNode, World);
+            }
+        }
+
+        internal IEnumerable<Mesh> RenderMeshes()
+        {
+            foreach (Node MeshNode in Node.Flatten(SourceScene))
+            {
+                if (MeshNode.Mesh != null)
+                {
+                    yield return MeshNode.Mesh;
+                }
+            }
+            foreach (GltfAuthoredLod Detail in DicAuthoredLods.Values)
+            {
+                for (int L = 1; L < Detail.ArrayNodes.Length; L++)
+                {
+                    yield return Root.LogicalNodes[Detail.ArrayNodes[L]].Mesh;
+                }
+            }
+        }
+
         public SceneInstance CreateScene(bool IsolateMemory)
+        {
+            return CreateSceneTemplate(IsolateMemory).CreateInstance();
+        }
+
+        // Building the template walks the whole node tree and its animations; a model prepared in the background builds it there.
+        public SceneTemplate CreateSceneTemplate(bool IsolateMemory)
         {
             RuntimeOptions Options = new RuntimeOptions();
             Options.IsolateMemory = IsolateMemory;
-            return SceneTemplate.Create(SourceScene, Options).CreateInstance();
+            return SceneTemplate.Create(SourceScene, Options);
         }
 
         public GltfMaterialData GetMaterial(Material Material)

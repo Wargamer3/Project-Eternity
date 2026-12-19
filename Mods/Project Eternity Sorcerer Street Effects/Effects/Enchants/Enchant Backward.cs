@@ -73,7 +73,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool PreviewForAI()
         {
-            Player.PlayerAbilities Abilities = Params.AISpellPreview.ExpectedPlayerState.GetAbilitiesForEditing();
+            if (Params.AIEffectPreview.SpellContext == null)
+            {
+                return false;
+            }
+
+            Player.PlayerAbilities Abilities = Params.AIEffectPreview.ExpectedPlayerState.GetAbilitiesForEditing();
             Abilities.Backward = true;
             return true;
         }

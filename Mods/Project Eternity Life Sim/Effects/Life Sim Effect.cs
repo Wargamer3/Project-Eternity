@@ -18,7 +18,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected LifeSimEffect(string EffectTypeName, bool IsPassive, LifeSimCharacterParams Params)
             : base(EffectTypeName, IsPassive)
         {
-            this.Params = new LifeSimCharacterParams(Params);
+            if (Params != null)
+            {
+                this.Params = new LifeSimCharacterParams(Params);
+            }
         }
 
         protected override void DoQuickLoad(BinaryReader BR, FormulaParser ActiveParser)

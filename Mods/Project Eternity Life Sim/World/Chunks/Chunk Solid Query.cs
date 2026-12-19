@@ -12,24 +12,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             public List<ScatterSpot> Source;
             public int Count;
-            public int Detail;
             public BoxVolume[] Trunks;
+            public TreeTrunk[] Hulls;
             public BoundsTree Tree;
+            public int[] Sources;
         }
 
         struct TrunkVisitor : IBoundsRayVisitor
         {
             public BoxVolume[] Trunks;
+            public TreeTrunk[] Hulls;
             public Ray Local;
             public bool Found;
+            public int Nearest;
             public Vector3 Normal;
 
             public void Visit(int Item, ref float Best)
             {
-                if (TestBox(Trunks[Item], Local, ref Best, out Vector3 Face))
+                Vector3 Face;
+                bool Hit;
+                if (Item < Trunks.Length)
+                {
+                    Hit = TestBox(Trunks[Item], Local, ref Best, out Face);
+                }
+                else
+                {
+                    Hit = Hulls[Item - Trunks.Length].RayHit(Local, ref Best, out Face);
+                }
+                if (Hit)
                 {
                     Found = true;
                     Normal = Face;
+                    Nearest = Item;
                 }
             }
         }
@@ -51,8 +65,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Pieces above HighestFloor are hidden while that floor is shown, so they never block the pointer.
         public static bool TryRay(IList<MapInfo> Chunks, Ray Ray, float MaximumDistance, int HighestFloor, out ChunkSurfaceHit Hit)
         {
+            return TryRay(Chunks, Ray, MaximumDistance, HighestFloor, false, out Hit);
+        }
+
+        // Supplying ListPieceHits collects selectable pieces along the full ray as well as the nearest solid.
+        internal static bool TryRay(IList<MapInfo> Chunks, Ray Ray, float MaximumDistance, int HighestFloor, bool SurfacePlacement, out ChunkSurfaceHit Hit, bool SelectPassable = false,
+            SceneVisibility Visibility = null, PieceSight? Sight = null, ICollection<PlacedPiece> Excluded = null, List<ChunkSurfaceHit> ListPieceHits = null)
+        {
+            return CastRay(Chunks, Ray, MaximumDistance, HighestFloor, SurfacePlacement, out Hit, SelectPassable, Visibility, Sight, Excluded, ListPieceHits, false);
+        }
+
+        internal static bool CastRay(IList<MapInfo> Chunks, Ray Ray, float MaximumDistance, int HighestFloor, bool SurfacePlacement, out ChunkSurfaceHit Hit, bool SelectPassable,
+            SceneVisibility Visibility, PieceSight? Sight, ICollection<PlacedPiece> Excluded, List<ChunkSurfaceHit> ListPieceHits, bool SkipLocked)
+        {
             Ray = ChunkSurfaceQuery.ValidatedRay(Ray, MaximumDistance);
             Hit = new ChunkSurfaceHit();
+            if (ListPieceHits != null)
+            {
+                ListPieceHits.Clear();
+            }
             if (Chunks == null)
             {
                 return false;
@@ -80,7 +111,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
-                if (TestPieces(ActiveChunk, ActiveChunk.LooseFurniture, ActiveChunk.LooseBuildings, null, Ray, Local, HighestFloor, ref Best, ref Hit))
+                if (TestPieces(ActiveChunk, ActiveChunk.LooseFurniture, ActiveChunk.LooseBuildings, null, Ray, Local, HighestFloor, SurfacePlacement, SelectPassable, Visibility, Sight, Excluded,
+                    Shift, MaximumDistance, ListPieceHits, SkipLocked, ref Best, ref Hit))
                 {
                     Found = true;
                 }
@@ -90,12 +122,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     TrunkVisitor Visitor = new TrunkVisitor();
                     Visitor.Trunks = Trunks.Trunks;
+                    Visitor.Hulls = Trunks.Hulls;
                     Visitor.Local = Local;
                     Trunks.Tree.Raycast(Local, ref Best, ref Visitor);
                     if (Visitor.Found)
                     {
                         Found = true;
-                        Hit = new ChunkSurfaceHit(ActiveChunk, Ray.Position + Ray.Direction * Best, Visitor.Normal, Best, null, null);
+                        Hit = new ChunkSurfaceHit(ActiveChunk, Ray.Position + Ray.Direction * Best, Visitor.Normal, Best, null, null, Trunks.Sources[Visitor.Nearest]);
                     }
                 }
             }
@@ -106,22 +139,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A structure is found from any chunk it reaches into; the hit reports the chunk under the hit point.
-            foreach (StructureWorld ActiveWorld in ListWorlds)
+            foreach (StructureWorld StructureSource in ListWorlds)
             {
                 ListNearStructure.Clear();
-                ActiveWorld.Overlapping(ListWorldChunk, 0f, ListNearStructure);
+                StructureSource.Overlapping(ListWorldChunk, 0f, ListNearStructure);
                 foreach (Structure ActiveStructure in ListNearStructure)
                 {
                     BoundingBox Bounds = ActiveStructure.Bounds;
                     BoundingBox Rendered = ChunkSurfaceQuery.Padded(new Vector3(Bounds.Min.X, Bounds.Min.Z, Bounds.Min.Y), new Vector3(Bounds.Max.X, Bounds.Max.Z, Bounds.Max.Y));
                     float? Enter = Ray.Intersects(Rendered);
-                    if (!Enter.HasValue || Enter.Value > Best)
+                    if (!Enter.HasValue || Enter.Value > MaximumDistance || ListPieceHits == null && Enter.Value > Best)
                     {
                         continue;
                     }
 
                     Ray StructureRay = new Ray(Ray.Position - ChunkOrigin.Shift(ActiveStructure.OriginX, ActiveStructure.OriginY), Ray.Direction);
-                    if (TestPieces(null, ActiveStructure.Furniture, ActiveStructure.Buildings, ListWorldChunk, Ray, StructureRay, HighestFloor, ref Best, ref Hit))
+                    if (TestPieces(null, ActiveStructure.Furniture, ActiveStructure.Buildings, ListWorldChunk, Ray, StructureRay, HighestFloor, SurfacePlacement, SelectPassable, Visibility, Sight, Excluded,
+                        ChunkOrigin.Shift(ActiveStructure.OriginX, ActiveStructure.OriginY), MaximumDistance, ListPieceHits, SkipLocked, ref Best, ref Hit))
                     {
                         Found = true;
                     }
@@ -131,22 +165,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Found;
         }
 
-        static bool TestPieces(MapInfo Home, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, IList<MapInfo> HitChunks, Ray Ray, Ray Local, int HighestFloor, ref float Best,
-            ref ChunkSurfaceHit Hit)
+        static bool TestPieces(MapInfo Home, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, IList<MapInfo> HitChunks, Ray Ray, Ray Local, int HighestFloor,
+            bool SurfacePlacement, bool SelectPassable, SceneVisibility Visibility, PieceSight? Sight, ICollection<PlacedPiece> Excluded, Vector3 Shift, float MaximumDistance, List<ChunkSurfaceHit> ListPieceHits,
+            bool SkipLocked, ref float Best, ref ChunkSurfaceHit Hit)
         {
             bool Found = false;
             if (Furniture != null)
             {
                 foreach (FurnitureItem ActiveFurniture in Furniture)
                 {
-                    if (ActiveFurniture == null || ActiveFurniture.Floor > HighestFloor || !TestFurniture(ActiveFurniture, Local, ref Best, out Vector3 Normal))
+                    float Reach = Best;
+                    if (ListPieceHits != null)
+                    {
+                        Reach = MaximumDistance;
+                    }
+                    if (ActiveFurniture == null || (Excluded != null && Excluded.Contains(ActiveFurniture)) || ActiveFurniture.Floor > HighestFloor
+                        || (Visibility != null && (!Visibility.Shows(ActiveFurniture) || SkipLocked && Visibility.IsLocked(ActiveFurniture)))
+                        || (!SelectPassable && ActiveFurniture.Kind == BoxKind.Passable && (!SurfacePlacement || BuildCatalog.PlacementOcclusion(ActiveFurniture.Model) == null))
+                        || !TestFurniture(ActiveFurniture, Local, SurfacePlacement, ref Reach, out Vector3 Normal))
                     {
                         continue;
                     }
 
                     Found = true;
-                    Vector3 WorldPosition = Ray.Position + Ray.Direction * Best;
-                    Hit = new ChunkSurfaceHit(ChunkAt(Home, HitChunks, WorldPosition), WorldPosition, Normal, Best, ActiveFurniture, null);
+                    Vector3 WorldPosition = Ray.Position + Ray.Direction * Reach;
+                    ChunkSurfaceHit Contact = new ChunkSurfaceHit(ChunkAt(Home, HitChunks, WorldPosition), WorldPosition, Normal, Reach, ActiveFurniture, null);
+                    RecordPieceHit(Contact, ListPieceHits, ref Best, ref Hit);
                 }
             }
 
@@ -154,52 +198,121 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (BuildingItem ActiveBuilding in Buildings)
                 {
-                    if (ActiveBuilding == null || ActiveBuilding.Floor > HighestFloor || !TestBuilding(ActiveBuilding, Local, ref Best, out Vector3 Normal))
+                    float Reach = Best;
+                    if (ListPieceHits != null)
+                    {
+                        Reach = MaximumDistance;
+                    }
+                    if (ActiveBuilding == null || ActiveBuilding.Floor > HighestFloor || (Excluded != null && Excluded.Contains(ActiveBuilding))
+                        || (Visibility != null && (!Visibility.Shows(ActiveBuilding) || SkipLocked && Visibility.IsLocked(ActiveBuilding)))
+                        || !PickBuilding(ActiveBuilding, Local, Sight, Shift, ref Reach, out Vector3 Normal))
                     {
                         continue;
                     }
 
                     Found = true;
-                    Vector3 WorldPosition = Ray.Position + Ray.Direction * Best;
-                    Hit = new ChunkSurfaceHit(ChunkAt(Home, HitChunks, WorldPosition), WorldPosition, Normal, Best, null, ActiveBuilding);
+                    Vector3 WorldPosition = Ray.Position + Ray.Direction * Reach;
+                    ChunkSurfaceHit Contact = new ChunkSurfaceHit(ChunkAt(Home, HitChunks, WorldPosition), WorldPosition, Normal, Reach, null, ActiveBuilding);
+                    RecordPieceHit(Contact, ListPieceHits, ref Best, ref Hit);
                 }
             }
 
             return Found;
         }
 
-        static MapInfo ChunkAt(MapInfo Fallback, IList<MapInfo> Candidates, Vector3 WorldPosition)
+        static void RecordPieceHit(ChunkSurfaceHit Contact, List<ChunkSurfaceHit> ListPieceHits, ref float Best, ref ChunkSurfaceHit Hit)
         {
-            if (Candidates == null)
+            if (Contact.Distance <= Best)
+            {
+                Best = Contact.Distance;
+                Hit = Contact;
+            }
+            if (ListPieceHits == null || Contact.Chunk == null)
+            {
+                return;
+            }
+
+            // Put equal-depth contacts in nearest-picker order (the later piece wins a tie).
+            int Index = ListPieceHits.Count;
+            while (Index > 0 && ListPieceHits[Index - 1].Distance >= Contact.Distance)
+            {
+                Index--;
+            }
+            ListPieceHits.Insert(Index, Contact);
+        }
+
+        static MapInfo ChunkAt(MapInfo Fallback, IList<MapInfo> ListChunkToSearch, Vector3 WorldPosition)
+        {
+            if (ListChunkToSearch == null)
             {
                 return Fallback;
             }
 
-            foreach (MapInfo ActiveChunk in Candidates)
+            foreach (MapInfo SearchChunk in ListChunkToSearch)
             {
-                if (ActiveChunk == null || ActiveChunk.MapMapContainer == null)
+                if (SearchChunk == null || SearchChunk.MapMapContainer == null)
                 {
                     continue;
                 }
 
-                double OffsetX = ActiveChunk.MapMapContainer.OffsetX;
-                double OffsetY = ActiveChunk.MapMapContainer.OffsetY;
-                if (WorldPosition.X >= OffsetX && WorldPosition.Z >= OffsetY && WorldPosition.X < OffsetX + ActiveChunk.MapMapContainer.SpanX
-                    && WorldPosition.Z < OffsetY + ActiveChunk.MapMapContainer.SpanY)
+                double OffsetX = SearchChunk.MapMapContainer.OffsetX;
+                double OffsetY = SearchChunk.MapMapContainer.OffsetY;
+                if (WorldPosition.X >= OffsetX && WorldPosition.Z >= OffsetY && WorldPosition.X < OffsetX + SearchChunk.MapMapContainer.SpanX
+                    && WorldPosition.Z < OffsetY + SearchChunk.MapMapContainer.SpanY)
                 {
-                    return ActiveChunk;
+                    return SearchChunk;
                 }
             }
 
             return Fallback;
         }
 
-        static bool TestFurniture(FurnitureItem Item, Ray Local, ref float Best, out Vector3 Normal)
+        static bool TestFurniture(FurnitureItem Item, Ray Local, bool SurfacePlacement, ref float Best, out Vector3 Normal)
         {
             Normal = Vector3.Zero;
+            if (SurfacePlacement)
+            {
+                PieceTriangle[] ArrayMesh = BuildCatalog.PlacementOcclusion(Item.Model);
+                if (ArrayMesh != null)
+                {
+                    BoxVolume Visible = Item.VisibleBody();
+                    float Scale = Item.Height / Item.ModelMeters;
+                    Visible.MapToLocal(Local.Position.X, Local.Position.Z, out float Across, out float Depth);
+                    Vector3 Position = new Vector3(Across, Local.Position.Y - Visible.Position.Z, Depth) / Scale - Item.ModelShift;
+                    Vector3 Direction = Vector3.TransformNormal(Local.Direction, Matrix.CreateRotationY(Visible.Angle));
+                    Ray ModelRay = new Ray(Position, Direction);
+                    float ModelDistance = Best / Scale;
+                    Vector3 HalfSize = new Vector3(Item.Width, 0f, Item.Length) * (.5f / Scale);
+                    BoundingBox Bounds = new BoundingBox(-HalfSize - Item.ModelShift, HalfSize + Vector3.Up * Item.ModelMeters - Item.ModelShift);
+                    float? Entry = ModelRay.Intersects(Bounds);
+                    if (!Entry.HasValue || Entry.Value > ModelDistance || !TestPieceMesh(ArrayMesh, ModelRay, ref ModelDistance, out Vector3 Face))
+                    {
+                        return false;
+                    }
+
+                    Best = ModelDistance * Scale;
+                    Normal = Vector3.TransformNormal(Face, Matrix.CreateRotationY(-Visible.Angle));
+                    return true;
+                }
+            }
+
+            if (Item.HasModelCollision())
+            {
+                bool HitModel = false;
+                foreach (BoxVolume Solid in Item.CollisionVolumes())
+                {
+                    if (TestBox(Solid, Local, ref Best, out Vector3 Face))
+                    {
+                        HitModel = true;
+                        Normal = Face;
+                    }
+                }
+                return HitModel;
+            }
+
             if (Item.Brushes == null || Item.Brushes.Count == 0)
             {
-                return TestBox(Item.Body, Local, ref Best, out Normal);
+                return TestBox(Item.VisibleBody(), Local, ref Best, out Normal);
             }
 
             bool Found = false;
@@ -215,9 +328,67 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Found;
         }
 
+        static bool PickBuilding(BuildingItem Item, Ray Local, PieceSight? Sight, Vector3 Shift, ref float Best, out Vector3 Normal)
+        {
+            if (Sight.HasValue && Sight.Value.HideAbove)
+            {
+                bool Opening = Item.Kind == BuildingKind.Door || Item.Kind == BuildingKind.Window;
+                if ((Opening || Item.Kind == BuildingKind.Wall) && PlacedBoxDraw.CutawayShell(Item.Body, Opening, Shift, Sight.Value.Eye, Sight.Value.Forward, Sight.Value.Look, out BoxVolume Stub))
+                {
+                    Normal = Vector3.Zero;
+                    return Stub.Height >= 1f && TestBox(Stub, Local, ref Best, out Normal);
+                }
+            }
+            return TestBuilding(Item, Local, ref Best, out Normal);
+        }
+
+        // Shortens Best to where a ray in the piece's structure frame first meets the piece, against the solids physics blocks with.
+        public static bool GetBuildingHit(BuildingItem Item, Ray Local, ref float Best)
+        {
+            Vector3 Normal;
+            return TestBuilding(Item, Local, ref Best, out Normal);
+        }
+
         static bool TestBuilding(BuildingItem Item, Ray Local, ref float Best, out Vector3 Normal)
         {
-            bool Found = TestBox(Item.Body, Local, ref Best, out Normal);
+            bool Found = false;
+            Normal = Vector3.Zero;
+            if (Item.HasModelCollision())
+            {
+                foreach (BoxVolume Solid in Item.ModelSolids())
+                {
+                    if (TestBox(Solid, Local, ref Best, out Vector3 HitNormal))
+                    {
+                        Found = true;
+                        Normal = HitNormal;
+                    }
+                }
+            }
+            else if (!Item.HasWalkSurface() && Item.SolidTriangleCount() == 0)
+            {
+                Found = TestBox(Item.Body, Local, ref Best, out Normal);
+            }
+
+            foreach (BoxVolume Surface in Item.WalkSurfaces())
+            {
+                if (TestBox(Surface, Local, ref Best, out Vector3 HitNormal))
+                {
+                    Found = true;
+                    Normal = HitNormal;
+                }
+            }
+
+            if (Item.WalkTriangleCount() > 0 && TestPieceMesh(Item.WalkTriangles(), Local, ref Best, out Vector3 WalkNormal))
+            {
+                Found = true;
+                Normal = WalkNormal;
+            }
+            if (Item.SolidTriangleCount() > 0 && TestPieceMesh(Item.SolidTriangles(), Local, ref Best, out Vector3 SolidNormal))
+            {
+                Found = true;
+                Normal = SolidNormal;
+            }
+
             if (Item.TryHull(out BoxVolume Hull) && TestBox(Hull, Local, ref Best, out Vector3 Face))
             {
                 Found = true;
@@ -225,6 +396,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Found;
+        }
+
+        static bool TestPieceMesh(IEnumerable<PieceTriangle> Triangles, Ray Local, ref float Best, out Vector3 Normal)
+        {
+            bool Found = false;
+            Normal = Vector3.Zero;
+            foreach (PieceTriangle Triangle in Triangles)
+            {
+                Vector3 A = new Vector3(Triangle.A.X, Triangle.A.Z, Triangle.A.Y);
+                Vector3 B = new Vector3(Triangle.B.X, Triangle.B.Z, Triangle.B.Y);
+                Vector3 C = new Vector3(Triangle.C.X, Triangle.C.Z, Triangle.C.Y);
+                if (ChunkSurfaceQuery.HitTriangle(Local, A, B, C, ref Best, out Vector3 Face))
+                {
+                    Found = true;
+                    Normal = Face;
+                }
+            }
+            return Found;
+        }
+
+        internal static void CollectNearby(MapInfo Chunk, HashSet<Point> SetCells, List<BoxVolume> ListBoxes, List<TreeTrunk> ListHulls)
+        {
+            TrunkSet Forest = TrunksOf(Chunk);
+            if (Forest == null)
+            {
+                return;
+            }
+            HashSet<int> SetNearby = new HashSet<int>();
+            foreach (Point CenterCell in SetCells)
+            {
+                Vector3 Corner = new Vector3(CenterCell.X * PhysicsManager.ForestCellSize, 0f, CenterCell.Y * PhysicsManager.ForestCellSize) - ChunkOrigin.Shift(Chunk);
+                Vector3 Low = new Vector3(Corner.X - PhysicsManager.ForestCellSize, float.MinValue, Corner.Z - PhysicsManager.ForestCellSize);
+                Vector3 High = new Vector3(Corner.X + 2f * PhysicsManager.ForestCellSize, float.MaxValue, Corner.Z + 2f * PhysicsManager.ForestCellSize);
+                Forest.Tree.CollectOverlapping(new BoundingBox(Low, High), SetNearby);
+            }
+            foreach (int NearbyIndex in SetNearby)
+            {
+                if (NearbyIndex < Forest.Trunks.Length)
+                {
+                    ListBoxes.Add(Forest.Trunks[NearbyIndex]);
+                }
+                else
+                {
+                    ListHulls.Add(Forest.Hulls[NearbyIndex - Forest.Trunks.Length]);
+                }
+            }
         }
 
         static TrunkSet TrunksOf(MapInfo Chunk)
@@ -235,10 +452,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            // Same invalidation physics uses for trunk solids: the scatter list, its size and the tree detail setting.
-            if (TrunkSets.TryGetValue(Chunk, out TrunkSet Known) && ReferenceEquals(Known.Source, ListSource) && Known.Count == ListSource.Count && Known.Detail == PictureOptions.Trees)
+            // Same invalidation physics uses for trunk solids: the scatter list and its size.
+            if (TrunkSets.TryGetValue(Chunk, out TrunkSet Known) && ReferenceEquals(Known.Source, ListSource) && Known.Count == ListSource.Count)
             {
-                if (Known.Trunks.Length == 0)
+                if (Known.Trunks.Length == 0 && Known.Hulls.Length == 0)
                 {
                     return null;
                 }
@@ -249,28 +466,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<BoxVolume> ListTrunks = new List<BoxVolume>();
-            foreach (ScatterSpot ActiveSpot in ListSource)
-            {
-                if (ForestScatter.TrunkOf(ActiveSpot, out BoxVolume Trunk))
-                {
-                    ListTrunks.Add(Trunk);
-                }
-            }
+            List<TreeTrunk> ListHulls = new List<TreeTrunk>();
+            List<int> BoxSources = new List<int>();
+            List<int> HullSources = new List<int>();
+            ForestScatter.Collect(Chunk, ListTrunks, ListHulls, BoxSources, HullSources);
+            BoxSources.AddRange(HullSources);
 
             TrunkSet Built = new TrunkSet();
             Built.Source = ListSource;
+            Built.Sources = BoxSources.ToArray();
             Built.Count = ListSource.Count;
-            Built.Detail = PictureOptions.Trees;
             Built.Trunks = ListTrunks.ToArray();
-            BoundingBox[] ArrayBounds = new BoundingBox[Built.Trunks.Length];
-            for (int B = 0; B < ArrayBounds.Length; B++)
+            Built.Hulls = ListHulls.ToArray();
+            BoundingBox[] ArrayBounds = new BoundingBox[Built.Trunks.Length + Built.Hulls.Length];
+            for (int B = 0; B < Built.Trunks.Length; B++)
             {
                 ArrayBounds[B] = BoundsOf(Built.Trunks[B]);
+            }
+            for (int H = 0; H < Built.Hulls.Length; H++)
+            {
+                ArrayBounds[Built.Trunks.Length + H] = Built.Hulls[H].Bounds();
             }
 
             Built.Tree = new BoundsTree(ArrayBounds);
             TrunkSets.AddOrUpdate(Chunk, Built);
-            if (Built.Trunks.Length == 0)
+            if (ArrayBounds.Length == 0)
             {
                 return null;
             }
@@ -386,7 +606,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Brush planes are in chunk-local render space: inside is Normal·Point <= W.
-        static bool TestBrush(ConvexBrush Brush, Ray Local, ref float Best, out Vector3 Normal)
+        internal static bool TestBrush(ConvexBrush Brush, Ray Local, ref float Best, out Vector3 Normal)
         {
             Normal = Vector3.Zero;
             if (Brush.Planes.Count == 0)

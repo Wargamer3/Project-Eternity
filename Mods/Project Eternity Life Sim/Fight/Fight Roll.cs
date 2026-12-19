@@ -2,35 +2,66 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class LifeSimCombatOperations
     {
-        public static void ApplyHurt(PlayerCharacter Target, int Damage)
+        public static int ApplyHurt(PlayerCharacter Target, int Damage)
         {
-            FightRoll.ApplyHurt(Target, Damage);
+            return FightRoll.ApplyHurt(Target, Damage);
         }
 
-        public static bool TryBeginRealTimeStrike(PlayerCharacter Actor, PlayerCharacter Target, double Seconds, out string Result)
+        public static void RunTraits(List<Trait> ListTrait, StrikeRoll Roll)
         {
-            return TryBeginRealTimeStrike(Actor, Target, Seconds, out Result, out StrikeDegree? Degree);
+            FightRoll.RunTraits(ListTrait, Roll);
         }
 
-        internal static bool TryBeginRealTimeStrike(PlayerCharacter Actor, PlayerCharacter Target, double Seconds, out string Result, out StrikeDegree? Degree)
+        public static void RunDamage(Trait DamageTrait, StrikeRoll Roll)
+        {
+            FightRoll.RunDamage(DamageTrait, Roll);
+        }
+
+        public static void ApplyDamage(PlayerCharacter Target, string DamageType, int Damage, bool Nonlethal = false)
+        {
+            ApplyDamage(Target, DamageType, Damage, Nonlethal, false);
+        }
+
+        public static void ApplyDamage(PlayerCharacter Target, string DamageType, int Damage, bool Nonlethal, bool IsMagical)
+        {
+            FightRoll.ApplyHurt(Target, FightRoll.ApplyResistance(Target, DamageType, Damage, IsMagical), Nonlethal);
+        }
+
+        public static int GetDamageAfterResistance(PlayerCharacter Target, string DamageType, int Damage)
+        {
+            return FightRoll.ApplyResistance(Target, DamageType, Damage, false);
+        }
+
+        public static bool AddPersistentDamage(PlayerCharacter Target, DamagePacket Packet)
+        {
+            return FightRoll.AddPersistentPacket(Target, Packet, Packet.IsMagical);
+        }
+
+        public static bool TryBeginRealTimeStrike(PlayerCharacter Attacker, PlayerCharacter Target, double Seconds, out string Result)
+        {
+            return TryBeginRealTimeStrike(Attacker, Target, Seconds, out Result, out StrikeDegree? Degree);
+        }
+
+        internal static bool TryBeginRealTimeStrike(PlayerCharacter Attacker, PlayerCharacter Target, double Seconds, out string Result, out StrikeDegree? Degree)
         {
             Degree = null;
             Result = string.Empty;
-            if (Actor == null || Target == null || Actor.SwingRemaining > 0 || Actor.CurrentHP <= 0 || Target.CurrentHP <= 0)
+            if (Attacker == null || Target == null || Attacker.RealTimeAction.RecoveryRemaining > 0 || Attacker.CurrentHP <= 0 || Target.CurrentHP <= 0)
             {
                 Result = "Cannot Strike now.";
                 return false;
             }
 
-            Weapon Attack = Actor.Combat.CurrentWeapon();
+            Weapon Attack = Attacker.Combat.CurrentWeapon();
             if (Attack == null)
             {
-                Attack = Actor.Combat.EquippedWeapon();
+                Attack = Attacker.Combat.EquippedWeapon();
             }
 
             if (Attack == null)
@@ -40,10 +71,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Attack.EnsureTraits();
-            Actor.DayAttackBonus = Actor.Life.AttackNow(Actor.SimHour);
+            Attacker.DayAttackBonus = Attacker.Life.AttackNow(Attacker.SimHour);
 
             Skirmish Field = new Skirmish();
-            Field.Strikes.Make(Actor, Target, Attack, RandomHelper.Next(20) + 1, 0, false, string.Empty, false);
+            Field.Strikes.Make(Attacker, Target, Attack, RandomHelper.Next(20) + 1, 0, false, string.Empty, false);
             Result = Field.LastResult;
             Degree = Field.LastDegree;
             if (Result == "Out of reach." || Result == "No target." || Result == "Not loaded." || Result == "Muzzled.")
@@ -51,16 +82,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Seconds < 0.2)
+            if (Seconds < CharacterRealTimeAction.MinimumRecoverySeconds)
             {
-                Actor.SwingRemaining = 0.2;
+                Attacker.RealTimeAction.RecoveryRemaining = CharacterRealTimeAction.MinimumRecoverySeconds;
             }
             else
             {
-                Actor.SwingRemaining = Seconds;
+                Attacker.RealTimeAction.RecoveryRemaining = Seconds;
             }
-            Actor.Logs.AddLog(Result);
-            if (Target != Actor)
+            Attacker.Logs.AddLog(Result);
+            if (Target != Attacker)
             {
                 Target.Logs.AddLog(Result);
             }
@@ -71,15 +102,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     internal static class FightRoll
     {
-        internal static bool FailsFlatCheck(Skirmish Field, PlayerCharacter Actor, PlayerCharacter Target)
+        internal static bool FailsFlatCheck(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, bool IgnoreConcealment = false)
         {
-            if (Field == null || Actor == null || Target == null)
+            if (Field == null || Attacker == null || Target == null)
             {
                 return false;
             }
 
-            int DC = Target.Combat.FlatCheckDC();
-            if (DC <= 0 || (Actor.Combat.SeesConcealed && DC <= 5))
+            int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment));
+            if (DC <= 0 || (Attacker.Combat.SeesConcealed && DC <= 5))
             {
                 return false;
             }
@@ -97,14 +128,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Flat < DC;
         }
 
-        internal static bool FailsCastCheck(Skirmish Field, PlayerCharacter Caster)
+        // The flat check its conditions ask before an action with one of the traits, such as an auditory action while deafened. True when the action is lost.
+        internal static bool FailsTraitFlatCheck(Skirmish Field, PlayerCharacter Character, List<string> ListActionTrait)
         {
-            if (Field == null || Caster == null)
+            int DC = ConditionRules.GetTraitFlatCheck(Character, ListActionTrait);
+            if (DC <= 0)
             {
                 return false;
             }
 
-            int DC = Caster.Combat.CastCheckDC();
+            int Flat;
+            if (Field.NextFlatCheck > 0)
+            {
+                Flat = Field.NextFlatCheck;
+            }
+            else
+            {
+                Flat = RandomHelper.Next(20) + 1;
+            }
+            Field.NextFlatCheck = 0;
+            return Flat < DC;
+        }
+
+        internal static bool FailsCastCheck(Skirmish Field, PlayerCharacter SpellUser)
+        {
+            if (Field == null || SpellUser == null)
+            {
+                return false;
+            }
+
+            int DC = SpellUser.Combat.CastCheckDC();
             if (DC <= 0)
             {
                 return false;
@@ -133,7 +186,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = 0; C < Roll.Conditions.Count; C++)
             {
                 RollCondition Condition = Roll.Conditions[C];
-                if (!ConditionMatches(Condition.When, Degree))
+                // A condition under the Persistent clock comes with the persistent damage it lasts with.
+                if (!ConditionMatches(Condition.When, Degree) || Condition.Clock == "Persistent")
                 {
                     continue;
                 }
@@ -149,14 +203,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            if (When == "NotCriticalFailure")
+            {
+                return Degree != StrikeDegree.CriticalFailure;
+            }
+
             if (When == "Hit")
             {
                 return Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
             }
 
+            if (When == "Success")
+            {
+                return Degree == StrikeDegree.Success;
+            }
+
             if (When == "Failure")
             {
                 return Degree == StrikeDegree.Failure || Degree == StrikeDegree.CriticalFailure;
+            }
+
+            if (When == "FailureOnly")
+            {
+                return Degree == StrikeDegree.Failure;
             }
 
             if (When == "CriticalFailure")
@@ -174,10 +243,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static int SumPackets(StrikeRoll Roll, StrikeDegree Degree, int DieFace)
         {
-            int Total = SumWhen(Roll, "Hit", DieFace, Degree == StrikeDegree.CriticalSuccess, 2);
+            int Total = SumWhen(Roll, "Hit", DieFace, Degree == StrikeDegree.CriticalSuccess, 2) + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus;
             if (Degree == StrikeDegree.CriticalSuccess)
             {
-                Total += SumWhen(Roll, "Critical", DieFace, false, 2);
+                Total += SumWhen(Roll, "Critical", DieFace, false, 2) + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus;
             }
 
             return Total;
@@ -209,92 +278,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Total += PacketAmount(Packet, DieFace, Double);
+                Total += PacketAmount(Packet, DieFace, Double, Roll.ListDamageDetail);
             }
 
             return Total;
         }
 
-        internal static int SumWhenWithResistance(PlayerCharacter Target, StrikeRoll Roll, string When, int DieFace, int BasicMode, int Multiplier)
+        internal static Dictionary<string, int> RollSaveDamage(StrikeRoll Roll, string When, int DieFace)
         {
-            if (Target == null || Roll == null || Multiplier <= 0)
-            {
-                return 0;
-            }
-
-            Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
-            for (int P = 0; P < Roll.Packets.Count; P++)
-            {
-                DamagePacket Packet = Roll.Packets[P];
-                if (Packet.When != When || (BasicMode == 1 && !Packet.Basic) || (BasicMode == 2 && Packet.Basic))
-                {
-                    continue;
-                }
-
-                int Damage = PacketAmount(Packet, DieFace, false) * Multiplier;
-                if (DicDamageByType.ContainsKey(Packet.Type))
-                {
-                    DicDamageByType[Packet.Type] += Damage;
-                }
-                else
-                {
-                    DicDamageByType.Add(Packet.Type, Damage);
-                }
-            }
-
-            int Total = 0;
-            foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
-            {
-                Total += ApplyResistance(Target, ActiveDamage.Key, ActiveDamage.Value);
-            }
-
-            return Total;
-        }
-
-        internal static float ExpectedWhenWithResistance(PlayerCharacter Target, StrikeRoll Roll, string When, int BasicMode, int Multiplier)
-        {
-            if (Target == null || Roll == null || Multiplier <= 0)
-            {
-                return 0f;
-            }
-
-            Dictionary<string, float> DicDamageByType = new Dictionary<string, float>();
-            for (int P = 0; P < Roll.Packets.Count; P++)
-            {
-                DamagePacket Packet = Roll.Packets[P];
-                if (Packet.When != When || (BasicMode == 1 && !Packet.Basic) || (BasicMode == 2 && Packet.Basic))
-                {
-                    continue;
-                }
-
-                float Damage = (Packet.Count * (Packet.Faces + 1f) * 0.5f + Packet.Flat) * Multiplier;
-                if (DicDamageByType.ContainsKey(Packet.Type))
-                {
-                    DicDamageByType[Packet.Type] += Damage;
-                }
-                else
-                {
-                    DicDamageByType.Add(Packet.Type, Damage);
-                }
-            }
-
-            float Total = 0f;
-            foreach (KeyValuePair<string, float> ActiveDamage in DicDamageByType)
-            {
-                Total += Math.Max(0f, ActiveDamage.Value - EstimateResistance(Target, ActiveDamage.Key));
-            }
-
-            return Total;
-        }
-
-        internal static int SumSaveWithResistance(PlayerCharacter Target, StrikeRoll Roll, string When, int DieFace, StrikeDegree Degree)
-        {
-            if (Target == null || Roll == null)
-            {
-                return 0;
-            }
-
-            bool Basic = Roll.Basic || HasBasic(Roll);
+            bool Basic = HasBasic(Roll);
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
             for (int P = 0; P < Roll.Packets.Count; P++)
             {
@@ -315,7 +307,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            return DicDamageByType;
+        }
+
+        internal static int SumSavedDamage(PlayerCharacter Target, StrikeRoll Roll, Dictionary<string, int> DicDamageByType, SavingThrowResult SaveResult, int ReactionResistance)
+        {
+            bool Basic = HasBasic(Roll);
+            StrikeDegree Degree = SaveResult.Degree;
             int Total = 0;
+            int AllDamageReduction = 0;
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
                 int Damage = ActiveDamage.Value;
@@ -332,72 +332,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Damage *= 2;
                 }
 
-                Total += ApplyResistance(Target, ActiveDamage.Key, Damage);
+                Total += ApplyTypedResistance(Target, ActiveDamage.Key, Damage / SaveResult.DamageDivisor, Roll.IsMagical, Roll.ListStrikeMaterial, ReactionResistance,
+                    Roll.GetResistanceBypass(ActiveDamage.Key), ref AllDamageReduction);
             }
 
-            return Total;
-        }
-
-        internal static float ExpectedSaveWithResistance(PlayerCharacter Target, StrikeRoll Roll, string When, StrikeDegree Degree)
-        {
-            if (Target == null || Roll == null)
-            {
-                return 0f;
-            }
-
-            bool Basic = Roll.Basic || HasBasic(Roll);
-            Dictionary<string, float> DicDamageByType = new Dictionary<string, float>();
-            for (int P = 0; P < Roll.Packets.Count; P++)
-            {
-                DamagePacket Packet = Roll.Packets[P];
-                if (Packet.When != When || (Basic && !Packet.Basic))
-                {
-                    continue;
-                }
-
-                float Damage = Packet.Count * (Packet.Faces + 1f) * 0.5f + Packet.Flat;
-                if (DicDamageByType.ContainsKey(Packet.Type))
-                {
-                    DicDamageByType[Packet.Type] += Damage;
-                }
-                else
-                {
-                    DicDamageByType.Add(Packet.Type, Damage);
-                }
-            }
-
-            float Total = 0f;
-            foreach (KeyValuePair<string, float> ActiveDamage in DicDamageByType)
-            {
-                float Damage = ActiveDamage.Value;
-                if (Basic)
-                {
-                    if (Degree == StrikeDegree.CriticalSuccess)
-                    {
-                        Damage = 0f;
-                    }
-                    else if (Degree == StrikeDegree.Success)
-                    {
-                        Damage *= 0.5f;
-                    }
-                    else if (Degree == StrikeDegree.CriticalFailure)
-                    {
-                        Damage *= 2f;
-                    }
-                }
-                else if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
-                {
-                    Damage = 0f;
-                }
-                else if (Degree == StrikeDegree.CriticalFailure)
-                {
-                    Damage *= 2f;
-                }
-
-                Total += Math.Max(0f, Damage - EstimateResistance(Target, ActiveDamage.Key));
-            }
-
-            return Total;
+            return Total - AllDamageReduction;
         }
 
         internal static int SumSpellAttackWithResistance(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, int DieFace)
@@ -408,13 +347,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
+            int HitBonus = Roll.CircumstanceDamageBonus;
+            if (Degree == StrikeDegree.CriticalSuccess)
+            {
+                HitBonus *= 2;
+            }
             for (int P = 0; P < Roll.Packets.Count; P++)
             {
                 DamagePacket Packet = Roll.Packets[P];
                 int Damage = 0;
                 if ((Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess) && Packet.When == "Hit" && !Packet.Basic)
                 {
-                    Damage = PacketAmount(Packet, DieFace, Degree == StrikeDegree.CriticalSuccess);
+                    Damage = PacketAmount(Packet, DieFace, Degree == StrikeDegree.CriticalSuccess) + HitBonus;
+                    HitBonus = 0;
                 }
                 else if (Degree == StrikeDegree.Failure && Packet.When == "Failure" && !Packet.Basic)
                 {
@@ -436,69 +381,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Total = 0;
+            int AllDamageReduction = 0;
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
-                Total += ApplyResistance(Target, ActiveDamage.Key, ActiveDamage.Value);
+                Total += ApplyTypedResistance(Target, ActiveDamage.Key, ActiveDamage.Value, Roll.IsMagical, Roll.ListStrikeMaterial, 0, Roll.GetResistanceBypass(ActiveDamage.Key), ref AllDamageReduction);
             }
 
-            return Total;
-        }
-
-        internal static float ExpectedSpellAttackWithResistance(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree)
-        {
-            if (Target == null || Roll == null)
-            {
-                return 0f;
-            }
-
-            Dictionary<string, float> DicDamageByType = new Dictionary<string, float>();
-            for (int P = 0; P < Roll.Packets.Count; P++)
-            {
-                DamagePacket Packet = Roll.Packets[P];
-                float Damage = 0f;
-                if ((Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess) && Packet.When == "Hit" && !Packet.Basic)
-                {
-                    Damage = Packet.Count * (Packet.Faces + 1f) * 0.5f + Packet.Flat;
-                    if (Degree == StrikeDegree.CriticalSuccess)
-                    {
-                        Damage *= 2f;
-                    }
-                }
-                else if (Degree == StrikeDegree.Failure && Packet.When == "Failure" && !Packet.Basic)
-                {
-                    Damage = Packet.Count * (Packet.Faces + 1f) * 0.5f + Packet.Flat;
-                }
-                else if (Degree == StrikeDegree.CriticalSuccess && Packet.When == "Critical" && !Packet.Basic)
-                {
-                    Damage = Packet.Count * (Packet.Faces + 1f) * 0.5f + Packet.Flat;
-                }
-
-                if (DicDamageByType.ContainsKey(Packet.Type))
-                {
-                    DicDamageByType[Packet.Type] += Damage;
-                }
-                else
-                {
-                    DicDamageByType.Add(Packet.Type, Damage);
-                }
-            }
-
-            float Total = 0f;
-            foreach (KeyValuePair<string, float> ActiveDamage in DicDamageByType)
-            {
-                Total += Math.Max(0f, ActiveDamage.Value - EstimateResistance(Target, ActiveDamage.Key));
-            }
-
-            return Total;
+            return Total - AllDamageReduction;
         }
 
         internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double)
+        {
+            return PacketAmount(Packet, DieFace, Double, null);
+        }
+
+        // ListDetail, when given, receives the dice of the packet and its total.
+        internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double, List<string> ListDetail)
         {
             if (Packet == null)
             {
                 return 0;
             }
 
+            List<int> ListFace = new List<int>();
             int Total = Packet.Flat;
             int Face = DieFace;
             if (Packet.Faces > 0 && Face > Packet.Faces)
@@ -529,15 +434,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     TotalAdjustment = Face;
                 }
 
+                ListFace.Add(TotalAdjustment);
                 Total += TotalAdjustment;
             }
 
+            string Detail = Packet.Count + "d" + Packet.Faces + " " + Packet.Type + " " + FormatFaces(ListFace) + " + " + Packet.Flat + " = " + Total;
             if (Double)
             {
                 Total *= 2;
+                Detail += ", doubled = " + Total;
             }
 
+            if (ListDetail != null)
+            {
+                ListDetail.Add("  " + Packet.When + ": " + Detail);
+            }
             return Total;
+        }
+
+        // The faces rolled, such as [4, 2].
+        public static string FormatFaces(List<int> ListFace)
+        {
+            string Text = "[";
+            for (int F = 0; F < ListFace.Count; F++)
+            {
+                if (F > 0)
+                {
+                    Text += ", ";
+                }
+                Text += ListFace[F];
+            }
+
+            return Text + "]";
         }
 
         internal static int BasicAmount(int Amount, StrikeDegree Degree)
@@ -578,11 +506,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // The damage of a save spell that names one degree, or Always, in place of Hit: dealt in full on that degree, such as a sting's piercing damage whatever the save
+        // or poison damage on a success only. Rolled for each creature, after its resistances and weaknesses.
+        internal static int SumDegreeDamage(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree)
+        {
+            int Damage = 0;
+            foreach (DamagePacket DegreePacket in Roll.Packets)
+            {
+                if (DegreePacket.When != "Hit" && DegreePacket.When != "Persistent" && ConditionMatches(DegreePacket.When, Degree))
+                {
+                    Damage += ApplyResistance(Target, DegreePacket.Type, PacketAmount(DegreePacket, 0, false), Roll.IsMagical, Roll.ListStrikeMaterial);
+                }
+            }
+
+            return Math.Max(0, Damage);
+        }
+
+        // The creature takes each of its persistent damage, then a flat check of 15 or more ends them all. In an encounter at the end of its turn, outside one each round
+        // of the world. Returns the damage taken.
+        internal static int TakePersistentDamage(PlayerCharacter Who, int Check, int DieFace)
+        {
+            int Damage = 0;
+            for (int P = Who.Combat.Persistent.Count - 1; P >= 0; P--)
+            {
+                DamagePacket Packet = Who.Combat.Persistent[P];
+                int Rolled = PacketAmount(Packet, DieFace, false) * Packet.Multiplier / Packet.Divisor;
+                int Amount = ApplyResistance(Who, Packet.Type, Rolled, Packet.IsMagical);
+                Damage += ApplyHurt(Who, Amount, Packet.Nonlethal);
+                if (Check >= 15)
+                {
+                    Who.Combat.RemovePersistentDamageAt(P);
+                }
+            }
+
+            if (Who.Combat.Persistent.Count == 0)
+            {
+                Who.Combat.PersistentDamageRemaining = 0;
+            }
+
+            return Damage;
+        }
+
         internal static bool HasBasic(StrikeRoll Roll)
         {
             for (int P = 0; P < Roll.Packets.Count; P++)
             {
-                if (Roll.Packets[P].Basic)
+                if (Roll.Packets[P].Basic && Roll.Packets[P].When != "Persistent")
                 {
                     return true;
                 }
@@ -591,30 +560,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        internal static int ApplyResistance(PlayerCharacter Target, string Type, int Damage)
+        internal static int ApplyResistance(PlayerCharacter Target, string Type, int Damage, bool IsMagical, List<string> ListStrikeMaterial = null, int ReactionResistance = 0, int ResistanceBypass = 0)
+        {
+            int AllDamageReduction = 0;
+            int Remaining = ApplyTypedResistance(Target, Type, Damage, IsMagical, ListStrikeMaterial, ReactionResistance, ResistanceBypass, ref AllDamageReduction);
+            return Remaining - AllDamageReduction;
+        }
+
+        internal static int ApplyTypedResistance(PlayerCharacter Target, string Type, int Damage, bool IsMagical, List<string> ListStrikeMaterial, int ReactionResistance,
+            int ResistanceBypass, ref int AllDamageReduction)
         {
             if (Target == null || Damage <= 0)
             {
                 return Damage;
-            }
-
-            StrikeRoll Roll = ResistanceRoll(Target, Type);
-            if (Roll.ResistanceType == Type)
-            {
-                if (Roll.GrantResistance > 0)
-                {
-                    Target.Combat.RaiseResistance(Type, Roll.GrantResistance);
-                }
-
-                if (Roll.GrantWeakness > 0)
-                {
-                    Target.Combat.RaiseWeakness(Type, Roll.GrantWeakness);
-                }
-
-                if (Roll.GrantImmune)
-                {
-                    Target.Combat.SetImmune(Type, true);
-                }
             }
 
             if (Target.Combat.IsImmune(Type))
@@ -623,49 +581,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Damage += Target.Combat.Weakness(Type);
-            Damage -= Target.Combat.Resistance(Type);
-            if (Damage < 0)
+            int Resistance = Math.Max(ReactionResistance, Target.Combat.Resistance(Type));
+            if (ListStrikeMaterial != null)
             {
-                return 0;
+                foreach (string ActiveMaterial in ListStrikeMaterial)
+                {
+                    if (string.Equals(ActiveMaterial, Type, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (Target.Combat.IsImmune(ActiveMaterial))
+                    {
+                        return 0;
+                    }
+                    Damage += Target.Combat.Weakness(ActiveMaterial);
+                    Resistance = Math.Max(Resistance, Target.Combat.Resistance(ActiveMaterial));
+                }
             }
 
-            return Damage;
-        }
-
-        internal static int EstimateResistance(PlayerCharacter Target, string Type)
-        {
-            if (Target == null || string.IsNullOrEmpty(Type))
-            {
-                return 0;
-            }
-
-            StrikeRoll Roll = ResistanceRoll(Target, Type);
-            int Granted;
-            if (Roll.ResistanceType == Type)
-            {
-                Granted = Roll.GrantResistance;
-            }
-            else
-            {
-                Granted = 0;
-            }
-            int Stored = Target.Combat.Resistance(Type);
-            if (Granted > Stored)
-            {
-                return Granted;
-            }
-            else
-            {
-                return Stored;
-            }
-        }
-
-        private static StrikeRoll ResistanceRoll(PlayerCharacter Target, string Type)
-        {
-            StrikeRoll Roll = new StrikeRoll();
-            Roll.Trigger = Type;
-            RunTraits(Target.Combat.Feats, Roll);
-            return Roll;
+            int Remaining = Math.Max(0, Damage - Math.Max(0, Resistance - ResistanceBypass));
+            int RemainingWithAllDamageResistance = Math.Max(0, Damage - Math.Max(0, Math.Max(Resistance, Target.Combat.GetStanceResistance()) - ResistanceBypass));
+            AllDamageReduction = Math.Max(AllDamageReduction, Remaining - RemainingWithAllDamageResistance);
+            return Remaining;
         }
 
         internal static void TryPersistentRecovery(PlayerCharacter Who, string Types, int Flat)
@@ -690,7 +628,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (TypeListed(Types, Who.Combat.Persistent[P].Type))
                 {
-                    Who.Combat.Persistent.RemoveAt(P);
+                    Who.Combat.RemovePersistentDamageAt(P);
                 }
             }
         }
@@ -724,89 +662,167 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int P = 0; P < Roll.Packets.Count; P++)
             {
                 DamagePacket Packet = Roll.Packets[P];
-                if (Packet.When != "Persistent")
+                if (Packet.When == "Persistent")
+                {
+                    AddPersistentPacket(Target, Packet, Roll.IsMagical);
+                }
+            }
+        }
+
+        // Attaches the persistent damage of a spell on the degree each packet names, or on the spell's own degree for one that names none. Against a save, a basic
+        // persistent damage attaches on every degree but a critical success, halved on a success and doubled on a critical failure. The conditions of the degree
+        // under the Persistent clock last as long as the first persistent damage attached.
+        public static void RememberSpellPersistent(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, string DefaultWhen)
+        {
+            List<RollCondition> ListLinkedCondition = new List<RollCondition>();
+            foreach (RollCondition LinkedCondition in Roll.Conditions)
+            {
+                if (LinkedCondition.Clock == "Persistent" && ConditionMatches(LinkedCondition.When, Degree))
+                {
+                    ListLinkedCondition.Add(LinkedCondition);
+                }
+            }
+
+            foreach (DamagePacket SpellPacket in Roll.Packets)
+            {
+                if (SpellPacket.When != "Persistent")
                 {
                     continue;
                 }
 
-                int ScoreAdjustment;
-
-                if (Packet.Faces < 1)
+                int Multiplier = 1;
+                int Divisor = 1;
+                bool Attaches;
+                if (SpellPacket.Basic && Roll.Save.Length > 0)
                 {
-                    ScoreAdjustment = 1;
+                    Attaches = Degree != StrikeDegree.CriticalSuccess;
+                    if (Degree == StrikeDegree.Success)
+                    {
+                        Divisor = 2;
+                    }
+                    else if (Degree == StrikeDegree.CriticalFailure)
+                    {
+                        Multiplier = 2;
+                    }
                 }
                 else
                 {
-                    ScoreAdjustment = Packet.Faces;
+                    string AttachWhen = SpellPacket.PersistentWhen;
+                    if (AttachWhen.Length == 0)
+                    {
+                        AttachWhen = DefaultWhen;
+                    }
+
+                    Attaches = ConditionMatches(AttachWhen, Degree);
                 }
 
-                int Score = Packet.Count * (ScoreAdjustment) + Packet.Flat;
-                int Found = -1;
-                for (int I = 0; I < Target.Combat.Persistent.Count; I++)
+                if (Attaches && AddPersistentPacket(Target, SpellPacket, Roll.IsMagical, Multiplier, Divisor, ListLinkedCondition, Roll.Who))
                 {
-                    if (Target.Combat.Persistent[I].Type == Packet.Type)
-                    {
-                        Found = I;
-                        break;
-                    }
+                    ListLinkedCondition.Clear();
                 }
+            }
+        }
 
-                if (Found >= 0)
-                {
-                    DamagePacket Old = Target.Combat.Persistent[Found];
-                    int OldScoreAdjustment;
-
-                    if (Old.Faces < 1)
-                    {
-                        OldScoreAdjustment = 1;
-                    }
-                    else
-                    {
-                        OldScoreAdjustment = Old.Faces;
-                    }
-
-                    int OldScore = Old.Count * (OldScoreAdjustment) + Old.Flat;
-                    if (Score <= OldScore)
-                    {
-                        continue;
-                    }
-
-                    Target.Combat.Persistent.RemoveAt(Found);
-                }
-
-                DamagePacket Copy = new DamagePacket();
-                Copy.Count = Packet.Count;
-                Copy.Faces = Packet.Faces;
-                Copy.Flat = Packet.Flat;
-                Copy.Type = Packet.Type;
-                Copy.When = "Persistent";
-                Target.Combat.Persistent.Add(Copy);
+        internal static bool AddPersistentPacket(PlayerCharacter Target, DamagePacket Packet, bool IsMagical)
+        {
+            List<RollCondition> ListLinkedCondition = new List<RollCondition>();
+            if (Packet.LinkedCondition != null)
+            {
+                ListLinkedCondition.Add(Packet.LinkedCondition);
             }
 
-            if (Target.Combat.Persistent.Count > 0 && Target.Combat.PersistentDamageRemaining <= 0)
+            return AddPersistentPacket(Target, Packet, IsMagical, 1, 1, ListLinkedCondition, null);
+        }
+
+        // The persistent damage replaces a smaller one of its type, and is refused when one as large is there. Its damage each turn is multiplied, then divided;
+        // the linked conditions, given by Source, last as long as it.
+        internal static bool AddPersistentPacket(PlayerCharacter Target, DamagePacket Packet, bool IsMagical, int Multiplier, int Divisor, List<RollCondition> ListLinkedCondition,
+            PlayerCharacter Source)
+        {
+            int Score = (Packet.Count * Math.Max(1, Packet.Faces) + Packet.Flat) * Multiplier / Divisor;
+            for (int P = 0; P < Target.Combat.Persistent.Count; P++)
+            {
+                DamagePacket Existing = Target.Combat.Persistent[P];
+                if (Existing.Type != Packet.Type)
+                {
+                    continue;
+                }
+                int ExistingScore = (Existing.Count * Math.Max(1, Existing.Faces) + Existing.Flat) * Existing.Multiplier / Existing.Divisor;
+                if (Score <= ExistingScore)
+                {
+                    return false;
+                }
+                Target.Combat.RemovePersistentDamageAt(P);
+                break;
+            }
+
+            DamagePacket Stored = new DamagePacket
+            {
+                Count = Packet.Count,
+                Faces = Packet.Faces,
+                Flat = Packet.Flat,
+                Type = Packet.Type,
+                When = "Persistent",
+                IsMagical = IsMagical,
+                Multiplier = Multiplier,
+                Divisor = Divisor,
+                LastsWithCondition = Packet.LastsWithCondition,
+            };
+            Target.Combat.Persistent.Add(Stored);
+            foreach (RollCondition LinkedCondition in ListLinkedCondition)
+            {
+                Target.Combat.TakeCondition(LinkedCondition, Source, Stored);
+            }
+            if (Target.Combat.PersistentDamageRemaining <= 0)
             {
                 Target.Combat.PersistentDamageRemaining = 6;
             }
+            return true;
         }
 
-        internal static void ApplyHurt(PlayerCharacter Target, int Damage)
+        // The creature dies at once, as a creature brought to 0 Hit Points by a death effect.
+        internal static void Kill(PlayerCharacter Target)
         {
-            ApplyHurt(Target, Damage, false, 1);
+            Target.CurrentHP = 0;
+            Target.Combat.TempHP = 0;
+            Target.Combat.KnockedOut = false;
+            Target.Combat.DyingValue = 0;
+            Target.Combat.DyingRecoveryRemaining = 0;
+            Target.Combat.Dead = true;
+            Target.Orders.EnterIncapacitated();
         }
 
-        internal static void ApplyHurt(PlayerCharacter Target, int Damage, bool Nonlethal)
+        internal static int ApplyHurt(PlayerCharacter Target, int Damage)
         {
-            ApplyHurt(Target, Damage, Nonlethal, 1);
+            return ApplyHurt(Target, Damage, false, 1);
         }
 
-        internal static void ApplyHurt(PlayerCharacter Target, int Damage, bool Nonlethal, int DyingIncrease)
+        internal static int ApplyHurt(PlayerCharacter Target, int Damage, bool Nonlethal)
         {
-            if (Target == null || Target.Combat.Dead || Damage <= 0)
+            return ApplyHurt(Target, Damage, Nonlethal, 1);
+        }
+
+        internal static int ApplyHurt(PlayerCharacter Target, int Damage, bool Nonlethal, int DyingIncrease, int HardnessDivisor = 1)
+        {
+            return ApplyHurt(Target, Damage, Nonlethal, DyingIncrease, HardnessDivisor, true);
+        }
+
+        // AllowsDamageFlatCheck is false for damage that gives no flat check to end conditions such as confused.
+        internal static int ApplyHurt(PlayerCharacter Target, int Damage, bool Nonlethal, int DyingIncrease, int HardnessDivisor, bool AllowsDamageFlatCheck)
+        {
+            if (Target == null || Target.Combat.Dead)
             {
-                return;
+                return 0;
+            }
+
+            Damage -= Target.Combat.Hardness / Math.Max(1, HardnessDivisor);
+            if (Damage <= 0)
+            {
+                return 0;
             }
 
             bool WasAlive = Target.CurrentHP > 0;
+            Target.Combat.EndConditionsOnDamage(AllowsDamageFlatCheck);
             if (!Nonlethal && Target.MaxHP > 0 && (long)Damage >= (long)Target.MaxHP * 2)
             {
                 Target.CurrentHP = 0;
@@ -816,7 +832,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Target.Combat.DyingRecoveryRemaining = 0;
                 Target.Combat.Dead = true;
                 Target.Orders.EnterIncapacitated();
-                return;
+                return Damage;
             }
 
             int Left = Damage;
@@ -841,13 +857,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Target.Combat.KnockedOut = true;
                 Target.Combat.DyingValue = 0;
                 Target.Orders.EnterIncapacitated();
-                return;
+                return Damage;
             }
 
             Target.CurrentHP -= Left;
             if (Target.CurrentHP < 0)
             {
                 Target.CurrentHP = 0;
+            }
+
+            // A monster of the bestiary dies at 0 HP from lethal damage; only characters go dying (PF2e, GM Core).
+            if (Target.CurrentHP == 0 && !Nonlethal && Target.Combat.Creature != null)
+            {
+                Target.Combat.KnockedOut = false;
+                Target.Combat.DyingValue = 0;
+                Target.Combat.DyingRecoveryRemaining = 0;
+                Target.Combat.Dead = true;
+                Target.Orders.EnterIncapacitated();
+                return Damage;
             }
 
             if (Target.CurrentHP == 0 && !Nonlethal)
@@ -872,7 +899,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Target.Combat.DyingValue > 0)
                 {
-                    int MaximumDying = Math.Max(1, 4 - Math.Max(0, Target.Combat.Doomed));
+                    int MaximumDying = Math.Max(1, 4 - Math.Max(0, ConditionRules.GetDyingThresholdReduction(Target)));
                     if (Target.Combat.DyingValue >= MaximumDying)
                     {
                         Target.Combat.DyingValue = MaximumDying;
@@ -883,6 +910,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Target.Orders.EnterIncapacitated();
                 }
             }
+            return Damage;
         }
 
         internal static void RecoverFromDying(PlayerCharacter Target)
@@ -943,7 +971,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Who.Name + " stabilizes.";
             }
 
-            int MaximumDying = Math.Max(1, 4 - Math.Max(0, Who.Combat.Doomed));
+            int MaximumDying = Math.Max(1, 4 - Math.Max(0, ConditionRules.GetDyingThresholdReduction(Who)));
             if (Who.Combat.DyingValue >= MaximumDying)
             {
                 Who.Combat.DyingValue = MaximumDying;
@@ -994,21 +1022,80 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            for (int T = 0; T < Traits.Count; T++)
+            foreach (Trait ActiveTrait in Traits)
             {
-                Trait Trait = Traits[T];
-                if (Trait == null || Trait.ListEffect == null)
+                RunDamage(ActiveTrait, Roll);
+            }
+        }
+
+        internal static void RunDamage(Trait DamageTrait, StrikeRoll Roll)
+        {
+            if (DamageTrait == null)
+            {
+                return;
+            }
+
+            ActivateStrikeSkills(DamageTrait.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
+        }
+
+        internal static void RunFeatDamage(List<Feat> ListFeat, StrikeRoll Roll)
+        {
+            foreach (Feat ActiveFeat in ListFeat)
+            {
+                ActivateStrikeSkills(ActiveFeat.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
+            }
+        }
+
+        private static void ActivateStrikeSkills(List<BaseAutomaticSkill> ListStrikeSkill, StrikeRoll Roll, string RequirementName)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in ListStrikeSkill)
+            {
+                // Written before each skill: an effect can run another strike roll.
+                BattleContext.Self = Roll.Who;
+                BattleContext.Opponent = null;
+                BattleContext.Roll = Roll;
+                ActiveSkill.AddSkillEffectsToTarget(RequirementName);
+            }
+        }
+
+        internal static void RunStrikeHitEffects(List<Trait> ListTrait, Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll)
+        {
+            if (ListTrait == null)
+            {
+                return;
+            }
+
+            foreach (Trait ActiveTrait in ListTrait)
+            {
+                if (ActiveTrait == null)
                 {
                     continue;
                 }
 
-                for (int E = 0; E < Trait.ListEffect.Count; E++)
-                {
-                    if (Trait.ListEffect[E] != null)
-                    {
-                        Trait.ListEffect[E].AlterDamage(Roll);
-                    }
-                }
+                ActivateStrikeHitSkills(ActiveTrait.ListActiveSkill, Fight, Attacker, Target, Roll);
+            }
+        }
+
+        internal static void RunFeatStrikeHitEffects(List<Feat> ListFeat, Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll)
+        {
+            foreach (Feat ActiveFeat in ListFeat)
+            {
+                ActivateStrikeHitSkills(ActiveFeat.ListActiveSkill, Fight, Attacker, Target, Roll);
+            }
+        }
+
+        private static void ActivateStrikeHitSkills(List<BaseAutomaticSkill> ListStrikeHitSkill, Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in ListStrikeHitSkill)
+            {
+                // Written before each skill: an effect can start another strike.
+                BattleContext.Self = Attacker;
+                BattleContext.Opponent = Target;
+                BattleContext.Roll = Roll;
+                BattleContext.Fight = Fight;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStrikeHitRequirementName);
             }
         }
 
@@ -1022,49 +1109,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int T = 0; T < Traits.Count; T++)
             {
                 Trait Trait = Traits[T];
-                if (Trait == null || Trait.ListEffect == null)
+                if (Trait == null)
                 {
                     continue;
                 }
 
-                for (int E = 0; E < Trait.ListEffect.Count; E++)
-                {
-                    if (Trait.ListEffect[E] != null)
-                    {
-                        Trait.ListEffect[E].AlterAttack(Roll);
-                    }
-                }
+                ActivateStrikeSkills(Trait.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             }
         }
 
-        internal static SkirmishSide Opposite(SkirmishSide Side)
+        internal static void RunFeats(List<Feat> ListFeat, StrikeRoll Roll)
         {
-            if (Side == SkirmishSide.Hero)
+            foreach (Feat ActiveFeat in ListFeat)
             {
-                return SkirmishSide.Monster;
+                ActivateStrikeSkills(ActiveFeat.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             }
-            else
-            {
-                return SkirmishSide.Hero;
-            }
-        }
-
-        internal static bool Named(PlayerCharacter Who, string Name)
-        {
-            if (Who == null || Who.Combat.Feats == null)
-            {
-                return false;
-            }
-
-            for (int F = 0; F < Who.Combat.Feats.Count; F++)
-            {
-                if (Who.Combat.Feats[F] != null && Who.Combat.Feats[F].Name == Name)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         internal static Weapon CopyWeapon(Weapon Source)
@@ -1079,11 +1138,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Copy.Damage = Source.Damage;
             Copy.DamageType = Source.DamageType;
             Copy.WeaponType = Source.WeaponType;
+            Copy.WeaponCategory = Source.WeaponCategory;
+            Copy.WeaponGroup = Source.WeaponGroup;
             Copy.GroupName = Source.GroupName;
             Copy.HandType = Source.HandType;
+            Copy.NearRange = Source.NearRange;
             Copy.FarRange = Source.FarRange;
             Copy.Reload = Source.Reload;
             Copy.ListTraits = Source.ListTraits;
+            if (Source.ListTraitsRelativePath != null)
+            {
+                Copy.ListTraitsRelativePath.AddRange(Source.ListTraitsRelativePath);
+            }
             return Copy;
         }
 

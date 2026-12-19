@@ -45,6 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     SellTerritory();
                     RemoveFromPanelList(this);
+                    AddToPanelListAndSelect(new ActionPanelLandChainUpdate(Map));
                 }
 
                 return;
@@ -57,6 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     SorcererStreetAudio.PlayMenuConfirm(Map);
                     SellTerritory();
                     RemoveFromPanelList(this);
+                    AddToPanelListAndSelect(new ActionPanelLandChainUpdate(Map));
                 }
                 else if (CursorIndex == 1)
                 {

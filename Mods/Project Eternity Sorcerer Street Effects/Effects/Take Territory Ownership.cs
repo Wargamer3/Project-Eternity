@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -36,6 +37,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            return true;
+        }
+
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            AIExpectedCreatureState ExpectedCreatureState = Preview.ExpectedCreatureState;
+            if (Preview.SpellContext == null || ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            if (ExpectedCreatureState.Owner.TeamIndex != Preview.SpellContext.SpellUser.TeamIndex)
+            {
+                TerrainSorcererStreet TakenTerritory = ExpectedCreatureState.Territory;
+                long TerritoryValue = Math.Max(TakenTerritory.BaseValue, TakenTerritory.CurrentValue);
+                Preview.ResourceEstimates.AddBoardGoldEstimate(TerritoryValue * 2);
+            }
+
             return true;
         }
 
