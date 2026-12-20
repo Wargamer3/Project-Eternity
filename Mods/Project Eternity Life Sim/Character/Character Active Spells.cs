@@ -295,6 +295,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Best = 0;
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
+                // A spell whose bonuses are for one attack gives them only to that attack (GetAttackBonus).
+                if (AffectingSpell.AttackSource.Length > 0)
+                {
+                    continue;
+                }
+
                 foreach (ActiveSpellModifier SpellModifier in AffectingSpell.ListModifier)
                 {
                     if (SpellModifier.Kind == Kind && SpellModifier.Value > Best && BattleCondition.Listed(SpellModifier.Rolls, Roll))
@@ -305,6 +311,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Best;
+        }
+
+        // The best bonus of the kind the spells affecting the character give to an attack with the source (ReactionTrigger.GetAttackSource): the bonuses for every
+        // attack, and those of a spell for the one attack with that source, as an ally's next Strike with the weapon a spell reloaded.
+        public int GetAttackBonus(string Kind, string AttackSource)
+        {
+            int Best = GetBonus(Kind, "Attack");
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.AttackSource != AttackSource)
+                {
+                    continue;
+                }
+
+                foreach (ActiveSpellModifier SpellModifier in AffectingSpell.ListModifier)
+                {
+                    if (SpellModifier.Kind == Kind && SpellModifier.Value > Best && BattleCondition.Listed(SpellModifier.Rolls, "Attack"))
+                    {
+                        Best = SpellModifier.Value;
+                    }
+                }
+            }
+
+            return Best;
+        }
+
+        // Once the character rolled an attack with the source, the spells whose bonuses were for that attack end for it.
+        public void EndSpellsForAttack(string AttackSource)
+        {
+            foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
+            {
+                if (AffectingSpell.AttackSource == AttackSource && ListAffectingSpell.Contains(AffectingSpell))
+                {
+                    AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                }
+            }
         }
 
         // The worst penalty of the kind that the spells affecting the character give to the roll, as a positive amount. 0 when none does.
@@ -444,23 +486,97 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GlowColor;
         }
 
-        // The flat check DC to target the character: 11 while it is invisible, 5 while it is concealed, 0 otherwise.
-        public int GetVisibilityCheck(bool Moving, bool TookMoveAction, bool IgnoreConcealment, bool InBrightLight)
+        // The flat check DC the spells of the character give to target it: 5 while one conceals it, 0 otherwise. Its invisibility is ConditionRules.IsInvisible.
+        // Hiding counts only the concealment the character can Hide or Sneak with.
+        public int GetVisibilityCheck(bool Moving, bool IgnoreConcealment, bool InBrightLight, bool Hiding)
         {
             int Difficulty = 0;
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
-                if (AffectingSpell.InvisibleUntilMoveAction && !TookMoveAction)
+                if (Hiding && AffectingSpell.LeavesLocationObvious)
                 {
-                    Difficulty = Math.Max(Difficulty, EncounterSight.HiddenDifficulty);
+                    continue;
                 }
-                else if (!IgnoreConcealment && (AffectingSpell.ConcealedWhileMoving && Moving || AffectingSpell.ConcealedOutsideBrightLight && !InBrightLight))
+
+                if (!IgnoreConcealment && (AffectingSpell.ConcealedWhileMoving && Moving || AffectingSpell.ConcealedOutsideBrightLight && !InBrightLight))
                 {
                     Difficulty = Math.Max(Difficulty, EncounterSight.ConcealedDifficulty);
                 }
             }
 
             return Difficulty;
+        }
+
+        // The flat check DC the spells on the character give to the attacks of the range against it, as a cloak of mist against ranged attacks. 0 for none.
+        public int GetAttackFlatCheck(bool IsRanged)
+        {
+            int Difficulty = 0;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (IsRanged)
+                {
+                    Difficulty = Math.Max(Difficulty, AffectingSpell.RangedAttackFlatCheck);
+                }
+                else
+                {
+                    Difficulty = Math.Max(Difficulty, AffectingSpell.MeleeAttackFlatCheck);
+                }
+            }
+
+            return Difficulty;
+        }
+
+        // True when a spell keeps the character invisible until it takes a move action on its turn, as embrace nothingness.
+        public bool HasInvisibilityUntilMoveAction()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.InvisibleUntilMoveAction)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The character used a hostile action: each spell on it that ends once its creature acts hostile, such as invisibility, ends after that action,
+        // at the character's next action or at the end of the turn in progress.
+        public void NoteHostileAction()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.EndsOnHostileAction)
+                {
+                    AffectingSpell.HostileActionUsed = true;
+                }
+            }
+        }
+
+        // Ends the spells on the character whose creature completed a hostile action, for every creature they affect.
+        // True when the character cast this turn a spell on itself that ends once it uses a hostile action, as invisibility.
+        public bool HasOwnSpellCastThisTurnEndingOnHostileAction()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.SpellUser == Character && AffectingSpell.SustainedThisTurn && AffectingSpell.EndsOnHostileAction)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void EndSpellsAfterHostileAction()
+        {
+            foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
+            {
+                if (AffectingSpell.HostileActionUsed && ListAffectingSpell.Contains(AffectingSpell))
+                {
+                    AffectingSpell.SpellUser.ActiveSpells.EndSpell(AffectingSpell);
+                }
+            }
         }
 
         // The best vision the spells that affect the character give it.

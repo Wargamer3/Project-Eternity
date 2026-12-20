@@ -1,4 +1,6 @@
-﻿using ProjectEternity.Core.Effects;
+﻿using System.IO;
+using System.Collections.Generic;
+using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.DeathmatchMapScreen
@@ -17,26 +19,41 @@ namespace ProjectEternity.GameScreens.DeathmatchMapScreen
         {
         }
 
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+        }
+
         public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
             return ActiveSkillEffect.CanActivate();
         }
 
-        public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
         {
-            string LifeType = "";
-
-            if (ActiveSkillEffect.Lifetime[0].LifetimeType == SkillEffect.LifetimeTypeTurns)
+            foreach (BaseEffect ActiveEffect in ListEffect)
             {
-                LifeType = SkillEffect.LifetimeTypeTurns + Params.Map.ActivePlayerIndex;
-            }
+                string LifeType = "";
 
-            Params.GlobalContext.EffectTargetUnit.Pilot.Effects.AddAndExecuteEffect(ActiveSkillEffect, SkillName, LifeType);
+                if (ActiveEffect.Lifetime[0].LifetimeType == SkillEffect.LifetimeTypeTurns)
+                {
+                    LifeType = SkillEffect.LifetimeTypeTurns + Params.Map.ActivePlayerIndex;
+                }
+
+                Params.GlobalContext.EffectTargetUnit.Pilot.Effects.AddAndExecuteEffect(ActiveEffect, SkillName, LifeType);
+            }
         }
 
         public override AutomaticSkillTargetType Copy()
         {
             return new EffectActivationEnemy(Params);
+        }
+
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
+        {
         }
     }
 }

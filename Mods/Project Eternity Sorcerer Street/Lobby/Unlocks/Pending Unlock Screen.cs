@@ -54,6 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if ((DateTime.UtcNow - LastUpdate).TotalSeconds > 1)
             {
+                LastUpdate = DateTime.UtcNow;
                 foreach (OnlinePlayerBase ActivePlayer in PlayerManager.ListLocalPlayer)
                 {
                     ListPendingUnlocks.AddRange(ActivePlayer.UnlocksEvaluator.Evaluate(Owner.Content));
@@ -85,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Text.Update(gameTime);
 
-            if (KeyboardHelper.KeyPressed(Microsoft.Xna.Framework.Input.Keys.Escape))
+            if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
             {
                 RemoveScreen(this);
             }

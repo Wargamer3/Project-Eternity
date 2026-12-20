@@ -119,16 +119,9 @@ namespace ProjectEternity.Core.Item
                         ActiveActivation.ListRequirement[R] = NewRequirement;
                     }
 
-                    ActiveActivation.ListEffectTargetReal.Clear();
-                    foreach (List<string> ListActiveTarget in ActiveActivation.ListEffectTarget)
-                    {
-                        List<AutomaticSkillTargetType> ListNewListEffectTargetReal = new List<AutomaticSkillTargetType>(ListActiveTarget.Count);
-                        ActiveActivation.ListEffectTargetReal.Add(ListNewListEffectTargetReal);
-                        foreach (string ActiveTarget in ListActiveTarget)
-                        {
-                            ListNewListEffectTargetReal.Add(DicAutomaticSkillTarget[ActiveTarget].Copy());
-                        }
-                    }
+                    AutomaticSkillTargetType NewTarget = DicAutomaticSkillTarget[ActiveActivation.Target.TargetType].Copy();
+                    NewTarget.CopyMembers(ActiveActivation.Target);
+                    ActiveActivation.Target = NewTarget;
 
                     for (int E = 0; E < ActiveActivation.ListEffect.Count; E++)
                     {

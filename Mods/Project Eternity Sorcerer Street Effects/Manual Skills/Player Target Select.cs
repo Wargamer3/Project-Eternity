@@ -3,41 +3,22 @@ using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ActionPanelSelectPlayerSpell : ActionPanelSpellChoice
+    public sealed class ActionPanelSelectPlayerSpell : ActionPanelPlayerTargetChoice
     {
         private readonly SorcererStreetPlayerTargetType PlayerTargetType;
         private readonly ManualSkill Spell;
         private readonly SpellActivationContext SpellContext;
-        private readonly List<Player> ListTargetPlayer;
 
         public ActionPanelSelectPlayerSpell(SorcererStreetMap Map, SorcererStreetPlayerTargetType PlayerTargetType, ManualSkill Spell, SpellActivationContext SpellContext, List<Player> ListTargetPlayer)
-            : base(Map, SpellContext.SpellUser, "Choose a Cepter", ListTargetPlayer.Count)
+            : base(Map, SpellContext.SpellUser, ListTargetPlayer)
         {
             this.PlayerTargetType = PlayerTargetType;
             this.Spell = Spell;
             this.SpellContext = SpellContext;
-            this.ListTargetPlayer = ListTargetPlayer;
         }
 
-        protected override int GetPreferredChoiceIndex()
+        protected override void ChoosePlayer(Player TargetPlayer)
         {
-            SpellActivationContext AISelectedSpellContext = Map.PendingAISpellContext;
-            if (AISelectedSpellContext == null)
-            {
-                return 0;
-            }
-
-            return ListTargetPlayer.IndexOf(AISelectedSpellContext.Target);
-        }
-
-        protected override string GetChoiceLabel(int ChoiceIndex)
-        {
-            return ListTargetPlayer[ChoiceIndex].Name;
-        }
-
-        protected override void Choose(int ChoiceIndex)
-        {
-            Player TargetPlayer = ListTargetPlayer[ChoiceIndex];
             SpellActivationContext TargetSpellContext = new SpellActivationContext(SpellContext);
             TargetSpellContext.Target = TargetPlayer;
             Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelPlayerTargetConfirm(Map, PlayerTargetType, Spell, TargetSpellContext, "Cast on " + TargetPlayer.Name + "?"));

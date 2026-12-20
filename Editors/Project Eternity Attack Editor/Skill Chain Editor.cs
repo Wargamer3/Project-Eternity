@@ -19,6 +19,15 @@ namespace ProjectEternity.Editors.AttackSkillChainEditor
             tvSkills.NodeMouseClick += (sender, args) => tvSkills.SelectedNode = args.Node;
             cboRequirementType.Items.AddRange(BaseSkillRequirement.DicDefaultRequirement.Values.Where(E => ListAllowedRequirements.Contains(E.GetType().BaseType.Name)).ToArray());
             cboEffectType.Items.AddRange(BaseEffect.DicDefaultEffect.Values.Where(E => ListAllowedEffect.Contains(E.GetType().BaseType.Name)).ToArray());
+
+            List<string> ListAllowedTarget = new List<string>() { "ProjectEternity.GameScreens.DeathmatchMapScreen.AttackTargetType", "ProjectEternity.GameScreens.DeathmatchMapScreen.SquadTargetType" };
+            foreach (AutomaticSkillTargetType AvailableTarget in AutomaticSkillTargetType.DicDefaultTarget.Values)
+            {
+                if (ListAllowedTarget.Contains(AvailableTarget.GetType().BaseType.FullName))
+                {
+                    cboTargetType.Items.Add(AvailableTarget);
+                }
+            }
         }
 
         public AttackSkillChainEditor(string FilePath, object[] Params)

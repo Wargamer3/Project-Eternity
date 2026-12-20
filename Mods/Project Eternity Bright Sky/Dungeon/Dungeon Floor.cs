@@ -787,12 +787,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Sky = new DungeonSky(g, Content, PartSet, ListMissingModelPath);
             }
 
-            foreach (DungeonWaterSurfaceInfo ActiveWaterInfo in PartSet.GetBuiltWaterSurfaces())
+            List<DungeonWaterSurfaceInfo> ListBuiltWater = PartSet.GetBuiltWaterSurfaces();
+            for (int W = 0; W < ListBuiltWater.Count; ++W)
             {
-                if (ActiveWaterInfo.PartNumber == DungeonWaterSurfaceInfo.NoPart)
-                {
-                    ListWaterSurface.Add(new DungeonWaterSurface(g, ActiveWaterInfo));
-                }
+                // A surface named after a part (Queens' rooftop pool and fountain) follows that part's first copy (SyncOwnedWater).
+                DungeonWaterSurface NewWater = new DungeonWaterSurface(g, ListBuiltWater[W]);
+                NewWater.SurfaceIndex = W;
+                NewWater.HasOwner = ListBuiltWater[W].PartNumber != DungeonWaterSurfaceInfo.NoPart;
+                NewWater.IsOwnerShown = false;
+                NewWater.OwnerWorld = Matrix.Identity;
+                ListWaterSurface.Add(NewWater);
             }
 
             ListSceneFunction = DungeonSceneFunction.ReadAll(BrightSkyContent.DataPath + SceneMap.ScenePackPath);
@@ -1101,6 +1105,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (NewView.Model != null)
                 {
                     NewView.Model.IsGeoramaPart = true;
+                    NewView.Model.IsNeverClipped = ActivePart.Shape != null && ActivePart.Shape.HasFlatCell();
                 }
 
                 AddGeoramaWater(g, Content, NewView);
@@ -1112,6 +1117,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (ArrayGeoramaView[P] != null && ArrayGeoramaView[P].Model != null)
                 {
                     ArrayGeoramaView[P].Model.SetElementHiddenObjects(GetHiddenElementObjects(ArrayGeoramaView[P].Part.Plot));
+                }
+
+                if (ArrayGeoramaView[P] != null)
+                {
+                    foreach (PlacedPartModel ActiveRipple in ArrayGeoramaView[P].ListRippleModel)
+                    {
+                        ActiveRipple.SetElementHiddenObjects(GetHiddenElementObjects(ArrayGeoramaView[P].Part.Plot));
+                    }
                 }
             }
 
@@ -1236,7 +1249,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ActivePart.DrawnPart.ExtraOffset != DungeonScenePart.NoExtra)
             {
-                AddWaterModel(g, Content, View.ListRippleModel, ActivePart.DrawnPart.ExtraOffset, ActivePart.GetWorld());
+                // CMapParts::FrameObjectOnOff also switches the elements' frames in the extra chunk (the fountain's mizu and hukidasi).
+                PlacedPartModel Ripple = GetWaterModel(g, Content, ActivePart.DrawnPart.ExtraOffset, ActivePart.GetWorld(), GetElementObjectNames(ActivePart.Plot));
+                if (Ripple != null)
+                {
+                    Ripple.IsGeoramaPart = true;
+                    View.ListRippleModel.Add(Ripple);
+                }
             }
         }
 
@@ -1255,6 +1274,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private PlacedPartModel GetWaterModel(GraphicsDevice g, ContentManager Content, long ModelOffset, Matrix World)
         {
+            return GetWaterModel(g, Content, ModelOffset, World, new List<string>());
+        }
+
+        /// <summary>
+        /// The same, its objects named in ListElementObjectName kept switchable for the elements.
+        /// </summary>
+        private PlacedPartModel GetWaterModel(GraphicsDevice g, ContentManager Content, long ModelOffset, Matrix World, List<string> ListElementObjectName)
+        {
             string ModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, ModelOffset);
             if (ModelPath.Length == 0)
             {
@@ -1270,7 +1297,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return null;
             }
 
-            return new PlacedPartModel(WaterModel, World, Vector3.Zero);
+            PlacedPartModel NewWater = new PlacedPartModel(WaterModel, World, Vector3.Zero);
+            if (ListElementObjectName.Count > 0)
+            {
+                if (WaterRoot == null)
+                {
+                    WaterRoot = ModelRoot.Load(ModelPath);
+                }
+
+                foreach (Node ActiveNode in WaterRoot.LogicalNodes)
+                {
+                    string ObjectName = DungeonCollisionMesh.GetBaseName(ActiveNode.Name);
+                    if (ListElementObjectName.Contains(ObjectName))
+                    {
+                        NewWater.AddSwitchNode(ObjectName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
+                    }
+                }
+            }
+
+            return NewWater;
         }
 
         /// <summary>
@@ -1570,6 +1615,68 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 ActivePlacedModel.SetTimerHiddenObjects(ListTimerHidden);
             }
+        }
+
+        /// <summary>
+        /// DrawWaterSurface's owner branch for each part's surface: the plot's first copy standing (GetPartsObject), its element naming the
+        /// surface set (draw_on of that frame), within the clip point; at the part's place plus the offset, turned with the part.
+        /// </summary>
+        public void SyncOwnedWater()
+        {
+            foreach (DungeonWaterSurface ActiveWater in ListWaterSurface)
+            {
+                if (!ActiveWater.HasOwner)
+                {
+                    continue;
+                }
+
+                ActiveWater.IsOwnerShown = false;
+                if (Georama == null)
+                {
+                    continue;
+                }
+
+                int Plot = ActiveWater.Info.PartNumber;
+                GeoramaPlacedPart Owner = Georama.GetFirstPart(Plot);
+                if (Owner == null || !IsOwnerObjectShown(Plot, ActiveWater.Info.Name))
+                {
+                    continue;
+                }
+
+                if (Georama.ClipDistance > 0f && Vector3.Distance(Owner.Position, Georama.ClipPoint) > Georama.ClipDistance)
+                {
+                    continue;
+                }
+
+                ActiveWater.IsOwnerShown = true;
+                ActiveWater.OwnerWorld = Matrix.CreateRotationY(GeoramaPlacedPart.GetTurnAngle(Owner.Turn))
+                    * Matrix.CreateTranslation(Owner.Position + ActiveWater.Info.Offset);
+            }
+        }
+
+        /// <summary>
+        /// Whether the plot's object of that name shows: an element naming it must be set; a name no element has always shows.
+        /// </summary>
+        private bool IsOwnerObjectShown(int Plot, string ObjectName)
+        {
+            if (ObjectName.Length == 0 || Plot < 0 || Plot >= GeoramaMapInfo.PlotCount)
+            {
+                return true;
+            }
+
+            GeoramaPartData Data = Georama.Town.ArrayPartData[Plot];
+            for (int E = 0; E < GeoramaPartData.ElementCount; ++E)
+            {
+                foreach (string ElementName in Data.ArrayElement[E].ObjectNames.Split(' '))
+                {
+                    if (ElementName == ObjectName)
+                    {
+                        return Georama.ArrayPartState[Plot].ArrayElementEnabled[E];
+                    }
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -2320,7 +2427,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                if (ActivePlacedModel.IsGeoramaPart && Georama != null && Georama.ClipDistance > 0f
+                if (ActivePlacedModel.IsGeoramaPart && !ActivePlacedModel.IsNeverClipped && Georama != null && Georama.ClipDistance > 0f
                     && Vector3.Distance(ActivePlacedModel.World.Translation, Georama.ClipPoint) > Georama.ClipDistance)
                 {
                     continue;

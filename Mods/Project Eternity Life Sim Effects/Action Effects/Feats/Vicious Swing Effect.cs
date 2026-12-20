@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Maneuver.CanUse(SwingUser) && Fight.Relations.IsHostile(SwingUser, AimTarget) && Maneuver.CanTarget(Fight, SwingUser, AimTarget))
             {
                 Params.AIActionPreview.ExpectedHostileTargetCount = 1;
-                Params.AIActionPreview.ExpectedDamage = Maneuver.GetAverageDamage(SwingUser);
+                Params.AIActionPreview.ExpectedDamage = FlatCheckAI.ScaleAIEstimate(Fight, SwingUser, AimTarget, Maneuver.GetAverageDamage(SwingUser));
             }
 
             return true;

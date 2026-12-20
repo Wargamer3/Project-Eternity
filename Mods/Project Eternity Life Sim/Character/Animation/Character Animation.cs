@@ -592,6 +592,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetWeaponStrikeContactSeconds(StrikeWeapon, Target);
         }
 
+        // Swings or draws at a space with no creature in it, a guessed space. A ranged weapon looses no arrow there.
+        internal void PlayWeaponSwingAtSpace(Weapon StrikeWeapon)
+        {
+            string Clip = GetWeaponStrikeClip(StrikeWeapon);
+            if (Clip == null)
+            {
+                return;
+            }
+
+            PlayCombatMotion(Clip);
+            StrikeClipWeapon = StrikeWeapon;
+            StrikeClip = Clip;
+        }
+
         // The weapons drawn in hand: the one of the strike being played, then the main and other hand's weapons that have a model,
         // one per hand bone, with the shield's hand left to the shield.
         public void CopyShownWeapons(List<Weapon> ListShownWeapon, WeaponVisual Shield)

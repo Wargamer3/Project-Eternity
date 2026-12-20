@@ -5,7 +5,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Walks to where the owner's strike reaches the hostile its posture picks. It stays put while the owner retreats or plays defensively,
-    /// and stays within its leash while it holds a position.
+    /// and stays within its leash while it holds a position. While the hostile doesn't observe the owner, as when the owner is invisible or hidden,
+    /// it Sneaks there at half Speed to stay unseen.
     /// </summary>
     public sealed class CombatStrideBehavior : CombatTurnBehavior
     {
@@ -55,6 +56,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Already standing where it would go, the owner doesn't spend an action on a Stride that goes nowhere.
             if (Vector3.Distance(Destination, Owner.Position) <= 2f * NavMeshLimits.AgentRadius)
             {
+                return ListSteps;
+            }
+
+            CharacterCapability SneakCapability = GetAICapability(EncounterSneakEffect.Name);
+            if (SneakCapability != null && EncounterAwareness.GetDetectionState(Encounter.Fight, AITarget, Owner) != EncounterAwareness.DetectionStates.Observed)
+            {
+                ListSteps.Add(new CombatSneakStep(Owner, Encounter, SneakCapability, Destination));
                 return ListSteps;
             }
 

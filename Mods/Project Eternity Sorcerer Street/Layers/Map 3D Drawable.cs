@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         const float CameraHeight = 700;
         const float CameraDistance = 500;
         const float TileModelSize = 39.3701f;
+        const float CreatureOffsetInNativeUnits = 8;
 
         private SorcererStreetMap Map;
 
@@ -190,6 +191,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DicTileModelByPath.Add(TileModelPath, TileModel);
             return TileModel;
+        }
+
+        public void PreloadCreatureModels(Player BookOwner)
+        {
+            for (int C = 0; C < BookOwner.ListCardInDeck.Count; C++)
+            {
+                CreatureCard BookCreature = BookOwner.GetCreatureInDeck(C);
+                if (BookCreature != null)
+                {
+                    BindCreatureModel(BookCreature.GamePiece);
+                }
+            }
         }
 
         private void BindCreatureModel(SorcererStreetUnit CreaturePiece)
@@ -832,30 +845,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static List<Player> FindPlayersOnGrid(SorcererStreetMap Map, Vector3 WorldPosition)
-        {
-            Vector3 GridPosition = Map.ConvertToGridPosition(WorldPosition);
-            int GridX = (int)GridPosition.X;
-            int GridY = (int)GridPosition.Y;
-            int LayerIndex = (int)GridPosition.Z;
-            List<Player> ListPlayerFound = new List<Player>();
-
-            foreach (Player ActivePlayer in Map.ListPlayer)
-            {
-                if (ActivePlayer.TeamIndex < 0)
-                {
-                    continue;
-                }
-                Vector3 PlayerGridPosition = Map.ConvertToGridPosition(ActivePlayer.GamePiece.Position);
-                if (PlayerGridPosition.X == GridX && PlayerGridPosition.Y == GridY && PlayerGridPosition.Z == LayerIndex)
-                {
-                    ListPlayerFound.Add(ActivePlayer);
-                }
-            }
-
-            return ListPlayerFound;
-        }
-
         public static float GetBoardModelScale(SorcererStreetMap Map, float BoardScale)
         {
             return BoardScale * Map.GetNativeToBoardScale() / SorcererStreetGltf.ScaleVersusXnb;
@@ -863,14 +852,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static Matrix GetCreatureWorld(SorcererStreetMap Map, CreatureCard Creature, float Scale)
         {
-            Vector3 Position = Creature.GamePiece.Position;
-            if (FindPlayersOnGrid(Map, Position).Count > 0)
-            {
-                Position.X += Map.TileSize.X / 2;
-                Position.Y += Map.TileSize.Y / 2;
-                Scale *= 0.5f;
-            }
+            Vector3 Position = GetCreatureBoardPosition(Map, Creature);
             return Matrix.CreateScale(Scale) * Matrix.CreateTranslation(Position.X, Position.Z, Position.Y);
+        }
+
+        public static Vector3 GetCreatureBoardPosition(SorcererStreetMap Map, CreatureCard Creature)
+        {
+            float BoardOffset = CreatureOffsetInNativeUnits * Map.GetNativeToBoardScale();
+            return Creature.GamePiece.Position + new Vector3(BoardOffset, BoardOffset, 0);
         }
 
         public void BeginDraw(CustomSpriteBatch g)
@@ -1182,7 +1171,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayerSpellReaction SpellReaction = ActivePlayer.GamePiece.SpellReaction;
             if (SpellReaction != null)
             {
-                RotationMatrix = Matrix.CreateRotationY(-MathHelper.PiOver4);
+                RotationMatrix = Matrix.CreateRotationY(MathHelper.ToRadians(Map.Camera3DYawAngle));
             }
             else if (ActivePlayer.GamePiece.Direction == UnitMapComponent.DirectionRight)
             {
@@ -1324,21 +1313,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (TerrainSorcererStreet DefendingTerrain in Map.ListSummonedCreature)
             {
-                Vector3 CurrentPosition = DefendingTerrain.DefendingCreature.GamePiece.Position;
+                Vector3 CurrentPosition = GetCreatureBoardPosition(Map, DefendingTerrain.DefendingCreature);
                 if (DefendingTerrain.DefendingCreature.Enchant != null && DefendingTerrain.DefendingCreature.Enchant.sprIcon != null)
                 {
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetViewMatrix(View);
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetProjectionMatrix(PolygonEffect.Projection);
-                    List<Player> ListPlayerOnTerrain = FindPlayersOnGrid(Map, DefendingTerrain.DefendingCreature.GamePiece.Position);
-                    if (ListPlayerOnTerrain.Count > 0)
-                    {
-                        DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X + Map.TileSize.X / 2, CurrentPosition.Z + 1f * Map.LayerHeight, CurrentPosition.Y + Map.TileSize.Y / 2);
-                    }
-                    else
-                    {
-                        DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 1.5f * Map.LayerHeight, CurrentPosition.Y);
-                    }
-
+                    DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.SetPosition(CurrentPosition.X, CurrentPosition.Z + 1.5f * Map.LayerHeight, CurrentPosition.Y);
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
                 }
             }

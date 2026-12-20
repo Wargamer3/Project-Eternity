@@ -407,6 +407,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(TargetCreature, BattleAnimation, ListCardToDestroy[0]));
             }
+            if (ListCardToDestroy.Count == 0)
+            {
+                return "No card in hand to destroy";
+            }
+
+            if (ListCardToDestroy.Count == 1)
+            {
+                return "Destroy Card";
+            }
+
             return "Destroy " + ListCardToDestroy.Count + " Cards";
         }
 

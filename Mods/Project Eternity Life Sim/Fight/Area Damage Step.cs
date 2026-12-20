@@ -10,20 +10,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly PlayerCharacter Target;
         internal readonly StrikeRoll Roll;
         internal readonly SavingThrowResult Save;
-        internal readonly Dictionary<string, int> DicDamageByType;
+        // The damage the save leaves the creature by type, before its defenses.
+        internal readonly Dictionary<string, int> DicSavedDamage;
         internal readonly int Damage;
         internal readonly bool Nonlethal;
+        // The reactions used against the area's damage.
+        internal readonly DamageReactions Reactions;
 
-        internal AreaSaveImpact(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult Save, Dictionary<string, int> DicDamageByType,
-            int Damage, bool Nonlethal)
+        internal AreaSaveImpact(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult Save, Dictionary<string, int> DicSavedDamage,
+            int Damage, bool Nonlethal, DamageReactions Reactions)
         {
             this.SpellUser = SpellUser;
             this.Target = Target;
             this.Roll = Roll;
             this.Save = Save;
-            this.DicDamageByType = DicDamageByType;
+            this.DicSavedDamage = DicSavedDamage;
             this.Damage = Damage;
             this.Nonlethal = Nonlethal;
+            this.Reactions = Reactions;
         }
     }
 

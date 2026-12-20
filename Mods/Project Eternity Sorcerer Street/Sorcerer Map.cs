@@ -436,6 +436,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return TileSize.X / NativeSquareSize;
         }
 
+        public Vector3 GetTerritoryCenter(TerrainSorcererStreet Territory)
+        {
+            return Territory.WorldPosition + new Vector3(TileSize.X / 2, TileSize.Y / 2, 0);
+        }
+
         private void SetBoardCamera()
         {
             float NativeToBoardScale = GetNativeToBoardScale();
@@ -764,6 +769,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListActionMenuChoice.RemoveAllActionPanels();
             ListActionMenuChoice.Add(new ActionPanelMagicCheck(this));
             ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelLandChainUpdate(this));
+        }
+
+        public void PayTollAndEndPlayerPhase()
+        {
+            ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelEndPlayerPhase(this));
         }
 
         public void RecordRoundTotalMagic()
@@ -2699,7 +2709,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GlobalSorcererStreetBattleContext.Reset();
             if (EndTurn)
             {
-                EndPlayerPhase();
+                PayTollAndEndPlayerPhase();
                 return;
             }
 

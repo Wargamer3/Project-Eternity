@@ -753,6 +753,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(Weapon.NearRange);
             BW.Write(Weapon.FarRange);
             BW.Write(Weapon.Reload);
+            BW.Write(Weapon.Material);
             WritePaths(BW, Weapon.ListTraitsRelativePath);
             WritePaths(BW, Weapon.ArrayCapabilityPath);
         }
@@ -780,6 +781,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon.NearRange = BR.ReadSingle();
             Weapon.FarRange = BR.ReadSingle();
             Weapon.Reload = BR.ReadByte();
+            Weapon.Material = BR.ReadString();
             Weapon.ListTraitsRelativePath.AddRange(ReadPaths(BR));
             Weapon.ArrayCapabilityPath = ReadPaths(BR);
             Weapon.ArrayCapability = new CharacterCapability[Weapon.ArrayCapabilityPath.Length];

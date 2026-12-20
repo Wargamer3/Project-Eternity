@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -12,6 +13,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public const string RequirementName = "Sorcerer Street Battle Result Phase";
         private const string PanelName = "BattleResultPhase";
+        private const string ElementFramePrefix = "Sorcerer Street/";
+        private const string ElementFrameSuffix = " Element Ability 3D";
         private double AnimationTime;
         private bool SpokeResult;
 
@@ -23,10 +26,66 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void OnSelect()
         {
             AnimationTime = 0;
+            SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
+            if (IsStanding(Battle.InvaderCreature) && !IsStanding(Battle.DefenderCreature))
+            {
+                List<string> ListElementName = GetElementFrameNames(Battle.InvaderCreature.Creature);
+                if (ListElementName.Count > 0)
+                {
+                    Battle.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(Battle.InvaderCreature, ElementFramePrefix + string.Join(" ", ListElementName) + ElementFrameSuffix));
+                }
+            }
+        }
+
+        private static bool IsStanding(BattleCreatureInfo Combatant)
+        {
+            return Combatant.Creature.CurrentHP > 0 && !Combatant.DisplacedFromBattle;
+        }
+
+        private static List<string> GetElementFrameNames(CreatureCard Winner)
+        {
+            CreatureCard.ElementalAffinity[] ArrayElement = Winner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;
+            bool HasFire = Array.IndexOf(ArrayElement, CreatureCard.ElementalAffinity.Fire) >= 0;
+            bool HasWater = Array.IndexOf(ArrayElement, CreatureCard.ElementalAffinity.Water) >= 0;
+            bool HasEarth = Array.IndexOf(ArrayElement, CreatureCard.ElementalAffinity.Earth) >= 0;
+            bool HasAir = Array.IndexOf(ArrayElement, CreatureCard.ElementalAffinity.Air) >= 0;
+            List<string> ListElementName = new List<string>();
+            if (HasFire)
+            {
+                ListElementName.Add(CreatureCard.ElementalAffinity.Fire.ToString());
+            }
+            if (HasWater)
+            {
+                ListElementName.Add(CreatureCard.ElementalAffinity.Water.ToString());
+            }
+            if (HasEarth)
+            {
+                ListElementName.Add(CreatureCard.ElementalAffinity.Earth.ToString());
+            }
+            if (HasAir)
+            {
+                ListElementName.Add(CreatureCard.ElementalAffinity.Air.ToString());
+            }
+
+            if (ListElementName.Count == 0)
+            {
+                ListElementName.Add(CreatureCard.ElementalAffinity.Neutral.ToString());
+            }
+            else if (ListElementName.Count > 2 || (HasFire && HasAir) || (HasWater && HasEarth))
+            {
+                ListElementName.Clear();
+            }
+
+            return ListElementName;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (Map.GlobalSorcererStreetBattleContext.AbilityPlayback.UpdateQueuedAnimation(gameTime, Map.Content))
+            {
+                return;
+            }
+
             if (!SpokeResult)
             {
                 SpokeResult = true;
@@ -68,6 +127,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void UpdatePassive(GameTime gameTime)
         {
             if (!HasFinishedUpdatingBars(gameTime, Map.GlobalSorcererStreetBattleContext))
+            {
+                return;
+            }
+
+            if (Map.GlobalSorcererStreetBattleContext.AbilityPlayback.UpdateQueuedAnimation(gameTime, Map.Content))
             {
                 return;
             }

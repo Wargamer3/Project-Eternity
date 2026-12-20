@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (LocalContext.OpponentCreature.Item == null || LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ItemProtection)
             {
-                return "Cannot Steal Item";
+                return "Item Destruction/Theft Nullified";
             }
 
             Card Item = LocalContext.OpponentCreature.Item;

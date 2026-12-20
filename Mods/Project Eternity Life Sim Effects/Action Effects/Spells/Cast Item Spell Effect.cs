@@ -49,7 +49,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override bool CanActivate(CharacterCapability Capability)
         {
             PlayerCharacter SpellUser = Params.Owner;
-            if (Capability.SourceItem == null || Capability.SourceItemSpell == null || SpellUser.Combat.CombatEncounter == null || !Capability.SourceItem.CanBeActivatedToday())
+            // A reaction spell is cast when its trigger happens, which an item's spell doesn't offer.
+            if (Capability.SourceItem == null || Capability.SourceItemSpell == null || SpellUser.Combat.CombatEncounter == null || !Capability.SourceItem.CanBeActivatedToday()
+                || Capability.SourceItemSpell.CastingTime == Spell.CastingTimes.Reaction)
             {
                 return false;
             }
@@ -74,7 +76,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CastableSpell SpellToCast = ListCastWay[0];
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             bool Overcharges = Capability.SourceItem.NeedsOvercharge();
-            if (ListCastChoice.Count == 0 && StoredSpell.MinActions == StoredSpell.MaxActions && !Overcharges && ListCastWay.Count == 1)
+            if (ListCastChoice.Count == 0 && StoredSpell.MinActions == StoredSpell.MaxActions && !Overcharges && ListCastWay.Count == 1
+                && !SpellToCast.CanCastAtGuessedSpace(StoredSpell.MinActions))
             {
                 Params.User.ActionHolder.AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
                     Encounter, SpellUser, Capability, SpellToCast, StoredSpell.MinActions, StoredSpell.MinActions));
@@ -95,6 +98,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
                             Capability, CastWay.CreateWithChoice(CastChoice), A, A));
+                    }
+
+                    // A spell attack at one creature can also be cast at a space guessed for a creature its user can't detect.
+                    foreach (string CastChoice in ListCastChoice)
+                    {
+                        CastableSpell ChosenSpell = CastWay.CreateWithChoice(CastChoice);
+                        if (ChosenSpell.CanCastAtGuessedSpace(A))
+                        {
+                            ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellSpace(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
+                                Capability, ChosenSpell, A, A));
+                        }
                     }
                 }
             }

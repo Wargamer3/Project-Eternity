@@ -15,6 +15,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float KeepOwnPace = 0f;
         // Above zero, the owner moves at this pace while it follows the path and gets its own pace back afterwards.
         public float Pace;
+        // The owner comes to rest at the end of the path, as at the end of a move in an encounter, instead of going on to another step.
+        public readonly bool StopsAtEnd;
         float PaceBeforePath;
         bool PaceApplied;
         WideTrail Trail;
@@ -86,6 +88,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : this(Owner, Segments)
         {
             this.Frame = Frame;
+        }
+
+        public FollowPath(PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame, bool StopsAtEnd)
+            : this(Owner, Segments, Frame)
+        {
+            this.StopsAtEnd = StopsAtEnd;
         }
 
         /// <summary>
@@ -216,7 +224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            FollowPath Clone = new FollowPath(Owner, Segments, Frame);
+            FollowPath Clone = new FollowPath(Owner, Segments, Frame, StopsAtEnd);
             Clone.Pace = Pace;
             return Clone;
         }
@@ -377,7 +385,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void BeginSegment()
         {
-            Active = TraversalControllers.Create(Owner, Segments[SegmentIndex]);
+            Active = TraversalControllers.Create(Owner, Segments[SegmentIndex], StopsAtEnd && SegmentIndex == Segments.Count - 1);
         }
     }
 }

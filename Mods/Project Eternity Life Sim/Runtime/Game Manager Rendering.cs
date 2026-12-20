@@ -323,7 +323,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SeeingBody = Viewer.Controlled;
             }
 
-            DrawHeight(g, Camera, ListTerrain, SelectedRider, SeeingBody, VisibleFloor, Visibility);
+            PlayerCharacter BattleViewer = null;
+            if (Viewer != null)
+            {
+                BattleViewer = Viewer.Controlled;
+            }
+
+            DrawHeight(g, Camera, ListTerrain, SelectedRider, SeeingBody, BattleViewer, VisibleFloor, Visibility);
             g.End();
             if (!Sheet)
             {
@@ -439,8 +445,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Map == null || Map.LayerManager == null || Map.LayerManager.LayerHolderDrawable == null;
         }
 
-        // SeeingBody is the body the camera looks out of in first person, or null.
-        void DrawHeight(CustomSpriteBatch g, Camera3D Camera, List<MapInfo> Terrain, PlayerCharacter Rider, PlayerCharacter SeeingBody, int VisibleFloor, SceneVisibility Visibility)
+        // SeeingBody is the body the camera looks out of in first person, or null. BattleViewer is the character whose detection of the others shows in a fight.
+        void DrawHeight(CustomSpriteBatch g, Camera3D Camera, List<MapInfo> Terrain, PlayerCharacter Rider, PlayerCharacter SeeingBody, PlayerCharacter BattleViewer, int VisibleFloor,
+            SceneVisibility Visibility)
         {
             if (g == null || Camera == null)
             {
@@ -554,7 +561,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody);
+                    Who.Rendering.Draw3DOnMap(Device, View, Projection, Shift, Who != SeeingBody, BattleSight.GetBodyOpacity(BattleViewer, Who));
                     DrawnCharacters++;
                 }
             }

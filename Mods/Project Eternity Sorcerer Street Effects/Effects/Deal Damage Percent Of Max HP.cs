@@ -74,6 +74,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int Damage = Opponent.Creature.MaxHP * _Percent / 100;
             if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
+                if (Opponent.Creature.IsProtectedFromDamage(LocalContext.EffectActivationPhase))
+                {
+                    return "Protected";
+                }
+
                 Damage = DealDamageEffect.GetSpellDamage(Damage, Params.Map.GetGlobalCreatureAbilities().SpellDamageReduction);
             }
 

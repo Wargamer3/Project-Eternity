@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return BattleContext.SelfCreature.FinalHP > 0 && BattleContext.OpponentCreature.FinalHP <= 0;
             }
 
-            return _BattleResult == BattleResults.Defeat && BattleContext.SelfCreature.FinalHP <= 0 && BattleContext.OpponentCreature.FinalHP > 0;
+            return _BattleResult == BattleResults.Defeat && BattleContext.SelfCreature.FinalHP <= 0 && BattleContext.OpponentCreature.FinalHP > 0 && BattleContext.CanUseEndBattleEffects;
         }
 
         public override BaseSkillRequirement Copy()

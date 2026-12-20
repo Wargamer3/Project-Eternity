@@ -228,7 +228,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ProficiencyLink Deception = Character.DicProficiencyLevelByName[DeceptionProficiency];
                 int Bonus = Deception.GetValue(Character) + Character.Combat.GetStanceFeintBonus() + Character.ActiveSpells.GetSkillBonus("Deception");
                 int Penalty = Math.Max(Character.Combat.StatusPenalty("CHA"), Character.Combat.StatusPenalty("Deception")) + Character.Combat.CircumstancePenalty("Deception");
-                int DC = 10 + Target.Combat.Perception + Target.ActiveSpells.GetPerceptionBonus() - Target.Combat.StatusPenalty("Perception") - Target.Combat.CircumstancePenalty("Perception");
+                int DC = Target.Combat.GetPerceptionDC();
                 StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, DC);
                 switch (Degree)
                 {

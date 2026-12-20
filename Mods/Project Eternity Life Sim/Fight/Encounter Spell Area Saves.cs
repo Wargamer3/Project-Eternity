@@ -5,11 +5,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// A spell that affects every creature of an area, or several creatures it targets. The damage is rolled once and each creature rolls its own save against it,
-    /// one after the other. A target without an area needs the flat check against its concealment.
+    /// one after the other; once a creature's save has its result, the creatures of the fight are asked about the damage it would take. The reactions used against
+    /// the spell's damage hold for every creature it damages, as one that protects several of them. A target without an area needs the flat check against its
+    /// concealment.
     /// </summary>
     public sealed class EncounterSpellAreaSaves : EncounterSequence
     {
-        public enum Stages { StartSave, WaitForSave }
+        public enum Stages { StartSave, WaitForSave, OfferDamageReactions, PlayFollowUps }
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter SpellUser;
@@ -24,6 +26,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private PlayerCharacter SaveTarget;
         private DefensiveSave SpellSave;
         private int TotalDamage;
+        private readonly DamageReactions Reactions;
+        private Dictionary<string, int> DicSavedDamage;
+        private EncounterDamageReactionOffer DamageReactionOffer;
+        private int NextFollowUpIndex;
 
         public EncounterSpellAreaSaves(Skirmish Fight, PlayerCharacter SpellUser, string SpellName, StrikeRoll Roll, SpellDamageArea DamageArea,
             Dictionary<string, int> DicDamageByType, List<PlayerCharacter> ListAreaTarget, int Natural)
@@ -36,12 +42,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.DicDamageByType = DicDamageByType;
             this.ListAreaTarget = ListAreaTarget;
             this.Natural = Natural;
+            Reactions = new DamageReactions();
             Stage = Stages.StartSave;
         }
 
         public override void PlayStages()
         {
-            while (!IsComplete)
+            while (Stage != Stages.PlayFollowUps)
             {
                 if (Stage == Stages.StartSave)
                 {
@@ -55,10 +62,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return;
                     }
 
-                    TotalDamage += Fight.Spells.ApplyAreaSpellSave(SpellUser, SaveTarget, Roll, SpellSave.GetResult(), DicDamageByType, DamageArea);
+                    StartDamageReactions();
+                }
+
+                if (Stage == Stages.OfferDamageReactions)
+                {
+                    DamageReactionOffer.PlayStages();
+                    if (!DamageReactionOffer.IsComplete)
+                    {
+                        return;
+                    }
+
+                    TotalDamage += Fight.Spells.ApplyAreaSpellSave(SpellUser, SaveTarget, Roll, SpellSave.GetResult(), DicSavedDamage, DamageArea, Reactions);
                     Stage = Stages.StartSave;
                 }
             }
+
+            while (NextFollowUpIndex < Reactions.ListFollowUpSequence.Count)
+            {
+                EncounterSequence FollowUpSequence = Reactions.ListFollowUpSequence[NextFollowUpIndex];
+                FollowUpSequence.PlayStages();
+                if (!FollowUpSequence.IsComplete)
+                {
+                    return;
+                }
+
+                NextFollowUpIndex++;
+            }
+
+            Fight.LastDamage = TotalDamage;
+            IsComplete = true;
+        }
+
+        // The creatures of the fight are asked about the damage the creature would take, the creature first among those the spell threatens.
+        private void StartDamageReactions()
+        {
+            DicSavedDamage = Fight.Spells.GetSavedDamageByType(SaveTarget, Roll, SpellSave.GetResult(), DicDamageByType);
+            List<PlayerCharacter> ListThreatenedCreature = new List<PlayerCharacter>();
+            ListThreatenedCreature.Add(SaveTarget);
+            foreach (PlayerCharacter AreaTarget in ListAreaTarget)
+            {
+                if (AreaTarget != SaveTarget)
+                {
+                    ListThreatenedCreature.Add(AreaTarget);
+                }
+            }
+
+            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, SpellUser, ListThreatenedCreature, DicSavedDamage, Roll, SpellName, Reactions);
+            Stage = Stages.OfferDamageReactions;
         }
 
         private void StartNextSave()
@@ -70,8 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (NextTargetIndex >= ListAreaTarget.Count)
             {
-                Fight.LastDamage = TotalDamage;
-                IsComplete = true;
+                Stage = Stages.PlayFollowUps;
                 return;
             }
 

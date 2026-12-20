@@ -3,9 +3,72 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What the controlled combatant sees in a fight: everyone around, whatever the way it faces, unless a wall stands between them.
+    // What the controlled combatant sees in a fight: everyone around, whatever the way it faces, unless a wall stands between them or it can't detect them.
     public static class BattleSight
     {
+        // A hostile creature the viewer can't detect at all, such as an invisible one it lost, isn't shown, wherever it stands in the encounter.
+        // The others of the encounter outside the viewer's chunk are shown again once it detects them: walls only hide those around it.
+        public static void HideUndetected(PlayerCharacter Viewer, IList<PlayerCharacter> ListAroundViewer)
+        {
+            OverworldEncounter Encounter = Viewer.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+            {
+                if (Combatant == Viewer)
+                {
+                    continue;
+                }
+
+                bool Undetected = Encounter.Fight.Relations.IsHostile(Viewer, Combatant) && !EncounterAwareness.CanTarget(Encounter.Fight, Viewer, Combatant);
+                if (Undetected)
+                {
+                    Combatant.Combat.HiddenFromBattle = true;
+                }
+                else if (ListAroundViewer == null || !ListAroundViewer.Contains(Combatant))
+                {
+                    Combatant.Combat.HiddenFromBattle = false;
+                }
+            }
+        }
+
+        // How much of a combatant's body the viewer is shown: a hostile one hidden from it only shimmers at its space, one it sees through its invisibility is blurred,
+        // and an invisible ally is see-through. 1 shows all of it, outside a fight too.
+        public static float GetBodyOpacity(PlayerCharacter Viewer, PlayerCharacter Creature)
+        {
+            if (Viewer == null || Viewer.Combat.CombatEncounter == null || Creature.Combat.CombatEncounter != Viewer.Combat.CombatEncounter)
+            {
+                return 1f;
+            }
+
+            Skirmish Fight = Viewer.Combat.CombatEncounter.Fight;
+            bool IsInvisible = ConditionRules.IsInvisible(Creature);
+            if (!Fight.Relations.IsHostile(Viewer, Creature))
+            {
+                if (IsInvisible)
+                {
+                    return .5f;
+                }
+
+                return 1f;
+            }
+
+            if (EncounterAwareness.GetDetectionState(Fight, Viewer, Creature) == EncounterAwareness.DetectionStates.Hidden)
+            {
+                return .25f;
+            }
+
+            if (IsInvisible)
+            {
+                return .6f;
+            }
+
+            return 1f;
+        }
+
         public static bool CanSee(Vector3 From, Vector3 Target, IList<Point> Walls, float Tile)
         {
             if (Tile <= 0f)

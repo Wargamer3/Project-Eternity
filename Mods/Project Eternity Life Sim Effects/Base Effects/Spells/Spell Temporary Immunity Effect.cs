@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _DurationValue = 1;
         private string _When = "";
         private bool _AtSpellEnd = false;
+        private bool _IncludesSpellUser = false;
 
         public SpellTemporaryImmunityEffect()
             : base(Name, false)
@@ -33,6 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _DurationValue = BR.ReadInt32();
             _When = BR.ReadString();
             _AtSpellEnd = BR.ReadBoolean();
+            _IncludesSpellUser = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -41,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_DurationValue);
             BW.Write(_When);
             BW.Write(_AtSpellEnd);
+            BW.Write(_IncludesSpellUser);
         }
 
         public override bool CanActivate()
@@ -55,6 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Outcome.ImmunityKey = SpellOutcomeRules.GetImmunityKey(SpellCastContext.CastSpell);
             Outcome.ImmunityWhen = _When;
             Outcome.ImmunityAtSpellEnd = _AtSpellEnd;
+            Outcome.ImmunityIncludesSpellUser = _IncludesSpellUser;
             Outcome.ImmunityRounds = 0;
             Outcome.ImmunityHours = 0d;
             switch (_DurationUnit)
@@ -86,6 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._DurationValue = _DurationValue;
             NewEffect._When = _When;
             NewEffect._AtSpellEnd = _AtSpellEnd;
+            NewEffect._IncludesSpellUser = _IncludesSpellUser;
             return NewEffect;
         }
 
@@ -96,6 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _DurationValue = CopyEffect._DurationValue;
             _When = CopyEffect._When;
             _AtSpellEnd = CopyEffect._AtSpellEnd;
+            _IncludesSpellUser = CopyEffect._IncludesSpellUser;
         }
 
         #region Properties
@@ -157,6 +163,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _AtSpellEnd = value;
+            }
+        }
+
+
+        [Category("Immunity")]
+        [Description("True when the spell user gets the immunity too, as both creatures a transposition swaps.")]
+        [DefaultValue(false)]
+        public bool IncludesSpellUser
+        {
+            get
+            {
+                return _IncludesSpellUser;
+            }
+            set
+            {
+                _IncludesSpellUser = value;
             }
         }
 

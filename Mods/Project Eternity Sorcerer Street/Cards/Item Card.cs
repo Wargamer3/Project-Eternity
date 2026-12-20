@@ -73,8 +73,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     BaseAutomaticSkill ActiveSkill = new BaseAutomaticSkill(BRSkillChain, DicRequirement, DicEffect, DicAutomaticSkillTarget);
 
-                    InitSkillChainTarget(ActiveSkill, DicAutomaticSkillTarget);
-
                     ListActiveSkill.Add(ActiveSkill);
                 }
 

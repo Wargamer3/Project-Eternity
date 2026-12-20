@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly LifeSimRenderResources RenderResources;
         private float WetLine;
         private float WetAmount;
+        // The share of the model drawn, in a screen pattern: 1 draws all of it.
+        private float BodyOpacity = 1f;
 
         public LifeSimModel(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content, string FilePath, bool ReflectZ)
             : this(Device, Content, FilePath, new GltfModelImportOptions { ReflectZ = ReflectZ, UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset })
@@ -143,6 +145,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WetAmount = Amount;
         }
 
+        public void SetOpacity(float Opacity)
+        {
+            BodyOpacity = Opacity;
+        }
+
         protected override void ApplyMaterialParameters(Effect MaterialEffect)
         {
             RenderResources.Shadows.Apply(MaterialEffect);
@@ -158,6 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             MaterialEffect.Parameters["WetLine"].SetValue(WetLine);
             MaterialEffect.Parameters["WetAmount"].SetValue(WetAmount);
+            MaterialEffect.Parameters["BodyOpacity"].SetValue(BodyOpacity);
         }
 
         protected override void ApplyPartLightmap(Effect MaterialEffect, int TriangleStart)

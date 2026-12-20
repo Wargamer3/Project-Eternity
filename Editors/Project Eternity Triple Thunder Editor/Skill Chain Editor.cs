@@ -23,6 +23,14 @@ namespace ProjectEternity.Editors.TripleThunderSkillChainEditor
             {
                 cboEffectType.Items.Add(ActiveEffect.Value);
             }
+
+            foreach (AutomaticSkillTargetType AvailableTarget in AutomaticSkillTargetType.DicDefaultTarget.Values)
+            {
+                if (AvailableTarget is RobotTargetType || AvailableTarget is AttackTargetType)
+                {
+                    cboTargetType.Items.Add(AvailableTarget);
+                }
+            }
         }
 
         public TripleThunderSkillChainEditor(string FilePath, object[] Params)

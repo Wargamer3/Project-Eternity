@@ -416,7 +416,7 @@
             this.gbAffectedTypes.Size = new System.Drawing.Size(245, 114);
             this.gbAffectedTypes.TabIndex = 14;
             this.gbAffectedTypes.TabStop = false;
-            this.gbAffectedTypes.Text = "Affected types";
+            this.gbAffectedTypes.Text = "Activation target";
             // 
             // cbAffectALLAllies
             // 
@@ -427,7 +427,7 @@
             this.cbAffectALLAllies.TabIndex = 10;
             this.cbAffectALLAllies.Text = "ALL allies";
             this.cbAffectALLAllies.UseVisualStyleBackColor = true;
-            this.cbAffectALLAllies.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectALLAllies.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // txtRangeValue
             // 
@@ -446,7 +446,7 @@
             this.cbAffectAuraEnemy.TabIndex = 7;
             this.cbAffectAuraEnemy.Text = "Enemy aura";
             this.cbAffectAuraEnemy.UseVisualStyleBackColor = true;
-            this.cbAffectAuraEnemy.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectAuraEnemy.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectAllEnemy
             // 
@@ -457,7 +457,7 @@
             this.cbAffectAllEnemy.TabIndex = 6;
             this.cbAffectAllEnemy.Text = "ALL enemies";
             this.cbAffectAllEnemy.UseVisualStyleBackColor = true;
-            this.cbAffectAllEnemy.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectAllEnemy.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectSquadEnemy
             // 
@@ -468,7 +468,7 @@
             this.cbAffectSquadEnemy.TabIndex = 5;
             this.cbAffectSquadEnemy.Text = "Enemy Squad";
             this.cbAffectSquadEnemy.UseVisualStyleBackColor = true;
-            this.cbAffectSquadEnemy.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectSquadEnemy.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectEnemy
             // 
@@ -479,7 +479,7 @@
             this.cbAffectEnemy.TabIndex = 4;
             this.cbAffectEnemy.Text = "Enemy";
             this.cbAffectEnemy.UseVisualStyleBackColor = true;
-            this.cbAffectEnemy.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectEnemy.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectAura
             // 
@@ -490,7 +490,7 @@
             this.cbAffectAura.TabIndex = 3;
             this.cbAffectAura.Text = "Aura";
             this.cbAffectAura.UseVisualStyleBackColor = true;
-            this.cbAffectAura.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectAura.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectAll
             // 
@@ -501,7 +501,7 @@
             this.cbAffectAll.TabIndex = 2;
             this.cbAffectAll.Text = "ALL";
             this.cbAffectAll.UseVisualStyleBackColor = true;
-            this.cbAffectAll.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectAll.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectSquad
             // 
@@ -512,7 +512,7 @@
             this.cbAffectSquad.TabIndex = 1;
             this.cbAffectSquad.Text = "Squad";
             this.cbAffectSquad.UseVisualStyleBackColor = true;
-            this.cbAffectSquad.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectSquad.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // cbAffectSelf
             // 
@@ -523,7 +523,7 @@
             this.cbAffectSelf.TabIndex = 0;
             this.cbAffectSelf.Text = "Self";
             this.cbAffectSelf.UseVisualStyleBackColor = true;
-            this.cbAffectSelf.CheckedChanged += new System.EventHandler(this.UpdateEffect);
+            this.cbAffectSelf.CheckedChanged += new System.EventHandler(this.UpdateActivationTarget);
             // 
             // gbRequirements
             // 

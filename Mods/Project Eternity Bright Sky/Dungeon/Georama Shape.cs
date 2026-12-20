@@ -113,6 +113,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// CMapParts::ChangeAltData: whether a cell raises the ground, so that the load puts the part down before the others.
         /// </summary>
+        /// <summary>
+        /// CMapParts::ChangeDigData: whether a cell is flat (0x81, a river, bridge, water mill, pond or road), which no clip point hides.
+        /// </summary>
+        public bool HasFlatCell()
+        {
+            foreach (byte Cell in ArrayCell)
+            {
+                if (Cell == FlatCell)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public bool RaisesGround()
         {
             foreach (byte Cell in ArrayCell)

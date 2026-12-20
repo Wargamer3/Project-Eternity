@@ -48,13 +48,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card OpponentItem = LocalContext.OpponentCreature.Item;
             if (LocalContext.OpponentCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ItemProtection || !CanDestroyOpponentItem(OpponentItem))
             {
-                return "Cannot destroy opponent's item.";
+                return "Item Destruction/Theft Nullified";
             }
 
             LocalContext.OpponentCreature.Item = null;
             Params.GlobalContext.AbilityPlayback.QueueAnimation(new CreatureAbilityAnimation(LocalContext.OpponentCreature, _BattleAnimation, OpponentItem));
 
-            return "Destroys opponent's item.";
+            return "Destroy Item";
         }
 
         private bool CanDestroyOpponentItem(Card OpponentItem)

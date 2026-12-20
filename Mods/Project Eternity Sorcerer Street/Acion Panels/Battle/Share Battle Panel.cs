@@ -471,14 +471,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BarWidth = Convert.ToInt32(Math.Truncate((304 * Ratio)));
             int BarX = Convert.ToInt32(Math.Truncate((80 * Ratio)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, Battle.InvaderCreature.FinalST.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.DrawString(BattleAssets.fntBigText, Battle.InvaderSTBar.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
             g.Draw(BattleAssets.sprST, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
             g.Draw(BattleAssets.sprBlueBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 190 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.InvaderSTBar / 100f))),
                 Convert.ToInt32(Math.Truncate((20 * Ratio)))), null, Color.White);
             //HP Bar
             CurrentY += Convert.ToInt32(Math.Truncate((50 * Ratio)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, Battle.InvaderCreature.FinalHP.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.DrawString(BattleAssets.fntBigText, Battle.InvaderHPBar.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
             g.Draw(BattleAssets.sprHP, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
             g.Draw(BattleAssets.sprGreenBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 190 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.InvaderHPBar / 100f))),
                 Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
@@ -509,14 +509,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BarX = Convert.ToInt32(Math.Truncate((Constants.Width - BattleAssets.sprBarBackground.Width * Ratio - 80 * Ratio)));
             int STBarWidth = Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.DefenderSTBar / 100f)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, Battle.DefenderCreature.FinalST.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.DrawString(BattleAssets.fntBigText, Battle.DefenderSTBar.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
             g.Draw(BattleAssets.sprST, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
             g.Draw(BattleAssets.sprBlueBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 184 * Ratio))) + BarWidth - STBarWidth, Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), STBarWidth, Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
             //HP Bar
             int HPBarWidth = Convert.ToInt32(Math.Truncate(Math.Min(BarWidth - 10, (BarWidth - 10) * Battle.DefenderHPBar / 100f)));
             CurrentY += Convert.ToInt32(Math.Truncate((50 * Ratio)));
             g.Draw(BattleAssets.sprBarBackground, new Vector2(BarX, CurrentY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-            g.DrawString(BattleAssets.fntBigText, Battle.DefenderCreature.FinalHP.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
+            g.DrawString(BattleAssets.fntBigText, Battle.DefenderHPBar.ToString(), new Vector2(Convert.ToInt32(Math.Truncate((BarX + 40 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), SorcererStreetMap.TextColor);
             g.Draw(BattleAssets.sprHP, new Vector2(Convert.ToInt32(Math.Truncate((BarX + 130 * Ratio))), Convert.ToInt32(Math.Truncate((CurrentY + 10 * Ratio)))), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
             g.Draw(BattleAssets.sprGreenBar, new Rectangle(Convert.ToInt32(Math.Truncate((BarX + 184 * Ratio))) + BarWidth - HPBarWidth, Convert.ToInt32(Math.Truncate((CurrentY + 12 * Ratio))), HPBarWidth, Convert.ToInt32(Math.Truncate((20 * Ratio)))), Color.White);
         }

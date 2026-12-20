@@ -403,6 +403,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Update(GameTime gameTime)
         {
+            LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Update);
+            UpdateOverworld(gameTime);
+            LifeSimPassTimings.EndUpdatePass();
+        }
+
+        // The remote control, the simulation steps the pace asks for, the players' panels, the ambience and the saves.
+        void UpdateOverworld(GameTime gameTime)
+        {
             RemoteControl.Update(this, gameTime);
             if (ScenePlay.Paused())
             {

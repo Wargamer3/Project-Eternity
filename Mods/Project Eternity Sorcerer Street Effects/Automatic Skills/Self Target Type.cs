@@ -1,4 +1,6 @@
-﻿using ProjectEternity.Core.Item;
+﻿using System.IO;
+using System.Collections.Generic;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -16,19 +18,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+        }
+
         public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
             return ActiveSkillEffect.CanActivate();
         }
 
-        public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
         {
-            ActiveSkillEffect.Copy().ExecuteEffect();
+            foreach (BaseEffect ActiveEffect in ListEffect)
+            {
+                ActiveEffect.Copy().ExecuteEffect();
+            }
         }
 
         public override AutomaticSkillTargetType Copy()
         {
             return new SorcererStreetSelfTargetType(Params);
+        }
+
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
+        {
         }
     }
 }

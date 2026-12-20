@@ -108,7 +108,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            return "Draw Cards";
+            if (Count == 1)
+            {
+                return "Drew 1 Card";
+            }
+
+            return "Drew " + Count + " Cards";
         }
 
         public override bool PreviewForAI()

@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _RangeFeet;
         private byte _Reload;
         private string _WeaponModel;
+        private string _Material;
         private readonly List<string> ListTraitPath;
 
         public BestiaryStrike()
@@ -28,6 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _RangeFeet = 5;
             _Reload = 0;
             _WeaponModel = string.Empty;
+            _Material = string.Empty;
             ListTraitPath = new List<string>();
         }
 
@@ -47,6 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListTraitPath.Add(BR.ReadString());
             }
             _WeaponModel = BR.ReadString();
+            _Material = BR.ReadString();
         }
 
         public void Write(BinaryWriter BW)
@@ -64,6 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(TraitPath);
             }
             BW.Write(_WeaponModel);
+            BW.Write(_Material);
         }
 
         // The strike as a weapon of the creature, with the printed attack bonus and no ability added to the damage.
@@ -84,6 +88,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PrintedWeapon.FarRange = _RangeFeet * PracticeMath.FeetToMeters;
             PrintedWeapon.NearRange = PrintedWeapon.FarRange;
             PrintedWeapon.Reload = _Reload;
+            PrintedWeapon.Material = _Material;
             PrintedWeapon.HasPrintedAttackBonus = true;
             PrintedWeapon.PrintedAttackBonus = _AttackBonus;
             PrintedWeapon.ListTraits = new List<Trait>();
@@ -224,6 +229,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _WeaponModel = value;
+            }
+        }
+
+        [CategoryAttribute("Strike"),
+        DescriptionAttribute("What the strike's weapon, or the projectile it fires, is made of, such as Steel for a longsword or an arrow and Wood for a club. Empty for an attack of the body, such as jaws or a claw."),
+        DefaultValueAttribute("")]
+        public string Material
+        {
+            get
+            {
+                return _Material;
+            }
+            set
+            {
+                _Material = value;
             }
         }
 

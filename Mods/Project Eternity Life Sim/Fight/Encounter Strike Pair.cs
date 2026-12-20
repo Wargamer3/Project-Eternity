@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -8,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterStrikePair : EncounterSequence
     {
-        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplySecondStrike, AfterSecondContact }
+        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplyPairedHits, ApplySecondStrike, AfterSecondContact }
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter Attacker;
@@ -35,6 +36,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterStrikeDamage SecondStrikeDamage;
         // The first hit whose damage waits for the second Strike.
         private StrikeContext PendingFirstHit;
+        // The reactions to the damage of two hits on the same target, combined, and the offer that asks about it.
+        private DamageReactions PairedDamageReactions;
+        private EncounterDamageReactionOffer PairedDamageOffer;
         private int FirstDamage;
         private int SecondDamage;
 
@@ -131,6 +135,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ApplyStrikesAfterSecondRoll();
             }
 
+            if (Stage == Stages.ApplyPairedHits)
+            {
+                PairedDamageOffer.PlayStages();
+                if (!PairedDamageOffer.IsComplete)
+                {
+                    return;
+                }
+
+                Fight.Strikes.ApplyPairedHits(PendingFirstHit, SecondStrike, PairedDamageReactions, out FirstDamage, out SecondDamage);
+                PendingFirstHit = null;
+                EndSecondContact();
+            }
+
             if (Stage == Stages.ApplySecondStrike)
             {
                 SecondStrikeDamage.PlayStages();
@@ -149,7 +166,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (PendingFirstHit != null)
             {
-                Fight.LastDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit);
+                Fight.LastDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit, new DamageReactions());
                 PendingFirstHit = null;
             }
         }
@@ -194,9 +211,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SecondHit = SecondStrike.Roll.Hit;
             if (PendingFirstHit != null && SecondHit)
             {
-                Fight.Strikes.ApplyPairedHits(PendingFirstHit, SecondStrike, out FirstDamage, out SecondDamage);
-                PendingFirstHit = null;
-                EndSecondContact();
+                // The creatures of the fight are asked about the damage of both hits, combined, then it is applied.
+                List<StrikeContext> ListPair = new List<StrikeContext>();
+                ListPair.Add(PendingFirstHit);
+                ListPair.Add(SecondStrike);
+                List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+                ListTarget.Add(SecondTarget);
+                PairedDamageReactions = new DamageReactions();
+                PairedDamageOffer = new EncounterDamageReactionOffer(Fight, Attacker, ListTarget, Fight.Strikes.GetCombinedDamageByType(SecondTarget, ListPair), null, Attack.Name,
+                    PairedDamageReactions);
+                Stage = Stages.ApplyPairedHits;
             }
             else
             {
@@ -210,7 +234,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (PendingFirstHit != null)
             {
-                FirstDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit);
+                FirstDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit, new DamageReactions());
                 PendingFirstHit = null;
             }
         }

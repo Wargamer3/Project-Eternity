@@ -59,7 +59,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SenilityDeathEffect DeathEffect = new SenilityDeathEffect(Params, Params.GlobalContext.BattleNumber, _BattleAnimation);
             Texture2D Icon = IconHolder.Icons.sprCreatureSenility;
-            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), DeathEffect, Icon);
+            SorcererStreetBattleEndRequirement SenilityRequirement = new SorcererStreetBattleEndRequirement(Params);
+            SenilityRequirement.RunsWhenDefeatedOrSuppressed = true;
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, SenilityRequirement, DeathEffect, Icon);
             return "Senility";
         }
 

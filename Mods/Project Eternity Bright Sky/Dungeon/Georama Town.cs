@@ -45,6 +45,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private const int NoruneRequestCount = 8;
         private const int MatatakiRequestCount = 10;
+        private const int QueensRequestCount = 10;
+
+        /// <summary>
+        /// Game int flag 1 (Suzy's shop name, chosen by the town script's naming menu) and the message shift it puts on plot 1's name and help
+        /// (GetAtraMsgNo / AtoraMsgNoGet's TOWN_QUEENS case: flag + 28 while above 0).
+        /// </summary>
+        public const int QueensShopNameFlag = 1;
+        public const int QueensShopNamePlot = 1;
+        public const int QueensShopNameMessageOffset = 28;
         private const int MuskaRackaRequestCount = 9;
         private const int MoonFactoryRequestCount = 13;
 
@@ -315,6 +324,56 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Matataki.ListFixedRiverEnd.Add(new GeoramaRiverEnd(2, new Point(4, -1), new Point(4, 0)));
             Matataki.ListFixedRiverEnd.Add(new GeoramaRiverEnd(2, new Point(3, 8), new Point(3, 7)));
             return Matataki;
+        }
+
+        /// <summary>
+        /// EditPartsData's Queens block (editpartsdata.cpp): Ruty's fish store, Suzy's watery, Lana's fruit store, Jack's weapon shop, Joker's
+        /// house, Yaya's Divining House, the Cathedral, Basker's store (with its upstairs, MAPJUMP 1), the King's house and the Sheriff's office
+        /// (0 to 9), the fountain (10) and the tower (11), whose picture and name messages are each other's, the trees (12, ten, five a pickup)
+        /// and the roads (13, thirty, five a pickup). EditCharaData[2] keeps the cfg's models; EditElementData[2] shows each chip's own picture
+        /// and message.
+        /// </summary>
+        public static GeoramaTown CreateQueens()
+        {
+            string[] ArrayShadeInside = new string[] { "hiyoke" };
+            GeoramaPartData[] ArrayPartData = new GeoramaPartData[GeoramaMapInfo.PlotCount];
+            ArrayPartData[0] = CreateHouse(0, 1, new GeoramaElement[] { CreateElement(2, "car1", -1), CreateElement(2, "car2", -1),
+                CreateElement(2, "car3", 1), CreateVillager(41) });
+            ArrayPartData[1] = CreateHouse(1, 1, new GeoramaElement[] { CreateElement(1, "taru", 3), CreateElement(17, "tubo", 3),
+                CreateElement(0, "car", -1), CreateElement(6, "ranpu", -1), CreateVillager(43) });
+            ArrayPartData[2] = CreateHouse(2, 1, new GeoramaElement[] { CreateElement(21, "car1", -1), CreateElement(21, "car2", -1),
+                CreateElement(21, "car3", 2), CreateVillager(42) });
+            ArrayPartData[3] = CreateHouse(3, 1, new GeoramaElement[] { CreateElement(3, "entotu", 0),
+                CreateInteriorElement(4, "hiyoke", ArrayShadeInside, 0), CreateElement(5, "kanban", -1), CreateElement(6, "taimatu", -1),
+                CreateInteriorElement(19, "betu -e03h04_s -e03h04c", new string[] { "door2 -door1" }, -1), CreateVillager(40) });
+            ArrayPartData[4] = CreateHouse(4, 1, new GeoramaElement[] { CreateElement(3, "entotu", -1),
+                CreateInteriorElement(4, "hiyoke", ArrayShadeInside, -1), CreateElement(5, "kanban", -1), CreateElement(6, "taimatu", -1),
+                CreateVillager(44) });
+            ArrayPartData[5] = CreateHouse(5, 1, new GeoramaElement[] { CreateElement(7, "hebi", 9), CreateElement(5, "kanban", -1),
+                CreateVillager(49) });
+            ArrayPartData[6] = CreateHouse(6, 1, new GeoramaElement[] { CreateInteriorElement(9, "yane", new string[] { "yane2 -yane1" }, -1),
+                CreateElement(10, "taimatu", -1), CreateElement(11, "mark", 12), CreateVillager(52) });
+            ArrayPartData[7] = CreateHouse(7, 1, new GeoramaElement[] { CreateElement(3, "entotu", -1),
+                CreateInteriorElement(4, "hiyoke", ArrayShadeInside, -1), CreateElement(5, "kanban", -1), CreateElement(12, "2f -e03h08_s", 5),
+                CreateElement(6, "taimatu", -1), CreateVillager(45) });
+            ArrayPartData[8] = CreateHouse(8, 1, new GeoramaElement[] { CreateInteriorElement(4, "hiyoke", ArrayShadeInside, 8),
+                CreateElement(13, "kuruma", 6), CreateElement(6, "taimatu", 7), CreateVillager(48), CreateVillager(47), CreateVillager(46) });
+            ArrayPartData[9] = CreateHouse(9, 1, new GeoramaElement[] { CreateInteriorElement(14, "rou1", new string[] { "rou1 -kabe1" }, -1),
+                CreateInteriorElement(14, "rou2", new string[] { "rou2 -kabe2" }, 10), CreateElement(22, "kuruma", 11), CreateElement(5, "kanban", -1),
+                CreateVillager(51), CreateVillager(50) });
+            ArrayPartData[10] = new GeoramaPartData(1, 0, 10, 11, 0, new GeoramaElement[] { CreateElement(8, "mizu", -1),
+                CreateElement(20, "hasira", -1), CreateElement(18, "hukidasi", -1) });
+            ArrayPartData[11] = new GeoramaPartData(1, 0, 11, 10, 0, new GeoramaElement[] { CreateElement(15, "2f -2fkumi", -1),
+                CreateRequiredElement(16, 0, "3f") });
+            ArrayPartData[12] = new GeoramaPartData(10, 5, 12, 12, 0, null);
+            ArrayPartData[13] = new GeoramaPartData(30, 5, 13, 13, 0, null);
+            // EditCharaData[2]: p49a, p35a, p37a, p36a, p41a, p39a, p33a, p40a, p43a, p45a, p44a, p34a, p42a.
+            GeoramaVillagerHome[] ArrayHome = new GeoramaVillagerHome[] { new GeoramaVillagerHome(3, 5, true), new GeoramaVillagerHome(0, 3, false),
+                new GeoramaVillagerHome(2, 3, false), new GeoramaVillagerHome(1, 4, false), new GeoramaVillagerHome(4, 4, true),
+                new GeoramaVillagerHome(7, 5, true), new GeoramaVillagerHome(8, 5, true), new GeoramaVillagerHome(8, 4, true),
+                new GeoramaVillagerHome(8, 3, true), new GeoramaVillagerHome(5, 2, true), new GeoramaVillagerHome(9, 5, true),
+                new GeoramaVillagerHome(9, 4, true), new GeoramaVillagerHome(6, 3, true) };
+            return new GeoramaTown(QueensTown, ArrayPartData, QueensRequestCount, ArrayHome);
         }
 
         /// <summary>

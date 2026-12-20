@@ -105,6 +105,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions the extra action of a quickened condition can be used for, separated by |: Strike, Stride, or the path of a capability such as
         // Encounter Actions/Step. Empty for a condition that gives no extra action.
         public string QuickenedActions = "";
+        // What the attack that triggered the reaction giving the condition is made with (ReactionTrigger.GetAttackSource): a status penalty to the Same Attack
+        // counts only for the attacks with that source, as a recoil's. Empty for a condition given otherwise.
+        public string AttackSource = "";
         // The spell the condition belongs to: under the Spell clock the condition ends with it, and its floor lasts while it lasts. Null for another condition.
         public ActiveSpell SourceSpell;
         // The spell that imposed the condition, even after it ended, which a counteract check against the effect reads. Null for a condition imposed without a spell.
@@ -148,6 +151,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ExtraFaces;
         // Precision damage such as Sneak Attack, doubled with the weapon damage on a critical hit.
         public int PrecisionDiceCount;
+        // What the precision dice dealt once rolled, doubled on a critical hit, part of the weapon damage. A creature immune to precision damage ignores it.
+        public int PrecisionDamage;
         public int PrecisionFaces;
         public bool Critical;
         public bool CriticalSpecializationAvailable;
@@ -239,27 +244,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             return false;
-        }
-
-        internal bool HasSameStrikeMaterials(StrikeRoll OtherRoll)
-        {
-            if (ListStrikeMaterial == null)
-            {
-                return OtherRoll.ListStrikeMaterial == null;
-            }
-            if (OtherRoll.ListStrikeMaterial == null || ListStrikeMaterial.Count != OtherRoll.ListStrikeMaterial.Count)
-            {
-                return false;
-            }
-
-            foreach (string ActiveMaterial in ListStrikeMaterial)
-            {
-                if (!OtherRoll.HasStrikeMaterial(ActiveMaterial))
-                {
-                    return false;
-                }
-            }
-            return true;
         }
 
 

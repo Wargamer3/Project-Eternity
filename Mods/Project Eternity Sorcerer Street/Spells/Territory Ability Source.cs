@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void EndTurnAction(SorcererStreetMap Map)
         {
-            Map.EndPlayerPhase();
+            Map.PayTollAndEndPlayerPhase();
         }
 
         public override void CancelConfirmation(ActionPanel ConfirmationPanel)

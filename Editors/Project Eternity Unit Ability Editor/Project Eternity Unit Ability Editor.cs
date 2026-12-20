@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Windows.Forms;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Editor;
@@ -139,7 +140,9 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
         {
             if (lstLevels.SelectedItems.Count > 0)
             {
-                ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation.Add(new BaseSkillActivation());
+                BaseSkillActivation NewActivation = new BaseSkillActivation();
+                NewActivation.Target = AutomaticSkillTargetType.DicDefaultTarget[cbAffectSelf.Text].Copy();
+                ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation.Add(NewActivation);
                 lstActivations.Items.Add("Activation " + (lstActivations.Items.Count + 1));
                 lstActivations.SelectedIndex = lstActivations.Items.Count - 1;
             }
@@ -197,7 +200,6 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
                 NewEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypePermanent;
 
                 ActiveSkillActivation.ListEffect.Add(NewEffect);
-                ActiveSkillActivation.ListEffectTarget.Add(new List<string>());
                 lstEffects.Items.Add("Auto Dodge effect");
                 lstEffects.SelectedIndex = lstEffects.Items.Count - 1;
             }
@@ -210,7 +212,6 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
                 BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[lstActivations.SelectedIndex];
 
                 ActiveSkillActivation.ListEffect.RemoveAt(lstEffects.SelectedIndex);
-                ActiveSkillActivation.ListEffectTarget.RemoveAt(lstEffects.SelectedIndex);
                 lstEffects.Items.RemoveAt(lstEffects.SelectedIndex);
             }
         }
@@ -252,6 +253,8 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
                 lstEffects.Items.Clear();
 
                 BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[lstActivations.SelectedIndex];
+                gbAffectedTypes.Enabled = true;
+                ShowActivationTarget(ActiveSkillActivation);
                 txtActivationChance.Value = ActiveSkillActivation.ActivationPercentage;
                 txtActivationWeight.Value = ActiveSkillActivation.Weight;
 
@@ -272,6 +275,7 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
             {
                 gbRequirements.Enabled = false;
                 gbEffects.Enabled = false;
+                gbAffectedTypes.Enabled = false;
             }
         }
 
@@ -298,25 +302,12 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
 
             if (lstEffects.SelectedItems.Count > 0 && lstActivations.SelectedItems.Count > 0)
             {
-                gbAffectedTypes.Enabled = true;
                 gbLifetimeTypes.Enabled = true;
 
                 BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[lstActivations.SelectedIndex];
                 BaseEffect ActiveEffect = ActiveSkillActivation.ListEffect[lstEffects.SelectedIndex];
-                List<string> ListEffectActivation = ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex];
                 pgEffect.SelectedObject = ActiveEffect;
                 cboEffectType.Text = pgEffect.SelectedObject.ToString();
-
-                //Affect types.
-                cbAffectSelf.Checked = ListEffectActivation.Contains(cbAffectSelf.Text);
-                cbAffectSquad.Checked = ListEffectActivation.Contains(cbAffectSquad.Text);
-                cbAffectAura.Checked = ListEffectActivation.Contains(cbAffectAura.Text);
-                cbAffectEnemy.Checked = ListEffectActivation.Contains(cbAffectEnemy.Text);
-                cbAffectSquadEnemy.Checked = ListEffectActivation.Contains(cbAffectSquadEnemy.Text);
-                cbAffectAuraEnemy.Checked = ListEffectActivation.Contains(cbAffectAuraEnemy.Text);
-                cbAffectAll.Checked = ListEffectActivation.Contains(cbAffectAll.Text);
-                cbAffectALLAllies.Checked = ListEffectActivation.Contains(cbAffectALLAllies.Text);
-                cbAffectAllEnemy.Checked = ListEffectActivation.Contains(cbAffectAllEnemy.Text);
 
                 txtRangeValue.Enabled = cbAffectAura.Checked | cbAffectAuraEnemy.Checked;
                 if (txtRangeValue.Enabled)
@@ -356,11 +347,46 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
             }
             else
             {
-                gbAffectedTypes.Enabled = false;
                 gbLifetimeTypes.Enabled = false;
             }
 
             AllowEvents = true;
+        }
+
+        private void UpdateActivationTarget(object sender, EventArgs e)
+        {
+            if (!AllowEvents || lstActivations.SelectedItems.Count == 0)
+            {
+                return;
+            }
+
+            BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[lstActivations.SelectedIndex];
+            foreach (CheckBox TargetCheckBox in GetTargetCheckBoxes())
+            {
+                if (TargetCheckBox == sender && TargetCheckBox.Checked)
+                {
+                    ActiveSkillActivation.Target = AutomaticSkillTargetType.DicDefaultTarget[TargetCheckBox.Text].Copy();
+                }
+            }
+
+            ShowActivationTarget(ActiveSkillActivation);
+        }
+
+        private void ShowActivationTarget(BaseSkillActivation ActiveSkillActivation)
+        {
+            AllowEvents = false;
+            foreach (CheckBox TargetCheckBox in GetTargetCheckBoxes())
+            {
+                TargetCheckBox.Checked = TargetCheckBox.Text == ActiveSkillActivation.Target.TargetType;
+            }
+
+            txtRangeValue.Enabled = cbAffectAura.Checked || cbAffectAuraEnemy.Checked;
+            AllowEvents = true;
+        }
+
+        private List<CheckBox> GetTargetCheckBoxes()
+        {
+            return new List<CheckBox>() { cbAffectSelf, cbAffectSquad, cbAffectAura, cbAffectEnemy, cbAffectSquadEnemy, cbAffectAuraEnemy, cbAffectAll, cbAffectALLAllies, cbAffectAllEnemy };
         }
 
         private void UpdateEffect(object sender, EventArgs e)
@@ -372,27 +398,6 @@ namespace ProjectEternity.Editors.UnitAbilityEditor
             {
                 BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[lstActivations.SelectedIndex];
                 BaseEffect ActiveEffect = ActiveSkillActivation.ListEffect[lstEffects.SelectedIndex];
-
-                ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Clear();
-
-                if (cbAffectSelf.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectSelf.Text);
-                if (cbAffectSquad.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectSquad.Text);
-                if (cbAffectAura.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectAura.Text);
-                if (cbAffectEnemy.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectEnemy.Text);
-                if (cbAffectSquadEnemy.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectSquadEnemy.Text);
-                if (cbAffectAuraEnemy.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectAuraEnemy.Text);
-                if (cbAffectAll.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectAll.Text);
-                if (cbAffectALLAllies.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectALLAllies.Text);
-                if (cbAffectAllEnemy.Checked)
-                    ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex].Add(cbAffectAllEnemy.Text);
 
                 if (rbLifetimePermanent.Checked)
                 {

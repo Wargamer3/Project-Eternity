@@ -58,7 +58,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
-            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), new PoisonDamageEffect(Params, _BattleAnimation), IconHolder.Icons.sprCreaturePoison);
+            SorcererStreetBattleEndRequirement PoisonRequirement = new SorcererStreetBattleEndRequirement(Params);
+            PoisonRequirement.RunsWhenDefeatedOrSuppressed = true;
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, PoisonRequirement, new PoisonDamageEffect(Params, _BattleAnimation), IconHolder.Icons.sprCreaturePoison);
             const string PoisonMessage = "Afflicted with \"Poison\"";
 
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)

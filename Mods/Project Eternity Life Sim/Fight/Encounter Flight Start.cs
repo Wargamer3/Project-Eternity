@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Stage == Stages.OfferReactions)
             {
-                Encounter.WatchMovement(Flyer, true, out OpeningReactions);
+                Encounter.WatchMovement(Flyer, true, false, false, out OpeningReactions);
                 Stage = Stages.StartFlight;
             }
 

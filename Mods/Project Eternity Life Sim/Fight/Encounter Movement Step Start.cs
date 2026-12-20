@@ -1,7 +1,11 @@
+using System.Collections.Generic;
+
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// The start of a move action made with a movement step: the combatants watching the mover react first, and the step starts unless one of them interrupts the move.
+    /// A Stride on the ground goes as the spells cast as it started leave it, as illusions that make every square difficult terrain, and a Stride or a Leap
+    /// a spell propels carries on once it ends.
     /// </summary>
     public sealed class EncounterMovementStepStart : EncounterSequence
     {
@@ -9,16 +13,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly OverworldEncounter Encounter;
         private readonly PlayerCharacter Mover;
-        private readonly AutomatedAction MovementStep;
+        private readonly List<AutomatedAction> ListMovementStep;
         private readonly bool ProvokesReactions;
+        private readonly bool IsStride;
+        private readonly bool IsLeap;
+        // The path of a Stride on the ground, the first movement step. Null for another move.
+        private readonly FollowPath StridePath;
         private Stages Stage;
         private EncounterMovementReactions OpeningReactions;
 
-        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, AutomatedAction MovementStep, bool ProvokesReactions)
+        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, AutomatedAction MovementStep, bool ProvokesReactions, bool IsStride)
         {
             this.Encounter = Encounter;
             this.Mover = Mover;
-            this.MovementStep = MovementStep;
+            ListMovementStep = new List<AutomatedAction>();
+            ListMovementStep.Add(MovementStep);
+            this.ProvokesReactions = ProvokesReactions;
+            this.IsStride = IsStride;
+            Stage = Stages.OfferReactions;
+        }
+
+        // A Stride on the ground, whose path a spell cast as it starts can change.
+        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, FollowPath StridePath)
+        {
+            this.Encounter = Encounter;
+            this.Mover = Mover;
+            ListMovementStep = new List<AutomatedAction>();
+            ListMovementStep.Add(StridePath);
+            this.StridePath = StridePath;
+            ProvokesReactions = true;
+            IsStride = true;
+            Stage = Stages.OfferReactions;
+        }
+
+        // A Leap, which a spell cast as it starts can propel.
+        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, EncounterJumpStep Leap)
+        {
+            this.Encounter = Encounter;
+            this.Mover = Mover;
+            ListMovementStep = new List<AutomatedAction>();
+            ListMovementStep.Add(Leap);
+            ProvokesReactions = true;
+            IsLeap = true;
+            Stage = Stages.OfferReactions;
+        }
+
+        // A move action whose movement is followed by more steps, such as the check that ends a Sneak.
+        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, List<AutomatedAction> ListMovementStep, bool ProvokesReactions)
+        {
+            this.Encounter = Encounter;
+            this.Mover = Mover;
+            this.ListMovementStep = ListMovementStep;
             this.ProvokesReactions = ProvokesReactions;
             Stage = Stages.OfferReactions;
         }
@@ -27,7 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Stage == Stages.OfferReactions)
             {
-                Encounter.WatchMovement(Mover, ProvokesReactions, out OpeningReactions);
+                Encounter.WatchMovement(Mover, ProvokesReactions, IsStride, IsLeap, out OpeningReactions);
                 Stage = Stages.StartStep;
             }
 
@@ -47,7 +92,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            Encounter.StartMovementStep(Mover, MovementStep);
+            if (StridePath != null)
+            {
+                if (Encounter.IsChoosingStrideDestination(Mover, StridePath))
+                {
+                    return;
+                }
+
+                FollowPath HinderedPath = Encounter.GetHinderedStridePath(Mover, StridePath);
+                ListMovementStep[0] = HinderedPath;
+                Encounter.AddPropelledMovement(Mover, ListMovementStep, HinderedPath);
+            }
+            else if (IsLeap)
+            {
+                Encounter.AddPropelledMovement(Mover, ListMovementStep, null);
+            }
+
+            Encounter.StartMovementSteps(Mover, ListMovementStep);
             IsComplete = true;
         }
     }

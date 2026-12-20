@@ -41,6 +41,7 @@ namespace ProjectEternity.Core.Graphics
         private readonly EffectParameter DiffuseTextureParameter;
         private readonly EffectParameter EmissiveMapParameter;
         private readonly EffectParameter MaterialEmissiveParameter;
+        private readonly EffectParameter ModelOpacityParameter;
 
         internal Effect MaterialEffect { get { return Compiled; } }
 
@@ -78,7 +79,9 @@ namespace ProjectEternity.Core.Graphics
                 DiffuseTextureParameter = Parameter("DiffuseTexture");
                 EmissiveMapParameter = Optional("EmissiveMap");
                 MaterialEmissiveParameter = Optional("MaterialEmissive");
+                ModelOpacityParameter = Parameter("ModelOpacity");
                 UvOffsetParameter.SetValue(Vector2.Zero);
+                ModelOpacityParameter.SetValue(1f);
                 SetModelLight(ModelLight.Unlit);
                 DiffuseColorParameter.SetValue(new Vector4(Diffuse, Alpha));
                 DiffuseTextureParameter.SetValue(Texture);
@@ -96,6 +99,12 @@ namespace ProjectEternity.Core.Graphics
             {
                 return Compiled.CurrentTechnique.Passes;
             }
+        }
+
+        // Below 1, the drawn alpha is scaled by Opacity: the caller draws the model blended for it to show through.
+        public void SetOpacity(float Opacity)
+        {
+            ModelOpacityParameter.SetValue(Opacity);
         }
 
         public void Prepare(Matrix WorldMatrix, Matrix ViewMatrix, Matrix ProjectionMatrix, Matrix[] BoneMatrices)

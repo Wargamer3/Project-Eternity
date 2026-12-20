@@ -47,31 +47,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int S = 0; S < SkillCount; ++S)
             {
                 BaseAutomaticSkill LoadedSkill = new BaseAutomaticSkill(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget);
-                InitSkillChainTarget(LoadedSkill, DicAutomaticSkillTarget);
                 ListActiveSkill.Add(LoadedSkill);
-            }
-        }
-
-        private void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
-        {
-            foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
-            {
-                foreach (BaseSkillActivation ActiveSkillActivation in ActiveSkillLevel.ListActivation)
-                {
-                    for (int E = 0; E < ActiveSkillActivation.ListEffect.Count; ++E)
-                    {
-                        if (ActiveSkillActivation.ListEffect[E] is SorcererStreetEffect)
-                        {
-                            ActiveSkillActivation.ListEffectTarget[E].Add(SorcererStreetAutomaticTargetType.SelfTargetType);
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget[SorcererStreetAutomaticTargetType.SelfTargetType]);
-                        }
-
-                        foreach (BaseAutomaticSkill ActiveFollowingSkill in ActiveSkillActivation.ListEffect[E].ListFollowingSkill)
-                        {
-                            InitSkillChainTarget(ActiveFollowingSkill, DicAutomaticSkillTarget);
-                        }
-                    }
-                }
             }
         }
 

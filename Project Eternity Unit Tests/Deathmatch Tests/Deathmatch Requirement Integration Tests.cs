@@ -44,8 +44,7 @@ namespace ProjectEternity.UnitTests
             BaseSkillLevel TestSkillLevel = new BaseSkillLevel();
             BaseSkillActivation TestSkillActivation = new BaseSkillActivation();
 
-            TestSkillActivation.ListEffectTarget.Add(new List<string>() { "Self" });
-            TestSkillActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { DummyMap.Params.DicAutomaticSkillTarget[EffectActivationSelf.Name].Copy() });
+            TestSkillActivation.Target = DummyMap.Params.DicAutomaticSkillTarget[EffectActivationSelf.Name].Copy();
             TestSkillActivation.ActivationPercentage = 100;
             TestSkillActivation.ListRequirement.Add(Requirement);
 

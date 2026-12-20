@@ -108,6 +108,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
 
                         BattleSight.Apply(Owner.Session.Controlled, ListSeen, ListWalls, SelectedTile);
+                        BattleSight.HideUndetected(Owner.Session.Controlled, ListSeen);
                     }
                 }
             }

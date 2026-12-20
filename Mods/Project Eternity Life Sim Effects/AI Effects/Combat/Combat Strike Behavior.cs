@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -6,10 +7,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// Attacks the hostile its posture picks, the nearest one by default: enters a useful stance first, heals an ally at half its Hit Points or less, then prefers a capability that hits several hostiles,
     /// the capability that deals the most damage, a thrown weapon and a strike pair over a plain strike. A crossbow is reloaded before it shoots.
-    /// A third plain Strike needs a weapon that lowers the multiple attack penalty or a target nearly down; otherwise the last action is defensive.
+    /// A third plain Strike needs a weapon that lowers the multiple attack penalty or a target nearly down; otherwise the last action is defensive: Hide when
+    /// the owner has cover or concealment, a step away from melee for a ranged attacker, or a raised shield.
+    /// It turns itself invisible when its spells allow and the estimate favors it, keeping an invisibility that ends on a hostile action until its next turn,
+    /// and Seeks a hidden target first when that beats attacking through the flat check.
     /// </summary>
     public sealed class CombatStrikeBehavior : CombatTurnBehavior
     {
+        // The share of a hostile's attack rolls, in percent, that a raised shield's +2 circumstance bonus to AC turns into misses.
+        private const int RaisedShieldMissPercent = 10;
+
         public CombatStrikeBehavior()
             : base("Combat Strike", 40)
         {
@@ -66,6 +73,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            CombatCapabilityStep InvisibilityStep = PlanAIInvisibilityCapability(AITarget, StrikeWeapon);
+            if (InvisibilityStep != null)
+            {
+                ListSteps.Add(InvisibilityStep);
+                return ListSteps;
+            }
+
+            // An attack would end the invisibility cast this turn at once: it waits for the next turn, which opens with an attack on a target off-guard to it.
+            if (Owner.ActiveSpells.HasOwnSpellCastThisTurnEndingOnHostileAction())
+            {
+                return ListSteps;
+            }
+
+            CombatCapabilityStep SeekStep = PlanAISeekHiddenTarget(AITarget, StrikeWeapon);
+            if (SeekStep != null)
+            {
+                ListSteps.Add(SeekStep);
+                return ListSteps;
+            }
+
             CombatCapabilityStep MultiTargetStep = PlanAIMultiTargetCapability();
             if (MultiTargetStep != null)
             {
@@ -101,7 +128,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // After two Strikes, another one takes the full multiple attack penalty and rarely hits. It is still worth it with a weapon that lowers that penalty,
             // such as an agile one, or against a target nearly down. Otherwise the last action steps a ranged attacker out of melee or raises a shield.
-            if (Owner.Combat.StrikesThisTurn >= 2 && GetAIStrikePenalty(Owner, StrikeWeapon) >= PracticeMath.MapPenalty(2) && !IsNearlyDown(AITarget))
+            if (Owner.Combat.StrikesThisTurn >= 2 && !IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
             {
                 CombatTurnStep DefensiveStep = PlanAIDefensiveAction(StrikeWeapon);
                 if (DefensiveStep != null)
@@ -124,18 +151,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>
         /// The multiple attack penalty of the owner's next Strike with the weapon, after the weapon's traits, such as agile, lower it.
         /// </summary>
-        private static int GetAIStrikePenalty(PlayerCharacter Owner, Weapon StrikeWeapon)
+        private static int GetAIStrikePenalty(PlayerCharacter Owner, Weapon StrikeWeapon, int StrikesMade)
         {
-            int Penalty = PracticeMath.MapPenalty(Owner.Combat.StrikesThisTurn);
+            int Penalty = PracticeMath.MapPenalty(StrikesMade);
             StrikeWeapon.EnsureTraits();
             if (StrikeWeapon.ListTraits == null)
             {
                 return Penalty;
             }
 
-            StrikeRoll Roll = new StrikeRoll { Who = Owner, Weapon = StrikeWeapon, StrikesAlreadyMade = Owner.Combat.StrikesThisTurn, UntypedPenalty = Penalty };
+            StrikeRoll Roll = new StrikeRoll { Who = Owner, Weapon = StrikeWeapon, StrikesAlreadyMade = StrikesMade, UntypedPenalty = Penalty };
             LifeSimCombatOperations.RunTraits(StrikeWeapon.ListTraits, Roll);
             return Roll.UntypedPenalty;
+        }
+
+        // A Strike after the second of the turn is worth it with a weapon that lowers the multiple attack penalty, such as an agile one, or against a target nearly down.
+        private static bool IsThirdStrikeWorthAI(PlayerCharacter Owner, Weapon StrikeWeapon, PlayerCharacter AITarget)
+        {
+            return GetAIStrikePenalty(Owner, StrikeWeapon, 2) < PracticeMath.MapPenalty(2) || IsNearlyDown(AITarget);
+        }
+
+        // How many of the actions given the owner spends on Strikes: up to the second Strike of the turn, or all of them when a third Strike is worth it.
+        private static int GetAIStrikeCount(PlayerCharacter Owner, Weapon StrikeWeapon, PlayerCharacter AITarget, int Actions)
+        {
+            if (IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
+            {
+                return Actions;
+            }
+
+            return Math.Max(0, Math.Min(Actions, 2 - Owner.Combat.StrikesThisTurn));
         }
 
         // A quarter of its Hit Points or less.
@@ -145,8 +189,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The last action of a turn that has no worthwhile Strike left: a ranged attacker within a hostile's melee reach steps away from it,
-        /// otherwise a shield is raised. Null when neither applies.
+        /// The last action of a turn that has no worthwhile Strike left: a ranged attacker within a hostile's melee reach steps away from it; otherwise a Hide
+        /// when it beats a raised shield, otherwise a raised shield. Null when none applies.
+        /// Hidden, the owner makes the attacks of each hostile it hid from miss half the time on the DC 11 flat check: a Hide is worth half its chance to succeed.
+        /// A raised shield's +2 to AC turns about 2 attack rolls in 20 into misses.
         /// </summary>
         private CombatTurnStep PlanAIDefensiveAction(Weapon StrikeWeapon)
         {
@@ -162,12 +208,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (Owner.Combat.HasShield && !Owner.Combat.RaisedShield)
+            bool CanRaiseShield = Owner.Combat.HasShield && !Owner.Combat.RaisedShield;
+            int ShieldMissPercent = 0;
+            if (CanRaiseShield)
+            {
+                ShieldMissPercent = RaisedShieldMissPercent;
+            }
+
+            CharacterCapability HideCapability = GetAICapability(EncounterHideEffect.Name);
+            int HideChance = GetAIHideChance();
+            if (HideCapability != null && HideChance > 0 && HideChance / 2 > ShieldMissPercent)
+            {
+                return new CombatCapabilityStep(Owner, Encounter, HideCapability, null, null);
+            }
+
+            if (CanRaiseShield)
             {
                 return new CombatRaiseShieldStep(Owner, Encounter);
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The chance, in percent, that a Hide of the owner succeeds, on average over the hostiles it can hide from: those that observe it, which it has cover
+        /// against or is concealed from. Its Stealth check, with the bonus of its cover, against the Perception DC of each; a natural 20 always succeeds and a natural 1 fails.
+        /// 0 when it can hide from none.
+        /// </summary>
+        private int GetAIHideChance()
+        {
+            PlayerCharacter Owner = Params.Owner;
+            Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
+            int ChanceTotal = 0;
+            int HostileCount = 0;
+            foreach (PlayerCharacter Hostile in Fight.Bodies)
+            {
+                if (!Fight.Relations.IsHostile(Owner, Hostile) || !EncounterHide.CanHideFrom(Fight, Hostile, Owner))
+                {
+                    continue;
+                }
+
+                int StealthModifier = Owner.Combat.GetStealthModifier() + StealthRules.GetCoverBonus(Fight, Hostile, Owner) - Owner.Combat.CircumstancePenalty("Stealth");
+                int NaturalNeeded = Hostile.Combat.GetPerceptionDC() - StealthModifier;
+                ChanceTotal += Math.Max(5, Math.Min(95, (21 - NaturalNeeded) * 5));
+                HostileCount++;
+            }
+
+            if (HostileCount == 0)
+            {
+                return 0;
+            }
+
+            return ChanceTotal / HostileCount;
         }
 
         // The nearest hostile whose melee Strike reaches the owner now, or null.
@@ -326,6 +418,104 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return BestHealingStep;
+        }
+
+        /// <summary>
+        /// A spell that makes the owner invisible, when the damage the hostiles would not deal it this round beats the damage of the Strikes it gives up:
+        /// those of the actions the cast takes, or of the whole turn for an invisibility that a hostile action ends, since it then waits for its next turn.
+        /// Null when it has none, is invisible already or the estimate doesn't favor it. StrikeWeapon is null when no Strike reaches the target this turn.
+        /// </summary>
+        private CombatCapabilityStep PlanAIInvisibilityCapability(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            if (ConditionRules.IsInvisible(Owner))
+            {
+                return null;
+            }
+
+            foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
+            {
+                int ActionCost = Owner.Combat.GetDiscountedActionCost(EncounterCapability);
+                if (Owner.Combat.ActionsLeft < ActionCost)
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                AIActionPreview InvisibilityPreview = GetAIPreview(EncounterCapability, Owner);
+                if (InvisibilityPreview.ExpectedDamageAvoided <= 0)
+                {
+                    continue;
+                }
+
+                int StrikesGivenUp = 0;
+                if (StrikeWeapon != null && InvisibilityPreview.EndsOnTargetHostileAction)
+                {
+                    StrikesGivenUp = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
+                }
+                else if (StrikeWeapon != null)
+                {
+                    StrikesGivenUp = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft) - GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - ActionCost);
+                }
+
+                int StrikeDamage = 0;
+                if (StrikeWeapon != null)
+                {
+                    StrikeDamage = FlatCheckAI.ScaleAIEstimate(Encounter.Fight, Owner, AITarget, WeaponStrikeEstimate.GetAverageHitDamage(Owner, StrikeWeapon, 0));
+                }
+
+                if (InvisibilityPreview.ExpectedDamageAvoided > StrikesGivenUp * StrikeDamage)
+                {
+                    return new CombatCapabilityStep(Owner, Encounter, EncounterCapability, Owner, null);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// A Seek on the space of a target hidden from the owner, so it is observed and its DC 11 flat check is gone, when the owner sees that space within 30 feet
+        /// and the Seek beats attacking through the flat check: the Strikes left after it, each passing the flat check half the time or always once the Seek finds
+        /// the target, against the Strikes its actions would make through the flat check. The behavior's own rule says how many of the actions are Strikes.
+        /// Not for a target the owner can't see at all, as an invisible one: Seek leaves it hidden.
+        /// </summary>
+        private CombatCapabilityStep PlanAISeekHiddenTarget(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            Skirmish Fight = Encounter.Fight;
+            if (AITarget == null || StrikeWeapon == null || EncounterAwareness.GetDetectionState(Fight, Owner, AITarget) != EncounterAwareness.DetectionStates.Hidden
+                || EncounterAwareness.IsUnseenBy(Owner, AITarget) || !Fight.Awareness.HasLastKnownPlace(Owner, AITarget))
+            {
+                return null;
+            }
+
+            CharacterCapability SeekCapability = GetAICapability(EncounterSeekEffect.Name);
+            Vector3 GuessedSpace = EncounterGuessedSpace.GetAIGuessedSpace(Fight, Owner, AITarget);
+            Vector3 Offset = GuessedSpace - Owner.Position;
+            Offset.Z = 0f;
+            if (SeekCapability == null || Offset.Length() > PracticeMath.ToUnits(30f) || !EncounterSeek.CanScan(Owner, EncounterSeek.Areas.Burst, GuessedSpace))
+            {
+                return null;
+            }
+
+            int StrikesWithoutSeek = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
+            int StrikesAfterSeek = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - 1);
+            if (StrikesAfterSeek * (100 + GetAISeekChance(Owner, AITarget)) <= StrikesWithoutSeek * 100)
+            {
+                return null;
+            }
+
+            return new CombatCapabilityStep(Owner, Encounter, SeekCapability, AITarget, null);
+        }
+
+        // The chance, in percent, that a Seek of the owner finds the creature: its Perception check succeeds against the creature's Stealth DC.
+        // A natural 20 always succeeds and a natural 1 fails.
+        private static int GetAISeekChance(PlayerCharacter Owner, PlayerCharacter Creature)
+        {
+            int NaturalNeeded = StealthRules.GetStealthDC(Creature) - StealthRules.GetPerceptionModifier(Owner);
+            return Math.Max(5, Math.Min(95, (21 - NaturalNeeded) * 5));
         }
 
         /// <summary>

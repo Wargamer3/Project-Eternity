@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Weapon TraitWeapon;
         // The capability the character has just used.
         public CharacterCapability UsedCapability;
+        // At the moments of a reaction to an attack or to damage: the creature the attack targets or the effect would damage, the character or another one.
+        public PlayerCharacter ThreatenedCreature;
     }
 
     // The two Strikes of a pair activity, once both are made. The first target is the opponent of the battle context.
@@ -41,17 +43,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SelectedNatural;
     }
 
-    // The attack the character is the target of, and the reaction it uses against it.
+    // The attack the character reacts to, made against it or against another creature of the fight, and the reaction it uses.
     public class LifeSimTargetedAttackContext
     {
+        // The attack is a Strike rather than a spell attack, and a ranged attack rather than a melee one.
+        public bool IsStrike;
+        public bool IsRanged;
+        // The degree of the attack, at the moments once it is rolled.
+        public StrikeDegree Degree;
         public TargetedAttackReaction UsedReaction;
-        // What the defender does once the attack missed, for the game to play. Written by an effect when the attack missed.
-        public EncounterSequence MissSequence;
+        // What the reaction does after the attack, for the game to play, as a Step away. Written by an effect of the reaction.
+        public EncounterSequence ReactionSequence;
     }
 
-    // The move of an opponent the character reacts to.
+    // The damage an effect would deal to a creature, rolled with its save known and before resistances, and the reactions used against that effect.
+    public class LifeSimIncomingDamageContext
+    {
+        public PlayerCharacter Source;
+        public Dictionary<string, int> DicDamageByType;
+        public DamageReactions Reactions;
+    }
+
+    // The move of another creature the character reacts to, an enemy or an ally.
     public class LifeSimMovementReactionContext
     {
+        // The move action is starting, before the mover has moved, and it is a Stride or a Leap.
+        public bool StartsMoveAction;
+        public bool IsStride;
+        public bool IsLeap;
         public string ReactionName;
         // The reaction Strike an effect started, for the game to wait for. Null when the character does not react.
         public EncounterReactionStrike StartedStrike;
@@ -129,6 +148,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Spell.Defenses Defense;
         // Null for a spell without a target, such as an emanation, and while the cast is checked before its target is chosen.
         public PlayerCharacter Target;
+        // What triggered a reaction spell: the creature whose action did, and for an attack the creature it targets. Null for a spell cast with actions.
+        public ReactionTrigger Trigger;
         // Starts at the range of the spell. An effect sets it for a spell whose range depends on the actions spent.
         public int RangeFeet;
         // Start at the area of the spell and 1 target. An effect sets them for a spell whose area or targets depend on the actions spent or the rank.
@@ -200,6 +221,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
+    // The spell casts under way. A reaction spell cast while another spell resolves, as against that spell's save, is cast with a context of its own:
+    // the spell it interrupts finds its context again once the reaction is cast.
+    public class LifeSimSpellCasts
+    {
+        private readonly List<LifeSimSpellCastContext> ListCastContext;
+
+        public LifeSimSpellCasts()
+        {
+            ListCastContext = new List<LifeSimSpellCastContext>();
+            ListCastContext.Add(new LifeSimSpellCastContext());
+        }
+
+        public LifeSimSpellCastContext GetCurrentContext()
+        {
+            return ListCastContext[ListCastContext.Count - 1];
+        }
+
+        public void BeginReactionCast()
+        {
+            ListCastContext.Add(new LifeSimSpellCastContext());
+        }
+
+        public void EndReactionCast()
+        {
+            ListCastContext.RemoveAt(ListCastContext.Count - 1);
+        }
+    }
+
     public class EffectActivationContext
     {
         public CharacterCapability ActivatedAction;
@@ -249,6 +298,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Average damage a spell or other capability deals to the target, and average Hit Points it restores to it.
         public int ExpectedDamage;
         public int ExpectedHealing;
+        // Average damage the hostiles are expected not to deal to the target this round, as when a spell makes it invisible.
+        public int ExpectedDamageAvoided;
+        // What the capability gives the target ends once the target uses a hostile action, as invisibility.
+        public bool EndsOnTargetHostileAction;
     }
 
     public class LifeSimCharacterParams
@@ -263,12 +316,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly LifeSimTurnEndContext TurnEndContext;
         public readonly LifeSimArenaContext ArenaContext;
         public readonly LifeSimAreaDamageContext AreaDamageContext;
+        public readonly LifeSimIncomingDamageContext IncomingDamageContext;
         public readonly LifeSimShovePushContext ShovePushContext;
         public readonly LifeSimMovementContestContext MovementContestContext;
         public readonly LifeSimWeaponPropertiesContext WeaponPropertiesContext;
-        public readonly LifeSimSpellCastContext SpellCastContext;
+        public readonly LifeSimSpellCasts SpellCasts;
         public readonly EffectActivationContext ActivationContext;
         public AIActionPreview AIActionPreview;
+        // The context of the spell cast under way, which a reaction spell cast meanwhile replaces until it is cast.
+        public LifeSimSpellCastContext SpellCastContext
+        {
+            get
+            {
+                return SpellCasts.GetCurrentContext();
+            }
+        }
 
         public PlayerOverseer User;
         public LifeSimMap ActiveMap => CurrentMapInfo.MapMapContainer.ActiveMap;
@@ -382,10 +444,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TurnEndContext = new LifeSimTurnEndContext();
             ArenaContext = new LifeSimArenaContext();
             AreaDamageContext = new LifeSimAreaDamageContext();
+            IncomingDamageContext = new LifeSimIncomingDamageContext();
             ShovePushContext = new LifeSimShovePushContext();
             MovementContestContext = new LifeSimMovementContestContext();
             WeaponPropertiesContext = new LifeSimWeaponPropertiesContext();
-            SpellCastContext = new LifeSimSpellCastContext();
+            SpellCasts = new LifeSimSpellCasts();
             ActivationContext = new EffectActivationContext();
         }
 
@@ -403,10 +466,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TurnEndContext = Clone.TurnEndContext;
             ArenaContext = Clone.ArenaContext;
             AreaDamageContext = Clone.AreaDamageContext;
+            IncomingDamageContext = Clone.IncomingDamageContext;
             ShovePushContext = Clone.ShovePushContext;
             MovementContestContext = Clone.MovementContestContext;
             WeaponPropertiesContext = Clone.WeaponPropertiesContext;
-            SpellCastContext = Clone.SpellCastContext;
+            SpellCasts = Clone.SpellCasts;
             ActivationContext = new EffectActivationContext(Clone.ActivationContext);
         }
 

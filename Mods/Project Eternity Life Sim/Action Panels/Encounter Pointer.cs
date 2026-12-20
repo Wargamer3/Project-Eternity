@@ -34,7 +34,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Nearest = Distance;
             foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
             {
-                if (Combatant == null || Combatant.CurrentHP <= 0 || Combatant.Combat.HiddenFromBattle || !Encounter.Fight.Relations.IsHostile(Attacker, Combatant))
+                if (Combatant == null || Combatant.CurrentHP <= 0 || Combatant.Combat.HiddenFromBattle || !Encounter.Fight.Relations.IsHostile(Attacker, Combatant)
+                    || !EncounterAwareness.CanTarget(Encounter.Fight, Attacker, Combatant))
                 {
                     continue;
                 }

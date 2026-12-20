@@ -11,8 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string CardMovementAsset = "Animations/Sorcerer Street/Card Movement.pea";
         public const string CreatureRelocationLandingAsset = "Animations/Sorcerer Street/Creature Relocation Landing.pea";
         public const string CreatureRelocationAsset = "Animations/Sorcerer Street/Creature Relocation.pea";
-
-        private const float EffectScale = 0.2f;
+        public const string CastleLapAsset = "Animations/Sorcerer Street/Castle Lap.pea";
 
         private readonly SorcererStreetMap Map;
         private readonly List<LandEffect> ListLandEffect;
@@ -64,8 +63,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (LandEffect ActiveLandEffect in ListLandEffect)
             {
-                Vector3 TerrainPosition = ActiveLandEffect.Territory.WorldPosition;
-                Matrix World = Matrix.CreateScale(EffectScale) * Matrix.CreateTranslation(TerrainPosition.X, TerrainPosition.Z, TerrainPosition.Y);
+                Vector3 TerrainCenter = Map.GetTerritoryCenter(ActiveLandEffect.Territory);
+                Matrix World = Matrix.CreateScale(Map.GetNativeToBoardScale()) * Matrix.CreateTranslation(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y);
                 ActiveLandEffect.Animation.AdvanceTo(ActiveLandEffect.ElapsedSeconds);
                 ActiveLandEffect.Animation.Draw(Device, World, View, Projection);
             }

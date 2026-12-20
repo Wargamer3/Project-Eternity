@@ -50,7 +50,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard Target = LocalContext.SelfCreature.Creature;
             Target.MaxHP = Math.Min(100, Target.MaxHP + 20);
             Target.CurrentHP = Math.Min(Target.MaxHP, Target.CurrentHP + 20);
-            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetBattleEndRequirement(Params), new PoisonDamageEffect(Params), IconHolder.Icons.sprCreaturePoison);
+            SorcererStreetBattleEndRequirement MutationRequirement = new SorcererStreetBattleEndRequirement(Params);
+            MutationRequirement.RunsWhenDefeatedOrSuppressed = true;
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, MutationRequirement, new PoisonDamageEffect(Params), IconHolder.Icons.sprCreaturePoison);
             return "Mutation";
         }
 

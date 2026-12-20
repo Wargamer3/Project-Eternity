@@ -28,6 +28,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
+        public override bool CanActicateManually(string ManualActivationName)
+        {
+            SorcererStreetBattleContext BattleContext = Params.GlobalContext;
+            return ManualActivationName == SkillRequirementName && BattleContext.CanUseDefeatAbilities(BattleContext.SelfCreature);
+        }
+
         public override BaseSkillRequirement Copy()
         {
             return new SorcererStreetItemDefeatRewardsRequirement(Params);

@@ -72,9 +72,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Vector3 GlowColor;
         // Invisible until the spell user takes a move action on its turn, and concealed while it moves.
         public bool InvisibleUntilMoveAction;
+        // The spell ends once a creature it affects completes a hostile action, as invisibility. HostileActionUsed is set when one uses it.
+        public bool EndsOnHostileAction;
+        public bool HostileActionUsed;
         public bool ConcealedWhileMoving;
         // Concealed while not in bright light.
         public bool ConcealedOutsideBrightLight;
+        // The concealment the spell gives still shows where the creatures are: they can't use it to Hide or Sneak.
+        public bool LeavesLocationObvious;
+        // The flat check DC the attacks of each range against the creatures ask, as 11 for ranged attacks against a creature a cloak of mist has treated as hidden.
+        // 0 for none.
+        public int MeleeAttackFlatCheck;
+        public int RangedAttackFlatCheck;
+        // What the one attack the spell's bonuses to attacks are for is made with (ReactionTrigger.GetAttackSource), as an ally's next Strike with the weapon a spell
+        // reloaded: the spell ends once such an attack is rolled. Empty for a spell whose bonuses count for every attack.
+        public string AttackSource;
+        // The spell user's companion that rides on the creature the spell affects while it lasts, sheltering it, and where that creature stood when last seen,
+        // which the companion follows. Null for a spell without one.
+        public PlayerCharacter CarriedCompanion;
+        public PlayerCharacter Carrier;
+        public Vector3 CarrierPosition;
         // The light the spell sheds or takes away. Null for a spell that changes no light.
         public SpellLight Light;
         // The vision the spell gives the creatures it affects, and whether they see invisible creatures, as concealed.
@@ -98,6 +115,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListModifier = new List<ActiveSpellModifier>();
             ListSummoned = new List<PlayerCharacter>();
             ListAnchored = new List<PlayerCharacter>();
+            AttackSource = string.Empty;
         }
 
         // True when the effects of the spell gave it something that lasts. A spell without them ends once it is cast.
@@ -106,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FlightRule != null || Form != null || SummonsCreature || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListZone.Count > 0 || ListResistance.Count > 0
                 || ListSaveModifier.Count > 0 || GlowColor != Vector3.Zero || InvisibleUntilMoveAction || ConcealedWhileMoving || ConcealedOutsideBrightLight
                 || Light != null || Vision != CreatureVision.Visions.Normal || SeesInvisible || ListModifier.Count > 0 || TemporaryHitPoints > 0 || RepeatsOnSustain || HoldsConditions
-                || ActsOnTurns || PlacesZonesOnResult || ActsOnEnd;
+                || ActsOnTurns || PlacesZonesOnResult || ActsOnEnd || MeleeAttackFlatCheck > 0 || RangedAttackFlatCheck > 0;
         }
 
         // A spell can be Sustained once per turn, the turn it is cast included, when its duration is sustained, when its skills act when it is Sustained,

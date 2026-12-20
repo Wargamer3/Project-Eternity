@@ -51,6 +51,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return StartEncounterStrike(Context, true, Contact).DamageDealt;
         }
 
+        // A swung Strike at a space the attacker guessed, at the creature it can't detect found there (EncounterGuessedSpace).
+        internal int MakeAtGuessedSpace(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, bool UseLethalDamage, StrikeContact Contact)
+        {
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 1, string.Empty, false, UseLethalDamage, null, null, false, null, null, 0f, 0, false, true);
+            if (Context == null)
+            {
+                return 0;
+            }
+
+            return StartEncounterStrike(Context, true, Contact).DamageDealt;
+        }
+
+        // A Strike at a guessed space with no creature in it: the action is spent, the Strike counts for the multiple attack penalty and as a hostile action,
+        // and the attacker shows where it is. The log says only that it missed.
+        public void MissGuessedSpace(PlayerCharacter Attacker, Weapon Attack)
+        {
+            Field.LastDamage = 0;
+            Field.LastDegree = StrikeDegree.Failure;
+            Attacker.Combat.SpendStealthyEncounterActions(1, Attacker.Combat.CanSpendQuickenedStrike());
+            Attacker.ActiveSpells.NoteHostileAction();
+            Field.Awareness.RevealActing(Field, Attacker);
+            Attacker.Combat.StrikesThisTurn++;
+            Attacker.Combat.Attacked = true;
+            if (Field.Acting == Attacker)
+            {
+                Attacker.Combat.RecordStrikeMiss(Attack);
+            }
+
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range && Attack.Reload > 0)
+            {
+                Attacker.Combat.Loaded = false;
+            }
+
+            Field.Report(EncounterGuessedSpace.CreateMissLine(Attacker, Attack.Name));
+        }
+
         // Plays the prepared Strike. When the target has a question to answer, the Strike stays with the target's encounter, which plays the rest once the answer is written.
         private EncounterStrike StartEncounterStrike(StrikeContext Context, bool TargetReactsToHit)
         {
@@ -116,10 +152,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.RunFeatDamage(Attacker.ListFeat, Roll);
             FightRoll.RunDamage(Attacker.Class.ListTraits, Roll);
             int Damage = GetHitDamage(Roll, StrikeDegree.Success, 0);
-            int AllDamageReduction = 0;
-            Damage = FightRoll.ApplyTypedResistance(Target, Attack.DamageType, Damage, Roll.IsMagical, Roll.ListStrikeMaterial, 0, Roll.GetResistanceBypass(Attack.DamageType), ref AllDamageReduction);
+            Damage = FightRoll.ApplyResistance(Target, Attack.DamageType, Damage, Roll.ListStrikeMaterial, 0, Roll.GetResistanceBypass(Attack.DamageType));
             bool Nonlethal = Roll.NonlethalStrike || FightRoll.IsNonlethal(Roll, "Hit", null, 2);
-            return FightRoll.ApplyHurt(Target, Damage - AllDamageReduction, Nonlethal);
+            return FightRoll.ApplyHurt(Target, Damage, Nonlethal);
         }
 
         /// <summary>
@@ -175,24 +210,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Applies rolled Strikes against one target with their damage combined against its resistances. Each Strike reports its own result.
+        /// Applies rolled Strikes against one target with their damage combined against its resistances and the reactions to that damage. Each Strike reports its own result.
         /// A null entry is a Strike with nothing left to apply. Returns the damage dealt.
         /// </summary>
-        public int ApplyCombinedDamage(List<StrikeContext> ListContext)
+        public int ApplyCombinedDamage(PlayerCharacter Target, List<StrikeContext> ListContext, DamageReactions Reactions)
         {
-            int[] ArrayDamage = GetCombinedWeaponDamage(ListContext);
-            AddCombinedFormDamage(ListContext, ArrayDamage);
+            int[] ArrayDamage = GetCombinedDamage(Target, ListContext, Reactions).GetDamageByStrike(Target, ListContext.Count, Reactions);
             int TotalDamage = 0;
             for (int C = 0; C < ListContext.Count; C++)
             {
                 StrikeContext CombinedStrike = ListContext[C];
                 if (CombinedStrike != null)
                 {
-                    TotalDamage += ApplyStrike(CombinedStrike, ArrayDamage[C]);
+                    TotalDamage += ApplyStrike(CombinedStrike, ArrayDamage[C], Reactions);
                 }
             }
 
             return TotalDamage;
+        }
+
+        // The damage the rolled Strikes deal to the target together, by type, before its resistances: what the reactions to that damage are asked about.
+        public Dictionary<string, int> GetCombinedDamageByType(PlayerCharacter Target, List<StrikeContext> ListContext)
+        {
+            return GetCombinedDamage(Target, ListContext, new DamageReactions()).GetDamageByType();
+        }
+
+        private static StrikeDamageByType GetCombinedDamage(PlayerCharacter Target, List<StrikeContext> ListContext, DamageReactions Reactions)
+        {
+            StrikeDamageByType CombinedDamage = new StrikeDamageByType();
+            for (int C = 0; C < ListContext.Count; C++)
+            {
+                if (ListContext[C] != null)
+                {
+                    AddStrikeDamage(CombinedDamage, C, ListContext[C], Reactions.IgnoresPrecision(Target));
+                }
+            }
+
+            return CombinedDamage;
         }
 
         /// <summary>Prepares one Strike of a Strike pair, which already paid its cost. Null when the Strike cannot be made: LastResult says why.</summary>
@@ -202,96 +256,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PrepareStrike(Attacker, Target, Attack, Natural, DieFace, 0, Activity, false, UseLethalDamage, Augmentation, null, false, ResistanceBypass);
         }
 
-        /// <summary>Applies the two hits of a Strike pair on one target. Damage of the same kind is combined before the resistances of the target.</summary>
-        public void ApplyPairedHits(StrikeContext First, StrikeContext Second, out int FirstDamage, out int SecondDamage)
+        /// <summary>Applies the two hits of a Strike pair on one target. Damage of the same type is combined before the resistances of the target.</summary>
+        public void ApplyPairedHits(StrikeContext First, StrikeContext Second, DamageReactions Reactions, out int FirstDamage, out int SecondDamage)
         {
-            int AllDamageReduction = 0;
-            bool CombinesWeaponDamage = First.Roll.IsMagical == Second.Roll.IsMagical && First.Roll.HasSameStrikeMaterials(Second.Roll);
-            int FirstWeaponDamage;
-            int SecondWeaponDamage;
-            if (CombinesWeaponDamage)
-            {
-                int CombinedDamage = GetWeaponDamage(First, First.Damage + Second.Damage, ref AllDamageReduction);
-                SecondWeaponDamage = Math.Min(Second.Damage, CombinedDamage);
-                FirstWeaponDamage = CombinedDamage - SecondWeaponDamage;
-            }
-            else
-            {
-                FirstWeaponDamage = GetWeaponDamage(First, First.Damage, ref AllDamageReduction);
-                SecondWeaponDamage = GetWeaponDamage(Second, Second.Damage, ref AllDamageReduction);
-            }
-
-            int FirstExtra;
-            int SecondExtra;
-            if (CombinesWeaponDamage && First.AugmentedDamage != null && Second.AugmentedDamage != null && First.AugmentedDamage.Type == Second.AugmentedDamage.Type
-                && First.AugmentedDamage.IsMagical == Second.AugmentedDamage.IsMagical)
-            {
-                int CombinedExtra = GetAugmentedDamage(First, First.AugmentedAmount + Second.AugmentedAmount, ref AllDamageReduction);
-                SecondExtra = Math.Min(Second.AugmentedAmount, CombinedExtra);
-                FirstExtra = CombinedExtra - SecondExtra;
-            }
-            else
-            {
-                FirstExtra = GetAugmentedDamage(First, First.AugmentedAmount, ref AllDamageReduction);
-                SecondExtra = GetAugmentedDamage(Second, Second.AugmentedAmount, ref AllDamageReduction);
-            }
-
-            int FirstForm;
-            int SecondForm;
-            if (First.FormDamage != null && Second.FormDamage != null && First.FormDamage.Type == Second.FormDamage.Type)
-            {
-                int CombinedForm = GetFormDamage(First, First.FormAmount + Second.FormAmount, ref AllDamageReduction);
-                SecondForm = Math.Min(Second.FormAmount, CombinedForm);
-                FirstForm = CombinedForm - SecondForm;
-            }
-            else
-            {
-                FirstForm = GetFormDamage(First, First.FormAmount, ref AllDamageReduction);
-                SecondForm = GetFormDamage(Second, Second.FormAmount, ref AllDamageReduction);
-            }
-
-            int FirstTotal = FirstWeaponDamage + FirstExtra + FirstForm;
-            int FirstReduction = Math.Min(FirstTotal, AllDamageReduction);
-            FirstDamage = ApplyStrike(First, FirstTotal - FirstReduction);
-            SecondDamage = ApplyStrike(Second, SecondWeaponDamage + SecondExtra + SecondForm - (AllDamageReduction - FirstReduction));
+            List<StrikeContext> ListPair = new List<StrikeContext>();
+            ListPair.Add(First);
+            ListPair.Add(Second);
+            int[] ArrayDamage = GetCombinedDamage(First.Target, ListPair, Reactions).GetDamageByStrike(First.Target, 2, Reactions);
+            FirstDamage = ApplyStrike(First, ArrayDamage[0], Reactions);
+            SecondDamage = ApplyStrike(Second, ArrayDamage[1], Reactions);
         }
 
-        private static int[] GetCombinedWeaponDamage(List<StrikeContext> ListContext)
+        // Adds the damage of a rolled Strike to the damage its target takes by type: its weapon damage, without its precision damage when a reaction has the target
+        // ignore it, the damage of its augmentation and of the spell it delivers, and its extra packets.
+        private static void AddStrikeDamage(StrikeDamageByType TargetDamage, int StrikeIndex, StrikeContext Context, bool IgnoresPrecision)
         {
-            int[] ArrayDamage = new int[ListContext.Count];
-            bool[] ArrayCounted = new bool[ListContext.Count];
-            for (int R = 0; R < ListContext.Count; R++)
+            StrikeRoll Roll = Context.Roll;
+            string WeaponDamageType = Context.Attack.DamageType;
+            int WeaponDamage = Context.Damage;
+            if (IgnoresPrecision)
             {
-                StrikeContext First = ListContext[R];
-                if (First == null || First.Damage <= 0 || ArrayCounted[R])
-                {
-                    continue;
-                }
-
-                List<int> ListGroup = new List<int>();
-                int RawDamage = 0;
-                for (int G = R; G < ListContext.Count; G++)
-                {
-                    StrikeContext Context = ListContext[G];
-                    if (Context != null && Context.Damage > 0 && First.Roll.IsMagical == Context.Roll.IsMagical && First.Roll.HasSameStrikeMaterials(Context.Roll))
-                    {
-                        ListGroup.Add(G);
-                        RawDamage += Context.Damage;
-                        ArrayCounted[G] = true;
-                    }
-                }
-
-                int AllDamageReduction = 0;
-                int RemainingDamage = Math.Max(0, GetWeaponDamage(First, RawDamage, ref AllDamageReduction) - AllDamageReduction);
-                for (int G = ListGroup.Count - 1; G > 0; G--)
-                {
-                    int ResultIndex = ListGroup[G];
-                    ArrayDamage[ResultIndex] = Math.Min(ListContext[ResultIndex].Damage, RemainingDamage);
-                    RemainingDamage -= ArrayDamage[ResultIndex];
-                }
-                ArrayDamage[R] = RemainingDamage;
+                WeaponDamage = Math.Max(0, WeaponDamage - Roll.PrecisionDamage);
             }
-            return ArrayDamage;
+
+            TargetDamage.Add(StrikeIndex, WeaponDamageType, WeaponDamage, Roll.ListStrikeMaterial, Roll.GetResistanceBypass(WeaponDamageType));
+            if (Context.AugmentedDamage != null)
+            {
+                TargetDamage.Add(StrikeIndex, Context.AugmentedDamage.Type, Context.AugmentedAmount, null, Roll.GetResistanceBypass(Context.AugmentedDamage.Type));
+            }
+
+            if (Context.FormDamage != null)
+            {
+                TargetDamage.Add(StrikeIndex, Context.FormDamage.Type, Context.FormAmount, null, Roll.GetResistanceBypass(Context.FormDamage.Type));
+            }
+
+            for (int E = 0; E < Context.ListExtraDamage.Count; E++)
+            {
+                DamagePacket ExtraDamage = Context.ListExtraDamage[E];
+                TargetDamage.Add(StrikeIndex, ExtraDamage.Type, Context.ListExtraAmount[E], null, Roll.GetResistanceBypass(ExtraDamage.Type));
+            }
         }
 
         // The packets of the weapon Strike that apply on its degree, rolled, doubled on a critical hit except the ones that apply only then.
@@ -309,83 +312,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public int ApplyWithResistance(StrikeContext Context)
+        // Applies a rolled Strike against its target's resistances and the reactions to its damage.
+        public int ApplyWithResistance(StrikeContext Context, DamageReactions Reactions)
         {
-            int AllDamageReduction = 0;
-            int Damage = GetWeaponDamage(Context, Context.Damage, ref AllDamageReduction);
-            Damage += GetAugmentedDamage(Context, Context.AugmentedAmount, ref AllDamageReduction);
-            Damage += GetFormDamage(Context, Context.FormAmount, ref AllDamageReduction);
-            for (int E = 0; E < Context.ListExtraDamage.Count; E++)
-            {
-                DamagePacket ExtraDamage = Context.ListExtraDamage[E];
-                Damage += FightRoll.ApplyTypedResistance(Context.Target, ExtraDamage.Type, Context.ListExtraAmount[E], ExtraDamage.IsMagical, null, 0, Context.Roll.GetResistanceBypass(ExtraDamage.Type),
-                    ref AllDamageReduction);
-            }
-
-            return ApplyStrike(Context, Damage - AllDamageReduction);
+            List<StrikeContext> ListStrike = new List<StrikeContext>();
+            ListStrike.Add(Context);
+            return ApplyCombinedDamage(Context.Target, ListStrike, Reactions);
         }
 
-        private static void AddCombinedFormDamage(List<StrikeContext> ListContext, int[] ArrayDamage)
+        /// <summary>
+        /// A block takes the Strike's hit in the target's place, as a wooden double: the target takes only the damage the block can't hold, without the hit's other
+        /// effects. The Strike counts as made. Returns the damage dealt.
+        /// </summary>
+        public int ApplyAbsorbedStrike(StrikeContext Context, AttackAbsorber Absorber)
         {
-            int FirstIndex = -1;
-            int RawDamage = 0;
-            for (int R = 0; R < ListContext.Count; R++)
+            int RolledDamage = 0;
+            foreach (int TypeDamage in GetDamageByType(Context).Values)
             {
-                StrikeContext Context = ListContext[R];
-                if (Context != null && Context.FormDamage != null)
-                {
-                    if (FirstIndex < 0)
-                    {
-                        FirstIndex = R;
-                    }
-                    RawDamage += Context.FormAmount;
-                }
+                RolledDamage += TypeDamage;
             }
-            if (FirstIndex >= 0)
-            {
-                int AllDamageReduction = 0;
-                int RemainingDamage = GetFormDamage(ListContext[FirstIndex], RawDamage, ref AllDamageReduction) - AllDamageReduction;
-                for (int R = ListContext.Count - 1; R > FirstIndex; R--)
-                {
-                    StrikeContext Context = ListContext[R];
-                    if (Context != null)
-                    {
-                        int Damage = Math.Min(Context.FormAmount, RemainingDamage);
-                        ArrayDamage[R] += Damage;
-                        RemainingDamage -= Damage;
-                    }
-                }
-                ArrayDamage[FirstIndex] += RemainingDamage;
-            }
+
+            int Damage = FightRoll.ApplyHurt(Context.Target, Absorber.GetExcessDamage(RolledDamage));
+            AdvanceStrike(Context);
+            Field.LastDegree = Context.Degree;
+            Field.LastDamage = Damage;
+            Field.Report(new CombatLogLine().AddCombatant(Context.Attacker).AddText(" used ").AddAction(Context.Attack.Name).AddText(" on ").AddCombatant(Context.Target).AddText(": ")
+                .AddDegree(Context.Degree).AddText("."));
+            Field.ReportOutcome(new CombatLogLine().AddText("The " + Absorber.Name + " takes the blow: ").AddNumber(RolledDamage - Damage).AddText(" held, ").AddCombatant(Context.Target)
+                .AddText(" takes ").AddNumber(Damage).AddText(", ").AddNumber(Context.Target.CurrentHP).AddText(" HP left."));
+            return Damage;
         }
 
-        private static int GetFormDamage(StrikeContext Context, int Damage, ref int AllDamageReduction)
+        // The damage a rolled Strike deals to its target by type, before its resistances.
+        public Dictionary<string, int> GetDamageByType(StrikeContext Context)
         {
-            if (Context.FormDamage == null)
-            {
-                return 0;
-            }
-            string DamageType = Context.FormDamage.Type;
-            return FightRoll.ApplyTypedResistance(Context.Target, DamageType, Damage, Context.FormDamage.IsMagical, null, 0,
-                Context.Roll.GetResistanceBypass(DamageType), ref AllDamageReduction);
-        }
-
-        private static int GetWeaponDamage(StrikeContext Context, int Damage, ref int AllDamageReduction)
-        {
-            string DamageType = Context.Attack.DamageType;
-            return FightRoll.ApplyTypedResistance(Context.Target, DamageType, Damage, Context.Roll.IsMagical, Context.Roll.ListStrikeMaterial, 0,
-                Context.Roll.GetResistanceBypass(DamageType), ref AllDamageReduction);
-        }
-
-        private static int GetAugmentedDamage(StrikeContext Context, int Damage, ref int AllDamageReduction)
-        {
-            if (Context.AugmentedDamage == null)
-            {
-                return 0;
-            }
-            string DamageType = Context.AugmentedDamage.Type;
-            return FightRoll.ApplyTypedResistance(Context.Target, DamageType, Damage, Context.AugmentedDamage.IsMagical, null, 0,
-                Context.Roll.GetResistanceBypass(DamageType), ref AllDamageReduction);
+            List<StrikeContext> ListStrike = new List<StrikeContext>();
+            ListStrike.Add(Context);
+            return GetCombinedDamageByType(Context.Target, ListStrike);
         }
 
         /// <summary>
@@ -434,7 +397,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>Checks that the Strike can be made, spends its cost and prepares its roll. Null when the Strike cannot be made: LastResult says why.</summary>
         private StrikeContext PrepareStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int DieFace, int ActionCost,
             string Activity, bool Hold, bool UseLethalDamage, StrikeAugmentation Augmentation, CastableSpell StrikeSpell, bool TriggeredByMovement = false, SpellResistanceBypass ResistanceBypass = null,
-            EncounterWeaponFlight ThrownWeapon = null, float AreaReachFeet = 0f, int ExtraAttackPenalty = 0, bool UsesFortune = false)
+            EncounterWeaponFlight ThrownWeapon = null, float AreaReachFeet = 0f, int ExtraAttackPenalty = 0, bool UsesFortune = false, bool AtGuessedSpace = false)
         {
             Field.LastDamage = 0;
             Field.LastDegree = null;
@@ -442,6 +405,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Attacker == null || Target == null || Attack == null || Attacker.CurrentHP <= 0 || Target.CurrentHP <= 0)
             {
                 Field.LastResult = "No target.";
+                return null;
+            }
+
+            // A creature the attacker can't detect is struck only at a space the attacker guessed.
+            if (!AtGuessedSpace && !EncounterAwareness.CanTarget(Field, Attacker, Target))
+            {
+                Field.LastResult = "No target you can detect.";
                 return null;
             }
 
@@ -505,8 +475,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            // The margin keeps a target exactly at the reach within it despite rounding, as for a fixed range.
-            if (!Ranged && Distance > PracticeMath.ToUnits(ReachFeet + Attacker.Combat.ReachBonusFeet) + .01f)
+            // The same reach the encounter offers the target at, diagonal creatures and larger spaces included.
+            if (!Ranged && Distance > OverworldEncounter.GetMeleeReachUnits(Attacker, Target, Attack))
             {
                 Field.LastResult = "Out of reach.";
                 return null;
@@ -543,7 +513,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (ActionCost > 0)
             {
-                Attacker.Combat.SpendEncounterActions(ActionCost, UsesQuickenedAction);
+                // A creature that Strikes from hiding stays unseen until the Strike is rolled (RollStrikeAttack).
+                Attacker.Combat.SpendStealthyEncounterActions(ActionCost, UsesQuickenedAction);
             }
             int WeaponGripPenalty = Attacker.Combat.GetWeaponGripPenalty(Attack);
             if (ThrownWeapon != null)
@@ -555,6 +526,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.Who = Who;
             Roll.Attacker = Attacker;
             Roll.Weapon = Attack;
+            // What the weapon is made of counts for the Strike, as a metal blade a field of magnetism repels.
+            Roll.AddStrikeMaterial(Attack.Material);
             Roll.ResistanceBypass = ResistanceBypass;
             if (Augmentation != null)
             {
@@ -617,8 +590,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.NonlethalStrike = false;
             }
             Roll.RaiseCircumstancePenalty(WeaponGripPenalty);
-            Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));
-            Roll.RaiseCircumstancePenalty(ConditionRules.GetCircumstancePenaltyAgainst(Attacker, Target, "Attack"));
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(Attacker, Target, "Damage");
             Roll.RaiseCircumstanceBonus(Attacker.ActiveSpells.GetBonus("Circumstance", "Attack"));
             Roll.ApplyLethalCircumstancePenalty();
@@ -639,6 +610,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StrikeContext Context = new StrikeContext(Attacker, Target, Attack, Roll);
+            Context.AtGuessedSpace = AtGuessedSpace;
             Context.Natural = Natural;
             Context.DieFace = DieFace;
             Context.Hold = Hold;
@@ -660,6 +632,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Context;
         }
 
+        /// <summary>
+        /// Resolves a prepared Strike against another creature, as a target that swapped places with it before the attack: what depends on the target is read again,
+        /// its traits, whether it is off-guard and the status penalty against it. The new creature stands where the target stood.
+        /// </summary>
+        public void RedirectStrike(StrikeContext Context, PlayerCharacter NewTarget)
+        {
+            PlayerCharacter Attacker = Context.Attacker;
+            StrikeRoll Roll = Context.Roll;
+            Context.Target = NewTarget;
+            Roll.TargetTrait = NewTarget.Combat.CreatureTrait;
+            Context.StrikeOpening = EncounterSight.GetFlatCheckDifficulty(Field, NewTarget, Attacker, true) >= EncounterSight.HiddenDifficulty;
+            Roll.OffGuard = Context.StrikeOpening || Field.TargetOffGuard(Attacker, NewTarget, Context.Ranged);
+            Context.StatusPenalty = Math.Max(Context.StatusPenalty, ConditionRules.GetStatusPenaltyAgainst(Attacker, NewTarget, "Attack"));
+            Field.Report(new CombatLogLine().AddCombatant(Attacker).AddText("'s attack is redirected to ").AddCombatant(NewTarget).AddText("."));
+        }
+
         /// <summary>Rolls the attack against the target's defense and leaves its degree in the context. False when the flat check fails: the Strike ends there.</summary>
         public bool RollStrikeAttack(StrikeContext Context)
         {
@@ -671,9 +659,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Target != Attacker)
             {
                 ConditionRules.EndOnHostileAction(Target);
+                Attacker.ActiveSpells.NoteHostileAction();
             }
 
-            if (FightRoll.FailsFlatCheck(Field, Attacker, Target, Attack.IgnoresConcealment || (Augmentation != null && Augmentation.IgnoresConcealment)))
+            // The target of a creature that Strikes from hiding stays off-guard against this Strike, set as it was prepared. The attacker is observed after it.
+            Field.Awareness.RevealActing(Field, Attacker);
+            if (FightRoll.FailsAttackFlatCheck(Field, Attacker, Target, Attack.IgnoresConcealment || (Augmentation != null && Augmentation.IgnoresConcealment), Context.Ranged))
             {
                 if (!Context.Hold && !Roll.HoldPenalty)
                 {
@@ -685,7 +676,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Attacker.Combat.RecordStrikeMiss(Attack);
                 }
-                Field.Report(new CombatLogLine().AddCombatant(Attacker).AddText(" used ").AddAction(Attack.Name).AddText(" on ").AddCombatant(Target).AddText(": ").AddCondition("flat check failed").AddText("."));
+                if (Context.AtGuessedSpace)
+                {
+                    Field.Report(EncounterGuessedSpace.CreateMissLine(Attacker, Attack.Name));
+                }
+                else
+                {
+                    Field.Report(new CombatLogLine().AddCombatant(Attacker).AddText(" used ").AddAction(Attack.Name).AddText(" on ").AddCombatant(Target).AddText(": ").AddCondition("flat check failed").AddText("."));
+                }
+
+                ConditionRules.EndConditionsAfterAttackRoll(Attacker);
+                ConditionRules.EndConditionsAfterAttackAgainst(Target);
                 return false;
             }
 
@@ -695,16 +696,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.RaiseCircumstancePenalty(Band);
             }
 
-            int Defense = Field.GetDefenseBonus(Target, Context.Ranged, Context.TriggeredByMovement);
-            if (Context.DefenseReaction != null)
-            {
-                Defense = Math.Max(Defense, Context.DefenseReaction.CircumstanceArmor);
-            }
-            if (!Attack.IgnoresCover && (Augmentation == null || !Augmentation.IgnoresCover))
-            {
-                Defense = Math.Max(Defense, Context.CoverArmorBonus);
-            }
-            Context.Armor = Field.ArmorOfStrike(Target, Roll.IgnoreCircumstance, Defense, Context.StrikeOpening);
+            // The attacker's conditions count as the attack is rolled, after the reactions to it, which can give it a penalty to this attack or to the attacks
+            // with the same weapon, as a recoil does. The target's are read again too: a reaction can leave it off-guard against this attack.
+            Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));
+            Roll.RaiseCircumstancePenalty(ConditionRules.GetCircumstancePenaltyAgainst(Attacker, Target, "Attack"));
+            string AttackSource = ReactionTrigger.GetAttackSource(Attack.Name, Context.Ranged);
+            int SameAttackPenalty = ConditionRules.GetSameAttackPenalty(Attacker, AttackSource);
+            Context.StatusPenalty = Math.Max(Context.StatusPenalty, Math.Max(Attacker.Combat.StatusPenalty("Attack"), SameAttackPenalty));
+            Roll.OffGuard = Roll.OffGuard || Field.TargetOffGuard(Attacker, Target, Context.Ranged);
+            Context.Armor = GetStrikeArmor(Context);
             int Bonus = 0;
             if (Roll.Who != null)
             {
@@ -712,7 +712,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Bonus += Attacker.DayAttackBonus;
-            int AttackStatusBonus = Attacker.ActiveSpells.GetBonus("Status", "Attack");
+            int AttackStatusBonus = Attacker.ActiveSpells.GetAttackBonus("Status", AttackSource);
             if (Augmentation != null)
             {
                 AttackStatusBonus = Math.Max(AttackStatusBonus, Augmentation.StatusBonus);
@@ -727,11 +727,74 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Context.Natural = Attacker.Combat.ApplyStrikeFortune(Context.Natural, !Attacker.Combat.Attacked);
                 Context.UsesFortune = Context.Natural != Context.RolledNatural;
             }
+            if (Context.Reactions.ImposesMisfortune())
+            {
+                Context.Natural = RollWithMisfortune(Context.Natural, Context.RolledNatural, Context.UsesFortune, Attacker);
+                Context.UsesFortune = false;
+            }
             Context.AttackBonus = Bonus + Roll.CircumstanceBonus;
             Context.AttackPenalty = Field.LastPenalty + Roll.CircumstancePenalty;
             Context.NaturalBeforeDefense = Context.Natural;
             Context.Degree = PracticeMath.Degree(Context.Natural, Context.AttackBonus, Context.AttackPenalty, Context.Armor);
+            ConditionRules.EndConditionsAfterAttackRoll(Attacker);
+            Attacker.ActiveSpells.EndSpellsForAttack(AttackSource);
             return true;
+        }
+
+        /// <summary>
+        /// The natural roll an attack keeps under a misfortune, as fate twisted against it: a fortune that changed the roll cancels it and the first roll stands;
+        /// otherwise a second roll is made and the worse one kept.
+        /// </summary>
+        public int RollWithMisfortune(int Natural, int RolledNatural, bool UsesFortune, PlayerCharacter Attacker)
+        {
+            if (UsesFortune)
+            {
+                Field.ReportOutcome(new CombatLogLine().AddAction("Misfortune").AddText(" cancels ").AddCombatant(Attacker).AddText("'s fortune."));
+                return RolledNatural;
+            }
+
+            int SecondNatural = RandomHelper.Next(20) + 1;
+            Field.ReportOutcome(new CombatLogLine().AddAction("Misfortune").AddText(": ").AddCombatant(Attacker).AddText(" rolls ").AddNumber(Natural).AddText(" and ")
+                .AddNumber(SecondNatural).AddText(" and keeps the worse."));
+            return Math.Min(Natural, SecondNatural);
+        }
+
+        // The Armor Class the Strike is rolled against: the target's, with the highest circumstance bonus among its defenses, the reactions used against the Strike
+        // and its cover.
+        private int GetStrikeArmor(StrikeContext Context)
+        {
+            int Defense = Math.Max(Field.GetDefenseBonus(Context.Target, Context.Ranged, Context.TriggeredByMovement), Context.Reactions.GetCircumstanceArmor());
+            if (!Context.Attack.IgnoresCover && (Context.Augmentation == null || !Context.Augmentation.IgnoresCover))
+            {
+                Defense = Math.Max(Defense, Context.CoverArmorBonus);
+            }
+
+            return Field.ArmorOfStrike(Context.Target, Context.Roll.IgnoreCircumstance, Defense, Context.StrikeOpening);
+        }
+
+        /// <summary>Works out the Armor Class of a rolled Strike again once the reactions to its hit raised it, as a repelling field does. The damage roll reads the degree from it.</summary>
+        public void ApplyReactionArmor(StrikeContext Context)
+        {
+            Context.Armor = GetStrikeArmor(Context);
+        }
+
+        /// <summary>
+        /// Sends a Strike that missed back at its attacker, as a repelling field does: the attacker compares the same attack roll to its own Armor Class and takes
+        /// the Strike's damage on a hit. The Strike was already counted. Returns the damage dealt.
+        /// </summary>
+        public int ReflectMissedStrike(StrikeContext Context)
+        {
+            PlayerCharacter Attacker = Context.Attacker;
+            Field.Report(new CombatLogLine().AddCombatant(Attacker).AddText("'s Strike is sent back at it."));
+            Context.Target = Attacker;
+            Context.Roll.TargetTrait = Attacker.Combat.CreatureTrait;
+            Context.StrikeOpening = false;
+            Context.Roll.OffGuard = Field.TargetOffGuard(Attacker, Attacker, Context.Ranged);
+            Context.Armor = Field.ArmorOfStrike(Attacker, Context.Roll.IgnoreCircumstance, Field.GetDefenseBonus(Attacker, Context.Ranged, false), false);
+            RollStrikeDamage(Context);
+            Context.CountStrike = false;
+            Context.ExpendsLoadedShot = false;
+            return ApplyWithResistance(Context, new DamageReactions());
         }
 
         /// <summary>Reads the degree from the natural roll the target left, then rolls the damage of the Strike into the context.</summary>
@@ -807,12 +870,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FormDamage = Context.SpellStrikeDamage;
                 FormAmount = FightRoll.PacketAmount(FormDamage, DieFace, Roll.Critical);
-                if (AugmentedDamage != null && FormDamage != null && AugmentedDamage.Type == FormDamage.Type && AugmentedDamage.IsMagical == FormDamage.IsMagical)
-                {
-                    AugmentedAmount += FormAmount;
-                    FormDamage = null;
-                    FormAmount = 0;
-                }
             }
             bool Nonlethal = !Context.UseLethalDamage && (Roll.NonlethalStrike || FightRoll.IsNonlethal(Roll, DamageWhen, AdditionalDamageWhen, 2));
             if (Context.ForcesLethalStrikes)
@@ -829,6 +886,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Context.Nonlethal = Nonlethal;
             Context.CountStrike = !Context.Hold && !Roll.HoldPenalty;
             Context.ExpendsLoadedShot = Context.Ranged && Attack.Reload > 0;
+            ConditionRules.EndConditionsAfterAttackAgainst(Target);
         }
 
         // A Strike without weapon dice deals the damage of its packets. A weapon Strike deals its weapon damage: its packets of other types are added apart, each against
@@ -853,7 +911,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Context.ExpendsLoadedShot)
             {
-                Context.Attacker.Combat.Loaded = false;
+                // A reaction can load the weapon again once the shot is made, as an ally's quick reload.
+                Context.Attacker.Combat.Loaded = Context.Reactions.ReloadsWeapon();
                 Context.ExpendsLoadedShot = false;
             }
 
@@ -903,7 +962,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private int ApplyStrike(StrikeContext Context, int Damage)
+        private int ApplyStrike(StrikeContext Context, int Damage, DamageReactions Reactions)
         {
             PlayerCharacter Attacker = Context.Attacker;
             PlayerCharacter Target = Context.Target;
@@ -911,6 +970,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int RolledDamage = Damage;
             int HPBefore = Target.CurrentHP;
             Damage = Field.OfferBlock(Target, Damage, Attacker);
+            Damage = Reactions.RedirectDamage(Field, Target, Damage);
             int DyingIncrease = 1;
             if (Degree == StrikeDegree.CriticalSuccess)
             {
@@ -927,7 +987,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AdvanceStrike(Context);
             Field.LastDamage = Damage;
             AddStrikeDetails(Context, StrikesBefore, RolledDamage, Damage, HPBefore);
-            Field.Report(new CombatLogLine().AddCombatant(Attacker).AddText(" used ").AddAction(Context.Attack.Name).AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+            if (Context.AtGuessedSpace && !Context.Roll.Hit)
+            {
+                Field.Report(EncounterGuessedSpace.CreateMissLine(Attacker, Context.Attack.Name));
+            }
+            else
+            {
+                Field.Report(new CombatLogLine().AddCombatant(Attacker).AddText(" used ").AddAction(Context.Attack.Name).AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+                if (Context.AtGuessedSpace)
+                {
+                    Field.Awareness.NoteFound(Attacker, Target, EncounterAwareness.DetectionStates.Hidden);
+                }
+            }
             if (Context.RolledNatural != Context.NaturalBeforeDefense)
             {
                 Field.ReportOutcome(new CombatLogLine().AddAction("Fortune").AddText(" changed the roll from ").AddNumber(Context.RolledNatural).AddText(" to ").AddNumber(Context.NaturalBeforeDefense).AddText("."));

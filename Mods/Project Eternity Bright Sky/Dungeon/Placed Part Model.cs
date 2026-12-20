@@ -24,6 +24,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsGeoramaPart;
 
         /// <summary>
+        /// A georama part with a flat cell, drawn whatever _SET_CLIP_POINT says (ChangeDigData).
+        /// </summary>
+        public bool IsNeverClipped;
+
+        /// <summary>
         /// A whole fixed part a script hid (_HOBJ_FIXPARTS with no frame name, then _OBJ_DRAW), as King Seda's room 400 years ago.
         /// </summary>
         public bool IsPartHidden;

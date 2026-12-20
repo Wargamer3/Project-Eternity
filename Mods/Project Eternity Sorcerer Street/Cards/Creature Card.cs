@@ -295,7 +295,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 for (int S = 0; S < SkillCount; ++S)
                 {
                     BaseAutomaticSkill Skill = new BaseAutomaticSkill(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget);
-                    InitSkillChainTarget(Skill, DicAutomaticSkillTarget);
                     ListActiveSkill.Add(Skill);
                 }
             }
@@ -411,6 +410,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases Phase)
         {
             return GetCurrentAbilities(Phase).EnchantParalysis;
+        }
+
+        public bool IsHPProtected(SorcererStreetBattleContext.EffectActivationPhases Phase)
+        {
+            return GetCurrentAbilities(Phase).HPProtection && !IsParalyzed(Phase);
+        }
+
+        public bool IsProtectedFromDamage(SorcererStreetBattleContext.EffectActivationPhases Phase)
+        {
+            CardAbilities Abilities = GetCurrentAbilities(Phase);
+            return (Abilities.HPProtection || Abilities.DamageProtection) && !IsParalyzed(Phase);
         }
 
         public void ApplyEnchantParalysis()

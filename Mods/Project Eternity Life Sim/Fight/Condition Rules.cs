@@ -534,6 +534,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HeldCondition.Floor;
         }
 
+        // True when the creature holds the invisible condition, or a spell keeps it invisible until it moves and it hasn't moved on its own turn yet.
+        public static bool IsInvisible(PlayerCharacter Creature)
+        {
+            if (Creature.Combat.HasFlag(EncounterSight.InvisibleFlag))
+            {
+                return true;
+            }
+
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter == null || !Creature.ActiveSpells.HasInvisibilityUntilMoveAction())
+            {
+                return false;
+            }
+
+            return Encounter.Fight.Acting != Creature || !Creature.Combat.TookMoveAction;
+        }
+
         // True when the observer sees the creature: nothing solid stands between them and the creature isn't hidden from it. A concealed creature is still seen.
         public static bool SeesCreature(PlayerCharacter Observer, PlayerCharacter Creature)
         {
@@ -647,6 +664,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Reduction;
+        }
+
+        // The conditions under the Attack clock last for the creature's next attack roll and end once it rolled one, as a penalty to the attack that triggered a reaction.
+        public static void EndConditionsAfterAttackRoll(PlayerCharacter Attacker)
+        {
+            for (int C = Attacker.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                if (Attacker.Combat.Conditions[C].Clock == "Attack")
+                {
+                    Attacker.Combat.EndCondition(Attacker.Combat.Conditions[C]);
+                }
+            }
+        }
+
+        // The conditions under the Attacked clock last for the next attack against the creature and end once that attack is resolved, as off-guard against
+        // the attack that triggered a reaction.
+        public static void EndConditionsAfterAttackAgainst(PlayerCharacter Target)
+        {
+            for (int C = Target.Combat.Conditions.Count - 1; C >= 0; C--)
+            {
+                if (Target.Combat.Conditions[C].Clock == "Attacked")
+                {
+                    Target.Combat.EndCondition(Target.Combat.Conditions[C]);
+                }
+            }
+        }
+
+        // The status penalty the attacker's conditions give to its attacks with the source, a weapon, spell or ability and its range (ReactionTrigger.GetAttackSource),
+        // as a recoil does to the weapon whose attack triggered it.
+        public static int GetSameAttackPenalty(PlayerCharacter Attacker, string AttackSource)
+        {
+            int Worst = 0;
+            foreach (ActiveCondition HeldCondition in Attacker.Combat.Conditions)
+            {
+                if (HeldCondition.AttackSource == AttackSource && BattleCondition.Listed(HeldCondition.Status, "Same Attack") && HeldCondition.GetStatusPenalty() > Worst)
+                {
+                    Worst = HeldCondition.GetStatusPenalty();
+                }
+            }
+
+            return Worst;
         }
 
         // A hostile action used against the creature ends its conditions that last until then, such as fascinated.

@@ -33,6 +33,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // The AI always uses it.
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             LifeSimDefensiveRollContext RollContext = Params.DefensiveRollContext;

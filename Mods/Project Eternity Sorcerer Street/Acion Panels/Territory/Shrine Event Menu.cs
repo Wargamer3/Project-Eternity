@@ -89,9 +89,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListPreviousEnchant.Add(BoardPlayer.Enchant);
             }
 
+            SorcererStreetBattleContext GlobalContext = Map.GlobalSorcererStreetBattleContext;
+            GlobalContext.ListActivatedEffect.Clear();
             ShrineEventDraw.InitializeVisitorContext(Map, ActivePlayerIndex);
             ActiveEvent.ActivateOnShrine();
-            Player SkillTargetPlayer = Map.GlobalPlayerContext.ActivePlayer;
+
+            List<Player> ListAffectedPlayer = new List<Player>();
+            foreach (SorcererStreetEffect ActivatedEffect in GlobalContext.ListActivatedEffect)
+            {
+                Player AffectedPlayer = ActivatedEffect.GetSelfPlayer();
+                if (!ListAffectedPlayer.Contains(AffectedPlayer))
+                {
+                    ListAffectedPlayer.Add(AffectedPlayer);
+                }
+            }
+
+            GlobalContext.ListActivatedEffect.Clear();
+            if (ListAffectedPlayer.Count == 0)
+            {
+                ListAffectedPlayer.Add(Map.ListPlayer[ActivePlayerIndex]);
+            }
 
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
@@ -109,7 +126,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (ActiveSkill.Description.Length > 0)
                 {
-                    ListResult.Add(new ShrineResult(SkillTargetPlayer, SkillTargetPlayer.Name + "\n" + ActiveSkill.Description));
+                    foreach (Player AffectedPlayer in ListAffectedPlayer)
+                    {
+                        ListResult.Add(new ShrineResult(AffectedPlayer, AffectedPlayer.Name + "\n" + ActiveSkill.Description));
+                    }
                 }
             }
             if (ShowResults && ListResult.Count > 0)

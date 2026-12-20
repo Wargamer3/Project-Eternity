@@ -10,8 +10,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelMagicDeficiencyPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "MagicDeficiencyPhase";
-        private const int GiveUpTerritoryChoice = 0;
-        private const int SellSymbolsChoice = 1;
+        private const int SellSymbolsChoice = 0;
+        private const int GiveUpTerritoryChoice = 1;
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
@@ -141,11 +141,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 720f;
-            int BoxWidth = (int)(400 * Ratio);
-            int BoxHeight = (int)(134 * Ratio);
-            int BoxX = (Constants.Width - BoxWidth) / 2;
-            int BoxY = Constants.Height - BoxHeight - (int)(74 * Ratio);
-            MenuHelper.DrawBorderlessBox(g, new Vector2(BoxX, BoxY), BoxWidth, BoxHeight);
+            float WindowX = 465 * Ratio;
+            float WindowY = 426 * Ratio;
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(350 * Ratio), (int)(149 * Ratio));
 
             Color TerritoryColor = Color.White;
             if (ActivePlayer.ListSummonedCreature.Count == 0)
@@ -159,10 +158,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SymbolsColor = Color.Gray;
             }
 
-            g.DrawStringMiddleAligned(Map.fntMenuText, "Insufficient magic: " + ActivePlayer.Gold + "G", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, "Give up territory", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 54 * Ratio)), TerritoryColor);
-            g.DrawStringMiddleAligned(Map.fntMenuText, "Give up symbols", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 90 * Ratio)), SymbolsColor);
-            MenuHelper.DrawFingerIcon(g, new Vector2(Constants.Width / 2 - 150, (int)(BoxY + 54 * Ratio + ActionMenuCursor * 36 * Ratio)));
+            g.DrawString(Map.fntMenuText, "Insufficient magic", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), Color.White);
+            g.DrawString(Map.fntMenuText, "Give up symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 60 * Ratio), SymbolsColor);
+            g.DrawString(Map.fntMenuText, "Give up territory", new Vector2(WindowX + 70 * Ratio, WindowY + 96 * Ratio), TerritoryColor);
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio));
         }
     }
 }

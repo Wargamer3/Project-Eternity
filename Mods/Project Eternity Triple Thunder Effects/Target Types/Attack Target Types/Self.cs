@@ -1,4 +1,6 @@
-﻿using ProjectEternity.Core.Item;
+﻿using System.IO;
+using System.Collections.Generic;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.TripleThunderScreen
 {
@@ -17,6 +19,14 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
         {
         }
 
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+        }
+
         public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
             return ActiveSkillEffect.CanActivate();
@@ -27,10 +37,17 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
             return new SelfAttackTargetType(GlobalContext);
         }
 
-        public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
         {
-            ActiveSkillEffect.Copy().ExecuteEffect();
-            GlobalContext.OwnerProjectile.ListActiveSkill.AddRange(ActiveSkillEffect.ListFollowingSkill);
+        }
+
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
+        {
+            foreach (BaseEffect ActiveEffect in ListEffect)
+            {
+                ActiveEffect.Copy().ExecuteEffect();
+                GlobalContext.OwnerProjectile.ListActiveSkill.AddRange(ActiveEffect.ListFollowingSkill);
+            }
         }
     }
 }

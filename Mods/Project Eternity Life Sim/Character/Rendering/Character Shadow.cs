@@ -317,7 +317,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
-            if (Body)
+            // Light goes through an invisible body: it casts no shadow.
+            if (Body && !ConditionRules.IsInvisible(Who))
             {
                 Who.Animation.BodyModel.DrawDepth(Effect, LightView, LightProjection, BodyWorld);
             }
@@ -805,7 +806,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int P = 0; P < Info.People.Count; P++)
                 {
                     PlayerCharacter Other = Info.People[P];
-                    if (Other == null || Other == Who || Other.Animation.BodyModel == null || Other.Movement.DungeonPose)
+                    if (Other == null || Other == Who || Other.Animation.BodyModel == null || Other.Movement.DungeonPose || Other.Combat.HiddenFromBattle || ConditionRules.IsInvisible(Other))
                     {
                         continue;
                     }

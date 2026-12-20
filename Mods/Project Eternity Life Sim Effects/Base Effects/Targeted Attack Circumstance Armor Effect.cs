@@ -47,6 +47,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "+" + _CircumstanceArmor + " circumstance Armor Class";
         }
 
+        // The AI raises its Armor Class whenever the reaction's trigger is met.
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override BaseEffect DoCopy()
         {
             TargetedAttackCircumstanceArmorEffect NewEffect = new TargetedAttackCircumstanceArmorEffect(Params);

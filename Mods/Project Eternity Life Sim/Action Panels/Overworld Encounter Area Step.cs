@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TextHelper.DrawText(g, Choice.ReactionName + " · " + Choice.Impact.Damage + " incoming damage", new Vector2(40, 48), Color.LightGray);
             if (Choice.Stepping)
             {
-                TextHelper.DrawText(g, "Stepping…", new Vector2(40, 76), Color.LightGray);
+                TextHelper.DrawText(g, "Stepping...", new Vector2(40, 76), Color.LightGray);
                 return;
             }
             TextHelper.DrawText(g, "Choose a Step destination. Enter confirms. Escape declines.", new Vector2(40, 76), Color.LightGray);

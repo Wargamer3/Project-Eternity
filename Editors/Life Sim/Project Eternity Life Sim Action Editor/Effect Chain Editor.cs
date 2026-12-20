@@ -38,6 +38,14 @@ namespace ProjectEternity.Editors.LifeSimSkillChainEditor
 
             ListEffect.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
             cboEffectType.Items.AddRange(ListEffect.ToArray());
+
+            foreach (AutomaticSkillTargetType AvailableTarget in AutomaticSkillTargetType.DicDefaultTarget.Values)
+            {
+                if (AvailableTarget.GetType().BaseType.Name == "LifeSimAutomaticTargetType")
+                {
+                    cboTargetType.Items.Add(AvailableTarget);
+                }
+            }
         }
 
         public LifeSimSkillChainEditor(string FilePath, object[] Params)

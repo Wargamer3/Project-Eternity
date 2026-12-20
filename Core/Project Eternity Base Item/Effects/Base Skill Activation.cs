@@ -8,8 +8,7 @@ namespace ProjectEternity.Core.Item
     {
         public List<BaseSkillRequirement> ListRequirement;//List of every requirement criterias needed to active the Skill.
         public List<BaseEffect> ListEffect;//List of Effect to execute once activated.
-        public List<List<string>> ListEffectTarget;//List activation to use for each effect, one activation per effect.
-        public List<List<AutomaticSkillTargetType>> ListEffectTargetReal;//List activation to use for each effect, one activation per effect.
+        public AutomaticSkillTargetType Target;//Every effect of the activation runs on it.
 
         private byte _ActivationPercentage;
         private int _Weight;
@@ -18,8 +17,6 @@ namespace ProjectEternity.Core.Item
         {
             ListRequirement = new List<BaseSkillRequirement>();
             ListEffect = new List<BaseEffect>();
-            ListEffectTarget = new List<List<string>>();
-            ListEffectTargetReal = new List<List<AutomaticSkillTargetType>>();
             _ActivationPercentage = 100;
             _Weight = -1;
         }
@@ -38,22 +35,7 @@ namespace ProjectEternity.Core.Item
                 ListEffect.Add(ActiveEffect.Copy());
             }
 
-            ListEffectTarget = new List<List<string>>(Clone.ListEffectTarget.Count);
-            foreach (List<string> ListActiveEffectTarget in Clone.ListEffectTarget)
-            {
-                ListEffectTarget.Add(new List<string>(ListActiveEffectTarget));
-            }
-
-            ListEffectTargetReal = new List<List<AutomaticSkillTargetType>>(Clone.ListEffectTargetReal.Count);
-            foreach (List<AutomaticSkillTargetType> ListActiveListEffectTargetReal in Clone.ListEffectTargetReal)
-            {
-                List<AutomaticSkillTargetType> ListActiveAutomaticSkillTargetType = new List<AutomaticSkillTargetType>(ListActiveListEffectTargetReal.Count);
-                foreach (AutomaticSkillTargetType ActiveEffectTargetReal in ListActiveListEffectTargetReal)
-                {
-                    ListActiveAutomaticSkillTargetType.Add(ActiveEffectTargetReal.Copy());
-                }
-                ListEffectTargetReal.Add(ListActiveAutomaticSkillTargetType);
-            }
+            Target = Clone.Target.Copy();
 
             _ActivationPercentage = Clone._ActivationPercentage;
             _Weight = Clone._Weight;
@@ -64,6 +46,7 @@ namespace ProjectEternity.Core.Item
         {
             ActivationPercentage = BR.ReadByte();
             _Weight = BR.ReadInt32();
+            Target = AutomaticSkillTargetType.LoadCopy(BR, DicAutomaticSkillTarget);
 
             //Requirements
             int ListRequirementCount = BR.ReadInt32();
@@ -76,24 +59,8 @@ namespace ProjectEternity.Core.Item
             //Effects.
             int ListEffectCount = BR.ReadInt32();
             ListEffect = new List<BaseEffect>(ListEffectCount);
-            ListEffectTarget = new List<List<string>>(ListEffectCount);
-            ListEffectTargetReal = new List<List<AutomaticSkillTargetType>>(ListEffectCount);
             for (int E = 0; E < ListEffectCount; E++)
             {
-                int ListActivationTypesCount = BR.ReadInt32();
-
-                List<string> ListNewListActivationType = new List<string>(ListActivationTypesCount);
-                List<AutomaticSkillTargetType> ListNewListEffectTargetReal = new List<AutomaticSkillTargetType>(ListActivationTypesCount);
-                for (int A = 0; A < ListActivationTypesCount; A++)
-                {
-                    string ListActivationType = BR.ReadString();
-                    ListNewListActivationType.Add(ListActivationType);
-                    ListNewListEffectTargetReal.Add(DicAutomaticSkillTarget[ListActivationType].Copy());
-                }
-
-                ListEffectTarget.Add(ListNewListActivationType);
-                ListEffectTargetReal.Add(ListNewListEffectTargetReal);
-
                 ListEffect.Add(BaseEffect.FromFile(BR, DicRequirement, DicEffect, DicAutomaticSkillTarget));
             }
         }
@@ -115,14 +82,11 @@ namespace ProjectEternity.Core.Item
 
             if (CanActivate)
             {
-                for (int E = 0; E < ListEffect.Count; E++)
+                foreach (BaseEffect ActiveEffect in ListEffect)
                 {
-                    foreach (AutomaticSkillTargetType ActiveActivation in ListEffectTargetReal[E])
+                    if (Target.CanExecuteEffectOnTarget(ActiveEffect))
                     {
-                        if (ActiveActivation.CanExecuteEffectOnTarget(ListEffect[E]))
-                        {
-                            return true;
-                        }
+                        return true;
                     }
                 }
             }
@@ -143,33 +107,28 @@ namespace ProjectEternity.Core.Item
                 return;
             }
 
-            for (int E = 0; E < ListEffect.Count; E++)
+            List<BaseEffect> ListEffectToActivate = new List<BaseEffect>(ListEffect.Count);
+            foreach (BaseEffect ActiveEffect in ListEffect)
             {
-                foreach (AutomaticSkillTargetType ActiveActivation in ListEffectTargetReal[E])
+                if (Target.CanExecuteEffectOnTarget(ActiveEffect))
                 {
-                    if (ActiveActivation.CanExecuteEffectOnTarget(ListEffect[E]))
-                    {
-                        ActiveActivation.ExecuteAndAddEffectToTarget(ListEffect[E], SkillName);
-                    }
+                    ListEffectToActivate.Add(ActiveEffect);
                 }
             }
+
+            Target.ExecuteAndAddEffectsToTarget(ListEffectToActivate, SkillName);
         }
 
         public void ForceActivate(string SkillName)
         {
-            for (int E = 0; E < ListEffect.Count; E++)
-            {
-                foreach (AutomaticSkillTargetType ActiveActivation in ListEffectTargetReal[E])
-                {
-                    ActiveActivation.ExecuteAndAddEffectToTarget(ListEffect[E], SkillName);
-                }
-            }
+            Target.ExecuteAndAddEffectsToTarget(ListEffect, SkillName);
         }
 
         public void Save(BinaryWriter BW)
         {
             BW.Write(ActivationPercentage);
             BW.Write(_Weight);
+            Target.Save(BW);
 
             //Activations.
             BW.Write(ListRequirement.Count);
@@ -182,13 +141,6 @@ namespace ProjectEternity.Core.Item
             BW.Write(ListEffect.Count);
             for (int E = 0; E < ListEffect.Count; E++)
             {
-                BW.Write(ListEffectTarget[E].Count);
-
-                for (int A = 0; A < ListEffectTarget[E].Count; A++)
-                {
-                    BW.Write(ListEffectTarget[E][A]);
-                }
-
                 ListEffect[E].WriteEffect(BW);
             }
         }

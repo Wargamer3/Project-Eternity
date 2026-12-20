@@ -38,6 +38,8 @@ namespace ProjectEternity.Core.Graphics
         private bool IsDisposed;
 
         public ModelLight Light;
+        // Below 1, the model is blended over what is behind it at this opacity, without writing depth.
+        public float Opacity = 1f;
 
         public FbxModel(GraphicsDevice Device, ContentManager Content, string FilePath, Func<Material, Vector2> UvScrollImporter = null)
         {
@@ -237,6 +239,7 @@ namespace ProjectEternity.Core.Graphics
 
             GraphicsDevice Device = WhiteTexture.GraphicsDevice;
             Device.SamplerStates[0] = SamplerState.LinearWrap;
+            bool IsTranslucent = Opacity < 0.999f;
             foreach (Part ActivePart in Parts)
             {
                 Vector2 UvOffset = ScrollOffset(ActivePart.UvPerSecond, UvAnimationTime);
@@ -247,8 +250,23 @@ namespace ProjectEternity.Core.Graphics
 
                 // These meshes are wound counterclockwise, the same as the glTF props. That cull keeps the outside.
                 Device.RasterizerState = RasterizerState.CullClockwise;
-                Device.BlendState = BlendState.Opaque;
-                Device.DepthStencilState = DepthStencilState.Default;
+                if (!IsTranslucent)
+                {
+                    Device.BlendState = BlendState.Opaque;
+                    Device.DepthStencilState = DepthStencilState.Default;
+                }
+                else if (ActivePart.Skinned)
+                {
+                    Device.BlendState = BlendState.NonPremultiplied;
+                    Device.DepthStencilState = DepthStencilState.DepthRead;
+                }
+                else
+                {
+                    // BasicEffect premultiplies its color by its alpha.
+                    Device.BlendState = BlendState.AlphaBlend;
+                    Device.DepthStencilState = DepthStencilState.DepthRead;
+                }
+
                 if (ActivePart.Skinned)
                 {
                     for (int B = 0; B < ActivePart.BoneNames.Length; B++)
@@ -265,10 +283,12 @@ namespace ProjectEternity.Core.Graphics
                     ActivePart.BoneEffect.SetModelLight(Light);
                     ActivePart.BoneEffect.Prepare(World, View, Projection, ActivePart.Bones);
                     ActivePart.BoneEffect.SetUvOffset(UvOffset);
+                    ActivePart.BoneEffect.SetOpacity(Opacity);
                 }
                 else
                 {
                     Light.SetEffectLighting(ActivePart.BasicEffect);
+                    ActivePart.BasicEffect.Alpha = Opacity;
                     ActivePart.BasicEffect.View = View;
                     ActivePart.BasicEffect.Projection = Projection;
                     ActivePart.BasicEffect.World = World;
@@ -282,6 +302,12 @@ namespace ProjectEternity.Core.Graphics
                     Pass.Apply();
                     Device.DrawIndexedPrimitives(Microsoft.Xna.Framework.Graphics.PrimitiveType.TriangleList, 0, 0, ActivePart.PrimitiveCount);
                 }
+            }
+
+            if (IsTranslucent)
+            {
+                Device.BlendState = BlendState.Opaque;
+                Device.DepthStencilState = DepthStencilState.Default;
             }
         }
 

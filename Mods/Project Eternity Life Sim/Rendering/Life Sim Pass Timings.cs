@@ -73,7 +73,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ChunkMaps,
             Encounters,
             Players,
-            Saves
+            Saves,
+            // The rest of NavMapGameManager.Update, outside the passes it opens.
+            Update
         }
 
         const int StampCapacity = 512;
@@ -293,11 +295,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastMark = Now;
         }
 
-        // Lists the frame's GPU and CPU time, and every pass that takes at least a hundredth of a millisecond on either, from X and Y down.
-        // Below them, lists the CPU passes of the latest spike and the time no pass held. Returns the height it took.
+        // Lists the frame's GPU and CPU time, every pass that takes at least a hundredth of a millisecond on either, from X and Y down, and
+        // the frame's time no pass held. Below them, lists the CPU passes of the latest spike and its time no pass held. Returns the height
+        // it took.
         public int Draw(CustomSpriteBatch g, int X, int Y)
         {
-            int Lines = 2;
+            int Lines = 3;
             for (int P = 0; P < ArrayPassNames.Length; P++)
             {
                 if (Shown(P))
@@ -337,6 +340,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TextHelper.DrawText(g, ArrayPassNames[P] + "  " + Times, new Vector2(X + 10, Y + Line * LineHeight), Color.White);
                 Line++;
             }
+
+            TextHelper.DrawText(g, "Untimed  " + GetUntimedMilliseconds().ToString("0.00"), new Vector2(X + 10, Y + Line * LineHeight), Color.LightGray);
+            Line++;
 
             if (SpikeCount > 0)
             {
@@ -381,6 +387,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            Report.AppendLine("Untimed  " + GetUntimedMilliseconds().ToString("0.00"));
+
             if (SpikeCount > 0)
             {
                 double SecondsAgo = (CpuClock.Elapsed.TotalMilliseconds - SpikeEnd) / 1000.0;
@@ -398,6 +406,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Report.AppendLine("Untimed  " + (SpikeLength - Timed).ToString("0.0"));
             }
             return Report.ToString();
+        }
+
+        // The frame's CPU time that no pass holds, smoothed like the passes: Present's wait for the GPU and the screen, and whatever runs
+        // outside the passes.
+        double GetUntimedMilliseconds()
+        {
+            double Timed = 0.0;
+            for (int P = 0; P < ArrayCpuSmoothed.Length; P++)
+            {
+                Timed += ArrayCpuSmoothed[P];
+            }
+
+            return SmoothedCpuFrame - Timed;
         }
 
         bool Shown(int Pass)

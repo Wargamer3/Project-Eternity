@@ -60,7 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (WaitingForLevelUpDialogue)
             {
                 WaitingForLevelUpDialogue = false;
-                Map.EndPlayerPhase();
+                Map.PayTollAndEndPlayerPhase();
                 return;
             }
 
@@ -170,7 +170,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!WaitingForLevelUpDialogue)
             {
-                Map.EndPlayerPhase();
+                Map.PayTollAndEndPlayerPhase();
             }
 
             return true;

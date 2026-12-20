@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Params.RemoveDeadBattleCreaturesFromBoard();
 
-            return "Lost " + HPLost + " HP";
+            return "HP-" + HPLost;
         }
 
         private long GetHPLoss(BattleCreatureInfo SelfCreature, BattleCreatureInfo Opponent)

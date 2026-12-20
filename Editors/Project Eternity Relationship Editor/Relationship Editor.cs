@@ -11,6 +11,8 @@ namespace ProjectEternity.Editors.RelationshipEditor
 {
     public partial class ProjectEternityRelationshipEditor : BaseEditor
     {
+        private const string DeathmatchSelfTargetType = "Self";
+
         private BaseAutomaticSkill ActiveSkill;
         private bool AllowEvents;
 
@@ -89,6 +91,7 @@ namespace ProjectEternity.Editors.RelationshipEditor
         {
             BaseSkillLevel NewSkillLevel = new BaseSkillLevel();
             BaseSkillActivation NewSkillActivation = new BaseSkillActivation();
+            NewSkillActivation.Target = AutomaticSkillTargetType.DicDefaultTarget[DeathmatchSelfTargetType].Copy();
             NewSkillLevel.ListActivation.Add(NewSkillActivation);
             
             ActiveSkill.ListSkillLevel.Add(NewSkillLevel);
@@ -114,7 +117,6 @@ namespace ProjectEternity.Editors.RelationshipEditor
                 NewEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypePermanent;
 
                 ActiveSkillActivation.ListEffect.Add(NewEffect);
-                ActiveSkillActivation.ListEffectTarget.Add(new List<string>());
                 lstEffects.Items.Add("Auto Dodge effect");
                 lstEffects.SelectedIndex = lstEffects.Items.Count - 1;
             }
@@ -127,7 +129,6 @@ namespace ProjectEternity.Editors.RelationshipEditor
                 BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[0];
 
                 ActiveSkillActivation.ListEffect.RemoveAt(lstEffects.SelectedIndex);
-                ActiveSkillActivation.ListEffectTarget.RemoveAt(lstEffects.SelectedIndex);
                 lstEffects.Items.RemoveAt(lstEffects.SelectedIndex);
             }
         }
@@ -161,7 +162,6 @@ namespace ProjectEternity.Editors.RelationshipEditor
             {
                 BaseSkillActivation ActiveSkillActivation = ActiveSkill.ListSkillLevel[lstLevels.SelectedIndex].ListActivation[0];
                 BaseEffect ActiveEffect = ActiveSkillActivation.ListEffect[lstEffects.SelectedIndex];
-                List<string> ListEffectActivation = ActiveSkillActivation.ListEffectTarget[lstEffects.SelectedIndex];
                 pgEffect.SelectedObject = ActiveEffect;
                 cboEffectType.Text = pgEffect.SelectedObject.ToString();
             }

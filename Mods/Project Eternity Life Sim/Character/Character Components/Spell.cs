@@ -208,33 +208,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int S = 0; S < SkillCount; ++S)
             {
                 BaseAutomaticSkill LoadedSkill = new BaseAutomaticSkill(BR, LifeSimCharacterParams.DicRequirement, LifeSimCharacterParams.DicEffect, LifeSimCharacterParams.DicAutomaticSkillTarget);
-                InitSkillChainTarget(LoadedSkill);
                 ListActiveSkill.Add(LoadedSkill);
             }
 
             BR.Close();
             FS.Close();
-        }
-
-        // The chain editor leaves the targets empty: every effect of the chain applies to the character the chain runs for.
-        private void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill)
-        {
-            foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
-            {
-                foreach (BaseSkillActivation ActiveSkillActivation in ActiveSkillLevel.ListActivation)
-                {
-                    for (int E = 0; E < ActiveSkillActivation.ListEffect.Count; ++E)
-                    {
-                        ActiveSkillActivation.ListEffectTarget[E].Add(LifeSimAutomaticTargetType.SelfTargetName);
-                        ActiveSkillActivation.ListEffectTargetReal[E].Add(LifeSimCharacterParams.DicAutomaticSkillTarget[LifeSimAutomaticTargetType.SelfTargetName]);
-
-                        foreach (BaseAutomaticSkill ActiveFollowingSkill in ActiveSkillActivation.ListEffect[E].ListFollowingSkill)
-                        {
-                            InitSkillChainTarget(ActiveFollowingSkill);
-                        }
-                    }
-                }
-            }
         }
 
         public void Write(BinaryWriter BW)

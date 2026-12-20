@@ -27,6 +27,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int NextNaturalIndex;
         private EncounterStrikeRolls StrikeRolls;
         private EncounterStrikeDamage MissedStrikeDamage;
+        // The reactions to the damage of the Strikes that hit, combined, and the offer that asks about it.
+        private readonly DamageReactions CombinedDamageReactions;
+        private EncounterDamageReactionOffer CombinedDamageOffer;
+        private bool CombinedDamageApplied;
+        private int NextFollowUpIndex;
         private int TotalDamage;
 
         public EncounterCombinedStrikes(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, List<int> ListNatural, string Activity,
@@ -43,6 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.UsesFortune = UsesFortune;
             ListRoll = new List<StrikeRoll>();
             ListRolledStrike = new List<StrikeContext>();
+            CombinedDamageReactions = new DamageReactions();
             Stage = Stages.PrepareStrike;
         }
 
@@ -79,7 +85,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            ApplyCombinedDamage();
+            // The creatures of the fight are asked about the damage of the Strikes that hit, combined, then it is applied.
+            if (CombinedDamageOffer == null)
+            {
+                List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+                ListTarget.Add(Target);
+                CombinedDamageOffer = new EncounterDamageReactionOffer(Fight, Attacker, ListTarget, Fight.Strikes.GetCombinedDamageByType(Target, ListRolledStrike), null, Attack.Name,
+                    CombinedDamageReactions);
+            }
+
+            if (!CombinedDamageApplied)
+            {
+                CombinedDamageOffer.PlayStages();
+                if (!CombinedDamageOffer.IsComplete)
+                {
+                    return;
+                }
+
+                ApplyCombinedDamage();
+                CombinedDamageApplied = true;
+            }
+
+            while (NextFollowUpIndex < CombinedDamageReactions.ListFollowUpSequence.Count)
+            {
+                EncounterSequence FollowUpSequence = CombinedDamageReactions.ListFollowUpSequence[NextFollowUpIndex];
+                FollowUpSequence.PlayStages();
+                if (!FollowUpSequence.IsComplete)
+                {
+                    return;
+                }
+
+                NextFollowUpIndex++;
+            }
+
+            IsComplete = true;
         }
 
         private void PrepareNextStrike()
@@ -114,7 +153,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Attacker.Combat.Attacked = true;
             ListRoll.Add(RolledStrike.Roll);
-            if (!RolledStrike.Roll.Hit && RolledStrike.DefenseReaction != null)
+            // A missed Strike is applied on its own, for the reaction of the target to the miss.
+            if (!RolledStrike.Roll.Hit)
             {
                 MissedStrikeDamage = new EncounterStrikeDamage(Fight, RolledStrike);
                 Stage = Stages.ApplyMissedStrike;
@@ -135,7 +175,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void ApplyCombinedDamage()
         {
             Attacker.Combat.StrikesThisTurn += CountForAttackPenalty;
-            TotalDamage += Fight.Strikes.ApplyCombinedDamage(ListRolledStrike);
+            TotalDamage += Fight.Strikes.ApplyCombinedDamage(Target, ListRolledStrike, CombinedDamageReactions);
             bool Hit = false;
             foreach (StrikeContext AppliedStrike in ListRolledStrike)
             {
@@ -151,7 +191,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Fight.LastDamage = TotalDamage;
-            IsComplete = true;
         }
     }
 }

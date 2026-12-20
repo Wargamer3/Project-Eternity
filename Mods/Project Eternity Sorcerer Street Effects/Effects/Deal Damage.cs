@@ -66,19 +66,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string EvaluationResult = Params.ActiveParser.Evaluate(_DamageToDeal);
 
             int Damage = int.Parse(EvaluationResult, CultureInfo.InvariantCulture);
+            BattleCreatureInfo Opponent = LocalContext.OpponentCreature;
             if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
+                if (Opponent.Creature.IsProtectedFromDamage(LocalContext.EffectActivationPhase))
+                {
+                    return "Protected";
+                }
+
                 Damage = GetSpellDamage(Damage, Params.Map.GetGlobalCreatureAbilities().SpellDamageReduction);
             }
 
-            BattleCreatureInfo Opponent = LocalContext.OpponentCreature;
             int PreviousHP = Opponent.FinalHP;
             Opponent.ReceiveDamage(Damage);
             int HPLost = PreviousHP - Opponent.FinalHP;
 
             Params.RemoveDeadBattleCreaturesFromBoard();
 
-            return "Lost " + HPLost + " HP";
+            return "HP-" + HPLost;
         }
 
         protected override BaseEffect DoCopy()

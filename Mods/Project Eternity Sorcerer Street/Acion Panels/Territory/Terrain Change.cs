@@ -146,7 +146,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Owner.Gold -= GetChangePrice(CurrentElement, Territory.LandLevel);
             ChangeTerrainElement(Map, Territory, NewElement);
-            Map.EndPlayerPhase();
+            Map.PayTollAndEndPlayerPhase();
             return true;
         }
 

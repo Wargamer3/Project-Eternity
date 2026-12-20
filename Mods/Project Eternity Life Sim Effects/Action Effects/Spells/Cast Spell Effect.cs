@@ -49,7 +49,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellToCast;
         }
 
-        // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast. Outside one, a spell that detects what is around its user
+        // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast, nor a reaction spell, cast when its trigger happens
+        // (CharacterReaction). Outside one, a spell that detects what is around its user
         // or lights an item it carries can be cast, and a spell that travels can be cast when a town is within its distance.
         public override bool CanActivate(CharacterCapability Capability)
         {
@@ -65,8 +66,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return SpellToCast.CanCastOutsideEncounter() || SpellToCast.GetTravelDistanceFeet() > 0 && WorldTravel.GetTownsWithin(SpellUser, SpellToCast.GetTravelDistanceFeet()).Count > 0;
             }
 
-            return LoadedSpell.CastingTime != Spell.CastingTimes.Minutes && SpellUser.Combat.ActionsLeft >= SpellUser.Combat.GetDiscountedActionCost(Capability)
-                && CreateManeuver(Capability).CanUse(SpellUser);
+            return LoadedSpell.CastingTime != Spell.CastingTimes.Minutes && LoadedSpell.CastingTime != Spell.CastingTimes.Reaction
+                && SpellUser.Combat.ActionsLeft >= SpellUser.Combat.GetDiscountedActionCost(Capability) && CreateManeuver(Capability).CanUse(SpellUser);
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)
@@ -111,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
             bool CanAmp = SpellToCast.CanAmp();
-            if (ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp)
+            if (ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp && !SpellToCast.CanCastAtGuessedSpace(ListActionsSpent[0]))
             {
                 Params.User.ActionHolder.AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
                     Encounter, SpellUser, Capability, SpellToCast, ListActionsSpent[0], ActionCost));
@@ -141,6 +142,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            AddGuessedSpaceChoices(ListChoicePanel, Encounter, Capability, SpellToCast, ListActionsSpent, ListCastChoice, Discount);
+
             // The amp may offer its own options, such as the size of an amped cone.
             if (CanAmp)
             {
@@ -159,10 +162,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Capability, AmpedSpell.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));
                     }
                 }
+
+                AddGuessedSpaceChoices(ListChoicePanel, Encounter, Capability, AmpedSpell, ListActionsSpent, ListAmpedChoice, Discount);
             }
 
             Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
                 Encounter, SpellUser, Prompt, ListChoicePanel));
+        }
+
+        // A line for each way to cast a spell attack at one creature at a guessed space instead, for a creature its user can't detect.
+        private void AddGuessedSpaceChoices(List<ActionPanel> ListChoicePanel, OverworldEncounter Encounter, CharacterCapability Capability, CastableSpell SpellToCast,
+            List<int> ListActionsSpent, List<string> ListCastChoice, int Discount)
+        {
+            foreach (int ActionsSpent in ListActionsSpent)
+            {
+                foreach (string CastChoice in ListCastChoice)
+                {
+                    CastableSpell ChosenSpell = SpellToCast.CreateWithChoice(CastChoice);
+                    if (ChosenSpell.CanCastAtGuessedSpace(ActionsSpent))
+                    {
+                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellSpace(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, Params.Owner,
+                            Capability, ChosenSpell, ActionsSpent, ActionsSpent - Discount));
+                    }
+                }
+            }
         }
 
         // The numbers of actions the spell can be cast with: those of the spell its skills do something with and its user has left to pay, from the capability's.

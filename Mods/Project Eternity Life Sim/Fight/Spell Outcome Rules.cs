@@ -25,6 +25,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public double ImmunityHours;
         // The creatures get the immunity once the spell ends for them instead of on their save, as a curse they can't suffer again for 1 minute after it.
         public bool ImmunityAtSpellEnd;
+        // The spell user gets the immunity too when a creature does, as both creatures a transposition swaps.
+        public bool ImmunityIncludesSpellUser;
+        // A creature that isn't hostile to the spell user fails its save without rolling, as one that agrees to swap places.
+        public bool WillingCreaturesFail;
+        // The degree at which the attack that triggered the reaction spell is resolved against the target instead of the spell user, as a swap that puts the target
+        // in its way. Empty for none.
+        public string RedirectsAttackWhen;
+        public List<SpellMovementHindrance> ListMovementHindrance;
+        // The degree at which the attacker whose attack triggered the reaction spell rolls that attack twice and keeps the worse result. Empty for none.
+        public string AttackMisfortuneWhen;
+        // What the attacker takes when that attack roll ends badly, at a degree of its save.
+        public List<SpellAttackBacklash> ListAttackBacklash;
+        // How far the move the creature is making carries on once it ends, in the direction of its last 5 feet, as a wind at its back. 0 for none.
+        public int PropelledMovementFeet;
+        // The class of the spell user's companion that flies to the creature and rides on it, sheltering it with its wings, as a witch's familiar, and how far it flies.
+        // Empty for none.
+        public string ShelteringCompanionClassPath;
+        public int ShelteringFlightFeet;
         // The creatures with one of these traits get a result one degree worse than they rolled on their save, as water and plant creatures against a drying spell.
         // Empty for none.
         public string WorseSaveTraitPaths;
@@ -57,9 +75,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ImmunityKey = string.Empty;
             ImmunityWhen = string.Empty;
+            RedirectsAttackWhen = string.Empty;
+            AttackMisfortuneWhen = string.Empty;
+            ShelteringCompanionClassPath = string.Empty;
             WorseSaveTraitPaths = string.Empty;
             SelfStrikeWhen = string.Empty;
             ListForcedMovement = new List<SpellForcedMovement>();
+            ListMovementHindrance = new List<SpellMovementHindrance>();
+            ListAttackBacklash = new List<SpellAttackBacklash>();
             ListZonePlacement = new List<SpellZonePlacement>();
             ListFall = new List<SpellFall>();
             GroundsWhen = string.Empty;
@@ -78,9 +101,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ImmunityRounds = 0;
             ImmunityHours = 0d;
             ImmunityAtSpellEnd = false;
+            ImmunityIncludesSpellUser = false;
+            WillingCreaturesFail = false;
+            RedirectsAttackWhen = string.Empty;
+            AttackMisfortuneWhen = string.Empty;
+            ListAttackBacklash.Clear();
+            PropelledMovementFeet = 0;
+            ShelteringCompanionClassPath = string.Empty;
+            ShelteringFlightFeet = 0;
             WorseSaveTraitPaths = string.Empty;
             SelfStrikeWhen = string.Empty;
             ListForcedMovement.Clear();
+            ListMovementHindrance.Clear();
             ListZonePlacement.Clear();
             ListFall.Clear();
             GroundsWhen = string.Empty;
@@ -132,7 +164,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ActsOnResult()
         {
             return ListForcedMovement.Count > 0 || ListAffliction.Count > 0 || ListSpellUserTemporaryHitPoints.Count > 0 || ListFall.Count > 0 || GroundsWhen.Length > 0
-                || ListZonePlacement.Count > 0 || SelfStrikeWhen.Length > 0;
+                || ListZonePlacement.Count > 0 || SelfStrikeWhen.Length > 0 || ListMovementHindrance.Count > 0 || RedirectsAttackWhen.Length > 0 || AttackMisfortuneWhen.Length > 0
+                || ListAttackBacklash.Count > 0;
         }
 
         // A creature the spell brought to 0 Hit Points dies, as from a death effect.
@@ -261,8 +294,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PracticeMath.Worsen(Degree);
         }
 
-        // The creature becomes temporarily immune to the spell when the degree gives the immunity.
-        public void GrantImmunity(PlayerCharacter Creature, StrikeDegree Degree)
+        // The creature becomes temporarily immune to the spell when the degree gives the immunity, and so does the spell user when the immunity includes it.
+        public void GrantImmunity(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree)
         {
             if (ImmunityKey.Length == 0 || ImmunityAtSpellEnd || (ImmunityWhen.Length > 0 && !FightRoll.ConditionMatches(ImmunityWhen, Degree)))
             {
@@ -270,6 +303,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             GrantTemporaryImmunity(Creature, ImmunityKey, ImmunityRounds, ImmunityHours);
+            if (ImmunityIncludesSpellUser && SpellUser != Creature)
+            {
+                GrantTemporaryImmunity(SpellUser, ImmunityKey, ImmunityRounds, ImmunityHours);
+            }
+        }
+
+        // The move the creature is starting is hindered as the degree says, once the move's reactions are over (OverworldEncounter.HinderMovement).
+        public void HinderMovement(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter == null || Creature.CurrentHP <= 0)
+            {
+                return;
+            }
+
+            foreach (SpellMovementHindrance ActiveHindrance in ListMovementHindrance)
+            {
+                if (FightRoll.ConditionMatches(ActiveHindrance.When, Degree))
+                {
+                    Encounter.HinderMovement(Creature, ActiveHindrance.Hindrance, SpellUser);
+                }
+            }
+        }
+
+        // At the degree that redirects it, the attack that triggered the reaction spell is resolved against the creature instead of the spell user.
+        public void RedirectTargetedAttack(PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            if (RedirectsAttackWhen.Length > 0 && FightRoll.ConditionMatches(RedirectsAttackWhen, Degree) && Creature.CurrentHP > 0)
+            {
+                LifeSimCharacterParams.GlobalParams.TargetedAttackContext.UsedReaction.RedirectedTarget = Creature;
+            }
+        }
+
+        // At the degree that says so, the attacker whose attack triggered the reaction spell rolls that attack twice and keeps the worse result, and takes the backlash
+        // of the degree when the attack ends badly, as fate twisted against a blow at a familiar.
+        public void HinderTargetedAttack(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            TargetedAttackReaction UsedReaction = LifeSimCharacterParams.GlobalParams.TargetedAttackContext.UsedReaction;
+            if (AttackMisfortuneWhen.Length > 0 && FightRoll.ConditionMatches(AttackMisfortuneWhen, Degree))
+            {
+                UsedReaction.ImposesMisfortune = true;
+            }
+
+            foreach (SpellAttackBacklash ActiveBacklash in ListAttackBacklash)
+            {
+                if (FightRoll.ConditionMatches(ActiveBacklash.When, Degree))
+                {
+                    UsedReaction.ListBacklash.Add(new AttackBacklash(SpellUser, ActiveBacklash.MaxAttackDegree, ActiveBacklash.Damage));
+                }
+            }
+        }
+
+        // The move the creature is making carries on once it ends, as a wind at its back (OverworldEncounter.PropelMovement).
+        public void PropelMovement(PlayerCharacter SpellUser, PlayerCharacter Creature)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (PropelledMovementFeet > 0 && Encounter != null && Creature.CurrentHP > 0)
+            {
+                Encounter.PropelMovement(Creature, PropelledMovementFeet, SpellUser);
+            }
+        }
+
+        // The spell user's companion of the class flies to the creature and rides on it while the spell lasts (CompanionShelter).
+        public void ShelterWithCompanion(PlayerCharacter SpellUser, PlayerCharacter Creature, ActiveSpell LastingSpell)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (ShelteringCompanionClassPath.Length > 0 && Encounter != null && Creature.CurrentHP > 0)
+            {
+                CompanionShelter.Shelter(Encounter, SpellUser, Creature, LastingSpell, ShelteringCompanionClassPath, ShelteringFlightFeet);
+            }
         }
 
         // In an encounter, an immunity of 1 minute or less is counted in rounds; a longer one, or one outside an encounter, in hours of the world.
@@ -297,6 +400,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (!FightRoll.ConditionMatches(ActiveMovement.When, Degree))
                 {
+                    continue;
+                }
+
+                if (ActiveMovement.Direction == SpellForcedMovement.Directions.SwapWithSpellUser)
+                {
+                    Encounter.Fight.Spells.SwapPlaces(SpellUser, Creature);
                     continue;
                 }
 
@@ -404,6 +513,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.ImmunityRounds = ImmunityRounds;
             CopyRules.ImmunityAtSpellEnd = ImmunityAtSpellEnd;
             CopyRules.ImmunityHours = ImmunityHours;
+            CopyRules.ImmunityIncludesSpellUser = ImmunityIncludesSpellUser;
+            CopyRules.WillingCreaturesFail = WillingCreaturesFail;
+            CopyRules.RedirectsAttackWhen = RedirectsAttackWhen;
+            CopyRules.ListMovementHindrance.AddRange(ListMovementHindrance);
+            CopyRules.AttackMisfortuneWhen = AttackMisfortuneWhen;
+            CopyRules.ListAttackBacklash.AddRange(ListAttackBacklash);
+            CopyRules.PropelledMovementFeet = PropelledMovementFeet;
+            CopyRules.ShelteringCompanionClassPath = ShelteringCompanionClassPath;
+            CopyRules.ShelteringFlightFeet = ShelteringFlightFeet;
             CopyRules.WorseSaveTraitPaths = WorseSaveTraitPaths;
             CopyRules.SelfStrikeWhen = SelfStrikeWhen;
             CopyRules.ListForcedMovement.AddRange(ListForcedMovement);

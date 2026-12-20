@@ -30,6 +30,9 @@
     <Compile Include="Requirements\After Defense Requirement.cs" />
     <Compile Include="Requirements\First Attack Requirement.cs" />
     <Compile Include="Requirements\Not Scroll Attack Requirement.cs" />
+    <Compile Include="Automatic Skills\Each Creature Target Type.cs" />
+    <Compile Include="Automatic Skills\Each Player Target Type.cs" />
+    <Compile Include="Automatic Skills\Random Player Target Type.cs" />
     <Compile Include="Automatic Skills\Self Target Type.cs" />
     <Compile Include="Manual Skills\Player Creature\Player Creature Spell Cast.cs" />
     <Compile Include="Manual Skills\Player Creature\Player Creature Target.cs" />
@@ -180,15 +183,9 @@
     <Compile Include="Effects\Enchants\Enchant Break.cs" />
     <Compile Include="Effects\Enchants\Enchant Fall.cs" />
     <Compile Include="Effects\Enchants\Enchant Fear.cs" />
-    <Compile Include="Effects\Change Player\Select Random Player.cs" />
     <Compile Include="Effects\Player Enchant Effect\Imprison.cs" />
     <Compile Include="Effects\Enchants\Enchant Imprisonment.cs" />
     <Compile Include="Effects\Enchants\Enchant Curse.cs" />
-    <Compile Include="Effects\Change Player\For Each Player.cs" />
-    <Compile Include="Effects\Change Player\For Each Creature.cs" />
-    <Compile Include="Requirements\Each Player Requirement.cs" />
-    <Compile Include="Requirements\Each Creature Requirement.cs" />
-    <Compile Include="Requirements\Not HP Protected Requirement.cs" />
     <Compile Include="Effects\Choose Book Card To Draw.cs" />
     <Compile Include="Effects\Choose Shrine Event.cs" />
     <Compile Include="Requirements\Free Player Count Requirement.cs" />
@@ -207,6 +204,7 @@
     <Compile Include="Manual Skills\Self Creature Target Type.cs" />
     <Compile Include="Manual Skills\Enemy Creature Target Type.cs" />
     <Compile Include="Manual Skills\Player Target Type.cs" />
+    <Compile Include="Manual Skills\Player Target Choice.cs" />
     <Compile Include="Manual Skills\Player Target Select.cs" />
     <Compile Include="Manual Skills\Player Target Confirm.cs" />
     <Compile Include="Manual Skills\Player Target Discards.cs" />

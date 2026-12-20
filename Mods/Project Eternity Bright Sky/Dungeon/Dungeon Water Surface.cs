@@ -20,6 +20,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly DungeonWaterSurfaceInfo Info;
         public bool IsDrawn;
 
+        /// <summary>
+        /// Its number among the map's built surfaces (the cfg's order), which _DRAW_WATER_SURFACE names.
+        /// </summary>
+        public int SurfaceIndex;
+
+        /// <summary>
+        /// A surface of a placed part (DrawWaterSurface's owner branch): it stands at the part's place plus its offset, turned with it, and is
+        /// drawn only while the part stands, its named object shows and the clip point keeps it.
+        /// </summary>
+        public bool HasOwner;
+        public bool IsOwnerShown;
+        public Matrix OwnerWorld;
+
         private readonly float[] ArrayHeightA;
         private readonly float[] ArrayHeightB;
         private float[] ArrayHeight;
@@ -131,7 +144,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Step(Random GameRandom)
         {
-            if (!IsDrawn)
+            if (!IsDrawn || (HasOwner && !IsOwnerShown))
             {
                 return;
             }
@@ -232,12 +245,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 CameraPosition, Vector3 CameraDirection, Texture2D Picture)
         {
-            if (!IsDrawn || WaterEffect == null || ArrayIndex.Length == 0 || Picture == null)
+            if (!IsDrawn || WaterEffect == null || ArrayIndex.Length == 0 || Picture == null || (HasOwner && !IsOwnerShown))
             {
                 return;
             }
 
             Matrix World = Matrix.CreateTranslation(GetPlace(CameraPosition, CameraDirection));
+            if (HasOwner)
+            {
+                World = OwnerWorld;
+            }
             Matrix WorldViewProjection = World * View * Projection;
             Color VertexColor = new Color(Vector3.Clamp(Info.Color / FullColor, Vector3.Zero, Vector3.One));
             for (int R = 0; R < Info.Rows; ++R)

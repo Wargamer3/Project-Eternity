@@ -1,0 +1,67 @@
+using System;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The checks of Hide, Sneak and Seek: Stealth against the Perception DC of an observer, or Perception against the Stealth DC of a creature,
+    // and what a creature needs to stay hidden from an observer it can be seen by: cover or greater cover against it, or concealment from it.
+    public static class StealthRules
+    {
+        // Greater cover, or a creature no line of sight reaches. Standard cover gives its own +2.
+        public const int GreaterCoverBonus = 4;
+        // The lesser cover of a creature in the way gives +1: it isn't enough to hide behind.
+        public const int StandardCoverBonus = 2;
+
+        public static int GetStealthDC(PlayerCharacter Creature)
+        {
+            return 10 + Creature.Combat.GetStealthModifier() - Creature.Combat.CircumstancePenalty("Stealth");
+        }
+
+        // A Stealth check against the observer's Perception DC. The cover bonus is the circumstance bonus the creature's cover gives it against the observer.
+        public static StrikeDegree RollStealth(PlayerCharacter Creature, int Natural, int CoverBonus, PlayerCharacter Observer)
+        {
+            return PracticeMath.Degree(Natural, Creature.Combat.GetStealthModifier() + CoverBonus, Creature.Combat.CircumstancePenalty("Stealth"), Observer.Combat.GetPerceptionDC());
+        }
+
+        // The modifier of the observer's Perception checks, its bonuses less its penalties.
+        public static int GetPerceptionModifier(PlayerCharacter Observer)
+        {
+            return Observer.Combat.Perception + Observer.ActiveSpells.GetPerceptionBonus() - Observer.Combat.StatusPenalty("Perception") - Observer.Combat.CircumstancePenalty("Perception");
+        }
+
+        // A Perception check against the creature's Stealth DC.
+        public static StrikeDegree RollPerception(PlayerCharacter Observer, int Natural, PlayerCharacter Creature)
+        {
+            return PracticeMath.Degree(Natural, GetPerceptionModifier(Observer), 0, GetStealthDC(Creature));
+        }
+
+        // The Stealth bonus the creature's cover gives against the observer: 4 for greater cover or no line of sight, 2 for standard cover, and 0 for less.
+        public static int GetCoverBonus(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            RangedCover Cover = Fight.GetRangedCover(Observer, Creature);
+            if (Cover.Blocked)
+            {
+                return GreaterCoverBonus;
+            }
+
+            if (Cover.ArmorBonus < StandardCoverBonus)
+            {
+                return 0;
+            }
+
+            return Math.Min(Cover.ArmorBonus, GreaterCoverBonus);
+        }
+
+        // Concealed by its conditions, the light, a zone or a spell, or seen only through its invisibility, in a way it can Hide with: not by a spell
+        // whose concealment leaves its location obvious, as gloom mantle. Darkness that hides it counts too.
+        public static bool IsConcealedFrom(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return EncounterSight.GetConcealmentDifficulty(Fight, Observer, Creature, false, true) >= EncounterSight.ConcealedDifficulty;
+        }
+
+        // True when the creature has cover or greater cover against the observer or is concealed from it: what Hide needs, and what keeps it hidden.
+        public static bool CanHideFrom(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature);
+        }
+    }
+}

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -39,6 +40,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 List<TerrainSorcererStreet> ListTargetTerritory = InvasionTarget.GetTargetTerritories(Spell, TargetSpellContext);
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryInvasionTerritoryChoice(Map, InvasionTarget, Spell, TargetSpellContext, ListTargetTerritory));
             }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Is this correct?", ActionMenuCursor);
         }
     }
 }

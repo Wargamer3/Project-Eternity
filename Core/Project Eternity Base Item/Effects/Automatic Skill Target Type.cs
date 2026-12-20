@@ -25,9 +25,37 @@ namespace ProjectEternity.Core.Item
             this.TargetType = TargetType;
         }
 
+        public static AutomaticSkillTargetType LoadCopy(BinaryReader BR, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
+        {
+            string TargetType = BR.ReadString();
+            AutomaticSkillTargetType NewTarget = DicAutomaticSkillTarget[TargetType].Copy();
+            NewTarget.Load(BR);
+
+            return NewTarget;
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(TargetType);
+            DoSave(BW);
+        }
+
+        protected abstract void Load(BinaryReader BR);
+
+        protected abstract void DoSave(BinaryWriter BW);
+
         public abstract bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect);
-        public abstract void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName);
+
+        //Applies the effects to the receivers this target chooses.
+        public abstract void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName);
         public abstract AutomaticSkillTargetType Copy();
+
+        public abstract void CopyMembers(AutomaticSkillTargetType Copy);
+
+        public override string ToString()
+        {
+            return TargetType;
+        }
 
         public virtual AutomaticSkillTargetType CopyAndReload(string ParamsID)
         {
@@ -122,19 +150,34 @@ namespace ProjectEternity.Core.Item
         {
         }
 
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+        }
+
         public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
             return ActiveSkillEffect.CanActivate();
         }
 
-        public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
         {
-            ActiveSkillEffect.Copy().ExecuteEffect();
+            foreach (BaseEffect ActiveEffect in ListEffect)
+            {
+                ActiveEffect.Copy().ExecuteEffect();
+            }
         }
 
         public override AutomaticSkillTargetType Copy()
         {
             return new EffectActivationExecuteOnly();
+        }
+
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
+        {
         }
     }
 }

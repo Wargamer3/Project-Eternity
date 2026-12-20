@@ -3,11 +3,16 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ActionPanelCreatureExchange : ActionPanelSpellChoice
+    public sealed class ActionPanelCreatureExchange : ActionPanelCardSelectionPhase
     {
+        private const string PanelName = "CreatureExchange";
+        private const string EndCardText = "Return";
+        private const double CameraPanSeconds = 20d / 60;
         private const int NoElementSkipPercent = 70;
         private const int ExchangeHPMargin = 20;
         private const int ReplacementHPMargin = 30;
@@ -22,21 +27,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int ArmorExchangeScore = 20;
         private const int CostScoreDivisor = 4;
 
-        private readonly int OwnerIndex;
-        private readonly Player Owner;
         private readonly TerrainSorcererStreet Territory;
         private readonly CreatureCard OutgoingCreature;
-        private readonly List<CreatureCard> ListReplacement;
         private readonly CreatureCard AIReplacement;
+        private SpellCamera ExchangeCamera;
+        private Camera3D PreviousCamera;
+        private double PanSeconds;
+        private CreatureCard PlacedReplacement;
 
-        public ActionPanelCreatureExchange(SorcererStreetMap Map, int OwnerIndex, TerrainSorcererStreet Territory, List<CreatureCard> ListReplacement, CreatureCard AIReplacement = null)
-            : base(Map, Map.ListPlayer[OwnerIndex], "Exchange " + Territory.DefendingCreature.Name + " for which creature?", ListReplacement.Count)
+        public ActionPanelCreatureExchange(SorcererStreetMap Map)
+            : base(PanelName, Map, CreatureCard.CreatureCardType, EndCardText)
         {
-            this.OwnerIndex = OwnerIndex;
-            Owner = Map.ListPlayer[OwnerIndex];
+        }
+
+        public ActionPanelCreatureExchange(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet Territory, CreatureCard AIReplacement)
+            : base(PanelName, Map.ListActionMenuChoice, Map, ActivePlayerIndex, CreatureCard.CreatureCardType, EndCardText)
+        {
             this.Territory = Territory;
             OutgoingCreature = Territory.DefendingCreature;
-            this.ListReplacement = ListReplacement;
             this.AIReplacement = AIReplacement;
         }
 
@@ -65,43 +73,85 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && Map.ListSummonedCreature.Contains(Territory) && !Map.GetGlobalCreatureAbilities().DisableMoveAndExchange;
         }
 
-        protected override int GetPreferredChoiceIndex()
+        public override void OnSelect()
         {
-            if (AIReplacement == null)
+            base.OnSelect();
+            if (ExchangeCamera == null && Map.Camera3D != null)
             {
-                return 0;
+                PreviousCamera = Map.Camera3DOverride;
+                Vector3 TerritoryCenter = Map.GetTerritoryCenter(Territory);
+                ExchangeCamera = new SpellCamera(Map, new Vector3(TerritoryCenter.X, TerritoryCenter.Z, TerritoryCenter.Y), 0);
+                PanSeconds = 0;
             }
+        }
 
-            for (int C = 0; C < ListReplacement.Count; C++)
+        public override void DoUpdate(GameTime gameTime)
+        {
+            if (PlacedReplacement != null)
             {
-                if (ListReplacement[C] == AIReplacement)
+                if (!CreaturePlacementAnimation.IsPlaying(Map, Territory))
                 {
-                    return C;
+                    FinishExchange();
                 }
-            }
-            return 0;
-        }
 
-        protected override string GetChoiceLabel(int ChoiceIndex)
-        {
-            CreatureCard Replacement = ListReplacement[ChoiceIndex];
-            return Replacement.Name + " (" + Owner.GetFinalCardCost(Replacement, Map) + "G)";
-        }
-
-        protected override void Choose(int ChoiceIndex)
-        {
-            CreatureCard Replacement = ListReplacement[ChoiceIndex];
-            if (!CanReplace(Replacement))
-            {
                 return;
             }
 
-            ChooseSacrifices(Replacement, new List<Card>());
+            if (ExchangeCamera != null && PanSeconds < CameraPanSeconds)
+            {
+                PanSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+                float PanProgress = MathHelper.Clamp((float)(PanSeconds / CameraPanSeconds), 0, 1);
+                ExchangeCamera.LookAt(Vector3.Lerp(ExchangeCamera.StartTarget, ExchangeCamera.SpellTarget, PanProgress), 0);
+            }
+
+            base.DoUpdate(gameTime);
+            if (ActivePlayer.IsPlayerControlled && AnimationPhase == AnimationPhases.CardSelection && InputHelper.InputCancelPressed())
+            {
+                SorcererStreetAudio.PlayMenuCancel(Map);
+                ReturnToTerritoryActions();
+            }
+        }
+
+        protected override void ChooseCardForAI()
+        {
+            PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.IndexOf(AIReplacement);
+            if (PlayerAICardToUseIndex < 0)
+            {
+                PlayerAICardToUseIndex = ActivePlayer.ListCardInHand.Count;
+            }
+        }
+
+        protected override bool CanSelectCard(Card HandCard, out bool InsufficientGold)
+        {
+            InsufficientGold = false;
+            CreatureCard Replacement = ActivePlayer.GetCreatureInHand(ActivePlayer.ListCardInHand.IndexOf(HandCard));
+            if (Territory.DefendingCreature != OutgoingCreature || !CanExchange(Map, ActivePlayer, Territory))
+            {
+                return false;
+            }
+
+            return ActionPanelCreatureSummon.CanSummonCreature(Map, ActivePlayer, Replacement, Territory, out InsufficientGold);
+        }
+
+        public override void OnCardSelected(Card CardSelected)
+        {
+            ChooseSacrifices(ActivePlayer.GetCreatureInHand(ActivePlayer.ListCardInHand.IndexOf(CardSelected)), new List<Card>());
+        }
+
+        public override void OnEndCardSelected()
+        {
+            ReturnToTerritoryActions();
+        }
+
+        private void ReturnToTerritoryActions()
+        {
+            Map.Camera3DOverride = PreviousCamera;
+            RemoveFromPanelList(this);
         }
 
         private bool CanReplace(CreatureCard Replacement)
         {
-            return Territory.DefendingCreature == OutgoingCreature && CanExchange(Map, Owner, Territory) && ActionPanelCreatureSummon.CanSummonCreature(Map, Owner, Replacement, Territory);
+            return Territory.DefendingCreature == OutgoingCreature && CanExchange(Map, ActivePlayer, Territory) && ActionPanelCreatureSummon.CanSummonCreature(Map, ActivePlayer, Replacement, Territory);
         }
 
         public void ChooseSacrifices(CreatureCard Replacement, List<Card> ListSacrifice)
@@ -119,7 +169,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (Card CardToSacrifice in ListSacrifice)
             {
-                if (!Owner.ListCardInHand.Contains(CardToSacrifice))
+                if (!ActivePlayer.ListCardInHand.Contains(CardToSacrifice))
                 {
                     return;
                 }
@@ -128,7 +178,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ListSacrifice.Count < SacrificeCount)
             {
                 List<Card> ListSacrificeChoice = new List<Card>();
-                foreach (Card HandCard in Owner.ListCardInHand)
+                foreach (Card HandCard in ActivePlayer.ListCardInHand)
                 {
                     if (HandCard != Replacement && !ListSacrifice.Contains(HandCard))
                     {
@@ -136,27 +186,50 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                AddToPanelListAndSelect(new ActionPanelCreatureExchangeSacrifice(Map, Owner, this, Replacement, SacrificeCount, ListSacrificeChoice, ListSacrifice));
+                AddToPanelListAndSelect(new ActionPanelCreatureExchangeSacrifice(Map, ActivePlayer, this, Replacement, SacrificeCount, ListSacrificeChoice, ListSacrifice));
                 return;
             }
 
             CreatureCard ReturnedCreature = OutgoingCreature.CopyForHand(Map.SorcererStreetParams);
-            ActionPanelCreatureSummon.PayCreatureSummon(Map, Owner, Replacement, Territory, ListSacrifice);
+            ActionPanelCreatureSummon.PayCreatureSummon(Map, ActivePlayer, Replacement, Territory, ListSacrifice);
             Map.RemoveSummonedCreature(Territory);
-            Owner.ListCardInHand.Add(ReturnedCreature);
+            ActivePlayer.ListCardInHand.Add(ReturnedCreature);
             Replacement.ClearEnchant();
-            Map.PlaceSpellCreature(Territory, Owner, Replacement, true);
+            Map.PlaceSpellCreature(Territory, ActivePlayer, Replacement, true);
+            PlacedReplacement = Replacement;
+            CreaturePlacementAnimation.Start(Map, Territory, Replacement);
+        }
 
-            if (Territory.DefendingCreature == Replacement && Territory.PlayerOwner == Owner && Replacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Immediate)
+        private void FinishExchange()
+        {
+            Map.Camera3DOverride = PreviousCamera;
+            if (Territory.DefendingCreature == PlacedReplacement && Territory.PlayerOwner == ActivePlayer && PlacedReplacement.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Immediate)
             {
                 Map.Camera3DOverride = null;
                 Map.ListActionMenuChoice.RemoveAllActionPanels();
-                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, OwnerIndex, false, Territory));
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false, Territory));
             }
             else
             {
-                Map.EndPlayerPhase();
+                RemoveFromPanelList(this);
+                Map.PayTollAndEndPlayerPhase();
             }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            base.Draw(g);
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+            ActionPanelPlayerDefault.DrawPhase(g, Map, "Creature Selection");
+            if (PlacedReplacement == null && AnimationPhase == AnimationPhases.CardSelection && ActionMenuCursor < ActivePlayer.ListCardInHand.Count)
+            {
+                ActivePlayer.ListCardInHand[ActionMenuCursor].DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
+            }
+        }
+
+        protected override ActionPanel Copy()
+        {
+            return new ActionPanelCreatureExchange(Map);
         }
 
         public static bool CanExchangeCreatureForAI(AITerritoryCommands Decision)

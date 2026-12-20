@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -30,6 +31,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static readonly string[] ArrayCardElement = new string[] { TerrainSorcererStreet.FireElement, TerrainSorcererStreet.WaterElement, TerrainSorcererStreet.EarthElement, TerrainSorcererStreet.AirElement };
 
         private int MaximumCardsAllowed;
+        private Card PendingDiscard;
+        private int ConfirmCursor;
 
         public ActionPanelDiscardCardPhase(SorcererStreetMap Map)
             : base(PanelName, Map, null)
@@ -339,7 +342,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListCardElement;
         }
 
+        public override void DoUpdate(GameTime gameTime)
+        {
+            if (PendingDiscard == null)
+            {
+                base.DoUpdate(gameTime);
+                return;
+            }
+
+            if (InputHelper.InputUpPressed() || InputHelper.InputDownPressed())
+            {
+                ConfirmCursor = 1 - ConfirmCursor;
+                SorcererStreetAudio.PlayMenuCursor(Map);
+            }
+            else if (InputHelper.InputConfirmPressed() && ConfirmCursor == 0)
+            {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
+                Card ConfirmedDiscard = PendingDiscard;
+                PendingDiscard = null;
+                DiscardCard(ConfirmedDiscard);
+            }
+            else if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
+            {
+                SorcererStreetAudio.PlayMenuCancel(Map);
+                PendingDiscard = null;
+            }
+        }
+
         public override void OnCardSelected(Card CardSelected)
+        {
+            if (ActivePlayer.IsPlayerControlled)
+            {
+                PendingDiscard = CardSelected;
+                ConfirmCursor = 0;
+                return;
+            }
+
+            DiscardCard(CardSelected);
+        }
+
+        private void DiscardCard(Card CardSelected)
         {
             ActivePlayer.ListCardInHand.Remove(CardSelected);
 
@@ -365,6 +407,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoxHeight = (int)(40 * Ratio);
             int X = (int)(93 * Ratio);
             int Y = (int)(300 * Ratio);
+
+            if (PendingDiscard != null)
+            {
+                PendingDiscard.DrawCard(g);
+                PendingDiscard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
+                MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Discard this card?", ConfirmCursor);
+                return;
+            }
 
             base.Draw(g);
             ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);

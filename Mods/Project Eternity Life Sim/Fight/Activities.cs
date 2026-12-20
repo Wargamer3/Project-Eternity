@@ -30,7 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellResistanceBypass Bypass = null;
             if (ListSpellTraitPath == null)
             {
-                Attacker.Combat.SpendEncounterActions(ActionCost);
+                // Each Strike reveals its attacker as it is rolled.
+                Attacker.Combat.SpendStealthyEncounterActions(ActionCost);
             }
             else
             {

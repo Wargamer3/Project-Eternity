@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LocalContext.SelfCreature.Owner.ClearAbilities();
             }
 
-            return "Remove Enchant";
+            return "Erase";
         }
 
         protected override BaseEffect DoCopy()

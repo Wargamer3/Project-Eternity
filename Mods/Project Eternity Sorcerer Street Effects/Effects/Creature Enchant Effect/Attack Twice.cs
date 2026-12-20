@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).AttackTwice = true;
-            return "Attack Twice";
+            return "Double Attack";
         }
 
         protected override BaseEffect DoCopy()

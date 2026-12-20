@@ -40,7 +40,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class TraversalControllers
     {
-        public static TraversalController Create(PlayerCharacter Owner, PathSegment Segment)
+        // StopsAtEnd is true for the last segment of a walk that comes to rest at its last point.
+        public static TraversalController Create(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd)
         {
             switch (Segment.Kind)
             {
@@ -50,7 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Traversal.Crawl:
                 case Traversal.Slide:
                 case Traversal.Swim:
-                    return new GroundController(Owner, Segment);
+                    return new GroundController(Owner, Segment, StopsAtEnd);
 
                 case Traversal.Jump:
                     return new JumpController(Owner, Segment);
@@ -80,19 +81,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return new LedgeClimbController(Owner, Segment);
 
                 default:
-                    return new GroundController(Owner, Segment);
+                    return new GroundController(Owner, Segment, StopsAtEnd);
             }
         }
     }
 
     public class GroundController : TraversalController
     {
+        // The walk comes to rest at the last point of the segment, so a body moved by physics slows down in time to stop on it.
+        private readonly bool StopsAtEnd;
         private int Waypoint;
         internal int WaypointIndex => Waypoint;
 
-        public GroundController(PlayerCharacter Owner, PathSegment Segment)
+        public GroundController(PlayerCharacter Owner, PathSegment Segment, bool StopsAtEnd)
             : base(Owner, Segment)
         {
+            this.StopsAtEnd = StopsAtEnd;
         }
 
         public static bool IsAtGroundDestination(Vector3 CharacterPosition, Vector3 Destination, float HorizontalReach)
@@ -146,9 +150,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RiseShare = 0f;
             }
             float MovementMultiplier = Owner.Movement.GroundMovementMultiplier;
+            float FrameDistance = FlatDistance;
+            if (StopsAtEnd && PhysicsDriven)
+            {
+                // Physics keeps the body moving once the walk ends: it goes no faster than the speed it still stops from before the last point.
+                float StoppingSpeed = Owner.Movement.BodyPhysics.GetStoppingSpeed(FlatDistance + GetFlatDistanceAfterWaypoint());
+                FrameDistance = Math.Min(FlatDistance, StoppingSpeed * (float)DeltaTime);
+            }
+
             if (FlatDistance > 0.001f)
             {
-                Owner.Movement.Move(Vector3.Normalize(Flat), Strength * FlatShare, DeltaTime, null, FlatDistance);
+                Owner.Movement.Move(Vector3.Normalize(Flat), Strength * FlatShare, DeltaTime, null, FrameDistance);
             }
 
             float Rise;
@@ -173,6 +185,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SkipReachedPoints();
             return Waypoint >= Segment.Polyline.Count;
+        }
+
+        // The flat length of the segment from its current waypoint to its last point.
+        private float GetFlatDistanceAfterWaypoint()
+        {
+            float Distance = 0f;
+            for (int P = Waypoint + 1; P < Segment.Polyline.Count; P++)
+            {
+                Vector3 Offset = Segment.Polyline[P] - Segment.Polyline[P - 1];
+                Distance += new Vector2(Offset.X, Offset.Y).Length();
+            }
+
+            return Distance;
         }
 
         private void SkipReachedPoints()

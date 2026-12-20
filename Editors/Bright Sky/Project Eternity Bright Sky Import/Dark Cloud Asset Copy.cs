@@ -39,7 +39,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 "gedit/s95/chara", "gedit/s34", "gedit/s35", "gedit/s09", "gedit/s79/chara", "gedit/s93/chara", "gedit/s92/chara", "gedit/s32", "gedit/e04", "gedit/system", "commenu/shopchara", "chara",
                 WorldMapModelFolder, "dun/d05", "gedit/s90/chara", "gedit/s91/chara", "gedit/e05", "gedit/s13", "gedit/s31", "gedit/s27",
                 "gedit/s38", "dun/d06", "gedit/s88/chara", "gedit/s77/chara", "gedit/s28", "gedit/s30", "gedit/s37", "gedit/s40", "gedit/s15", "gedit/s16",
-                "gedit/s39", "gedit/s41", "gedit/s50", "gedit/s51", "gedit/s78/chara", "gedit/e01", "gedit/s98/chara", "gedit/e02" };
+                "gedit/s39", "gedit/s41", "gedit/s50", "gedit/s51", "gedit/s78/chara", "gedit/e01", "gedit/s98/chara", "gedit/e02", "gedit/s01", "gedit/s03", "gedit/s23",
+                "gedit/s96/chara", "gedit/e03", "gedit/s25", "gedit/s29", "gedit/s33", "gedit/s36" };
         }
 
         /// <summary>
@@ -167,10 +168,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
                         CopyFile(LayoutPath, BrightSkyContent.DataPath + ActiveSceneMap.LayoutPath);
                     }
 
-                    // A walkable map's houses (edit_in): each interior's scene.scn and cfg for every part of the day, its script and its messages,
-                    // as a town's or Yellow Drops' (Osmond's place, s2201).
+                    // A map's houses (edit_in): each interior's scene.scn and cfg for every part of the day, its script and its messages, as a
+                    // town's, Yellow Drops' (Osmond's place, s2201) or the King's house's story copy (s36, whose only way in is _GOTO_INTERIOR).
                     string InteriorFolder = Path.Combine(UnpackedFolder, ActiveSceneMap.Folder, DungeonSceneMap.InteriorFolder);
-                    if (ActiveSceneMap.IsWalkable && Directory.Exists(InteriorFolder))
+                    if (Directory.Exists(InteriorFolder))
                     {
                         foreach (string InteriorPath in Directory.GetFiles(InteriorFolder, "*", SearchOption.AllDirectories))
                         {

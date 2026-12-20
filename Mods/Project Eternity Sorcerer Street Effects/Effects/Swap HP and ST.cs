@@ -92,10 +92,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int OriginalHP = FinalTarget.CurrentHP;
 
             FinalTarget.CurrentST = OriginalHP;
+            if (LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle
+                && FinalTarget.IsHPProtected(LocalContext.EffectActivationPhase))
+            {
+                return "HP protected, ST changed";
+            }
+
             FinalTarget.CurrentHP = OriginalST;
             FinalTarget.MaxHP = OriginalST;
 
-            return "Swapped HP and ST";
+            return "Ability Value Exchange";
         }
 
         protected override BaseEffect DoCopy()

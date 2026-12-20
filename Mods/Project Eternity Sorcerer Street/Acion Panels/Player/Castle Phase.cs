@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public const string CastleReached = "Castle Reached";
         private const string PanelName = "CastlePhase";
+        private const int LapRecoveryPercent = 20;
+        private const float BonusLineHeight = 36;
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
@@ -19,6 +21,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private CheckpointAnimation LapIntro;
         private bool LapRewardAnnounced;
+        private TerrainSorcererStreet CastleTerritory;
+        private double BonusWindowSeconds;
 
         private int BasicBonus;
         private int TerritoryBonus;
@@ -62,7 +66,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ++ActivePlayer.CompletedLaps;
             Map.UpdateTotalMagic();
             Total = GetLapBonus(Map, ActivePlayer, ActivePlayer.CompletedLaps, out BasicBonus, out TerritoryBonus, out SymbolBonus);
-            Fluctuation = 0;
+            Fluctuation = Total - BasicBonus - TerritoryBonus - SymbolBonus;
             ActivePlayer.Gold += Total;
             Map.ActivateLapBonusEnchants(ActivePlayer, Total);
             ActivePlayer.ListPassedCheckpoint.Clear();
@@ -73,19 +77,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (!OccupiedTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LapRegenerationLimit
                     && OccupiedTerritory.PlayerOwner == ActivePlayer)
                 {
-                    OccupiedTerritory.DefendingCreature.CurrentHP = Math.Min(OccupiedTerritory.DefendingCreature.MaxHP, (int)(OccupiedTerritory.DefendingCreature.CurrentHP + OccupiedTerritory.DefendingCreature.MaxHP * 0.10f));
+                    CreatureCard RecoveringCreature = OccupiedTerritory.DefendingCreature;
+                    RecoveringCreature.CurrentHP = Math.Min(RecoveringCreature.MaxHP, RecoveringCreature.CurrentHP + RecoveringCreature.MaxHP * LapRecoveryPercent / 100);
                 }
             }
 
             LapIntro = new CheckpointAnimation(Map, "Castle Lap Complete");
+            CastleTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            Map.LandEffects.StartEffect(CastleTerritory, LandEffectHelper.CastleLapAsset);
             LapRewardAnnounced = CastleTerrain.CompleteCastleArrival(Map, ActivePlayer, true);
+        }
+
+        private bool IsBonusWindowShown()
+        {
+            return !LapIntro.IsIntro && !Map.LandEffects.HasEffect(CastleTerritory);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
             LapIntro.Update(gameTime);
             bool Confirmed = InputHelper.InputConfirmPressed();
-            if (!LapRewardAnnounced && (!LapIntro.IsIntro || Confirmed))
+            bool ShowsBonusWindow = IsBonusWindowShown();
+            if (ShowsBonusWindow)
+            {
+                BonusWindowSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+            }
+
+            if (!LapRewardAnnounced && (ShowsBonusWindow || Confirmed))
             {
                 SorcererStreetAudio.PlayCastlePass(Map, true, false);
                 LapRewardAnnounced = true;
@@ -96,7 +114,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SorcererStreetAudio.PlayMenuConfirm(Map);
             }
 
-            if (Confirmed || LapIntro.PopupSeconds >= 4)
+            if (Confirmed || BonusWindowSeconds >= 4)
             {
                 LapIntro.Unload();
                 RemoveFromPanelList(this);
@@ -132,56 +150,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MenuHelper.DrawDiceHolder(g, new Vector2(Constants.Width / 8, Constants.Height / 4), MovementRemaining);
 
-            if (LapIntro.IsIntro)
+            if (IsBonusWindowShown())
             {
-                Color BannerColor = Color.White * (LapIntro.IntroAlpha / 255f);
-                g.DrawStringCentered(Map.fntMenuText, "Lap " + ActivePlayer.CompletedLaps + " Complete", new Vector2(Constants.Width / 2f, Constants.Height / 2f), BannerColor);
+                DrawLapBonusWindow(g);
             }
-            else
-            {
-                int BoxWidth = (int)(Constants.Width / 2);
-                int BoxHeight = (int)(Constants.Height / 2);
-                float InfoBoxX = Constants.Width / 2 - BoxWidth / 2;
-                float InfoBoxY = Constants.Height / 4;
+        }
 
-                float Ratio = Constants.Height / 720f;
-                MenuHelper.DrawNamedBox(g, "Information", new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
+        private void DrawLapBonusWindow(CustomSpriteBatch g)
+        {
+            float Ratio = Constants.Height / 720f;
+            float LabelX = 370 * Ratio;
+            float ValueX = 910 * Ratio;
 
-                float CurrentX = (int)(InfoBoxX + 30 * Ratio);
-                float CurrentY = InfoBoxY - 10;
+            MenuHelper.DrawNamedBox(g, "Information", new Vector2(330 * Ratio, 141 * Ratio), (int)(620 * Ratio), (int)(437 * Ratio));
+            g.DrawStringCentered(Map.fntMenuText, "Lap #" + ActivePlayer.CompletedLaps + " Bonus", new Vector2(640 * Ratio, 185 * Ratio), Color.White);
 
-                CurrentY += (int)(20 * Ratio);
+            DrawBonusLine(g, "Basic Bonus", BasicBonus, LabelX, ValueX, 201 * Ratio);
+            DrawBonusLine(g, "Territory Bonus", TerritoryBonus, LabelX, ValueX, (201 + BonusLineHeight) * Ratio);
+            DrawBonusLine(g, "Symbol Bonus", SymbolBonus, LabelX, ValueX, (201 + BonusLineHeight * 2) * Ratio);
+            DrawBonusLine(g, "Fluctuation", Fluctuation, LabelX, ValueX, (201 + BonusLineHeight * 3) * Ratio);
 
-                g.DrawStringMiddleAligned(Map.fntMenuText, "Lap #" + ActivePlayer.CompletedLaps + " Bonus", new Vector2(Constants.Width / 2, CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(20 * Ratio);
+            g.Draw(GameScreen.sprPixel, new Rectangle((int)LabelX, (int)(347 * Ratio), (int)(540 * Ratio), Math.Max(1, (int)(3 * Ratio))), Color.FromNonPremultiplied(170, 170, 170, 255));
+            DrawBonusLine(g, "Total", Total, LabelX, ValueX, 354 * Ratio);
 
-                g.DrawString(Map.fntMenuText, "Basic Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, BasicBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
+            g.DrawString(Map.fntMenuText, ActivePlayer.Name + "'s creatures", new Vector2(LabelX, 417 * Ratio), Color.White);
+            g.DrawString(Map.fntMenuText, "recovered " + LapRecoveryPercent + "% of MHP.", new Vector2(LabelX, (417 + BonusLineHeight) * Ratio), Color.White);
 
-                g.DrawString(Map.fntMenuText, "Territory Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, TerritoryBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
+            MenuHelper.DrawConfirmIcon(g, new Vector2((int)(910 * Ratio), (int)(528 * Ratio)));
+        }
 
-                g.DrawString(Map.fntMenuText, "Symbol Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, SymbolBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
-
-                g.DrawString(Map.fntMenuText, "Fluctuation", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, Fluctuation + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(35 * Ratio);
-                g.DrawLine(GameScreen.sprPixel, new Vector2(CurrentX, CurrentY), new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(5 * Ratio);
-                g.DrawString(Map.fntMenuText, "Total", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, Total + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(60 * Ratio);
-
-                g.DrawString(Map.fntMenuText, ActivePlayer.Name + "'s creatures", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
-                g.DrawString(Map.fntMenuText, "recovered 10% of MHP.", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-
-                MenuHelper.DrawConfirmIcon(g, new Vector2((int)(InfoBoxX + BoxWidth - 40 * Ratio), (int)(InfoBoxY + BoxHeight - 50 * Ratio)));
-            }
+        private void DrawBonusLine(CustomSpriteBatch g, string Label, int Value, float LabelX, float ValueX, float Y)
+        {
+            g.DrawString(Map.fntMenuText, Label, new Vector2(LabelX, Y), Color.White);
+            g.DrawStringRightAligned(Map.fntMenuText, Value + "G", new Vector2(ValueX, Y), Color.White);
         }
     }
 }

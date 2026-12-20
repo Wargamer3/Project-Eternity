@@ -1,4 +1,6 @@
-﻿using System;
+﻿using System.IO;
+using System.Collections.Generic;
+using System;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.TripleThunderScreen
@@ -14,6 +16,14 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
 
         public AllTargetType(TripleThunderRobotContext GlobalContext)
             : base(Name, GlobalContext)
+        {
+        }
+
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
         {
         }
 
@@ -33,16 +43,19 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
             return false;
         }
 
-        public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
         {
-            foreach (Layer ActiveLayer in GlobalContext.Map.ListLayer)
+            foreach (BaseEffect ActiveEffect in ListEffect)
             {
-                foreach (RobotAnimation ActiveRobot in ActiveLayer.DicRobot.Values)
+                foreach (Layer ActiveLayer in GlobalContext.Map.ListLayer)
                 {
-                    GlobalContext.Target = ActiveRobot;
-                    if (ActiveSkillEffect.CanActivate())
+                    foreach (RobotAnimation ActiveRobot in ActiveLayer.DicRobot.Values)
                     {
-                        ActiveRobot.Effects.AddAndExecuteEffect(ActiveSkillEffect, SkillName);
+                        GlobalContext.Target = ActiveRobot;
+                        if (ActiveEffect.CanActivate())
+                        {
+                            ActiveRobot.Effects.AddAndExecuteEffect(ActiveEffect, SkillName);
+                        }
                     }
                 }
             }
@@ -51,6 +64,10 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
         public override AutomaticSkillTargetType Copy()
         {
             throw new NotImplementedException();
+        }
+
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
+        {
         }
     }
 }

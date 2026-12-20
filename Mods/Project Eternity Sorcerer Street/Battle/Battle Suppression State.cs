@@ -56,22 +56,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && Requirement != ActionPanelBattleAfterOpponentRegenerationPhase.RequirementName;
         }
 
-        public bool AllowsActivation(BaseSkillActivation Activation, bool EndBattleEffectsAllowed)
-        {
-            if (!BattleEffectsAllowed)
-            {
-                return false;
-            }
-            foreach (BaseSkillRequirement Requirement in Activation.ListRequirement)
-            {
-                if (!AllowsRequirement(Requirement.SkillRequirementName, EndBattleEffectsAllowed))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         public void SuppressMaterializedAbilities(CardAbilities Abilities, bool EndBattleEffectsAllowed)
         {
             if (!EndBattleEffectsAllowed)

@@ -43,6 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool InvasionProtection;//Target territory cannot be invaded.
 
         public bool HPProtection;//HP & MHP cannot be altered by spells or territory abilities.
+        public bool DamageProtection;//HP cannot be lowered by damage from spells or territory abilities.
         public bool LapRegenerationLimit;//Disable Lap Regeneration
 
         public int TollOverride;
@@ -95,6 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvasionProtection = false;
 
             HPProtection = false;
+            DamageProtection = false;
             LapRegenerationLimit = false;
 
             TollOverride = -1;
@@ -148,6 +150,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvasionProtection = Other.InvasionProtection;
 
             HPProtection = Other.HPProtection;
+            DamageProtection = Other.DamageProtection;
             LapRegenerationLimit = Other.LapRegenerationLimit;
 
             TollOverride = Other.TollOverride;
@@ -500,29 +503,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return LoadedCard;
         }
 
-        public void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
-        {
-            foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
-            {
-                foreach (BaseSkillActivation ActiveSkillActivation in ActiveSkillLevel.ListActivation)
-                {
-                    for (int E = 0; E < ActiveSkillActivation.ListEffect.Count; ++E)
-                    {
-                        if (ActiveSkillActivation.ListEffect[E] is SorcererStreetEffect)
-                        {
-                            ActiveSkillActivation.ListEffectTarget[E].Add("Sorcerer Street Self");
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget["Sorcerer Street Self"]);
-                        }
-
-                        foreach (BaseAutomaticSkill ActiveFollowingSkill in ActiveSkillActivation.ListEffect[E].ListFollowingSkill)
-                        {
-                            InitSkillChainTarget(ActiveFollowingSkill, DicAutomaticSkillTarget);
-                        }
-                    }
-                }
-            }
-        }
-
         public static void InitTextParser(ContentManager Content, CardSymbols Symbols, SpriteFont fntMenuText, Color TextColor)
         {
             Card.TextParser = new DynamicText();
@@ -698,14 +678,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             int FinalCardWidth = (int)(Constants.Width / 4.70588255);
             int FinalCardHeight = (int)(Constants.Height / 2.11764717);
+            DrawCard(g, sprCardFront, sprCardBack, CardFrontColor, X, Y, FinalCardWidth, FinalCardHeight, ScaleX, ScaleY, IsFaceDown);
+        }
 
+        public static void DrawCard(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor, float X, float Y, int CardWidth, int CardHeight, float ScaleX, float ScaleY,
+            bool IsFaceDown)
+        {
             if (IsFaceDown)
             {
-                g.Draw(sprCardBack, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardBack.Width, sprCardBack.Height), CardFrontColor, 0, new Vector2(sprCardBack.Width / 2, 0), SpriteEffects.None, 0f);
+                g.Draw(sprCardBack, new Rectangle((int)X, (int)Y, (int)(CardWidth * ScaleX), (int)(CardHeight * ScaleY)), new Rectangle(0, 0, sprCardBack.Width, sprCardBack.Height), CardFrontColor, 0, new Vector2(sprCardBack.Width / 2, 0), SpriteEffects.None, 0f);
             }
             else
             {
-                g.Draw(sprCardFront, new Rectangle((int)X, (int)Y, (int)(FinalCardWidth * -ScaleX), (int)(FinalCardHeight * ScaleY)), new Rectangle(0, 0, sprCardFront.Width, sprCardFront.Height), CardFrontColor, 0, new Vector2(sprCardFront.Width / 2, 0), SpriteEffects.None, 0f);
+                g.Draw(sprCardFront, new Rectangle((int)X, (int)Y, (int)(CardWidth * -ScaleX), (int)(CardHeight * ScaleY)), new Rectangle(0, 0, sprCardFront.Width, sprCardFront.Height), CardFrontColor, 0, new Vector2(sprCardFront.Width / 2, 0), SpriteEffects.None, 0f);
             }
         }
 

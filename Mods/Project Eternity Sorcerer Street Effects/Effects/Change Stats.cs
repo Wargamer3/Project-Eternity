@@ -163,6 +163,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard Creature = TargetCreature.Creature;
             string StatChangeMessage;
 
+            bool ChangesHP = _Stat != Stats.FinalST && _Stat != Stats.BaseST;
+            if (ChangesHP && LocalContext.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle
+                && Creature.IsHPProtected(LocalContext.EffectActivationPhase))
+            {
+                return "Protected";
+            }
+
             switch (_Stat)
             {
                 case Stats.FinalST:

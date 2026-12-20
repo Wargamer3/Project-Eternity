@@ -495,6 +495,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.ListDamageDetail.Add("  Weapon: " + Roll.DiceCount + "d" + Roll.DiceFaces + " " + FightRoll.FormatFaces(ListFace) + " + " + Roll.FlatBonus + " flat + " + Roll.DamageAbility + " ability + "
                 + Roll.ExtraDamage + " extra + " + Roll.WeaponSpecializationDamage + " specialization + " + Roll.CircumstanceDamageBonus + " circumstance");
 
+            Roll.PrecisionDamage = 0;
             if (Roll.PrecisionDiceCount > 0)
             {
                 ListFace.Clear();
@@ -502,6 +503,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListFace.Add(FaceOf(Roll.PrecisionFaces, P, null));
                     Total += ListFace[P];
+                    Roll.PrecisionDamage += ListFace[P];
                 }
                 Roll.ListDamageDetail.Add("  Precision: " + Roll.PrecisionDiceCount + "d" + Roll.PrecisionFaces + " " + FightRoll.FormatFaces(ListFace));
             }
@@ -509,6 +511,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Roll.Critical)
             {
                 Total *= 2;
+                Roll.PrecisionDamage *= 2;
                 Roll.ListDamageDetail.Add("  Critical: doubled = " + Total);
             }
 

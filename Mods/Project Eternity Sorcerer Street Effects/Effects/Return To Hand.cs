@@ -197,14 +197,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Player CreatureOwner = DefeatedCreature.Owner;
             if (_RequireHandSpace && CreatureOwner.ListCardInHand.Count >= HandLimit)
             {
-                Params.GlobalContext.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(DefeatedCreature, "Hand full"));
-                return null;
+                return "Unable to return to its hand, the card was destroyed";
             }
 
             CreatureOwner.ListCardInHand.Add(CreateHandCard(DefeatedCreature.Creature));
             DefeatedCreature.DefeatReturnSucceeded = true;
             BattleDisplacementAnimationHelper.QueueCreatureDisplacementAnimation(Params.GlobalContext, DefeatedCreature, _LeftAnimation, _RightAnimation);
-            return "Return To Hand";
+            return "Resurrection";
         }
 
         private CreatureCard CreateHandCard(CreatureCard ReturningCreature)

@@ -66,23 +66,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainSorcererStreet ActiveTerrain = LocalContext.ActiveTerrain;
             if (ActiveTerrain.PlayerOwner != null && ActiveTerrain.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock)
             {
-                return "Territory level is protected.";
+                return "Land level change prevented";
             }
             if (ActiveTerrain.DefendingCreature != null)
             {
                 CardAbilities DefenderAbilities = ActiveTerrain.DefendingCreature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
                 if (DefenderAbilities.LandLevelLock || (_LevelIncrease < 0 && DefenderAbilities.LandLevelDowngradeLock))
                 {
-                    return "Territory level is protected.";
+                    return "Land level change prevented";
                 }
             }
 
+            int PreviousLandLevel = ActiveTerrain.LandLevel;
             ActiveTerrain.LandLevel = GetNewLandLevel(ActiveTerrain.LandLevel);
             if (Params.Map != null)
             {
                 Params.Map.UpdateTotalMagic();
             }
-            return "Territory level is " + ActiveTerrain.LandLevel;
+
+            if (ActiveTerrain.LandLevel < PreviousLandLevel)
+            {
+                return "Land level fell by " + (PreviousLandLevel - ActiveTerrain.LandLevel);
+            }
+
+            return "Land level rose by " + (ActiveTerrain.LandLevel - PreviousLandLevel);
         }
 
         protected override BaseEffect DoCopy()

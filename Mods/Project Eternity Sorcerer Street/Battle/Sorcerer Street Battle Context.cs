@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public BattleAbilityPlayback AbilityPlayback;
         public readonly BattleAbilityActivationDisplay AbilityActivationDisplay;
         public readonly BattleDrawMessage DrawMessage;
-        public List<BaseEffect> ListActivatedEffect;
+        public List<SorcererStreetEffect> ListActivatedEffect;
 
         public bool CanUseBattleEffects
         {
@@ -103,7 +103,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SelfCreature = new BattleCreatureInfo();
             OpponentCreature = new BattleCreatureInfo();
             ListBoostCreatureTerritory = new List<TerrainSorcererStreet>();
-            ListActivatedEffect = new List<BaseEffect>();
+            ListActivatedEffect = new List<SorcererStreetEffect>();
         }
 
         public SorcererStreetBattleContext(SorcererStreetBattleContext Source)
@@ -276,12 +276,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void StartDefeatedCreatureAbilities(BattleCreatureInfo DefeatedCreature, string RequirementName)
         {
-            if (DefeatedCreature.FinalHP > 0 || !CanUseEndBattleEffects)
+            if (!CanUseDefeatAbilities(DefeatedCreature))
             {
                 return;
             }
 
             StartCreatureAbilities(DefeatedCreature, RequirementName);
+        }
+
+        public bool CanUseDefeatAbilities(BattleCreatureInfo DefeatedCreature)
+        {
+            return DefeatedCreature.FinalHP <= 0 && !DefeatedCreature.DefeatReturnSucceeded && CanUseEndBattleEffects;
         }
 
         public void SetBattleTerritory(TerrainSorcererStreet BattleTerritory)

@@ -42,6 +42,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IgnoresConcealment;
         public int DamageAmount;
         public byte Reload;
+        // What the weapon, or the projectile it fires, is made of, as Steel for a sword or an arrow or Wood for a club, which joins the materials of its Strikes.
+        // Empty for an attack of the body, as a fist or jaws.
+        public string Material;
         // A bestiary strike carries its printed attack modifier, which replaces ability, level and proficiency.
         public bool HasPrintedAttackBonus;
         public int PrintedAttackBonus;
@@ -54,6 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Name = string.Empty;
             Description = string.Empty;
+            Material = string.Empty;
 
             ListTraitsRelativePath = new List<string>();
         }
@@ -86,6 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Range = BR.ReadString();
             Reload = BR.ReadByte();
+            Material = BR.ReadString();
         
             float ParsedRange;
             if (float.TryParse(Range, NumberStyles.Float, CultureInfo.InvariantCulture, out ParsedRange) && ParsedRange > 0f)

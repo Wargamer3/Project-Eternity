@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DamageReflection NewReflection = new DamageReflection(_ArrayReflectType, _SignOperator, Params.ActiveParser.Evaluate(_Value), _IncreasesExistingReflection);
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).AddReflection(NewReflection);
 
-            return "Reflect " + _Value + "% Damage";
+            return "Damage Reflection";
         }
 
         protected override BaseEffect DoCopy()

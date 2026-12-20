@@ -95,9 +95,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>
         /// Casts a spell that rolls a spell attack against the Armor Class of one creature.
         /// The damage and conditions say on which degree of the attack they apply. The multiple attack penalty counts the strikes already made, as the cast began.
+        /// An attack at a guessed space is at a creature the spell user can't detect: a miss is told without its reason or the creature.
         /// </summary>
         public void CastSpellAttack(PlayerCharacter SpellUser, PlayerCharacter Target, int SpellAttackBonus, float RangeFeet, List<DamagePacket> ListAttackDamage,
-            List<RollCondition> ListAttackCondition, SpellOutcomeRules Outcome, int Natural, int StrikesAlreadyMade)
+            List<RollCondition> ListAttackCondition, SpellOutcomeRules Outcome, int Natural, int StrikesAlreadyMade, bool AtGuessedSpace, string SpellName)
         {
             Field.LastDegree = null;
             Field.LastDamage = 0;
@@ -120,46 +121,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.Packets.AddRange(ListAttackDamage);
             Roll.Conditions.AddRange(ListAttackCondition);
             Roll.TakeSpellOutcome(Outcome);
-            Field.StartSequence(new EncounterSpellAttack(Field, SpellUser, Target, Roll, SpellAttackBonus, Natural), SpellUser);
+            // A spell attack of touch range is a melee attack, and any other a ranged one.
+            Field.StartSequence(new EncounterSpellAttack(Field, SpellUser, Target, Roll, SpellAttackBonus, Natural, AtGuessedSpace, SpellName, RangeFeet > 5f), SpellUser);
         }
 
         /// <summary>
         /// Heals a creature. A creature brought above 0 Hit Points wakes up and stops dying.
         /// </summary>
         /// <summary>
-        /// Casts a spell that deals its damage without an attack roll or a save, such as Force Barrage. Each damage type is rolled and resisted once.
+        /// Casts a spell that deals its damage without an attack roll or a save, such as Force Barrage. Each damage type is rolled and resisted once,
+        /// once the creatures of the fight were asked about it (EncounterAutomaticDamage).
         /// </summary>
-        public void CastAutomaticDamage(PlayerCharacter Target, CombatLogLine OpeningLine, List<DamagePacket> ListDamage)
+        public void CastAutomaticDamage(PlayerCharacter SpellUser, PlayerCharacter Target, string SpellName, CombatLogLine OpeningLine, List<DamagePacket> ListDamage)
         {
             Field.LastDegree = null;
             Field.LastDamage = 0;
-            Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
             bool Nonlethal = false;
             foreach (DamagePacket ActivePacket in ListDamage)
             {
                 Nonlethal |= ActivePacket.Nonlethal;
-                int PacketDamage = FightRoll.PacketAmount(ActivePacket, 0, false);
-                if (DicDamageByType.ContainsKey(ActivePacket.Type))
-                {
-                    DicDamageByType[ActivePacket.Type] += PacketDamage;
-                }
-                else
-                {
-                    DicDamageByType.Add(ActivePacket.Type, PacketDamage);
-                }
             }
 
-            int TotalDamage = 0;
-            foreach (KeyValuePair<string, int> TypedDamage in DicDamageByType)
-            {
-                int ResistedDamage = FightRoll.ApplyResistance(Target, TypedDamage.Key, TypedDamage.Value, true);
-                FightRoll.ApplyHurt(Target, ResistedDamage, Nonlethal);
-                TotalDamage += ResistedDamage;
-            }
+            Field.StartSequence(new EncounterAutomaticDamage(Field, SpellUser, Target, SpellName, OpeningLine, FightRoll.RollDamageByType(ListDamage), Nonlethal), SpellUser);
+        }
 
+        // Applies damage dealt without a roll against the target's defenses and the reactions to it. Returns the damage dealt.
+        public int ApplyAutomaticDamage(PlayerCharacter Target, CombatLogLine OpeningLine, Dictionary<string, int> DicDamageByType, bool Nonlethal, DamageReactions Reactions)
+        {
+            int TotalDamage = FightRoll.ApplyDamageDefenses(Target, DicDamageByType, new StrikeRoll(), Reactions, 0);
+            TotalDamage = Reactions.RedirectDamage(Field, Target, TotalDamage);
+            FightRoll.ApplyHurt(Target, TotalDamage, Nonlethal);
             Field.LastDamage = TotalDamage;
             Field.Report(OpeningLine);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" was hit for ").AddNumber(TotalDamage).AddText(" damage, ").AddNumber(Target.CurrentHP).AddText(" HP left."));
+            return TotalDamage;
         }
 
         /// <summary>
@@ -398,11 +393,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                Vector3 TargetPlace = CombatFrame.PositionSeenBy(SpellUser, Target);
-                Vector3 SpellUserPlace = CombatFrame.PositionSeenBy(Target, SpellUser);
-                SpellUser.Movement.SetPosition(TargetPlace);
-                Target.Movement.SetPosition(SpellUserPlace);
-                Field.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" and ").AddCombatant(Target).AddText(" swap places."));
+                SwapPlaces(SpellUser, Target);
                 return;
             }
 
@@ -420,6 +411,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Mover).AddText(" teleports."));
+        }
+
+        public void SwapPlaces(PlayerCharacter SpellUser, PlayerCharacter Target)
+        {
+            Vector3 TargetPlace = CombatFrame.PositionSeenBy(SpellUser, Target);
+            Vector3 SpellUserPlace = CombatFrame.PositionSeenBy(Target, SpellUser);
+            SpellUser.Movement.SetPosition(TargetPlace);
+            Target.Movement.SetPosition(SpellUserPlace);
+            Field.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" and ").AddCombatant(Target).AddText(" swap places."));
         }
 
         // The counteract modifier of a spell: the spell attack modifier of its source, or the level DC minus 10 for a creature without a source.
@@ -506,6 +506,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int EffectStatusPenalty = Math.Max(Math.Max(0, -StatusModifier), ConditionRules.GetSaveStatusPenaltyAgainst(Target, SpellUser, Roll.Save, Roll.ListSpellTraitPath));
 
             int Bonus = Target.Combat.GetSaveModifier(Roll.Save, EffectStatusPenalty);
+            // A creature that isn't hostile to the spell user fails without rolling when the spell says willing creatures do, as one that agrees to swap places.
+            if (Roll.SpellOutcome.WillingCreaturesFail && !Field.Relations.IsHostile(SpellUser, Target))
+            {
+                return new DefensiveSave(Target, Roll.Save, Natural, Bonus, Roll.SpellOutcome.GetSavePenalty(Target), Roll.SaveDifficulty, Math.Max(0, StatusModifier),
+                    new SavingThrowResult(StrikeDegree.Failure, 1), null);
+            }
+
             return Field.RollDefensiveSave(SpellUser, Target, Roll.Save, Natural, Bonus, Roll.SpellOutcome.GetSavePenalty(Target), Roll.SaveDifficulty, Math.Max(0, StatusModifier));
         }
 
@@ -518,36 +525,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Applies the damage and conditions the degree of its save gives a creature. Returns the damage dealt.
+        /// The damage a spell's save deals to a creature by type at the degree of its result, before its defenses: what the reactions to that damage are asked about.
         /// </summary>
-        public int ApplySpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicDamageByType)
+        public Dictionary<string, int> GetSavedDamageByType(PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicDamageByType)
+        {
+            return FightRoll.GetSavedDamageByType(Roll, DicDamageByType, Roll.SpellOutcome.GetSaveResult(Target, RolledResult));
+        }
+
+        /// <summary>
+        /// Applies the damage and conditions the degree of its save gives a creature, its saved damage against its defenses and the reactions to it.
+        /// Returns the damage dealt.
+        /// </summary>
+        public int ApplySpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicSavedDamage,
+            DamageReactions Reactions)
         {
             SavingThrowResult SaveResult = Roll.SpellOutcome.GetSaveResult(Target, RolledResult);
-            int Damage = FightRoll.SumSavedDamage(Target, Roll, DicDamageByType, SaveResult, 0) + FightRoll.SumDegreeDamage(Target, Roll, SaveResult.Degree);
-            return ApplySave(SpellUser, Target, Roll, SaveResult.Degree, Damage, IsSaveDamageNonlethal(Roll));
+            int Damage = FightRoll.ApplyDamageDefenses(Target, DicSavedDamage, Roll, Reactions, 0);
+            return ApplySave(SpellUser, Target, Roll, SaveResult.Degree, Damage, IsSaveDamageNonlethal(Roll), Reactions);
         }
 
         /// <summary>
         /// Applies the damage and conditions the degree of its save gives a creature in the area of a spell. Returns the damage dealt.
         /// A creature that can step out of the area as a reaction chooses first: its damage waits for that choice and 0 is returned.
         /// </summary>
-        public int ApplyAreaSpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicDamageByType,
-            SpellDamageArea DamageArea)
+        public int ApplyAreaSpellSave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, SavingThrowResult RolledResult, Dictionary<string, int> DicSavedDamage,
+            SpellDamageArea DamageArea, DamageReactions Reactions)
         {
             SavingThrowResult SaveResult = Roll.SpellOutcome.GetSaveResult(Target, RolledResult);
-            int Damage = FightRoll.SumSavedDamage(Target, Roll, DicDamageByType, SaveResult, 0) + FightRoll.SumDegreeDamage(Target, Roll, SaveResult.Degree);
+            int Damage = FightRoll.ApplyDamageDefenses(Target, DicSavedDamage, Roll, Reactions, 0);
             bool Nonlethal = IsSaveDamageNonlethal(Roll);
             OverworldEncounter Encounter = Target.Combat.CombatEncounter;
             if (Damage > 0 && DamageArea != null && Encounter != null && Encounter.Fight == Field)
             {
-                AreaSaveImpact Impact = new AreaSaveImpact(SpellUser, Target, Roll, SaveResult, DicDamageByType, Damage, Nonlethal);
+                AreaSaveImpact Impact = new AreaSaveImpact(SpellUser, Target, Roll, SaveResult, DicSavedDamage, Damage, Nonlethal, Reactions);
                 if (Encounter.OfferAreaDamageStep(Impact, DamageArea))
                 {
                     return 0;
                 }
             }
 
-            return ApplySave(SpellUser, Target, Roll, SaveResult.Degree, Damage, Nonlethal);
+            return ApplySave(SpellUser, Target, Roll, SaveResult.Degree, Damage, Nonlethal, Reactions);
         }
 
 
@@ -562,11 +579,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FightRoll.IsNonlethal(Roll, "Hit", null, BasicMode);
         }
 
-        private int ApplySave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, int Damage, bool Nonlethal)
+        private int ApplySave(PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, int Damage, bool Nonlethal, DamageReactions Reactions)
         {
+            Damage = Reactions.RedirectDamage(Field, Target, Damage);
             if (Target != SpellUser)
             {
                 ConditionRules.EndOnHostileAction(Target);
+                SpellUser.ActiveSpells.NoteHostileAction();
             }
 
             Field.LastDegree = Degree;
@@ -574,7 +593,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Damage = FightRoll.ApplyHurt(Target, Damage, Nonlethal);
             FightRoll.RememberSpellPersistent(Target, Roll, Degree, "CriticalFailure");
             FightRoll.ApplyConditions(Target, Roll, Degree, SpellUser);
-            Roll.SpellOutcome.GrantImmunity(Target, Degree);
+            Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
             Field.LastDamage = Damage;
             CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Target).AddText(" rolled ").AddAction(Roll.Save).AddText(": ").AddDegree(Degree);
             if (Damage > 0)
@@ -592,6 +611,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.GiveSpellUserTemporaryHitPoints(SpellUser, Target, Degree, HitPointsBefore - Target.CurrentHP, Field);
             Roll.SpellOutcome.AfflictCreature(SpellUser, Target, Degree, Field);
             Roll.SpellOutcome.MoveCreature(SpellUser, Target, Roll, Degree);
+            Roll.SpellOutcome.HinderMovement(SpellUser, Target, Degree);
+            Roll.SpellOutcome.RedirectTargetedAttack(Target, Degree);
+            Roll.SpellOutcome.HinderTargetedAttack(SpellUser, Target, Degree);
             Roll.SpellOutcome.MakeCreatureFall(Target, Degree);
             Roll.SpellOutcome.GroundCreature(Target, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Field);
@@ -607,11 +629,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Damage = Impact.Damage;
             if (ReactionResistance > 0)
             {
-                Damage = FightRoll.SumSavedDamage(Impact.Target, Impact.Roll, Impact.DicDamageByType, Impact.Save, ReactionResistance);
+                Damage = FightRoll.ApplyDamageDefenses(Impact.Target, Impact.DicSavedDamage, Impact.Roll, Impact.Reactions, ReactionResistance);
             }
 
             int PriorDamage = Field.LastDamage;
-            ApplySave(Impact.SpellUser, Impact.Target, Impact.Roll, Impact.Save.Degree, Damage, Impact.Nonlethal);
+            ApplySave(Impact.SpellUser, Impact.Target, Impact.Roll, Impact.Save.Degree, Damage, Impact.Nonlethal, Impact.Reactions);
             Field.LastDamage += PriorDamage;
         }
     }

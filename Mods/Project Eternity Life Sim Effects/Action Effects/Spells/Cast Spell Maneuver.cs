@@ -41,7 +41,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
-            if (ListChosenTarget.Count > 0)
+            if (SpellToCast.AtGuessedSpace)
+            {
+                SpellToCast.CastAtGuessedSpace(Fight, ActionsSpent, Natural);
+            }
+            else if (ListChosenTarget.Count > 0)
             {
                 SpellToCast.Cast(Fight, ListChosenTarget, ActionsSpent, Natural);
             }

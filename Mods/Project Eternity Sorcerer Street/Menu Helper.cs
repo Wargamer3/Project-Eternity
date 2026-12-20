@@ -396,6 +396,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return sprDice0;
         }
 
+        public static void DrawConfirmationWindow(CustomSpriteBatch g, SpriteFont Font, string Prompt, int CursorIndex)
+        {
+            float Ratio = Constants.Height / 720f;
+            int BoxWidth = (int)(400 * Ratio);
+            int BoxHeight = (int)(134 * Ratio);
+            int BoxX = (Constants.Width - BoxWidth) / 2;
+            int BoxY = Constants.Height - BoxHeight - (int)(74 * Ratio);
+            DrawBorderlessBox(g, new Vector2(BoxX, BoxY), BoxWidth, BoxHeight);
+
+            g.DrawStringMiddleAligned(Font, Prompt, new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
+            g.DrawStringMiddleAligned(Font, "Yes", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 54 * Ratio)), Color.White);
+            g.DrawStringMiddleAligned(Font, "No", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 90 * Ratio)), Color.White);
+            DrawFingerIcon(g, new Vector2(Constants.Width / 2 - 150, (int)(BoxY + 54 * Ratio + CursorIndex * 36 * Ratio)));
+        }
+
         public static void DrawConfirmIcon(CustomSpriteBatch g, Vector2 Position)
         {
             g.Draw(sprConfirm1, Position, null, Color.White, 0f, Vector2.Zero, 1.5f, SpriteEffects.None, 0f);

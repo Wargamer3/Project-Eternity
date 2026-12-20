@@ -95,8 +95,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return null;
             }
 
+            bool OpponentInBattle = Opponent.FinalHP > 0 && !Opponent.DisplacedFromBattle;
             BattleCreatureInfo Victim = Opponent;
-            if (_Target == Targets.Self || (_Target == Targets.Both && Opponent.FinalHP <= 0))
+            if (_Target == Targets.Self || (_Target == Targets.Both && !OpponentInBattle))
             {
                 Victim = SelfCreature;
             }
@@ -106,7 +107,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SelfCreature.InstantKill();
             }
 
-            if (_Target == Targets.Opponent || _Target == Targets.Both)
+            if (_Target == Targets.Opponent || (_Target == Targets.Both && OpponentInBattle))
             {
                 Opponent.InstantKill();
             }
@@ -123,7 +124,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Params.RemoveDeadBattleCreaturesFromBoard();
-            return "Destroyed " + _Target;
+            if (_Target == Targets.Self)
+            {
+                return "Perish";
+            }
+
+            if (_Target == Targets.Both)
+            {
+                return "Self-destruct";
+            }
+
+            return "Death";
         }
 
         protected override BaseEffect DoCopy()

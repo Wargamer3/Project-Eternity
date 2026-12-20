@@ -723,6 +723,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
+        public CreatureCard GetCreatureInDeck(int DeckIndex)
+        {
+            if (ListCardInDeck[DeckIndex] is CreatureCard Creature)
+            {
+                return Creature;
+            }
+            return null;
+        }
+
         public ItemCard GetItemInHand(int HandIndex)
         {
             if (ListCardInHand[HandIndex] is ItemCard Item)

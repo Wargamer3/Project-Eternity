@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private double _HitFrame = 20d;
         private TargetMotions _TargetMotion;
         private double _FramesPerSecond = 60d;
-        private float _Scale = 0.2f;
+        private float _Scale = 1f;
 
         [Browsable(false)]
         public bool UsesWorldAnimation
@@ -254,8 +254,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Animation")]
-        [Description("Scale applied to the world animation.")]
-        [DefaultValue(0.2f)]
+        [Description("Size of the world animation relative to its native size. 1 draws a native effect at the board's scale.")]
+        [DefaultValue(1f)]
         public float Scale
         {
             get

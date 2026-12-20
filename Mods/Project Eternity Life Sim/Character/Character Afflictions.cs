@@ -203,7 +203,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    int ResistedDamage = FightRoll.ApplyResistance(Owner, StagePacket.Type, FightRoll.PacketAmount(StagePacket, 0, false), HeldAffliction.IsMagical);
+                    int ResistedDamage = FightRoll.ApplyResistance(Owner, StagePacket.Type, FightRoll.PacketAmount(StagePacket, 0, false), null, 0, 0);
                     Damage += FightRoll.ApplyHurt(Owner, ResistedDamage, false);
                 }
             }

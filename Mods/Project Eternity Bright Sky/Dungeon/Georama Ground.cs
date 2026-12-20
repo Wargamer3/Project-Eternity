@@ -91,6 +91,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const int MatatakiRiverPlot = 16;
         private const int MatatakiIslandCells = 14;
+        private const int QueensRoadPlot = 13;
 
         /// <summary>
         /// _SET_CLIP_POINT (clip_plane): while an event runs, the parts standing farther than ClipDistance from ClipPoint are not drawn, as
@@ -1051,6 +1052,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 MatatagiRequest(ArrayFirstPart);
             }
+            else if (Town.TownNumber == GeoramaTown.QueensTown)
+            {
+                QueensRequest(ArrayFirstPart);
+            }
             else if (Town.TownNumber == GeoramaTown.MuskaRackaTown)
             {
                 MuskaRequest(ArrayFirstPart);
@@ -1151,6 +1156,40 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 && HasPlotNear(ListArea[ArrayFirstPart[3].AreaIndex], 6, ArrayFirstPart[3], 3);
             ArrayRequest[7] = ArrayFirstPart[7] != null && IsRaised(ArrayFirstPart[7]);
             ArrayRequest[14] = CountPlotsNear(ArrayFirstPart[14], 1, new int[] { 16, 17, 11, 12, 13 }) >= MatatakiIslandCells;
+        }
+
+        /// <summary>
+        /// QueensRequest (all three grids needed): Ruty's store on the west column of grid 1 or 2; Suzy's within three cells of the fountain;
+        /// Lana's within two of the King's house; Jack's within two of Suzy's; Joker's on another grid than the Sheriff's office (or no office);
+        /// Yaya's house unturned; the Cathedral turned -1 within three of the tower; Basker's store on grid 0, the high one; a road on the cell
+        /// in front of the King's car (the house's cell 0, 3); the Sheriff's office within one cell of the King's house.
+        /// </summary>
+        private void QueensRequest(GeoramaPlacedPart[] ArrayFirstPart)
+        {
+            if (ListArea.Count < 3)
+            {
+                return;
+            }
+
+            ArrayRequest[0] = ArrayFirstPart[0] != null && (ListArea[1].HasPlotInRect(0, 0, 0, 1, 7) || ListArea[2].HasPlotInRect(0, 0, 0, 1, 8));
+            ArrayRequest[1] = ArrayFirstPart[1] != null && IsPlotNear(1, ArrayFirstPart[10], 3);
+            ArrayRequest[2] = ArrayFirstPart[2] != null && IsPlotNear(2, ArrayFirstPart[8], 2);
+            ArrayRequest[3] = ArrayFirstPart[3] != null && IsPlotNear(3, ArrayFirstPart[1], 2);
+            ArrayRequest[4] = ArrayFirstPart[4] != null && (ArrayFirstPart[9] == null || ArrayFirstPart[4].AreaIndex != ArrayFirstPart[9].AreaIndex);
+            ArrayRequest[5] = ArrayFirstPart[5] != null && ArrayFirstPart[5].Turn == 0;
+            ArrayRequest[6] = ArrayFirstPart[6] != null && ArrayFirstPart[6].Turn == -1 && IsPlotNear(6, ArrayFirstPart[11], 3);
+            ArrayRequest[7] = ArrayFirstPart[7] != null && ArrayFirstPart[7].AreaIndex == 0;
+            ArrayRequest[8] = ArrayFirstPart[8] != null && HasPlotInCell(ListArea[ArrayFirstPart[8].AreaIndex], QueensRoadPlot, ArrayFirstPart[8], 0, 3);
+            ArrayRequest[9] = ArrayFirstPart[9] != null && IsPlotNear(9, ArrayFirstPart[8], 1);
+        }
+
+        /// <summary>
+        /// GetRectParts(target, Margin) then CheckPartsRect in the target's grid; never without a target.
+        /// </summary>
+        private bool IsPlotNear(int Plot, GeoramaPlacedPart Target, int Margin)
+        {
+            return Target != null && Target.AreaIndex >= 0 && Target.AreaIndex < ListArea.Count
+                && HasPlotNear(ListArea[Target.AreaIndex], Plot, Target, Margin);
         }
 
         /// <summary>

@@ -22,6 +22,9 @@
     <Compile Include="$(RuntimeSource)Requirements\After Defense Requirement.cs"><Link>Shared\Requirements\After Defense Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\First Attack Requirement.cs"><Link>Shared\Requirements\First Attack Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Not Scroll Attack Requirement.cs"><Link>Shared\Requirements\Not Scroll Attack Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Automatic Skills\Each Creature Target Type.cs"><Link>Shared\Automatic Skills\Each Creature Target Type.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Automatic Skills\Each Player Target Type.cs"><Link>Shared\Automatic Skills\Each Player Target Type.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Automatic Skills\Random Player Target Type.cs"><Link>Shared\Automatic Skills\Random Player Target Type.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Automatic Skills\Self Target Type.cs"><Link>Shared\Automatic Skills\Self Target Type.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Player Creature\Player Creature Spell Cast.cs"><Link>Shared\Manual Skills\Player Creature\Player Creature Spell Cast.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Player Creature\Player Creature Target.cs"><Link>Shared\Manual Skills\Player Creature\Player Creature Target.cs</Link></Compile>
@@ -172,15 +175,9 @@
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Break.cs"><Link>Shared\Effects\Enchants\Enchant Break.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Fall.cs"><Link>Shared\Effects\Enchants\Enchant Fall.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Fear.cs"><Link>Shared\Effects\Enchants\Enchant Fear.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Effects\Change Player\Select Random Player.cs"><Link>Shared\Effects\Change Player\Select Random Player.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Player Enchant Effect\Imprison.cs"><Link>Shared\Effects\Player Enchant Effect\Imprison.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Imprisonment.cs"><Link>Shared\Effects\Enchants\Enchant Imprisonment.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Curse.cs"><Link>Shared\Effects\Enchants\Enchant Curse.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Effects\Change Player\For Each Player.cs"><Link>Shared\Effects\Change Player\For Each Player.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Effects\Change Player\For Each Creature.cs"><Link>Shared\Effects\Change Player\For Each Creature.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Requirements\Each Player Requirement.cs"><Link>Shared\Requirements\Each Player Requirement.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Requirements\Each Creature Requirement.cs"><Link>Shared\Requirements\Each Creature Requirement.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Requirements\Not HP Protected Requirement.cs"><Link>Shared\Requirements\Not HP Protected Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Choose Book Card To Draw.cs"><Link>Shared\Effects\Choose Book Card To Draw.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Choose Shrine Event.cs"><Link>Shared\Effects\Choose Shrine Event.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Free Player Count Requirement.cs"><Link>Shared\Requirements\Free Player Count Requirement.cs</Link></Compile>
@@ -199,6 +196,7 @@
     <Compile Include="$(RuntimeSource)Manual Skills\Self Creature Target Type.cs"><Link>Shared\Manual Skills\Self Creature Target Type.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Enemy Creature Target Type.cs"><Link>Shared\Manual Skills\Enemy Creature Target Type.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Player Target Type.cs"><Link>Shared\Manual Skills\Player Target Type.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Manual Skills\Player Target Choice.cs"><Link>Shared\Manual Skills\Player Target Choice.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Player Target Select.cs"><Link>Shared\Manual Skills\Player Target Select.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Player Target Confirm.cs"><Link>Shared\Manual Skills\Player Target Confirm.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\Player Target Discards.cs"><Link>Shared\Manual Skills\Player Target Discards.cs</Link></Compile>

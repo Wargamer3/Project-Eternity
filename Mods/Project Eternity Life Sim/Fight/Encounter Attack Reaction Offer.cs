@@ -1,0 +1,201 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// Asks the creatures of the fight about their reactions to an attack, one reactor at a time: the target first, then the others in the fight's order,
+    /// each about its reactions in turn until it uses one or declines them all. Their requirements say which attacks they react to, as one against an ally.
+    /// Offered before the attack is rolled, once it would hit, and once it has missed. Each reaction used joins the attack's reactions.
+    /// </summary>
+    public sealed class EncounterAttackReactionOffer : EncounterSequence
+    {
+        private readonly Skirmish Fight;
+        private readonly PlayerCharacter Attacker;
+        private readonly PlayerCharacter Target;
+        // The attack is a Strike rather than a spell attack, and a ranged attack rather than a melee one.
+        private readonly bool IsStrike;
+        private readonly bool IsRanged;
+        // The roll of the attack, which the requirements on a Strike's weapon read.
+        private readonly StrikeRoll Roll;
+        // Before Targeted By Attack, Targeted Attack Would Hit or After Targeted Attack Missed.
+        private readonly string MomentRequirementName;
+        // The degree of the attack, once it is rolled. Before the roll, it isn't read.
+        private readonly StrikeDegree Degree;
+        private readonly AttackReactions Reactions;
+        private readonly ReactionTrigger Trigger;
+        private readonly List<PlayerCharacter> ListReactor;
+        private readonly List<CharacterReaction> ListReactorReaction;
+        private int NextReactorIndex;
+        private int NextReactionIndex;
+        private PlayerCharacter ActiveReactor;
+        private CharacterReaction OfferedReaction;
+        private EncounterDecision ReactionDecision;
+        // The creature the reactor chooses for a reaction spell that needs one, as the one a transposition swaps in.
+        private ReactionTargetChoice ReactionTargetChoice;
+
+        // What the reactions used once the attack missed then do, for the game to play in order.
+        public readonly List<EncounterSequence> ListReactionSequence;
+
+        /// <param name="AttackName">The weapon, spell or ability the attack is made with.</param>
+        public EncounterAttackReactionOffer(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, bool IsStrike, bool IsRanged, StrikeRoll Roll, string AttackName,
+            StrikeDegree Degree, string MomentRequirementName, AttackReactions Reactions)
+        {
+            this.Degree = Degree;
+            this.Fight = Fight;
+            this.Attacker = Attacker;
+            this.Target = Target;
+            this.IsStrike = IsStrike;
+            this.IsRanged = IsRanged;
+            this.Roll = Roll;
+            this.MomentRequirementName = MomentRequirementName;
+            this.Reactions = Reactions;
+            Trigger = new ReactionTrigger(Attacker, Target, ReactionTrigger.GetAttackSource(AttackName, IsRanged));
+            ListReactor = new List<PlayerCharacter>();
+            ListReactorReaction = new List<CharacterReaction>();
+            ListReactionSequence = new List<EncounterSequence>();
+            // A character does not react against its own attack.
+            if (Attacker != Target)
+            {
+                ListReactor.Add(Target);
+            }
+
+            foreach (PlayerCharacter Body in Fight.Bodies)
+            {
+                if (Body != Attacker && Body != Target)
+                {
+                    ListReactor.Add(Body);
+                }
+            }
+        }
+
+        public override void PlayStages()
+        {
+            while (!IsComplete)
+            {
+                if (ReactionTargetChoice != null)
+                {
+                    if (!ReactionTargetChoice.Answered)
+                    {
+                        return;
+                    }
+
+                    PlayerCharacter ChosenTarget = ReactionTargetChoice.ChosenTarget;
+                    ReactionTargetChoice = null;
+                    if (ChosenTarget != null)
+                    {
+                        UseOfferedReaction(ChosenTarget);
+                    }
+                }
+                else if (ReactionDecision != null)
+                {
+                    if (!ReactionDecision.Answered)
+                    {
+                        return;
+                    }
+
+                    bool Accepted = ReactionDecision.Accepted;
+                    ReactionDecision = null;
+                    if (Accepted)
+                    {
+                        UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger));
+                    }
+                }
+                else if (NextReactionIndex < ListReactorReaction.Count)
+                {
+                    OfferedReaction = ListReactorReaction[NextReactionIndex];
+                    NextReactionIndex++;
+                    OfferReaction();
+                }
+                else if (NextReactorIndex < ListReactor.Count)
+                {
+                    ActiveReactor = ListReactor[NextReactorIndex];
+                    NextReactorIndex++;
+                    ListReactorReaction.Clear();
+                    NextReactionIndex = 0;
+                    if (ActiveReactor.CurrentHP > 0)
+                    {
+                        ListReactorReaction.AddRange(ActiveReactor.GetReactions());
+                    }
+                }
+                else
+                {
+                    IsComplete = true;
+                }
+            }
+        }
+
+        // Asks the reactor about the offered reaction when it can use it: which creature to cast it at for a spell that needs one, or else whether to use it.
+        // The AI skips a reaction it finds not worth it.
+        private void OfferReaction()
+        {
+            if (!Fight.HasReaction(ActiveReactor, OfferedReaction.ReactionName) || !CanUseOfferedReaction()
+                || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, MomentRequirementName, Trigger)))
+            {
+                return;
+            }
+
+            string TriggerText = Attacker.Name + " targets " + Target.Name + ".";
+            if (MomentRequirementName == LifeSimRequirement.TargetedAttackWouldHitRequirementName)
+            {
+                TriggerText = Attacker.Name + "'s attack would hit " + Target.Name + ".";
+            }
+            else if (MomentRequirementName == LifeSimRequirement.AfterTargetedAttackMissedRequirementName)
+            {
+                TriggerText = Attacker.Name + " misses " + Target.Name + ".";
+            }
+            else if (MomentRequirementName == LifeSimRequirement.TargetedAttackHitRequirementName)
+            {
+                TriggerText = Attacker.Name + " hits " + Target.Name + ".";
+            }
+            else if (MomentRequirementName == LifeSimRequirement.AfterTargetedAttackRollRequirementName)
+            {
+                TriggerText = Attacker.Name + "'s attack on " + Target.Name + " is rolled.";
+            }
+
+            List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
+            if (ListTargetChoice.Count > 0)
+            {
+                ReactionTargetChoice = Fight.AskReactionTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice);
+                return;
+            }
+
+            ReactionDecision = Fight.AskCombatDecision(ActiveReactor, TriggerText, "Use " + OfferedReaction.ReactionName, "Decline");
+        }
+
+        // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other.
+        private void UseOfferedReaction(PlayerCharacter CastTarget)
+        {
+            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && Fight.SpendReaction(ActiveReactor, OfferedReaction.ReactionName))
+            {
+                TargetedAttackReaction UsedReaction = new TargetedAttackReaction(OfferedReaction.ReactionName, ActiveReactor);
+                Reactions.ListUsedReaction.Add(UsedReaction);
+                LifeSimTargetedAttackContext TargetedAttackContext = LifeSimCharacterParams.GlobalParams.TargetedAttackContext;
+                TargetedAttackContext.UsedReaction = UsedReaction;
+                TargetedAttackContext.ReactionSequence = null;
+                OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget);
+                if (TargetedAttackContext.ReactionSequence != null)
+                {
+                    ListReactionSequence.Add(TargetedAttackContext.ReactionSequence);
+                }
+
+                NextReactionIndex = ListReactorReaction.Count;
+            }
+        }
+
+        private bool CanUseOfferedReaction()
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            BattleContext.Self = ActiveReactor;
+            BattleContext.Opponent = Attacker;
+            BattleContext.Roll = Roll;
+            BattleContext.Fight = Fight;
+            BattleContext.ThreatenedCreature = Target;
+            LifeSimTargetedAttackContext TargetedAttackContext = LifeSimCharacterParams.GlobalParams.TargetedAttackContext;
+            TargetedAttackContext.IsStrike = IsStrike;
+            TargetedAttackContext.IsRanged = IsRanged;
+            TargetedAttackContext.Degree = Degree;
+
+            return OfferedReaction.CanUse(Fight, MomentRequirementName, Trigger);
+        }
+    }
+}

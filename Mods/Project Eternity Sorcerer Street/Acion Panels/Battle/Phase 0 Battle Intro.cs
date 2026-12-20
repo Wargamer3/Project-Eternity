@@ -179,7 +179,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     X = FinalX;
                 }
 
-                Card.DrawCardMiniature(g, Battle.InvaderCreature.Creature.sprCard, MenuHelper.sprCardBack, Color.White, X, Y, FinalScale, MaxScale, AnimationProgress < MathHelper.Pi);
+                Texture2D InvaderCard = Battle.InvaderCreature.Creature.sprCard;
+                Card.DrawCard(g, InvaderCard, MenuHelper.sprCardBack, Color.White, X, Y, InvaderCard.Width, InvaderCard.Height, FinalScale, MaxScale, AnimationProgress < MathHelper.Pi);
             }
             else if (Battle.InvaderCreature.Animation != null)
             {
@@ -206,7 +207,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 X = FinalX;
             }
 
-            Card.DrawCardMiniature(g, Battle.DefenderCreature.Creature.sprCard, MenuHelper.sprCardBack, Color.White, X, Y, FinalScale, MaxScale, AnimationProgress < MathHelper.Pi);
+            Texture2D DefenderCard = Battle.DefenderCreature.Creature.sprCard;
+            Card.DrawCard(g, DefenderCard, MenuHelper.sprCardBack, Color.White, X, Y, DefenderCard.Width, DefenderCard.Height, FinalScale, MaxScale, AnimationProgress < MathHelper.Pi);
         }
 
         public override void DoRead(ByteReader BR)

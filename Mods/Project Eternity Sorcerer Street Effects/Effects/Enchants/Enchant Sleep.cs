@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewChangeTollEffect, IconHolder.Icons.sprCreatureSleep);
 
-            return "Sleep";
+            return "Afflicted with \"Sleep\"";
         }
 
         protected override BaseEffect DoCopy()

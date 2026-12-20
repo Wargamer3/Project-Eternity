@@ -222,10 +222,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            List<CreatureCard> ListReplacement = ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain);
-            if (ListReplacement.Count > 0)
+            if (ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain).Count > 0)
             {
-                AddToPanelListAndSelect(new ActionPanelCreatureExchange(Map, ActivePlayerIndex, ActiveTerrain, ListReplacement, AIReplacement));
+                AddToPanelListAndSelect(new ActionPanelCreatureExchange(Map, ActivePlayerIndex, ActiveTerrain, AIReplacement));
             }
         }
 

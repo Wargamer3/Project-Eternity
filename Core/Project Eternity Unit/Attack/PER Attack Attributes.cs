@@ -93,8 +93,6 @@ namespace ProjectEternity.Core.Attacks
                 {
                     BaseAutomaticSkill ActiveSkill = new BaseAutomaticSkill(BRSkillChain, DicRequirement, DicEffects, DicAutomaticSkillTarget);
 
-                    InitSkillChainTarget(ActiveSkill, DicAutomaticSkillTarget);
-
                     ListActiveSkill.Add(ActiveSkill);
                 }
 
@@ -104,34 +102,6 @@ namespace ProjectEternity.Core.Attacks
             else
             {
                 ListActiveSkill = new List<BaseAutomaticSkill>();
-            }
-        }
-
-        private void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
-        {
-            foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
-            {
-                foreach (BaseSkillActivation ActiveSkillActivation in ActiveSkillLevel.ListActivation)
-                {
-                    for (int E = 0; E < ActiveSkillActivation.ListEffect.Count; ++E)
-                    {
-                        if (ActiveSkillActivation.ListEffect[E] is AttackPEREffect)
-                        {
-                            ActiveSkillActivation.ListEffectTarget[E].Add("Attack PER");
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget["Attack PER"]);
-                        }
-                        else if (ActiveSkillActivation.ListEffect[E] is SquadPEREffect)
-                        {
-                            ActiveSkillActivation.ListEffectTarget[E].Add("Squad PER");
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget["Squad PER"]);
-                        }
-
-                        foreach (BaseAutomaticSkill ActiveFollowingSkill in ActiveSkillActivation.ListEffect[E].ListFollowingSkill)
-                        {
-                            InitSkillChainTarget(ActiveFollowingSkill, DicAutomaticSkillTarget);
-                        }
-                    }
-                }
             }
         }
 

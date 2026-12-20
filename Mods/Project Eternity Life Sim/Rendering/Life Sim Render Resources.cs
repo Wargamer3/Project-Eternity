@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<string, FbxModel> DicPlacedFbxModel;
         public readonly HashSet<string> UnreadablePlacedModels;
         public readonly Dictionary<string, FbxModel> DicLandmarkModel;
-        public readonly Dictionary<string, GltfModel> DicWeaponModel;
+        public readonly Dictionary<string, LifeSimModel> DicWeaponModel;
         public readonly Dictionary<string, FbxModel> DicWeaponFbxModel;
         public readonly HashSet<string> UnreadableLandmarkModels;
         public readonly Dictionary<string, FbxModel> DicMeshTerrainModel;
@@ -81,7 +81,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicPlacedFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadablePlacedModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             DicLandmarkModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
-            DicWeaponModel = new Dictionary<string, GltfModel>(StringComparer.OrdinalIgnoreCase);
+            DicWeaponModel = new Dictionary<string, LifeSimModel>(StringComparer.OrdinalIgnoreCase);
             DicWeaponFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadableLandmarkModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             DicMeshTerrainModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
@@ -234,7 +234,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Model.Dispose();
             }
-            foreach (GltfModel Model in DicWeaponModel.Values)
+            foreach (LifeSimModel Model in DicWeaponModel.Values)
             {
                 Model.Dispose();
             }

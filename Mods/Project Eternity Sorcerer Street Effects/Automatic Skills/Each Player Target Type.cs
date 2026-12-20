@@ -1,28 +1,26 @@
-using System.IO;
+﻿using System.IO;
 using System.ComponentModel;
+using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //Places every player still in the game in the context, one at a time, and activates the following skills on the Each Player moment for them.
-    public sealed class ForEachPlayerEffect : SorcererStreetEffect
+    public sealed class SorcererStreetEachPlayerTargetType : SorcererStreetAutomaticTargetType
     {
         public enum PlayerRoles { Self, Opponent }
 
-        public const string EachPlayerRequirementName = "Sorcerer Street Each Player";
-
-        public static string Name = "Sorcerer Street For Each Player";
+        public static string Name = "Sorcerer Street Each Player";
 
         private PlayerRoles _PlayerRole = PlayerRoles.Self;
         private bool _IncludeSourcePlayer = true;
 
-        public ForEachPlayerEffect()
+        public SorcererStreetEachPlayerTargetType()
             : this(null)
         {
         }
 
-        public ForEachPlayerEffect(SorcererStreetBattleParams Params)
-            : base(Name, false, Params)
+        public SorcererStreetEachPlayerTargetType(SorcererStreetBattleParams Params)
+            : base(Name, Params)
         {
         }
 
@@ -32,18 +30,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _IncludeSourcePlayer = BR.ReadBoolean();
         }
 
-        protected override void Save(BinaryWriter BW)
+        protected override void DoSave(BinaryWriter BW)
         {
             BW.Write((byte)_PlayerRole);
             BW.Write(_IncludeSourcePlayer);
         }
 
-        public override bool CanActivate()
+        public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
             return true;
         }
 
-        protected override string DoExecuteSorcererStreetEffect()
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
         {
             SorcererStreetMap Map = Params.Map;
             SorcererStreetBattleContext GlobalContext = Params.GlobalContext;
@@ -72,36 +70,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     GlobalContext.OpponentCreature = EachPlayerInfo;
                 }
 
-                foreach (BaseAutomaticSkill EachPlayerSkill in ListFollowingSkill)
+                foreach (BaseEffect ActiveEffect in ListEffect)
                 {
-                    EachPlayerSkill.AddSkillEffectsToTarget(EachPlayerRequirementName);
+                    if (ActiveEffect.CanActivate())
+                    {
+                        ActiveEffect.Copy().ExecuteEffect();
+                    }
                 }
             }
 
             GlobalContext.SelfCreature = SourceSelfCreature;
             GlobalContext.OpponentCreature = SourceOpponentCreature;
             Params.GlobalPlayerContext.SetPlayer(SourcePlayerIndex, SourcePlayer);
-            return null;
         }
 
-        protected override BaseEffect DoCopy()
+        public override AutomaticSkillTargetType Copy()
         {
-            ForEachPlayerEffect NewEffect = new ForEachPlayerEffect(Params);
-            NewEffect._PlayerRole = _PlayerRole;
-            NewEffect._IncludeSourcePlayer = _IncludeSourcePlayer;
-            return NewEffect;
+            SorcererStreetEachPlayerTargetType NewTarget = new SorcererStreetEachPlayerTargetType(Params);
+            NewTarget._PlayerRole = _PlayerRole;
+            NewTarget._IncludeSourcePlayer = _IncludeSourcePlayer;
+            return NewTarget;
         }
 
-        protected override void DoCopyMembers(BaseEffect Copy)
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
         {
-            ForEachPlayerEffect SourceEffect = (ForEachPlayerEffect)Copy;
-            _PlayerRole = SourceEffect._PlayerRole;
-            _IncludeSourcePlayer = SourceEffect._IncludeSourcePlayer;
+            SorcererStreetEachPlayerTargetType SourceTarget = (SorcererStreetEachPlayerTargetType)Copy;
+            _PlayerRole = SourceTarget._PlayerRole;
+            _IncludeSourcePlayer = SourceTarget._IncludeSourcePlayer;
         }
 
         #region Properties
 
-        [Category("Effects")]
+        [Category("Target")]
         [Description("Self places each player as the context's own player, so effects on Self act on them. Opponent keeps the source player as Self and places each player as the opponent.")]
         [DefaultValue(PlayerRoles.Self)]
         public PlayerRoles PlayerRole
@@ -116,8 +116,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        [Category("Effects")]
-        [Description("Also go through the player who was Self when the effect started.")]
+        [Category("Target")]
+        [Description("Also go through the player who was Self when the activation started.")]
         [DefaultValue(true)]
         public bool IncludeSourcePlayer
         {

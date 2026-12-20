@@ -53,7 +53,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
             Abilities.ArrayPenetrateAffinity = ArrayAffinity;
 
-            return "Penetrate " + string.Join(", ", ArrayAffinity);
+            if (ArrayAffinity.Length == 0)
+            {
+                return "Penetrates All";
+            }
+
+            return "Penetrates " + string.Join(", ", ArrayAffinity);
         }
 
         protected override BaseEffect DoCopy()

@@ -37,6 +37,14 @@ namespace ProjectEternity.Editors.SorcererStreetSkillChainEditor
 
             ListEffect.Sort((First, Second) => string.Compare(First.ToString(), Second.ToString(), StringComparison.CurrentCulture));
             cboEffectType.Items.AddRange(ListEffect.ToArray());
+
+            foreach (AutomaticSkillTargetType AvailableTarget in AutomaticSkillTargetType.DicDefaultTarget.Values)
+            {
+                if (AvailableTarget is SorcererStreetAutomaticTargetType)
+                {
+                    cboTargetType.Items.Add(AvailableTarget);
+                }
+            }
         }
 
         public SorcererStreetSkillChainEditor(string FilePath, object[] Params)

@@ -60,12 +60,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Params.Map.UpdateTotalMagic();
             }
 
-            string GoldStolenMessage = "Stole " + GoldToSteal;
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
             {
-                Params.GlobalContext.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(LocalContext.OpponentCreature, GoldStolenMessage));
+                Params.GlobalContext.AbilityPlayback.QueueAnimation(new BattleCreatureMessage(LocalContext.OpponentCreature, "Lost " + GoldToSteal + "G"));
             }
-            return GoldStolenMessage;
+            return "Magic Steal";
         }
 
         public override bool PreviewForAI()

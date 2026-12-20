@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             string EffectActivationInfo = DoExecuteSorcererStreetEffect();
 
-            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && Params.RememberEffects && !string.IsNullOrEmpty(EffectActivationInfo))
+            if (Params.RememberEffects && !string.IsNullOrEmpty(EffectActivationInfo))
             {
                 Params.GlobalContext.ListActivatedEffect.Add(this);
             }
@@ -43,6 +43,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         protected abstract string DoExecuteSorcererStreetEffect();
+
+        public Player GetSelfPlayer()
+        {
+            return LocalContext.SelfCreature.Owner;
+        }
 
         protected override void DoQuickLoad(BinaryReader BR, FormulaParser ActiveParser)
         {

@@ -25,17 +25,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void ApplyDamage(PlayerCharacter Target, string DamageType, int Damage, bool Nonlethal = false)
         {
-            ApplyDamage(Target, DamageType, Damage, Nonlethal, false);
-        }
-
-        public static void ApplyDamage(PlayerCharacter Target, string DamageType, int Damage, bool Nonlethal, bool IsMagical)
-        {
-            FightRoll.ApplyHurt(Target, FightRoll.ApplyResistance(Target, DamageType, Damage, IsMagical), Nonlethal);
+            FightRoll.ApplyHurt(Target, FightRoll.ApplyResistance(Target, DamageType, Damage, null, 0, 0), Nonlethal);
         }
 
         public static int GetDamageAfterResistance(PlayerCharacter Target, string DamageType, int Damage)
         {
-            return FightRoll.ApplyResistance(Target, DamageType, Damage, false);
+            return FightRoll.ApplyResistance(Target, DamageType, Damage, null, 0, 0);
         }
 
         public static bool AddPersistentDamage(PlayerCharacter Target, DamagePacket Packet)
@@ -110,6 +105,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment));
+            return FailsFlatCheckAgainst(Field, Attacker, DC);
+        }
+
+        // An attack also asks the flat check its target's spells give against the attacks of its range, as a cloak of mist that has the target treated as hidden
+        // from ranged attacks. Ignoring concealment doesn't ignore it.
+        internal static bool FailsAttackFlatCheck(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, bool IgnoreConcealment, bool IsRanged)
+        {
+            if (Field == null || Attacker == null || Target == null)
+            {
+                return false;
+            }
+
+            int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment));
+            return FailsFlatCheckAgainst(Field, Attacker, Math.Max(DC, Target.ActiveSpells.GetAttackFlatCheck(IsRanged)));
+        }
+
+        private static bool FailsFlatCheckAgainst(Skirmish Field, PlayerCharacter Attacker, int DC)
+        {
             if (DC <= 0 || (Attacker.Combat.SeesConcealed && DC <= 5))
             {
                 return false;
@@ -310,12 +323,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicDamageByType;
         }
 
-        internal static int SumSavedDamage(PlayerCharacter Target, StrikeRoll Roll, Dictionary<string, int> DicDamageByType, SavingThrowResult SaveResult, int ReactionResistance)
+        // The damage a spell's save deals to the creature by type at the degree of its result, before its defenses: the damage rolled for every creature,
+        // as the degree says, basic or not, and the damage of the degree itself.
+        internal static Dictionary<string, int> GetSavedDamageByType(StrikeRoll Roll, Dictionary<string, int> DicDamageByType, SavingThrowResult SaveResult)
         {
             bool Basic = HasBasic(Roll);
             StrikeDegree Degree = SaveResult.Degree;
-            int Total = 0;
-            int AllDamageReduction = 0;
+            Dictionary<string, int> DicSavedDamage = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
                 int Damage = ActiveDamage.Value;
@@ -332,21 +346,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Damage *= 2;
                 }
 
-                Total += ApplyTypedResistance(Target, ActiveDamage.Key, Damage / SaveResult.DamageDivisor, Roll.IsMagical, Roll.ListStrikeMaterial, ReactionResistance,
-                    Roll.GetResistanceBypass(ActiveDamage.Key), ref AllDamageReduction);
+                AddDamage(DicSavedDamage, ActiveDamage.Key, Damage / SaveResult.DamageDivisor);
             }
 
-            return Total - AllDamageReduction;
+            foreach (DamagePacket DegreePacket in Roll.Packets)
+            {
+                if (DegreePacket.When != "Hit" && DegreePacket.When != "Persistent" && ConditionMatches(DegreePacket.When, Degree))
+                {
+                    AddDamage(DicSavedDamage, DegreePacket.Type, PacketAmount(DegreePacket, 0, false));
+                }
+            }
+
+            return DicSavedDamage;
         }
 
-        internal static int SumSpellAttackWithResistance(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, int DieFace)
+        // The damage a spell attack deals by type at its degree, before the target's defenses.
+        internal static Dictionary<string, int> GetSpellAttackDamageByType(StrikeRoll Roll, StrikeDegree Degree, int DieFace)
         {
-            if (Target == null || Roll == null)
-            {
-                return 0;
-            }
-
-            Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
+            Dictionary<string, int> DicDamageByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             int HitBonus = Roll.CircumstanceDamageBonus;
             if (Degree == StrikeDegree.CriticalSuccess)
             {
@@ -370,24 +387,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Damage = PacketAmount(Packet, DieFace, false);
                 }
 
-                if (DicDamageByType.ContainsKey(Packet.Type))
-                {
-                    DicDamageByType[Packet.Type] += Damage;
-                }
-                else
-                {
-                    DicDamageByType.Add(Packet.Type, Damage);
-                }
+                AddDamage(DicDamageByType, Packet.Type, Damage);
             }
 
+            return DicDamageByType;
+        }
+
+        // Rolled damage by type, the damage of each type once. Damage dealt without a roll of its own, as a spell's that hits automatically, rolls its packets here.
+        internal static Dictionary<string, int> RollDamageByType(List<DamagePacket> ListDamage)
+        {
+            Dictionary<string, int> DicDamageByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (DamagePacket ActivePacket in ListDamage)
+            {
+                AddDamage(DicDamageByType, ActivePacket.Type, PacketAmount(ActivePacket, 0, false));
+            }
+
+            return DicDamageByType;
+        }
+
+        internal static void AddDamage(Dictionary<string, int> DicDamageByType, string Type, int Damage)
+        {
+            if (DicDamageByType.ContainsKey(Type))
+            {
+                DicDamageByType[Type] += Damage;
+            }
+            else
+            {
+                DicDamageByType.Add(Type, Damage);
+            }
+        }
+
+        // The damage the creature takes once its defenses count: its immunities, weaknesses and resistances to each type, which the reactions to the effect
+        // can raise, and at least ReactionResistance, as a reaction's against an area. The reactions keep what their resistance prevented.
+        internal static int ApplyDamageDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
+        {
             int Total = 0;
-            int AllDamageReduction = 0;
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
-                Total += ApplyTypedResistance(Target, ActiveDamage.Key, ActiveDamage.Value, Roll.IsMagical, Roll.ListStrikeMaterial, 0, Roll.GetResistanceBypass(ActiveDamage.Key), ref AllDamageReduction);
+                int Resistance = Math.Max(ReactionResistance, Reactions.GetResistance(Target, ActiveDamage.Key));
+                int Damage = ApplyResistance(Target, ActiveDamage.Key, ActiveDamage.Value, Roll.ListStrikeMaterial, Resistance, Roll.GetResistanceBypass(ActiveDamage.Key));
+                Reactions.StorePrevented(Target, ActiveDamage.Key, ActiveDamage.Value, Damage);
+                Total += Damage;
             }
 
-            return Total - AllDamageReduction;
+            return Math.Max(0, Total);
         }
 
         internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double)
@@ -507,21 +550,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The damage of a save spell that names one degree, or Always, in place of Hit: dealt in full on that degree, such as a sting's piercing damage whatever the save
-        // or poison damage on a success only. Rolled for each creature, after its resistances and weaknesses.
-        internal static int SumDegreeDamage(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree)
-        {
-            int Damage = 0;
-            foreach (DamagePacket DegreePacket in Roll.Packets)
-            {
-                if (DegreePacket.When != "Hit" && DegreePacket.When != "Persistent" && ConditionMatches(DegreePacket.When, Degree))
-                {
-                    Damage += ApplyResistance(Target, DegreePacket.Type, PacketAmount(DegreePacket, 0, false), Roll.IsMagical, Roll.ListStrikeMaterial);
-                }
-            }
-
-            return Math.Max(0, Damage);
-        }
-
+        // or poison damage on a success only. Rolled for each creature, then combined by type against its resistances and weaknesses.
         // The creature takes each of its persistent damage, then a flat check of 15 or more ends them all. In an encounter at the end of its turn, outside one each round
         // of the world. Returns the damage taken.
         internal static int TakePersistentDamage(PlayerCharacter Who, int Check, int DieFace)
@@ -531,7 +560,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DamagePacket Packet = Who.Combat.Persistent[P];
                 int Rolled = PacketAmount(Packet, DieFace, false) * Packet.Multiplier / Packet.Divisor;
-                int Amount = ApplyResistance(Who, Packet.Type, Rolled, Packet.IsMagical);
+                int Amount = ApplyResistance(Who, Packet.Type, Rolled, null, 0, 0);
                 Damage += ApplyHurt(Who, Amount, Packet.Nonlethal);
                 if (Check >= 15)
                 {
@@ -560,15 +589,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        internal static int ApplyResistance(PlayerCharacter Target, string Type, int Damage, bool IsMagical, List<string> ListStrikeMaterial = null, int ReactionResistance = 0, int ResistanceBypass = 0)
-        {
-            int AllDamageReduction = 0;
-            int Remaining = ApplyTypedResistance(Target, Type, Damage, IsMagical, ListStrikeMaterial, ReactionResistance, ResistanceBypass, ref AllDamageReduction);
-            return Remaining - AllDamageReduction;
-        }
-
-        internal static int ApplyTypedResistance(PlayerCharacter Target, string Type, int Damage, bool IsMagical, List<string> ListStrikeMaterial, int ReactionResistance,
-            int ResistanceBypass, ref int AllDamageReduction)
+        // The damage of one type the target takes after its immunity, its weakness and the highest resistance that applies: to the type, to a material of the Strike,
+        // from a reaction or to all damage. Resistance to all damage reduces each type of a hit separately, so callers pass each type of damage on its own.
+        public static int ApplyResistance(PlayerCharacter Target, string Type, int Damage, List<string> ListStrikeMaterial, int ReactionResistance, int ResistanceBypass)
         {
             if (Target == null || Damage <= 0)
             {
@@ -600,10 +623,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            int Remaining = Math.Max(0, Damage - Math.Max(0, Resistance - ResistanceBypass));
-            int RemainingWithAllDamageResistance = Math.Max(0, Damage - Math.Max(0, Math.Max(Resistance, Target.Combat.GetStanceResistance()) - ResistanceBypass));
-            AllDamageReduction = Math.Max(AllDamageReduction, Remaining - RemainingWithAllDamageResistance);
-            return Remaining;
+            Resistance = Math.Max(Resistance, Target.Combat.GetStanceResistance());
+            return Math.Max(0, Damage - Math.Max(0, Resistance - ResistanceBypass));
         }
 
         internal static void TryPersistentRecovery(PlayerCharacter Who, string Types, int Flat)
@@ -1145,6 +1166,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Copy.NearRange = Source.NearRange;
             Copy.FarRange = Source.FarRange;
             Copy.Reload = Source.Reload;
+            Copy.Material = Source.Material;
             Copy.ListTraits = Source.ListTraits;
             if (Source.ListTraitsRelativePath != null)
             {

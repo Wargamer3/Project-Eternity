@@ -980,7 +980,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Vector3 Offset = PlayerPosition - ActiveSlot.Position;
                 Offset.Y = 0f;
                 float Distance = Offset.Length();
-                if (Distance > TalkReach + TalkReachPerWidth * GeoramaVillager.BodyWidth)
+                if (Distance > TalkReach + TalkReachPerWidth * ActiveSlot.Width)
                 {
                     continue;
                 }

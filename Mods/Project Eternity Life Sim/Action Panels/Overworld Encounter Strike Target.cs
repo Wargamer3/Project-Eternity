@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTarget.Clear();
             foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
             {
-                if (Combatant == null || Combatant.CurrentHP <= 0 || !Encounter.Fight.Relations.IsHostile(Character, Combatant))
+                if (Combatant == null || Combatant.CurrentHP <= 0 || !Encounter.Fight.Relations.IsHostile(Character, Combatant) || !EncounterAwareness.CanTarget(Encounter.Fight, Character, Combatant))
                 {
                     continue;
                 }
@@ -63,16 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private Weapon GetAttack()
         {
-            if (Option == EncounterOption.StanceStrike || Option == EncounterOption.LethalStanceStrike)
-            {
-                return StanceWeapon;
-            }
-            if (Option == EncounterOption.EquippedStrike || Option == EncounterOption.LethalEquippedStrike)
-            {
-                return Character.Combat.CurrentWeapon();
-            }
-
-            return OverworldEncounter.GetEncounterStrikeWeapon(Character);
+            return new EncounterStrikeVariant(Option, StanceWeapon).GetWeapon(Character);
         }
 
         public override void DoUpdate(GameTime gameTime)

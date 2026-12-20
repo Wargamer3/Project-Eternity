@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -39,6 +40,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 List<SpellActivationContext> ListCreaturePair = CreaturePairTarget.GetCreaturePairs(Spell, TargetSpellContext, TargetSpellContext.Target);
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCreaturePairFirstCreatureChoice(Map, CreaturePairTarget, Spell, TargetSpellContext.SpellUser, ListCreaturePair, CreaturePairTarget.GetFirstTerritories(ListCreaturePair)));
             }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Is this correct?", ActionMenuCursor);
         }
     }
 }

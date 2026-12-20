@@ -8,10 +8,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ActionPanelSpellCreatureHPChangePhase : ActionPanelSpellAnimation
     {
-        private const double AIAcknowledgeSeconds = 1.5;
+        private const double AIAcknowledgeSeconds = 50d / 60;
 
         private readonly int CreatureResultIndex;
         private readonly SpellCreatureResult ShownResult;
+        private readonly SystemMessage ResultMessage;
         private double PhaseSeconds;
         public int DisplayedHP => ActiveSpellAnimation.ResultHP;
 
@@ -20,6 +21,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.CreatureResultIndex = CreatureResultIndex;
             ShownResult = ActiveSpellAnimation.ListCreatureResult[CreatureResultIndex];
+            ResultMessage = new SystemMessage();
+            ResultMessage.AddLine(ShownResult.Owner.Name + "'s");
+            ResultMessage.AddLine(ShownResult.Creature.Name);
+            ResultMessage.AddLine("HP " + ShownResult.PreviousHP + " -> " + ShownResult.Creature.CurrentHP);
         }
 
         public override void OnSelect()
@@ -27,7 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActiveSpellAnimation.ResultHP = ShownResult.Creature.CurrentHP;
             if (ActiveSpellAnimation.SpellCamera != null)
             {
-                Vector3 Position = ShownResult.Territory.WorldPosition;
+                Vector3 Position = Map.GetTerritoryCenter(ShownResult.Territory);
                 ActiveSpellAnimation.SpellCamera.LookAt(new Vector3(Position.X, Position.Z, Position.Y), 0);
             }
         }
@@ -38,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveSpellAnimation.SpellUser.IsPlayerControlled)
             {
-                if (ActiveInputManager.InputConfirmPressed())
+                if (ActiveInputManager.InputConfirmPressed() || ActiveInputManager.InputCancelPressed())
                 {
                     SorcererStreetAudio.PlayMenuConfirm(Map);
                     AcknowledgeResult();
@@ -63,18 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float Ratio = Constants.Height / 720f;
-            int X = Constants.Width / 2;
-            float LineHeight = Math.Max(Map.fntMenuText.LineSpacing + 4, 36 * Ratio);
-            int Y = Constants.Height - (int)(2 * LineHeight + Math.Max(110, 110 * Ratio));
-            string HPText = "HP " + ShownResult.PreviousHP + " -> " + DisplayedHP;
-            g.DrawStringMiddleAligned(Map.fntMenuText, ShownResult.Owner.Name + "'s", new Vector2(X, Y), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, ShownResult.Creature.Name, new Vector2(X, Y + LineHeight), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, HPText, new Vector2(X, Y + 2 * LineHeight), Color.White);
-            if (ActiveSpellAnimation.SpellUser.IsPlayerControlled)
-            {
-                MenuHelper.DrawFingerIcon(g, new Vector2(X + Map.fntMenuText.MeasureString(HPText).X / 2 + 18 * Ratio, Y + 2 * LineHeight));
-            }
+            ResultMessage.Draw(g, Map.fntMenuText);
         }
 
         protected override ActionPanel Copy()

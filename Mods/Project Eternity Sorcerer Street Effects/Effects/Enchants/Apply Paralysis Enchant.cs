@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             ParalyzeCreature(Params, EnchantHelper.GetCreatureEnchantTarget(LocalContext), -1, 0);
-            return "Paralysis";
+            return "Afflicted with \"Paralysis\"";
         }
 
         public static void ParalyzeCreature(SorcererStreetBattleParams Params, CreatureCard Target, int CreatureOwnerIndex, int DurationInTurns)

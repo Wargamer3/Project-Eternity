@@ -109,7 +109,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<PlayerCharacter> ListTarget = GetTargets(Striker, Shape, AimPosition);
-            Striker.Combat.SpendEncounterActions(Capability.ActionCost);
+            // Each Strike reveals the striker as it is rolled.
+            Striker.Combat.SpendStealthyEncounterActions(Capability.ActionCost);
             Skirmish Fight = Striker.Combat.CombatEncounter.Fight;
             Fight.StartSequence(new AreaTargetStrikes(Fight, Striker, Capability.Name, StancePath, StanceAttack, ReachFeet, UseLethalDamage, ListTarget), Striker);
 

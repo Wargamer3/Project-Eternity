@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Units;
 
@@ -13,6 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int AIInvasionMinimumGold = 300;
         private const int CheapSourceLevelLimit = 4;
         private static readonly int[] ArrayOffElementInvasionPercent = new int[] { 100, 80, 70, 60, 50, 40, 30, 20, 0 };
+        private const double CameraPanSeconds = 20d / 60;
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
@@ -21,10 +23,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly TerrainSorcererStreet AIDestination;
         private double AITimer;
         private bool Confirmed;
+        private readonly SystemMessage DestinationMessage;
+        private Vector3 PanStartTarget;
+        private double PanSeconds;
 
         public ActionPanelCreatureMovement(SorcererStreetMap Map)
             : base("Creature Movement", Map, true)
         {
+            DestinationMessage = new SystemMessage();
+            DestinationMessage.AddLine("Choose destination");
         }
 
         public ActionPanelCreatureMovement(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain, TerrainSorcererStreet AIDestination = null)
@@ -42,6 +49,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (GameScreen.GraphicsDevice != null)
             {
                 base.OnSelect();
+                PanStartTarget = CameraTarget;
+                PanSeconds = 0;
             }
         }
 
@@ -95,6 +104,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         RemoveFromPanelList(this);
                     }
                 }
+                return;
+            }
+
+            if (PanSeconds < CameraPanSeconds)
+            {
+                PanSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+                Vector3 SourceCenter = Map.GetTerritoryCenter(SourceTerrain);
+                CameraTarget = Vector3.Lerp(PanStartTarget, new Vector3(SourceCenter.X, SourceCenter.Z, SourceCenter.Y), (float)Math.Min(1, PanSeconds / CameraPanSeconds));
+                SetTarget();
+                PlaceCursorOnTerrain(SourceTerrain);
                 return;
             }
 
@@ -464,6 +483,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override ActionPanel Copy()
         {
             return new ActionPanelCreatureMovement(Map);
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            base.Draw(g);
+            DestinationMessage.Draw(g, Map.fntMenuText);
         }
     }
 }

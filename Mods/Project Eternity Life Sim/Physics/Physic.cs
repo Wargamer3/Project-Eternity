@@ -51,6 +51,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float CharacterRadius = 8f;
         internal const float CharacterLength = 1.70f * PracticeMath.UnitsPerMeter;
         private const float CharacterMass = 20f;
+        // The most force a character's legs push its body with along the ground, to speed it up or to brake it.
+        private const float CharacterHorizontalForce = 3000f;
         internal const float CharacterMargin = 1f;
         private const float CharacterCenter = CharacterLength * 0.5f;
         internal const float CharacterStepHeight = 10f;
@@ -480,7 +482,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.ViewDirection = new Vector3(0f, 0f, 1f);
             Character.CosMaximumSlope = MathF.Cos(MathF.PI * 0.3f);
             Character.JumpVelocity = CharacterMotion.JumpVelocity;
-            Character.MaximumHorizontalForce = 3000f;
+            Character.MaximumHorizontalForce = CharacterHorizontalForce;
             Character.MaximumVerticalForce = 8000f;
             Character.MinimumSupportDepth = CharacterRadius * -0.01f;
             Character.MinimumSupportContinuationDepth = -CharacterMargin;
@@ -618,6 +620,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 Linear = PhysicSimulation.Bodies[Handle].Velocity.Linear;
             return MathF.Sqrt(Linear.X * Linear.X + Linear.Z * Linear.Z);
+        }
+
+        // The fastest a character's body can be steered along the ground and still come to rest within the distance:
+        // it moves one more step at that speed, then its legs brake it with all their force.
+        public float GetStoppingSpeed(float Distance)
+        {
+            float Braking = CharacterHorizontalForce / CharacterMass;
+            float StepBraking = Braking * TimeStep;
+            return MathF.Sqrt(StepBraking * StepBraking + 2f * Braking * Distance) - StepBraking;
         }
 
         public bool Jump(PlayerCharacter Who)

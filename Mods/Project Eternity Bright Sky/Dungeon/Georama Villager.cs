@@ -24,6 +24,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float BodyWidth = 7f;
 
         /// <summary>
+        /// Its own body width, BodyWidth unless _SET_NPC_BODY_SIZE gave another (Queens' seated King 24, Wilder 22).
+        /// </summary>
+        public float Width;
+
+        /// <summary>
         /// PlaySeq turns a walker toward its way by at most 0.1 a tick (AngleInterpolate STEP).
         /// </summary>
         public const float TurnStep = 0.1f;
@@ -104,6 +109,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsTalkTarget = false;
             Motion = StandMotion;
             Character = null;
+            Width = BodyWidth;
         }
 
         public bool IsUsed

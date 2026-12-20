@@ -138,16 +138,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 720f;
-            int BoxWidth = (int)(400 * Ratio);
-            int BoxHeight = (int)(134 * Ratio);
-            int BoxX = (Constants.Width - BoxWidth) / 2;
-            int BoxY = Constants.Height - BoxHeight - (int)(74 * Ratio);
-            MenuHelper.DrawBorderlessBox(g, new Vector2(BoxX, BoxY), BoxWidth, BoxHeight);
+            float WindowX = 360 * Ratio;
+            float WindowY = 305 * Ratio;
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(560 * Ratio), (int)(221 * Ratio));
 
-            g.DrawStringMiddleAligned(Map.fntMenuText, "Sell this territory for " + ActiveTerrain.CurrentValue + "?", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, "Yes", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 54 * Ratio)), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, "No", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 90 * Ratio)), Color.White);
-            MenuHelper.DrawFingerIcon(g, new Vector2(Constants.Width / 2 - 150, (int)(BoxY + 54 * Ratio + CursorIndex * 36 * Ratio)));
+            g.DrawString(Map.fntMenuText, "Give up this land for " + ActiveTerrain.CurrentValue + "G?", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), Color.White);
+            g.DrawString(Map.fntMenuText, "Yes", new Vector2(WindowX + 70 * Ratio, WindowY + 60 * Ratio), Color.White);
+            g.DrawString(Map.fntMenuText, "No", new Vector2(WindowX + 70 * Ratio, WindowY + 96 * Ratio), Color.White);
+            g.DrawString(Map.fntMenuText, "If you give up this land, your magic", new Vector2(WindowX + 40 * Ratio, WindowY + 132 * Ratio), Color.White);
+            g.DrawString(Map.fntMenuText, "will become " + (ActivePlayer.Gold + ActiveTerrain.CurrentValue) + "G.", new Vector2(WindowX + 40 * Ratio, WindowY + 168 * Ratio), Color.White);
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * CursorIndex) * Ratio));
         }
     }
 }

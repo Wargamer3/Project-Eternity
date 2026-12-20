@@ -22,20 +22,94 @@ namespace ProjectEternity.Core.Magic
             this.GlobalContext = GlobalContext;
         }
 
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+        }
+
         public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
         {
             return true;
         }
 
-        public override void ExecuteAndAddEffectToTarget(BaseEffect ActiveSkillEffect, string SkillName)
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
         {
-            GlobalContext.ActiveUser = GlobalContext.ActiveTarget;
-            GlobalContext.ActiveUser.Effects.AddAndExecuteEffectWithoutCopy(ActiveSkillEffect, SkillName);
+            foreach (BaseEffect ActiveEffect in ListEffect)
+            {
+                GlobalContext.ActiveUser = GlobalContext.ActiveTarget;
+                GlobalContext.ActiveUser.Effects.AddAndExecuteEffectWithoutCopy(ActiveEffect, SkillName);
+            }
         }
 
         public override AutomaticSkillTargetType Copy()
         {
             return new EffectActivationSelf(GlobalContext);
+        }
+
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
+        {
+        }
+    }
+
+    //The spell effect is added to the spell user, like Self. The other effects of the activation are executed, like Execute Only.
+    public class EffectActivationRootSpell : AutomaticSkillTargetType
+    {
+        public static string Name = "Root Spell";
+
+        private MagicUserContext GlobalContext;
+        private BaseEffect SpellEffect;
+
+        public EffectActivationRootSpell(MagicUserContext GlobalContext, BaseEffect SpellEffect)
+            : base(Name)
+        {
+            this.GlobalContext = GlobalContext;
+            this.SpellEffect = SpellEffect;
+        }
+
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+        }
+
+        public override bool CanExecuteEffectOnTarget(BaseEffect ActiveSkillEffect)
+        {
+            if (ActiveSkillEffect == SpellEffect)
+            {
+                return true;
+            }
+
+            return ActiveSkillEffect.CanActivate();
+        }
+
+        public override void ExecuteAndAddEffectsToTarget(List<BaseEffect> ListEffect, string SkillName)
+        {
+            foreach (BaseEffect ActiveEffect in ListEffect)
+            {
+                if (ActiveEffect == SpellEffect)
+                {
+                    GlobalContext.ActiveUser = GlobalContext.ActiveTarget;
+                    GlobalContext.ActiveUser.Effects.AddAndExecuteEffectWithoutCopy(ActiveEffect, SkillName);
+                }
+                else
+                {
+                    ActiveEffect.Copy().ExecuteEffect();
+                }
+            }
+        }
+
+        public override AutomaticSkillTargetType Copy()
+        {
+            return new EffectActivationRootSpell(GlobalContext, SpellEffect);
+        }
+
+        public override void CopyMembers(AutomaticSkillTargetType Copy)
+        {
         }
     }
 
@@ -446,6 +520,7 @@ namespace ProjectEternity.Core.Magic
                 BaseSkill.CurrentSkillLevel.ListActivation[1].ListRequirement.Add(new ManaChanneledRequirement(Attributes.TotalManaCost, MagicParams));
                 //Add a final effect that will empty the channeled mana on its own after every other effects are executed.
                 BaseSkill.CurrentSkillLevel.ListActivation[1].ListEffect.Add(new EmptyChanneledManaEffect(MagicParams));
+                BaseSkill.CurrentSkillLevel.ListActivation[1].Target = new EffectActivationRootSpell(GlobalContext, SpellEffect);
             }
 
             Attributes.CurrentSkill = BaseSkill;
@@ -459,8 +534,6 @@ namespace ProjectEternity.Core.Magic
                 Attributes.CurrentSpell = SpellEffect;
             }
 
-            BaseSkill.CurrentSkillLevel.ListActivation[1].ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
-
             GlobalContext.ActiveUser = OriginalUser;
             GlobalContext.ActiveTarget = OriginalTarget;
         }
@@ -471,9 +544,10 @@ namespace ProjectEternity.Core.Magic
 
             //Insert a second activation use only for passive effects, should never have any requirement. Insert at 0 so they're processed before the spell requirements.
             NewSkill.CurrentSkillLevel.ListActivation.Insert(0, new BaseSkillActivation());
+            NewSkill.CurrentSkillLevel.ListActivation[0].Target = new EffectActivationExecuteOnly();
 
             NewSkill.CurrentSkillLevel.ListActivation[1].ListEffect.Add(CurrentSpell);
-            NewSkill.CurrentSkillLevel.ListActivation[1].ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationSelf(GlobalContext) });
+            NewSkill.CurrentSkillLevel.ListActivation[1].Target = new EffectActivationSelf(GlobalContext);
 
             return NewSkill;
         }

@@ -140,6 +140,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCondition.SourceDifficulty = SpellCastContext.DifficultyClass;
             SpellCondition.InteractionCheck = _InteractionCheck;
             SpellCondition.QuickenedActions = _QuickenedActions;
+            // A reaction spell cast against an attack gives conditions whose penalty to the Same Attack counts for that attack's weapon, spell or ability.
+            // The cast is checked before its trigger is known, as whether its user can cast it.
+            if (SpellCastContext.Trigger != null)
+            {
+                SpellCondition.AttackSource = SpellCastContext.Trigger.AttackSource;
+            }
             if (_RecoverySave.Length > 0)
             {
                 SpellCondition.RecoverySave = _RecoverySave;
@@ -282,7 +288,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Penalties")]
-        [Description("Comma-separated rolls that take the value as a status penalty. Attack, AC, Fortitude, Reflex, Will, Spell, STR, DEX, CON, INT, WIS, CHA.")]
+        [Description("Comma-separated rolls that take the value as a status penalty. Attack, AC, Fortitude, Reflex, Will, Spell, STR, DEX, CON, INT, WIS, CHA. "
+            + "Same Attack: the attacks with the weapon, spell or ability of the attack that triggered the reaction spell.")]
         [DefaultValue("")]
         public string Status
         {
@@ -402,7 +409,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Duration")]
-        [Description("SourceStart/SourceEnd: spell user's turns. Start/End: target's turns (End lowers the value). Spell: until the spell ends. Persistent: while its persistent damage lasts. ActionRecovery. Empty: target's turn ends, or its own clock with 0 rounds.")]
+        [Description("SourceStart/SourceEnd: spell user's turns. Start/End: target's turns (End lowers the value). Spell: until the spell ends. Persistent: while its persistent damage lasts. Attack: until the target's next attack roll. Attacked: until the next attack against the target is resolved. ActionRecovery. Empty: target's turn ends, or its own clock with 0 rounds.")]
         [DefaultValue("SourceStart")]
         public string Clock
         {

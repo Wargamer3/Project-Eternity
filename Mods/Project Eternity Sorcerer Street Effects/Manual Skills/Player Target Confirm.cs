@@ -1,4 +1,5 @@
 using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -33,6 +34,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 PlayerTargetType.PayDiscardsAndCastSpell(Spell, TargetSpellContext);
             }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Is this correct?", ActionMenuCursor);
         }
     }
 }

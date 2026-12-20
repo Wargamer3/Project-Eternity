@@ -94,8 +94,7 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             NewActivation.ListRequirement.Add(Requirement);
 
             NewActivation.ListEffect.Add(SkillEffect);
-            NewActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>());
-            NewActivation.ListEffectTargetReal[0].Add(Target);
+            NewActivation.Target = Target;
 
             HPIncreaseSkill.AddSkillEffectsToTarget(Requirement.SkillRequirementName);
 
@@ -150,12 +149,11 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             NewActivation.ListRequirement.Add(Requirement);
 
             NewActivation.ListEffect.Add(SkillEffect);
-            NewActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>());
-            NewActivation.ListEffectTargetReal[0].Add(Target);
+            NewActivation.Target = Target;
 
             DummyInvaderCard.ListActiveSkill.Add(HPIncreaseSkill);
 
-            List<SkillActivationContext> ListActivation = Context.SkillActivation.GetAvailableActivation(ActionPanelBattleCreatureModifierPhase.RequirementName);
+            List<SkillActivationContext> ListActivation = SorcererStreetTestHelper.GetAvailableActivation(Context, ActionPanelBattleCreatureModifierPhase.RequirementName);
             Assert.AreEqual(1, ListActivation.Count);
             foreach (SkillActivationContext Activation in ListActivation)
             {

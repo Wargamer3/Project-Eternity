@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Maneuver.ProvokesMovementReactions)
                 {
-                    OpeningReactions = new EncounterMovementReactions(Encounter, ManeuverUser, new HashSet<PlayerCharacter>(), true);
+                    OpeningReactions = new EncounterMovementReactions(Encounter, ManeuverUser, new HashSet<PlayerCharacter>(), true, false, false, LifeSimRequirement.OpponentMovementRequirementName);
                 }
 
                 Stage = Stages.ApplyManeuver;
@@ -56,6 +56,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ManeuverUser.Combat.ActivityAttackCount = ActivityAttackCount;
+            if (Target != null && Target != ManeuverUser && Encounter.Fight.Relations.IsHostile(ManeuverUser, Target))
+            {
+                ConditionRules.EndOnHostileAction(Target);
+                ManeuverUser.ActiveSpells.NoteHostileAction();
+            }
+
             Maneuver.Apply(Encounter.Fight, ManeuverUser, Target, RandomHelper.Next(20) + 1);
             ManeuverUser.Combat.ActivityAttackCount = -1;
             IsComplete = true;

@@ -78,6 +78,9 @@ namespace ProjectEternity.Editors.SkillChainEditor
             txtDescription.Text = ActiveSkill.Description;
             txtActivationChance.Enabled = true;
             txtActivationChance.Value = ActiveSkill.ListSkillLevel[0].ListActivation[0].ActivationPercentage;
+            cboTargetType.Enabled = true;
+            cboTargetType.SelectedIndex = GetTargetTypeIndex(ActiveSkill.ListSkillLevel[0].ListActivation[0].Target.TargetType);
+            pgTarget.SelectedObject = ActiveSkill.ListSkillLevel[0].ListActivation[0].Target;
             lstRequirements.Items.Clear();
             lstEffects.Items.Clear();
 
@@ -156,7 +159,6 @@ namespace ProjectEternity.Editors.SkillChainEditor
 
                 BaseEffect NewEffect = ((BaseEffect)cboEffectType.Items[0]).Copy();
                 RootSkill.ListSkillLevel[0].ListActivation[0].ListEffect.Add(NewEffect);
-                RootSkill.ListSkillLevel[0].ListActivation[0].ListEffectTarget.Add(new List<string>());
 
                 TreeNode EffectNode = new TreeNode(NewEffect.EffectTypeName);
                 RequirementNode.Nodes.Insert(RootSkill.ListSkillLevel[0].ListActivation[0].ListEffect.Count - 1, EffectNode);
@@ -173,8 +175,8 @@ namespace ProjectEternity.Editors.SkillChainEditor
             BaseSkillActivation NewActivation = new BaseSkillActivation();
             NewSkill.CurrentSkillLevel.ListActivation.Add(NewActivation);
 
+            NewActivation.Target = GetShownTargetType().Copy();
             NewActivation.ListRequirement.Add(((BaseSkillRequirement)cboRequirementType.Items[0]).Copy());
-            NewActivation.ListEffectTarget.Add(new List<string>());
             NewActivation.ListEffect.Add(((BaseEffect)cboEffectType.Items[0]).Copy());
 
             TreeNode SelectedNode = tvSkills.SelectedNode;
@@ -244,6 +246,47 @@ namespace ProjectEternity.Editors.SkillChainEditor
 
                 RootSkill.ListSkillLevel[0].ListActivation[0].ActivationPercentage = Convert.ToByte(txtActivationChance.Value);
             }
+        }
+
+        private void cboTargetType_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            TreeNode RootNode = tvSkills.SelectedNode;
+            if (RootNode != null && AllowEvent)
+            {
+                BaseAutomaticSkill RootSkill = RootNode.Tag as BaseAutomaticSkill;
+                while (RootSkill == null)
+                {
+                    RootNode = RootNode.Parent;
+                    RootSkill = RootNode.Tag as BaseAutomaticSkill;
+                }
+
+                RootSkill.ListSkillLevel[0].ListActivation[0].Target = GetShownTargetType().Copy();
+                pgTarget.SelectedObject = RootSkill.ListSkillLevel[0].ListActivation[0].Target;
+            }
+        }
+
+        private int GetTargetTypeIndex(string TargetType)
+        {
+            for (int T = 0; T < cboTargetType.Items.Count; ++T)
+            {
+                if (cboTargetType.Items[T].ToString() == TargetType)
+                {
+                    return T;
+                }
+            }
+
+            return -1;
+        }
+
+        //The target shown for the selected skill, or the first target of the game when no skill is selected.
+        private AutomaticSkillTargetType GetShownTargetType()
+        {
+            if (cboTargetType.SelectedIndex >= 0)
+            {
+                return (AutomaticSkillTargetType)cboTargetType.SelectedItem;
+            }
+
+            return (AutomaticSkillTargetType)cboTargetType.Items[0];
         }
 
         #region Requirements
@@ -385,7 +428,6 @@ namespace ProjectEternity.Editors.SkillChainEditor
 
                 BaseEffect NewEffect = ((BaseEffect)cboEffectType.Items[0]).Copy();
                 RootSkill.ListSkillLevel[0].ListActivation[0].ListEffect.Add(NewEffect);
-                RootSkill.ListSkillLevel[0].ListActivation[0].ListEffectTarget.Add(new List<string>());
 
                 pgEffect.SelectedObject = NewEffect;
                 lstEffects.Items.Add(NewEffect.ToString());

@@ -393,6 +393,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InitializeRecyclingBook(Context.SelfCreature.Owner);
             InitializeRecyclingBook(Context.OpponentCreature.Owner);
             Context.SetBeforeBattle(InvaderCreature, DefenderCreature);
+            Context.InvaderHPBar = InvaderCreature.FinalHP;
+            Context.InvaderSTBar = InvaderCreature.FinalST;
+            Context.DefenderHPBar = DefenderCreature.FinalHP;
+            Context.DefenderSTBar = DefenderCreature.FinalST;
         }
 
         private void InitializeRecyclingBook(Player SimulationOwner)
@@ -1182,6 +1186,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PhasesChoice = PhasesChoices.IntroPhase;
 
             Context.SetBeforeBattle(InvaderCreature, DefenderCreature);
+            Context.InvaderHPBar = InvaderCreature.FinalHP;
+            Context.InvaderSTBar = InvaderCreature.FinalST;
+            Context.DefenderHPBar = DefenderCreature.FinalHP;
+            Context.DefenderSTBar = DefenderCreature.FinalST;
             Context.BattleTerritory.DefendingCreature = DefenderCreature.Creature;
             Context.BattleTerritory.PlayerOwner = DefenderCreature.Owner;
             Context.BattleTerritory.LandLevel = int.Parse(DefenderTerrainHPBonusInput.Text);

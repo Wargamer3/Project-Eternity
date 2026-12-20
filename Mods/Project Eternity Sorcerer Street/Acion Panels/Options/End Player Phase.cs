@@ -8,6 +8,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelEndPlayerPhase : ActionPanelSorcererStreet
     {
+        private Player ActivePlayer;
+        private TerrainSorcererStreet ActiveTerrain;
+        private int PendingToll;
+        private bool WaitingForTollQuotes;
+
         public ActionPanelEndPlayerPhase(SorcererStreetMap Map)
             : base("End", Map, false)
         {
@@ -15,11 +20,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            Map.EndPlayerPhase();
+            if (WaitingForTollQuotes)
+            {
+                return;
+            }
+
+            ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
+            ActiveTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+            if (!OwesToll(ActivePlayer, ActiveTerrain))
+            {
+                Map.EndPlayerPhase();
+                return;
+            }
+
+            PendingToll = ActionPanelPayTollPhase.GetToll(ActivePlayer, ActiveTerrain);
+            WaitingForTollQuotes = ActionPanelPayTollPhase.ShowTollQuotes(Map, ActivePlayer, ActiveTerrain.PlayerOwner, PendingToll);
+            if (!WaitingForTollQuotes)
+            {
+                PayTollAndEndPlayerPhase();
+            }
+        }
+
+        public static bool OwesToll(Player ActivePlayer, TerrainSorcererStreet ActiveTerrain)
+        {
+            return ActiveTerrain.DefendingCreature != null && ActiveTerrain.PlayerOwner != null && ActiveTerrain.PlayerOwner.TeamIndex != ActivePlayer.TeamIndex;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (WaitingForTollQuotes)
+            {
+                PayTollAndEndPlayerPhase();
+            }
+        }
+
+        private void PayTollAndEndPlayerPhase()
+        {
+            WaitingForTollQuotes = false;
+            ActionPanelPayTollPhase.PayToll(Map, ActivePlayer, ActiveTerrain, PendingToll);
+            Map.EndPlayerPhase();
         }
 
         protected override void OnCancelPanel()

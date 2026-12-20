@@ -17,7 +17,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private float IgnoredTerrainRemaining;
 
         internal StrideBudget(PlayerCharacter Character, MapInfo Area, List<SpellZone> ListZone)
-            : this(Area, PracticeMath.StrideUnits(Character), false, Character.Position, ListZone)
+            : this(Character, Area, ListZone, PracticeMath.StrideUnits(Character))
+        {
+        }
+
+        // A Stride shorter than the character's Speed, such as the half Speed of a Sneak.
+        internal StrideBudget(PlayerCharacter Character, MapInfo Area, List<SpellZone> ListZone, float Distance)
+            : this(Area, Distance, false, Character.Position, ListZone)
         {
             IgnoredTerrainRemaining = PracticeMath.ToUnits(Math.Max(0, Character.Combat.GetIgnoredStrideTerrainFeet()));
         }

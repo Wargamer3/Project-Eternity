@@ -3,17 +3,37 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    /// <summary>The reaction a character uses against an attack that targets it. The effects of the skill of the reaction fill it.</summary>
+    /// <summary>
+    /// A reaction a creature uses against an attack, made against it or against another creature of the fight. The effects of the reaction fill it.
+    /// </summary>
     public sealed class TargetedAttackReaction
     {
         public readonly string Name;
+        public readonly PlayerCharacter Reactor;
+        // A circumstance bonus to the Armor Class of the attack's target against the attack.
         public int CircumstanceArmor;
+        // The creature the attack is resolved against instead, once the reaction swapped it into the attack's way, as a transposition. Null when it stays on its target.
+        public PlayerCharacter RedirectedTarget;
+        // Once the attack missed, it is sent back at its attacker, who compares the attack roll to its own Armor Class, as a repelling field does to a Strike.
+        public bool ReflectsMissedAttack;
+        // The attacker's weapon is loaded again once the attack is made, as an ally's quick reload.
+        public bool ReloadsWeapon;
+        // The attacker rolls the attack twice and keeps the worse result, as fate twisted against it.
+        public bool ImposesMisfortune;
+        // What the attacker takes when its attack roll ends at a degree or worse.
+        public readonly List<AttackBacklash> ListBacklash;
+        // The spell that delays the hit's consequence until it ends, as a moment moved later in the target's timestream. Null for none.
+        public ActiveSpell DelayingSpell;
+        // What takes the hit in the target's place, as a wooden double. Null for none.
+        public AttackAbsorber Absorber;
         // What the reaction adds once the attack is made. The game activates these skills when the attack missed.
         public readonly List<BaseAutomaticSkill> ListActiveSkill;
 
-        public TargetedAttackReaction(string Name)
+        public TargetedAttackReaction(string Name, PlayerCharacter Reactor)
         {
             this.Name = Name;
+            this.Reactor = Reactor;
+            ListBacklash = new List<AttackBacklash>();
             ListActiveSkill = new List<BaseAutomaticSkill>();
         }
     }

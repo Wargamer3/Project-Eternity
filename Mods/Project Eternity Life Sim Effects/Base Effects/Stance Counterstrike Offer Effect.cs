@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LifeSimBattleContext BattleContext = Params.BattleContext;
             LifeSimTargetedAttackContext TargetedAttackContext = Params.TargetedAttackContext;
-            TargetedAttackContext.MissSequence = new StanceCounterstrike(BattleContext.Fight, BattleContext.Self, BattleContext.Opponent, _StancePath, TargetedAttackContext.UsedReaction.Name, _AttackPenalty);
+            TargetedAttackContext.ReactionSequence = new StanceCounterstrike(BattleContext.Fight, BattleContext.Self, BattleContext.Opponent, _StancePath, TargetedAttackContext.UsedReaction.Name, _AttackPenalty);
 
             return "Counterstrike offered";
         }

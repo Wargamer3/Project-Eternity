@@ -56,6 +56,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Strike Strikes;
         public readonly Activities Actions;
         public readonly Spellcast Spells;
+        // How well each combatant detects the others, such as an invisible creature undetected by those that didn't see it turn invisible.
+        public readonly EncounterAwareness Awareness;
         public readonly CombatRelations Relations;
         public bool HasBegun { get; private set; }
         public bool IsComplete { get; private set; }
@@ -113,6 +115,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Strikes = new Strike(this);
             Actions = new Activities(this);
             Spells = new Spellcast(this);
+            Awareness = new EncounterAwareness();
         }
 
         // Writes an action in the logs and makes it the last result. Inside a follow-up, it lies under the action that set it off and adds
@@ -135,6 +138,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Writes what the last action brought about, one step under it, and adds it to the last result.
         public void ReportOutcome(CombatLogLine Line)
         {
+            AddToLastResult(Line);
+            LogLine(Line, FollowUpDepth + 1);
+        }
+
+        // Writes what the learner finds out from a secret check, such as a creature it finds with Seek, under the action: only the combatants on its side read it.
+        // The encounter's log and its last result, which read as the heroes see the fight, show it only when the learner is a hero.
+        public void ReportLearned(PlayerCharacter Learner, CombatLogLine Line)
+        {
+            SkirmishSide LearnerSide = Learner.Combat.Side;
+            if (LearnerSide == SkirmishSide.Hero)
+            {
+                AddToLastResult(Line);
+                ResultLog.AddLog(Line, FollowUpDepth + 1, SkirmishSide.Hero);
+                if (ResultLog.ListLog.Count > ResultLogLength)
+                {
+                    ResultLog.RemoveOldestLog();
+                }
+
+                AddRecordEntry(Line, FollowUpDepth + 1);
+            }
+
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                if (Combatant.Combat.Side == LearnerSide)
+                {
+                    Combatant.Logs.AddLog(Line, FollowUpDepth + 1, LearnerSide);
+                }
+            }
+        }
+
+        private void AddToLastResult(CombatLogLine Line)
+        {
             string Text = Line.GetPlainText();
             if (_LastResult.Length > 0)
             {
@@ -144,8 +179,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 _LastResult = Text;
             }
-
-            LogLine(Line, FollowUpDepth + 1);
         }
 
         // The actions reported until EndFollowUp were set off by the last one: they lie under it and add to its result.
@@ -387,6 +420,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void CompleteTurn()
         {
             PlayerCharacter Who = Active;
+            foreach (PlayerCharacter Combatant in new List<PlayerCharacter>(Bodies))
+            {
+                Combatant.ActiveSpells.EndSpellsAfterHostileAction();
+            }
+
+            // A creature invisible except while it moves on its turn turns invisible again as the turn ends: those that see it now keep it hidden.
+            if (Who.Combat.TookMoveAction && Who.ActiveSpells.HasInvisibilityUntilMoveAction())
+            {
+                Awareness.NoteBecomingInvisible(this, Who);
+            }
+
             string FlightResult = ApplyTurnEndEffects(Who);
             if (!string.IsNullOrEmpty(FlightResult))
             {
@@ -679,7 +723,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Updates the creatures standing in each zone. A zone that affects the creatures inside gives its spell to those that enter it and that the spell can affect,
-        // and takes it from those that leave it. The Spell Zone Enter moment runs for each creature that enters a zone, once per round for each zone.
+        // and takes it from those that leave it. The Spell Zone Enter moment runs for each creature that enters a zone, once per round for each zone,
+        // and the Spell Zone Leave moment for each creature that leaves one.
         public void UpdateSpellZones()
         {
             List<PlayerCharacter> ListEntered = new List<PlayerCharacter>();
@@ -692,6 +737,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveSpell SourceSpell = ActiveZone.SourceSpell;
                 foreach (PlayerCharacter LeavingCreature in ListLeft)
                 {
+                    SourceSpell.SourceCastableSpell.ApplyMoment(this, SourceSpell, LeavingCreature, LifeSimRequirement.SpellZoneLeaveRequirementName, false);
                     if (ActiveZone.AffectsCreaturesInside && SourceSpell.ListAffected.Contains(LeavingCreature))
                     {
                         SourceSpell.SpellUser.ActiveSpells.RemoveAffectedCreature(SourceSpell, LeavingCreature);
@@ -1149,6 +1195,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Decision;
         }
 
+        // Asks the character which creature it casts its reaction spell at, as AskCombatDecision asks a yes or no question.
+        public ReactionTargetChoice AskReactionTarget(PlayerCharacter Character, string Prompt, CastableSpell ReactionSpell, List<PlayerCharacter> ListReactionTarget)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter != null && Encounter.Fight == this)
+            {
+                return Encounter.AskReactionTarget(Character, Prompt, ReactionSpell, ListReactionTarget);
+            }
+
+            ReactionTargetChoice Choice = new ReactionTargetChoice(Character, Prompt, ReactionSpell, ListReactionTarget);
+            Choice.Answer(ReactionSpell.ChooseAIReactionTarget(this, ListReactionTarget));
+            return Choice;
+        }
+
         /// <summary>
         /// Circumstance bonus to the Armor Class of the target against an attack.
         /// </summary>
@@ -1206,23 +1266,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            BaseAutomaticSkill ReactionSkill = null;
-            foreach (BaseAutomaticSkill ActiveSkill in Defender.GetTraitSkills())
+            CharacterReaction OfferedReaction = null;
+            ReactionTrigger Trigger = new ReactionTrigger(Source, Defender, "");
+            foreach (CharacterReaction DefenseReaction in Defender.GetReactions())
             {
                 WriteDefensiveRollContext(Source, Defender, RollKind, Degree, Natural, UsesFortune);
-                if (HasReaction(Defender, ActiveSkill.Description) && ActiveSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.DefensiveRollRequirementName))
+                if (HasReaction(Defender, DefenseReaction.ReactionName) && DefenseReaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)
+                    && (OverworldEncounter.GetManualUser(Defender) != null || DefenseReaction.IsWorthAI(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)))
                 {
-                    ReactionSkill = ActiveSkill;
+                    OfferedReaction = DefenseReaction;
                     break;
                 }
             }
 
-            if (ReactionSkill == null)
+            if (OfferedReaction == null)
             {
                 return null;
             }
 
-            DefensiveRollChoice Choice = new DefensiveRollChoice(ReactionSkill, Source, Defender, RollKind, Degree, Natural, UsesFortune);
+            DefensiveRollChoice Choice = new DefensiveRollChoice(OfferedReaction, Source, Defender, RollKind, Degree, Natural, UsesFortune);
             OverworldEncounter Encounter = Defender.Combat.CombatEncounter;
             if (Encounter != null && Encounter.Fight == this)
             {
@@ -1245,12 +1307,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Defender = Choice.Defender;
             int Natural = Choice.Natural;
             // The answer can come later: the defender must still have the reaction and be able to use it.
-            if (UseReaction && Defender.GetTraitSkills().Contains(Choice.ReactionSkill))
+            if (UseReaction && Choice.Reaction.IsKept())
             {
                 WriteDefensiveRollContext(Choice.Source, Defender, Choice.RollKind, Choice.Degree, Natural, Choice.UsesFortune);
-                if (Choice.ReactionSkill.CanAddSkillEffectsToTarget(LifeSimRequirement.DefensiveRollRequirementName) && SpendReaction(Defender, Choice.ReactionName))
+                ReactionTrigger Trigger = new ReactionTrigger(Choice.Source, Defender, "");
+                if (Choice.Reaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger) && SpendReaction(Defender, Choice.ReactionName))
                 {
-                    Choice.ReactionSkill.AddSkillEffectsToTarget(LifeSimRequirement.DefensiveRollRequirementName);
+                    Choice.Reaction.Activate(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger, Choice.Reaction.GetCastTarget(this, Trigger));
                     Natural = LifeSimCharacterParams.GlobalParams.DefensiveRollContext.SelectedNatural;
                 }
             }
@@ -1495,7 +1558,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Body = Bodies[B];
-                if (Body == null || Body.CurrentHP <= 0 || !Relations.IsHostile(From, Body))
+                if (Body == null || Body.CurrentHP <= 0 || !Relations.IsHostile(From, Body) || !EncounterAwareness.CanTarget(this, From, Body))
                 {
                     continue;
                 }

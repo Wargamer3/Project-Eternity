@@ -84,6 +84,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
             BW.Write(Range);
             BW.Write((byte)txtReload.Value);
+            BW.Write(txtMaterial.Text);
 
             BW.Write((byte)lsCapabilities.Items.Count);
             foreach (string ActiveCapability in lsCapabilities.Items)
@@ -146,6 +147,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
             txtRange.Text = LoadedWeapon.Range;
             txtReload.Value = LoadedWeapon.Reload;
+            txtMaterial.Text = LoadedWeapon.Material;
 
             for (int A = 0; A < LoadedWeapon.ArrayCapabilityPath.Length; ++A)
             {

@@ -56,6 +56,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions the extra action of a quickened condition can be used for, separated by |: Strike, Stride, or the path of a capability such as
         // Encounter Actions/Step. Empty for a condition that gives no extra action.
         public string QuickenedActions = "";
+        // What the attack that triggered the reaction giving the condition is made with, which a status penalty to the Same Attack counts for. Not saved:
+        // it lasts no longer than the encounter. Empty for a condition given otherwise.
+        public string AttackSource = "";
         public PlayerCharacter Source;
         // The spell the condition belongs to: under the Spell clock the condition ends with it, and its floor lasts while it lasts. Null for another condition.
         public ActiveSpell SourceSpell;
@@ -166,6 +169,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FloorNeedsSourceSight = Incoming.FloorNeedsSourceSight;
             InteractionCheck = Incoming.InteractionCheck;
             QuickenedActions = Incoming.QuickenedActions;
+            AttackSource = Incoming.AttackSource;
             if (Incoming.Clock == "Source" || BattleCondition.IsTimedBySource(Incoming.Clock))
             {
                 this.Source = Source;

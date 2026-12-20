@@ -180,6 +180,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void DrawAt(LifeSimRenderResources Resources, Matrix View, Matrix Projection, Matrix World, ModelLight Light)
         {
+            DrawAt(Resources, View, Projection, World, Light, 1f);
+        }
+
+        // Below 1, a glTF weapon is drawn in a screen pattern as the body that holds it, and an FBX one is blended at that opacity. 1 draws all of it.
+        public void DrawAt(LifeSimRenderResources Resources, Matrix View, Matrix Projection, Matrix World, ModelLight Light, float Opacity)
+        {
             if (string.IsNullOrWhiteSpace(ModelPath))
             {
                 return;
@@ -188,7 +194,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GraphicsDevice Device = Resources.Device;
             if (Path.GetExtension(ModelPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             {
-                GltfModel Model;
+                LifeSimModel Model;
                 if (!Resources.DicWeaponModel.TryGetValue(ModelPath, out Model))
                 {
                     string FilePath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", ModelPath);
@@ -197,6 +203,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Resources.DicWeaponModel.Add(ModelPath, Model);
                 }
                 Model.Light = Light;
+                Model.SetOpacity(Opacity);
                 Model.Draw(View, Projection, World);
                 return;
             }
@@ -209,6 +216,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Resources.DicWeaponFbxModel.Add(ModelPath, FbxWeapon);
             }
             FbxWeapon.Light = Light;
+            FbxWeapon.Opacity = Opacity;
             FbxWeapon.Draw(View, Projection, World);
         }
 

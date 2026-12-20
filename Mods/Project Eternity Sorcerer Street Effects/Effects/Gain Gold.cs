@@ -92,9 +92,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (GoldChange < 0)
             {
-                return "Lost " + -(long)GoldChange + " Gold";
+                return "Lost " + -(long)GoldChange + "G";
             }
-            return "Gained " + GoldChange + " Gold";
+            return "Acquired " + GoldChange + "G";
         }
 
         public override bool PreviewForAI()

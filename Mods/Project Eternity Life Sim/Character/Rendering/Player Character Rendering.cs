@@ -75,6 +75,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // DrawsBody is false for the body the camera looks out of: only what it holds is drawn.
         public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection, Vector3 ChunkShift, bool DrawsBody)
         {
+            Draw3DOnMap(GraphicsDevice, View, Projection, ChunkShift, DrawsBody, 1f);
+        }
+
+        // BodyOpacity draws a share of the body in a screen pattern, as an invisible ally seen through: 1 draws all of it.
+        public void Draw3DOnMap(GraphicsDevice GraphicsDevice, Matrix View, Matrix Projection, Vector3 ChunkShift, bool DrawsBody, float BodyOpacity)
+        {
             if (Character.Life.Away.Busy)
             {
                 return;
@@ -108,6 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.Animation.BodyModel.Light = BodyLight;
 
                 Character.Animation.BodyModel.SetWet(WetWorld, Character.Movement.WetAmount);
+                Character.Animation.BodyModel.SetOpacity(BodyOpacity);
                 if (DrawsBody)
                 {
                     Character.Animation.BodyModel.Draw(View, Projection, Character.WorldMatrix);
@@ -119,12 +126,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.Animation.CopyShownWeapons(ListShownWeapon, Shield);
                 foreach (Weapon ShownWeapon in ListShownWeapon)
                 {
-                    ShownWeapon.Visual.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, ShownWeapon.Visual, Character.WorldMatrix), Character.Animation.BodyModel.Light);
+                    ShownWeapon.Visual.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, ShownWeapon.Visual, Character.WorldMatrix), Character.Animation.BodyModel.Light, BodyOpacity);
                 }
 
                 if (Shield != null)
                 {
-                    Shield.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, Shield, Character.WorldMatrix), Character.Animation.BodyModel.Light);
+                    Shield.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, Shield, Character.WorldMatrix), Character.Animation.BodyModel.Light, BodyOpacity);
                 }
 
                 foreach (ArrowFlight ShotArrow in Character.Animation.ListArrowFlight)

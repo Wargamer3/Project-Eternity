@@ -23,8 +23,7 @@ namespace ProjectEternity.UnitTests
             NewActivation.ListRequirement.Add(Requirement);
 
             NewActivation.ListEffect.Add(Effect);
-            NewActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>());
-            NewActivation.ListEffectTargetReal[0].Add(Target);
+            NewActivation.Target = Target;
 
             return NewSkill;
         }

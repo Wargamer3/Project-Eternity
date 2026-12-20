@@ -1,14 +1,15 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class BattleAbilityActivationDisplay
     {
-        private const float CreatureCardScale = 1f;
         private readonly SorcererStreetBattleContext Battle;
         private readonly BattleAbilitySequence Sequence;
 
@@ -42,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string Message = Sequence.CurrentAbilityDescription;
             if (Message.Length == 0)
             {
-                Message = "Ability Values Changed";
+                Message = GetActivatedEffectsLabel();
             }
 
             if (Sequence.CurrentAbilitySeconds > BattleAbilitySequence.AbilityIntroSeconds)
@@ -56,6 +57,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             DrawAbilityText(g, Font, Message);
+        }
+
+        private string GetActivatedEffectsLabel()
+        {
+            List<string> ListLabel = new List<string>();
+            foreach (SorcererStreetEffect ActivatedEffect in Battle.ListActivatedEffect)
+            {
+                ListLabel.Add(ActivatedEffect.ActivationInfo);
+            }
+
+            if (ListLabel.Count == 0)
+            {
+                return "Ability Values Changed";
+            }
+
+            return string.Join(" ", ListLabel);
         }
 
         private float GetCardPulse()
@@ -73,17 +90,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DrawActivatingCreature(CustomSpriteBatch g, float Pulse)
         {
-            Texture2D CreatureSprite = Battle.InvaderCreature.Creature.sprCard;
-            float CreatureX = Constants.Width / 9 + CreatureSprite.Width / 2;
+            BattleCreatureInfo ActivatingCreature = Battle.InvaderCreature;
             if (!Sequence.IsInvaderTurn)
             {
-                CreatureSprite = Battle.DefenderCreature.Creature.sprCard;
-                CreatureX = Constants.Width - Constants.Width / 9 - CreatureSprite.Width / 2;
+                ActivatingCreature = Battle.DefenderCreature;
             }
 
-            float CreatureY = Constants.Height / 12 * CreatureCardScale;
-            float CreatureScale = CreatureCardScale + Pulse;
-            Card.DrawCardMiniature(g, CreatureSprite, MenuHelper.sprCardBack, Color.White, CreatureX, CreatureY, -CreatureScale, CreatureScale, false);
+            SimpleAnimation CardAnimation = ActivatingCreature.Animation;
+            Texture2D CardSprite = CardAnimation.StaticSprite;
+            Vector2 CardScale = CardAnimation.Scale;
+            Vector2 CardSize = new Vector2(CardSprite.Width * CardScale.X, CardSprite.Height * CardScale.Y);
+            Vector2 CardCenter = CardAnimation.Position - CardAnimation.Origin * CardScale + CardSize / 2;
+            Vector2 SpriteCenter = new Vector2(CardSprite.Width / 2f, CardSprite.Height / 2f);
+            g.Draw(CardSprite, CardCenter, new Rectangle(0, 0, CardSprite.Width, CardSprite.Height), Color.White, 0, SpriteCenter, CardScale * (1 + Pulse), SpriteEffects.None, 0);
         }
 
         private void DrawAbilityText(CustomSpriteBatch g, SpriteFont Font, string Message)

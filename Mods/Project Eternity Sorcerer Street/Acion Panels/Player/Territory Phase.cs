@@ -321,7 +321,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
 
                     default:
-                        AddToPanelListAndSelect(new ActionPanelCreatureCardSelectionPhase(Map, ActivePlayerIndex));
+                        if (ActionPanelEndPlayerPhase.OwesToll(ActivePlayer, ActiveTerrain))
+                        {
+                            AddToPanelListAndSelect(new ActionPanelPayTollPhase(Map, ActivePlayerIndex, ActiveTerrain));
+                        }
+                        else
+                        {
+                            AddToPanelListAndSelect(new ActionPanelCreatureCardSelectionPhase(Map, ActivePlayerIndex));
+                        }
                         break;
                 }
             }

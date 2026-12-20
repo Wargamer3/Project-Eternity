@@ -338,7 +338,6 @@ namespace ProjectEternity.Core.Magic
             base.Compute(Attributes, GlobalContext);
 
             Attributes.CurrentSkill.CurrentSkillLevel.ListActivation[0].ListEffect.Add(new ChannelExternalManaEffect(MagicParams));
-            Attributes.CurrentSkill.CurrentSkillLevel.ListActivation[0].ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
         }
 
         public override MagicElement Copy()
@@ -378,7 +377,6 @@ namespace ProjectEternity.Core.Magic
             base.Compute(Attributes, GlobalContext);
 
             Attributes.CurrentSkill.CurrentSkillLevel.ListActivation[0].ListEffect.Add(new ChannelInternalManaEffect(MagicParams));
-            Attributes.CurrentSkill.CurrentSkillLevel.ListActivation[0].ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
         }
 
         public override MagicElement Copy()

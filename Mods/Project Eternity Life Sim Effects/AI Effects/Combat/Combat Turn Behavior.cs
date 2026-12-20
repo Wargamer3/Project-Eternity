@@ -50,14 +50,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The hostile the leader of the owner told it to strike first, while it still stands in the fight. Null otherwise.
+        /// The hostile the leader of the owner told it to strike first, while it still stands in the fight and the owner can detect it. Null otherwise.
         /// </summary>
         protected PlayerCharacter GetAIFocusTarget()
         {
             PlayerCharacter Owner = Params.Owner;
             Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
             PlayerCharacter FocusTarget = Owner.Combat.Tactics.GetFocusTarget();
-            if (FocusTarget != null && FocusTarget.CurrentHP > 0 && Fight.Bodies.Contains(FocusTarget) && Fight.Relations.IsHostile(Owner, FocusTarget))
+            if (FocusTarget != null && FocusTarget.CurrentHP > 0 && Fight.Bodies.Contains(FocusTarget) && Fight.Relations.IsHostile(Owner, FocusTarget)
+                && EncounterAwareness.CanTarget(Fight, Owner, FocusTarget))
             {
                 return FocusTarget;
             }
@@ -71,7 +72,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected bool CanAimAt(PlayerCharacter AimTarget)
         {
             PlayerCharacter Owner = Params.Owner;
-            if (AimTarget.CurrentHP <= 0 || !Owner.Combat.CombatEncounter.Fight.Relations.IsHostile(Owner, AimTarget))
+            Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
+            if (AimTarget.CurrentHP <= 0 || !Fight.Relations.IsHostile(Owner, AimTarget) || !EncounterAwareness.CanTarget(Fight, Owner, AimTarget))
             {
                 return false;
             }
@@ -142,6 +144,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview = null;
 
             return CapabilityPreview;
+        }
+
+        /// <summary>
+        /// The capability the owner can use now in the encounter with the effect named, such as Seek or Hide, or null.
+        /// </summary>
+        protected CharacterCapability GetAICapability(string EffectTypeName)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            foreach (CharacterCapability EncounterCapability in Encounter.GetCapabilitiesInEncounter(Owner))
+            {
+                EncounterCapability.Init(Params);
+                foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
+                {
+                    if (ActiveEffect.EffectTypeName == EffectTypeName && ActiveEffect.CanActivate(EncounterCapability))
+                    {
+                        return EncounterCapability;
+                    }
+                }
+            }
+
+            return null;
         }
 
         protected bool IsInStrikeRange(PlayerCharacter Target)

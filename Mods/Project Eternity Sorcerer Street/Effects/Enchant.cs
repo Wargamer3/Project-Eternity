@@ -367,8 +367,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     if (Expired)
                     {
                         Activation.ListEffect.RemoveAt(E);
-                        Activation.ListEffectTarget.RemoveAt(E);
-                        Activation.ListEffectTargetReal.RemoveAt(E);
                     }
                     else
                     {
@@ -390,6 +388,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEnchant.ListSkillLevel.Add(DefaultSkillLevel);
             BaseSkillActivation DefaultActivation = new BaseSkillActivation();
             DefaultSkillLevel.ListActivation.Add(DefaultActivation);
+            DefaultActivation.Target = new EffectActivationExecuteOnly();
 
             DefaultActivation.ListRequirement.Add(new SorcererStreetEnchantPhaseRequirement());
             foreach (BaseEffect SourceEffect in ActiveSkill.ListEffect)
@@ -400,8 +399,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Lifetime.Lifetime = Lifetime.LifetimeTypeValue;
                 }
                 DefaultActivation.ListEffect.Add(NewEffect);
-                DefaultActivation.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-                DefaultActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
             }
 
             return new Enchant(NewEnchant);
@@ -418,12 +415,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEnchant.ListSkillLevel.Add(DefaultSkillLevel);
             BaseSkillActivation DefaultActivation = new BaseSkillActivation();
             DefaultSkillLevel.ListActivation.Add(DefaultActivation);
+            DefaultActivation.Target = new EffectActivationExecuteOnly();
 
             DefaultActivation.ListRequirement.Add(new SorcererStreetOnCreateRequirement());
             DefaultActivation.ListEffect.Add(EffectToUse);
-
-            DefaultActivation.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-            DefaultActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
 
             return new Enchant(NewEnchant, sprIcon);
         }
@@ -439,6 +434,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEnchant.ListSkillLevel.Add(DefaultSkillLevel);
             BaseSkillActivation DefaultActivation = new BaseSkillActivation();
             DefaultSkillLevel.ListActivation.Add(DefaultActivation);
+            DefaultActivation.Target = new EffectActivationExecuteOnly();
 
             DefaultActivation.ListRequirement.Add(new SorcererStreetOnCreateRequirement());
             foreach (BaseEffect SourceEffect in ListEffectToUse)
@@ -449,8 +445,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Lifetime.Lifetime = Lifetime.LifetimeTypeValue;
                 }
                 DefaultActivation.ListEffect.Add(NewEffect);
-                DefaultActivation.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-                DefaultActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
             }
 
             return new Enchant(NewEnchant, sprIcon);
@@ -467,6 +461,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEnchant.ListSkillLevel.Add(DefaultSkillLevel);
             BaseSkillActivation DefaultActivation = new BaseSkillActivation();
             DefaultSkillLevel.ListActivation.Add(DefaultActivation);
+            DefaultActivation.Target = new EffectActivationExecuteOnly();
 
             DefaultActivation.ListRequirement.Add(Requirement);
             foreach (BaseEffect SourceEffect in ListEffect)
@@ -477,8 +472,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Lifetime.Lifetime = Lifetime.LifetimeTypeValue;
                 }
                 DefaultActivation.ListEffect.Add(NewEffect);
-                DefaultActivation.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-                DefaultActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
             }
 
             return new Enchant(NewEnchant, sprIcon);
@@ -495,12 +488,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewEnchant.ListSkillLevel.Add(DefaultSkillLevel);
             BaseSkillActivation DefaultActivation = new BaseSkillActivation();
             DefaultSkillLevel.ListActivation.Add(DefaultActivation);
+            DefaultActivation.Target = new EffectActivationExecuteOnly();
 
             DefaultActivation.ListRequirement.Add(Requirement);
             DefaultActivation.ListEffect.Add(EffectToUse);
-
-            DefaultActivation.ListEffectTarget.Add(new List<string>() { EffectActivationExecuteOnly.Name });
-            DefaultActivation.ListEffectTargetReal.Add(new List<AutomaticSkillTargetType>() { new EffectActivationExecuteOnly() });
 
             return new Enchant(NewEnchant, sprIcon);
         }

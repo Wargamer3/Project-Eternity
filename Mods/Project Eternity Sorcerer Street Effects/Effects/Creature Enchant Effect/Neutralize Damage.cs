@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.Core.Operators;
@@ -79,9 +80,65 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListNeutralizeType.AddRange(ArrayNeutralizeType);
             LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeSignOperator = _SignOperator;
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeValue = Params.ActiveParser.Evaluate(_Value);
+            string NeutralizedPercent = Params.ActiveParser.Evaluate(_Value);
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeValue = NeutralizedPercent;
 
-            return "Neutralize " + _Value + "% Damage";
+            return GetNeutralizationLabel(NeutralizedPercent);
+        }
+
+        private string GetNeutralizationLabel(string NeutralizedPercent)
+        {
+            if (NeutralizedPercent == "50")
+            {
+                return "All damage halved";
+            }
+
+            bool NeutralizesScrolls = false;
+            bool NeutralizesPenetration = false;
+            List<string> ListElementName = new List<string>();
+            foreach (AttackTypes NeutralizeType in ArrayNeutralizeType)
+            {
+                switch (NeutralizeType)
+                {
+                    case AttackTypes.All:
+                    case AttackTypes.NonScrolls:
+                        return "Neutralizes All";
+
+                    case AttackTypes.Scrolls:
+                        NeutralizesScrolls = true;
+                        break;
+
+                    case AttackTypes.Penetrate:
+                        NeutralizesPenetration = true;
+                        break;
+
+                    default:
+                        ListElementName.Add(NeutralizeType.ToString());
+                        break;
+                }
+            }
+
+            if (ListElementName.Count > 0)
+            {
+                return "Neutralizes " + string.Join(", ", ListElementName);
+            }
+
+            if (NeutralizesScrolls && NeutralizesPenetration)
+            {
+                return "Scrolls and Penetrates neutralized";
+            }
+
+            if (NeutralizesPenetration)
+            {
+                return "Penetrating Attacks Neutralized";
+            }
+
+            if (NeutralizesScrolls)
+            {
+                return "Scrolls Neutralized";
+            }
+
+            return "Neutralizes All";
         }
 
         protected override BaseEffect DoCopy()

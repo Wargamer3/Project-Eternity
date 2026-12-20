@@ -1,0 +1,300 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // Where an observer last placed a creature it lost track of, in the frame of the chunk the creature stood in then.
+    public sealed class DetectedPlace
+    {
+        public readonly Vector3 Position;
+        public readonly MapInfo Frame;
+
+        public DetectedPlace(Vector3 Position, MapInfo Frame)
+        {
+            this.Position = Position;
+            this.Frame = Frame;
+        }
+    }
+
+    // What the observers of an encounter know of one creature that hides or turns invisible, and where each one last placed it. Two states per observer:
+    // its stealth, hidden or undetected after Hide or Sneak, which holds while the creature has cover or concealment against the observer or can't be seen by it;
+    // and while it is invisible to the observer, hidden when the observer knows its space and undetected otherwise.
+    public sealed class CreatureDetection
+    {
+        public readonly Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates> DicStealthStateByObserver;
+        public readonly Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates> DicUnseenStateByObserver;
+        public readonly Dictionary<PlayerCharacter, DetectedPlace> DicLastKnownPlaceByObserver;
+        // Set as the creature turns invisible: a combatant that joins the fight after it doesn't know where it is until it acts.
+        public bool UndetectedByNewObservers;
+
+        public CreatureDetection()
+        {
+            DicStealthStateByObserver = new Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates>();
+            DicUnseenStateByObserver = new Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates>();
+            DicLastKnownPlaceByObserver = new Dictionary<PlayerCharacter, DetectedPlace>();
+        }
+
+        public EncounterAwareness.DetectionStates GetStealthState(PlayerCharacter Observer)
+        {
+            EncounterAwareness.DetectionStates StealthState;
+            if (DicStealthStateByObserver.TryGetValue(Observer, out StealthState))
+            {
+                return StealthState;
+            }
+
+            return EncounterAwareness.DetectionStates.Observed;
+        }
+
+        public EncounterAwareness.DetectionStates GetUnseenState(PlayerCharacter Observer)
+        {
+            EncounterAwareness.DetectionStates UnseenState;
+            if (DicUnseenStateByObserver.TryGetValue(Observer, out UnseenState))
+            {
+                return UnseenState;
+            }
+
+            if (UndetectedByNewObservers)
+            {
+                return EncounterAwareness.DetectionStates.Undetected;
+            }
+
+            return EncounterAwareness.DetectionStates.Hidden;
+        }
+    }
+
+    // How well each combatant of an encounter detects the others. A creature is observed unless something hides it: invisibility makes it undetected,
+    // or hidden to those who saw it turn invisible, and it can never be observed while invisible, except by an observer that sees through it.
+    // Hide and Sneak make it hidden or undetected for as long as it has cover or concealment, and Seek finds it again.
+    // An undetected creature can't be targeted; a hidden one is targeted with a DC 11 flat check. Concealment, from light or a zone, stays with the flat check.
+    public sealed class EncounterAwareness
+    {
+        public enum DetectionStates : byte { Observed, Hidden, Undetected }
+
+        private readonly Dictionary<PlayerCharacter, CreatureDetection> DicDetectionByCreature;
+        private readonly List<PlayerCharacter> ListExposingObserver;
+
+        public EncounterAwareness()
+        {
+            DicDetectionByCreature = new Dictionary<PlayerCharacter, CreatureDetection>();
+            ListExposingObserver = new List<PlayerCharacter>();
+        }
+
+        // How the observer detects the creature. Without a fight, such as in a practice, an invisible creature is hidden.
+        public static DetectionStates GetDetectionState(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            if (Observer == Creature)
+            {
+                return DetectionStates.Observed;
+            }
+
+            bool IsUnseen = IsUnseenBy(Observer, Creature);
+            DetectionStates DetectionState = DetectionStates.Observed;
+            CreatureDetection Detection;
+            if (Fight != null && Fight.Awareness.DicDetectionByCreature.TryGetValue(Creature, out Detection))
+            {
+                DetectionState = Detection.GetStealthState(Observer);
+                if (IsUnseen)
+                {
+                    DetectionState = GetDeepest(DetectionState, Detection.GetUnseenState(Observer));
+                }
+            }
+
+            if (IsUnseen)
+            {
+                return GetDeepest(DetectionState, DetectionStates.Hidden);
+            }
+
+            return DetectionState;
+        }
+
+        // A creature the observer can't detect at all can't be its target.
+        public static bool CanTarget(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return GetDetectionState(Fight, Observer, Creature) != DetectionStates.Undetected;
+        }
+
+        // An invisible creature the observer doesn't see through its invisibility.
+        public static bool IsUnseenBy(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return ConditionRules.IsInvisible(Creature) && !SeesThroughInvisibility(Observer, Creature);
+        }
+
+        // An observer whose spell lets it see invisible creatures, or the glow of a revealing light, sees an invisible creature; so do those its own spell makes invisible with it.
+        public static bool SeesThroughInvisibility(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag) || SharesInvisibility(Observer, Creature);
+        }
+
+        // True when one spell makes both creatures invisible, such as shared invisibility: they see each other.
+        public static bool SharesInvisibility(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            foreach (ActiveCondition CreatureCondition in Creature.Combat.Conditions)
+            {
+                if (CreatureCondition.SourceSpell == null || !BattleCondition.Listed(CreatureCondition.Flag, EncounterSight.InvisibleFlag))
+                {
+                    continue;
+                }
+
+                foreach (ActiveCondition ObserverCondition in Observer.Combat.Conditions)
+                {
+                    if (ObserverCondition.SourceSpell == CreatureCondition.SourceSpell && BattleCondition.Listed(ObserverCondition.Flag, EncounterSight.InvisibleFlag))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // Called just before the creature turns invisible: it becomes hidden to each combatant that sees it now, which knows its space, and undetected by the others.
+        public void NoteBecomingInvisible(Skirmish Fight, PlayerCharacter Creature)
+        {
+            CreatureDetection Detection = EnsureDetection(Creature);
+            Detection.DicUnseenStateByObserver.Clear();
+            Detection.UndetectedByNewObservers = true;
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Observer == Creature || Observer.CurrentHP <= 0)
+                {
+                    continue;
+                }
+
+                if (ConditionRules.SeesCreature(Observer, Creature))
+                {
+                    Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Hidden;
+                    Detection.DicLastKnownPlaceByObserver[Observer] = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
+                }
+                else
+                {
+                    Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Undetected;
+                }
+            }
+        }
+
+        // The creature uses an action other than one that keeps it unseen, such as a Step, or it Strikes: every combatant knows its space again,
+        // one that joined the fight later too. It is observed, or hidden while it stays invisible.
+        public void RevealActing(Skirmish Fight, PlayerCharacter Creature)
+        {
+            CreatureDetection Detection;
+            if (!DicDetectionByCreature.TryGetValue(Creature, out Detection))
+            {
+                return;
+            }
+
+            Detection.UndetectedByNewObservers = false;
+            DetectedPlace CurrentPlace = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Observer != Creature)
+                {
+                    Detection.DicStealthStateByObserver[Observer] = DetectionStates.Observed;
+                    Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Hidden;
+                    Detection.DicLastKnownPlaceByObserver[Observer] = CurrentPlace;
+                }
+            }
+        }
+
+        // What Hide or Sneak leaves the observer with: the creature is hidden from it, undetected by it, or observed after a failed Sneak.
+        // Unless the creature is undetected, the observer knows its space, even while it can't see it.
+        public void NoteStealth(PlayerCharacter Observer, PlayerCharacter Creature, DetectionStates StealthState)
+        {
+            CreatureDetection Detection = EnsureDetection(Creature);
+            Detection.DicStealthStateByObserver[Observer] = StealthState;
+            if (StealthState != DetectionStates.Undetected)
+            {
+                Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Hidden;
+                Detection.DicLastKnownPlaceByObserver[Observer] = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
+            }
+        }
+
+        // What the observer finds out by Seek or from an ally who Points the creature Out: it detects the creature at least as well as Found says.
+        // A creature it can't see stays hidden from it. Unless the creature stays undetected, the observer learns its space.
+        public void NoteFound(PlayerCharacter Observer, PlayerCharacter Creature, DetectionStates Found)
+        {
+            CreatureDetection Detection = EnsureDetection(Creature);
+            Detection.DicStealthStateByObserver[Observer] = GetShallowest(Detection.GetStealthState(Observer), Found);
+            Detection.DicUnseenStateByObserver[Observer] = GetShallowest(Detection.GetUnseenState(Observer), GetDeepest(Found, DetectionStates.Hidden));
+            if (Found != DetectionStates.Undetected)
+            {
+                Detection.DicLastKnownPlaceByObserver[Observer] = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
+            }
+        }
+
+        // A creature hidden or undetected by Hide or Sneak becomes observed by each observer it no longer has cover against or is concealed from,
+        // unless the observer can't see it at all or it is in the middle of a Sneak, which only counts where it ends. Checked as the creatures move.
+        public void ExposeUncovered(Skirmish Fight)
+        {
+            foreach (KeyValuePair<PlayerCharacter, CreatureDetection> ActiveDetection in DicDetectionByCreature)
+            {
+                PlayerCharacter Creature = ActiveDetection.Key;
+                OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+                if (Creature.CurrentHP <= 0 || Encounter == null || Encounter.IsSneaking(Creature))
+                {
+                    continue;
+                }
+
+                ListExposingObserver.Clear();
+                foreach (KeyValuePair<PlayerCharacter, DetectionStates> ActiveStealth in ActiveDetection.Value.DicStealthStateByObserver)
+                {
+                    PlayerCharacter Observer = ActiveStealth.Key;
+                    if (ActiveStealth.Value != DetectionStates.Observed && Observer.CurrentHP > 0 && !IsUnseenBy(Observer, Creature) && !StealthRules.CanHideFrom(Fight, Observer, Creature))
+                    {
+                        ListExposingObserver.Add(Observer);
+                    }
+                }
+
+                foreach (PlayerCharacter ExposingObserver in ListExposingObserver)
+                {
+                    NoteStealth(ExposingObserver, Creature, DetectionStates.Observed);
+                }
+            }
+        }
+
+        public bool HasLastKnownPlace(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            CreatureDetection Detection;
+            return DicDetectionByCreature.TryGetValue(Creature, out Detection) && Detection.DicLastKnownPlaceByObserver.ContainsKey(Observer);
+        }
+
+        // Where the observer last placed the creature. Only for an observer that has one, as HasLastKnownPlace tells.
+        public DetectedPlace GetLastKnownPlace(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            return DicDetectionByCreature[Creature].DicLastKnownPlaceByObserver[Observer];
+        }
+
+        // The record of the creature, added the first time it hides or turns invisible.
+        private CreatureDetection EnsureDetection(PlayerCharacter Creature)
+        {
+            CreatureDetection Detection;
+            if (!DicDetectionByCreature.TryGetValue(Creature, out Detection))
+            {
+                Detection = new CreatureDetection();
+                DicDetectionByCreature.Add(Creature, Detection);
+            }
+
+            return Detection;
+        }
+
+        // Undetected is deeper than hidden, and hidden deeper than observed.
+        private static DetectionStates GetDeepest(DetectionStates First, DetectionStates Second)
+        {
+            if (First > Second)
+            {
+                return First;
+            }
+
+            return Second;
+        }
+
+        private static DetectionStates GetShallowest(DetectionStates First, DetectionStates Second)
+        {
+            if (First < Second)
+            {
+                return First;
+            }
+
+            return Second;
+        }
+    }
+}

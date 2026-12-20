@@ -28,11 +28,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static List<Player> ListAvailablePlayer;//If a player is replaced by a bot
 
         private new SorcererStreetRoomInformations Room;
+        private readonly bool IsOfflineRoom;
 
         public SorcererStreetGamePreparationScreen(BattleMapOnlineClient OnlineGameClient, CommunicationClient OnlineCommunicationClient, RoomInformations Room)
             : base(OnlineGameClient, OnlineCommunicationClient, Room)
         {
             this.Room = (SorcererStreetRoomInformations)Room;
+            IsOfflineRoom = OnlineGameClient == null;
             Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 300, -300);
             if (GameScreen.GraphicsDevice != null && GameScreen.GraphicsDevice.UseHalfPixelOffset)
             {
@@ -84,6 +86,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Update(GameTime gameTime)
         {
             base.Update(gameTime);
+            if (IsOfflineRoom)
+            {
+                PendingUnlockScreen.CheckForUnlocks(this);
+            }
+
+            PendingUnlockScreen.UpdateUnlockScreens(this);
             foreach (Player ActivePlayer in Room.ListRoomPlayer)
             {
                 if (ActivePlayer != null && ActivePlayer.OnlinePlayerType != null && ActivePlayer.Inventory != null && ActivePlayer.Inventory.Character != null)

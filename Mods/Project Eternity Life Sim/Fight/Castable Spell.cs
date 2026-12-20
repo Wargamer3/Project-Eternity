@@ -24,6 +24,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Vector3 Destination;
         // The spell user amps the psi cantrip: the cast spends 1 Focus Point and adds the spell's amp.
         public readonly bool Amped;
+        // A spell attack cast at a space the spell user guessed for a creature it can't detect (EncounterGuessedSpace). GuessedSpace is in the frame of its chunk.
+        public readonly bool AtGuessedSpace;
+        public readonly Vector3 GuessedSpace;
 
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell)
             : this(SpellUser, CastSpell, string.Empty, null, 0, false)
@@ -31,14 +34,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, string Choice, Item SourceItem, int ItemSpellRank, bool SpendsSpellSlotWithItem)
-            : this(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, false, Vector3.Zero, false)
+            : this(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, false, Vector3.Zero, false, false, Vector3.Zero)
         {
         }
 
         private CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, string Choice, Item SourceItem, int ItemSpellRank, bool SpendsSpellSlotWithItem, bool HasDestination, Vector3 Destination,
-            bool Amped)
+            bool Amped, bool AtGuessedSpace, Vector3 GuessedSpace)
         {
             this.Amped = Amped;
+            this.AtGuessedSpace = AtGuessedSpace;
+            this.GuessedSpace = GuessedSpace;
             this.SpellUser = SpellUser;
             this.CastSpell = CastSpell;
             this.Choice = Choice;
@@ -51,18 +56,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public CastableSpell CreateWithChoice(string CastChoice)
         {
-            return new CastableSpell(SpellUser, CastSpell, CastChoice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped);
+            return new CastableSpell(SpellUser, CastSpell, CastChoice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, AtGuessedSpace, GuessedSpace);
         }
 
         public CastableSpell CreateWithDestination(Vector3 ChosenDestination)
         {
-            return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, true, ChosenDestination, Amped);
+            return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, true, ChosenDestination, Amped, AtGuessedSpace, GuessedSpace);
         }
 
         // The same cast with the spell's amp, which spends 1 Focus Point.
         public CastableSpell CreateAmped()
         {
-            return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, true);
+            return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, true, AtGuessedSpace, GuessedSpace);
+        }
+
+        // The same spell attack cast at a space the spell user guesses, in the frame of its chunk.
+        public CastableSpell CreateAtGuessedSpace(Vector3 Point)
+        {
+            return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, true, Point);
+        }
+
+        // A spell attack at one creature, without an area, can be cast at a guessed space.
+        public bool CanCastAtGuessedSpace(int ActionsSpent)
+        {
+            LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
+            return SpellCastContext.Defense == Spell.Defenses.AC && !HasArea(SpellCastContext.Area) && !LimitsToNonHostile() && GetMaxTargets(ActionsSpent) == 1;
+        }
+
+        // True when a Medium creature on the point would be within the spell's range, counted from space to space as OverworldEncounter.IsWithinRange does,
+        // along a clear line from the spell user. The point is in the frame of the spell user's chunk.
+        public bool CanReachGuessedSpace(int ActionsSpent, Vector3 Point)
+        {
+            Vector3 Offset = Point - SpellUser.Position;
+            Offset.Z = 0f;
+            float RangeUnits = PracticeMath.ToUnits(Prepare(GetCastRank(), ActionsSpent, null).RangeFeet + .5f);
+            return Offset.Length() <= RangeUnits && RangedCover.HasClearSight(SpellUser, Point);
+        }
+
+        // Casts the spell at its guessed space: its attack is at the creature the spell user can't detect that stands there within range, and it misses with none there.
+        public void CastAtGuessedSpace(Skirmish Fight, int ActionsSpent, int Natural)
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            PlayerCharacter GuessedCreature = EncounterGuessedSpace.GetCreatureInSpace(Fight, SpellUser, GuessedSpace);
+            if (GuessedCreature != null && OverworldEncounter.IsWithinRange(SpellUser, GuessedCreature, Prepare(GetCastRank(), ActionsSpent, GuessedCreature).RangeFeet))
+            {
+                ListTarget.Add(GuessedCreature);
+            }
+
+            Cast(Fight, ListTarget, ActionsSpent, Natural);
         }
 
         // True when the spell user knows the spell as a psi cantrip and casts it on its own, not from an item.
@@ -441,7 +482,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return CastRank > 0 && MeetsCastRequirements(CastRank);
+            return CastRank > 0 && MeetsCastRequirements(CastRank) && !IsSpellUserImmune(CastRank);
+        }
+
+        // A spell whose temporary immunity includes its user, as a transposition after which both creatures are immune, can't be cast again by a user immune to it.
+        private bool IsSpellUserImmune(int CastRank)
+        {
+            return Prepare(CastRank, 0, null).Outcome.ImmunityIncludesSpellUser && SpellUser.Combat.HasTemporaryImmunity(SpellOutcomeRules.GetImmunityKey(CastSpell));
         }
 
         // A spell with skills for the Spell Cast Check moment, such as one that requires a stance, is cast only once one of them allows it.
@@ -481,7 +528,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Starts the cast and runs the Spell Cast moment of the spell's skills, which add its damage, conditions and healing to the context.
         public LifeSimSpellCastContext Prepare(int CastRank, int ActionsSpent, PlayerCharacter Target)
         {
+            return Prepare(CastRank, ActionsSpent, Target, null);
+        }
+
+        // Trigger: what triggered a reaction spell, which the Spell Cast moment reads, as the weapon of the attack a penalty is limited to. Null for a cast with actions,
+        // and for the checks made before the trigger is known.
+        public LifeSimSpellCastContext Prepare(int CastRank, int ActionsSpent, PlayerCharacter Target, ReactionTrigger Trigger)
+        {
             LifeSimSpellCastContext SpellCastContext = StartContext(CastRank, ActionsSpent, Target, new ActiveSpell(this, CastRank, GetDurationRounds()));
+            SpellCastContext.Trigger = Trigger;
             foreach (BaseAutomaticSkill SpellSkill in CastSpell.ListActiveSkill)
             {
                 SpellSkill.AddSkillEffectsToTarget(LifeSimRequirement.SpellCastRequirementName);
@@ -530,6 +585,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             SpellCastContext.Target = Target;
+            SpellCastContext.Trigger = null;
             SpellCastContext.RangeFeet = GetSpellRangeFeet();
             SpellCastContext.Area = CastSpell.Area;
             SpellCastContext.AreaFeet = CastSpell.AreaFeet;
@@ -581,9 +637,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A spell with a target is aimed at a creature, and so is an area placed on a creature or pointed toward it. An emanation has no target.
         // The area cast with the actions spent counts, as a single target with 1 action and a cone with 2.
+        // A spell cast at a guessed space is aimed at the space, not at a creature.
         public bool NeedsTarget(int ActionsSpent)
         {
-            return NeedsTarget(Prepare(GetCastRank(), ActionsSpent, null));
+            return !AtGuessedSpace && NeedsTarget(Prepare(GetCastRank(), ActionsSpent, null));
         }
 
         // An emanation takes every creature around the spell user, as the three-action version of a spell that otherwise targets one creature.
@@ -631,19 +688,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return System.Math.Max(1, SpellCastContext.MaxTargets);
         }
 
+        // A spell for 1 creature can target any creature, its user and its allies included, as invisibility or haste; one for willing creatures or allies can too.
         public bool CanTargetNonHostile()
+        {
+            return CastSpell.TargetType == Spell.TargetTypes.Creature || LimitsToNonHostile();
+        }
+
+        // Any creature includes the spell user, and so do willing creatures. An ally is another creature.
+        public bool CanTargetSelf()
+        {
+            return CastSpell.TargetType == Spell.TargetTypes.Creature || CastSpell.TargetType == Spell.TargetTypes.Willing;
+        }
+
+        // A spell for willing creatures or allies, which reaches a hostile one only when its target check says so.
+        private bool LimitsToNonHostile()
         {
             return CastSpell.TargetType == Spell.TargetTypes.Willing || CastSpell.TargetType == Spell.TargetTypes.Ally;
         }
 
-        public bool CanTargetSelf()
-        {
-            return CastSpell.TargetType == Spell.TargetTypes.Willing;
-        }
-
         public bool CanTarget(Skirmish Fight, PlayerCharacter Target, int ActionsSpent)
         {
-            if (CastSpell.TargetType == Spell.TargetTypes.Ally && Target == SpellUser)
+            if (CastSpell.TargetType == Spell.TargetTypes.Ally && Target == SpellUser || !EncounterAwareness.CanTarget(Fight, SpellUser, Target))
             {
                 return false;
             }
@@ -661,7 +726,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A spell for willing creatures or allies reaches a hostile one only when its target check says so, as a heal on an undead foe.
-            if (CanTargetNonHostile() && Fight.Relations.IsHostile(SpellUser, Target))
+            if (LimitsToNonHostile() && Fight.Relations.IsHostile(SpellUser, Target))
             {
                 return CanAffect(Fight, Target) && SpellCastContext.HostileTargetAllowed;
             }
@@ -773,18 +838,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Spends the slot or Focus Point and casts the spell at its target, or around its user for an emanation. A disrupted spell spends them and does nothing.
         public void Cast(Skirmish Fight, PlayerCharacter Target, int ActionsSpent, int Natural)
         {
+            Cast(Fight, Target, ActionsSpent, Natural, null);
+        }
+
+        // Trigger: what triggered a reaction spell, which the spell's target checks read. Null for a cast with actions.
+        public void Cast(Skirmish Fight, PlayerCharacter Target, int ActionsSpent, int Natural, ReactionTrigger Trigger)
+        {
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Target);
-            Cast(Fight, ListTarget, ActionsSpent, Natural);
+            Cast(Fight, ListTarget, ActionsSpent, Natural, Trigger);
         }
 
         // Casts the spell at each of its targets, the first one first: a spell attack is rolled against each with the multiple attack penalty it had before the first,
         // and against a save the damage is rolled once for all of them. The first target is the one an area is placed on and a teleportation or a counteract aims at.
         public void Cast(Skirmish Fight, List<PlayerCharacter> ListTarget, int ActionsSpent, int Natural)
         {
-            PlayerCharacter Target = ListTarget[0];
+            Cast(Fight, ListTarget, ActionsSpent, Natural, null);
+        }
+
+        public void Cast(Skirmish Fight, List<PlayerCharacter> ListTarget, int ActionsSpent, int Natural, ReactionTrigger Trigger)
+        {
+            // A spell cast at a guessed space with no creature in it has no target.
+            PlayerCharacter Target = null;
+            if (ListTarget.Count > 0)
+            {
+                Target = ListTarget[0];
+            }
+
             int CastRank = GetCastRank();
-            LifeSimSpellCastContext SpellCastContext = Prepare(CastRank, ActionsSpent, Target);
+            LifeSimSpellCastContext SpellCastContext = Prepare(CastRank, ActionsSpent, Target, Trigger);
             // The traits only this version has ask their flat checks, as the spell's own traits did before its actions were spent.
             if (FightRoll.FailsTraitFlatCheck(Fight, SpellUser, SpellCastContext.ListActionTraitPath))
             {
@@ -816,6 +898,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (AtGuessedSpace && Target == null)
+            {
+                // A guess at a space with no creature in it misses, as an attack that counts for the multiple attack penalty and as a hostile action.
+                Fight.LastDegree = StrikeDegree.Failure;
+                Fight.LastDamage = 0;
+                SpellUser.ActiveSpells.NoteHostileAction();
+                SpellUser.Combat.StrikesThisTurn++;
+                Fight.Report(EncounterGuessedSpace.CreateMissLine(SpellUser, CastSpell.Name));
+                return;
+            }
+
             StartLastingSpell(Fight, ListTarget, SpellCastContext);
             if (SpellCastContext.Defense == Spell.Defenses.None)
             {
@@ -836,6 +929,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Fight.Spells.CastCounteract(SpellUser, SpellCastContext.Target, CreateCastLine(SpellCastContext.Target), CastRank + SpellCastContext.Counteract.RankOffset,
                         SpellCastContext.AttackBonus, SpellCastContext.Counteract, Natural);
                 }
+
+                // Without a roll, the creatures the spell reaches get its temporary immunity as it is cast, as a reroll its user can't use again for 10 minutes,
+                // and what it does to their move, as a wind that carries an ally farther or a familiar that flies to ride on it.
+                foreach (PlayerCharacter ReachedCreature in GetReachedCreatures(Fight, ListTarget, SpellCastContext))
+                {
+                    SpellCastContext.Outcome.GrantImmunity(SpellUser, ReachedCreature, StrikeDegree.Success);
+                    SpellCastContext.Outcome.PropelMovement(SpellUser, ReachedCreature);
+                    SpellCastContext.Outcome.ShelterWithCompanion(SpellUser, ReachedCreature, SpellCastContext.LastingSpell);
+                }
             }
             else if (SpellCastContext.ListDamage.Count == 0 && SpellCastContext.ListCondition.Count == 0 && !SpellCastContext.Outcome.ActsOnResult())
             {
@@ -851,7 +953,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (PlayerCharacter AttackTarget in ListTarget)
                 {
                     Fight.Spells.CastSpellAttack(SpellUser, AttackTarget, SpellCastContext.AttackBonus, SpellCastContext.RangeFeet, SpellCastContext.ListDamage, SpellCastContext.ListCondition,
-                        SpellCastContext.Outcome, AttackNatural, StrikesBefore);
+                        SpellCastContext.Outcome, AttackNatural, StrikesBefore, AtGuessedSpace, CastSpell.Name);
                     AttackNatural = RandomHelper.Next(20) + 1;
                 }
             }
@@ -895,6 +997,191 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return !FightRoll.FailsCastCheck(Fight, SpellUser);
+        }
+
+        // True when the spell can be cast now as the reaction to the moment: its user can cast it, the skill acts at the moment with the trigger the context describes,
+        // and the spell has a creature to reach that isn't immune to it. The check uses a context of its own, so a spell resolving meanwhile keeps its own.
+        public bool CanCastAsReaction(Skirmish Fight, BaseAutomaticSkill ReactionSkill, string MomentRequirementName, ReactionTrigger Trigger)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginReactionCast();
+            bool CanReact = CanCast();
+            if (CanReact)
+            {
+                StartReactionContext(Trigger, GetReactionTarget(Trigger));
+                BattleContext.Self = MomentSelf;
+                BattleContext.Opponent = MomentOpponent;
+                BattleContext.Roll = MomentRoll;
+                CanReact = ReactionSkill.CanAddSkillEffectsToTarget(MomentRequirementName) && HasReactionTargetInContext(Fight, Trigger);
+            }
+
+            Params.SpellCasts.EndReactionCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            return CanReact;
+        }
+
+        // The creatures a reaction spell with a target can be cast at, nearest first: the creatures it can target within its range that its Spell Target Check allows,
+        // as the triggering creature, the attacked creature for a spell that protects it, or another creature for a transposition. Its user is among them
+        // when the spell can target it, as a spell for you or an ally.
+        // Empty for a spell without a target, which reaches the triggering creature or its user (GetReactionTarget).
+        public List<PlayerCharacter> GetReactionTargets(Skirmish Fight, ReactionTrigger Trigger)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginReactionCast();
+            StartReactionContext(Trigger, null);
+            List<PlayerCharacter> ListReactionTarget = GetReactionTargetsInContext(Fight);
+            Params.SpellCasts.EndReactionCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            return ListReactionTarget;
+        }
+
+        // True when every effect of the moment's activations says the reaction spell is worth it, as a reroll always is and a flight away only for a creature that
+        // fights at range (PreviewForAI). Checked with a context of its own.
+        public bool IsReactionWorthAI(Skirmish Fight, BaseAutomaticSkill ReactionSkill, string MomentRequirementName, ReactionTrigger Trigger)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginReactionCast();
+            StartReactionContext(Trigger, GetReactionTarget(Trigger));
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            bool IsWorth = true;
+            foreach (BaseSkillActivation MomentActivation in ReactionSkill.GetAvailableActivation(MomentRequirementName))
+            {
+                foreach (BaseEffect MomentEffect in MomentActivation.ListEffect)
+                {
+                    IsWorth = IsWorth && MomentEffect.PreviewForAI();
+                }
+            }
+
+            Params.SpellCasts.EndReactionCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            return IsWorth;
+        }
+
+        // The creature the AI casts a reaction spell at, among the creatures it can: the nearest hostile one for a spell with a defense, which the creature defends
+        // against, as a foe swapped into the attack's way, and the nearest creature that isn't hostile otherwise. Null when none fits: the AI doesn't cast it.
+        public PlayerCharacter ChooseAIReactionTarget(Skirmish Fight, List<PlayerCharacter> ListReactionTarget)
+        {
+            bool WantsHostile = CastSpell.Defense != Spell.Defenses.None;
+            foreach (PlayerCharacter ReactionTarget in ListReactionTarget)
+            {
+                if (Fight.Relations.IsHostile(SpellUser, ReactionTarget) == WantsHostile)
+                {
+                    return ReactionTarget;
+                }
+            }
+
+            return null;
+        }
+
+        // Casts the spell as the reaction to the moment once its user spent its reaction. The spell's skills of the moment act first on what triggered it,
+        // as a reroll of the save its user failed, then the spell is cast as usual, paid as any cast, at the creature given: one its user chose, or for a spell
+        // without a choice the one it reaches (GetReactionTarget, or the only one GetReactionTargets offers).
+        // The cast uses a context of its own, so a spell resolving meanwhile, as the one whose save triggered it, keeps its own.
+        public void CastAsReaction(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter CastTarget)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginReactionCast();
+            StartReactionContext(Trigger, CastTarget);
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" casts ").AddAction(CastSpell.Name).AddText(" as a reaction."));
+            foreach (BaseAutomaticSkill SpellSkill in CastSpell.ListActiveSkill)
+            {
+                SpellSkill.AddSkillEffectsToTarget(MomentRequirementName);
+            }
+
+            Cast(Fight, CastTarget, 0, RandomHelper.Next(20) + 1, Trigger);
+            Params.SpellCasts.EndReactionCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+        }
+
+        // The creature a reaction spell without a target is cast at: the triggering creature for a spell with a defense, as the attacker that saves against a spell
+        // that catches its blow. Null for a spell without a defense, cast on its user. A spell with a target is cast at the creature its user chose.
+        public PlayerCharacter GetReactionTarget(ReactionTrigger Trigger)
+        {
+            if (CastSpell.TargetType == Spell.TargetTypes.None && CastSpell.Defense != Spell.Defenses.None)
+            {
+                return Trigger.TriggeringCreature;
+            }
+
+            return null;
+        }
+
+        // Starts the context of a reaction cast at its rank, with what triggered it.
+        private void StartReactionContext(ReactionTrigger Trigger, PlayerCharacter CastTarget)
+        {
+            int CastRank = GetCastRank();
+            StartContext(CastRank, 0, CastTarget, new ActiveSpell(this, CastRank, GetDurationRounds()));
+            LifeSimCharacterParams.GlobalParams.SpellCastContext.Trigger = Trigger;
+        }
+
+        // Within a reaction context: a spell with a target has a creature to be cast at, and one without reaches a creature that isn't immune to it.
+        private bool HasReactionTargetInContext(Skirmish Fight, ReactionTrigger Trigger)
+        {
+            if (CastSpell.TargetType != Spell.TargetTypes.None)
+            {
+                return GetReactionTargetsInContext(Fight).Count > 0;
+            }
+
+            PlayerCharacter ReachedCreature = GetReactionTarget(Trigger);
+            if (ReachedCreature == null)
+            {
+                return CanAffect(Fight, SpellUser);
+            }
+
+            return CanAffect(Fight, ReachedCreature);
+        }
+
+        private List<PlayerCharacter> GetReactionTargetsInContext(Skirmish Fight)
+        {
+            List<PlayerCharacter> ListReactionTarget = new List<PlayerCharacter>();
+            int RangeFeet = GetSpellRangeFeet();
+            bool TargetsSelf = CanTargetSelf();
+            foreach (PlayerCharacter Creature in Fight.Bodies)
+            {
+                if ((Creature == SpellUser && !TargetsSelf) || Creature.CurrentHP <= 0 || (Creature != SpellUser && RangeFeet > 0 && !OverworldEncounter.IsWithinRange(SpellUser, Creature, RangeFeet))
+                    || !EncounterAwareness.CanTarget(Fight, SpellUser, Creature) || (LimitsToNonHostile() && Fight.Relations.IsHostile(SpellUser, Creature)) || !CanAffect(Fight, Creature))
+                {
+                    continue;
+                }
+
+                int Index = 0;
+                while (Index < ListReactionTarget.Count && CombatFrame.Distance(SpellUser, ListReactionTarget[Index]) <= CombatFrame.Distance(SpellUser, Creature))
+                {
+                    Index++;
+                }
+
+                ListReactionTarget.Insert(Index, Creature);
+            }
+
+            return ListReactionTarget;
         }
 
         // What the spell adds to one Strike that delivers it, with the extra dice of the damage type chosen for that Strike.
@@ -949,6 +1236,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (LastingSpell.Form != null)
             {
                 CounteractBattleForms(Fight, LastingSpell);
+            }
+
+            if (LastingSpell.InvisibleUntilMoveAction)
+            {
+                foreach (PlayerCharacter AffectedCreature in LastingSpell.ListAffected)
+                {
+                    if (!ConditionRules.IsInvisible(AffectedCreature))
+                    {
+                        Fight.Awareness.NoteBecomingInvisible(Fight, AffectedCreature);
+                    }
+                }
             }
 
             SpellUser.ActiveSpells.Add(LastingSpell);
@@ -1100,7 +1398,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else if (SpellCastContext.Defense == Spell.Defenses.AC)
             {
                 Fight.Spells.CastSpellAttack(SpellUser, AffectedCreature, SpellCastContext.AttackBonus, SpellCastContext.RangeFeet, SpellCastContext.ListDamage, SpellCastContext.ListCondition,
-                    SpellCastContext.Outcome, RandomHelper.Next(20) + 1, SpellUser.Combat.StrikesThisTurn);
+                    SpellCastContext.Outcome, RandomHelper.Next(20) + 1, SpellUser.Combat.StrikesThisTurn, false, CastSpell.Name);
             }
             else
             {
@@ -1191,7 +1489,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (SpellCastContext.ListDamage.Count > 0)
             {
-                Fight.Spells.CastAutomaticDamage(CastTarget, OpeningLine, SpellCastContext.ListDamage);
+                Fight.Spells.CastAutomaticDamage(SpellUser, CastTarget, CastSpell.Name, OpeningLine, SpellCastContext.ListDamage);
+            }
+
+            // A spell that only gives conditions, such as one that turns its target invisible, says it was cast before they apply.
+            if (SpellCastContext.ListHealing.Count == 0 && SpellCastContext.ListDamage.Count == 0)
+            {
+                Fight.Report(OpeningLine);
             }
 
             // Without a roll, only the conditions given always apply, such as a lasso kept tight each time it is Sustained.

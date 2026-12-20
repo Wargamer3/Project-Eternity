@@ -12,7 +12,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public enum Targets { Self, Opponent }
 
+        public enum HPKinds { FinalHP, HPWithoutLandBonus, MaxHP }
+
         private Targets _Target;
+        private HPKinds _HPKind;
         private Operators.LogicOperators _LogicOperator;
         private Operators.NumberTypes _NumberType;
         private string _HPLeft;
@@ -41,6 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write((byte)_LogicOperator);
             BW.Write((byte)_NumberType);
             BW.Write(_HPLeft);
+            BW.Write((byte)_HPKind);
         }
 
         protected override void Load(BinaryReader BR)
@@ -49,24 +53,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _LogicOperator = (Operators.LogicOperators)BR.ReadByte();
             _NumberType = (Operators.NumberTypes)BR.ReadByte();
             _HPLeft = BR.ReadString();
+            _HPKind = (HPKinds)BR.ReadByte();
         }
 
         public override bool CanActivatePassive()
         {
-            int CreatureHP = 0;
-            int CreatureMaxHP = 0;
-            switch (_Target)
+            BattleCreatureInfo TargetCreature = Params.GlobalContext.SelfCreature;
+            if (_Target == Targets.Opponent)
             {
-                case Targets.Self:
-                    CreatureHP = Params.GlobalContext.SelfCreature.FinalHP;
-                    CreatureMaxHP = Params.GlobalContext.SelfCreature.Creature.MaxHP;
-                    break;
-
-                case Targets.Opponent:
-                    CreatureHP = Params.GlobalContext.OpponentCreature.FinalHP;
-                    CreatureMaxHP = Params.GlobalContext.OpponentCreature.Creature.MaxHP;
-                    break;
+                TargetCreature = Params.GlobalContext.OpponentCreature;
             }
+
+            int CreatureHP = GetMeasuredHP(TargetCreature);
+            int CreatureMaxHP = TargetCreature.Creature.MaxHP;
 
             if (_NumberType == Operators.NumberTypes.Absolute)
             {
@@ -81,11 +80,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private int GetMeasuredHP(BattleCreatureInfo TargetCreature)
+        {
+            switch (_HPKind)
+            {
+                case HPKinds.HPWithoutLandBonus:
+                    return TargetCreature.Creature.CurrentHP + TargetCreature.BonusHP;
+
+                case HPKinds.MaxHP:
+                    return TargetCreature.Creature.MaxHP;
+
+                default:
+                    return TargetCreature.FinalHP;
+            }
+        }
+
         public override BaseSkillRequirement Copy()
         {
             SorcererStreetHPLeftRequirement NewRequirement = new SorcererStreetHPLeftRequirement(Params);
 
             NewRequirement._Target = _Target;
+            NewRequirement._HPKind = _HPKind;
             NewRequirement._LogicOperator = _LogicOperator;
             NewRequirement._NumberType = _NumberType;
             NewRequirement._HPLeft = _HPLeft;
@@ -98,6 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetHPLeftRequirement CopyRequirement = (SorcererStreetHPLeftRequirement)Copy;
 
             _Target = CopyRequirement._Target;
+            _HPKind = CopyRequirement._HPKind;
             _LogicOperator = CopyRequirement._LogicOperator;
             _NumberType = CopyRequirement._NumberType;
             _HPLeft = CopyRequirement._HPLeft;
@@ -117,6 +133,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Target = value;
+            }
+        }
+
+        [Category("Effects")]
+        [Description("Which HP is compared: the final battle HP, the HP without the land bonus, or the maximum HP.")]
+        [DefaultValue(HPKinds.FinalHP)]
+        public HPKinds HPKind
+        {
+            get
+            {
+                return _HPKind;
+            }
+            set
+            {
+                _HPKind = value;
             }
         }
 

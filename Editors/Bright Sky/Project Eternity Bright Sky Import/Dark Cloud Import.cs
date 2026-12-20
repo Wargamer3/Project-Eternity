@@ -181,6 +181,19 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private static readonly int[] ArrayNoruneScriptItem = { 236, 146, 148, 177, 175, 151, 253, 238, 199, 114, 235, 200, 153, 155, 185, 237 };
 
         /// <summary>
+        /// The items Matataki's scripts name: Plant Buster, Power-Up Powder, Fruit of Eden, Gourd, the Candy, Moon Grass Seed, Sun Dew, Hunter's
+        /// Earring, Ointment Leaf, Fire and Ice, and the weapons they give by old number (Wise Owl Sword 5, Mallet 34, Battle Ax 37, Turtle
+        /// Shell 38, Frozen Tuna 40), kept under their own numbers.
+        /// </summary>
+        /// <summary>
+        /// The items Queens' scripts name: Holy, Premium Water, Gooey Peach, the Search Warrant, Ice Block, Foundation, and the weapons they give
+        /// by old number (Macho Sword 13, Big Bucks Hammer 39, Ruby's Gold Ring 47, Platinum Ring 50), kept under their own numbers.
+        /// </summary>
+        private static readonly int[] ArrayQueensScriptItem = { 85, 147, 167, 244, 245, 251, 269, 320, 332, 335 };
+
+        private static readonly int[] ArrayMatatakiScriptItem = { 115, 178, 180, 182, 200, 208, 225, 249, 250, 81, 82, 261, 315, 318, 319, 321 };
+
+        /// <summary>
         /// The items the Sun and Moon Temple's script names by number: the King's Slate its gates take (program 161), the Sun and Moon Signets the
         /// King's Curse's stands take (programs 401 and 400), and the Secret Path Key of the way to its back floor (program 200).
         /// </summary>
@@ -268,7 +281,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
             "gedit/s95/chara", "gedit/s34/chara", "gedit/s79/chara", "gedit/s93/chara", "gedit/s92/chara", "gedit/s32/chara", "gedit/e04/chara", "chara",
             "dun/d05/effect", "gedit/s90/chara", "gedit/s91/chara", "gedit/e05/chara", "gedit/s13/chara", "gedit/s31/chara",
             "gedit/s38/chara", "dun/d06/effect", "gedit/s88/chara", "gedit/s77/chara", "gedit/s28/chara", "gedit/s30/chara", "gedit/s37/chara", "gedit/s40/chara",
-            "gedit/s15/chara", "gedit/s16/chara", "gedit/s41/chara", "gedit/s78/chara", "gedit/e01/chara", "gedit/e01/event", "gedit/s98/chara", "gedit/e02/chara" };
+            "gedit/s15/chara", "gedit/s16/chara", "gedit/s41/chara", "gedit/s78/chara", "gedit/e01/chara", "gedit/e01/event", "gedit/s98/chara", "gedit/e02/chara",
+            "gedit/s01/chara", "gedit/s03/chara", "gedit/s23/chara", "gedit/s96/chara", "gedit/e03/chara",
+            "gedit/s09/chara", "gedit/s29/chara", "gedit/s33/chara" };
         private const int ItemFreeAreaSize = 0x64;
         private const int ItemFreeRectSize = 0x18;
         private const int ItemFreeRectCount = 4;
@@ -333,7 +348,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         {
             ArrayMenuFolder = new string[] { "a_jpn", "a_usa", "a_eng", "a_fre", "a_ger", "a_ita", "a_spa" };
             ArraySoundTableSeparator = new char[] { ' ', ';', ',', '\t', '\r', '\n' };
-            ArrayImportedMusicSet = new int[] { 5, 11, 16, 18, 20, 22, 23, 25, 27, 28, 29, 30, 32, 33, 35, 36, 100, 101, 102, 103, 104, 105, 106, 150, 151, 152,
+            ArrayImportedMusicSet = new int[] { 3, 5, 11, 13, 16, 18, 20, 22, 23, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 100, 101, 102, 103, 104, 105, 106, 150, 151, 152,
                 153, 154, 155, 156, 157 };
             ArrayBattleMusicSoundSet = new int[] { 100, 101 };
             ArrayDungeonName = new string[] { "Divine Beast Cave", "Wise Owl Forest", "Shipwreck", "Sun and Moon Temple", "Moon Sea", "Gallery of Time", "Demon Shaft" };
@@ -933,6 +948,32 @@ namespace ProjectEternity.Editors.BrightSkyImport
             // The Dark Genie's name card, which program 199 fades in (boss_6 of gedit/s88/chara/boss.pak).
             ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "s88", "chara", "boss.pak"), "boss_6.img", ListMissingSource),
                 new string[] { "boss_6" }, ListWrittenName);
+
+            // Queens' story pictures: Joker's Life Sphere (e224img.pak) and La Saia's legend (e226img.pak).
+            ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "e03", "chara", "e224img.pak"), "e224_1.img", ListMissingSource),
+                new string[] { "e224_1" }, ListWrittenName);
+            for (int Still = 1; Still <= 4; ++Still)
+            {
+                ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "e03", "chara", "e226img.pak"), "e226_" + Still + ".img",
+                    ListMissingSource), new string[] { "e226_" + Still }, ListWrittenName);
+            }
+
+            // Matataki's story pictures, which _SP_SET_TEX / _DRAW_SPRITE show by name: Cacao's Fudoh stills (e121.chr), Fudoh's message in Goro's
+            // house (e105img.chr) and the gate the old man shows in the dried Treant's cave (e132.chr).
+            ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "e02", "chara", "e121.chr"), "e121_1.img", ListMissingSource),
+                new string[] { "e121_1" }, ListWrittenName);
+            ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "e02", "chara", "e121.chr"), "e121_2.img", ListMissingSource),
+                new string[] { "e121_2" }, ListWrittenName);
+            ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "e02", "chara", "e121.chr"), "e121_3.img", ListMissingSource),
+                new string[] { "e121_3" }, ListWrittenName);
+            for (int Still = 1; Still <= 6; ++Still)
+            {
+                ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "s01", "chara", "e105img.chr"), "105_" + Still + ".img",
+                    ListMissingSource), new string[] { "105_" + Still }, ListWrittenName);
+            }
+
+            ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "s23", "chara", "e132.chr"), "gate.img", ListMissingSource),
+                new string[] { "gate" }, ListWrittenName);
 
             // Norune's Atla lesson (F_a6e0): the pictures of e03img.pak's e3_1 to e3_5, which _DRAW_SPRITE shows by name.
             string[][] ArrayLessonPicture = new string[][] { new string[] { "e3_1_1", "e3_1_2" },
@@ -2464,6 +2505,22 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             foreach (int ItemNumber in ArrayNoruneScriptItem)
+            {
+                if (SetScriptItemNumber.Add(ItemNumber))
+                {
+                    ListScriptItemNumber.Add(ItemNumber);
+                }
+            }
+
+            foreach (int ItemNumber in ArrayQueensScriptItem)
+            {
+                if (SetScriptItemNumber.Add(ItemNumber))
+                {
+                    ListScriptItemNumber.Add(ItemNumber);
+                }
+            }
+
+            foreach (int ItemNumber in ArrayMatatakiScriptItem)
             {
                 if (SetScriptItemNumber.Add(ItemNumber))
                 {

@@ -76,7 +76,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Vector3 WorldPosition = new Vector3(Position.X, Position.Z, Position.Y);
-            Matrix World = Matrix.CreateScale(0.2f) * Matrix.CreateTranslation(WorldPosition);
+            Matrix World = Matrix.CreateScale(Map.GetNativeToBoardScale()) * Matrix.CreateTranslation(WorldPosition);
             Animation.Draw(Graphics, World, View, Projection);
         }
 

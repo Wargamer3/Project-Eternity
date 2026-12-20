@@ -1040,8 +1040,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CapabilityActionDiscount = 0;
         }
 
+        // An action other than one that keeps its user unseen, such as a Step: every combatant knows the character's space again.
         public void SpendEncounterActions(int Cost)
         {
+            SpendStealthyEncounterActions(Cost);
+            if (CombatEncounter != null)
+            {
+                CombatEncounter.Fight.Awareness.RevealActing(CombatEncounter.Fight, Character);
+            }
+        }
+
+        // The actions of one that keeps its user hidden or undetected, as a Step. A spell its previous hostile action ends, such as invisibility, ends first.
+        public void SpendStealthyEncounterActions(int Cost)
+        {
+            Character.ActiveSpells.EndSpellsAfterHostileAction();
             ActionsLeft -= Cost;
             ClearNextActionEffects();
         }
@@ -1118,6 +1130,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Cost--;
             }
             SpendEncounterActions(Cost);
+        }
+
+        internal void SpendStealthyEncounterActions(int Cost, bool UsesQuickenedAction)
+        {
+            if (UsesQuickenedAction)
+            {
+                QuickenedActionLeft = false;
+                Cost--;
+            }
+            SpendStealthyEncounterActions(Cost);
         }
 
         public SpellResistanceBypass SpendSpellActions(int Cost, IReadOnlyList<string> ListSpellTraitPath, bool HasDuration)
@@ -2484,6 +2506,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // Turning invisible: each combatant that sees the character now knows its space, the others lose it.
+            if (CombatEncounter != null && BattleCondition.Listed(Incoming.Flag, EncounterSight.InvisibleFlag) && !ConditionRules.IsInvisible(Character))
+            {
+                CombatEncounter.Fight.Awareness.NoteBecomingInvisible(CombatEncounter.Fight, Character);
+            }
+
             ActiveCondition Have = null;
             foreach (ActiveCondition ExistingCondition in Conditions)
             {
@@ -2597,6 +2625,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int OwnModifier = Score("Acrobatics", Character.DEX) + Character.GetProficiencyItemBonus("Acrobatics");
             return Character.BattleForm.GetSkillModifier("Acrobatics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Acrobatics")
                 - Math.Max(StatusPenalty("Acrobatics"), StatusPenalty("DEX"));
+        }
+
+        public int GetPerceptionDC()
+        {
+            return 10 + Perception + Character.ActiveSpells.GetPerceptionBonus() - StatusPenalty("Perception") - CircumstancePenalty("Perception");
+        }
+
+        public int GetStealthModifier()
+        {
+            int OwnModifier = Score("Stealth", Character.DEX) + Character.GetProficiencyItemBonus("Stealth");
+            return Character.BattleForm.GetSkillModifier("Stealth", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Stealth") - Math.Max(StatusPenalty("Stealth"), StatusPenalty("DEX"));
         }
 
         public int GetAthleticsModifier()
@@ -2821,16 +2860,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return EffectiveSpeed;
         }
 
-        internal int GetSpellVisibilityCheck(bool IgnoreConcealment)
+        // Hiding counts only the concealment the character can Hide or Sneak with.
+        internal int GetSpellVisibilityCheck(bool IgnoreConcealment, bool Hiding)
         {
             if (CombatEncounter == null)
             {
                 return 0;
             }
             bool Moving = StartingMoveAction || CombatEncounter.IsMoving(Character);
-            bool MovedThisTurn = CombatEncounter.Fight.Acting == Character && TookMoveAction;
             bool InBrightLight = EncounterLight.GetLightLevel(CombatEncounter.Fight, Character) == EncounterLight.LightLevels.Bright;
-            return Character.ActiveSpells.GetVisibilityCheck(Moving, MovedThisTurn, IgnoreConcealment, InBrightLight);
+            return Character.ActiveSpells.GetVisibilityCheck(Moving, IgnoreConcealment, InBrightLight, Hiding);
         }
 
         /// <summary>

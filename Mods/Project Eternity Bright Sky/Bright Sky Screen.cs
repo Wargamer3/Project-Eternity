@@ -218,6 +218,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int DungeonWayProgram = 130;
 
         /// <summary>
+        /// A script header with no program, for a house that has no event.stb.
+        /// </summary>
+        private const int EmptyScriptSize = 0x20;
+
+        /// <summary>
         /// Matataki's water gate: game flag 20 once the water flows, program 11 that opens it.
         /// </summary>
         private const int MatatakiWaterFlag = 20;
@@ -480,6 +485,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly DungeonDayBanner DayBanner;
         private Texture2D DayBannerSheet;
         private int TownDay;
+
+        /// <summary>
+        /// CDngStatusData::party_size, which the scripts read and set (_SGET_PARTY_NUM, _SSET_PARTY_NUM).
+        /// </summary>
+        private int StoryPartyCount;
         private const float NewDayClock = 8.5f;
         private const int DayLimit = 9998;
 
@@ -659,6 +669,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _SET_OUT_BGM_NO: the music the map plays once the player leaves the interior, NoMusic for the map's own.
         /// </summary>
         private int OutsideMusic;
+
+        /// <summary>
+        /// The music playing as the player went through a house's door (EdBeforeInBgmNo = SndGetBgmNo()).
+        /// </summary>
+        private int DoorInMusic;
         private int TownPadBits;
         private bool IsTownMarkShown;
         private int ShownGeoramaRevision;
@@ -816,6 +831,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PlaySeconds = 0;
             DungeonEntryCount = 0;
             TownDay = 0;
+            StoryPartyCount = 1;
             ResumeMapNumber = 0;
             ResumeClock = 0f;
             DungeonIndex = 0;
@@ -881,6 +897,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsTownMarkShown = false;
             ShownGeoramaRevision = 0;
             OutsideMusic = DungeonMusic.NoMusic;
+            DoorInMusic = DungeonMusic.NoMusic;
             OldMapNumber = 0;
             TownFloor = null;
             TownSceneMap = null;
@@ -1484,6 +1501,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             BW.Write(TownDay);
+            BW.Write(StoryPartyCount);
         }
 
         /// <summary>
@@ -1585,6 +1603,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             TownDay = BR.ReadInt32();
+            StoryPartyCount = BR.ReadInt32();
 
             SetCurrentMember(Math.Max(0, Math.Min(ArrayMember.Length - 1, SavedMember)));
         }
@@ -3408,6 +3427,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (!EventScript.Start(Program, null, Player.Sounds, ActionMode, IsCharacterHelp))
             {
                 EndBoxEvent();
+                // A program that ends at once with a jump (s36's 300: _GOTO_INTERIOR into the King's house) goes there.
+                if (EventScript.MapJump != DungeonEventScript.MapJumps.None)
+                {
+                    FollowMapJump();
+                }
             }
         }
 
@@ -4266,6 +4290,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void StepTownMap()
         {
+            Floor.SyncOwnedWater();
             Floor.StepWater(GameRandom);
             Floor.ApplyObjectTimers(Floor.PartSet.Clock);
             Floor.ApplyTownFires(Floor.PartSet.Clock);
@@ -4780,8 +4805,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (PreviewPart != null && Ground.MapInfo.ArrayPlotSubtype[Plot] != GeoramaMapInfo.PartSubtypes.River
                 && Ground.MapInfo.ArrayPlotSubtype[Plot] != GeoramaMapInfo.PartSubtypes.Bridge)
             {
+                // A water mill's preview takes the turn of the river under the cursor (DrawPartsCursor).
+                float PreviewTurn = GeoramaEdit.CursorTurn;
+                GeoramaPlacedPart RiverUnder = Ground.GetPartAt(Cell);
+                if (Ground.MapInfo.ArrayPlotSubtype[Plot] == GeoramaMapInfo.PartSubtypes.OnRiver && RiverUnder != null)
+                {
+                    PreviewTurn = GeoramaPlacedPart.GetTurnAngle(RiverUnder.Turn);
+                }
+
                 Floor.DrawScenePart(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, PreviewPart,
-                    Matrix.CreateRotationY(GeoramaEdit.CursorTurn) * Matrix.CreateTranslation(GeoramaPreviewPosition));
+                    Matrix.CreateRotationY(PreviewTurn) * Matrix.CreateTranslation(GeoramaPreviewPosition));
             }
         }
 
@@ -4897,14 +4930,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Music.Play(MusicSet);
         }
 
+        public void SetVillagerBodyWidth(int Slot, float Width)
+        {
+            if (Villagers != null && Slot >= 0 && Slot < GeoramaVillagers.SlotCount)
+            {
+                Villagers.ArraySlot[Slot].Width = Width;
+            }
+        }
+
+        public int GetOutsideMusic()
+        {
+            if (OutsideMusic != DungeonMusic.NoMusic)
+            {
+                return OutsideMusic;
+            }
+
+            if (IsInInterior())
+            {
+                return DoorInMusic;
+            }
+
+            return DungeonMusic.NoMusic;
+        }
+
         public void SetOutsideMusic(int MusicSet)
         {
             OutsideMusic = MusicSet;
         }
 
+        /// <summary>
+        /// _SGET_PARTY_NUM: the story's party size (party_size), 1 at a new game and raised by the scenes where a character joins (Xiao 2,
+        /// Goro 3, Ruby 4, Ungaga 5, Osmond 6); Bright Sky lets every character play from the start whatever it says.
+        /// </summary>
         public int GetPartyCount()
         {
-            return ArrayMember.Length;
+            return StoryPartyCount;
+        }
+
+        public void SetPartyCount(int Count)
+        {
+            StoryPartyCount = Math.Max(1, Math.Min(ArrayMember.Length, Count));
         }
 
         /// <summary>
@@ -5707,6 +5772,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return TownDay;
         }
 
+        public void SetMusicVolume(float Volume)
+        {
+            if (Music.MusicSet != DungeonMusic.NoMusic && Volume >= 0f && Volume <= 1f)
+            {
+                Music.MusicVolume = Volume;
+            }
+        }
+
+        public void SetEditWaterHidden(bool IsHidden)
+        {
+            Floor.IsEditWaterHidden = IsHidden;
+        }
+
+        public void SetWaterSurfaceDrawn(int Surface, bool IsDrawn)
+        {
+            foreach (DungeonWaterSurface ActiveWater in Floor.ListWaterSurface)
+            {
+                if (ActiveWater.SurfaceIndex == Surface)
+                {
+                    ActiveWater.IsDrawn = IsDrawn;
+                }
+            }
+        }
+
         public int GetWorkFlag(int Index)
         {
             if (Index < 0 || Index >= WorkFlagCount)
@@ -5817,7 +5906,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 Vector3 Away = Player.Position - ActiveSlot.Position;
                 Away.Y = 0f;
-                float Reach = GeoramaVillager.BodyWidth + DungeonCollision.WidthRadius;
+                float Reach = ActiveSlot.Width + DungeonCollision.WidthRadius;
                 float Distance = Away.Length();
                 if (Distance < Reach && Distance > 0f && Math.Abs(Player.Position.Y - ActiveSlot.Position.Y) <= GeoramaVillagers.PlayerBodyHeight)
                 {
@@ -5930,7 +6019,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Vector3 Look = Talker.Position - Player.Position;
             float PlayerYaw = (float)Math.Atan2(Look.X, Look.Z);
             Player.Facing = GeoramaEditor.StepAngle(Player.Facing, PlayerYaw, GeoramaTalk.TurnStep);
-            Talker.Turn = GeoramaEditor.StepAngle(Talker.Turn, MathHelper.WrapAngle(PlayerYaw + MathHelper.Pi), GeoramaTalk.TurnStep);
+            // EdTalkMode: a villager with TALK_ROT keeps its facing inside a house (Matataki's Couscous and Mr. Mustache).
+            GeoramaVillagerInfo TalkerInfo = Villagers.GetInfo(Talker.Villager);
+            if (!IsInInterior() || TalkerInfo == null || !TalkerInfo.IsTalkTurnKept)
+            {
+                Talker.Turn = GeoramaEditor.StepAngle(Talker.Turn, MathHelper.WrapAngle(PlayerYaw + MathHelper.Pi), GeoramaTalk.TurnStep);
+            }
+
             Talker.IsSequenceEnabled = false;
             Talker.Motion = Talk.GetVillagerMotion();
             foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
@@ -6115,6 +6210,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DoorTicksLeft = DoorInTicks;
             DoorInterior = InteriorName;
             DoorPlot = Plot;
+            DoorInMusic = Music.MusicSet;
             DoorStartEvent = StartEvent;
             DoorSoundKind = GeoramaDoor.NoSound;
             DoorMotion = 0;
@@ -6221,8 +6317,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 DoorGround.GetInteriorObjects(DoorPlot, DoorLink, InteriorMap.ListSwitchObjectName, ListInteriorHidden);
             }
-            if (!CheckFile(BrightSkyContent.DataPath + InteriorMap.EventScriptPath + MonsterScript.FileExtension)
-                || !CheckFile(BrightSkyContent.DataPath + InteriorMap.ConfigPath))
+            // A house without a script of its own (Matataki's water mills i02c15 and i02c16) still opens: LoadScript then runs nothing.
+            bool HasInteriorScript = File.Exists(BrightSkyContent.DataPath + InteriorMap.EventScriptPath + MonsterScript.FileExtension);
+            if (!CheckFile(BrightSkyContent.DataPath + InteriorMap.ConfigPath))
             {
                 Player.EndScene(TownPlayerPosition, TownPlayerFacing);
                 Camera.Reset(Player.Position, Player.Facing);
@@ -6235,7 +6332,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TownSceneMap = SceneMap;
             TownEventScript = EventScript;
             SceneMap = InteriorMap;
-            EventScript = new DungeonEventScript(new MonsterScript(InteriorMap.EventScriptPath), Dungeon, this, GameRandom);
+            MonsterScript InteriorScript = new MonsterScript(new byte[EmptyScriptSize]);
+            if (HasInteriorScript)
+            {
+                InteriorScript = new MonsterScript(InteriorMap.EventScriptPath);
+            }
+
+            EventScript = new DungeonEventScript(InteriorScript, Dungeon, this, GameRandom);
             if (File.Exists(BrightSkyContent.DataPath + InteriorMap.TalkMessagePath))
             {
                 EventScript.SetTalkMessages(File.ReadAllBytes(BrightSkyContent.DataPath + InteriorMap.TalkMessagePath));
@@ -7778,6 +7881,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (SceneMap.IsWalkable)
                 {
                     UpdateTownWalk();
+                    return;
+                }
+
+                // A scene map's _GOTO_INTERIOR (s36's King's house) goes through the door first.
+                if (IsDoorRunning)
+                {
+                    UpdateDoor();
                     return;
                 }
 

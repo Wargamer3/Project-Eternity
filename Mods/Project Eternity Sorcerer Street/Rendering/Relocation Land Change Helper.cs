@@ -81,8 +81,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActiveLandChange.Animation = new WorldAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset), Map.Content);
                 }
 
-                Vector3 TerrainPosition = ActiveLandChange.Terrain.WorldPosition;
-                Matrix World = Matrix.CreateScale(0.2f) * Matrix.CreateTranslation(TerrainPosition.X, TerrainPosition.Z, TerrainPosition.Y);
+                Vector3 TerrainCenter = Map.GetTerritoryCenter(ActiveLandChange.Terrain);
+                Matrix World = Matrix.CreateScale(Map.GetNativeToBoardScale()) * Matrix.CreateTranslation(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y);
                 ActiveLandChange.Animation.AdvanceTo(ActiveLandChange.ElapsedSeconds - DelayTime);
                 ActiveLandChange.Animation.Draw(Device, World, View, Projection);
             }

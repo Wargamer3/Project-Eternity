@@ -6,7 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class StrikeContext
     {
         public readonly PlayerCharacter Attacker;
-        public readonly PlayerCharacter Target;
+        // A reaction of the target can redirect the Strike to another creature (Strike.RedirectStrike).
+        public PlayerCharacter Target;
         public readonly Weapon Attack;
         public readonly StrikeRoll Roll;
 
@@ -31,8 +32,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public DamagePacket SpellStrikeDamage;
         public bool ForcesLethalStrikes;
 
-        // The reaction the target chose against this Strike. Null when it chose none.
-        public TargetedAttackReaction DefenseReaction;
+        // The reactions used against this Strike, by its target and by the creatures around it.
+        public readonly AttackReactions Reactions;
 
         // The attack roll. Natural is the roll the degree is read from: a fortune or a defensive reroll replaces it.
         public int RolledNatural;
@@ -58,6 +59,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool SkipsDamageFlatCheck;
         public bool CountStrike;
         public bool ExpendsLoadedShot;
+        // Made at a space the attacker guessed for a creature it can't detect (EncounterGuessedSpace): a miss is told without its reason or the creature.
+        public bool AtGuessedSpace;
 
         public StrikeContext(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, StrikeRoll Roll)
         {
@@ -65,6 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Target = Target;
             this.Attack = Attack;
             this.Roll = Roll;
+            Reactions = new AttackReactions();
             ListExtraDamage = new List<DamagePacket>();
             ListExtraAmount = new List<int>();
         }

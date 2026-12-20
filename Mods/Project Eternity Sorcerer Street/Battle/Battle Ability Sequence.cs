@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SorcererStreetBattleContext Battle;
         private string Requirement;
         private List<SkillActivationContext> ListPendingAbility;
+        private List<BattleSkillActivation.AbilitySources> ListSourceToVisit;
         private BattleCreatureInfo AbilityOwner;
         private BattleCreatureInfo AbilityOpponent;
         public bool IsInvaderTurn;
@@ -60,12 +61,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.Battle = Battle;
             ListPendingAbility = new List<SkillActivationContext>();
+            ListSourceToVisit = new List<BattleSkillActivation.AbilitySources>();
             ListIntroHeldAnimation = new List<BattleAbilityAnimation>();
         }
 
         public void Reset()
         {
             ListPendingAbility.Clear();
+            ListSourceToVisit.Clear();
             ListIntroHeldAnimation.Clear();
             AnnouncedItem = null;
             RestartAbilityClock();
@@ -79,36 +82,53 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool StartAbilities(string Requirement)
         {
-            return StartCollectedAbilities(Requirement, Battle.SkillActivation.GetAvailableActivation(Requirement));
+            StartPhase(Requirement);
+            ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.Creature);
+            ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.CreatureEnchant);
+            ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.PlayerEnchant);
+            ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.Item);
+            AddNextSourceAbilities();
+
+            return ListPendingAbility.Count > 0;
         }
 
         public bool StartCollectedAbilities(string Requirement, List<SkillActivationContext> ListCollectedAbility)
+        {
+            StartPhase(Requirement);
+            AddSeparateAbilities(ListCollectedAbility);
+
+            return ListPendingAbility.Count > 0;
+        }
+
+        private void StartPhase(string Requirement)
         {
             Reset();
             this.Requirement = Requirement;
             AbilityOwner = Battle.SelfCreature;
             AbilityOpponent = Battle.OpponentCreature;
             IsInvaderTurn = Battle.SelfCreature == Battle.InvaderCreature;
-            AddSeparateAbilities(ListCollectedAbility, false);
-
-            return ListPendingAbility.Count > 0;
         }
 
-        private void AddSeparateAbilities(List<SkillActivationContext> ListCollectedAbility, bool ItemAbilitiesOnly)
+        private void AddNextSourceAbilities()
+        {
+            Battle.SetBattleAbilityOwner(AbilityOwner, AbilityOpponent);
+            while (ListPendingAbility.Count == 0 && ListSourceToVisit.Count > 0)
+            {
+                BattleSkillActivation.AbilitySources NextSource = ListSourceToVisit[0];
+                ListSourceToVisit.RemoveAt(0);
+                AddSeparateAbilities(Battle.SkillActivation.GetAvailableActivation(Requirement, NextSource));
+            }
+        }
+
+        private void AddSeparateAbilities(List<SkillActivationContext> ListCollectedAbility)
         {
             foreach (SkillActivationContext CollectedAbility in ListCollectedAbility)
             {
-                if (ItemAbilitiesOnly && !CollectedAbility.ActivatedByItem)
-                {
-                    continue;
-                }
-
                 foreach (KeyValuePair<BaseAutomaticSkill, List<BaseSkillActivation>> SkillWithActivations in CollectedAbility.DicSkillActivation)
                 {
                     Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> DicSingleSkillActivation = new Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>>();
                     DicSingleSkillActivation.Add(SkillWithActivations.Key, SkillWithActivations.Value);
-                    ListPendingAbility.Add(new SkillActivationContext(CollectedAbility.SkillSourceItem, DicSingleSkillActivation, CollectedAbility.SkillSourceCreature,
-                        CollectedAbility.CreatureEnchant, CollectedAbility.PlayerEnchant, CollectedAbility.RequirementName));
+                    ListPendingAbility.Add(new SkillActivationContext(DicSingleSkillActivation, CollectedAbility.SkillSourceItem, CollectedAbility.IsSkillUserAbility, CollectedAbility.RequirementName));
                 }
             }
         }
@@ -192,11 +212,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void AdvanceToNextAbility()
         {
-            bool CreatureAbilityApplied = !CurrentAbility.ActivatedByItem;
             ListPendingAbility.RemoveAt(0);
-            if (CreatureAbilityApplied && (ListPendingAbility.Count == 0 || ListPendingAbility[0].ActivatedByItem))
+            if (ListPendingAbility.Count == 0)
             {
-                RefreshItemAbilities();
+                AddNextSourceAbilities();
             }
         }
 
@@ -214,19 +233,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Battle.SetBattleAbilityOwner(Battle.InvaderCreature, Battle.DefenderCreature);
             Battle.ListActivatedEffect.Clear();
-        }
-
-        private void RefreshItemAbilities()
-        {
-            Battle.SetBattleAbilityOwner(AbilityOwner, AbilityOpponent);
-            for (int A = ListPendingAbility.Count - 1; A >= 0; A--)
-            {
-                if (ListPendingAbility[A].ActivatedByItem)
-                {
-                    ListPendingAbility.RemoveAt(A);
-                }
-            }
-            AddSeparateAbilities(Battle.SkillActivation.GetAvailableActivation(Requirement), true);
         }
     }
 }

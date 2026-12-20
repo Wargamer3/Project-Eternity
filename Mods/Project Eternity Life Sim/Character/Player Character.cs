@@ -1632,12 +1632,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListTraitSkill;
         }
 
-        // True when a trait gives the character a skill for the moment, whether or not its other requirements are met now.
-        public bool HasTraitSkillForMoment(string MomentRequirementName)
+        // The reactions the character can use: the skills its traits give it, and those of the reaction spells it knows. An offer keeps the ones that act at its moment.
+        public List<CharacterReaction> GetReactions()
         {
-            foreach (BaseAutomaticSkill ActiveSkill in GetTraitSkills())
+            List<CharacterReaction> ListReaction = new List<CharacterReaction>();
+            foreach (BaseAutomaticSkill TraitSkill in GetTraitSkills())
             {
-                foreach (BaseSkillActivation ActiveActivation in ActiveSkill.CurrentSkillLevel.ListActivation)
+                ListReaction.Add(new CharacterReaction(this, TraitSkill, TraitSkill.Description, null));
+            }
+
+            foreach (KnownSpell OwnedSpell in Spells.GetSpells())
+            {
+                if (OwnedSpell.LearnedSpell.CastingTime == Spell.CastingTimes.Reaction)
+                {
+                    CastableSpell ReactionSpell = new CastableSpell(this, OwnedSpell.LearnedSpell);
+                    foreach (BaseAutomaticSkill SpellSkill in OwnedSpell.LearnedSpell.ListActiveSkill)
+                    {
+                        ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name, ReactionSpell));
+                    }
+                }
+            }
+
+            return ListReaction;
+        }
+
+        // True when the character has a reaction for the moment, from a trait or a reaction spell, whether or not its other requirements are met now.
+        public bool HasReactionForMoment(string MomentRequirementName)
+        {
+            foreach (CharacterReaction OwnedReaction in GetReactions())
+            {
+                foreach (BaseSkillActivation ActiveActivation in OwnedReaction.ReactionSkill.CurrentSkillLevel.ListActivation)
                 {
                     foreach (BaseSkillRequirement ActiveRequirement in ActiveActivation.ListRequirement)
                     {

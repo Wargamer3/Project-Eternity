@@ -191,6 +191,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly int[] ArrayWeaponFirstItem = { 257, 299, 314, 331, 347, 363 };
         private static readonly int[] ArrayWeaponEndItem = { 278, 311, 327, 343, 359, 374 };
         private static readonly int[] ArrayWeaponFirstOldNumber = { 1, 0x15, 0x21, 0x2E, 0x3A, 0x46 };
+        private const int FirstNonWeaponNumber = 81;
+
+        /// <summary>
+        /// _SAVE_LIGHT's two sets, which _LOAD_LIGHT(0 or 1) brings back (save_l, save_c, save_a).
+        /// </summary>
+        private readonly DungeonLighting[] ArraySavedLighting;
+        private readonly bool[] ArrayHasSavedLighting;
+        private const int SavedLightingCount = 2;
 
         /// <summary>
         /// _ITEM_GET_CAMERA: the camera 16 up and Distance (10 at least) in front of the main character, looking at 15 up.
@@ -594,6 +602,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MapJumpEvent = NoMapEvent;
             MapJumpFloor = NoJumpFloor;
             Lighting = new DungeonLighting();
+            ArraySavedLighting = new DungeonLighting[SavedLightingCount];
+            ArrayHasSavedLighting = new bool[SavedLightingCount];
+            for (int L = 0; L < SavedLightingCount; ++L)
+            {
+                ArraySavedLighting[L] = new DungeonLighting();
+            }
             ListTableSprite = new List<DungeonEventSprite>();
             LoadedMusic = DungeonMusic.NoMusic;
             ClearFade();
@@ -660,6 +674,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             PrepareStart(EventBox, PlayerSounds, NewActionMode, NewIsCharacterHelp);
             Machine.Run(Program, this, null);
+            EndOnDoorReturn();
             UpdateCharacters();
             StepObjectAnimations();
             return IsRunning;
@@ -673,9 +688,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             PrepareStart(null, PlayerSounds, BoxActionMode, false);
             Machine.RunFunction(CodeFunctionOffset, this, null);
+            EndOnDoorReturn();
             UpdateCharacters();
             StepObjectAnimations();
             return IsRunning;
+        }
+
+        /// <summary>
+        /// EdEventMode: a return code (_GOTO_INTERIOR, _GOTO_OUTSIDE) ends the event at the end of the tick that set it, the code after it left
+        /// unrun, as Jack's house goes out after his greeting without Ruby instead of running on into the scene with her.
+        /// </summary>
+        private void EndOnDoorReturn()
+        {
+            if (ReturnCode == InteriorReturnCode || ReturnCode == OutsideReturnCode)
+            {
+                IsStarted = false;
+            }
         }
 
         private void PrepareStart(DungeonTreasureBox EventBox, DungeonSounds PlayerSounds, int NewActionMode, bool NewIsCharacterHelp)
@@ -765,6 +793,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Machine.Resume(this, null);
+            EndOnDoorReturn();
             StepObjectAnimations();
             if (Battle.MusicFadeFrames > 0)
             {
@@ -937,6 +966,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// TransWepNoNewToOld: a weapon's item number counted within its character's weapons, after the weapons of the characters before.
         /// </summary>
+        /// <summary>
+        /// TransWepNo: a script's item number below 81 is a weapon's old number (1 to 20 Toan's from 257, 21 Xiao's from 299, 33 Goro's from 314,
+        /// 46 Ruby's from 331, 58 Ungaga's from 347, 70 Osmond's from 363); other numbers stay.
+        /// </summary>
+        public static int GetNewItemNumber(int ScriptNumber)
+        {
+            for (int C = ArrayWeaponFirstItem.Length - 1; C >= 0; --C)
+            {
+                if (ScriptNumber >= ArrayWeaponFirstOldNumber[C] && ScriptNumber < ArrayWeaponFirstOldNumber[C] + ArrayWeaponEndItem[C] - ArrayWeaponFirstItem[C]
+                    && ScriptNumber < FirstNonWeaponNumber)
+                {
+                    return ScriptNumber - ArrayWeaponFirstOldNumber[C] + ArrayWeaponFirstItem[C];
+                }
+            }
+
+            return ScriptNumber;
+        }
+
+        /// <summary>
+        /// The script item a number names, an old weapon number made the weapon's own.
+        /// </summary>
+        private DungeonBoxItem GetScriptItem(int ScriptNumber)
+        {
+            DungeonBoxItem Found = Dungeon.GetScriptItem(ScriptNumber);
+            if (Found == null)
+            {
+                Found = Dungeon.GetScriptItem(GetNewItemNumber(ScriptNumber));
+            }
+
+            return Found;
+        }
+
         public static int GetOldWeaponNumber(int ItemNumber)
         {
             for (int C = 0; C < ArrayWeaponFirstItem.Length; ++C)
@@ -1243,7 +1304,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 724: // _SITEM_CHECK_ALL (PlayerAllItemCheck): 1 when the item is in the bag or in the storage.
-                    ScriptItem = Dungeon.GetScriptItem(CallingMachine.GetInteger(A));
+                    ScriptItem = GetScriptItem(CallingMachine.GetInteger(A));
                     CallingMachine.SetInteger(A + 1, GetGeoramaFlag(ScriptItem != null && Host.HasItemAnywhere(ScriptItem)));
                     break;
 
@@ -1865,6 +1926,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     TurnMainCharacter(GetWorldPosition(GetVector(CallingMachine, A)), CallingMachine.GetFloat(A + 3));
                     break;
 
+                case 136: // _TURN_NPC: an event character (-1 the main one) turns toward the place by the step (turn_chara).
+                    Index = CallingMachine.GetInteger(A);
+                    if (Index == -1)
+                    {
+                        TurnMainCharacter(GetWorldPosition(GetVector(CallingMachine, A + 1)), CallingMachine.GetFloat(A + 4));
+                    }
+                    else
+                    {
+                        ActiveCharacter = GetCharacter(Index);
+                        if (ActiveCharacter != null)
+                        {
+                            Vector3 TurnDirection = GetWorldPosition(GetVector(CallingMachine, A + 1)) - ActiveCharacter.Position;
+                            ActiveCharacter.Rotation.Y = DungeonActionSequence.StepAngle(ActiveCharacter.Rotation.Y,
+                                (float)Math.Atan2(TurnDirection.X, TurnDirection.Z), CallingMachine.GetFloat(A + 4));
+                        }
+                    }
+                    break;
+
+                case 154: // _SET_NPC_BODY_SIZE: in a town or house the villager slot's width (its talk reach and wall), as the seated King's.
+                    if (ArgumentCount > 1)
+                    {
+                        Host.SetVillagerBodyWidth(CallingMachine.GetInteger(A), CallingMachine.GetFloat(A + 1));
+                    }
+                    break;
+
+                case 335: // _SET_OBJ_FOG: the handle's character in the map's fog (the Turtle's ride, s29); characters are drawn without it here.
+                    break;
+
+                case 814: // _GET_OUT_BGM_NO: the music to play again outside (EdBeforeInBgmNo, the town's as the door opened).
+                    CallingMachine.SetInteger(A, Host.GetOutsideMusic());
+                    break;
+
                 case 3: // _SET_RETURN_CODE
                     ReturnCode = CallingMachine.GetInteger(A);
                     break;
@@ -2087,15 +2180,49 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 529: // _SET_WIND: the scene's wind on the cloths, which are not simulated.
                     break;
 
-                case 515: // _LOAD_LIGHT: -1, the event's light from the map's lights; the two saved sets (0, 1) are never saved by the scenes.
-                    if (CallingMachine.GetInteger(A) < 0)
+                case 515: // _LOAD_LIGHT: -1, the event's light from the map's lights; 0 or 1, the set _SAVE_LIGHT kept there.
+                    Index = CallingMachine.GetInteger(A);
+                    if (Index < 0)
                     {
                         Lighting.CopyFrom(Host.GetLighting());
                         HasLighting = true;
                     }
-                    else if (!ListUnknownFunction.Contains(Function))
+                    else if (Index < SavedLightingCount && ArrayHasSavedLighting[Index])
                     {
-                        ListUnknownFunction.Add(Function);
+                        Lighting.CopyFrom(ArraySavedLighting[Index]);
+                        HasLighting = true;
+                    }
+                    break;
+
+                case 514: // _SAVE_LIGHT: the event's light direction, colour and ambient kept in set 0 or 1 (Goro's house, s01).
+                    Index = CallingMachine.GetInteger(A);
+                    if (Index >= 0 && Index < SavedLightingCount)
+                    {
+                        if (HasLighting)
+                        {
+                            ArraySavedLighting[Index].CopyFrom(Lighting);
+                        }
+                        else
+                        {
+                            ArraySavedLighting[Index].CopyFrom(Host.GetLighting());
+                        }
+
+                        ArrayHasSavedLighting[Index] = true;
+                    }
+                    break;
+
+                case 804: // _SET_BGM_VOL (SndSetBgmVol): the music's volume out of 127; nothing without music.
+                    Host.SetMusicVolume(CallingMachine.GetInteger(A) / (float)FullMusicVolume);
+                    break;
+
+                case 508: // _DRAW_EDIT_WATER: 0 dries the georama's rivers (no water cells, ripples nor river sound; suppress_water).
+                    Host.SetEditWaterHidden(CallingMachine.GetInteger(A) == 0);
+                    break;
+
+                case 509: // _DRAW_WATER_SURFACE: the first argument draws (1) or hides (0) the map's water surfaces numbered after it.
+                    for (int W = 1; W < ArgumentCount; ++W)
+                    {
+                        Host.SetWaterSurfaceDrawn(CallingMachine.GetInteger(A + W), CallingMachine.GetInteger(A) != 0);
                     }
                     break;
 
@@ -2256,7 +2383,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 206: // _ITEM_GET_MES
-                    ScriptItem = Dungeon.GetScriptItem(CallingMachine.GetInteger(A));
+                    ScriptItem = GetScriptItem(CallingMachine.GetInteger(A));
                     if (ScriptItem != null)
                     {
                         Host.ShowItemMessage(ScriptItem);
@@ -2591,7 +2718,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 702: // _SITEM_GET
-                    ScriptItem = Dungeon.GetScriptItem(CallingMachine.GetInteger(A));
+                    ScriptItem = GetScriptItem(CallingMachine.GetInteger(A));
                     if (ScriptItem != null)
                     {
                         Host.GiveItem(ScriptItem);
@@ -2599,7 +2726,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 707: // _SITEM_CHECK: the slot of the item, or -1. Only whether it is there matters.
-                    ScriptItem = Dungeon.GetScriptItem(CallingMachine.GetInteger(A));
+                    ScriptItem = GetScriptItem(CallingMachine.GetInteger(A));
                     Index = -1;
                     if (ScriptItem != null && Host.HasItem(ScriptItem))
                     {
@@ -2654,7 +2781,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 517: // _SET_DOF_LEVEL (EdSetDOFLevel): the map's depth of field, which Bright Sky does not draw; the robot's inside sets it.
                     break;
 
-                case 710: // _SSET_PARTY_NUM: Bright Sky's party holds every character from the start, so one joining (Osmond's 6) changes nothing.
+                case 710: // _SSET_PARTY_NUM: the story's party size (party_size), which _SGET_PARTY_NUM gives back; every character stays playable.
+                    Host.SetPartyCount(CallingMachine.GetInteger(A));
                     break;
 
                 case 725: // _SEQUIP_DEFAULT_WEAPON: each character already holds the weapon he starts with (EquipDefaultWeapon).

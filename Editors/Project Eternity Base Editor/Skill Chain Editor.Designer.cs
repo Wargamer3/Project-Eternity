@@ -35,6 +35,9 @@
             this.txtDescription = new System.Windows.Forms.TextBox();
             this.lblActivationChance = new System.Windows.Forms.Label();
             this.txtActivationChance = new System.Windows.Forms.NumericUpDown();
+            this.lblTargetType = new System.Windows.Forms.Label();
+            this.cboTargetType = new System.Windows.Forms.ComboBox();
+            this.pgTarget = new System.Windows.Forms.PropertyGrid();
             this.cmsSkillChain = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.tsmNewEffect = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmNewRequirement = new System.Windows.Forms.ToolStripMenuItem();
@@ -66,6 +69,9 @@
             // 
             this.gbSkillChain.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left)));
+            this.gbSkillChain.Controls.Add(this.pgTarget);
+            this.gbSkillChain.Controls.Add(this.cboTargetType);
+            this.gbSkillChain.Controls.Add(this.lblTargetType);
             this.gbSkillChain.Controls.Add(this.txtActivationChance);
             this.gbSkillChain.Controls.Add(this.lblActivationChance);
             this.gbSkillChain.Controls.Add(this.txtDescription);
@@ -86,7 +92,7 @@
             this.tvSkills.ContextMenuStrip = this.cmsSkillChain;
             this.tvSkills.Location = new System.Drawing.Point(6, 19);
             this.tvSkills.Name = "tvSkills";
-            this.tvSkills.Size = new System.Drawing.Size(206, 244);
+            this.tvSkills.Size = new System.Drawing.Size(206, 128);
             this.tvSkills.TabIndex = 4;
             this.tvSkills.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this.tvSkills_AfterSelect);
             //
@@ -115,7 +121,7 @@
             //
             this.lblActivationChance.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
             this.lblActivationChance.AutoSize = true;
-            this.lblActivationChance.Location = new System.Drawing.Point(6, 272);
+            this.lblActivationChance.Location = new System.Drawing.Point(6, 156);
             this.lblActivationChance.Name = "lblActivationChance";
             this.lblActivationChance.Size = new System.Drawing.Size(111, 13);
             this.lblActivationChance.TabIndex = 5;
@@ -126,7 +132,7 @@
             this.txtActivationChance.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
             this.txtActivationChance.Enabled = false;
-            this.txtActivationChance.Location = new System.Drawing.Point(132, 270);
+            this.txtActivationChance.Location = new System.Drawing.Point(132, 154);
             this.txtActivationChance.Name = "txtActivationChance";
             this.txtActivationChance.Size = new System.Drawing.Size(80, 20);
             this.txtActivationChance.TabIndex = 6;
@@ -136,6 +142,40 @@
             0,
             0});
             this.txtActivationChance.ValueChanged += new System.EventHandler(this.txtActivationChance_ValueChanged);
+            //
+            // lblTargetType
+            //
+            this.lblTargetType.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.lblTargetType.AutoSize = true;
+            this.lblTargetType.Location = new System.Drawing.Point(6, 182);
+            this.lblTargetType.Name = "lblTargetType";
+            this.lblTargetType.Size = new System.Drawing.Size(38, 13);
+            this.lblTargetType.TabIndex = 7;
+            this.lblTargetType.Text = "Target";
+            //
+            // cboTargetType
+            //
+            this.cboTargetType.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.cboTargetType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboTargetType.Enabled = false;
+            this.cboTargetType.FormattingEnabled = true;
+            this.cboTargetType.Location = new System.Drawing.Point(60, 179);
+            this.cboTargetType.Name = "cboTargetType";
+            this.cboTargetType.Size = new System.Drawing.Size(152, 21);
+            this.cboTargetType.TabIndex = 8;
+            this.cboTargetType.SelectedIndexChanged += new System.EventHandler(this.cboTargetType_SelectedIndexChanged);
+            //
+            // pgTarget
+            //
+            this.pgTarget.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.pgTarget.HelpVisible = false;
+            this.pgTarget.Location = new System.Drawing.Point(6, 206);
+            this.pgTarget.Name = "pgTarget";
+            this.pgTarget.Size = new System.Drawing.Size(206, 84);
+            this.pgTarget.TabIndex = 9;
+            this.pgTarget.ToolbarVisible = false;
             //
             // cmsSkillChain
             // 
@@ -388,5 +428,8 @@
         private System.Windows.Forms.TextBox txtDescription;
         private System.Windows.Forms.Label lblActivationChance;
         private System.Windows.Forms.NumericUpDown txtActivationChance;
+        private System.Windows.Forms.Label lblTargetType;
+        protected System.Windows.Forms.ComboBox cboTargetType;
+        private System.Windows.Forms.PropertyGrid pgTarget;
     }
 }

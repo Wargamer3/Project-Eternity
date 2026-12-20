@@ -141,7 +141,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return OpposingCreature.Creature;
         }
 
-        private static bool HasTerritoryAffinity(ElementalAffinity[] ArrayCreatureAffinity, string TerrainType)
+        public static bool HasTerritoryAffinity(ElementalAffinity[] ArrayCreatureAffinity, string TerrainType)
         {
             foreach (ElementalAffinity CreatureAffinity in ArrayCreatureAffinity)
             {

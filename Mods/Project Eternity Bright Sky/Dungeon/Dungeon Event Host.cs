@@ -212,6 +212,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         int GetPartyCount();
 
         /// <summary>
+        /// _SSET_PARTY_NUM: the story's party size, 1 to 6 (CDngStatusData::SetPartySize).
+        /// </summary>
+        void SetPartyCount(int Count);
+
+        /// <summary>
         /// _DELETE_ROBO_PARTS (EdDeleteE05RoboParts): the Moon Factory's robot took off; its town has found no part nor chip and stands empty.
         /// </summary>
         void DeleteRobotParts();
@@ -400,5 +405,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The adventure's days (SaveData->GetDay), from 0.
         /// </summary>
         int GetDay();
+
+        /// <summary>
+        /// _SET_BGM_VOL: the music's volume as a share of full.
+        /// </summary>
+        void SetMusicVolume(float Volume);
+
+        /// <summary>
+        /// EdBeforeInBgmNo: the music _SET_OUT_BGM_NO set, else the one playing as the house's door opened, else -1.
+        /// </summary>
+        int GetOutsideMusic();
+
+        /// <summary>
+        /// _SET_NPC_BODY_SIZE on a villager slot: its body width.
+        /// </summary>
+        void SetVillagerBodyWidth(int Slot, float Width);
+
+        /// <summary>
+        /// _DRAW_EDIT_WATER: the georama's placed water (water cells, ripples, river sound) hidden or shown.
+        /// </summary>
+        void SetEditWaterHidden(bool IsHidden);
+
+        /// <summary>
+        /// _DRAW_WATER_SURFACE: the map's water surface of that number (0 to 3, the cfg's order) drawn or not.
+        /// </summary>
+        void SetWaterSurfaceDrawn(int Surface, bool IsDrawn);
     }
 }

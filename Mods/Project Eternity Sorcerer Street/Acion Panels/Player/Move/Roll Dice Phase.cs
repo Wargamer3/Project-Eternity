@@ -91,26 +91,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             AITimer += gameTime.ElapsedGameTime.TotalSeconds;
 
-            if (ForcedDiceValue >= 0)
-            {
-                VisibleDiceValue = ForcedDiceValue;
-            }
-            else
-            {
-                AnimationTimer += gameTime.ElapsedGameTime.TotalSeconds;
-
-                if (AnimationTimer >= 0.05)
-                {
-                    VisibleDiceValue = NextDiceValue();
-                    AnimationTimer = 0;
-                }
-            }
-
             if (!ActivePlayer.IsPlayerControlled)
             {
                 if (AITimer > 2)
                 {
                     RollDice();
+                }
+                else
+                {
+                    AnimateVisibleDiceValue(gameTime);
                 }
                 return;
             }
@@ -165,6 +154,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
+            }
+            else
+            {
+                AnimateVisibleDiceValue(gameTime);
+            }
+        }
+
+        private void AnimateVisibleDiceValue(GameTime gameTime)
+        {
+            if (ForcedDiceValue >= 0)
+            {
+                VisibleDiceValue = ForcedDiceValue;
+                return;
+            }
+
+            AnimationTimer += gameTime.ElapsedGameTime.TotalSeconds;
+            if (AnimationTimer >= 0.05)
+            {
+                VisibleDiceValue = NextDiceValue();
+                AnimationTimer = 0;
             }
         }
 

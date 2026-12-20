@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectEternity.Core.Skill;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -40,6 +41,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCreatureMovementSourceChoice(Map, MovementTarget, Spell, TargetSpellContext, ListMovableTerritory));
             }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Is this correct?", ActionMenuCursor);
         }
     }
 }

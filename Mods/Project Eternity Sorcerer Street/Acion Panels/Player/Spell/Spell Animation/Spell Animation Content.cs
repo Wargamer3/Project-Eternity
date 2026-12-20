@@ -24,6 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Vector3 EffectPosition;
         public readonly SpellAnimationSettings ActiveSpellAnimationSettings;
         private readonly Player ReactionPlayer;
+        private readonly Player TargetedPlayer;
         private PlayerSpellReaction PlayerReaction;
         public readonly CreatureCard TargetCreature;
         public readonly List<SpellCreatureResult> ListCreatureResult;
@@ -54,6 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SpellAnimationContent(SorcererStreetMap Map, Player TargetPlayer, SpellAnimationSettings ActiveSpellAnimationSettings, MapSpellCast SpellCast)
             : this(Map, null, TargetPlayer, ActiveSpellAnimationSettings, SpellCast, true)
         {
+            TargetedPlayer = TargetPlayer;
             if (ActiveSpellAnimationSettings.TargetMotion == SpellAnimationSettings.TargetMotions.PlayerSpellReaction)
             {
                 ReactionPlayer = TargetPlayer;
@@ -110,8 +112,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 TargetCreature = Target.DefendingCreature;
                 if (TargetCreature == null)
                 {
-                    Vector3 TerritoryPosition = Target.WorldPosition;
-                    EffectPosition = new Vector3(TerritoryPosition.X, TerritoryPosition.Z, TerritoryPosition.Y);
+                    Vector3 TerritoryCenter = Map.GetTerritoryCenter(Target);
+                    EffectPosition = new Vector3(TerritoryCenter.X, TerritoryCenter.Z, TerritoryCenter.Y);
                 }
                 else
                 {
@@ -140,7 +142,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (Map.Camera3D != null && GameScreen.GraphicsDevice != null)
                 {
-                    Vector3 Position = ListCreatureResult[FirstCreatureIndex].Territory.WorldPosition;
+                    Vector3 Position = Map.GetTerritoryCenter(ListCreatureResult[FirstCreatureIndex].Territory);
                     SpellCamera = new SpellCamera(Map, new Vector3(Position.X, Position.Z, Position.Y), 0);
                 }
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellCreatureHPChangePhase(Map, this, FirstCreatureIndex));
@@ -231,6 +233,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 else if (ReactionPlayer != null)
                 {
                     SpellCamera = new SpellCamera(Map, EffectPosition, -3 * Map.TileSize.X);
+                }
+                else if (TargetedPlayer != null)
+                {
+                    SpellCamera = new SpellCamera(Map, EffectPosition, 0);
+                }
+                else if (EffectCreature != null)
+                {
+                    Vector3 CreaturePosition = Map3DDrawable.GetCreatureBoardPosition(Map, EffectCreature);
+                    SpellCamera = new SpellCamera(Map, new Vector3(CreaturePosition.X, CreaturePosition.Z, CreaturePosition.Y), 0);
                 }
             }
 
@@ -402,11 +413,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Matrix World;
             if (EffectCreature != null)
             {
-                World = Map3DDrawable.GetCreatureWorld(Map, EffectCreature, ActiveSpellAnimationSettings.Scale);
+                World = Map3DDrawable.GetCreatureWorld(Map, EffectCreature, Map.GetNativeToBoardScale() * ActiveSpellAnimationSettings.Scale);
             }
             else
             {
-                World = Matrix.CreateScale(ActiveSpellAnimationSettings.Scale) * Matrix.CreateTranslation(EffectPosition);
+                World = Matrix.CreateScale(Map.GetNativeToBoardScale() * ActiveSpellAnimationSettings.Scale) * Matrix.CreateTranslation(EffectPosition);
             }
             if (WorldVisual != null)
             {

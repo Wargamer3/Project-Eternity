@@ -63,6 +63,8 @@ namespace ProjectEternity.Core.Rendering
         // Render modes 2 and 3 (bit 1) use the source-alpha + one pass: flames and glows.
         internal const int RenderModeAdditive = 2;
         internal const int RenderModeAdditiveWithAlpha = 3;
+        private const float ShadowDepthBias = -0.00001f;
+        private const float ShadowSlopeScaleDepthBias = -1f;
 
         internal List<MeshPart> ListPart;
         private Vector3 Center;
@@ -118,6 +120,8 @@ namespace ProjectEternity.Core.Rendering
         // Shadow decals (black texels with alpha) overlap themselves; each pixel is darkened once per part.
         internal readonly HashSet<int> ShadowTextureIndices;
         private readonly Dictionary<int, DepthStencilState> ShadowDepthStencilStates;
+        // Shadow decals lie on the ground the model stands on; a depth bias keeps them in front of that coplanar surface.
+        private readonly Dictionary<CullMode, RasterizerState> ShadowRasterizerStates;
         private SceneLighting CurrentLighting;
         private Matrix PointLightWorld;
         private Matrix PointLightNormalTransform;
@@ -297,6 +301,7 @@ namespace ProjectEternity.Core.Rendering
             ListAdditivePart = new List<AnimatedPart>();
             ShadowTextureIndices = new HashSet<int>();
             ShadowDepthStencilStates = new Dictionary<int, DepthStencilState>();
+            ShadowRasterizerStates = new Dictionary<CullMode, RasterizerState>();
             CurrentLighting = SceneLighting.Default;
             PointLightWorld = Matrix.Identity;
             PointLightNormalTransform = Matrix.Identity;
@@ -2366,6 +2371,37 @@ namespace ProjectEternity.Core.Rendering
         // faces the body, and drawing it covers the lit outer shell. Flame cards stay double-sided.
         private void SetCull(GraphicsDevice GraphicsDevice, AnimatedPart Part, AlphaTestEffect ModelEffect)
         {
+            SetCullMode(GraphicsDevice, Part, ModelEffect);
+            if (Part.IsShadowDecal)
+            {
+                GraphicsDevice.RasterizerState = GetShadowRasterizerState(GraphicsDevice, GraphicsDevice.RasterizerState.CullMode);
+            }
+        }
+
+        private RasterizerState GetShadowRasterizerState(GraphicsDevice GraphicsDevice, CullMode ShadowCullMode)
+        {
+            RasterizerState State;
+            if (ShadowRasterizerStates.TryGetValue(ShadowCullMode, out State) && State.GraphicsDevice == GraphicsDevice)
+            {
+                return State;
+            }
+
+            if (State != null)
+            {
+                State.Dispose();
+            }
+
+            State = new RasterizerState();
+            State.Name = "ShadowDecal";
+            State.CullMode = ShadowCullMode;
+            State.DepthBias = ShadowDepthBias;
+            State.SlopeScaleDepthBias = ShadowSlopeScaleDepthBias;
+            ShadowRasterizerStates[ShadowCullMode] = State;
+            return State;
+        }
+
+        private void SetCullMode(GraphicsDevice GraphicsDevice, AnimatedPart Part, AlphaTestEffect ModelEffect)
+        {
             bool Reversed = ((ModelEffect.World * ModelEffect.View * ModelEffect.Projection).Determinant() > 0) ^ ReverseCullWinding;
             if (Part.MaterialAlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
             {
@@ -2631,6 +2667,12 @@ namespace ProjectEternity.Core.Rendering
             }
 
             ShadowDepthStencilStates.Clear();
+            foreach (RasterizerState State in ShadowRasterizerStates.Values)
+            {
+                State.Dispose();
+            }
+
+            ShadowRasterizerStates.Clear();
             ShadowTextureIndices.Clear();
             ListAnimationName.Clear();
             foreach (AnimatedPart Part in ListAnimatedPart)

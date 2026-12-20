@@ -82,8 +82,6 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
                 {
                     BaseAutomaticSkill ActiveSkill = new BaseAutomaticSkill(BRSkillChain, DicRequirement, DicEffects, DicAutomaticSkillTarget);
 
-                    InitSkillChainTarget(ActiveSkill, DicAutomaticSkillTarget);
-
                     ListActiveSkill.Add(ActiveSkill);
                 }
 
@@ -120,36 +118,6 @@ namespace ProjectEternity.GameScreens.TripleThunderScreen
                     NozzleFlashAnimation.Name = "Nozzle Flash";
                     NozzleFlashAnimation.Path = "Fire 1_strip5";
                     NozzleFlashAnimation.IsLooped = false;
-                }
-            }
-        }
-
-        protected void InitSkillChainTarget(BaseAutomaticSkill ActiveSkill, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget)
-        {
-            foreach (BaseSkillLevel ActiveSkillLevel in ActiveSkill.ListSkillLevel)
-            {
-                foreach (BaseSkillActivation ActiveSkillActivation in ActiveSkillLevel.ListActivation)
-                {
-                    for (int E = 0; E < ActiveSkillActivation.ListEffect.Count; ++E)
-                    {
-                        if (ActiveSkillActivation.ListEffect[E] is TripleThunderAttackEffect)
-                        {
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget["Self Attack"]);
-                        }
-                        else if (ActiveSkillActivation.ListEffect[E] is TripleThunderRobotEffect)
-                        {
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget["Self Robot"]);
-                        }
-                        else if (ActiveSkillActivation.ListEffect[E] is Projectile2DEffect)
-                        {
-                            ActiveSkillActivation.ListEffectTargetReal[E].Add(DicAutomaticSkillTarget["Self Attack"]);
-                        }
-
-                        foreach (BaseAutomaticSkill ActiveFollowingSkill in ActiveSkillActivation.ListEffect[E].ListFollowingSkill)
-                        {
-                            InitSkillChainTarget(ActiveFollowingSkill, DicAutomaticSkillTarget);
-                        }
-                    }
                 }
             }
         }

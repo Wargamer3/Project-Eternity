@@ -179,6 +179,16 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             }
         }
 
+        public static System.Collections.Generic.List<SkillActivationContext> GetAvailableActivation(SorcererStreetBattleContext Context, string RequirementName)
+        {
+            System.Collections.Generic.List<SkillActivationContext> ListSkillActivation = new System.Collections.Generic.List<SkillActivationContext>();
+            ListSkillActivation.AddRange(Context.SkillActivation.GetAvailableActivation(RequirementName, BattleSkillActivation.AbilitySources.Creature));
+            ListSkillActivation.AddRange(Context.SkillActivation.GetAvailableActivation(RequirementName, BattleSkillActivation.AbilitySources.CreatureEnchant));
+            ListSkillActivation.AddRange(Context.SkillActivation.GetAvailableActivation(RequirementName, BattleSkillActivation.AbilitySources.PlayerEnchant));
+            ListSkillActivation.AddRange(Context.SkillActivation.GetAvailableActivation(RequirementName, BattleSkillActivation.AbilitySources.Item));
+            return ListSkillActivation;
+        }
+
         // Each of these plays one step of the battle's result for one creature, the way the AI's forecast does, and tells whether it queued an animation.
         public static bool ApplyEarlyResultAbilities(SorcererStreetBattleContext Context, BattleCreatureInfo Combatant)
         {

@@ -358,18 +358,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayIceQueenSceneObjectName = { "door_l", "door_r" };
 
         /// <summary>
-        /// Map 46 (gedit/s35, the Ice Queen's hall again, d03g01 to d03g03 with the boss floor's lights): its event 300 (Dran, Saia and the
-        /// sphere, item 242) goes back to the church's event 301, which leaves for map 20 (gedit/s09), a town, outside the dungeon.
+        /// Map 46 (gedit/s35, the Ice Queen's hall again, d03g01 to d03g03 with the boss floor's lights): its event 300 (Rando, Saia and the
+        /// sphere, item 242) goes back to the church's event 301, which leaves for map 20 (gedit/s09), East Harbor, outside the dungeon.
         /// </summary>
         private const int IceQueenHallSceneMap = 46;
         private const string IceQueenHallSceneFolder = "gedit/s35";
 
         /// <summary>
-        /// Map 20 (gedit/s09, Queens' East Harbor): its event 304 sets the clock to 17.5 and pans the camera over the harbour at sunset before
-        /// the scene ends, which leaves the dungeon.
+        /// Map 20 (gedit/s09, Queens' East Harbor), where leaving the Shipwreck arrives (MapJump(0x13), program 128 with old map 203, on the
+        /// dock): its event 304 sets the clock to 17.5 and pans the camera over the harbour at sunset, then the player walks on; its roads lead
+        /// to Queens (programs 1 and 2) and Rando's shop (s1001), its Turtle (program 11) rides to the Shipwreck's entrance.
         /// </summary>
         private const int QueensHarborSceneMap = 20;
         private const string QueensHarborSceneFolder = "gedit/s09";
+
+        /// <summary>
+        /// Queens (map 3, gedit/e03), the Shipwreck's town, and the maps its story goes through: the Shipwreck's entrance (36, gedit/s25), the
+        /// Turtle's ride (40, gedit/s29), the Moon Orb's vision (44, gedit/s33) and the King's house where Ruby comes out of the lamp (47,
+        /// gedit/s36, its in/i03h09).
+        /// </summary>
+        private const int QueensTownMap = 3;
+        private const string QueensTownFolder = "gedit/e03";
+        private const int ShipwreckEntranceSceneMap = 36;
+        private const int TurtleRideSceneMap = 40;
+        private const int MoonOrbVisionSceneMap = 44;
+        private const int KingHouseSceneMap = 47;
 
         /// <summary>
         /// The monsters of each floor of the Shipwreck, from the rows of BtEnemyLayout02 (monster numbers 24, 19 and so on; its mimics are
@@ -486,6 +499,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// the way into the cave, and leaving the cave comes back to it (program 128).
         /// </summary>
         private const int NoruneTownMap = 1;
+
+        /// <summary>
+        /// Matataki (map 2, gedit/e02), the Wise Owl Forest's town, which leaving the forest comes back to (program 128, old map 202), with the
+        /// maps it leads to: Goro's house (12, gedit/s01), the Treant alive (14, gedit/s03) and dried up (34, gedit/s23).
+        /// </summary>
+        private const int MatatakiTownMap = 2;
+        private const string MatatakiTownFolder = "gedit/e02";
+        private const int GoroHouseSceneMap = 12;
+        private const int TreantSceneMap = 14;
+        private const int DriedTreantSceneMap = 34;
+        private const int WiseOwlForestMasterutanFlag = 34;
+        private const int WiseOwlForestMasterutanProgram = 500;
         private const string NoruneTownFolder = "gedit/e01";
 
         private const int MuskaRackaSceneMap = 43;
@@ -1732,8 +1757,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MasterutanFloor.SetStartPosition(MasterutanStartPosition);
             MasterutanFloor.ListHiddenObjectName.AddRange(new string[] { "me", "mika", "mika_a", "master_a" });
             MasterutanFloor.ListDefeatHiddenObjectName.AddRange(new string[] { "rock2", "rock2_a" });
+            // Program 510: game flag 34 and the four Masterutans' scene (gedit/s96/chara); program 100 later keeps the rocks away and the fight
+            // (event 500) off once flag 34 is set.
+            MasterutanFloor.IsDefeatProgramRun = true;
+            MasterutanFloor.DefeatFlag = WiseOwlForestMasterutanFlag;
+            MasterutanFloor.ListDefeatFlagHiddenObjectName.AddRange(new string[] { "rock2", "rock2_a" });
+            MasterutanFloor.ListDefeatFlagOffProgram.Add(WiseOwlForestMasterutanProgram);
             DungeonFloorSetup Setup = new DungeonFloorSetup("Wise Owl Forest", WiseOwlForestNumber, DefaultMonsterCount, 101, 101, new int[0],
                 WiseOwlForestArrivalOffset, WiseOwlForestGateOffset, MasterutanFloor);
+            Setup.ListSceneMap.Add(new DungeonSceneMap(MatatakiTownMap, MatatakiTownFolder, true, GeoramaTown.CreateMatataki()));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(GoroHouseSceneMap, "gedit/s01", true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(TreantSceneMap, "gedit/s03", true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(DriedTreantSceneMap, "gedit/s23", true, null));
+            Setup.LeaveMapNumber = MatatakiTownMap;
             Setup.ListGateKeyName.Add("Shiny Stone");
             Setup.ListGateKeyName.Add("Red Berry");
             Setup.ListGateKeyName.Add("Pointy Chestnut");
@@ -1798,7 +1834,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ChurchMap.ListSwitchObjectName.AddRange(ArrayIceQueenSceneObjectName);
             Setup.ListSceneMap.Add(ChurchMap);
             Setup.ListSceneMap.Add(new DungeonSceneMap(IceQueenHallSceneMap, IceQueenHallSceneFolder));
-            Setup.ListSceneMap.Add(new DungeonSceneMap(QueensHarborSceneMap, QueensHarborSceneFolder));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(QueensHarborSceneMap, QueensHarborSceneFolder, true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(QueensTownMap, QueensTownFolder, true, GeoramaTown.CreateQueens()));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(ShipwreckEntranceSceneMap, "gedit/s25", true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(TurtleRideSceneMap, "gedit/s29"));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(MoonOrbVisionSceneMap, "gedit/s33"));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(KingHouseSceneMap, "gedit/s36"));
+            Setup.LeaveMapNumber = QueensHarborSceneMap;
             Setup.ListRoomGateObjectName.AddRange(new string[] { "ndoor_r", "ndoor_ar", "ndoor_l", "ndoor_al", "ndoor_on", "ndoor_off" });
             Setup.ListCharacterPartRule.Add(new DungeonCharacterPartRule(3, 0, ShipwreckGoroDoorMaximumRoll, 1, DungeonFloorLayout.CharacterGoro));
             Setup.ListCharacterPartRule.Add(new DungeonCharacterPartRule(4, ShipwreckGoroDoorMaximumRoll, 100, ShipwreckFirstRubyDoorFloor,

@@ -53,7 +53,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Opponent.ExitDestination = _Destination;
             Opponent.DamageReceived = 0;
             BattleDisplacementAnimationHelper.QueueCreatureDisplacementAnimation(Params.GlobalContext, Opponent, _LeftAnimation, _RightAnimation);
-            return "Move opponent out of battle";
+            if (_Destination == SorcererStreetBattleContext.BattleExitDestinations.Hand)
+            {
+                return "Forced Return";
+            }
+
+            return "Forced Movement";
         }
 
         protected override BaseEffect DoCopy()

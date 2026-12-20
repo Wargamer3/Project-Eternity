@@ -72,6 +72,8 @@
             this.txtRange = new System.Windows.Forms.TextBox();
             this.lblReload = new System.Windows.Forms.Label();
             this.txtReload = new System.Windows.Forms.NumericUpDown();
+            this.lblMaterial = new System.Windows.Forms.Label();
+            this.txtMaterial = new System.Windows.Forms.TextBox();
             this.lblRange = new System.Windows.Forms.Label();
             this.gbCapabilities = new System.Windows.Forms.GroupBox();
             this.btnDeleteCapability = new System.Windows.Forms.Button();
@@ -568,9 +570,11 @@
             this.gbRangeStats.Controls.Add(this.lblReload);
             this.gbRangeStats.Controls.Add(this.txtReload);
             this.gbRangeStats.Controls.Add(this.lblRange);
+            this.gbRangeStats.Controls.Add(this.lblMaterial);
+            this.gbRangeStats.Controls.Add(this.txtMaterial);
             this.gbRangeStats.Location = new System.Drawing.Point(12, 376);
             this.gbRangeStats.Name = "gbRangeStats";
-            this.gbRangeStats.Size = new System.Drawing.Size(395, 49);
+            this.gbRangeStats.Size = new System.Drawing.Size(395, 75);
             this.gbRangeStats.TabIndex = 78;
             this.gbRangeStats.TabStop = false;
             this.gbRangeStats.Text = "Range Stats";
@@ -597,6 +601,22 @@
             this.txtReload.Name = "txtReload";
             this.txtReload.Size = new System.Drawing.Size(121, 20);
             this.txtReload.TabIndex = 68;
+            //
+            // lblMaterial
+            //
+            this.lblMaterial.AutoSize = true;
+            this.lblMaterial.Location = new System.Drawing.Point(6, 48);
+            this.lblMaterial.Name = "lblMaterial";
+            this.lblMaterial.Size = new System.Drawing.Size(47, 13);
+            this.lblMaterial.TabIndex = 71;
+            this.lblMaterial.Text = "Material:";
+            //
+            // txtMaterial
+            //
+            this.txtMaterial.Location = new System.Drawing.Point(62, 45);
+            this.txtMaterial.Name = "txtMaterial";
+            this.txtMaterial.Size = new System.Drawing.Size(327, 20);
+            this.txtMaterial.TabIndex = 72;
             //
             // lblRange
             //
@@ -709,7 +729,7 @@
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(954, 441);
+            this.ClientSize = new System.Drawing.Size(954, 463);
             this.Controls.Add(this.gbCapabilities);
             this.Controls.Add(this.gbPassiveSkills);
             this.Controls.Add(this.gbRangeStats);
@@ -787,6 +807,8 @@
         private System.Windows.Forms.TextBox txtRange;
         private System.Windows.Forms.Label lblReload;
         private System.Windows.Forms.NumericUpDown txtReload;
+        private System.Windows.Forms.Label lblMaterial;
+        private System.Windows.Forms.TextBox txtMaterial;
         private System.Windows.Forms.Label lblRange;
         private System.Windows.Forms.ComboBox cbHands;
         private System.Windows.Forms.Label lblCategory;

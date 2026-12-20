@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.ControlHelper;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.SorcererStreetBattleContext;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -21,8 +22,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private readonly TerrainSorcererStreet ActiveTerrain;
         private Card _ForecastedCard;
-        private bool WaitingForTollQuotes;
-        private int PendingToll;
         private AIBattleForecast.ItemForecast _InvasionForecast;
 
         public ActionPanelPayTollPhase(SorcererStreetMap Map)
@@ -45,16 +44,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (WaitingForTollQuotes)
+            base.DoUpdate(gameTime);
+            if (!ActivePlayer.IsPlayerControlled || AnimationPhase != AnimationPhases.CardSelection)
             {
-                FinishPayment();
                 return;
             }
 
-            base.DoUpdate(gameTime);
-            if (ActivePlayer.IsPlayerControlled && AnimationPhase == AnimationPhases.CardSelection)
+            UpdateInvasionForecast();
+            if (InputHelper.InputUpPressed())
             {
-                UpdateInvasionForecast();
+                SorcererStreetAudio.PlayMenuCursor(Map);
+                RemoveFromPanelList(this);
+                AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex));
+            }
+            else if (InputHelper.InputDownPressed())
+            {
+                SorcererStreetAudio.PlayMenuCursor(Map);
+                RemoveFromPanelList(this);
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, ActivePlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).AllowTerrainCommands));
             }
         }
 
@@ -333,19 +340,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnEndCardSelected()
         {
-            PendingToll = GetToll(ActivePlayer, ActiveTerrain);
-            WaitingForTollQuotes = ShowTollQuotes(Map, ActivePlayer, ActiveTerrain.PlayerOwner, PendingToll);
-            if (!WaitingForTollQuotes)
-            {
-                FinishPayment();
-            }
-        }
-
-        private void FinishPayment()
-        {
-            WaitingForTollQuotes = false;
-            PayToll(Map, ActivePlayer, ActiveTerrain, PendingToll);
-            Map.EndPlayerPhase();
+            Map.PayTollAndEndPlayerPhase();
         }
 
         public static bool ShowTollQuotes(SorcererStreetMap Map, Player PayingPlayer, Player TollRecipient, int Toll)
@@ -487,6 +482,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.Draw(g);
             ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
             ActionPanelPlayerDefault.DrawPhase(g, Map, "Creature Selection");
+            MenuHelper.DrawUpArrow(g);
+            MenuHelper.DrawDownArrow(g);
             if (AnimationPhase == AnimationPhases.CardSelection && ActionMenuCursor < ActivePlayer.ListCardInHand.Count)
             {
                 Card SelectedCard = ActivePlayer.ListCardInHand[ActionMenuCursor];

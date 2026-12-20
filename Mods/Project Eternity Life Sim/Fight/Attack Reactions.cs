@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>The reactions used against one attack, by its target and by the creatures around it, as the effects of each reaction filled them.</summary>
+    public sealed class AttackReactions
+    {
+        public readonly List<TargetedAttackReaction> ListUsedReaction;
+        // What the reactions to the hit do once the attack is resolved, as a Step away, for the game to play in order.
+        public readonly List<EncounterSequence> ListFollowUpSequence;
+
+        public AttackReactions()
+        {
+            ListUsedReaction = new List<TargetedAttackReaction>();
+            ListFollowUpSequence = new List<EncounterSequence>();
+        }
+
+        // The spell that delays the hit's consequence until it ends. Null when none does.
+        public ActiveSpell GetDelayingSpell()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.DelayingSpell != null)
+                {
+                    return UsedReaction.DelayingSpell;
+                }
+            }
+
+            return null;
+        }
+
+        // What takes the hit in the target's place. Null when nothing does.
+        public AttackAbsorber GetAbsorber()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.Absorber != null)
+                {
+                    return UsedReaction.Absorber;
+                }
+            }
+
+            return null;
+        }
+
+        // The highest circumstance bonus to Armor Class the reactions give the target against the attack. Such bonuses don't stack.
+        public int GetCircumstanceArmor()
+        {
+            int CircumstanceArmor = 0;
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.CircumstanceArmor > CircumstanceArmor)
+                {
+                    CircumstanceArmor = UsedReaction.CircumstanceArmor;
+                }
+            }
+
+            return CircumstanceArmor;
+        }
+
+        // The creature a reaction swapped into the attack's way, as a transposition. Null when the attack stays on its target.
+        public PlayerCharacter GetRedirectedTarget()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.RedirectedTarget != null)
+                {
+                    return UsedReaction.RedirectedTarget;
+                }
+            }
+
+            return null;
+        }
+
+        // True when a reaction sends the attack back at its attacker once it missed, as a repelling field.
+        public bool ReflectsMissedAttack()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.ReflectsMissedAttack)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a reaction has the attacker roll the attack twice and keep the worse result.
+        public bool ImposesMisfortune()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.ImposesMisfortune)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Deals the attacker what the reactions give when its attack roll ended at their degree or worse.
+        public void ApplyBacklash(Skirmish Fight, PlayerCharacter Attacker, StrikeDegree Degree)
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                foreach (AttackBacklash ActiveBacklash in UsedReaction.ListBacklash)
+                {
+                    ActiveBacklash.Apply(Fight, Attacker, Degree);
+                }
+            }
+        }
+
+        // True when a reaction loads the attacker's weapon again once the attack is made, as an ally's quick reload.
+        public bool ReloadsWeapon()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.ReloadsWeapon)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}

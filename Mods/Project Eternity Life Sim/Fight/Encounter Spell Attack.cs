@@ -1,47 +1,98 @@
 using System;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// A spell attack against the Armor Class of one creature, played one stage at a time: the reaction of the target, the attack roll, the reroll of the target,
-    /// the damage and conditions of the degree, then the reaction the target used when the attack missed.
+    /// A spell attack against the Armor Class of one creature, played one stage at a time: the reactions to it before it is rolled, the attack roll, the reroll
+    /// of the target, the reactions to an attack that would hit, then to one that hits, and to the attack once rolled, the reactions to the damage it would deal,
+    /// the damage and conditions of the degree, then what the reactions do when the attack missed and after it. An attack a reaction delays waits for its spell
+    /// to end, and one a block takes in the target's place deals only what the block can't hold.
     /// </summary>
     public sealed class EncounterSpellAttack : EncounterSequence
     {
-        public enum Stages { OfferDefenseReaction, RollAttack, OfferDefensiveRoll, ApplyAttack, PlayMissReaction }
+        public enum Stages { OfferBeforeRollReactions, RollAttack, OfferDefensiveRoll, OfferWouldHitReactions, OfferHitReactions, OfferAfterRollReactions, StartDamage,
+            OfferDamageReactions, ApplyAttack, PlayMissReaction, PlayFollowUps }
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter SpellUser;
         private readonly PlayerCharacter Target;
         private readonly StrikeRoll Roll;
         private readonly int SpellAttackBonus;
-        private readonly EncounterDefenseReactionOffer DefenseReactionOffer;
+        // The reactions used against the attack, by its target and by the creatures around it.
+        private readonly AttackReactions Reactions;
+        // The reactions used against the attack's damage.
+        private readonly DamageReactions DamageReactions;
+        private EncounterAttackReactionOffer BeforeRollReactionOffer;
+        private EncounterAttackReactionOffer WouldHitReactionOffer;
+        private EncounterAttackReactionOffer HitReactionOffer;
+        private EncounterAttackReactionOffer AfterRollReactionOffer;
+        private EncounterDamageReactionOffer DamageReactionOffer;
+        // At a space the spell user guessed for a creature it can't detect: a miss is told without its reason or the creature.
+        private readonly bool AtGuessedSpace;
+        private readonly string SpellName;
+        private readonly bool IsRanged;
+        // The attack's damage and effects are applied now, as its delayed consequence once the spell that delayed it ended.
+        private readonly bool IsDelayedConsequence;
         private Stages Stage;
         private int Natural;
         private int Bonus;
         private int MultipleAttackPenalty;
         private int Armor;
         private DefensiveRollChoice DefensiveRoll;
+        private Dictionary<string, int> DicDamageByType;
         private EncounterMissReaction MissReaction;
+        private readonly List<EncounterSequence> ListFollowUpSequence;
+        private int NextFollowUpIndex;
 
-        public EncounterSpellAttack(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, int SpellAttackBonus, int Natural)
+        public EncounterSpellAttack(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, int SpellAttackBonus, int Natural, bool AtGuessedSpace,
+            string SpellName, bool IsRanged)
         {
             this.Fight = Fight;
+            this.AtGuessedSpace = AtGuessedSpace;
+            this.SpellName = SpellName;
+            this.IsRanged = IsRanged;
             this.SpellUser = SpellUser;
             this.Target = Target;
             this.Roll = Roll;
             this.SpellAttackBonus = SpellAttackBonus;
             this.Natural = Natural;
-            DefenseReactionOffer = new EncounterDefenseReactionOffer(Fight, SpellUser, Target);
-            Stage = Stages.OfferDefenseReaction;
+            Reactions = new AttackReactions();
+            DamageReactions = new DamageReactions();
+            ListFollowUpSequence = new List<EncounterSequence>();
+            BeforeRollReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, StrikeDegree.Failure,
+                LifeSimRequirement.BeforeTargetedByAttackRequirementName, Reactions);
+            Stage = Stages.OfferBeforeRollReactions;
+        }
+
+        // The attack, rolled, whose damage and effects a reaction delayed: they are applied once played.
+        private EncounterSpellAttack(EncounterSpellAttack DelayedAttack)
+        {
+            Fight = DelayedAttack.Fight;
+            AtGuessedSpace = DelayedAttack.AtGuessedSpace;
+            SpellName = DelayedAttack.SpellName;
+            IsRanged = DelayedAttack.IsRanged;
+            SpellUser = DelayedAttack.SpellUser;
+            Target = DelayedAttack.Target;
+            Roll = DelayedAttack.Roll;
+            SpellAttackBonus = DelayedAttack.SpellAttackBonus;
+            Natural = DelayedAttack.Natural;
+            Bonus = DelayedAttack.Bonus;
+            MultipleAttackPenalty = DelayedAttack.MultipleAttackPenalty;
+            Armor = DelayedAttack.Armor;
+            Reactions = new AttackReactions();
+            DamageReactions = new DamageReactions();
+            ListFollowUpSequence = new List<EncounterSequence>();
+            IsDelayedConsequence = true;
+            Stage = Stages.StartDamage;
         }
 
         public override void PlayStages()
         {
-            if (Stage == Stages.OfferDefenseReaction)
+            if (Stage == Stages.OfferBeforeRollReactions)
             {
-                DefenseReactionOffer.PlayStages();
-                if (!DefenseReactionOffer.IsComplete)
+                BeforeRollReactionOffer.PlayStages();
+                if (!BeforeRollReactionOffer.IsComplete)
                 {
                     return;
                 }
@@ -51,10 +102,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.RollAttack)
             {
-                if (FightRoll.FailsFlatCheck(Fight, SpellUser, Target))
+                if (FightRoll.FailsAttackFlatCheck(Fight, SpellUser, Target, false, IsRanged))
                 {
-                    Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(Target).AddText(": ").AddCondition("flat check failed").AddText("."));
+                    // A creature at a guessed space also asks the flat check, which a miss doesn't tell.
+                    ConditionRules.EndOnHostileAction(Target);
+                    SpellUser.ActiveSpells.NoteHostileAction();
+                    if (AtGuessedSpace)
+                    {
+                        Fight.Report(EncounterGuessedSpace.CreateMissLine(SpellUser, SpellName));
+                    }
+                    else
+                    {
+                        Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(Target).AddText(": ").AddCondition("flat check failed").AddText("."));
+                    }
+
                     SpellUser.Combat.StrikesThisTurn++;
+                    ConditionRules.EndConditionsAfterAttackRoll(SpellUser);
+                    ConditionRules.EndConditionsAfterAttackAgainst(Target);
                     IsComplete = true;
                     return;
                 }
@@ -75,6 +139,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Natural = DefensiveRoll.SelectedNatural;
                 }
 
+                StartWouldHitReactions();
+            }
+
+            if (Stage == Stages.OfferWouldHitReactions)
+            {
+                WouldHitReactionOffer.PlayStages();
+                if (!WouldHitReactionOffer.IsComplete)
+                {
+                    return;
+                }
+
+                // A reaction to the hit can raise the target's Armor Class against it: the degree is read again from it.
+                Armor = GetArmor();
+                StartHitReactions();
+            }
+
+            if (Stage == Stages.OfferHitReactions)
+            {
+                HitReactionOffer.PlayStages();
+                if (!HitReactionOffer.IsComplete)
+                {
+                    return;
+                }
+
+                ListFollowUpSequence.AddRange(HitReactionOffer.ListReactionSequence);
+                StartAfterRollReactions();
+            }
+
+            if (Stage == Stages.OfferAfterRollReactions)
+            {
+                AfterRollReactionOffer.PlayStages();
+                if (!AfterRollReactionOffer.IsComplete)
+                {
+                    return;
+                }
+
+                Stage = Stages.StartDamage;
+            }
+
+            if (Stage == Stages.StartDamage)
+            {
+                StartDamage();
+            }
+
+            if (Stage == Stages.OfferDamageReactions)
+            {
+                DamageReactionOffer.PlayStages();
+                if (!DamageReactionOffer.IsComplete)
+                {
+                    return;
+                }
+
                 Stage = Stages.ApplyAttack;
             }
 
@@ -84,31 +200,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Stage = Stages.PlayMissReaction;
             }
 
-            if (MissReaction != null)
+            if (Stage == Stages.PlayMissReaction)
             {
-                MissReaction.PlayStages();
+                if (MissReaction != null)
+                {
+                    MissReaction.PlayStages();
+                    if (!MissReaction.IsComplete)
+                    {
+                        return;
+                    }
+                }
+
+                ListFollowUpSequence.AddRange(DamageReactions.ListFollowUpSequence);
+                Stage = Stages.PlayFollowUps;
             }
 
-            if (MissReaction == null || MissReaction.IsComplete)
+            while (NextFollowUpIndex < ListFollowUpSequence.Count)
             {
-                IsComplete = true;
+                EncounterSequence FollowUpSequence = ListFollowUpSequence[NextFollowUpIndex];
+                FollowUpSequence.PlayStages();
+                if (!FollowUpSequence.IsComplete)
+                {
+                    return;
+                }
+
+                NextFollowUpIndex++;
             }
+
+            IsComplete = true;
         }
 
         // Works out the Armor Class and the bonus of the attack, then lets the target reroll it once its degree is known.
         private void RollAttack()
         {
-            int Defense = Fight.GetDefenseBonus(Target, true, false);
-            if (DefenseReactionOffer.UsedReaction != null)
-            {
-                Defense = Math.Max(Defense, DefenseReactionOffer.UsedReaction.CircumstanceArmor);
-            }
-
-            Defense = Math.Max(0, Defense - Roll.SpellOutcome.CircumstanceArmorReduction);
-
-            Armor = Fight.ArmorOf(Target, 0, Defense);
-            Bonus = SpellAttackBonus + SpellUser.ActiveSpells.GetBonus("Status", "Attack") + SpellUser.ActiveSpells.GetBonus("Circumstance", "Attack")
-                - Math.Max(Math.Max(SpellUser.Combat.StatusPenalty("Attack"), SpellUser.Combat.StatusPenalty("Spell")), ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Attack"))
+            Armor = GetArmor();
+            string AttackSource = ReactionTrigger.GetAttackSource(SpellName, IsRanged);
+            int StatusPenalty = Math.Max(Math.Max(SpellUser.Combat.StatusPenalty("Attack"), SpellUser.Combat.StatusPenalty("Spell")), ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Attack"));
+            StatusPenalty = Math.Max(StatusPenalty, ConditionRules.GetSameAttackPenalty(SpellUser, AttackSource));
+            Bonus = SpellAttackBonus + SpellUser.ActiveSpells.GetAttackBonus("Status", AttackSource) + SpellUser.ActiveSpells.GetBonus("Circumstance", "Attack") - StatusPenalty
                 - Math.Max(SpellUser.Combat.CircumstancePenalty("Attack"), ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Attack"));
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Damage");
             MultipleAttackPenalty = 0;
@@ -117,24 +246,123 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MultipleAttackPenalty = PracticeMath.MapPenalty(Roll.StrikesAlreadyMade);
             }
 
+            if (Reactions.ImposesMisfortune())
+            {
+                Natural = Fight.Strikes.RollWithMisfortune(Natural, Natural, false, SpellUser);
+            }
+
             StrikeDegree Degree = Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, Armor));
+            ConditionRules.EndConditionsAfterAttackRoll(SpellUser);
+            SpellUser.ActiveSpells.EndSpellsForAttack(AttackSource);
             DefensiveRoll = Fight.AskDefensiveRoll(SpellUser, Target, DefensiveRollKinds.Attack, Degree, Natural, false);
+        }
+
+        // The target's Armor Class against the attack, with the highest circumstance bonus among its defenses and the reactions used against the attack,
+        // less what the spell takes from it.
+        private int GetArmor()
+        {
+            int Defense = Math.Max(Fight.GetDefenseBonus(Target, true, false), Reactions.GetCircumstanceArmor());
+            Defense = Math.Max(0, Defense - Roll.SpellOutcome.CircumstanceArmorReduction);
+            return Fight.ArmorOf(Target, 0, Defense);
+        }
+
+        // Asks the creatures of the fight about an attack that would hit once the target kept its roll. One that misses asks nothing.
+        private void StartWouldHitReactions()
+        {
+            StrikeDegree Degree = GetDegree();
+            if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
+            {
+                StartAfterRollReactions();
+                return;
+            }
+
+            WouldHitReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, Degree,
+                LifeSimRequirement.TargetedAttackWouldHitRequirementName, Reactions);
+            Stage = Stages.OfferWouldHitReactions;
+        }
+
+        // Asks the creatures of the fight about an attack that still hits once the reactions to a hit that would land are over.
+        private void StartHitReactions()
+        {
+            StrikeDegree Degree = GetDegree();
+            if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
+            {
+                StartAfterRollReactions();
+                return;
+            }
+
+            HitReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, Degree, LifeSimRequirement.TargetedAttackHitRequirementName,
+                Reactions);
+            Stage = Stages.OfferHitReactions;
+        }
+
+        // Asks the creatures of the fight about the attack once it is rolled, before its damage is applied.
+        private void StartAfterRollReactions()
+        {
+            AfterRollReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, GetDegree(),
+                LifeSimRequirement.AfterTargetedAttackRollRequirementName, Reactions);
+            Stage = Stages.OfferAfterRollReactions;
+        }
+
+        private StrikeDegree GetDegree()
+        {
+            return Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, Armor));
+        }
+
+        // A hit a reaction delays waits for its spell to end. A hit a block takes in the target's place goes to the block. Otherwise, the creatures of the fight
+        // are asked about the damage the attack would deal.
+        private void StartDamage()
+        {
+            StrikeDegree Degree = GetDegree();
+            bool Hit = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
+            ActiveSpell DelayingSpell = Reactions.GetDelayingSpell();
+            if (!IsDelayedConsequence && Hit && DelayingSpell != null)
+            {
+                DelayingSpell.DelayedConsequence = new EncounterSpellAttack(this);
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText("'s spell on ").AddCombatant(Target).AddText(" waits for its consequence."));
+                SpellUser.Combat.StrikesThisTurn++;
+                Stage = Stages.PlayMissReaction;
+                return;
+            }
+
+            DicDamageByType = FightRoll.GetSpellAttackDamageByType(Roll, Degree, 0);
+            if (Hit && Reactions.GetAbsorber() != null)
+            {
+                Stage = Stages.ApplyAttack;
+                return;
+            }
+
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            ListTarget.Add(Target);
+            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, SpellUser, ListTarget, DicDamageByType, Roll, SpellName, DamageReactions);
+            Stage = Stages.OfferDamageReactions;
         }
 
         private void ApplyAttack()
         {
             ConditionRules.EndOnHostileAction(Target);
+            SpellUser.ActiveSpells.NoteHostileAction();
             int HitPointsBefore = Target.CurrentHP;
-            StrikeDegree Degree = Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, Armor));
+            StrikeDegree Degree = GetDegree();
+            // A reaction can make the attacker pay for an attack that ends badly.
+            Reactions.ApplyBacklash(Fight, SpellUser, Degree);
             Fight.LastDegree = Degree;
             Roll.Critical = Degree == StrikeDegree.CriticalSuccess;
             Roll.Hit = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
+            AttackAbsorber Absorber = Reactions.GetAbsorber();
+            if (Roll.Hit && Absorber != null)
+            {
+                ApplyAbsorbedAttack(Absorber, Degree);
+                return;
+            }
+
             if (Roll.Hit)
             {
                 SpellUser.Combat.ApplyStanceHitDamage(Target, Roll);
             }
 
-            int Damage = FightRoll.SumSpellAttackWithResistance(Target, Roll, Degree, 0);
+            int Damage = FightRoll.ApplyDamageDefenses(Target, DicDamageByType, Roll, DamageReactions, 0);
+            Damage = DamageReactions.RedirectDamage(Fight, Target, Damage);
             string DamageWhen = null;
             if (Degree == StrikeDegree.Failure)
             {
@@ -157,10 +385,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Damage = FightRoll.ApplyHurt(Target, Damage, Nonlethal, DyingIncrease);
             FightRoll.RememberSpellPersistent(Target, Roll, Degree, "Critical");
             FightRoll.ApplyConditions(Target, Roll, Degree, SpellUser);
-            Roll.SpellOutcome.GrantImmunity(Target, Degree);
+            Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
             SpellUser.Combat.StrikesThisTurn++;
             Fight.LastDamage = Damage;
-            Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+            if (AtGuessedSpace && !Roll.Hit)
+            {
+                Fight.Report(EncounterGuessedSpace.CreateMissLine(SpellUser, SpellName));
+            }
+            else
+            {
+                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+                if (AtGuessedSpace)
+                {
+                    Fight.Awareness.NoteFound(SpellUser, Target, EncounterAwareness.DetectionStates.Hidden);
+                }
+            }
             if (Damage > 0)
             {
                 Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" was hit for ").AddNumber(Damage).AddText(" damage, ").AddNumber(Target.CurrentHP).AddText(" HP left."));
@@ -174,10 +413,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.MakeCreatureFall(Target, Degree);
             Roll.SpellOutcome.GroundCreature(Target, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Fight);
-            if (!Roll.Hit && DefenseReactionOffer.UsedReaction != null)
+            ConditionRules.EndConditionsAfterAttackAgainst(Target);
+            if (!Roll.Hit)
             {
-                MissReaction = new EncounterMissReaction(Fight, DefenseReactionOffer.UsedReaction, Target, SpellUser);
+                MissReaction = new EncounterMissReaction(Fight, Reactions, Target, SpellUser, false, IsRanged, Roll, SpellName, Degree);
             }
+        }
+
+        // A block takes the hit in the target's place: the target takes only the damage the block can't hold, without the hit's other effects.
+        private void ApplyAbsorbedAttack(AttackAbsorber Absorber, StrikeDegree Degree)
+        {
+            int RolledDamage = 0;
+            foreach (int TypeDamage in DicDamageByType.Values)
+            {
+                RolledDamage += TypeDamage;
+            }
+
+            int Damage = FightRoll.ApplyHurt(Target, Absorber.GetExcessDamage(RolledDamage));
+            SpellUser.Combat.StrikesThisTurn++;
+            Fight.LastDegree = Degree;
+            Fight.LastDamage = Damage;
+            Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+            Fight.ReportOutcome(new CombatLogLine().AddText("The " + Absorber.Name + " takes the blow: ").AddNumber(RolledDamage - Damage).AddText(" held, ").AddCombatant(Target)
+                .AddText(" takes ").AddNumber(Damage).AddText(", ").AddNumber(Target.CurrentHP).AddText(" HP left."));
+            ConditionRules.EndConditionsAfterAttackAgainst(Target);
         }
     }
 }

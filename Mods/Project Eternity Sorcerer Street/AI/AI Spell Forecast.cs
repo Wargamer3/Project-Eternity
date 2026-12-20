@@ -377,10 +377,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                for (int E = 0; E < Activation.ListEffect.Count; E++)
+                if (Activation.Target.TargetType != SorcererStreetAutomaticTargetType.SelfTargetType)
                 {
-                    List<AutomaticSkillTargetType> ListTarget = Activation.ListEffectTargetReal[E];
-                    if (ListTarget.Count != 1 || ListTarget[0].TargetType != SorcererStreetAutomaticTargetType.SelfTargetType || !CollectForecastEffect(Activation.ListEffect[E], ListSpellEffect))
+                    return false;
+                }
+
+                foreach (BaseEffect FollowingEffect in Activation.ListEffect)
+                {
+                    if (!CollectForecastEffect(FollowingEffect, ListSpellEffect))
                     {
                         return false;
                     }

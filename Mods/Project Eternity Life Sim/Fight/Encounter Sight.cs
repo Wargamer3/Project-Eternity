@@ -3,16 +3,26 @@ using System;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The flat check an observer attempts to target a creature of an encounter: 5 when the creature is concealed from it, 11 when it is hidden, 0 when it is seen.
-    // It comes from the creature's concealment, from its invisibility, and from the light along the line of sight against the observer's vision.
+    // It comes from the creature's concealment, from how the observer detects it (EncounterAwareness), and from the light along the line of sight against the observer's vision.
     public static class EncounterSight
     {
         public const int ConcealedDifficulty = 5;
         public const int HiddenDifficulty = 11;
         // The flag of a condition that reveals the creature, such as the glow of a revealing light: an invisible creature is only concealed, and a concealed one is seen.
         public const string RevealedFlag = "Revealed";
+        // The flag of the invisible condition: the creature can't be seen, and is undetected or hidden (EncounterAwareness).
+        public const string InvisibleFlag = "Invisible";
 
         // Ignoring concealment leaves out the concealment of the creature, not its being hidden.
         public static int GetFlatCheckDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
+        {
+            return Math.Max(GetConcealmentDifficulty(Fight, Observer, Target, IgnoreConcealment, false), GetDetectionDifficulty(Fight, Observer, Target));
+        }
+
+        // What hides the creature from the observer apart from how the observer detects it: its conditions, the light, a concealing zone, a spell,
+        // and its invisibility when the observer sees through it. Darkness that hides it from the observer gives the hidden difficulty.
+        // Hiding counts only the concealment the creature can Hide or Sneak with, without a spell's that leaves its location obvious.
+        public static int GetConcealmentDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment, bool Hiding)
         {
             bool IsRevealed = Target.Combat.HasFlag(RevealedFlag);
             int ConditionDifficulty = Target.Combat.GetConditionFlatCheckDC(IgnoreConcealment);
@@ -29,7 +39,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ZoneDifficulty = ConcealedDifficulty;
             }
 
-            return Math.Max(Math.Max(Math.Max(ConditionDifficulty, LightDifficulty), ZoneDifficulty), GetInvisibilityDifficulty(Observer, Target, IgnoreConcealment, IsRevealed));
+            int SpellDifficulty = Target.Combat.GetSpellVisibilityCheck(IgnoreConcealment, Hiding);
+            if (IsRevealed)
+            {
+                SpellDifficulty = RemoveConcealment(SpellDifficulty);
+            }
+
+            int SeenThroughDifficulty = GetSeenThroughDifficulty(Observer, Target, IgnoreConcealment);
+            return Math.Max(Math.Max(Math.Max(ConditionDifficulty, LightDifficulty), Math.Max(ZoneDifficulty, SpellDifficulty)), SeenThroughDifficulty);
         }
 
         // A zone such as smoke conceals the creatures standing in it, and the creatures outside it from those in it.
@@ -61,27 +78,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Difficulty;
         }
 
-        // An invisible creature is hidden, and only concealed from an observer whose spell lets it see invisible creatures, or when it is revealed.
-        // A creature its spell conceals is seen once it is revealed.
-        private static int GetInvisibilityDifficulty(PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment, bool IsRevealed)
+        // A creature hidden from the observer, or undetected by it, asks the hidden flat check.
+        private static int GetDetectionDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
         {
-            int Difficulty = Target.Combat.GetSpellVisibilityCheck(IgnoreConcealment);
-            if (IsRevealed)
+            if (EncounterAwareness.GetDetectionState(Fight, Observer, Target) != EncounterAwareness.DetectionStates.Observed)
             {
-                Difficulty = RemoveConcealment(Difficulty);
+                return HiddenDifficulty;
             }
 
-            if (Difficulty == HiddenDifficulty && (IsRevealed || Observer.ActiveSpells.SeesInvisible()))
-            {
-                if (IgnoreConcealment)
-                {
-                    return 0;
-                }
+            return 0;
+        }
 
+        // An invisible creature the observer sees through its invisibility, with see the unseen or a revealing light, stays blurred: concealed.
+        // Those its own spell makes invisible with it see it clearly.
+        private static int GetSeenThroughDifficulty(PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
+        {
+            if (!IgnoreConcealment && ConditionRules.IsInvisible(Target) && EncounterAwareness.SeesThroughInvisibility(Observer, Target)
+                && !EncounterAwareness.SharesInvisibility(Observer, Target))
+            {
                 return ConcealedDifficulty;
             }
 
-            return Difficulty;
+            return 0;
         }
 
         // A creature in dim light is concealed from an observer without low-light vision, and one in darkness is hidden from an observer without darkvision.

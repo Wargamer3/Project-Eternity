@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SelfDamageAfterHitEffect.SetSelfDamageAfterHitModifier(Target, SorcererStreetBattleContext.EffectActivationPhases.Battle, Penalty.Percent, Target.Enchant);
             }
 
-            return "Confusion";
+            return "Afflicted with \"Confusion\"";
         }
 
         protected override BaseEffect DoCopy()

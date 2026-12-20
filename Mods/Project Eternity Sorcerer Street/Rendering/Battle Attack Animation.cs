@@ -24,11 +24,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             List<BattleAttackAnimation> ListAttackAnimation = new List<BattleAttackAnimation>();
             BattleAttackResultAnimation.AddResultAnimations(ListAttackAnimation, Attacker, Defender, Context);
-            if (Defender.DamageReceived > 0 || !BattleAttackResultAnimation.WasAttackDefended(Attacker))
-            {
-                bool TargetDefends = Defender == Context.DefenderCreature;
-                ListAttackAnimation.Add(new BattleAttackAnimation(Defender, Attacker.GetAttackAnimationPath(TargetDefends, out _)));
-            }
+            bool TargetDefends = Defender == Context.DefenderCreature;
+            ListAttackAnimation.Add(new BattleAttackAnimation(Defender, Attacker.GetAttackAnimationPath(TargetDefends, out _)));
 
             return ListAttackAnimation;
         }

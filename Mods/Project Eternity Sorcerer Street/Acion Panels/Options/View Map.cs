@@ -69,8 +69,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (MouseHelper.MouseMoved())
             {
-                CursorPosition.X = MouseHelper.MouseStateCurrent.X;
-                CursorPosition.Y = MouseHelper.MouseStateCurrent.Y;
+                CursorPosition.X = MathHelper.Clamp(CursorPosition.X + MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X, 0, Constants.Width);
+                CursorPosition.Y = MathHelper.Clamp(CursorPosition.Y + MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y, 0, Constants.Height);
             }
             UpdateCamera();
             SetTarget();
@@ -113,6 +113,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
             }
+        }
+
+        protected void PlaceCursorOnTerrain(TerrainSorcererStreet Terrain)
+        {
+            Vector3 Center = new Vector3(Terrain.WorldPosition.X + Map.TileSize.X / 2f, Terrain.WorldPosition.Z, Terrain.WorldPosition.Y + Map.TileSize.Y / 2f);
+            CursorPosition = GetSelectionViewport().Project(Center, Camera.Projection, Camera.View, Matrix.Identity);
+            ActiveTerrain = Terrain;
         }
 
         protected bool MoveCursorToTerrain(GameTime gameTime, TerrainSorcererStreet Terrain)
@@ -224,13 +231,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveTerrain != null)
             {
-                if (CursorPosition.X < 880 && CursorPosition.Y < 400)
+                float Ratio = Constants.Height / 720f;
+                float LandInformationX = 96 * Ratio;
+                float CreatureInformationX = 698 * Ratio;
+                if (CursorPosition.X >= Constants.Width / 2f)
                 {
-                    ActionPanelPlayerDefault.DrawLandInformationBottom(g, Map, ActiveTerrain);
+                    LandInformationX = 714 * Ratio;
+                    CreatureInformationX = 112 * Ratio;
                 }
-                else
+
+                ActionPanelPlayerDefault.DrawLandInformation(g, Map, ActiveTerrain, LandInformationX, 469 * Ratio);
+                if (ActiveTerrain.DefendingCreature != null)
                 {
-                    ActionPanelPlayerDefault.DrawLandInformationTop(g, Map, ActiveTerrain);
+                    ActionPanelPlayerDefault.DrawCreatureInformation(g, Map, ActiveTerrain, CreatureInformationX, 52 * Ratio);
                 }
             }
         }

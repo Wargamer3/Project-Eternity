@@ -104,7 +104,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Context.AbilityPlayback.QueueAnimation(new SideOrientedAbilityAnimation(SelfCreature, Animation, EquippedItem));
             }
 
-            return "Return Equipped Item";
+            return "Item Recycle";
         }
 
         protected override BaseEffect DoCopy()
